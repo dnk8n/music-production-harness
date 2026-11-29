@@ -31,7 +31,7 @@ at_s = 0.0
 length_s = 0.1
 
 [knobs]
-decay = [0.01, 0.2, "log"]
+decay = [0.01, 0.5, "log"]
 tune = [0.5, 2, "log"]
 snap = [0, 1]
-drive = [0.5, 12, "log"]
+drive = [0.5, 40, "log"]

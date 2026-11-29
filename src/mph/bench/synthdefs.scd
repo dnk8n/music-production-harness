@@ -160,6 +160,11 @@ write.(SynthDef(\mph_dunun, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, de
     OffsetOut.ar(out, ((body + skin + stick) * 0.8 * amp) ! 2);
 }));
 
+// A band-pass's band (rq), no wider than SuperCollider's BPF can take: it blows
+// up once its band, rq times its frequency, passes half the sample rate, as the
+// hat did when fitted at 44.1 kHz (2026-11-29). The band as given, when narrower.
+~widest = { |band, freq| band.min(SampleRate.ir * 0.4 / freq) };
+
 // A few bits' grit, as a 909's 6-bit cymbal recordings have: the signal held
 // so that only a share of its samples is kept (crush, 1 for every one) and
 // rounded to bits (24 for no rounding). Off, it passes the signal through
@@ -243,7 +248,8 @@ write.(SynthDef(\mph_hat909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
     RandSeed.ir(1, seed);
     noise = WhiteNoise.ar;
     src = (noise * (1 - metal)) + (metallic * metal * 1.6);
-    sig = ~grit.(HPF.ar(BPF.ar(src, tone, band) + (HPF.ar(src, 7000) * 0.5), low), bits, crush);
+    sig = BPF.ar(src, tone, ~widest.(band, tone)) + (HPF.ar(src, 7000) * 0.5);
+    sig = ~grit.(HPF.ar(sig, low), bits, crush);
     env = EnvGen.ar(Env.perc(0.0005, decay, curve: -6), doneAction: 2);
     choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
     OffsetOut.ar(out, (sig * env * choke * amp * 0.9) ! 2);
@@ -264,7 +270,7 @@ write.(SynthDef(\mph_ride909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
     RandID.ir(rid);
     RandSeed.ir(1, seed);
     noise = WhiteNoise.ar;
-    wash = BPF.ar((noise * (1 - metal)) + (metallic * metal * 1.6), tone, band)
+    wash = BPF.ar((noise * (1 - metal)) + (metallic * metal * 1.6), tone, ~widest.(band, tone))
         + (HPF.ar(noise, 9000) * 0.25);
     pinged = Klank.ar(`[[3150, 4720, 5340, 6950, 8260], [1, 0.7, 0.6, 0.4, 0.25],
         [0.8, 0.6, 0.55, 0.4, 0.3]], Impulse.ar(0) * 0.02, bell);

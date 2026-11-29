@@ -11,6 +11,12 @@
 # The fit is for the kick's sound: its tune and how far and fast its pitch
 # falls, its body's shape and drive, how long it holds and decays, and its
 # click. The score keeps the kick's pattern.
+#
+# `mph match analyse` on Dean's Mac (2026-11-29): it starts at 0 ms, and its
+# body holds near its peak (at about 102 ms, 4 dB down by 0.25 s) and then
+# falls 20 dB under its peak by 542 ms, 40 by 778 ms and 60 by 976 ms: about
+# a third of a second of hold before a 0.65 s decay, far longer than a 909's.
+# So hold reaches 0.4 s. Its pitch is about 51 Hz all the way.
 synth = "mph_kick909"
 score = "BM-LTFS-05"
 voice = "kick"
@@ -38,7 +44,7 @@ punch = [0.5, 6, "log"]
 click = [0, 1.5]
 sweep = [1.5, 12, "log"]
 drop = [0.01, 0.2, "log"]
-hold = [0.001, 0.06, "log"]
+hold = [0.001, 0.4, "log"]
 shape = [0, 1]
 bright = [1500, 16000, "log"]
 snap = [0.001, 0.03, "log"]

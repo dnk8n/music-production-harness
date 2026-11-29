@@ -82,7 +82,9 @@ and the level hear down to 60 dB under the sound's own level (its RMS over
 the span), and anything quieter counts as silence; once scaled, both
 sounds share that floor. Each view's distance is divided by its median
 over the search's first generation, which is random, so each counts about
-as much as the others, and then multiplied by its weight.
+as much as the others, and then multiplied by its weight. A candidate whose
+render isn't finite everywhere, as when its knobs blow a filter up, is as
+far as can be in every view, and the medians leave it out.
 - **Why:** each view hears something the others miss, and dividing by its
   spread stops a view with big numbers from drowning the rest. Dean heard
   the fitted horn as better, "but I think we need way more dimensions to
@@ -95,7 +97,10 @@ as much as the others, and then multiplied by its weight.
   same in a mix: without it, two renders of one patch whose controls
   differed only by rounding were 0.046 apart in the spectrum view, two
   thirds as far as a real change of tone (`brass` from 900 to 950 Hz,
-  0.067); with it they are 0 apart (2026-11-22).
+  0.067); with it they are 0 apart (2026-11-22). A blown-up candidate,
+  because on Dean's Mac a hat's band-pass blew up at one combination of its
+  knobs and stopped the run in its first generation (2026-11-29): the
+  search should move on, as from any sound far off.
 - **Verify:** test
 
 ### REQ-MAT-04: The search

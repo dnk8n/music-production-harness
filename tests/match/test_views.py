@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -82,6 +84,11 @@ def test_each_view_counts_by_its_spread_and_weight() -> None:
     one = dict.fromkeys(VIEWS, 2.0)
     assert views.total(one, scales, {}) == pytest.approx(7.0)  # seven views, each 2 / 2
     assert views.total(one, scales, {"pitch": 3.0}) == pytest.approx(9.0)
+    # A candidate that blew up is as far as can be, and leaves the scales alone.
+    blown = dict.fromkeys(VIEWS, math.inf)
+    assert views.scales_of([*raws, blown, blown]) == views.scales_of([*raws, *raws[1:]])
+    assert views.scales_of([blown])["mel"] > 0
+    assert views.total(blown, scales, {}) == math.inf
 
 
 @pytest.mark.req("REQ-MAT-03")

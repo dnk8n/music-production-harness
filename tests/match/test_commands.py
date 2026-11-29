@@ -183,6 +183,37 @@ def test_run_leaves_the_closest_candidates_to_hear_and_what_to_pin(
     assert (second / "candidate-1.wav").is_file()
 
 
+@pytest.mark.req("REQ-MAT-03")
+def test_a_candidate_that_blows_up_is_as_far_as_can_be(
+    tmp_path: Path,
+    mac_host: Host,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On Dean's Mac a hat's band-pass blew up at some knobs (2026-11-29), and
+    the run stopped in its first generation: now the search moves on."""
+    from tests.match import fake_synth  # noqa: PLC0415
+
+    plays = fake_synth.play
+    blown: list[float] = []
+
+    def blows_up(args: dict[str, float], frames: int, rate: int) -> np.ndarray:
+        sound = plays(args, frames, rate)
+        if args.get("brass", 0.0) > 2000:
+            blown.append(args["brass"])
+            sound = np.full_like(sound, np.inf)
+        return sound
+
+    monkeypatch.setattr(fake_synth, "play", blows_up)
+    cfg, path = cfg_for(tmp_path), project(tmp_path)
+    assert mph(cfg, runner(), mac_host, "match", "run", str(path)) == 0
+    assert blown  # some candidates blew up...
+    (folder,) = runs.folder_of(cfg, "proj", "horn").iterdir()
+    report = json.loads((folder / runs.REPORT).read_text())
+    assert report["found"]["knobs"]["brass"] == pytest.approx(900.0, rel=0.05)  # ...and it found it
+    assert "params = { brass = 9" in capsys.readouterr().out
+
+
 @pytest.mark.req("REQ-MAT-06")
 def test_a_run_that_cant_beat_the_baseline_leaves_nothing_to_pin(
     tmp_path: Path,

@@ -140,8 +140,13 @@ def total(
 
 
 def scales_of(raws: list[dict[str, float]]) -> dict[str, float]:
-    """Each view's median distance over a set of candidates (never 0)."""
-    return {v: max(float(np.median([raw[v] for raw in raws])), TINY) for v in VIEWS}
+    """Each view's median distance over a set of candidates (never 0), of
+    those that are finite: a candidate that blew up is as far as can be."""
+    scales = {}
+    for v in VIEWS:
+        finite = [raw[v] for raw in raws if np.isfinite(raw[v])]
+        scales[v] = max(float(np.median(finite)), TINY) if finite else TINY
+    return scales
 
 
 def _mean_gap(a: np.ndarray, b: np.ndarray) -> float:

@@ -18,7 +18,7 @@ from mph.catalogue import db, provenance
 from mph.config import Config
 from mph.match import views
 from mph.match.candidates import Batch, Patch
-from mph.match.matchfile import Match, MatchError, synth_controls
+from mph.match.matchfile import VIEWS, Match, MatchError, synth_controls
 from mph.proc import Runner
 
 
@@ -158,4 +158,12 @@ class Fit:
         return self.distances([self.match.patch(point.tolist()) for point in points])
 
     def distances(self, patches: Sequence[Patch]) -> list[dict[str, float]]:
-        return self.batch.each(patches, lambda s: views.distances(self.reference, self.look(s)))
+        return self.batch.each(patches, self.heard)
+
+    def heard(self, sound: np.ndarray) -> dict[str, float]:
+        """A candidate's raw distance in every view. One whose render isn't
+        finite everywhere, as when its knobs blow a filter up, is as far as
+        can be, so the search moves on from it (REQ-MAT-03)."""
+        if not np.isfinite(sound).all():
+            return dict.fromkeys(VIEWS, math.inf)
+        return views.distances(self.reference, self.look(sound))

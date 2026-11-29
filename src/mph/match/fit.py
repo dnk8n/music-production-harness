@@ -3,6 +3,7 @@ measured (spec/components/matching.md, REQ-MAT-02, REQ-MAT-03, REQ-MAT-06)."""
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Sequence
 from contextlib import closing
@@ -62,8 +63,8 @@ def reference_span(cfg: Config, match: Match) -> Span:
     first, count = round(match.reference.start_s * rate), round(match.reference.length_s * rate)
     if first + count > frames:
         raise MatchError(
-            f"{match.file.name}: the reference is {frames / rate:.2f} s long, so it has no "
-            f"span to {match.reference.end_s:g} s"
+            f"{match.file.name}: the reference is {math.floor(frames / rate * 1000) / 1000:g} s "
+            f"long, so it has no span to {match.reference.end_s:g} s"
         )
     data = audio.read_frames(path, first, count)
     if not np.any(data):

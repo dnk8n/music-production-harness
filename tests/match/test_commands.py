@@ -224,7 +224,7 @@ def test_the_baseline_must_play_the_matched_synth(
     ("change", "says"),
     [
         (('path = "horn.wav"', 'path = "gone.wav"'), "gone.wav isn't there"),
-        (("end_s = 1.5", "end_s = 2.5"), "is 1.60 s long, so it has no span to 2.5 s"),
+        (("end_s = 1.5", "end_s = 2.5"), "is 1.6 s long, so it has no span to 2.5 s"),
         (("start_s = 0.5\nend_s = 1.5", "start_s = 0.0\nend_s = 0.5"), "silent from 0 to 0.5 s"),
         (("[knobs]", "[nothing]"), "unknown keys ['nothing']"),
     ],

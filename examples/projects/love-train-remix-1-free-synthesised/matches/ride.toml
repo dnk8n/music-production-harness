@@ -22,14 +22,14 @@ tail_s = 0.5
 [reference]
 hash = "22e179e4ad219bdf5d45b2d0418ca9ec767eb0314085894adfe002b09183b6ac"
 start_s = 0.0
-end_s = 0.94
+end_s = 0.93
 what = "MXE_Ride_08, from Loopmasters' Maximum EDM (2016), in Dean's library"
 licence = "commercial-pack"
 
 [play]
 notes = ["C4"]
 at_s = 0.0
-length_s = 0.94
+length_s = 0.93
 
 [weights]
 pitch = 0

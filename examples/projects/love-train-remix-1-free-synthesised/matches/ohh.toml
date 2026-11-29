@@ -21,14 +21,14 @@ tail_s = 0.5
 [reference]
 hash = "828cb8ebf1d0ddedd5728a70148caf24e343b7d94dc94914b7a6dfeac9752c18"
 start_s = 0.0
-end_s = 0.41
+end_s = 0.39
 what = "DRT_808_Open_Hat_01, from Loopmasters' Deep & Raw Techno (2016), in Dean's library"
 licence = "commercial-pack"
 
 [play]
 notes = ["C4"]
 at_s = 0.0
-length_s = 0.41
+length_s = 0.39
 
 [weights]
 pitch = 0

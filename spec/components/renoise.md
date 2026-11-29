@@ -369,3 +369,51 @@ its preset data, so a change in either comes to light in one run.
 - **Verify:** test, with the fake Renoise; inspect on the Mac with
   `scripts/renoise-check`: Surge XT loads, takes a patch and plays it, the
   same way twice
+
+### REQ-REN-14: A sound lab for Surge XT
+`scripts/surge_lab.py` explores Surge XT's sounds for a block's voices on
+Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
+- **Survey:** every patch Surge XT installed (its factory and third-party
+  folders) plays one probe note, and the lab measures it: level, attack,
+  sustain, release, brightness, noise, low end, movement and stereo width.
+  The measurements are kept and reused for a patch file that hasn't changed.
+- **Cast:** for each voice, the patches whose category or folders name its
+  kind of sound (any patch, for a drum, that measures like one) and whose
+  measurements fit the voice, picked to differ from each other, the best
+  fitting first. The horn's are ranked by the matcher's distance to the
+  song's own horn (REQ-MAT-03) when the reference is on the Mac.
+- **Vary:** on a voice's best patches, Surge XT's own dimensions turned a
+  few at a time: oscillator and filter models, waveshapers and effects
+  (and the amp envelope, for a drum). A variant that sounds different from
+  its patch and still fits the voice is kept. A wild variant turns up to
+  four of every dimension the lab knows (filter cutoff and resonance,
+  drive, unison, feedback and modulation rates too) and only has to sound
+  different. A variant never turns to a model that needs an input (Audio
+  In, the vocoder), and a silent one is dropped.
+- **Audition:** each candidate plays its voice's part of the block (its
+  first 8 bars, as the Renoise take plays it: REQ-REN-13), alone, at one
+  loudness, as an MP3. A page lists them by voice and number, and
+  `lab.json` holds each one's recipe: the patch file it starts from and
+  the parameters it changes, by the storage names in the patch, ready for a
+  score. Every parameter Surge XT shows a host goes in `knobs.json`.
+
+Everything it makes goes in `data_dir/scratch/surge-lab/<block>`, and none
+of it goes in the repo (REQ-ENG-10). It never touches the song's stems: the
+horn's distance is worked out on the Mac and only the numbers are shown.
+- **Why:** Dean (2026-11-29): "Focus on the Renoise Surge XT, push its new
+  dimensions and see what sounds come out of it, don't restrict yourself,
+  explore! And don't limit software A's capabilities try match Software
+  B's... they each should be approached individually." Surge XT has 637
+  factory and 2,371 third-party patches on Dean's Mac, too many to hear one
+  by one, and its oscillator, filter and effect models make sounds no
+  SuperCollider synth of ours does. Measuring every patch, then letting Dean
+  pick by ear from a short, varied list, finds Surge XT's own sounds for
+  each voice instead of copies of the SuperCollider take's. Surge XT takes
+  a new state, or a turned knob, on the next block it processes (Dean's
+  Mac, 2026-11-29), so the lab processes a quarter of a second of silence
+  after each change before it plays or reads the state back. A patch file
+  is a VST2 program around the patch ("CcnK", "FPCh", then "cjs3"), and
+  pedalboard's VST3 state is JUCE's: "VC2!", the length of an XML document,
+  and the plug-in's state in it in JUCE's own base64.
+- **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
+  the page

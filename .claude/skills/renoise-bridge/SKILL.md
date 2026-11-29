@@ -154,6 +154,35 @@ note overlaps the next in the other columns so the synth plays it legato
   renoise-check print how Renoise lists the plug-in, every parameter across
   its range, the preset data around the chunk and what the chunk holds, then
   load edited patches and check they took and play the same twice.
+- Surge XT takes a new state, or a turned knob, on the next block it
+  processes. A sweep of its knobs (describing them, or settling a value by
+  turning it) can leave the swept values in its state, such as an effect
+  turned to "Audio In", which silences it. So change Surge XT in its patch
+  XML, by storage name, not with swept knobs, and read its state back only
+  after it has processed a block.
+
+## Exploring Surge XT's sounds
+
+Dean asked (2026-11-29) to explore Surge XT freely for each voice, as its
+own instrument, not as a copy of the SuperCollider take.
+`scripts/surge_lab.py` (REQ-REN-14) does it on Dean's Mac, outside Renoise,
+in a worktree:
+
+    uv run --with pedalboard==0.9.26 python scripts/surge_lab.py --block BM-LTFS-01 \
+        [--voices bass,chh] [--per-voice 6] [--variants 4] [--wild 2] [--limit 40]
+
+It surveys every installed patch once (cached in
+`data_dir/scratch/surge-lab/survey.json`), casts each voice from the
+patches that suit it, turns Surge XT's dimensions for suited and wild
+variants, and writes an MP3 of each candidate playing the voice's part,
+`index.html` to hear them and `lab.json` with each one's recipe (patch file
+plus changed parameters by storage name), all in
+`data_dir/scratch/surge-lab/<block>`. `--limit 40` surveys only the first
+40 patch files, for a quick try. It prints which parameters each dimension
+turns (and writes every parameter to `knobs.json`), so a new dimension can
+be added by the words in its parameters' names. Dean picks by voice and
+number ("bass 3"), and the pick's recipe goes into the Renoise take's
+score.
 
 ## Traps in the API
 

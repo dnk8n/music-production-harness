@@ -184,3 +184,85 @@ def test_a_chunk_comes_in_a_cdata_section_and_nothing_else_is_skipped() -> None:
     assert "Surge XT's patch is in the chunk itself" in surge.framing(held)[1]
     with pytest.raises(surge.SurgeError, match="not base64"):
         surge.find(f"CDATA{chunk(raw)}")  # stray letters, refused rather than skipped
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_juces_own_base64_counts_its_bytes_and_packs_six_bits_least_first() -> None:
+    # JUCE's MemoryBlock::toBase64Encoding: the byte count, a dot, then each
+    # six bits as one of ".A-Za-z0-9+", the least significant bits first.
+    assert surge.juce_encode(b"") == "0."
+    assert surge.juce_encode(b"\x00") == "1..."
+    assert surge.juce_encode(b"\xff") == "1.+C"  # 63, then the top two bits: 3
+    for data in (b"sub3", bytes(range(256)), b"x" * 1001):
+        assert surge.juce_decode(surge.juce_encode(data)) == data
+    assert surge.juce_decode("4.yUmX\ny.") == b"sub3"  # white space is skipped
+    with pytest.raises(surge.SurgeError, match="no size"):
+        surge.juce_decode("yUmXy.")
+    with pytest.raises(surge.SurgeError, match="isn't one of its digits"):
+        surge.juce_decode("4.yU=Xy.")
+    with pytest.raises(surge.SurgeError, match="says it holds 9 bytes"):
+        surge.juce_decode("9.yUmXy.")
+
+
+def host(state: bytes) -> bytes:
+    """A JUCE host's VST3 state, as pedalboard gives it on Dean's Mac."""
+    xml = (
+        b'<?xml version="1.0" encoding="UTF-8"?> <VST3PluginState><IComponent>'
+        + surge.juce_encode(state).encode()
+        + b"</IComponent></VST3PluginState>"
+    )
+    return b"VC2!" + struct.pack("<I", len(xml)) + xml + b"\0"
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_juce_hosts_state_takes_a_new_patch_and_keeps_the_rest() -> None:
+    patch = surge.Patch(XML)
+    raw = host(patch.state() + TRAILER)
+    assert surge.name(surge.host_patch(raw)) == "Init Saw"
+    made = surge.host_state(raw, to_sine(patch))
+    assert made == host(to_sine(patch).state() + TRAILER)  # JUCE's data after it kept
+    assert surge.value(surge.host_patch(made), "a_osc1_type") == "1"
+    with pytest.raises(surge.SurgeError, match="VC2!"):
+        surge.host_patch(raw[4:])
+    with pytest.raises(surge.SurgeError, match="no <IComponent>"):
+        surge.host_patch(b"VC2!" + struct.pack("<I", 5) + b"<a/> \0")
+
+
+def fxp(patch: surge.Patch, name: bytes = b"Init Saw") -> bytes:
+    """A Surge XT patch file: a VST2 program whose chunk is the patch."""
+    state = patch.state()
+    size = surge.FXP.size - 8 + len(state)
+    head = surge.FXP.pack(
+        b"CcnK", size, b"FPCh", 1, b"cjs3", 1, 1, name.ljust(28, b"\0"), len(state)
+    )
+    return head + state
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_surge_xt_patch_file_is_a_vst2_program_around_the_patch() -> None:
+    name, patch = surge.read_fxp(fxp(surge.Patch(XML)))
+    assert (name, patch) == ("Init Saw", surge.Patch(XML))  # the name its XML gives
+    nameless = surge.Patch(XML.replace(' name="Init Saw"', ""))
+    assert surge.read_fxp(fxp(nameless, b"Old Name"))[0] == "Old Name"
+    with pytest.raises(surge.SurgeError, match="not a Surge XT patch file"):
+        surge.read_fxp(fxp(surge.Patch(XML)).replace(b"cjs3", b"xxxx"))
+    with pytest.raises(surge.SurgeError, match="too short"):
+        surge.read_fxp(b"CcnK")
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_patchs_values_and_what_another_changes_by_storage_name() -> None:
+    patch = surge.Patch(XML)
+    assert surge.values(patch) == {
+        "volume": "-2.000000",
+        "a_osc1_type": "0",
+        "a_osc1_retrigger": "0",
+        "a_filter1_cutoff": "3.000000",
+    }
+    turned = surge.set_values(patch, {"a_osc1_type": 9, "a_filter1_cutoff": 1.5})
+    assert surge.changes(patch, turned) == {"a_osc1_type": "9", "a_filter1_cutoff": "1.500000"}
+    assert surge.changes(patch, patch) == {}
+    steady = surge.set_matching(patch, r"a_osc\d_retrigger", 1)
+    assert surge.changes(patch, steady) == {"a_osc1_retrigger": "1"}
+    with pytest.raises(surge.SurgeError, match="no parameter like b_drift"):
+        surge.set_matching(patch, "b_drift", 0.0)

@@ -18,6 +18,14 @@ as a binary property list and the VST3's in a VST3 preset, the patch in its
 any of these, edits it, and frames it again as it was, so Renoise loads it
 as its own; ``framing`` says what it found, for scripts/renoise-check to
 report how Renoise frames each format.
+
+Outside Renoise, a JUCE host such as pedalboard keeps a VST3's state as
+"VC2!", the size of an XML document, the document and a NUL; the document
+holds the component's state in JUCE's own base64 (``juce_decode``), and that
+is the patch with JUCE's data after it (Dean's Mac, 2026-11-29).
+``host_patch`` reads the patch there and ``host_state`` puts one in, for
+scripts/surge_lab.py. Surge XT's own patch files (.fxp) are a VST2 program
+around the patch (``read_fxp``).
 """
 
 from __future__ import annotations
@@ -39,6 +47,13 @@ LIST_MAGIC = b"List"
 ENTRY = struct.Struct("<4sqq")  # a VST3 preset chunk's id, where it starts, its size
 DUMPED = 48  # bytes shown of what comes before and after a patch
 CDATA = ("<![CDATA[", "]]>")  # how Renoise 3.5.4 wraps a chunk's base64 (renoise-check, 2026-11-29)
+JUCE_DIGITS = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"  # 6 bits each
+VC2 = struct.Struct("<4sI")  # "VC2!", then the XML's size: how a JUCE host keeps a state
+VC2_MAGIC = b"VC2!"
+COMPONENT = re.compile(rb"(<IComponent>)([^<]*)(</IComponent>)")
+FXP = struct.Struct(">4si4si4sii28si")  # a VST2 program: "CcnK", its size, "FPCh", its
+# version, the plug-in's id ("cjs3"), its version, its parameters, its name, its chunk's size
+FXP_MAGIC = (b"CcnK", b"FPCh", b"cjs3")
 
 
 class SurgeError(ValueError):
@@ -279,6 +294,31 @@ def set_values(patch: Patch, values: Mapping[str, float]) -> Patch:
     return replace(patch, xml=xml)
 
 
+def set_matching(patch: Patch, storage: str, wanted: float) -> Patch:
+    """The patch with every parameter whose storage name matches the regular
+    expression ``storage`` (whole names only) set to ``wanted``, written as
+    ``set_values`` writes it. A patch with none of them is refused."""
+    found = [name for name in values(patch) if re.fullmatch(storage, name)]
+    if not found:
+        raise SurgeError(f"the patch has no parameter like {storage}")
+    return set_values(patch, dict.fromkeys(found, wanted))
+
+
+ELEMENT = re.compile(r'<(\w+)\b[^>]*?\bvalue="([^"]*)"')
+
+
+def values(patch: Patch) -> dict[str, str]:
+    """Every parameter's value as the patch writes it, by storage name, in order."""
+    return dict(ELEMENT.findall(patch.xml.split("<parameters>", 1)[-1].split("</parameters>")[0]))
+
+
+def changes(base: Patch, patch: Patch) -> dict[str, str]:
+    """The parameters ``patch`` writes differently from ``base``, by storage
+    name: with ``set_values``, they make ``base`` into ``patch``."""
+    before = values(base)
+    return {name: now for name, now in values(patch).items() if before.get(name) != now}
+
+
 META = re.compile(r'(<meta\b[^>]*?\bname=")([^"]*)(")')
 
 
@@ -295,3 +335,76 @@ def renamed(patch: Patch, new: str) -> Patch:
     if not count:
         raise SurgeError("the patch has no <meta> name")
     return replace(patch, xml=xml)
+
+
+def juce_encode(data: bytes) -> str:
+    """Bytes in JUCE's own base64 (MemoryBlock::toBase64Encoding): their
+    count, a dot, then six bits a digit, least significant first."""
+    digits: list[str] = []
+    for at in range(0, len(data), 3):
+        group = int.from_bytes(data[at : at + 3], "little")
+        digits += [JUCE_DIGITS[(group >> (6 * k)) & 63] for k in range(4)]
+    return f"{len(data)}." + "".join(digits[: (len(data) * 8 + 5) // 6])
+
+
+def juce_decode(text: str) -> bytes:
+    """The bytes of JUCE's own base64 (``juce_encode``). Anything but its
+    digits, apart from white space, is refused."""
+    count, dot, digits = text.strip().partition(".")
+    if not dot or not count.isdigit():
+        raise SurgeError("not JUCE's base64: it starts with no size and a dot")
+    index = {digit: n for n, digit in enumerate(JUCE_DIGITS)}
+    try:
+        sixes = [index[c] for c in digits if not c.isspace()]
+    except KeyError as exc:
+        raise SurgeError(f"not JUCE's base64: {exc.args[0]!r} isn't one of its digits") from exc
+    found = bytearray()
+    for at in range(0, len(sixes), 4):
+        group = sum(six << (6 * k) for k, six in enumerate(sixes[at : at + 4]))
+        found += group.to_bytes(3, "little")
+    if len(found) < int(count):
+        raise SurgeError(f"JUCE's base64 that says it holds {count} bytes, in {len(found)}")
+    return bytes(found[: int(count)])
+
+
+def _host_xml(raw: bytes) -> bytes:
+    if len(raw) < VC2.size or raw[:4] != VC2_MAGIC:
+        raise SurgeError("not a JUCE host's VST3 state: it doesn't start with VC2!")
+    _, size = VC2.unpack_from(raw)
+    if VC2.size + size > len(raw):
+        raise SurgeError(f"a JUCE host's state whose XML says it is {size} bytes, in {len(raw)}")
+    return raw[VC2.size : VC2.size + size]
+
+
+def _icomponent(raw: bytes) -> re.Match[bytes]:
+    found = COMPONENT.search(_host_xml(raw))
+    if found is None:
+        raise SurgeError("a JUCE host's VST3 state with no <IComponent>")
+    return found
+
+
+def host_patch(raw: bytes) -> Patch:
+    """The patch in a JUCE host's VST3 state (pedalboard's ``raw_state``)."""
+    return _find(juce_decode(_icomponent(raw).group(2).decode("ascii")), "IComponent").patch
+
+
+def host_state(raw: bytes, patch: Patch) -> bytes:
+    """A JUCE host's VST3 state with ``patch`` in place of its own, and every
+    other byte, JUCE's data after the patch among them, kept."""
+    xml, found = _host_xml(raw), _icomponent(raw)
+    state = _splice(juce_decode(found.group(2).decode("ascii")), lambda _: patch)
+    text = juce_encode(state).encode("ascii")
+    made = xml[: found.start(2)] + text + xml[found.end(2) :]
+    return VC2.pack(VC2_MAGIC, len(made)) + made + b"\0"
+
+
+def read_fxp(data: bytes) -> tuple[str, Patch]:
+    """A Surge XT patch file's name and patch: a VST2 program ("CcnK", "FPCh",
+    the plug-in's id "cjs3") whose chunk is the patch."""
+    if len(data) < FXP.size:
+        raise SurgeError("too short for a Surge XT patch file")
+    magic, _, kind, _, plugin, _, _, raw_name, size = FXP.unpack_from(data)
+    if (magic, kind, plugin) != FXP_MAGIC:
+        raise SurgeError(f"not a Surge XT patch file: {magic!r} {kind!r} {plugin!r}")
+    patch, _ = read_patch(data[FXP.size : FXP.size + size])
+    return name(patch) or raw_name.split(b"\0")[0].decode("latin-1"), patch

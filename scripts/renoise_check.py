@@ -669,12 +669,17 @@ def plugged_song(
 
 
 def found_song(folder: Path, vst3: bool) -> dict[str, luadata.Data]:
-    """Song P: Surge XT as it comes, the Audio Unit's parameters described."""
-    tracks = [("au", song_plan.Plugin(SURGE, "AU", describe=True))]
+    """Song P: Surge XT as it comes, and a third instrument of its own whose
+    Audio Unit has its parameters described. Describing turns every knob, and
+    Surge XT takes a knob's change on its own time, so a described Surge XT can
+    keep a value it was swept through (renoise-check, 2026-11-29): job 5 reuses
+    only the states of instruments nobody turned."""
+    tracks = [("au", song_plan.Plugin(SURGE, "AU"))]
     renders = [("au", 1)]
     if vst3:
         tracks.append(("vst3", song_plan.Plugin(SURGE, "VST3")))
         renders += [("vst3", 2), ("vst3 again", 2)]
+    tracks.append(("described", song_plan.Plugin(SURGE, "AU", describe=True)))
     return plugged_song(folder, "P", tracks, renders)
 
 
@@ -707,13 +712,25 @@ def to_sine(patch: surge.Patch) -> surge.Patch:
     return surge.renamed(surge.set_values(patch, {"a_osc1_type": SINE}), PATCH_NAME)
 
 
+def steadied(patch: surge.Patch) -> surge.Patch:
+    """The patch with chance taken out in its own XML, as ``steadying`` does
+    with settings: every oscillator retriggered, and no drift."""
+    retriggered = surge.set_matching(patch, r"[ab]_osc\d_retrigger", 1)
+    return surge.set_matching(retriggered, r"[ab]_\w*drift", 0.0)
+
+
+def sine_and_steady(patch: surge.Patch) -> surge.Patch:
+    return steadied(to_sine(patch))
+
+
 def patched_song(
     folder: Path, found: dict[str, dict[str, Any]], described: Sequence[dict[str, Any]]
 ) -> tuple[dict[str, luadata.Data], str, list[str]]:
     """Song Q, from what P showed: the Audio Unit with its first oscillator set
     to a sine as a parameter, each format given a patch edited from its own
-    to do the same, and the Audio Unit given its own state back. Returns the
-    song, that oscillator's parameter, and the patches that couldn't be made."""
+    to do the same (and steadied in its XML, so no knob is turned after it),
+    and the Audio Unit given its own state back. Returns the song, that
+    oscillator's parameter, and the patches that couldn't be made."""
     osc = sorted(named(described, "a", "osc", "1", "type"), key=len)
     if not osc:
         raise CheckFailed(f"{SURGE} has no parameter like 'A Osc 1 Type' to compare a patch with")
@@ -725,11 +742,11 @@ def patched_song(
         if shown not in found:
             continue
         try:
-            edited = surge.with_patch(chunk_of(found[shown]["preset"]), to_sine)
+            edited = surge.with_patch(chunk_of(found[shown]["preset"]), sine_and_steady)
         except surge.SurgeError as exc:
             problems.append(f"the {kind}'s state couldn't be edited: {exc}")
             continue
-        tracks.append((track, song_plan.Plugin(SURGE, kind, edited, steady)))
+        tracks.append((track, song_plan.Plugin(SURGE, kind, edited)))
     tracks.append(("same", song_plan.Plugin(SURGE, "AU", chunk_of(found["au"]["preset"]))))
     renders = [(track, n) for n, (track, _) in enumerate(tracks, start=1)]
     renders += [(f"{track} again", n) for track, n in renders if track == "patch"]
@@ -741,6 +758,8 @@ def harmonic_db(data: np.ndarray, rate: int) -> float:
     6 for a saw, far more for a sine."""
     first, last = (round(s * rate) for s in HELD_S)
     part = mono(data[first:last])
+    if not part.size or float(np.abs(part).max()) <= audio.SILENCE:
+        return math.nan  # silent where the chord is held
     spectrum = np.abs(np.fft.rfft(part * np.hanning(len(part))))
     freqs = np.fft.rfftfreq(len(part), 1 / rate)
 
@@ -749,6 +768,19 @@ def harmonic_db(data: np.ndarray, rate: int) -> float:
         return float(20 * np.log10(spectrum[near].max() + 1e-12))
 
     return level(ROOT_HZ) - level(2 * ROOT_HZ)
+
+
+def heard(data: np.ndarray, rate: int) -> str:
+    """A render's level for the report: its peak and RMS, and when it's heard."""
+    flat = mono(data)
+    peak = float(np.abs(flat).max()) if flat.size else 0.0
+    if peak <= audio.SILENCE:
+        return "silent"
+    loud = np.nonzero(np.abs(flat) > audio.SILENCE)[0]
+    return (
+        f"peak {audio.db(peak):.1f} dBFS, RMS {audio.db(audio.rms(flat)):.1f} dBFS, "
+        f"heard from {loud[0] / rate:.3f} to {loud[-1] / rate:.3f} s"
+    )
 
 
 def difference(a: np.ndarray, b: np.ndarray) -> float:
@@ -760,7 +792,37 @@ def difference(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def shows_of(plugin: dict[str, Any]) -> dict[str, str]:
-    return {p["name"]: p["shows"] for p in plugin["parameters"]}
+    """What each parameter shows, without the space Renoise 3.5.4 ends every
+    plug-in value with ("Sine "; renoise-check, 2026-11-29)."""
+    return {p["name"]: str(p["shows"]).strip() for p in plugin["parameters"]}
+
+
+def held_in(plugin: dict[str, Any], storage: str) -> str:
+    """A parameter's value as the plug-in's own state holds it, by its storage name."""
+    try:
+        return surge.value(surge.find(chunk_of(plugin["preset"])).patch, storage) or "missing"
+    except surge.SurgeError as exc:
+        return f"unreadable ({exc})"
+
+
+def report_states(made: dict[str, dict[str, Any]], osc: str) -> None:
+    """What each of Q's Surge XTs shows for its first oscillator, and what its
+    own state holds: Renoise's display and the plug-in's state can disagree."""
+    for track, plugin in made.items():
+        print(
+            f"  {track}: {osc} shows {shows_of(plugin).get(osc)!r}; its state holds "
+            f"a_osc1_type={held_in(plugin, 'a_osc1_type')}, and effects {effects_in(plugin)}"
+        )
+
+
+def effects_in(plugin: dict[str, Any]) -> str:
+    """The effect slots the plug-in's own state turns on, by storage name."""
+    try:
+        held = surge.values(surge.find(chunk_of(plugin["preset"])).patch)
+    except surge.SurgeError as exc:
+        return f"unreadable ({exc})"
+    on = {k: v for k, v in held.items() if re.fullmatch(r"\w*fx\w*_type", k) and v != "0"}
+    return ", ".join(f"{k}={v}" for k, v in on.items()) or "none on"
 
 
 def report_plugins(plugins: dict[str, dict[str, Any]]) -> None:
@@ -816,18 +878,29 @@ def patches_wrong(
 def sounds_wrong(folder: Path, made: dict[str, dict[str, Any]]) -> list[str]:
     """What Q's renders say: each sine is a sine, and the patch renders the
     same twice. P's VST3 is compared with itself too, for the record."""
+    for path in sorted(folder.glob("[PQ] *.wav")):
+        data, rate = audio.read(path)
+        print(f"{path.stem}: {heard(data, rate)}")
     saw, rate = audio.read(folder / "P au.wav")
     gap = harmonic_db(saw, rate)
     print(f"P au, as it comes: its root's second harmonic is {gap:.1f} dB under it")
-    wrong = []
+    wrong = ["P au is silent where its chord is held"] if math.isnan(gap) else []
     for track in ("set", "patch", "vstpatch"):
         if track not in made:
             continue
         sound, _ = audio.read(folder / f"Q {track}.wav")
         found = harmonic_db(sound, rate)
         print(f"Q {track}: its root's second harmonic is {found:.1f} dB under it")
-        if found < gap + SAW_GAP_DB:
+        if math.isnan(found):
+            wrong.append(f"Q {track} is silent where its chord is held")
+        elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
             wrong.append(f"Q {track} doesn't sound like a sine ({found:.1f} dB, a saw {gap:.1f})")
+    return wrong + twice_wrong(folder)
+
+
+def twice_wrong(folder: Path) -> list[str]:
+    """Whether the patch rendered twice renders the same; P's VST3 too, for the record."""
+    wrong = []
     for first, second in (("P vst3", "P vst3 again"), ("Q patch", "Q patch again")):
         if not (folder / f"{second}.wav").exists():
             continue
@@ -930,6 +1003,7 @@ class Check:
             print("  the Audio Unit's patch, as Renoise keeps it once loaded:")
             for line in surge.framing(chunk_of(made["patch"]["preset"])):
                 print(f"    {line}")
+        report_states(made, osc)
         wrong = problems + patches_wrong(found, made, osc) + sounds_wrong(folder, made)
         if wrong:
             raise CheckFailed(f"{SURGE} didn't take its patches:\n  " + "\n  ".join(wrong))

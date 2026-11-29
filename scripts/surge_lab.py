@@ -1,0 +1,922 @@
+"""Surge XT's sounds, explored outside Renoise (spec/components/renoise.md: REQ-REN-14).
+
+Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
+
+    uv run --with pedalboard==0.9.26 python scripts/surge_lab.py [--block BM-LTFS-01]
+        [--voices bass,stabs] [--per-voice 6] [--variants 4] [--limit N] [--seed 1]
+
+1. Survey: every patch Surge XT installed plays a probe note (C3, held for a
+   second), and the lab measures it: its level, attack, sustain, release,
+   brightness, noise, movement, low end and stereo width. The measurements are
+   kept in survey.json and reused for a patch file that hasn't changed.
+2. Cast: for each of the block's voices, the patches whose category suits it
+   and whose measurements fit it, picked to differ from each other, best first.
+   The horn's are ranked by the matcher's distance to the song's own horn
+   (REQ-MAT-03) when the reference is on this computer.
+3. Vary: on each voice's best patches, Surge XT's own dimensions (oscillator
+   and filter models, waveshapers, effects, and the amp envelope for a drum)
+   turned a few at a time. A variant that sounds different from its patch and
+   still suits the voice is kept. Wild ones turn more of them at once, among
+   every dimension the lab knows (filter cutoff and resonance, drive, unison,
+   feedback, modulation rates too), and only have to sound different: Dean
+   asked to explore Surge XT without holding back (2026-11-29).
+4. Audition: each candidate plays the voice's part of the block, alone, at one
+   loudness, as an MP3. A page lists them, and lab.json has a recipe for each:
+   the patch file it starts from and the parameters it changes, by storage
+   name, so a pick can go into a score as text (REQ-REN-13).
+
+Everything goes to data_dir/scratch/surge-lab/<block>: nothing it makes goes in
+the repo. Surge XT takes a new state, or a turned knob, on the next block it
+processes (Dean's Mac, 2026-11-29), so the lab processes a quarter of a second
+of silence after each change before it plays or reads the state back.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import math
+import random
+import re
+import sys
+import time
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+import pyloudnorm
+
+from mph import config, proc
+from mph.bench import audio, projects, score
+from mph.config import Config
+from mph.proc import Runner
+from mph.renoise import surge
+
+RATE = 48000
+SURGE_DATA = Path("/Library/Application Support/Surge XT")
+PATCH_FOLDERS = ("patches_factory", "patches_3rdparty")
+PLUGIN = "/Library/Audio/Plug-Ins/VST3/Surge XT.vst3"
+SETTLE_S = 0.25  # Surge XT takes a new state on the next block it processes
+PROBE = 48  # C3
+PROBE_HELD_S = 1.0
+PROBE_TAIL_S = 1.5
+PROBE_VELOCITY = 100
+HIT = 60  # a drum is played at middle C, as the Renoise take plays a hit (REQ-REN-13)
+PLAIN_VELOCITY = 0.75  # a plain note's velocity against an accented one's (REQ-REN-13)
+HOP_S = 0.005  # the level is measured every 5 ms
+SILENT_DB = -60.0
+RELEASED_DB = -40.0  # the release ends this far under the loudest
+LOUD_DB = -20.0  # frames this close to the loudest count for the spectrum
+FFT = 2048
+LOW_HZ = 150.0
+HEARD_HZ = (30.0, 16000.0)  # the band noise is measured in
+AUDITION_BARS = 8
+TAIL_S = 2.0
+LOUDNESS_LUFS = -18.0
+PEAK_DBFS = -1.0
+POOL = 48  # the best-fitting patches a voice's picks are chosen from
+TRIES = 40  # variants tried for each voice, half of them wild when wild ones are asked for
+DIFFERENT = 1.0  # how far a variant must sound from its patch, in measurements' spread
+SUITS = 0.35  # the fit a variant, or a drum from any category, must keep
+MP3_BITRATE = "192k"
+FFMPEG_TIMEOUT_S = 120.0
+
+# What a voice's sound measures when it suits it: (measurement, lowest, highest).
+Ranges = tuple[tuple[str, float, float], ...]
+LOGGED = {"attack_s", "release_s", "centroid_hz"}  # compared in octaves
+SCALES = {"sustain_db": 12.0, "flatness": 0.25, "low": 0.25, "movement": 0.25, "width": 0.5}
+
+# Surge XT's dimensions, by the words in its parameters' names (Renoise and
+# pedalboard both name them "A Osc 1 Type", "FX A1 FX Type" and so on).
+MODELS = (("osc", "type"), ("filter", "type"), ("filter", "subtype"), ("waveshaper", "type"))
+EFFECTS = (("fx", "type"),)
+SHAPES = (("amp", "eg", "decay"), ("amp", "eg", "release"), ("amp", "eg", "attack"))
+CHARACTER = (
+    ("filter", "cutoff"), ("filter", "resonance"), ("waveshaper", "drive"), ("feedback",),
+    ("unison", "detune"), ("unison", "voices"), ("lfo", "rate"), ("osc", "shape"), ("drift",),
+)  # fmt: skip
+WILD = MODELS + EFFECTS + SHAPES + CHARACTER  # a wild variant may turn any of these
+REFUSED = ("audio in", "vocoder")  # values a variant mustn't turn to: they need an input
+
+
+@dataclass(frozen=True, slots=True)
+class Role:
+    """What suits a voice: words in a patch's category or folders, the
+    measurements that fit it, and the dimensions its variants turn."""
+
+    kinds: tuple[str, ...]
+    ranges: Ranges
+    drum: bool = False
+    turns: tuple[tuple[str, ...], ...] = MODELS + EFFECTS
+
+
+# The measurements that suit each voice, lowest..highest ("." for any).
+FITS = """
+voice    attack_s   sustain_db  release_s  centroid_hz  flatness  low      width
+kick     0..0.01    .           0.08..0.6  40..400      0..0.3    0.35..1  .
+clap     0..0.02    .           0.05..0.6  700..4000    0.2..1    .        .
+chh      0..0.01    .           0.02..0.25 4500..15000  0.3..1    .        .
+ohh      0..0.01    .           0.2..1     4000..15000  0.3..1    .        .
+ride     0..0.01    .           0.4..2.5   3000..12000  0.1..0.8  .        .
+rim      0..0.005   .           0.01..0.2  400..3500    0..0.4    .        .
+shaker   0..0.03    .           0.03..0.3  4000..13000  0.4..1    .        .
+bass     0..0.03    .           .          80..1500     0..0.2    0.15..1  .
+stabs    0..0.015   -60..-3     .          300..4000    0..0.25   .        .
+organ    0..0.03    -9..0       .          300..4000    0..0.2    .        .
+strings  0.03..0.8  -6..0       .          300..5000    0..0.3    .        0.15..2
+horn     0.01..0.3  -6..0       .          300..3000    0..0.2    .        .
+"""
+DRUMS = ("perc", "drum", "kit", "fx")
+KINDS = {
+    "kick": (*DRUMS, "kick", "bd"),
+    "clap": (*DRUMS, "clap", "snare"),
+    "chh": (*DRUMS, "hat", "hh", "cymbal"),
+    "ohh": (*DRUMS, "hat", "hh", "cymbal"),
+    "ride": (*DRUMS, "ride", "cymbal", "bell"),
+    "rim": (*DRUMS, "rim", "wood", "click", "block"),
+    "shaker": (*DRUMS, "shak", "maraca"),
+    "bass": ("bass",),
+    "stabs": ("chord", "key", "pluck", "poly", "stab", "organ"),
+    "organ": ("organ", "key", "poly", "chord"),
+    "strings": ("pad", "string", "poly", "ensemble"),
+    "horn": ("brass", "wind", "lead", "horn"),
+}
+
+
+def roles(table: str = FITS) -> dict[str, Role]:
+    """Each voice's role, from FITS and KINDS; a drum's variants turn its amp envelope too."""
+    header, *rows = [line.split() for line in table.strip().splitlines()]
+    found = {}
+    for voice, *cells in rows:
+        ranges = tuple(
+            (name, *(float(v) for v in cell.split("..")))
+            for name, cell in zip(header[1:], cells, strict=True)
+            if cell != "."
+        )
+        drum = KINDS[voice][: len(DRUMS)] == DRUMS
+        turns = MODELS + EFFECTS + (SHAPES if drum else ())
+        found[voice] = Role(KINDS[voice], ranges, drum, turns)  # type: ignore[arg-type]
+    return found
+
+
+ROLES = roles()
+PARTS = {"strings": ("strings_a", "strings_b")}  # a lab voice that plays several of the score's
+
+
+@dataclass(frozen=True, slots=True)
+class Note:
+    pitch: int  # MIDI
+    at_s: float
+    length_s: float
+    velocity: int  # 1 to 127
+
+
+@dataclass(frozen=True, slots=True)
+class Knob:
+    """One of the synth's parameters, as a host sees it."""
+
+    name: str
+    steps: int  # 0 for a continuous one
+    raw: float  # 0 to 1
+    shows: str
+
+
+class Synth(Protocol):
+    """Surge XT as the lab plays it."""
+
+    def load(self, patch: surge.Patch) -> None: ...
+
+    def patch(self) -> surge.Patch: ...
+
+    def play(self, notes: Sequence[Note], seconds: float, rate: int) -> np.ndarray: ...
+
+    def knobs(self) -> list[Knob]: ...
+
+    def turn(self, values: Mapping[str, float]) -> list[Knob]: ...
+
+
+class Pedalboard:
+    """Surge XT's VST3, hosted by pedalboard (only on the Mac, through uv run --with)."""
+
+    def __init__(self, path: str = PLUGIN) -> None:
+        import pedalboard  # noqa: PLC0415
+
+        self.plugin = pedalboard.load_plugin(path)
+        # The plug-in's own parameter list: pedalboard's dictionary would read
+        # every parameter's text at a thousand points first.
+        self.params = {p.name: p for p in self.plugin._parameters}
+
+    def _settle(self, rate: int = RATE) -> None:
+        try:
+            self.plugin([], duration=SETTLE_S, sample_rate=rate, num_channels=2)
+        except TypeError:  # no MIDI at all: a block of silence in, as an effect takes it
+            self.plugin.process(np.zeros((2, round(SETTLE_S * rate)), np.float32), rate)
+
+    def load(self, patch: surge.Patch) -> None:
+        self.plugin.raw_state = surge.host_state(self.plugin.raw_state, patch)
+        self._settle()
+
+    def patch(self) -> surge.Patch:
+        return surge.host_patch(self.plugin.raw_state)
+
+    def play(self, notes: Sequence[Note], seconds: float, rate: int) -> np.ndarray:
+        self._settle(rate)
+        played = self.plugin(midi(notes), duration=seconds, sample_rate=rate, num_channels=2)
+        return np.ascontiguousarray(np.asarray(played, dtype=np.float32).T)
+
+    def knobs(self) -> list[Knob]:
+        return [
+            Knob(name, int(p.num_steps) if p.is_discrete else 0, float(p.raw_value), p.string_value)
+            for name, p in self.params.items()
+        ]
+
+    def turn(self, values: Mapping[str, float]) -> list[Knob]:
+        for name, raw in values.items():
+            self.params[name].raw_value = raw
+        self._settle()
+        return [k for k in self.knobs() if k.name in values]
+
+
+def midi(notes: Sequence[Note]) -> list[tuple[bytes, float]]:
+    """Note-ons and note-offs with their times, a note-off first where both fall."""
+    found = [(n.at_s, 1, bytes([0x90, n.pitch, n.velocity])) for n in notes]
+    found += [(n.at_s + n.length_s, 0, bytes([0x80, n.pitch, 0])) for n in notes]
+    return [(message, at) for at, _, message in sorted(found)]
+
+
+# --- the survey ------------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class Found:
+    """One patch file, played and measured."""
+
+    path: str  # from Surge XT's data folder, e.g. "patches_factory/Basses/Fat.fxp"
+    name: str
+    category: str  # its own category, then its folders, lower case
+    source: str  # "factory", or the third-party folder (its author)
+    stamp: str  # the file's size and time, to know when it changed
+    measures: dict[str, float] = field(default_factory=dict)
+    error: str = ""
+
+    @property
+    def heard(self) -> bool:
+        return not self.error and self.measures.get("level_db", SILENT_DB) > SILENT_DB
+
+
+def patch_files(data: Path) -> list[Path]:
+    return sorted(p for folder in PATCH_FOLDERS for p in (data / folder).rglob("*.fxp"))
+
+
+def stamp(path: Path) -> str:
+    info = path.stat()
+    return f"{info.st_size}:{int(info.st_mtime)}"
+
+
+def describe(path: Path, data: Path) -> tuple[Found, surge.Patch | None]:
+    """A patch file's name, category and source, and its patch (None if it won't read)."""
+    rel = path.relative_to(data)
+    folders = " ".join(rel.parts[1:-1]).lower()
+    source = "factory" if rel.parts[0] == PATCH_FOLDERS[0] else rel.parts[1]
+    found = Found(rel.as_posix(), path.stem, folders, source, stamp(path))
+    try:
+        name, patch = surge.read_fxp(path.read_bytes())
+    except (OSError, surge.SurgeError) as exc:
+        found.error = str(exc)
+        return found, None
+    own = re.search(r'<meta\b[^>]*?\bcategory="([^"]*)"', patch.xml)
+    found.name, found.category = name, f"{own.group(1).lower() if own else ''} {folders}".strip()
+    return found, patch
+
+
+def probe(synth: Synth, rate: int) -> np.ndarray:
+    note = Note(PROBE, 0.0, PROBE_HELD_S, PROBE_VELOCITY)
+    return synth.play([note], PROBE_HELD_S + PROBE_TAIL_S, rate)
+
+
+def survey(
+    synth: Synth,
+    data: Path,
+    kept: Mapping[str, Found],
+    limit: int = 0,
+    say: Callable[[str], None] = print,
+) -> list[Found]:
+    """Every patch file measured: a file that hasn't changed keeps its measurements."""
+    files = patch_files(data)[: limit or None]
+    found, began = [], time.monotonic()
+    for n, path in enumerate(files, start=1):
+        rel = path.relative_to(data).as_posix()
+        if rel in kept and kept[rel].stamp == stamp(path):
+            found.append(kept[rel])
+            continue
+        item, patch = describe(path, data)
+        if patch is not None:
+            try:
+                synth.load(patch)
+                item.measures = measure(probe(synth, RATE), RATE, PROBE_HELD_S)
+            except Exception as exc:  # one patch must not stop the survey
+                item.error = f"{type(exc).__name__}: {exc}"
+        found.append(item)
+        if n % 100 == 0:
+            say(f"surveyed {n} of {len(files)} patches in {time.monotonic() - began:.0f} s")
+    return found
+
+
+# --- measuring -------------------------------------------------------------------
+
+
+def mono(data: np.ndarray) -> np.ndarray:
+    return np.asarray(data.mean(axis=1) if data.ndim > 1 else data, dtype=np.float64)
+
+
+def envelope(flat: np.ndarray, rate: int) -> np.ndarray:
+    hop = max(1, round(HOP_S * rate))
+    frames = len(flat) // hop
+    if not frames:
+        return np.zeros(1)
+    level: np.ndarray = np.sqrt(np.mean(flat[: frames * hop].reshape(frames, hop) ** 2, axis=1))
+    return level
+
+
+def spectra(flat: np.ndarray, rate: int) -> tuple[np.ndarray, np.ndarray]:
+    """The power spectra of the loud frames (within LOUD_DB of the loudest), and their bins."""
+    hop = FFT // 2
+    count = max(1, (len(flat) - FFT) // hop + 1)
+    padded = np.pad(flat, (0, max(0, FFT - len(flat))))
+    frames = np.stack([padded[k * hop : k * hop + FFT] for k in range(count)])
+    power = np.abs(np.fft.rfft(frames * np.hanning(FFT), axis=1)) ** 2
+    loudness = 10 * np.log10(power.sum(axis=1) + 1e-30)
+    loud = power[loudness >= loudness.max() + LOUD_DB]
+    return loud, np.fft.rfftfreq(FFT, 1 / rate)
+
+
+def measure(data: np.ndarray, rate: int, held_s: float) -> dict[str, float]:
+    """What a played note measures: level (dBFS), attack (s), sustain (dB under
+    its loudest, just before the note-off), release (s after the note-off to
+    RELEASED_DB under its loudest), brightness (centroid, Hz), noise (spectral
+    flatness, 0 to 1), low end (share of power under LOW_HZ), movement (how much
+    the spectrum changes frame to frame, 0 to 1) and width (side over mid)."""
+    flat = mono(data)
+    level = envelope(flat, rate)
+    top = float(level.max())
+    if top <= 10 ** (SILENT_DB / 20):
+        return {"level_db": SILENT_DB}
+    hop_s = max(1, round(HOP_S * rate)) / rate
+    off = min(len(level) - 1, max(0, round(held_s / hop_s) - 1))
+    after = np.nonzero(level[off:] < top * 10 ** (RELEASED_DB / 20))[0]
+    loud, freqs = spectra(flat, rate)
+    mean = loud.mean(axis=0) + 1e-30
+    audible = (freqs > HEARD_HZ[0]) & (freqs < HEARD_HZ[1])
+    return {
+        "level_db": audio.db(audio.rms(flat)),
+        "attack_s": float(np.argmax(level >= 0.9 * top)) * hop_s,
+        "sustain_db": audio.db(float(level[off]) / top) if level[off] > 0 else SILENT_DB,
+        "release_s": float(after[0] if after.size else len(level) - off) * hop_s,
+        "centroid_hz": float((mean * freqs).sum() / mean.sum()),
+        "flatness": float(np.exp(np.mean(np.log(mean[audible]))) / np.mean(mean[audible])),
+        "low": float(mean[freqs < LOW_HZ].sum() / mean.sum()),
+        "movement": movement(loud),
+        "width": width(data),
+    }
+
+
+def movement(loud: np.ndarray) -> float:
+    """1 minus the mean likeness (cosine) of each loud frame's spectrum to the next."""
+    if len(loud) < 2:  # noqa: PLR2004
+        return 0.0
+    mags = np.sqrt(loud)
+    mags /= np.linalg.norm(mags, axis=1, keepdims=True) + 1e-30
+    return float(1 - np.mean(np.sum(mags[1:] * mags[:-1], axis=1)))
+
+
+def width(data: np.ndarray) -> float:
+    if data.ndim < 2 or data.shape[1] < 2:  # noqa: PLR2004
+        return 0.0
+    mid, side = (data[:, 0] + data[:, 1]) / 2, (data[:, 0] - data[:, 1]) / 2
+    return float(audio.rms(side) / max(audio.rms(mid), 1e-12))
+
+
+def fit(role: Role, measures: Mapping[str, float]) -> float:
+    """How well measurements suit a voice: 1 inside every range, less the further out."""
+    penalty = 0.0
+    for name, lowest, highest in role.ranges:
+        value, low, high = measures.get(name, 0.0), lowest, highest
+        if name in LOGGED:
+            floor = 1e-3 if name != "centroid_hz" else 1.0
+            value, low, high = (math.log2(max(v, floor)) for v in (value, low, high))
+            penalty += max(0.0, low - value, value - high)
+        else:
+            penalty += max(0.0, low - value, value - high) / SCALES[name]
+    return math.exp(-penalty)
+
+
+def point(measures: Mapping[str, float]) -> np.ndarray:
+    """Measurements as a point, each in a unit where a step is about as far to the ear."""
+    return np.array(
+        [
+            math.log2(measures.get("attack_s", 0.0) + 1e-3),
+            measures.get("sustain_db", SILENT_DB) / SCALES["sustain_db"],
+            math.log2(measures.get("release_s", 0.0) + 1e-2),
+            math.log2(max(measures.get("centroid_hz", 1.0), 1.0)),
+            measures.get("flatness", 0.0) / SCALES["flatness"],
+            measures.get("low", 0.0) / SCALES["low"],
+            measures.get("movement", 0.0) / SCALES["movement"],
+            measures.get("width", 0.0) / SCALES["width"],
+        ]
+    )
+
+
+# --- casting ---------------------------------------------------------------------
+
+
+def suits(role: Role, found: Found) -> bool:
+    words = f"{found.category} {found.path.lower().removesuffix('.fxp')}"  # "fx" isn't ".fxp"
+    named = any(kind in words for kind in role.kinds)
+    return named or (role.drum and fit(role, found.measures) >= SUITS)
+
+
+def diverse(ranked: Sequence[Found], role: Role, count: int) -> list[Found]:
+    """Up to ``count`` of ``ranked``: the first, then each time the one furthest
+    from those picked, nearer the front counting for more."""
+    if not ranked:
+        return []
+    points = {id(f): point(f.measures) for f in ranked}
+    picks = [ranked[0]]
+    while len(picks) < min(count, len(ranked)):
+        rest = [f for f in ranked if all(f is not p for p in picks)]
+
+        def far(f: Found) -> float:
+            gap = min(float(np.linalg.norm(points[id(f)] - points[id(p)])) for p in picks)
+            return gap * (0.5 + fit(role, f.measures))
+
+        picks.append(max(rest, key=far))
+    return picks
+
+
+def cast(
+    role: Role, found: Sequence[Found], count: int, closeness: Mapping[str, float] | None = None
+) -> list[Found]:
+    """A voice's patches: suited, heard, the best fitting (or the closest to its
+    reference), then picked to differ."""
+    pool = [f for f in found if f.heard and suits(role, f)]
+    if closeness:
+        pool = sorted((f for f in pool if f.path in closeness), key=lambda f: closeness[f.path])
+    else:
+        pool.sort(key=lambda f: -fit(role, f.measures))
+    return diverse(pool[:POOL], role, count)
+
+
+# --- the block's parts -------------------------------------------------------------
+
+
+def velocity(event: score.Event, plain: float) -> int:
+    return max(1, min(127, round(127 * event.velocity * (1.0 if event.accent else plain))))
+
+
+def notes_of(loaded: score.Score, events: Sequence[score.Event], name: str) -> list[Note]:
+    """A voice's notes as the Renoise take plays them (REQ-REN-13): a chord's
+    notes together, a plain note softer than an accented one, a tied note held
+    until just after the next starts, and a hit at middle C."""
+    own = sorted((e for e in events if e.voice == name), key=lambda e: e.time_s)
+    voice = loaded.voice(name)
+    shape = voice.chord or (0,)
+    plain = PLAIN_VELOCITY if any(e.accent for e in own) else 1.0
+    found = []
+    for n, event in enumerate(own):
+        length = event.length_s or loaded.beat_s / 4
+        if event.tie and n + 1 < len(own):
+            length = own[n + 1].time_s - event.time_s + 0.01
+        pitches = [event.pitch + above for above in shape] if event.pitch else [HIT]
+        found += [Note(p, event.time_s, length, velocity(event, plain)) for p in pitches]
+    return found
+
+
+def part(
+    loaded: score.Score, events: Sequence[score.Event], voice: str
+) -> tuple[list[Note], float]:
+    """A lab voice's notes over up to AUDITION_BARS from the first bar it plays
+    in, starting at 0, and how long to play them for (with a tail)."""
+    names = [n for n in PARTS.get(voice, (voice,)) if any(v.name == n for v in loaded.voices)]
+    notes = sorted(
+        (n for name in names for n in notes_of(loaded, events, name)), key=lambda n: n.at_s
+    )
+    if not notes:
+        return [], 0.0
+    bar_s = 4 * loaded.beat_s
+    start = math.floor(notes[0].at_s / bar_s + 1e-9) * bar_s
+    end = start + AUDITION_BARS * bar_s
+    kept = [replace(n, at_s=n.at_s - start) for n in notes if n.at_s < end]
+    last = max(n.at_s + n.length_s for n in kept)
+    return kept, min(last, end - start) + TAIL_S
+
+
+# --- variants ----------------------------------------------------------------------
+
+
+def words(name: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", name.lower()))
+
+
+def dimensions(role: Role, knobs: Sequence[Knob]) -> dict[tuple[str, ...], list[Knob]]:
+    """The synth's knobs for each dimension a voice's variants turn, scene B's left out."""
+    found: dict[tuple[str, ...], list[Knob]] = {}
+    for turn in role.turns:
+        hits = [
+            k for k in knobs if set(turn) <= words(k.name) and not k.name.lower().startswith("b ")
+        ]
+        if hits:
+            found[turn] = hits
+    return found
+
+
+def new_value(knob: Knob, rng: random.Random) -> float:
+    """Somewhere else for a knob: another of a choice's steps, or anywhere on a continuous one."""
+    if knob.steps > 1:
+        now = round(knob.raw * (knob.steps - 1))
+        step = rng.choice([s for s in range(knob.steps) if s != now])
+        return step / (knob.steps - 1)
+    return rng.random()
+
+
+def refused(turned: Iterable[Knob]) -> bool:
+    return any(k.shows.strip().lower().startswith(REFUSED) for k in turned if k.steps > 1)
+
+
+@dataclass(slots=True)
+class Variant:
+    base: Found
+    turned: list[Knob]
+    measures: dict[str, float]
+    changes: dict[str, str]  # from the patch as Surge XT writes it back
+    patch: surge.Patch  # the variant, as Surge XT writes it
+
+
+def try_variant(
+    synth: Synth, base: Found, *, dims: Mapping[tuple[str, ...], list[Knob]], most: int,
+    rng: random.Random,
+) -> Variant | None:  # fmt: skip
+    """The loaded patch with one to ``most`` of its dimensions turned,
+    measured; None when it turned to something refused or went silent."""
+    loaded = synth.patch()
+    chosen = rng.sample(sorted(dims), k=min(len(dims), rng.randint(1, most)))
+    knobs = [rng.choice(dims[d]) for d in chosen]
+    turned = synth.turn({k.name: new_value(k, rng) for k in knobs})
+    if refused(turned):
+        return None
+    measures = measure(probe(synth, RATE), RATE, PROBE_HELD_S)
+    if measures["level_db"] <= SILENT_DB:
+        return None
+    made = synth.patch()
+    return Variant(base, turned, measures, surge.changes(loaded, made), made)
+
+
+def vary(
+    synth: Synth, role: Role, bases: Sequence[Found], patches: Mapping[str, surge.Patch], *,
+    count: int, wild: int, rng: random.Random,
+) -> tuple[list[Variant], list[Variant]]:  # fmt: skip
+    """Variants of a voice's best patches that sound different from their
+    patch, each lot picked to differ: up to ``count`` that turn the voice's
+    own dimensions and still suit it, and up to ``wild`` that turn up to four
+    of every dimension the lab knows and needn't suit it."""
+    if not bases or not count + wild:
+        return [], []
+    suited: list[Variant] = []
+    strange: list[Variant] = []
+    for n in range(TRIES):
+        base, free = bases[n % len(bases)], bool(wild and (not count or n % 2))
+        synth.load(patches[base.path])
+        dims = dimensions(replace(role, turns=WILD) if free else role, synth.knobs())
+        most = 4 if free else 3
+        variant = try_variant(synth, base, dims=dims, most=most, rng=rng) if dims else None
+        if variant is None or not variant.changes:
+            continue
+        apart = float(np.linalg.norm(point(variant.measures) - point(base.measures)))
+        if apart >= DIFFERENT and (free or fit(role, variant.measures) >= SUITS):
+            (strange if free else suited).append(variant)
+    return pick_variants(suited, role, count), pick_variants(strange, role, wild)
+
+
+def pick_variants(kept: Sequence[Variant], role: Role, count: int) -> list[Variant]:
+    as_found = [Found(f"{v.base.path}#{n}", "", "", "", "", v.measures) for n, v in enumerate(kept)]
+    chosen = {
+        f.path for f in diverse(sorted(as_found, key=lambda f: -fit(role, f.measures)), role, count)
+    }
+    return [v for n, v in enumerate(kept) if f"{v.base.path}#{n}" in chosen]
+
+
+# --- the horn against the song's ------------------------------------------------------
+
+
+def closeness_to_reference(
+    cfg: Config, synth: Synth, role: Role, found: Sequence[Found], *,
+    patches: Callable[[str], surge.Patch], match_path: Path, say: Callable[[str], None] = print,
+) -> dict[str, float]:  # fmt: skip
+    """Each suitable patch's distance to the match's reference (REQ-MAT-03),
+    played as the match plays it; empty when the reference isn't here."""
+    from mph.match import fit as fitting  # noqa: PLC0415 - librosa, only when matching
+    from mph.match import matchfile, views  # noqa: PLC0415
+
+    try:
+        match = matchfile.load(match_path)
+        span = fitting.reference_span(cfg, match)
+    except matchfile.MatchError as exc:
+        say(f"the horn isn't ranked against the song's: {exc}")
+        return {}
+    reference = views.look(views.mono(span.audio), span.rate, match.play.notes)
+    pool = sorted(
+        (f for f in found if f.heard and suits(role, f)), key=lambda f: -fit(role, f.measures)
+    )
+    pitches = [round(69 + 12 * math.log2(hz / 440)) for hz in match.play.notes]
+    notes = [Note(p, match.play.at_s, match.play.length_s, PROBE_VELOCITY) for p in pitches]
+    raws = {}
+    for item in pool[:POOL]:
+        synth.load(patches(item.path))
+        played = synth.play(notes, match.reference.length_s, span.rate)
+        raws[item.path] = views.distances(
+            reference, views.look(views.mono(played), span.rate, match.play.notes)
+        )
+    scales = views.scales_of(list(raws.values())) if raws else {}
+    return {path: views.total(raw, scales, dict(match.weights)) for path, raw in raws.items()}
+
+
+# --- auditions --------------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class Candidate:
+    """One sound for a voice, as Dean hears it on the page."""
+
+    voice: str
+    number: int
+    name: str
+    patch: str  # the patch file, from Surge XT's data folder
+    changes: dict[str, str]  # its parameters changed, by storage name (REQ-REN-13)
+    how: str
+    source: str
+    measures: dict[str, float]
+    fit: float
+    closeness: float | None = None
+    file: str = ""
+
+
+def loud(data: np.ndarray, rate: int) -> np.ndarray:
+    """``data`` at LOUDNESS_LUFS, then lowered if its peak would pass PEAK_DBFS."""
+    meter = pyloudnorm.Meter(rate)
+    measured = float(meter.integrated_loudness(data.astype(np.float64)))
+    gain = 10 ** ((LOUDNESS_LUFS - measured) / 20) if math.isfinite(measured) else 1.0
+    peak = float(np.abs(data).max()) * gain
+    if peak > 10 ** (PEAK_DBFS / 20):
+        gain *= 10 ** (PEAK_DBFS / 20) / peak
+    return (data * gain).astype(np.float32)
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:48] or "sound"
+
+
+def audition(
+    synth: Synth, runner: Runner, folder: Path, candidate: Candidate, *, patch: surge.Patch,
+    notes: Sequence[Note], seconds: float,
+) -> None:  # fmt: skip
+    """The candidate playing its voice's part, as an MP3 in ``folder``."""
+    synth.load(patch)
+    played = loud(synth.play(notes, seconds, RATE), RATE)
+    wav = folder / f"{candidate.voice}-{candidate.number:02d}.wav"
+    audio.write_float(wav, played, RATE)
+    mp3 = wav.with_name(f"{wav.stem}-{slug(candidate.name)}.mp3")
+    title = f"{candidate.voice} {candidate.number}: {candidate.name}"
+    done = runner.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-codec:a", "libmp3lame",
+         "-b:a", MP3_BITRATE, "-metadata", f"title={title}", str(mp3)]
+    )  # fmt: skip
+    wav.unlink(missing_ok=True)
+    candidate.file = mp3.name if done.ok else ""
+    if not done.ok:
+        candidate.how += f" (no MP3: {(done.stderr or done.stdout).strip()})"
+
+
+def preset_candidates(
+    voice: str, role: Role, picks: Sequence[Found], closeness: Mapping[str, float]
+) -> list[Candidate]:
+    return [
+        Candidate(
+            voice,
+            n,
+            f.name,
+            f.path,
+            {},
+            "as it comes",
+            f.source,
+            f.measures,
+            fit(role, f.measures),
+            closeness.get(f.path),
+        )
+        for n, f in enumerate(picks, start=1)
+    ]
+
+
+def variant_candidates(
+    voice: str, role: Role, variants: Sequence[Variant], first: int, *, wild: bool = False
+) -> list[Candidate]:
+    found, kind = [], "wild" if wild else "turned"
+    for n, v in enumerate(variants, start=first):
+        turned = ", ".join(f"{k.name} to {k.shows.strip()}" for k in v.turned)
+        how = f"{kind}: {turned}"
+        made = Candidate(
+            voice, n, f"{v.base.name}, {kind}", v.base.path, v.changes, how, v.base.source,
+            v.measures, fit(role, v.measures),
+        )  # fmt: skip
+        found.append(made)
+    return found
+
+
+# --- the page ------------------------------------------------------------------------
+
+PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surge XT lab</title>
+<style>
+:root {{ color-scheme: light dark; --ink: #1d1d1f; --soft: #6e6e73; --line: #d2d2d7;
+         --bg: #fbfbfd; }}
+@media (prefers-color-scheme: dark) {{
+  :root {{ --ink: #f5f5f7; --soft: #a1a1a6; --line: #3a3a3c; --bg: #161617; }}
+}}
+body {{ font: 15px/1.45 -apple-system, system-ui, sans-serif; color: var(--ink);
+       background: var(--bg); max-width: 980px; margin: 0 auto; padding: 16px; }}
+h1 {{ font-size: 22px; }} h2 {{ font-size: 18px; margin-top: 28px; }}
+p.note {{ color: var(--soft); }}
+table {{ border-collapse: collapse; width: 100%; }}
+td {{ border-top: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }}
+td.n {{ width: 2.5em; font-weight: 600; }} audio {{ width: 260px; }}
+.how, .m {{ color: var(--soft); font-size: 13px; }}
+</style></head><body>
+<h1>Surge XT lab: {block}</h1>
+<p class="note">Each voice's part of {block}, alone, every candidate at the same loudness
+({lufs} LUFS). "As it comes" is a Surge XT patch untouched; "turned" is one with some of
+Surge XT's dimensions turned that still suits the voice; "wild" turns more of them and
+needn't. Pick by voice and number, such as "bass 3".</p>
+{sections}
+</body></html>
+"""
+
+
+def page(block: str, candidates: Sequence[Candidate]) -> str:
+    sections = []
+    for voice in dict.fromkeys(c.voice for c in candidates):
+        rows = "".join(row(c) for c in candidates if c.voice == voice)
+        sections.append(f"<h2>{html.escape(voice)}</h2>\n<table>{rows}</table>")
+    return PAGE.format(block=html.escape(block), lufs=LOUDNESS_LUFS, sections="\n".join(sections))
+
+
+def row(c: Candidate) -> str:
+    m = c.measures
+    shape = (
+        f"attack {1000 * m.get('attack_s', 0):.0f} ms, release {m.get('release_s', 0):.2f} s, "
+        f"brightness {m.get('centroid_hz', 0):.0f} Hz, noise {m.get('flatness', 0):.2f}, "
+        f"width {m.get('width', 0):.2f}"
+    )
+    near = f", distance to the song's {c.closeness:.2f}" if c.closeness is not None else ""
+    player = (
+        f'<audio controls preload="none" src="{html.escape(c.file)}"></audio>' if c.file else ""
+    )
+    return (
+        f'<tr><td class="n">{c.number}</td><td><b>{html.escape(c.name)}</b> '
+        f'<span class="m">({html.escape(c.source)})</span><br>'
+        f'<span class="how">{html.escape(c.how)}</span><br>'
+        f'<span class="m">{shape}, fit {c.fit:.2f}{near}</span></td><td>{player}</td></tr>'
+    )
+
+
+# --- the whole run -------------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class Lab:
+    cfg: Config
+    synth: Synth
+    runner: Runner
+    data: Path
+    out: Path
+    block: str
+    rng: random.Random
+    say: Callable[[str], None] = print
+    patches: dict[str, surge.Patch] = field(default_factory=dict)
+
+    def patch(self, path: str) -> surge.Patch:
+        if path not in self.patches:
+            self.patches[path] = surge.read_fxp((self.data / path).read_bytes())[1]
+        return self.patches[path]
+
+    def surveyed(self, limit: int) -> list[Found]:
+        cache = self.out.parent / "survey.json"
+        kept = (
+            {f["path"]: Found(**f) for f in json.loads(cache.read_text("utf-8"))}
+            if cache.is_file()
+            else {}
+        )
+        found = survey(self.synth, self.data, kept, limit, self.say)
+        cache.write_text(json.dumps([asdict(f) for f in found], indent=1), "utf-8")
+        heard, failed = sum(f.heard for f in found), sum(bool(f.error) for f in found)
+        self.say(f"survey: {len(found)} patches, {heard} heard, {failed} wouldn't play")
+        return found
+
+    def voice(
+        self, name: str, found: Sequence[Found], per_voice: int, variants: tuple[int, int]
+    ) -> list[Candidate]:
+        """A voice's candidates, each played as an MP3: its patches, then their
+        variants (``variants`` says how many suited and how many wild)."""
+        role, loaded = ROLES[name], score.load(self.block)
+        notes, seconds = part(loaded, score.events(loaded), name)
+        if not notes:
+            self.say(f"{name}: plays nothing in {self.block}")
+            return []
+        closeness: dict[str, float] = {}
+        if name == "horn":
+            closeness = closeness_to_reference(
+                self.cfg, self.synth, role, found,
+                patches=self.patch, match_path=horn_match(self.block), say=self.say,
+            )  # fmt: skip
+        picks = cast(role, found, per_voice, closeness)
+        bases = {f.path: self.patch(f.path) for f in picks}
+        count, wild = variants
+        made, strange = vary(
+            self.synth, role, picks[:2], bases, count=count, wild=wild, rng=self.rng
+        )
+        candidates = preset_candidates(name, role, picks, closeness)
+        candidates += variant_candidates(name, role, made, len(candidates) + 1)
+        candidates += variant_candidates(name, role, strange, len(candidates) + 1, wild=True)
+        patches = [bases[f.path] for f in picks] + [v.patch for v in (*made, *strange)]
+        for candidate, patch in zip(candidates, patches, strict=True):
+            audition(
+                self.synth, self.runner, self.out, candidate,
+                patch=patch, notes=notes, seconds=seconds,
+            )  # fmt: skip
+        self.say(f"{name}: {len(picks)} patches, {len(made)} variants, {len(strange)} wild")
+        return candidates
+
+    def tell_dimensions(self) -> None:
+        """Which of the synth's parameters each dimension turns, and every
+        parameter it has in knobs.json, to find more dimensions from."""
+        knobs = self.synth.knobs()
+        for turn in WILD:
+            hits = dimensions(Role((), (), turns=(turn,)), knobs).get(turn, [])
+            self.say(f"dimension {' '.join(turn)}: {', '.join(k.name for k in hits) or 'none'}")
+        (self.out / "knobs.json").write_text(
+            json.dumps([asdict(k) for k in knobs], indent=1), "utf-8"
+        )
+
+    def run(
+        self, voices: Sequence[str], per_voice: int, variants: tuple[int, int], limit: int
+    ) -> list[Candidate]:
+        self.out.mkdir(parents=True, exist_ok=True)
+        found = self.surveyed(limit)
+        self.tell_dimensions()
+        candidates = [c for v in voices for c in self.voice(v, found, per_voice, variants)]
+        (self.out / "index.html").write_text(page(self.block, candidates), "utf-8")
+        (self.out / "lab.json").write_text(
+            json.dumps([asdict(c) for c in candidates], indent=1), "utf-8"
+        )
+        self.say(f"wrote {len(candidates)} candidates: {self.out / 'index.html'}")
+        return candidates
+
+
+def horn_match(block: str) -> Path:
+    """The block's project's match for its horn (spec/components/matching.md)."""
+    return projects.current().score(block).project.folder / "matches" / "horn.toml"
+
+
+def arguments(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Explore Surge XT's sounds for a block's voices.")
+    parser.add_argument("--block", default="BM-LTFS-01")
+    parser.add_argument("--voices", default=",".join(ROLES))
+    parser.add_argument("--per-voice", type=int, default=6)
+    parser.add_argument("--variants", type=int, default=4, help="suited variants for each voice")
+    parser.add_argument("--wild", type=int, default=2, help="wild variants for each voice")
+    parser.add_argument("--limit", type=int, default=0, help="survey only the first N patch files")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--surge-data", default=str(SURGE_DATA))
+    parser.add_argument("--plugin", default=PLUGIN)
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = arguments(sys.argv[1:] if argv is None else argv)
+    unknown = [v for v in args.voices.split(",") if v not in ROLES]
+    if unknown:
+        print(f"no voice called {', '.join(unknown)} (there are {', '.join(ROLES)})")
+        return 2
+    cfg = config.load()
+    out = cfg.data_dir / "scratch" / "surge-lab" / args.block
+    rng = random.Random(args.seed)  # noqa: S311 - for variety, not secrecy
+    runner = proc.SubprocessRunner(FFMPEG_TIMEOUT_S)
+    lab = Lab(cfg, Pedalboard(args.plugin), runner, Path(args.surge_data), out, args.block, rng)
+    lab.run(args.voices.split(","), args.per_voice, (args.variants, args.wild), args.limit)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

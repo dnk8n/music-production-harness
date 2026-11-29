@@ -770,7 +770,8 @@ def report_plugins(plugins: dict[str, dict[str, Any]]) -> None:
         print(
             f"  {track}: {plugin['path']}, named {plugin['name']!r}, listed as "
             f"{listed.get('name')!r} ({listed.get('short_name')!r}); "
-            f"{len(plugin['parameters'])} parameters, {plugin['presets']} presets"
+            f"{len(plugin['parameters'])} parameters, {plugin['presets']} presets; "
+            f"its instrument is named {plugin['instrument']!r}"
         )
         chunk = chunk_of(plugin["preset"])
         around = plugin["preset"].replace(chunk, f"[{len(chunk)} characters of base64]")
@@ -782,9 +783,14 @@ def report_plugins(plugins: dict[str, dict[str, Any]]) -> None:
 def patches_wrong(
     found: dict[str, dict[str, Any]], made: dict[str, dict[str, Any]], osc: str
 ) -> list[str]:
-    """What's wrong with Q's plug-ins: each patched one must show the sine and
-    the new name, and the one given its own state back must show what P did."""
-    wrong = []
+    """What's wrong with Q's plug-ins: each instrument keeps its voice's name,
+    each patched one must show the sine and the new name, and the one given
+    its own state back must show what P did."""
+    wrong = [
+        f"{track}: its instrument is named {plugin['instrument']!r}, not after its voice"
+        for track, plugin in {**found, **made}.items()
+        if plugin["instrument"] != track
+    ]
     for track in ("set", "patch", "vstpatch"):
         if track in made and shows_of(made[track]).get(osc) != "Sine":
             wrong.append(f"{track}: {osc} shows {shows_of(made[track]).get(osc)!r}, not Sine")
@@ -908,7 +914,7 @@ class Check:
         outcome = self.job("renoise-check-4", [found_song(folder, vst3)])
         formats = "as an Audio Unit and as a VST3" if vst3 else "as an Audio Unit (no VST3 here)"
         print(f"job 4: built, rendered and saved P, {SURGE} {formats}, as it comes")
-        found = {p["instrument"]: p for s in outcome.get("shown", []) for p in s["plugins"]}
+        found = {p["track"]: p for s in outcome.get("shown", []) for p in s["plugins"]}
         report_plugins(found)
         print(f"what {SURGE}'s parameters show (lowest | default | highest):")
         report_devices(outcome)
@@ -918,7 +924,7 @@ class Check:
         steady = ", ".join(setting.name for setting in steadying(described)) or "nothing"
         print(f"job 5: patches compared by {osc}, and steadied by {steady}")
         outcome = self.job("renoise-check-5", [planned])
-        made = {p["instrument"]: p for s in outcome.get("shown", []) for p in s["plugins"]}
+        made = {p["track"]: p for s in outcome.get("shown", []) for p in s["plugins"]}
         print(f"job 5: built, rendered and saved Q, {SURGE} given patches")
         if "patch" in made:
             print("  the Audio Unit's patch, as Renoise keeps it once loaded:")
@@ -948,9 +954,9 @@ class Check:
         print("asked Renoise to quit: it quit without asking to save")
 
     def close(self) -> None:
-        """After a failure, asks the Renoise the check started to quit, so the
-        next check or render finds it closed. Renoise was closed when the
-        check began, so this is never someone's own session."""
+        """After a failure, even a bug in the check, asks the Renoise the check
+        started to quit, so the next check or render finds it closed. Renoise
+        was closed when the check began, so this is never someone's own session."""
         if self.asked_to_quit or not bridge.running(self.runner):
             return
         try:
@@ -975,9 +981,9 @@ def check(cfg: Config, runner: Runner, home: Path, clock: bridge.Clock) -> int:
             run.run(Path(folder))
         except (bridge.BridgeError, CheckFailed) as exc:
             print(f"FAIL: {exc}")
-            run.close()
             return 1
-        finally:
+        finally:  # whatever went wrong, even a bug in the check, Renoise is asked to quit
+            run.close()
             for kept in run.session.kept:
                 kept.copy.unlink(missing_ok=True)
     print("PASS: Renoise never asked to save")

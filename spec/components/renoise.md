@@ -65,7 +65,9 @@ command reuse the Renoise mph started, and once the command's renders are
 done, or one fails, mph asks that Renoise to quit, so none is left open; a
 render the listening page asks for does the same. A Renoise that is still
 open 30 seconds after being asked (it is asking something) is left as it
-is, and mph says so. Nobody needs to click anything. `mph renoise install` copies the tool
+is, and mph says so. `scripts/renoise-check` asks its own Renoise to quit
+the same way however it ends, even when the check itself breaks. Nobody
+needs to click anything. `mph renoise install` copies the tool
 into Renoise's Tools folder, and doctor checks that it's there.
 - **Why:** Renoise has no command-line render. A job folder needs no network
   port or preference changes, survives a Renoise restart, and leaves a
@@ -79,7 +81,8 @@ into Renoise's Tools folder, and doctor checks that it's there.
   before building anything; the blocks' jobs were small enough (2026-11-21).
   Dean, 2026-11-29: don't leave Renoise open after a render. A Renoise a
   render left open made the next render and renoise-check refuse to run,
-  since neither can tell mph's Renoise from Dean's.
+  since neither can tell mph's Renoise from Dean's. A bug in renoise-check
+  left its Renoise open the same way (2026-11-29).
 - **Verify:** test
 
 ### REQ-REN-04: Laptop keyboard performance
@@ -327,8 +330,10 @@ its format, Audio Unit or VST3, when the plan asks for one). It then loads
 the patch: the plug-in's own saved state, put where Renoise keeps it in the
 device's preset data (`<ParameterChunk>`, base64 in a CDATA section, as
 Renoise 3.5.4 writes it), framed as Renoise frames that plug-in's state.
-Last, it sets each parameter the plan names to the value
-it shows, found as a mixer device's are (REQ-REN-10). The voice's
+Then it sets each parameter the plan names to the value
+it shows, found as a mixer device's are (REQ-REN-10). Renoise names an
+instrument after the plug-in it loads ("AU: Surge XT (Init)"), so last the
+bridge names it after its voice again. The voice's
 level-matching gain (REQ-BEN-09) is the plug-in instrument's volume, so the
 track's own volume starts at 0 dB (REQ-REN-06). Notes reach the plug-in as
 MIDI notes: velocity from the volume column, and a note-off where each
@@ -356,7 +361,11 @@ its preset data, so a change in either comes to light in one run.
   parameters: Surge XT 1.3.4 lists 775 parameters to a host, and none of
   them picks its Twist oscillator's model or routes an envelope to a pitch
   (2026-11-22). In the song, the plug-in stays live, so Dean can open it
-  and keep turning its knobs.
+  and keep turning its knobs. Renoise 3.5.4 frames Surge XT 1.3.4's state
+  as JUCE does (renoise-check, 2026-11-29): an Audio Unit's as a binary
+  property list holding the patch under "jucePluginState", a VST3's as a
+  VST3 preset whose "Comp" chunk holds the patch and JUCE's own data, with
+  an empty "Cont" chunk.
 - **Verify:** test, with the fake Renoise; inspect on the Mac with
   `scripts/renoise-check`: Surge XT loads, takes a patch and plays it, the
   same way twice

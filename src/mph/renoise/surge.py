@@ -12,10 +12,12 @@ What wraps the patch depends on the plug-in's format and on the host. Surge
 XT is built with JUCE: an Audio Unit's state is a property list holding the
 patch under JUCE's key "jucePluginState"; a VST3's is the patch with JUCE's
 own data after it, which a host may keep as it is or in a VST3 preset
-("VST3", its chunks listed at its end). ``with_patch`` finds the patch in any
-of these, edits it, and frames it again as it was, so Renoise loads it as
-its own; ``framing`` says what it found, for scripts/renoise-check to report
-how Renoise frames each format.
+("VST3", its chunks listed at its end). Renoise 3.5.4 keeps the Audio Unit's
+as a binary property list and the VST3's in a VST3 preset, the patch in its
+"Comp" chunk (renoise-check, 2026-11-29). ``with_patch`` finds the patch in
+any of these, edits it, and frames it again as it was, so Renoise loads it
+as its own; ``framing`` says what it found, for scripts/renoise-check to
+report how Renoise frames each format.
 """
 
 from __future__ import annotations

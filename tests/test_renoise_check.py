@@ -256,7 +256,11 @@ def test_the_check_passes_when_renoise_never_asks(
         "<ParameterChunkType>Chunk</ParameterChunkType> <ParameterChunk><![CDATA[["
     ) in out  # the base64, shortened, in the CDATA section Renoise keeps it in
     assert "Surge XT's patch is in an XML property list's jucePluginState (keys: " in out
-    assert "Surge XT's patch is in the chunk itself: XML of 1884 bytes" in out  # the VST3's
+    assert (
+        "Surge XT's patch is in a VST3 preset's Comp chunk (chunks: Comp (1954 bytes), "
+        "Cont (0 bytes)): XML of 1884 bytes"
+    ) in out  # the VST3's, framed as Renoise frames it (renoise-check, 2026-11-29)
+    assert "34 parameters, 0 presets; its instrument is named 'vst3'" in out
     assert (
         "job 5: patches compared by A Osc 1 Type, and steadied by A Osc 1 Retrigger, "
         "A Osc 2 Retrigger, A Osc 3 Retrigger, B Osc 1 Retrigger"
@@ -375,6 +379,25 @@ def test_the_check_reports_a_job_that_fails(
     fresh = Renoise(cfg)
     assert renoise_check.check(cfg, fresh.runner(), nowhere, fresh.clock()) == 1
     assert "open Renoise once" in capsys.readouterr().out
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-03")
+def test_the_check_quits_its_renoise_even_when_the_check_itself_breaks(
+    renoise_check: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On Dean's Mac (2026-11-29) a KeyError in the check left its Renoise open,
+    # and the next render refused to start.
+    cfg, home, _ = setup(tmp_path)
+    renoise = Renoise(cfg)
+
+    def broken(_self: Any, _folder: Path) -> None:
+        raise KeyError("au")
+
+    monkeypatch.setattr(renoise_check.Check, "plugins", broken)
+    with pytest.raises(KeyError):
+        renoise_check.check(cfg, renoise.runner(), home, renoise.clock())
+    assert not renoise.open
 
 
 @pytest.mark.lua

@@ -546,8 +546,10 @@ local JUCE_DATA = string.rep("\0", 8) .. "private" .. le32(7) .. le32(0) .. "JUC
 -- "jucePluginState"; as a VST3, with JUCE's own data after it. Renoise keeps
 -- that state in base64, in a CDATA section, in the preset data's
 -- <ParameterChunk> (renoise-check saw the CDATA, 2026-11-29), and loading
--- preset data loads the state. How Renoise 3.5.4 frames each format inside
--- is this fake's guess until scripts/renoise-check reports it.
+-- preset data loads the state. Inside, as renoise-check found on Dean's Mac
+-- (2026-11-29): the VST3's state is a VST3 preset whose "Comp" chunk holds
+-- the patch and JUCE's data, with an empty "Cont" chunk; the Audio Unit's is
+-- a binary property list, which this fake writes as XML (mph reads both).
 local function new_plugin_device(info)
   local parameters = surge_parameters()
   local object = {
@@ -583,7 +585,11 @@ local function new_plugin_device(info)
     local xml = table.concat(lines, "\n")
     local patch = "sub3" .. le32(#xml) .. string.rep(le32(0), 6) .. xml
     if not au then
-      return patch .. JUCE_DATA
+      local comp, header = patch .. JUCE_DATA, 48 -- "VST3", its version, the class id, the list
+      local listed = header + #comp
+      return "VST3" .. le32(1) .. info.path:match("[^/]+$") .. le32(listed) .. le32(0) .. comp
+        .. "List" .. le32(2) .. "Comp" .. le32(header) .. le32(0) .. le32(#comp) .. le32(0)
+        .. "Cont" .. le32(listed) .. le32(0) .. le32(0) .. le32(0)
     end
     return table.concat({
       '<?xml version="1.0" encoding="UTF-8"?>',
@@ -650,7 +656,9 @@ local function new_plugin_device(info)
   })
 end
 
-local function new_plugin_properties()
+-- Loading a plug-in names its instrument after it, as Renoise 3.5.4 does
+-- ("AU: Surge XT (Init)", "VST3: Surge XT": renoise-check, 2026-11-29).
+local function new_plugin_properties(instrument)
   local properties = { available_plugin_infos = {}, available_plugins = {}, plugin_loaded = false }
   for _, info in ipairs(PLUGINS) do
     properties.available_plugin_infos[#properties.available_plugin_infos + 1] = info
@@ -662,6 +670,9 @@ local function new_plugin_properties()
       if info.path == path then
         self.plugin_device = new_plugin_device(info)
         self.plugin_loaded = true
+        local au = info.path:find("/AU/", 1, true) ~= nil
+        local kind = au and "AU: " or "VST3: "
+        instrument.name = kind .. info.short_name .. (au and " (Init)" or "")
         return true
       end
     end
@@ -677,8 +688,8 @@ local function new_instrument()
     name = "",
     samples = {},
     sample_modulation_sets = {},
-    plugin_properties = new_plugin_properties(),
   }
+  instrument.plugin_properties = new_plugin_properties(instrument)
   function instrument:insert_sample_at(index)
     local sample = new_sample()
     function sample.insert_slice_marker(this, position)

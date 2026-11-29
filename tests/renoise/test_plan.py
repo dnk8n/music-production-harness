@@ -500,9 +500,11 @@ def test_the_tool_loads_a_plug_in_its_patch_and_its_settings(tmp_path: Path) -> 
     assert {(1, 8, 1, 53), (1, 8, 2, 57), (1, 8, 3, 60), (1, 9, 3, 120)} <= set(notes)
     assert (2, 8, 1, 48) in notes  # a hit plays C-4
     plugins = built["shown"]["plugins"]
-    assert [(p["instrument"], p["path"], p["volume"]) for p in plugins] == [
-        ("keys", VST3, 0.5),
-        ("hat", AU, 2.0),
+    # Renoise names an instrument after the plug-in it loads; the tool names
+    # it after its voice again.
+    assert [(p["track"], p["instrument"], p["path"], p["volume"]) for p in plugins] == [
+        ("keys", "keys", VST3, 0.5),
+        ("hat", "hat", AU, 2.0),
     ]
     listed = {p["name"]: p["shows"] for p in plugins[0]["parameters"]}
     assert listed == shows  # every parameter, as it shows once the patch is in

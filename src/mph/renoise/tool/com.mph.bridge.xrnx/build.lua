@@ -284,9 +284,10 @@ end
 -- setting by the value it shows; the level-matching gain is its volume. Asked
 -- to, it first records what each parameter shows across its range, once for
 -- each plug-in, in `described` (which turns every knob: the patch comes after).
+-- Renoise names an instrument after the plug-in it loads ("AU: Surge XT
+-- (Init)"), so the voice's name goes back on last.
 local function setup_plugin(instrument, plan, described)
   local wanted = plan.plugin
-  instrument.name = plan.name
   local properties = instrument.plugin_properties
   local path, near = M.find_plugin(properties, wanted.name, wanted.kind)
   if path == nil then
@@ -314,6 +315,7 @@ local function setup_plugin(instrument, plan, described)
     error(table.concat(problems, "\n"), 0)
   end
   properties.volume = plan.volume
+  instrument.name = plan.name
   return function(note)
     return note.note or M.C4
   end
@@ -401,9 +403,9 @@ end
 -- Turns the mixer's devices on or off for a kind of render (mixer.lua).
 M.switch = mixer.switch
 
--- A plug-in instrument as built (REQ-REN-13): its path, what each parameter
--- shows, its volume and its preset data.
-local function plugin_shown(instrument)
+-- A plug-in instrument as built (REQ-REN-13): its track, its path, what each
+-- parameter shows, its volume and its preset data.
+local function plugin_shown(instrument, track)
   local properties = instrument.plugin_properties
   local device = properties.plugin_device
   local parameters = {}
@@ -417,6 +419,7 @@ local function plugin_shown(instrument)
     end
   end
   return {
+    track = track,
     instrument = instrument.name,
     path = device.device_path,
     name = device.name,
@@ -434,7 +437,7 @@ function M.shown(song, plan)
   local plugins = {}
   for index, track in ipairs(plan.tracks) do
     if track.plugin then
-      plugins[#plugins + 1] = plugin_shown(song:instrument(track.instrument or index))
+      plugins[#plugins + 1] = plugin_shown(song:instrument(track.instrument or index), track.name)
     end
   end
   local envelopes = {}

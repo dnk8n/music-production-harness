@@ -137,8 +137,20 @@ note overlaps the next in the other columns so the synth plays it legato
   CDATA section when the device's own chunk is in one. Renoise lists Surge
   XT 1.3.4 with 775 parameters as an Audio Unit (`aumu:SgXT:VmbA`) and 774
   as a VST3.
-- The fake's Surge XT names, ranges, framings and how its parameters show
-  are guesses until renoise-check reports Renoise's. Jobs 4 and 5 of
+- Inside the CDATA (renoise-check, 2026-11-29): the Audio Unit's state is a
+  binary property list (keys manufacturer, data, element-name, subtype,
+  version, type, jucePluginState, name), the patch whole under
+  jucePluginState; the VST3's is a VST3 preset ("VST3", version 1, the class
+  id as 32 ASCII characters, where its list is) whose "Comp" chunk holds the
+  patch and 31 bytes of JUCE's data, and whose "Cont" chunk is empty. The
+  fake frames the VST3 the same way, and the Audio Unit as an XML property
+  list (Lua can't easily write a binary one; mph reads both).
+- Loading a plug-in renames its instrument ("AU: Surge XT (Init)",
+  "VST3: Surge XT"), so the tool names it after its voice last. The fake
+  renames it too, and the result file gives each plug-in's track as well as
+  its instrument's name, so key plug-ins by track.
+- The fake's Surge XT parameter names, ranges and how they show are guesses
+  until renoise-check reports Renoise's. Jobs 4 and 5 of
   renoise-check print how Renoise lists the plug-in, every parameter across
   its range, the preset data around the chunk and what the chunk holds, then
   load edited patches and check they took and play the same twice.

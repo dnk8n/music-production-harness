@@ -266,3 +266,13 @@ def test_a_patchs_values_and_what_another_changes_by_storage_name() -> None:
     assert surge.changes(patch, steady) == {"a_osc1_retrigger": "1"}
     with pytest.raises(surge.SurgeError, match="no parameter like b_drift"):
         surge.set_matching(patch, "b_drift", 0.0)
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_patch_written_in_latin_1_reads_and_writes_back_the_same() -> None:
+    old = surge.Patch(XML.replace("Init Saw", "\u00b5computer"), encoding="latin-1").state()
+    assert b"\xb5computer" in old  # not UTF-8, as three of Dean's patch files are
+    patch, end = surge.read_patch(old)
+    assert (surge.name(patch), patch.encoding, end) == ("\u00b5computer", "latin-1", len(old))
+    assert patch.state() == old  # unchanged, it gives back the same bytes
+    assert surge.set_values(patch, {"a_osc1_type": 1}).state().count(b"\xb5") == 1

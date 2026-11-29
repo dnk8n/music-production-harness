@@ -166,13 +166,17 @@ class Renoise:
 
 
 def chord(sine: bool) -> np.ndarray:
-    """C3, E3 and G3 for two bars, as sines or as saws (ten harmonics)."""
-    t = np.arange(4 * 48000) / 48000
+    """C3, E3 and G3 from the second beat to the end of two bars, as sines
+    or as saws (ten harmonics), after a loud click at the very start, as
+    some of Surge XT's renders have (renoise-check, 2026-11-29)."""
+    t = np.arange(3 * 48000) / 48000
     harmonics = range(1, 2) if sine else range(1, 11)
     found = sum(
         np.sin(2 * np.pi * hz * k * t) / k for hz in (130.81, 164.81, 196.0) for k in harmonics
     )
-    return (0.1 * np.asarray(found))[:, None]
+    click = np.zeros(48000)
+    click[:200] = 0.8  # 4 ms, louder than the chord
+    return np.concatenate([click, 0.1 * np.asarray(found)])[:, None]
 
 
 def saves(job: Path) -> list[str]:
@@ -266,8 +270,8 @@ def test_the_check_passes_when_renoise_never_asks(
         "A Osc 2 Retrigger, A Osc 3 Retrigger, B Osc 1 Retrigger"
     ) in out
     assert "    its XML: <patch revision=\"21\">, named 'mph renoise-check'" in out
-    assert "P au, as it comes: from 0.00 s, its root's second harmonic is 5.3 dB down" in out
-    assert "Q vstpatch: from 0.00 s, its root's second harmonic is 110.8 dB down" in out
+    assert "P au, as it comes: from 1.00 s, its root's second harmonic is 5.3 dB down" in out
+    assert "Q vstpatch: from 1.00 s, its root's second harmonic is 110.8 dB down" in out
     assert "Q patch, twice: the largest difference is 0 of its peak" in out
     assert "Surge XT took its patches, and plays them the same way twice" in out
     assert out.strip().endswith("PASS: Renoise never asked to save")

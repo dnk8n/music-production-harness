@@ -198,6 +198,7 @@ SURGE = "Surge XT"
 VST3_FOLDERS = ("/Library/Audio/Plug-Ins/VST3", "~/Library/Audio/Plug-Ins/VST3")
 HELD_S = (0.1, 0.6)  # inside the first chord, held for 0.875 s from where it starts
 ONSET_DB = 20.0  # the first chord starts where the level first comes this close to its loudest
+STEADY = 10  # ... and stays there for this many 10 ms frames: a click before it doesn't
 QUARTERS = 8  # the report gives a render's level every quarter second for its first 2 s
 ROOT_HZ = 130.81  # its root, C3
 SINE = 1  # Surge XT numbers its oscillator types from Classic, 0
@@ -754,13 +755,17 @@ def patched_song(
 
 
 def onset_s(flat: np.ndarray, rate: int) -> float:
-    """Where a render's first chord starts: the first 10 ms within ONSET_DB of its loudest."""
+    """Where a render's first chord starts: the first STEADY frames of 10 ms
+    that all stay within ONSET_DB of the loudest such stretch. Some of
+    Surge XT's renders click once at the very start, a second before their
+    chord (renoise-check, 2026-11-29), and a click is too short to count."""
     frame = round(0.01 * rate)
     count = len(flat) // frame
-    if not count:
+    if count < STEADY:
         return 0.0
     levels = np.sqrt(np.mean(flat[: count * frame].reshape(count, frame) ** 2, axis=1))
-    loud = np.nonzero(levels >= levels.max() * 10 ** (-ONSET_DB / 20))[0]
+    steady = np.lib.stride_tricks.sliding_window_view(levels, STEADY).min(axis=1)
+    loud = np.nonzero(steady >= steady.max() * 10 ** (-ONSET_DB / 20))[0]
     return float(loud[0] * frame / rate) if loud.size else 0.0
 
 

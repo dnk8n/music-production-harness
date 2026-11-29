@@ -377,12 +377,15 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
 - **Survey:** every patch Surge XT installed (its factory and third-party
   folders) plays one probe note, and the lab measures it: level, attack,
   sustain, release, brightness, noise, low end, movement and stereo width.
-  The measurements are kept and reused for a patch file that hasn't changed.
+  The measurements are kept, every 100 patches as the survey goes, and
+  reused for a patch file that hasn't changed. A patch that won't read or
+  play is counted, not fatal.
 - **Cast:** for each voice, the patches whose category or folders name its
-  kind of sound (any patch, for a drum, that measures like one) and whose
-  measurements fit the voice, picked to differ from each other, the best
-  fitting first. The horn's are ranked by the matcher's distance to the
-  song's own horn (REQ-MAT-03) when the reference is on the Mac.
+  kind of sound (for a drum, its own kind, such as a hat, or any patch that
+  measures like one: a drum folder alone doesn't make a kick a hat) and
+  whose measurements fit the voice, picked to differ from each other, the
+  best fitting first. The horn's are ranked by the matcher's distance to
+  the song's own horn (REQ-MAT-03) when the reference is on the Mac.
 - **Vary:** on a voice's best patches, Surge XT's own dimensions turned a
   few at a time: oscillator and filter models, waveshapers and effects
   (and the amp envelope, for a drum). A variant that sounds different from
@@ -391,12 +394,22 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   drive, unison, feedback and modulation rates too) and only has to sound
   different. A variant never turns to a model that needs an input (Audio
   In, the vocoder), and a silent one is dropped.
+- **Fit (the horn):** from the patches closest to the song's horn, every
+  knob of scene A and of the effects is turned a little either way to hear
+  which change the sound most; those (24 by default) are then searched
+  together by differential evolution for the patch closest to the song's
+  horn, as the matcher hears it in all its views, width and pan included
+  (REQ-MAT-03). It leaves alone what sets the pitch, how notes are played,
+  the routing and the overall level. Up to three fits from each patch that
+  beat it and differ from each other become candidates, each saying how
+  much closer it came, what it turned and where it is still furthest.
 - **Audition:** each candidate plays its voice's part of the block (its
   first 8 bars, as the Renoise take plays it: REQ-REN-13), alone, at one
   loudness, as an MP3. A page lists them by voice and number, and
   `lab.json` holds each one's recipe: the patch file it starts from and
   the parameters it changes, by the storage names in the patch, ready for a
-  score. Every parameter Surge XT shows a host goes in `knobs.json`.
+  score. Every parameter Surge XT shows a host goes in `knobs.json`. A run
+  for some voices keeps the candidates an earlier run made for the others.
 
 Everything it makes goes in `data_dir/scratch/surge-lab/<block>`, and none
 of it goes in the repo (REQ-ENG-10). It never touches the song's stems: the
@@ -404,7 +417,9 @@ horn's distance is worked out on the Mac and only the numbers are shown.
 - **Why:** Dean (2026-11-29): "Focus on the Renoise Surge XT, push its new
   dimensions and see what sounds come out of it, don't restrict yourself,
   explore! And don't limit software A's capabilities try match Software
-  B's... they each should be approached individually." Surge XT has 637
+  B's... they each should be approached individually." And of the horn:
+  "The train horn is better but I think we need way more dimensions to get
+  an immersive fit." Surge XT has 637
   factory and 2,371 third-party patches on Dean's Mac, too many to hear one
   by one, and its oscillator, filter and effect models make sounds no
   SuperCollider synth of ours does. Measuring every patch, then letting Dean
@@ -420,6 +435,8 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   2,080 hidden "MIDI CC" ones besides its 775: the lab takes each one's
   real choices from the values pedalboard's own list shows, and leaves the
   hidden ones out (the first run picked a step from two billion and ran out
-  of memory, Dean's Mac, 2026-11-29).
+  of memory, Dean's Mac, 2026-11-29). Three of the patch files are written
+  in Latin-1, not UTF-8 (such as "µcomputer"), and stopped the first full
+  survey.
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page

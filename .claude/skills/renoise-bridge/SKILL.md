@@ -173,7 +173,8 @@ own instrument, not as a copy of the SuperCollider take.
 in a worktree:
 
     uv run --with pedalboard==0.9.26 python scripts/surge_lab.py --block BM-LTFS-01 \
-        [--voices bass,chh] [--per-voice 6] [--variants 4] [--wild 2] [--limit 40]
+        [--voices bass,chh] [--per-voice 6] [--variants 4] [--wild 2] [--limit 40] \
+        [--fit-budget 1500] [--fit-knobs 24] [--fit-starts 2]
 
 Run it with output that isn't lost if macOS stops it (the lab flushes
 every line; with `tee`, add `set -o pipefail` so the exit status shows).
@@ -192,6 +193,22 @@ turns (and writes every parameter to `knobs.json`), so a new dimension can
 be added by the words in its parameters' names. Dean picks by voice and
 number ("bass 3"), and the pick's recipe goes into the Renoise take's
 score.
+
+The horn is also fitted to the song's own horn: from the two patches the
+matcher hears as closest, the lab turns every scene A and effect knob a
+little to find the 24 that change the sound most, then searches those
+together (differential evolution, 1,500 renders a patch) for the patch
+closest to the song's, width and pan included. Each fit renders the
+match's 8.5 s span a couple of thousand times (the screen, then the
+search), so it takes the longest: run every voice first with `--fit-budget 0`, then
+`--voices horn` on its own. A run for some voices keeps the others'
+candidates on the page. The song's horn stem never leaves the Mac: the
+page and `lab.json` hold only distances and recipes, and the MP3s are
+Surge XT's.
+
+A patch file may be Latin-1, not UTF-8 (three of Dean's 3,008 are, such
+as "µcomputer"): `surge.read_patch` falls back to Latin-1 and writes it
+back the same way.
 
 ## Traps in the API
 

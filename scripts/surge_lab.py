@@ -3,7 +3,8 @@
 Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
 
     uv run --with pedalboard==0.9.26 python scripts/surge_lab.py [--block BM-LTFS-01]
-        [--voices bass,stabs] [--per-voice 6] [--variants 4] [--limit N] [--seed 1]
+        [--voices bass,stabs] [--per-voice 6] [--variants 4] [--wild 2] [--limit N]
+        [--fit-budget 1500] [--fit-knobs 24] [--fit-starts 2] [--seed 1]
 
 1. Survey: every patch Surge XT installed plays a probe note (C3, held for a
    second), and the lab measures it: its level, attack, sustain, release,
@@ -20,13 +21,19 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    every dimension the lab knows (filter cutoff and resonance, drive, unison,
    feedback, modulation rates too), and only have to sound different: Dean
    asked to explore Surge XT without holding back (2026-11-29).
-4. Audition: each candidate plays the voice's part of the block, alone, at one
+4. Fit (the horn): from the patches closest to the song's own horn, every
+   knob of scene A and of the effects turned a little either way to hear
+   which change the sound most, then those searched together by differential
+   evolution for the patch closest to the song's horn, as the matcher hears
+   it (REQ-MAT-03, in stereo, so space counts). --fit-budget 0 skips it.
+5. Audition: each candidate plays the voice's part of the block, alone, at one
    loudness, as an MP3. A page lists them, and lab.json has a recipe for each:
    the patch file it starts from and the parameters it changes, by storage
    name, so a pick can go into a score as text (REQ-REN-13).
 
 Everything goes to data_dir/scratch/surge-lab/<block>: nothing it makes goes in
-the repo. Surge XT takes a new state, or a turned knob, on the next block it
+the repo. A run for some voices keeps the candidates an earlier run made for
+the others. Surge XT takes a new state, or a turned knob, on the next block it
 processes (Dean's Mac, 2026-11-29), so the lab processes a quarter of a second
 of silence after each change before it plays or reads the state back.
 """
@@ -44,7 +51,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 import pyloudnorm
@@ -54,6 +61,10 @@ from mph.bench import audio, projects, score
 from mph.config import Config
 from mph.proc import Runner
 from mph.renoise import surge
+
+if TYPE_CHECKING:  # librosa and scipy load only when a run matches
+    from mph.match.matchfile import Match
+    from mph.match.views import Sound
 
 RATE = 48000
 SURGE_DATA = Path("/Library/Application Support/Surge XT")
@@ -82,6 +93,20 @@ POOL = 48  # the best-fitting patches a voice's picks are chosen from
 TRIES = 40  # variants tried for each voice, half of them wild when wild ones are asked for
 DIFFERENT = 1.0  # how far a variant must sound from its patch, in measurements' spread
 SUITS = 0.35  # the fit a variant, or a drum from any category, must keep
+FIT_BUDGET = 1500  # renders a fit searches with, for each patch it starts from
+FIT_KNOBS = 24  # the knobs a fit turns: those that change the sound most
+FIT_STARTS = 2  # the patches closest to the song's that a fit starts from
+FIT_POPULATION = 3  # a generation's candidates, for each knob turned
+SCREEN_STEP = 0.3  # how far a continuous knob is turned either way, to hear what it does
+APART = 0.1  # two fits differ by at least this (RMS of their knobs) to both be kept
+FITS_KEPT = 3
+# A fit leaves alone what sets the pitch, how notes are played, the routing,
+# and the overall level (a candidate is heard at the song's level anyway).
+LEFT_ALONE = frozenset(
+    {"pitch", "octave", "keytrack", "velocity", "polyphony", "portamento", "split", "mute",
+     "solo", "bypass", "disable", "active", "mode", "routing"}
+)  # fmt: skip
+KEPT_LEVELS = frozenset({"global volume", "a volume"})
 MP3_BITRATE = "192k"
 FFMPEG_TIMEOUT_S = 120.0
 
@@ -296,7 +321,7 @@ def describe(path: Path, data: Path) -> tuple[Found, surge.Patch | None]:
     found = Found(rel.as_posix(), path.stem, folders, source, stamp(path))
     try:
         name, patch = surge.read_fxp(path.read_bytes())
-    except (OSError, surge.SurgeError) as exc:
+    except (OSError, ValueError) as exc:  # SurgeError is a ValueError
         found.error = str(exc)
         return found, None
     own = re.search(r'<meta\b[^>]*?\bcategory="([^"]*)"', patch.xml)
@@ -319,9 +344,13 @@ def survey(
     data: Path,
     kept: Mapping[str, Found],
     limit: int = 0,
+    *,
     say: Callable[[str], None] = tell,
+    keep: Callable[[list[Found]], None] = lambda found: None,
 ) -> list[Found]:
-    """Every patch file measured: a file that hasn't changed keeps its measurements."""
+    """Every patch file measured: a file that hasn't changed keeps its
+    measurements. Every 100 files, ``keep`` is given what is measured so far,
+    so a run that stops keeps its work."""
     files = patch_files(data)[: limit or None]
     found, began = [], time.monotonic()
     for n, path in enumerate(files, start=1):
@@ -339,6 +368,7 @@ def survey(
         found.append(item)
         if n % 100 == 0:
             say(f"surveyed {n} of {len(files)} patches in {time.monotonic() - began:.0f} s")
+            keep(found)
     return found
 
 
@@ -450,8 +480,11 @@ def point(measures: Mapping[str, float]) -> np.ndarray:
 
 
 def suits(role: Role, found: Found) -> bool:
+    """A patch named for the voice's kind of sound, or a drum's that measures
+    like it: a drum folder alone doesn't make a kick a hat."""
     words = f"{found.category} {found.path.lower().removesuffix('.fxp')}"  # "fx" isn't ".fxp"
-    named = any(kind in words for kind in role.kinds)
+    kinds = role.kinds[len(DRUMS) :] if role.drum else role.kinds
+    named = any(kind in words for kind in kinds)
     return named or (role.drum and fit(role, found.measures) >= SUITS)
 
 
@@ -630,36 +663,190 @@ def pick_variants(kept: Sequence[Variant], role: Role, count: int) -> list[Varia
 # --- the horn against the song's ------------------------------------------------------
 
 
-def closeness_to_reference(
-    cfg: Config, synth: Synth, role: Role, found: Sequence[Found], *,
-    patches: Callable[[str], surge.Patch], match_path: Path, say: Callable[[str], None] = tell,
-) -> dict[str, float]:  # fmt: skip
-    """Each suitable patch's distance to the match's reference (REQ-MAT-03),
-    played as the match plays it; empty when the reference isn't here."""
-    from mph.match import fit as fitting  # noqa: PLC0415 - librosa, only when matching
-    from mph.match import matchfile, views  # noqa: PLC0415
+@dataclass(slots=True)
+class Ear:
+    """The song's own sound, as the matcher hears it (REQ-MAT-03, in stereo),
+    and the synth's patch heard against it, played as the match plays it."""
 
-    try:
+    synth: Synth
+    match: Match
+    rate: int
+    reference: Sound
+    rms: float
+    notes: list[Note]
+
+    @classmethod
+    def of(cls, cfg: Config, synth: Synth, match_path: Path) -> Ear:
+        """The match's reference, read on this computer (MatchError if it isn't here)."""
+        from mph.match import fit as fitting  # noqa: PLC0415 - librosa, only when matching
+        from mph.match import matchfile, views  # noqa: PLC0415
+
         match = matchfile.load(match_path)
         span = fitting.reference_span(cfg, match)
-    except matchfile.MatchError as exc:
-        say(f"the horn isn't ranked against the song's: {exc}")
-        return {}
-    reference = views.look(span.audio, span.rate, match.play.notes)
-    rms = views.rms_of(span.audio)
+        pitches = [round(69 + 12 * math.log2(hz / 440)) for hz in match.play.notes]
+        notes = [Note(p, match.play.at_s, match.play.length_s, PROBE_VELOCITY) for p in pitches]
+        seen = views.look(span.audio, span.rate, match.play.notes)
+        return cls(synth, match, span.rate, seen, views.rms_of(span.audio), notes)
+
+    def raw(self) -> dict[str, float]:
+        """The loaded patch's distance to the song's in each view, unscaled."""
+        from mph.match import views  # noqa: PLC0415
+
+        played = self.synth.play(self.notes, self.match.reference.length_s, self.rate)
+        level = views.scaled_to(played, self.rms)  # as the matcher hears a candidate
+        return views.distances(self.reference, views.look(level, self.rate, self.match.play.notes))
+
+    def total(self, raw: Mapping[str, float], scales: Mapping[str, float]) -> float:
+        from mph.match import views  # noqa: PLC0415
+
+        return views.total(raw, scales, dict(self.match.weights))
+
+
+def closeness_to_reference(
+    ear: Ear, role: Role, found: Sequence[Found], *, patches: Callable[[str], surge.Patch]
+) -> tuple[dict[str, float], dict[str, float]]:
+    """Each suitable patch's distance to the song's sound, for the best
+    fitting POOL of them, and the scale of each view: its median over them
+    (REQ-MAT-03)."""
+    from mph.match import views  # noqa: PLC0415
+
     pool = sorted(
         (f for f in found if f.heard and suits(role, f)), key=lambda f: -fit(role, f.measures)
     )
-    pitches = [round(69 + 12 * math.log2(hz / 440)) for hz in match.play.notes]
-    notes = [Note(p, match.play.at_s, match.play.length_s, PROBE_VELOCITY) for p in pitches]
     raws = {}
     for item in pool[:POOL]:
-        synth.load(patches(item.path))
-        played = synth.play(notes, match.reference.length_s, span.rate)
-        level = views.scaled_to(played, rms)  # as the matcher hears a candidate
-        raws[item.path] = views.distances(reference, views.look(level, span.rate, match.play.notes))
+        ear.synth.load(patches(item.path))
+        raws[item.path] = ear.raw()
     scales = views.scales_of(list(raws.values())) if raws else {}
-    return {path: views.total(raw, scales, dict(match.weights)) for path, raw in raws.items()}
+    return {path: ear.total(raw, scales) for path, raw in raws.items()}, scales
+
+
+# --- fitting a patch to the song's sound ------------------------------------------------
+
+
+@dataclass(slots=True)
+class Fitted:
+    """A patch fitted to the song's sound, and how close it came."""
+
+    base: Found
+    turned: list[str]  # the knobs the fit turned, by Surge XT's names
+    distance: float  # to the song's, each view scaled as the fit scaled it
+    start: float  # the patch as it came, on the same scale
+    views: dict[str, float]  # the distance in each view, scaled and weighted
+    patch: surge.Patch
+    changes: dict[str, str]  # from the patch as Surge XT writes it back
+
+
+def eligible(knobs: Sequence[Knob]) -> list[Knob]:
+    """The knobs a fit may turn: scene A's and its effects', not pitch, play,
+    routing or the overall level."""
+    return [
+        k
+        for k in knobs
+        if not scene_b(k.name)
+        and k.name.lower() not in KEPT_LEVELS
+        and not words(k.name) & LEFT_ALONE
+    ]
+
+
+def setting(knob: Knob, x: float) -> float:
+    """Where a search value from 0 to 1 puts a knob: a choice snapped to one of its steps."""
+    if knob.steps > 1:
+        return round(x * (knob.steps - 1)) / (knob.steps - 1)
+    return min(1.0, max(0.0, x))
+
+
+def nudges(knob: Knob) -> set[float]:
+    """Where a knob is turned to hear what it does: the steps either side of
+    a choice's, or SCREEN_STEP either way on a continuous one."""
+    if knob.steps > 1:
+        now = round(knob.raw * (knob.steps - 1))
+        return {s / (knob.steps - 1) for s in (now - 1, now + 1) if 0 <= s < knob.steps}
+    return {max(0.0, knob.raw - SCREEN_STEP), min(1.0, knob.raw + SCREEN_STEP)} - {knob.raw}
+
+
+def screen(
+    ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]
+) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
+    """How much turning each knob changes the distance to the song's, the
+    views' scales (their medians over every nudge) and the patch's own distance."""
+    from mph.match import views  # noqa: PLC0415
+
+    ear.synth.load(patch)
+    start = ear.raw()
+    trials = []
+    for knob in knobs:
+        for x in sorted(nudges(knob)):
+            ear.synth.load(patch)
+            ear.synth.turn({knob.name: x})
+            trials.append((knob.name, ear.raw()))
+    scales = views.scales_of([start, *(raw for _, raw in trials)])
+    base = ear.total(start, scales)
+    change: dict[str, float] = {}
+    for name, raw in trials:
+        change[name] = max(change.get(name, 0.0), abs(ear.total(raw, scales) - base))
+    return change, scales, start
+
+
+def fit_patch(
+    ear: Ear, base: Found, patch: surge.Patch, *, count: int, budget: int, seed: int,
+    say: Callable[[str], None] = tell,
+) -> list[Fitted]:  # fmt: skip
+    """Up to FITS_KEPT patches closer to the song's than ``patch``, each from
+    the ``count`` knobs that change its sound most, searched together by
+    differential evolution for about ``budget`` renders, and at least APART
+    from each other."""
+    from scipy.optimize import differential_evolution  # noqa: PLC0415 - only when fitting
+
+    synth = ear.synth
+    synth.load(patch)
+    written, knobs = synth.patch(), eligible(synth.knobs())
+    change, scales, start_raw = screen(ear, patch, knobs)
+    chosen = [k for k in sorted(knobs, key=lambda k: -change[k.name]) if change[k.name] > 0]
+    chosen = chosen[:count]
+    start = ear.total(start_raw, scales)
+    if not chosen:
+        return []
+    tried: list[tuple[float, np.ndarray]] = []
+
+    def heard(x: np.ndarray) -> float:
+        synth.load(patch)
+        synth.turn({k.name: setting(k, float(v)) for k, v in zip(chosen, x, strict=True)})
+        distance = ear.total(ear.raw(), scales)
+        tried.append((distance, np.array(x, dtype=np.float64)))
+        if len(tried) % 200 == 0:
+            say(f"  fit from {base.name}: {len(tried)} renders, closest {min(tried)[0]:.3f}")
+        return distance
+
+    size = FIT_POPULATION * len(chosen)
+    differential_evolution(
+        heard, [(0.0, 1.0)] * len(chosen), x0=np.array([k.raw for k in chosen]),
+        popsize=FIT_POPULATION, maxiter=max(1, budget // size - 1), seed=seed,
+        init="latinhypercube", polish=False, tol=0.0,
+    )  # fmt: skip
+    found = []
+    for distance, x in picks_apart(tried, start):
+        synth.load(patch)
+        synth.turn({k.name: setting(k, float(v)) for k, v in zip(chosen, x, strict=True)})
+        raw, made = ear.raw(), synth.patch()
+        weighted = {v: dict(ear.match.weights).get(v, 1.0) * raw[v] / scales[v] for v in raw}
+        changed = surge.changes(written, made)
+        turned = [k.name for k in chosen]
+        found.append(Fitted(base, turned, distance, start, weighted, made, changed))
+    return found
+
+
+def picks_apart(
+    tried: Sequence[tuple[float, np.ndarray]], start: float
+) -> list[tuple[float, np.ndarray]]:
+    """The closest of ``tried`` that beat ``start``, each at least APART from those before it."""
+    picks: list[tuple[float, np.ndarray]] = []
+    for distance, x in sorted(tried, key=lambda t: t[0]):
+        if distance >= start or len(picks) == FITS_KEPT:
+            break
+        if all(float(np.sqrt(np.mean((x - y) ** 2))) >= APART for _, y in picks):
+            picks.append((distance, x))
+    return picks
 
 
 # --- auditions --------------------------------------------------------------------
@@ -745,12 +932,38 @@ def variant_candidates(
     for n, v in enumerate(variants, start=first):
         turned = ", ".join(f"{k.name} to {k.shows.strip()}" for k in v.turned)
         how = f"{kind}: {turned}"
+        to = " + ".join(k.shows.strip() for k in v.turned[:2])  # named by what it turned to
         made = Candidate(
-            voice, n, f"{v.base.name}, {kind}", v.base.path, v.changes, how, v.base.source,
+            voice, n, f"{v.base.name}, {kind}: {to}", v.base.path, v.changes, how, v.base.source,
             v.measures, fit(role, v.measures),
         )  # fmt: skip
         found.append(made)
     return found
+
+
+SHOWN_TURNS = 6  # the knobs a fitted candidate's page says it turned
+
+
+def fitted_candidate(
+    voice: str, role: Role, fitted: Fitted, *, number: int, nth: int,
+    measures: dict[str, float], shows: Mapping[str, str], closeness: float | None,
+) -> Candidate:  # fmt: skip
+    """A fitted patch as Dean hears it: how much closer it came, what it
+    turned (the knobs that change the sound most first), and where it is
+    still furthest from the song's."""
+    turned = ", ".join(f"{n} to {shows.get(n, '?')}" for n in fitted.turned[:SHOWN_TURNS])
+    more = len(fitted.turned) - SHOWN_TURNS
+    gaps = [view for view, _ in sorted(fitted.views.items(), key=lambda kv: -kv[1])[:3]]
+    closer = 100 * (1 - fitted.distance / fitted.start) if fitted.start > 0 else 0.0
+    how = (
+        f"fitted to the song's horn, {closer:.0f}% closer than as it came, by turning {turned}"
+        + (f" and {more} more" if more > 0 else "")
+        + f"; furthest still in {', '.join(gaps[:-1])} and {gaps[-1]}"
+    )
+    return Candidate(
+        voice, number, f"{fitted.base.name}, fitted {nth}", fitted.base.path, fitted.changes,
+        how, fitted.base.source, measures, fit(role, measures), closeness,
+    )  # fmt: skip
 
 
 # --- the page ------------------------------------------------------------------------
@@ -778,7 +991,8 @@ td.n {{ width: 2.5em; font-weight: 600; }} audio {{ width: 260px; }}
 <p class="note">Each voice's part of {block}, alone, every candidate at the same loudness
 ({lufs} LUFS). "As it comes" is a Surge XT patch untouched; "turned" is one with some of
 Surge XT's dimensions turned that still suits the voice; "wild" turns more of them and
-needn't. Pick by voice and number, such as "bass 3".</p>
+needn't; "fitted" is a horn patch searched for the one closest to the song's own horn.
+Pick by voice and number, such as "bass 3".</p>
 {sections}
 </body></html>
 """
@@ -814,6 +1028,16 @@ def row(c: Candidate) -> str:
 # --- the whole run -------------------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True)
+class Fitting:
+    """How the horn is fitted to the song's: the renders each fit searches
+    with (0 for none), the knobs it turns, and the patches it starts from."""
+
+    budget: int = FIT_BUDGET
+    knobs: int = FIT_KNOBS
+    starts: int = FIT_STARTS
+
+
 @dataclass(slots=True)
 class Lab:
     cfg: Config
@@ -825,6 +1049,7 @@ class Lab:
     rng: random.Random
     say: Callable[[str], None] = tell
     patches: dict[str, surge.Patch] = field(default_factory=dict)
+    fitting: Fitting = Fitting(budget=0)
 
     def patch(self, path: str) -> surge.Patch:
         if path not in self.patches:
@@ -838,8 +1063,13 @@ class Lab:
             if cache.is_file()
             else {}
         )
-        found = survey(self.synth, self.data, kept, limit, self.say)
-        cache.write_text(json.dumps([asdict(f) for f in found], indent=1), "utf-8")
+
+        def keep(found: list[Found]) -> None:
+            known = {**kept, **{f.path: f for f in found}}  # what an earlier run measured too
+            cache.write_text(json.dumps([asdict(f) for f in known.values()], indent=1), "utf-8")
+
+        found = survey(self.synth, self.data, kept, limit, say=self.say, keep=keep)
+        keep(found)
         heard, failed = sum(f.heard for f in found), sum(bool(f.error) for f in found)
         self.say(f"survey: {len(found)} patches, {heard} heard, {failed} wouldn't play")
         return found
@@ -848,18 +1078,17 @@ class Lab:
         self, name: str, found: Sequence[Found], per_voice: int, variants: tuple[int, int]
     ) -> list[Candidate]:
         """A voice's candidates, each played as an MP3: its patches, then their
-        variants (``variants`` says how many suited and how many wild)."""
+        variants (``variants`` says how many suited and how many wild), and for
+        the horn, patches fitted to the song's own."""
         role, loaded = ROLES[name], score.load(self.block)
         notes, seconds = part(loaded, score.events(loaded), name)
         if not notes:
             self.say(f"{name}: plays nothing in {self.block}")
             return []
-        closeness: dict[str, float] = {}
-        if name == "horn":
-            closeness = closeness_to_reference(
-                self.cfg, self.synth, role, found,
-                patches=self.patch, match_path=horn_match(self.block), say=self.say,
-            )  # fmt: skip
+        ear = self.ear() if name == "horn" else None
+        closeness, scales = (
+            closeness_to_reference(ear, role, found, patches=self.patch) if ear else ({}, {})
+        )
         picks = cast(role, found, per_voice, closeness)
         bases = {f.path: self.patch(f.path) for f in picks}
         count, wild = variants
@@ -870,13 +1099,68 @@ class Lab:
         candidates += variant_candidates(name, role, made, len(candidates) + 1)
         candidates += variant_candidates(name, role, strange, len(candidates) + 1, wild=True)
         patches = [bases[f.path] for f in picks] + [v.patch for v in (*made, *strange)]
+        if ear is not None and self.fitting.budget:
+            closest = sorted(
+                (f for f in found if f.path in closeness), key=lambda f: closeness[f.path]
+            )
+            fitted = self.fitted(ear, role, closest=closest, scales=scales, first=len(patches) + 1)
+            candidates += [c for c, _ in fitted]
+            patches += [p for _, p in fitted]
+        for old in self.out.glob(f"{name}-*.mp3"):  # what an earlier run played for it
+            old.unlink()
         for candidate, patch in zip(candidates, patches, strict=True):
             audition(
                 self.synth, self.runner, self.out, candidate,
                 patch=patch, notes=notes, seconds=seconds,
             )  # fmt: skip
-        self.say(f"{name}: {len(picks)} patches, {len(made)} variants, {len(strange)} wild")
+        fits = sum(c.how.startswith("fitted") for c in candidates)
+        self.say(
+            f"{name}: {len(picks)} patches, {len(made)} variants, {len(strange)} wild"
+            + (f", {fits} fitted" if fits else "")
+        )
         return candidates
+
+    def ear(self) -> Ear | None:
+        """The song's horn as the matcher hears it; None, saying why, when its
+        reference isn't on this computer."""
+        from mph.match.matchfile import MatchError  # noqa: PLC0415 - only when matching
+
+        try:
+            return Ear.of(self.cfg, self.synth, horn_match(self.block))
+        except MatchError as exc:
+            self.say(f"the horn isn't compared with the song's: {exc}")
+            return None
+
+    def fitted(
+        self, ear: Ear, role: Role, *, closest: Sequence[Found], scales: Mapping[str, float],
+        first: int,
+    ) -> list[tuple[Candidate, surge.Patch]]:  # fmt: skip
+        """Patches fitted to the song's horn from the closest few, each heard
+        on the same scale as the patches as they come."""
+        found: list[tuple[Candidate, surge.Patch]] = []
+        for base in closest[: self.fitting.starts]:
+            began = time.monotonic()
+            fits = fit_patch(
+                ear, base, self.patch(base.path), count=self.fitting.knobs,
+                budget=self.fitting.budget, seed=self.rng.randrange(2**31), say=self.say,
+            )  # fmt: skip
+            self.say(
+                f"horn: fitted from {base.name} in {time.monotonic() - began:.0f} s: "
+                + (", ".join(f"{f.distance:.2f}" for f in fits) or "nothing closer")
+                + (f" (as it came {fits[0].start:.2f})" if fits else "")
+            )
+            for nth, fitted in enumerate(fits, start=1):
+                self.synth.load(fitted.patch)
+                shows = {k.name: k.shows.strip() for k in self.synth.knobs()}
+                measures = measure(probe(self.synth, RATE), RATE, PROBE_HELD_S)
+                self.synth.load(fitted.patch)
+                closeness = ear.total(ear.raw(), scales) if scales else None
+                made = fitted_candidate(
+                    "horn", role, fitted, number=first + len(found), nth=nth,
+                    measures=measures, shows=shows, closeness=closeness,
+                )  # fmt: skip
+                found.append((made, fitted.patch))
+        return found
 
     def tell_dimensions(self) -> None:
         """Which of the synth's parameters each dimension turns, and every
@@ -895,13 +1179,30 @@ class Lab:
         self.out.mkdir(parents=True, exist_ok=True)
         found = self.surveyed(limit)
         self.tell_dimensions()
-        candidates = [c for v in voices for c in self.voice(v, found, per_voice, variants)]
+        made = [c for v in voices for c in self.voice(v, found, per_voice, variants)]
+        order = list(ROLES)
+        candidates = sorted(
+            [*self.earlier(voices), *made],
+            key=lambda c: (order.index(c.voice) if c.voice in order else len(order), c.number),
+        )
         (self.out / "index.html").write_text(page(self.block, candidates), "utf-8")
         (self.out / "lab.json").write_text(
             json.dumps([asdict(c) for c in candidates], indent=1), "utf-8"
         )
         self.say(f"wrote {len(candidates)} candidates: {self.out / 'index.html'}")
         return candidates
+
+    def earlier(self, voices: Sequence[str]) -> list[Candidate]:
+        """The candidates an earlier run made for the voices this run doesn't
+        play, while their MP3s are still here."""
+        kept = self.out / "lab.json"
+        if not kept.is_file():
+            return []
+        return [
+            c
+            for c in (Candidate(**d) for d in json.loads(kept.read_text("utf-8")))
+            if c.voice not in voices and c.file and (self.out / c.file).is_file()
+        ]
 
 
 def horn_match(block: str) -> Path:
@@ -917,6 +1218,14 @@ def arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--variants", type=int, default=4, help="suited variants for each voice")
     parser.add_argument("--wild", type=int, default=2, help="wild variants for each voice")
     parser.add_argument("--limit", type=int, default=0, help="survey only the first N patch files")
+    parser.add_argument(
+        "--fit-budget", type=int, default=FIT_BUDGET,
+        help="renders each fit of the horn searches with (0: no fit)",
+    )  # fmt: skip
+    parser.add_argument("--fit-knobs", type=int, default=FIT_KNOBS, help="knobs a fit turns")
+    parser.add_argument(
+        "--fit-starts", type=int, default=FIT_STARTS, help="patches a fit starts from"
+    )
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--surge-data", default=str(SURGE_DATA))
     parser.add_argument("--plugin", default=PLUGIN)
@@ -933,7 +1242,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = cfg.data_dir / "scratch" / "surge-lab" / args.block
     rng = random.Random(args.seed)  # noqa: S311 - for variety, not secrecy
     runner = proc.SubprocessRunner(FFMPEG_TIMEOUT_S)
-    lab = Lab(cfg, Pedalboard(args.plugin), runner, Path(args.surge_data), out, args.block, rng)
+    lab = Lab(
+        cfg, Pedalboard(args.plugin), runner, Path(args.surge_data), out, args.block, rng,
+        fitting=Fitting(args.fit_budget, args.fit_knobs, args.fit_starts),
+    )  # fmt: skip
     lab.run(args.voices.split(","), args.per_voice, (args.variants, args.wild), args.limit)
     return 0
 

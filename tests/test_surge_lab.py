@@ -22,7 +22,7 @@ import pyloudnorm
 import pytest
 
 from mph import config
-from mph.bench import score
+from mph.bench import audio, score
 from mph.proc import Result
 from mph.renoise import surge
 from tests.fakes import FakeRunner
@@ -297,10 +297,25 @@ sound = { synth = "mph_pad" }
 """
 
 
+TINY_HORN = (
+    TINY
+    + """
+[voices.horn]
+notes = "{rest} | E3 {held} | {rest} | {rest}"
+gate  = "{off} | x {held} | {off} | {off}"
+sound = { synth = "mph_horn" }
+"""
+)
+
+
+def tiny_score(text: str = TINY) -> score.Score:
+    text = text.replace("{rest}", " ".join("-" * 16)).replace("{held}", " ".join("-" * 15))
+    return score.parse(tomllib.loads(text.replace("{off}", " ".join("." * 16))))
+
+
 @pytest.fixture
 def tiny() -> score.Score:
-    text = TINY.replace("{rest}", " ".join("-" * 16)).replace("{held}", " ".join("-" * 15))
-    return score.parse(tomllib.loads(text.replace("{off}", " ".join("." * 16))))
+    return tiny_score()
 
 
 @pytest.mark.req("REQ-REN-14")
@@ -399,7 +414,8 @@ def test_the_lab_plays_every_candidate_as_an_mp3_with_a_page_and_recipes(
     candidates = made.run(["bass", "kick", "strings", "horn"], 2, (2, 1), 0)
 
     voices = [c.voice for c in candidates]
-    assert voices[:2] == ["bass", "bass"] and "kick" in voices and "strings" in voices
+    assert {"bass", "kick", "strings"} <= set(voices)
+    assert voices == sorted(voices, key=list(lab.ROLES).index)  # the lab's order, drums first
     assert "horn: plays nothing in tiny-block" in said
     assert any(line.startswith("dimension osc type: A Osc 1 Type") for line in said)
     assert "dimension drift: none" in said
@@ -489,3 +505,106 @@ def test_pedalboards_knobs_are_surge_xts_own_with_their_real_choices(
     assert 0 <= lab.new_value(many, seeded(1)) <= 1  # at once, without listing every step
     assert lab.scene_b("FX B1 FX Type") and lab.scene_b("B Osc 1 Type")
     assert not lab.scene_b("FX A1 FX Type") and not lab.scene_b("Global Volume")
+
+
+# The song's horn, as the fake plays it: a sine, smoothed, widened by the
+# chorus, that dies away faster than the lead the fits start from.
+SONG_HORN = patch_xml("Song Horn", "Brass", osc=1, filt=1, fx=1, decay=0.3)
+SONG_RATE = 22050
+HORN_MATCH = """
+synth = "mph_horn"
+why = "a test"
+
+[reference]
+path = "song.wav"
+start_s = 0.5
+end_s = 2.0
+what = "a made-up horn, played by the fake Surge XT"
+licence = "made by the test"
+
+[play]
+notes = ["E3"]
+at_s = 0.1
+length_s = 1.0
+
+[knobs]
+brass = [300, 3000, "log"]
+"""
+
+
+@pytest.fixture
+def horn_match(lab: ModuleType, tmp_path: Path) -> Path:
+    """A match for the horn whose reference the fake Surge XT plays."""
+    synth = FakeSynth()
+    synth.load(surge.Patch(SONG_HORN))
+    played = synth.play([lab.Note(52, 0.6, 1.0, lab.PROBE_VELOCITY)], 2.0, SONG_RATE)
+    folder = tmp_path / "matches"
+    folder.mkdir()
+    audio.write_float(folder / "song.wav", played, SONG_RATE)
+    (folder / "horn.toml").write_text(HORN_MATCH, "utf-8")
+    return folder / "horn.toml"
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_fit_turns_the_knobs_that_change_the_sound_toward_the_songs(
+    lab: ModuleType, surge_data: Path, horn_match: Path
+) -> None:
+    synth = FakeSynth()
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    assert ear.rate == SONG_RATE and [(n.pitch, n.at_s) for n in ear.notes] == [(52, 0.1)]
+    lead = by_name(lab.survey(synth, surge_data, {}))["Bright Lead"]
+    start = surge.Patch(PATCHES[lead.path])
+    fits = lab.fit_patch(ear, lead, start, count=4, budget=60, seed=3, say=lambda line: None)
+    assert fits and len(fits) <= lab.FITS_KEPT
+    for fitted in fits:
+        assert fitted.distance < fitted.start  # closer to the song's than as it came
+        assert "B Osc 1 Type" not in fitted.turned  # scene B is left alone
+        assert "A Filter 1 Cutoff" not in fitted.turned  # the fake doesn't hear it
+        assert fitted.changes == surge.changes(start, fitted.patch)
+        assert set(fitted.views) == {"spectrum", "mel", "loudness", "pitch", "noise", "width",
+                                     "pan"}  # fmt: skip
+    assert surge.value(fits[0].patch, "a_osc1_type") == "1"  # the song's is a sine
+    assert [f.distance for f in fits] == sorted(f.distance for f in fits)
+
+    names = ("A Osc 1 Pitch", "Global Volume", "FX B1 FX Type", "A Filter 1 Cutoff",
+             "FX A1 Param 1", "A Amp EG Attack", "Polyphony Limit")  # fmt: skip
+    knobs = [lab.Knob(name, 0, 0.5, "") for name in names]
+    assert [k.name for k in lab.eligible(knobs)] == [
+        "A Filter 1 Cutoff", "FX A1 Param 1", "A Amp EG Attack"
+    ]  # fmt: skip
+    choice = lab.Knob("A Osc 1 Type", 4, 1 / 3, "Sine")
+    assert lab.nudges(choice) == {0.0, 2 / 3} and lab.setting(choice, 0.9) == 1.0
+    assert sorted(lab.nudges(lab.Knob("A Amp EG Attack", 0, 0.1, ""))) == pytest.approx([0, 0.4])
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_the_horn_is_fitted_to_the_songs_own_and_other_voices_keep_their_candidates(
+    lab: ModuleType, surge_data: Path, horn_match: Path, ffmpeg: FakeRunner,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    here = surge_data.parent
+    monkeypatch.setattr(lab.score, "load", lambda block: tiny_score(TINY_HORN))
+    where = {"match": here / "absent" / "horn.toml"}
+    monkeypatch.setattr(lab, "horn_match", lambda block: where["match"])
+    out, said = here / "surge-lab" / "tiny-block", list[str]()
+    made = lab.Lab(config.load(), FakeSynth(), ffmpeg, surge_data, out, "tiny-block",
+                   seeded(4), say=said.append, fitting=lab.Fitting(40, 4, 1))  # fmt: skip
+    alone = made.run(["horn"], 2, (1, 1), 0)
+    assert any(line.startswith("the horn isn't compared with the song's") for line in said)
+    assert alone and not any(c.how.startswith("fitted") for c in alone)
+
+    where["match"] = horn_match
+    horns = made.run(["horn"], 2, (1, 1), 0)
+    fitted = [c for c in horns if c.how.startswith("fitted")]
+    assert fitted and fitted[0].name == "Bright Lead, fitted 1"
+    assert "% closer than as it came, by turning" in fitted[0].how
+    assert all(c.changes and c.closeness is not None for c in fitted)
+    assert all(c.closeness is not None for c in horns if c.how == "as it comes")
+    assert any(line.startswith("horn: fitted from Bright Lead in") for line in said)
+    assert sorted(p.name for p in out.glob("horn-*.mp3")) == sorted(c.file for c in horns)
+
+    both = made.run(["bass"], 2, (1, 1), 0)
+    assert [c.file for c in both if c.voice == "horn"] == [c.file for c in horns]  # kept
+    assert both[0].voice == "bass"  # in the lab's order of voices
+    page = (out / "index.html").read_text("utf-8")
+    assert "<h2>bass</h2>" in page and "<h2>horn</h2>" in page

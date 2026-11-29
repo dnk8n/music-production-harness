@@ -67,9 +67,10 @@ class Patch:
     xml: str
     tables: tuple[int, ...] = (0,) * 6  # each oscillator's wavetable's size in bytes
     data: bytes = b""  # the wavetables, after the XML
+    encoding: str = "utf-8"  # how its XML was written: a few old patches are Latin-1
 
     def state(self) -> bytes:
-        body = self.xml.encode("utf-8")
+        body = self.xml.encode(self.encoding)
         return HEADER.pack(TAG, len(body), *self.tables) + body + self.data
 
 
@@ -81,8 +82,11 @@ def read_patch(state: bytes) -> tuple[Patch, int]:
     end = HEADER.size + size + sum(tables)
     if min(size, *tables) < 0 or end > len(state):
         raise SurgeError(f"a Surge XT patch that says it is {end} bytes long, in {len(state)}")
-    xml = state[HEADER.size : HEADER.size + size].decode("utf-8")
-    return Patch(xml, tuple(tables), state[HEADER.size + size : end]), end
+    body, data = state[HEADER.size : HEADER.size + size], state[HEADER.size + size : end]
+    try:
+        return Patch(body.decode("utf-8"), tuple(tables), data), end
+    except UnicodeDecodeError:  # three of Dean's 3,008 patch files, such as "µcomputer"
+        return Patch(body.decode("latin-1"), tuple(tables), data, "latin-1"), end
 
 
 Edit = Callable[[Patch], Patch]

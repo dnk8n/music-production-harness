@@ -1,7 +1,9 @@
 """The search for the closest patch (spec/components/matching.md, REQ-MAT-04, REQ-MAT-05).
 
 Differential evolution (scipy, ADR-0014) over the knobs, each scaled to
-0..1. ``measure`` renders a whole generation at once and returns each
+0..1, each trial built from a random member moved toward the best and
+crossed with nine in ten of its knobs, as knobs that work together need.
+``measure`` renders a whole generation at once and returns each
 candidate's distance in every view; the first generation, spread out by a
 Latin hypercube, sets the scale of each view (REQ-MAT-03).
 """
@@ -20,6 +22,8 @@ from mph.match.views import scales_of, total
 
 POPSIZE = 6  # members for each knob
 MIN_MEMBERS = 5  # what differential evolution needs to breed
+STRATEGY = "randtobest1bin"  # each trial from a random member moved toward the best...
+RECOMBINATION = 0.9  # ...taking nine in ten of its knobs from that mutant
 STALL_GENERATIONS = 15
 STALL_GAIN = 0.01  # less than 1% better over STALL_GENERATIONS: it has stalled
 APART = 0.1  # candidates offered for listening are at least this far apart
@@ -148,6 +152,8 @@ def search(
         [(0.0, 1.0)] * knobs,
         init=first,
         maxiter=generations,
+        strategy=STRATEGY,
+        recombination=RECOMBINATION,
         polish=False,
         vectorized=True,
         updating="deferred",

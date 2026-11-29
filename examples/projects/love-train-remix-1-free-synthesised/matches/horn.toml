@@ -36,7 +36,9 @@ synth = "mph_horn"
 score = "BM-LTFS-05"
 voice = "horn"
 why = "Dean asked for a horn closer to the song's own, not 'video game like' (rating 246)"
-budget = 12000
+# With 20 knobs, the known-answer check came to 0.11 of its first median in
+# 12,000 renders and was still closing (2026-11-29): it passes under 0.1.
+budget = 18000
 seed = 1
 tail_s = 2.0
 keep = ["bend", "pass"]

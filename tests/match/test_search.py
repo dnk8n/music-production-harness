@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.optimize import differential_evolution
 
 from mph.match import search, views
 from mph.match.matchfile import VIEWS
@@ -106,6 +107,21 @@ def test_a_search_stops_at_its_budget_and_when_it_stalls() -> None:
         2, lambda p: [dict.fromkeys(VIEWS, 1.0)] * len(p), budget=10_000, seed=1, weights={}
     )
     assert flat.generations <= 2
+
+
+@pytest.mark.req("REQ-MAT-04")
+def test_each_trial_moves_a_random_member_toward_the_best_and_most_of_its_knobs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told: dict[str, object] = {}
+
+    def spy(*args: object, **kwargs: object) -> object:
+        told.update(kwargs)
+        return differential_evolution(*args, **kwargs)
+
+    monkeypatch.setattr(search, "differential_evolution", spy)
+    search.search(2, bowl(np.array([0.5, 0.5])), budget=60, seed=1, weights={})
+    assert (told["strategy"], told["recombination"]) == ("randtobest1bin", 0.9)
 
 
 @pytest.mark.req("REQ-MAT-04")

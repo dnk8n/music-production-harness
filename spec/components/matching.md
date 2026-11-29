@@ -106,13 +106,27 @@ far as can be in every view, and the medians leave it out.
 ### REQ-MAT-04: The search
 Differential evolution (scipy) searches the knobs, each scaled to 0..1 (a
 log knob on a log scale), with a population of 6 for each knob, seeded.
-The first generation is spread out by a Latin hypercube, with the
-baseline's knobs as one of its members. Each generation renders at once.
-The search stops after `budget` renders, or when the best distance has
-improved by less than 1% over 15 generations. Every 10 generations it
-prints the closest distance so far, the renders and the minutes.
+Each trial starts from a random member moved toward the best one, and
+takes nine in ten of its knobs from that mutant (scipy's `randtobest1bin`,
+`recombination` 0.9). The first generation is spread out by a Latin
+hypercube, with the baseline's knobs as one of its members. Each
+generation renders at once. The search stops after `budget` renders, or
+when the best distance has improved by less than 1% over 15 generations.
+Every 10 generations it prints the closest distance so far, the renders
+and the minutes.
 - **Why:** measured on 2026-11-22, this search found every knob of a hidden
-  horn patch within 5% of its range in 2,928 renders (ADR-0014).
+  horn patch within 5% of its range in 2,928 renders (ADR-0014). The
+  trials: with scipy's own (each built on the best member, seven in ten
+  knobs crossed), the horn's known-answer check with 20 knobs stalled at
+  0.21 of its first generation's median, twice the bar, with 8 knobs more
+  than 5% off, and a kick's with 10 knobs passed at 0.017 with 4 off. A
+  synth's knobs work together, so a trial should move most of them at
+  once, and a trial from a random member keeps the population from closing
+  in on one patch too soon: so the horn's check came to 0.11 in 12,000
+  renders, still closing, with only `space` off, and the kick's to 0.002
+  with one knob off at most (2026-11-29, the same hidden patches, on
+  Dean's Mac and in a cloud copy). Crossing nine in ten alone, or moving
+  each member toward the best, stalled the horn at 0.19 to 0.23.
 - **Verify:** test
 
 ### REQ-MAT-05: Known answers first

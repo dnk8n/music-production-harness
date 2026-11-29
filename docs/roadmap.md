@@ -37,14 +37,15 @@ unless Dean reorders.
 5. **#68** Remix 1 for everyone: a free version with no private sounds, so a
    fresh install can render the remix. Dean's answers (2026-11-15): CC-BY is
    fine, and two variants. Three PRs, in order:
-   1. the fully synthesised variant: a 909 kit, a talk box lead, a vocoder
-      lead, a group with its shouts and the horn, all synths, as written
-      phrases (`love-train-remix-1-free-synthesised`, BM-LTFS-01 to 05;
-      PR #71). Dean rated BM-LTFS-01 low (2026-11-22), so that block comes
-      first in both engines: machine-soul vocals, the horn fitted to the
-      song's own with the new matcher (`mph match`, ADR-0014), then a
-      Renoise take built with Renoise's own devices and plug-ins, without
-      SuperCollider;
+   1. the fully synthesised variant: a 909 kit and the horn, all synths
+      (`love-train-remix-1-free-synthesised`, BM-LTFS-01 to 05; PR #71),
+      instrumental since Dean scrapped its machines' voices (2026-11-29;
+      a vocals session is #78). Dean rated BM-LTFS-01 low (2026-11-22), so
+      that block comes first in both engines: far more Detroit underground,
+      the horn fitted to the song's own with more dimensions (`mph match`,
+      ADR-0014), Surge XT explored for every voice (`scripts/surge_lab.py`),
+      then a Renoise take built with Renoise's own devices and plug-ins,
+      without SuperCollider;
    2. the cleared-samples variant: vocal samples from Freesound and other
       free sources, with a command that fetches them and a track-analysis
       command;

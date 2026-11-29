@@ -93,12 +93,16 @@ no placeholder can stand in for.
 A free version is for anyone without Dean's library (issue #68). The first
 is `examples/projects/love-train-remix-1-free-synthesised/` (BM-LTFS-01 to
 05, spec/tracks/love-train.md): remix 1's form, parts and mix, with a 909
-kit, a talk box lead (`mph_talkbox`), a vocoder lead (`mph_vocoder`), a
-group (`mph_singer` with a chord), the group's shouts (`mph_vocoder` with a
-chord) and the horn (`mph_horn`), all synths, so it
-renders the same from any fresh clone. Its vocal lines are phrases
-(REQ-TRK-08): notes with a syllable each (REQ-BEN-19), accents and slides,
-one table per line, cued like clips. What it taught:
+kit and the horn (`mph_horn`), all synths, so it renders the same from any
+fresh clone. It is instrumental: it had a talk box lead (`mph_talkbox`), a
+vocoder lead (`mph_vocoder`), a group (`mph_singer` with a chord) and the
+group's shouts (`mph_vocoder` with a chord), and Dean scrapped them all
+(2026-11-29): "instrumental is better than them". Don't give a free version
+synthesised voices again until a session on convincing ones (issue #78)
+has found voices Dean likes. Its vocal lines were phrases (REQ-TRK-08):
+notes with a syllable each (REQ-BEN-19), accents and slides, one table per
+line, cued like clips. The horn still is one. What they taught, for when
+voices come back:
 
 - Write the lines the source's way: from beat 2 of an even bar, 2 to 4
   bars long, in the key over the parts' chords, with a hook that returns
@@ -113,10 +117,11 @@ one table per line, cued like clips. What it taught:
 - A section that lists a phrase voice needs one of its phrases playing in
   it, in every block too: a block cuts a section at its own bars, so a cue
   just past the block leaves the voice with nothing to carry on. Split the
-  section where the voice comes in (the free version's dub is two
+  section where the voice comes in (the free version's dub was two
   sections). A phrase that runs on into the next section needs that
   section to list the voice too, or it stops there: a shout on the drop's
-  pickup is cued in the section before the drop.
+  pickup is cued in the section before the drop. When the voice goes,
+  merge such a split back (the free version's dub is one section again).
 - Synth vocals that sing (syllables) ride on top of the pump, as a remix's
   recorded vocals do: the whole-mix check leaves them out (REQ-BEN-12), so
   set their level by the balance, not by the pump. The talk box lead sits

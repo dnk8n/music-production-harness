@@ -188,9 +188,10 @@ patch, unless its score gives it a plug-in to play in Renoise
   it, so when any of a voice's samples peaks above 1.0, all of them are
   lowered by the same factor to peak at 1.0, and the factor goes back on
   their volume.
-- A melodic voice that plays nothing in a take, as the group in the free
-  remix's first block (BM-LTFS-01), has nothing to sample: its track keeps
-  the synth's one-shot as a plain instrument and has no notes.
+- A melodic voice that plays nothing in a take, as the group did in the
+  free remix's first block (BM-LTFS-01) when it had voices, has nothing to
+  sample: its track keeps the synth's one-shot as a plain instrument and
+  has no notes.
 - **Why:** Dean's rule (2026-11-11): each take is built the way its
   software's users would build it. Renoise users play synth sounds from
   sampled instruments, which Renoise makes itself from a plug-in ("render

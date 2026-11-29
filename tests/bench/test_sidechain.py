@@ -239,8 +239,8 @@ sound = { synth = "mph_singer" }
     # The lead sings and isn't ducked; the choir sings but is ducked, so it pumps.
     assert render.riding(score.load_text(text)) == {"lead"}
     assert render.riding(score.load_text(DUCKED)) == set()
-    # The free remix's voices sing their lines as phrases; its horn doesn't sing.
-    assert render.riding(score.load("BM-LTFS-05")) == {"lead", "robot", "choir", "shouts"}
+    # The free remix is instrumental (Dean, 2026-11-29), and its horn doesn't sing.
+    assert render.riding(score.load("BM-LTFS-05")) == set()
 
 
 @pytest.mark.req("REQ-BEN-12")

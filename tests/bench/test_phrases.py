@@ -391,7 +391,8 @@ def test_renoise_builds_a_block_where_a_singing_voice_rests(
 ) -> None:
     """A melodic voice that sings nothing in a block has nothing to sample, so
     its track is a plain, silent one, and the song still builds while another
-    melodic voice plays (the group in the free remix's first block)."""
+    melodic voice plays (as the group did in the free remix's first block,
+    when it had voices)."""
     whole = track(WITH_BASS)
     intro = score.excerpt(whole, 1, 2, id="BM-PH-I")  # the bass plays, the lead rests
     monkeypatch.setattr(render, "load", {"BM-PH-I": intro}.__getitem__)

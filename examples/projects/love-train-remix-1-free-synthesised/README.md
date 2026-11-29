@@ -13,7 +13,7 @@ Train remix 1, free: synthesised" (issue #68).
 | Benchmark | What it is |
 |---|---|
 | BM-LTFS-05 | the whole track: 240 bars, 8 minutes |
-| BM-LTFS-01 | bars 25-52: build, departure and verse 1 |
+| BM-LTFS-01 | bars 25-52: build, departure and groove A |
 | BM-LTFS-02 | bars 53-80: pre-chorus and hook |
 | BM-LTFS-03 | bars 97-128: breakdown, the horn again and the peak |
 | BM-LTFS-04 | bars 173-204: dub-out, the last train and the outro |
@@ -29,16 +29,10 @@ remix 1's, so the two versions can be heard side by side.
   send, and the kick's 24 dB duck.
 - **A 909-style kit**, synthesised: kick, clap, closed and open hats, ride,
   rim shot and a garage shaker, playing remix 1's patterns.
-- **New vocal lines**, wordless soul phrases (oh, yeah, la, ooh, a hum) in
-  C major and A minor, each cued on an even bar as the song's lines are,
-  sung by machines with soul. A talk box (a synth through a mouth) sings
-  verse 1, high and busy, the pre-choruses, the hooks and the ad-libs; a
-  vocoder teases the hook, sings the bridge and verse 2, joins the hook at
-  the peak and sings the tag; a group of three voices answers the hooks and
-  holds chords under the ad-libs; and the group, as vocoders, shouts "ho,
-  hey!" on each drop and back at the talk box in the gaps of every verse
-  line. Every note, syllable, accent and slide is written in
-  BM-LTFS-05.toml, so any line can be changed.
+- **No vocals**, for now. It had wordless soul lines sung by machines (a
+  talk box, a vocoder, a group and the group's shouts); Dean scrapped them
+  on 2026-11-29 as worse than none (below), until synthesised voices can be
+  made convincing (issue #78). The lines are in BM-LTFS-05.toml's history.
 - **The train's horn**, synthesised as an air horn sounds: five chimes in a
   real horn's voicing, moved into the key (E3 G3 A3 C4 E4), that swell and
   fall a fourth across the drops at bars 34, 110 and 194.
@@ -60,10 +54,9 @@ install`), the `renoise` take renders too, as a song you can open and
 change. In a Linux cloud copy each block took 70 to 115 seconds to render
 in SuperCollider, and the whole track about 5 minutes; on Dean's Mac the
 whole track's Renoise take took under 13 minutes (2026-11-21). On Dean's
-Mac, BM-LTFS-01's takes of 2026-11-29 pass every measurement. The other
-blocks' takes of 2026-11-22 (75dfea2) miss one by a hair: the lead's
-accents aren't brighter than its plain notes (a ratio of 0.997 to 0.999,
-over 1 wanted), and BM-LTFS-05 also misses a velocity check on the robot.
+Mac, BM-LTFS-01's takes of 2026-11-29 pass every measurement. Every take
+so far was made with the voices, which are gone now, so each renders again
+without them.
 
 ## What Dean thought
 
@@ -101,6 +94,24 @@ What Dean asked for next (2026-11-22):
   tempo, that runs on Dean's Mac without cloud credits. Dean chose to build
   it in this PR (#71).
 
+What Dean said on 2026-11-29, answering whether to take up the Detroit
+note now ("1. A": yes, now): "But scrap the current robotic/choir
+synthesised voices, instrumental is better than them. We can later on have
+a session learning how to produce convincing ones. The train horn is better
+but I think we need way more dimensions to get an immersive fit." And:
+"Focus on the Renoise Surge XT, push its new dimensions and see what sounds
+come out of it, don't restrict yourself, explore! And don't limit software
+A's capabilities try match Software B's... they each should be approached
+individually." So:
+- The track is instrumental until synthesised voices convince Dean (#78).
+- The horn's fit is better, and needs far more dimensions to sound
+  immersive.
+- Surge XT is explored as an instrument of its own for every voice, not as
+  a copy of the SuperCollider take; each engine's take is made the best it
+  can be on its own terms.
+- A render quits the Renoise it opened (REQ-REN-03), so nothing is left
+  open on Dean's Mac.
+
 What changed since:
 - The horn is in the key, voiced as a real five-chime horn is, and built as
   an air horn sounds (a bell, air, beating chimes and the ground's
@@ -130,3 +141,9 @@ What changed since:
 - Renoise can play plug-in instruments, such as the free Surge XT, with
   patches of their own (REQ-REN-13, 2026-11-29), so the Renoise take can
   stop borrowing SuperCollider's sounds. Its voices are next.
+- The vocals are gone (2026-11-29), and the dub is one section again, as in
+  remix 1, now that no vocoder bridge splits it.
+- A Surge XT sound lab (`scripts/surge_lab.py`, REQ-REN-14) measures every
+  patch Surge XT has, casts each voice of BM-LTFS-01 from the ones that
+  suit it, turns Surge XT's own dimensions for more (suited and wild), and
+  plays every candidate as an MP3 for Dean to pick from by ear.

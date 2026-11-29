@@ -2,6 +2,6 @@
 # the pre-chorus, the hook and the vamp.
 id = "BM-LTFS-02"
 title = "Remix 1 for everyone, bars 53-80: pre-chorus and hook"
-hear = "the pre-chorus climbing in long notes over the groove as the strings swell in, then the hook with the Jersey splash: the organ bass and the shaker take over, the strings hold Cmaj9 and Fmaj9, and the group answers each hook line. The vamp, call and answer, runs into the end of the block."
+hear = "the pre-chorus over the groove as the strings swell in, then the hook with the Jersey splash: the organ bass and the shaker take over from the ride, rim and bass, the strings hold Cmaj9 and Fmaj9, and the stabs answer across it. For the block's last four bars the dub strips it back to the drums, the bass and the stabs deep in the echo."
 project = "Love Train remix 1, free: synthesised"
 excerpt = { of = "BM-LTFS-05", bars = [53, 80] }

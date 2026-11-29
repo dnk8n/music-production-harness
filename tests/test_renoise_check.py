@@ -266,8 +266,8 @@ def test_the_check_passes_when_renoise_never_asks(
         "A Osc 2 Retrigger, A Osc 3 Retrigger, B Osc 1 Retrigger"
     ) in out
     assert "    its XML: <patch revision=\"21\">, named 'mph renoise-check'" in out
-    assert "P au, as it comes: its root's second harmonic is 5.3 dB under it" in out
-    assert "Q vstpatch: its root's second harmonic is 106.8 dB under it" in out
+    assert "P au, as it comes: from 0.00 s, its root's second harmonic is 5.3 dB down" in out
+    assert "Q vstpatch: from 0.00 s, its root's second harmonic is 110.8 dB down" in out
     assert "Q patch, twice: the largest difference is 0 of its peak" in out
     assert "Surge XT took its patches, and plays them the same way twice" in out
     assert out.strip().endswith("PASS: Renoise never asked to save")
@@ -317,8 +317,8 @@ def test_the_check_fails_when_surge_xt_drops_its_patches(
     failure = out[out.index("FAIL: ") :].splitlines()
     assert failure[:7] == [
         "FAIL: Surge XT didn't take its patches:",
-        "  patch: A Osc 1 Type shows 'Classic', not Sine",
-        "  vstpatch: A Osc 1 Type shows 'Classic', not Sine",
+        "  patch: its state holds a_osc1_type=0, not 1 (the sine)",
+        "  vstpatch: its state holds a_osc1_type=0, not 1 (the sine)",
         "  patch: its patch is named 'Init Saw', not 'mph renoise-check'",
         "  vstpatch: its patch is named 'Init Saw', not 'mph renoise-check'",
         "  Q patch doesn't sound like a sine (5.3 dB, a saw 5.3)",

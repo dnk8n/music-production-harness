@@ -23,7 +23,7 @@ MATCHES = "matches"  # the folder of a project that holds its match files
 DEFAULT_BUDGET = 3000
 DEFAULT_SEED = 1
 DEFAULT_TAIL_S = 3.0
-VIEWS = ("spectrum", "mel", "loudness", "pitch", "noise")
+VIEWS = ("spectrum", "mel", "loudness", "pitch", "noise", "width", "pan")
 SET_BY_RENDER = frozenset({"out", "amp", "gate", "freq", "acc", "seed", "rid", "part"})
 KEYS = frozenset(
     {

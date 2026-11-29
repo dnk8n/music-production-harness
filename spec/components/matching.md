@@ -58,8 +58,9 @@ its release.
 - **Verify:** test
 
 ### REQ-MAT-03: Close is one number
-The distance between the reference and a candidate adds up five views of
-both, in mono, each a classic measurement (ADR-0008):
+The distance between the reference and a candidate adds up seven views of
+both, each a classic measurement (ADR-0008): five in mono, and two of where
+the sound is, in stereo:
 
 | View | What it hears | How it is measured |
 |---|---|---|
@@ -68,16 +69,23 @@ both, in mono, each a classic measurement (ADR-0008):
 | `loudness` | swell, attack and decay | the level every 512 samples, in dB |
 | `pitch` | bends, vibrato and scoops | YIN, in cents, where both sounds are within 30 dB of their loudest, searched from a fifth under the lowest note to an octave over the highest |
 | `noise` | breath, hiss, the rush of air | spectral flatness, where the reference is within 40 dB of its loudest |
+| `width` | how wide it is, as a passing horn widens with its reflections | the side's level against the mid's every 512 samples, in dB (no lower than 60 dB under), where the reference is within 40 dB of its loudest |
+| `pan` | where it sits, as a passing horn moves across | the left's level against the right's every 512 samples, in dB (within 30 dB either way), where the reference is within 40 dB of its loudest |
 
-Before comparing, the candidate is scaled to the reference's RMS level, so
-the distance is about the sound, not its level. The spectra, the mel bands
+Before comparing, the candidate is scaled to the reference's RMS level in
+mono, so the distance is about the sound, not its level. A mono sound is
+heard as narrow as can be, and in the middle. The spectra, the mel bands
 and the level hear down to 60 dB under the sound's own level (its RMS over
 the span), and anything quieter counts as silence; once scaled, both
 sounds share that floor. Each view's distance is divided by its median
 over the search's first generation, which is random, so each counts about
 as much as the others, and then multiplied by its weight.
 - **Why:** each view hears something the others miss, and dividing by its
-  spread stops a view with big numbers from drowning the rest. YIN rather
+  spread stops a view with big numbers from drowning the rest. Dean heard
+  the fitted horn as better, "but I think we need way more dimensions to
+  get an immersive fit" (2026-11-29): a train's horn is heard in space,
+  moving across as it passes and widening with the ground's and the
+  buildings' reflections, and the five mono views can't hear any of it. YIN rather
   than pYIN, because pYIN's smoothing takes about a second for a
   10-second sound, and a search scores thousands. The floor, because a
   separated stem's faint residue and a synth's digital silence sound the

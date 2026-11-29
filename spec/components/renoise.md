@@ -415,6 +415,11 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   after each change before it plays or reads the state back. A patch file
   is a VST2 program around the patch ("CcnK", "FPCh", then "cjs3"), and
   pedalboard's VST3 state is JUCE's: "VC2!", the length of an XML document,
-  and the plug-in's state in it in JUCE's own base64.
+  and the plug-in's state in it in JUCE's own base64. pedalboard 0.9.26
+  calls every Surge XT parameter a choice of 2,147,483,647 steps and lists
+  2,080 hidden "MIDI CC" ones besides its 775: the lab takes each one's
+  real choices from the values pedalboard's own list shows, and leaves the
+  hidden ones out (the first run picked a step from two billion and ran out
+  of memory, Dean's Mac, 2026-11-29).
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page

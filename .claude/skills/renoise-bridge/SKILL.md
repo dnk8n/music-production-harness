@@ -160,6 +160,10 @@ note overlaps the next in the other columns so the synth plays it legato
   turned to "Audio In", which silences it. So change Surge XT in its patch
   XML, by storage name, not with swept knobs, and read its state back only
   after it has processed a block.
+- Renoise 3.5.4 doesn't redraw a VST3's knobs after the plug-in takes a new
+  state: a patched VST3 Surge XT played the sine its state held while
+  Renoise still showed "Classic" (renoise-check, 2026-11-29). Judge a
+  patched plug-in by its state and its render, not by what Renoise shows.
 
 ## Exploring Surge XT's sounds
 
@@ -171,7 +175,12 @@ in a worktree:
     uv run --with pedalboard==0.9.26 python scripts/surge_lab.py --block BM-LTFS-01 \
         [--voices bass,chh] [--per-voice 6] [--variants 4] [--wild 2] [--limit 40]
 
-It surveys every installed patch once (cached in
+Run it with output that isn't lost if macOS stops it (the lab flushes
+every line; with `tee`, add `set -o pipefail` so the exit status shows).
+pedalboard 0.9.26 calls every Surge XT parameter a choice of 2,147,483,647
+steps and lists 2,080 hidden "MIDI CC" parameters: the lab reads the real
+choices from pedalboard's own parameter list once at the start and leaves
+the hidden ones out. It surveys every installed patch once (cached in
 `data_dir/scratch/surge-lab/survey.json`), casts each voice from the
 patches that suit it, turns Surge XT's dimensions for suited and wild
 variants, and writes an MP3 of each candidate playing the voice's part,

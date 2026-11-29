@@ -451,3 +451,41 @@ def test_an_unknown_voice_is_named_before_anything_starts(
 ) -> None:
     assert lab.main(["--voices", "bass,trumpet"]) == 2
     assert "no voice called trumpet" in capsys.readouterr().out
+
+
+class FakeParameter:
+    """A parameter as pedalboard 0.9.26 lists one of Surge XT's: a choice of
+    2,147,483,647 steps, whatever it really is (Dean's Mac, 2026-11-29)."""
+
+    def __init__(self, name: str, shows: Sequence[str]) -> None:
+        self.name, self.valid_values = name, list(shows)
+        self.raw_value, self.string_value = 0.0, shows[0] if shows else ""
+        self.num_steps, self.is_discrete = 2_147_483_647, True
+
+
+class FakePlugin:
+    def __init__(self) -> None:
+        listed = [
+            FakeParameter("A Osc 1 Type", CHOICES),
+            FakeParameter("A Filter 1 Cutoff", [f"{hz} Hz" for hz in range(1001)]),
+        ]
+        hidden = [FakeParameter(f"MIDI CC 0|{n}", ["0"]) for n in range(3)]
+        self.parameters = {p.name.lower().replace(" ", "_"): p for p in listed}
+        self._parameters = listed + hidden
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_pedalboards_knobs_are_surge_xts_own_with_their_real_choices(
+    lab: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = ModuleType("pedalboard")
+    fake.load_plugin = lambda path: FakePlugin()  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "pedalboard", fake)
+    host = lab.Pedalboard("/Library/Audio/Plug-Ins/VST3/Surge XT.vst3")
+    knobs = {k.name: k for k in host.knobs()}
+    assert set(knobs) == {"A Osc 1 Type", "A Filter 1 Cutoff"}  # no hidden MIDI CCs
+    assert (knobs["A Osc 1 Type"].steps, knobs["A Filter 1 Cutoff"].steps) == (4, 0)
+    many = lab.Knob("A Osc 1 Type", 2_147_483_647, 0.5, "Sine")
+    assert 0 <= lab.new_value(many, seeded(1)) <= 1  # at once, without listing every step
+    assert lab.scene_b("FX B1 FX Type") and lab.scene_b("B Osc 1 Type")
+    assert not lab.scene_b("FX A1 FX Type") and not lab.scene_b("Global Volume")

@@ -68,7 +68,7 @@ def test_the_baseline_is_one_of_the_first_generation() -> None:
     assert first.shape == (search.POPSIZE * 3, 3)
     assert list(first[0]) == [0.2, 0.2, 0.2]
     assert found.start == pytest.approx(
-        5 * float(np.sum((first[0] - target) ** 2)) / found.scales["mel"]
+        len(VIEWS) * float(np.sum((first[0] - target) ** 2)) / found.scales["mel"]
     )
     spread_out = np.sort(first[1:, 0])
     assert spread_out[0] < 0.2 and spread_out[-1] > 0.8  # a Latin hypercube covers the range

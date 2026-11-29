@@ -196,13 +196,13 @@ sound = {{ synth = "mph_stab" }}
 """
 SURGE = "Surge XT"
 VST3_FOLDERS = ("/Library/Audio/Plug-Ins/VST3", "~/Library/Audio/Plug-Ins/VST3")
-HELD_S = (0.3, 0.8)  # the first chord, held
+HELD_S = (0.1, 0.6)  # inside the first chord, held for 0.875 s from where it starts
+ONSET_DB = 20.0  # the first chord starts where the level first comes this close to its loudest
+QUARTERS = 8  # the report gives a render's level every quarter second for its first 2 s
 ROOT_HZ = 130.81  # its root, C3
 SINE = 1  # Surge XT numbers its oscillator types from Classic, 0
 PATCH_NAME = "mph renoise-check"
-SAW_GAP_DB = (
-    15.0  # a sine's second harmonic: at least this much further under its root than a saw's
-)
+SAW_GAP_DB = 15.0  # a sine's second harmonic is at least this much further down than a saw's
 SAME_LIMIT = 1e-6  # two renders this close, against their peak, are the same
 DIFFERENCES_SHOWN = 10
 
@@ -753,13 +753,34 @@ def patched_song(
     return plugged_song(folder, "Q", tracks, renders), osc[0], problems
 
 
-def harmonic_db(data: np.ndarray, rate: int) -> float:
-    """How far under the held chord's root its second harmonic is (dB): about
-    6 for a saw, far more for a sine."""
-    first, last = (round(s * rate) for s in HELD_S)
-    part = mono(data[first:last])
-    if not part.size or float(np.abs(part).max()) <= audio.SILENCE:
-        return math.nan  # silent where the chord is held
+def onset_s(flat: np.ndarray, rate: int) -> float:
+    """Where a render's first chord starts: the first 10 ms within ONSET_DB of its loudest."""
+    frame = round(0.01 * rate)
+    count = len(flat) // frame
+    if not count:
+        return 0.0
+    levels = np.sqrt(np.mean(flat[: count * frame].reshape(count, frame) ** 2, axis=1))
+    loud = np.nonzero(levels >= levels.max() * 10 ** (-ONSET_DB / 20))[0]
+    return float(loud[0] * frame / rate) if loud.size else 0.0
+
+
+def quarters(flat: np.ndarray, rate: int) -> str:
+    """A render's level in each quarter second of its first 2 s, in dBFS."""
+    step = round(0.25 * rate)
+    found = [audio.db(audio.rms(flat[k * step : (k + 1) * step])) for k in range(QUARTERS)]
+    return " ".join(f"{level:.0f}" for level in found)
+
+
+def harmonic_db(data: np.ndarray, rate: int) -> tuple[float, float]:
+    """How far under the first chord's root its second harmonic is (dB):
+    about 6 for a saw, far more for a sine. Measured inside the chord, from
+    where it starts, which is given too (NaN for a silent render)."""
+    flat = mono(data)
+    if not flat.size or float(np.abs(flat).max()) <= audio.SILENCE:
+        return math.nan, math.nan
+    start = onset_s(flat, rate)
+    first, last = (round((start + s) * rate) for s in HELD_S)
+    part = flat[first:last]
     spectrum = np.abs(np.fft.rfft(part * np.hanning(len(part))))
     freqs = np.fft.rfftfreq(len(part), 1 / rate)
 
@@ -767,7 +788,7 @@ def harmonic_db(data: np.ndarray, rate: int) -> float:
         near = (freqs > hz * 0.97) & (freqs < hz * 1.03)
         return float(20 * np.log10(spectrum[near].max() + 1e-12))
 
-    return level(ROOT_HZ) - level(2 * ROOT_HZ)
+    return level(ROOT_HZ) - level(2 * ROOT_HZ), start
 
 
 def heard(data: np.ndarray, rate: int) -> str:
@@ -853,9 +874,7 @@ def patches_wrong(
         for track, plugin in {**found, **made}.items()
         if plugin["instrument"] != track
     ]
-    for track in ("set", "patch", "vstpatch"):
-        if track in made and shows_of(made[track]).get(osc) != "Sine":
-            wrong.append(f"{track}: {osc} shows {shows_of(made[track]).get(osc)!r}, not Sine")
+    wrong += sines_wrong(made, osc)
     for track in ("patch", "vstpatch"):
         if track not in made:
             continue
@@ -875,24 +894,45 @@ def patches_wrong(
     return wrong
 
 
+def sines_wrong(made: dict[str, dict[str, Any]], osc: str) -> list[str]:
+    """Whether each Surge XT given the sine has it: the one whose knob was set
+    shows it, and a patched one holds it in its state. Renoise 3.5.4 doesn't
+    redraw a VST3's knobs after it takes a new state (renoise-check,
+    2026-11-29), so a patched one's display is only reported."""
+    wrong = []
+    for track in ("set", "patch", "vstpatch"):
+        if track not in made:
+            continue
+        shown, held = shows_of(made[track]).get(osc), held_in(made[track], "a_osc1_type")
+        if track == "set" and shown != "Sine":
+            wrong.append(f"set: {osc} shows {shown!r}, not Sine")
+        elif held != str(SINE):
+            wrong.append(f"{track}: its state holds a_osc1_type={held}, not {SINE} (the sine)")
+        elif shown != "Sine":
+            print(f"  {track}: Renoise still shows {osc} as {shown!r}; its state holds the sine")
+    return wrong
+
+
 def sounds_wrong(folder: Path, made: dict[str, dict[str, Any]]) -> list[str]:
     """What Q's renders say: each sine is a sine, and the patch renders the
     same twice. P's VST3 is compared with itself too, for the record."""
     for path in sorted(folder.glob("[PQ] *.wav")):
         data, rate = audio.read(path)
-        print(f"{path.stem}: {heard(data, rate)}")
+        print(
+            f"{path.stem}: {heard(data, rate)}; each quarter second: {quarters(mono(data), rate)}"
+        )
     saw, rate = audio.read(folder / "P au.wav")
-    gap = harmonic_db(saw, rate)
-    print(f"P au, as it comes: its root's second harmonic is {gap:.1f} dB under it")
-    wrong = ["P au is silent where its chord is held"] if math.isnan(gap) else []
+    gap, start = harmonic_db(saw, rate)
+    print(f"P au, as it comes: from {start:.2f} s, its root's second harmonic is {gap:.1f} dB down")
+    wrong = ["P au is silent"] if math.isnan(gap) else []
     for track in ("set", "patch", "vstpatch"):
         if track not in made:
             continue
         sound, _ = audio.read(folder / f"Q {track}.wav")
-        found = harmonic_db(sound, rate)
-        print(f"Q {track}: its root's second harmonic is {found:.1f} dB under it")
+        found, start = harmonic_db(sound, rate)
+        print(f"Q {track}: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down")
         if math.isnan(found):
-            wrong.append(f"Q {track} is silent where its chord is held")
+            wrong.append(f"Q {track} is silent")
         elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
             wrong.append(f"Q {track} doesn't sound like a sine ({found:.1f} dB, a saw {gap:.1f})")
     return wrong + twice_wrong(folder)

@@ -144,12 +144,12 @@ class Fit:
 
     @classmethod
     def to(cls, match: Match, batch: Batch, reference: np.ndarray) -> Fit:
-        mono = views.mono(reference)
-        return cls(match, batch, views.look(mono, batch.rate, match.play.notes), views.rms_of(mono))
+        seen = views.look(reference, batch.rate, match.play.notes)
+        return cls(match, batch, seen, views.rms_of(reference))
 
     def look(self, sound: np.ndarray) -> views.Sound:
-        """A candidate's views, at the reference's level."""
-        level = views.scaled_to(views.mono(sound), self.rms)
+        """A candidate's views, in stereo, at the reference's level."""
+        level = views.scaled_to(sound, self.rms)
         return views.look(level, self.batch.rate, self.match.play.notes)
 
     def measure(self, points: np.ndarray) -> list[dict[str, float]]:

@@ -80,8 +80,8 @@ def test_each_view_counts_by_its_spread_and_weight() -> None:
     zero = views.scales_of([dict.fromkeys(VIEWS, 0.0)])
     assert min(zero.values()) > 0  # never 0
     one = dict.fromkeys(VIEWS, 2.0)
-    assert views.total(one, scales, {}) == pytest.approx(5.0)  # five views, each 2 / 2
-    assert views.total(one, scales, {"pitch": 3.0}) == pytest.approx(7.0)
+    assert views.total(one, scales, {}) == pytest.approx(7.0)  # seven views, each 2 / 2
+    assert views.total(one, scales, {"pitch": 3.0}) == pytest.approx(9.0)
 
 
 @pytest.mark.req("REQ-MAT-03")
@@ -89,3 +89,27 @@ def test_stereo_is_heard_in_mono_and_silence_stays_silent() -> None:
     stereo = np.stack([tone(), np.zeros(RATE)], axis=1)
     assert np.allclose(views.mono(stereo), tone() / 2)
     assert not views.scaled_to(np.zeros(4), 0.5).any()
+
+
+def placed(
+    wave: np.ndarray, left: float = 1.0, right: float = 1.0, side: float = 0.0
+) -> np.ndarray:
+    """A mono wave in stereo: each channel's gain, and a decorrelated side added."""
+    other = side * np.random.default_rng(2).standard_normal(len(wave)) * float(np.std(wave))
+    return np.stack([left * wave + other, right * wave - other], axis=1)
+
+
+@pytest.mark.req("REQ-MAT-03")
+def test_the_space_views_hear_how_wide_a_sound_is_and_where_it_sits() -> None:
+    middle = placed(tone())
+    same = apart(middle, tone())  # mono is as narrow as can be heard, and in the middle
+    assert all(same[v] == pytest.approx(0.0, abs=1e-6) for v in VIEWS)
+    leftish = apart(middle, placed(tone(), left=1.0, right=0.5))
+    assert leftish["pan"] == pytest.approx(6.02, abs=0.1)  # half as loud on the right
+    assert leftish["width"] > 0  # an uneven pair has a side
+    wide = apart(middle, placed(tone(), side=0.5))
+    assert wide["width"] > 20 and wide["pan"] < 1  # as wide, and still in the middle
+    alike = apart(placed(tone(), side=0.5), placed(tone(), side=0.5))
+    assert alike["width"] == pytest.approx(0.0, abs=1e-6)
+    hard = views.look(placed(tone(), right=0.0), RATE, NOTES)
+    assert hard.pan.max() == views.PAN_DB  # one side only: as far as is heard

@@ -65,6 +65,7 @@ PROBE_HELD_S = 1.0
 PROBE_TAIL_S = 1.5
 PROBE_VELOCITY = 100
 HIT = 60  # a drum is played at middle C, as the Renoise take plays a hit (REQ-REN-13)
+CONTINUOUS = 200  # a parameter that shows this many values or more is continuous
 PLAIN_VELOCITY = 0.75  # a plain note's velocity against an accented one's (REQ-REN-13)
 HOP_S = 0.005  # the level is measured every 5 ms
 SILENT_DB = -60.0
@@ -199,15 +200,26 @@ class Synth(Protocol):
 
 
 class Pedalboard:
-    """Surge XT's VST3, hosted by pedalboard (only on the Mac, through uv run --with)."""
+    """Surge XT's VST3, hosted by pedalboard (only on the Mac, through uv run --with).
+
+    pedalboard 0.9.26 says every one of Surge XT's parameters is a choice of
+    2,147,483,647 steps, and lists 2,080 hidden ones ("MIDI CC 0|0" and on)
+    besides its 775 (Dean's Mac, 2026-11-29). Its own parameter dictionary
+    leaves the hidden ones out and reads each parameter's values at a
+    thousand points, so it is read once, at the start: a parameter with
+    fewer than CONTINUOUS values is a choice of that many, and the rest are
+    continuous. After that the lab turns knobs through the plug-in's own
+    list, which doesn't read them all again."""
 
     def __init__(self, path: str = PLUGIN) -> None:
         import pedalboard  # noqa: PLC0415
 
         self.plugin = pedalboard.load_plugin(path)
-        # The plug-in's own parameter list: pedalboard's dictionary would read
-        # every parameter's text at a thousand points first.
-        self.params = {p.name: p for p in self.plugin._parameters}
+        self.steps: dict[str, int] = {}
+        for listed in self.plugin.parameters.values():
+            values = list(getattr(listed, "valid_values", None) or ())
+            self.steps[str(listed.name)] = len(values) if 1 < len(values) < CONTINUOUS else 0
+        self.params = {p.name: p for p in self.plugin._parameters if p.name in self.steps}
 
     def _settle(self, rate: int = RATE) -> None:
         try:
@@ -229,7 +241,7 @@ class Pedalboard:
 
     def knobs(self) -> list[Knob]:
         return [
-            Knob(name, int(p.num_steps) if p.is_discrete else 0, float(p.raw_value), p.string_value)
+            Knob(name, self.steps[name], float(p.raw_value), p.string_value)
             for name, p in self.params.items()
         ]
 
@@ -297,12 +309,17 @@ def probe(synth: Synth, rate: int) -> np.ndarray:
     return synth.play([note], PROBE_HELD_S + PROBE_TAIL_S, rate)
 
 
+def tell(line: str) -> None:
+    """A line of the lab's report, out at once: a run the Mac stops keeps what it said."""
+    print(line, flush=True)
+
+
 def survey(
     synth: Synth,
     data: Path,
     kept: Mapping[str, Found],
     limit: int = 0,
-    say: Callable[[str], None] = print,
+    say: Callable[[str], None] = tell,
 ) -> list[Found]:
     """Every patch file measured: a file that hasn't changed keeps its measurements."""
     files = patch_files(data)[: limit or None]
@@ -520,13 +537,16 @@ def words(name: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", name.lower()))
 
 
+def scene_b(name: str) -> bool:
+    """A knob of scene B or its effects, which a patch in one scene doesn't play."""
+    return bool(re.match(r"(b |fx b\d)", name.lower()))
+
+
 def dimensions(role: Role, knobs: Sequence[Knob]) -> dict[tuple[str, ...], list[Knob]]:
     """The synth's knobs for each dimension a voice's variants turn, scene B's left out."""
     found: dict[tuple[str, ...], list[Knob]] = {}
     for turn in role.turns:
-        hits = [
-            k for k in knobs if set(turn) <= words(k.name) and not k.name.lower().startswith("b ")
-        ]
+        hits = [k for k in knobs if set(turn) <= words(k.name) and not scene_b(k.name)]
         if hits:
             found[turn] = hits
     return found
@@ -536,8 +556,8 @@ def new_value(knob: Knob, rng: random.Random) -> float:
     """Somewhere else for a knob: another of a choice's steps, or anywhere on a continuous one."""
     if knob.steps > 1:
         now = round(knob.raw * (knob.steps - 1))
-        step = rng.choice([s for s in range(knob.steps) if s != now])
-        return step / (knob.steps - 1)
+        step = rng.randrange(knob.steps - 1)
+        return (step + (step >= now)) / (knob.steps - 1)  # any step but the one it's on
     return rng.random()
 
 
@@ -612,7 +632,7 @@ def pick_variants(kept: Sequence[Variant], role: Role, count: int) -> list[Varia
 
 def closeness_to_reference(
     cfg: Config, synth: Synth, role: Role, found: Sequence[Found], *,
-    patches: Callable[[str], surge.Patch], match_path: Path, say: Callable[[str], None] = print,
+    patches: Callable[[str], surge.Patch], match_path: Path, say: Callable[[str], None] = tell,
 ) -> dict[str, float]:  # fmt: skip
     """Each suitable patch's distance to the match's reference (REQ-MAT-03),
     played as the match plays it; empty when the reference isn't here."""
@@ -625,7 +645,8 @@ def closeness_to_reference(
     except matchfile.MatchError as exc:
         say(f"the horn isn't ranked against the song's: {exc}")
         return {}
-    reference = views.look(views.mono(span.audio), span.rate, match.play.notes)
+    reference = views.look(span.audio, span.rate, match.play.notes)
+    rms = views.rms_of(span.audio)
     pool = sorted(
         (f for f in found if f.heard and suits(role, f)), key=lambda f: -fit(role, f.measures)
     )
@@ -635,9 +656,8 @@ def closeness_to_reference(
     for item in pool[:POOL]:
         synth.load(patches(item.path))
         played = synth.play(notes, match.reference.length_s, span.rate)
-        raws[item.path] = views.distances(
-            reference, views.look(views.mono(played), span.rate, match.play.notes)
-        )
+        level = views.scaled_to(played, rms)  # as the matcher hears a candidate
+        raws[item.path] = views.distances(reference, views.look(level, span.rate, match.play.notes))
     scales = views.scales_of(list(raws.values())) if raws else {}
     return {path: views.total(raw, scales, dict(match.weights)) for path, raw in raws.items()}
 
@@ -803,7 +823,7 @@ class Lab:
     out: Path
     block: str
     rng: random.Random
-    say: Callable[[str], None] = print
+    say: Callable[[str], None] = tell
     patches: dict[str, surge.Patch] = field(default_factory=dict)
 
     def patch(self, path: str) -> surge.Patch:
@@ -907,7 +927,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = arguments(sys.argv[1:] if argv is None else argv)
     unknown = [v for v in args.voices.split(",") if v not in ROLES]
     if unknown:
-        print(f"no voice called {', '.join(unknown)} (there are {', '.join(ROLES)})")
+        tell(f"no voice called {', '.join(unknown)} (there are {', '.join(ROLES)})")
         return 2
     cfg = config.load()
     out = cfg.data_dir / "scratch" / "surge-lab" / args.block

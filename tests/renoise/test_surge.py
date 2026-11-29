@@ -169,3 +169,18 @@ def test_a_patch_is_found_under_any_key_or_chunk_that_holds_one() -> None:
             surge.with_patch(broken, to_sine)
     with pytest.raises(surge.SurgeError, match="the patch has no <meta> name"):
         surge.renamed(surge.Patch("<patch/>"), "x")
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_chunk_comes_in_a_cdata_section_and_nothing_else_is_skipped() -> None:
+    """Renoise 3.5.4 keeps a chunk's base64 in a CDATA section (renoise-check,
+    2026-11-29). Decoding that leniently read the letters of "CDATA" as data
+    and shifted every byte after them, so a VST3 chunk wouldn't decode."""
+    raw = b"\x01\x00\x00\x00" + surge.Patch(XML).state() + TRAILER
+    held = f"<![CDATA[{chunk(raw)}]]>"
+    assert surge.bare(f"  {held}\n") == chunk(raw)
+    assert surge.find(held).patch == surge.Patch(XML)
+    assert base64.b64decode(surge.with_patch(held, to_sine)).endswith(TRAILER)
+    assert "Surge XT's patch is in the chunk itself" in surge.framing(held)[1]
+    with pytest.raises(surge.SurgeError, match="not base64"):
+        surge.find(f"CDATA{chunk(raw)}")  # stray letters, refused rather than skipped

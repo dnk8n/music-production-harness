@@ -1,7 +1,8 @@
 """Surge XT's patches as Renoise keeps them (spec/components/renoise.md: REQ-REN-13).
 
 Renoise keeps a plug-in instrument's own state in its preset data, in base64,
-between ``<ParameterChunk>`` tags. Inside, Surge XT's state is its patch: the
+in a CDATA section between ``<ParameterChunk>`` tags (``bare`` takes the base64
+out of it). Inside, Surge XT's state is its patch: the
 tag "sub3", then little-endian 32-bit sizes of the patch's XML and of each
 oscillator's wavetable (two scenes of three), then the XML, then the
 wavetables. Surge XT's XML names each parameter by its storage name, such as
@@ -35,6 +36,7 @@ PRESET_MAGIC = b"VST3"
 LIST_MAGIC = b"List"
 ENTRY = struct.Struct("<4sqq")  # a VST3 preset chunk's id, where it starts, its size
 DUMPED = 48  # bytes shown of what comes before and after a patch
+CDATA = ("<![CDATA[", "]]>")  # how Renoise 3.5.4 wraps a chunk's base64 (renoise-check, 2026-11-29)
 
 
 class SurgeError(ValueError):
@@ -96,9 +98,19 @@ def _find(blob: bytes, container: str) -> Found:
     return Found(container, patch, blob[:at], blob[at + end :])
 
 
+def bare(chunk: str) -> str:
+    """The base64 of a chunk as Renoise keeps it, out of its CDATA section."""
+    text = chunk.strip()
+    if text.startswith(CDATA[0]) and text.endswith(CDATA[1]):
+        text = text[len(CDATA[0]) : -len(CDATA[1])]
+    return "".join(text.split())
+
+
 def _decoded(chunk: str) -> bytes:
+    """The chunk's bytes. Anything but base64 is refused rather than skipped:
+    skipping the letters of "CDATA" shifted every byte after them."""
     try:
-        return base64.b64decode(chunk, validate=False)
+        return base64.b64decode(bare(chunk), validate=True)
     except (binascii.Error, ValueError) as exc:
         raise SurgeError(f"not base64: {exc}") from exc
 

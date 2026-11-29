@@ -256,8 +256,15 @@ function M.find_plugin(properties, name, kind)
   return nil, mixer.near(names, name)
 end
 
+-- A chunk's base64, out of the CDATA section Renoise keeps it in.
+local function bare_chunk(chunk)
+  return chunk:match("^%s*<!%[CDATA%[(.-)%]%]>%s*$") or chunk
+end
+M.bare_chunk = bare_chunk
+
 -- Loads a plug-in's patch: its own saved state, given as Renoise keeps it in
--- the device's preset data (REQ-REN-13).
+-- the device's preset data (REQ-REN-13): base64, in a CDATA section when the
+-- device's own chunk is in one, as Renoise 3.5.4 writes it.
 function M.load_chunk(device, chunk, label)
   local data = device.active_preset_data
   local open = "<ParameterChunk>"
@@ -266,7 +273,11 @@ function M.load_chunk(device, chunk, label)
   if not first or not last then
     error(string.format("%s: %s keeps no <ParameterChunk> in its preset data", label, device.name), 0)
   end
-  device.active_preset_data = data:sub(1, first + #open - 1) .. chunk .. data:sub(last)
+  local body = bare_chunk(chunk)
+  if data:sub(first + #open, last - 1):find("<![CDATA[", 1, true) then
+    body = "<![CDATA[" .. body .. "]]>"
+  end
+  device.active_preset_data = data:sub(1, first + #open - 1) .. body .. data:sub(last)
 end
 
 -- A plug-in instrument (REQ-REN-13): the plug-in, then its patch, then each

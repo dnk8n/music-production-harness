@@ -71,8 +71,8 @@ from mph.renoise import plan as song_plan
 RATE = 48000
 JOB_TIMEOUT_S = 300.0  # longer than the tool waits for a new song, so its own error shows
 LOAD_S = 5.0  # time for Renoise to open a song
-QUIT_S = 30.0  # time for Renoise to quit
-QUIT = ("osascript", "-e", 'tell application "Renoise" to quit')
+QUIT_S = bridge.QUIT_S  # time for Renoise to quit
+QUIT = bridge.QUIT
 LAG_LIMIT = 2400  # samples: how far apart two renders are looked for
 FIRST_WINDOWS = 4  # the half-millisecond windows printed from the song's start
 SHAPE_MS = (-30, -25, -20, -15, -10, -5, -2.5, 0, 2.5, 5, 10, 20, 50, 100, 200, 300, 400, 430, 440)
@@ -679,11 +679,12 @@ def found_song(folder: Path, vst3: bool) -> dict[str, luadata.Data]:
 
 
 def chunk_of(preset: str) -> str:
-    """A plug-in's own state in its preset data (base64)."""
+    """A plug-in's own state in its preset data: the base64, out of the CDATA
+    section Renoise keeps it in."""
     start, end = preset.find("<ParameterChunk>"), preset.find("</ParameterChunk>")
     if start < 0 or end < start:
         raise CheckFailed("the plug-in's preset data has no <ParameterChunk>")
-    return preset[start + len("<ParameterChunk>") : end].strip()
+    return surge.bare(preset[start + len("<ParameterChunk>") : end])
 
 
 def words(name: str) -> set[str]:

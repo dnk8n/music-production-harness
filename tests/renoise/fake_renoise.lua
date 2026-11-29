@@ -544,9 +544,10 @@ local JUCE_DATA = string.rep("\0", 8) .. "private" .. le32(7) .. le32(0) .. "JUC
 -- a choice's number; Surge XT's own are in each parameter's units). As an
 -- Audio Unit, JUCE keeps the patch in a property list, under the key
 -- "jucePluginState"; as a VST3, with JUCE's own data after it. Renoise keeps
--- that state in base64 in the preset data's <ParameterChunk>, and loading
--- preset data loads the state. How Renoise 3.5.4 frames each format is this
--- fake's guess until scripts/renoise-check reports it.
+-- that state in base64, in a CDATA section, in the preset data's
+-- <ParameterChunk> (renoise-check saw the CDATA, 2026-11-29), and loading
+-- preset data loads the state. How Renoise 3.5.4 frames each format inside
+-- is this fake's guess until scripts/renoise-check reports it.
 local function new_plugin_device(info)
   local parameters = surge_parameters()
   local object = {
@@ -628,7 +629,7 @@ local function new_plugin_device(info)
           "    <PluginIdentifier>" .. info.path:match("[^/]+$") .. "</PluginIdentifier>",
           "    <PluginDisplayName>" .. info.name .. "</PluginDisplayName>",
           "    <ParameterChunkType>Chunk</ParameterChunkType>",
-          "    <ParameterChunk>" .. to_base64(state()) .. "</ParameterChunk>",
+          "    <ParameterChunk><![CDATA[" .. to_base64(state()) .. "]]></ParameterChunk>",
           "  </DeviceSlot>",
           "</FilterDevicePreset>",
         }, "\n")
@@ -637,7 +638,10 @@ local function new_plugin_device(info)
     end,
     __newindex = function(_, key, value)
       if key == "active_preset_data" then
-        load(assert(value:match("<ParameterChunk>([^<]*)</ParameterChunk>"), "no chunk"))
+        local held = assert(value:match("<ParameterChunk>(.-)</ParameterChunk>"), "no chunk")
+        local chunk = held:match("^<!%[CDATA%[(.-)%]%]>$") or held
+        assert(not chunk:find("[^%w%+/=]"), "a chunk that isn't base64: " .. chunk:sub(1, 40))
+        load(chunk)
       else
         object[key] = value
       end

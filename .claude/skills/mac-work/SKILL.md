@@ -75,10 +75,12 @@ Mac, started from the thread".
   renoise install` from the worktree, render, then put back the tool Dean's
   checkout uses (run `uv run mph renoise install` from that checkout), as
   `scripts/renoise-check` does. mph refuses to render while a Renoise it didn't
-  start is open. It's fine to leave mph's own Renoise open after a render,
-  but the next command can't tell it from Dean's and refuses until it's
-  quit (REQ-REN-03), so render several takes in one command:
+  start is open, and quits the one it started once a command's renders are
+  done (REQ-REN-03, Dean 2026-11-29). Render several takes in one command,
+  so Renoise starts once for them all:
   `uv run mph bench render BM-A BM-B ... --engine renoise --variant renoise`.
+  If a Renoise is open before you start, ask Dean before quitting it: the
+  check and renders can't tell it from Dean's own.
 - `uv run mph match analyse|check|run FILE` fits a synth to a recording
   (the `remix` skill says how). Run it from a worktree, like a render. A run
   keeps its sounds in `data_dir/matches/PROJECT/MATCH/TIME/` (two to five

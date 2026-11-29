@@ -252,7 +252,9 @@ def test_the_check_passes_when_renoise_never_asks(
         "'AU: Surge Synth Team: Surge XT' ('Surge XT'); 34 parameters, 0 presets"
     ) in out
     assert "    A Osc 1 Type: Classic | Classic | Alias (quantum 0)" in out  # described
-    assert "<ParameterChunkType>Chunk</ParameterChunkType> <ParameterChunk>[" in out
+    assert (
+        "<ParameterChunkType>Chunk</ParameterChunkType> <ParameterChunk><![CDATA[["
+    ) in out  # the base64, shortened, in the CDATA section Renoise keeps it in
     assert "Surge XT's patch is in an XML property list's jucePluginState (keys: " in out
     assert "Surge XT's patch is in the chunk itself: XML of 1884 bytes" in out  # the VST3's
     assert (
@@ -342,6 +344,8 @@ def test_the_check_steadies_surge_xt_and_compares_renders(renoise_check: ModuleT
     assert renoise_check.difference(one, np.zeros((11, 2))) == float("inf")
     with pytest.raises(renoise_check.CheckFailed, match="no <ParameterChunk>"):
         renoise_check.chunk_of("<FilterDevicePreset/>")
+    held = "<ParameterChunk><![CDATA[c3ViMw==]]></ParameterChunk>"  # as Renoise keeps it
+    assert renoise_check.chunk_of(held) == "c3ViMw=="
     with pytest.raises(renoise_check.CheckFailed, match="no parameter like 'A Osc 1 Type'"):
         renoise_check.patched_song(Path("x"), {}, described[1:])
 

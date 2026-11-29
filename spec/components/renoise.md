@@ -61,7 +61,11 @@ already open when a render command starts, mph refuses and asks the user to
 save their work and quit Renoise: it only renders in a Renoise it started
 itself, from a fresh song, so a song someone is working on is never touched
 and an open session can't change the render. Later renders in the same
-command reuse the Renoise mph started. Nobody needs to click anything. `mph renoise install` copies the tool
+command reuse the Renoise mph started, and once the command's renders are
+done, or one fails, mph asks that Renoise to quit, so none is left open; a
+render the listening page asks for does the same. A Renoise that is still
+open 30 seconds after being asked (it is asking something) is left as it
+is, and mph says so. Nobody needs to click anything. `mph renoise install` copies the tool
 into Renoise's Tools folder, and doctor checks that it's there.
 - **Why:** Renoise has no command-line render. A job folder needs no network
   port or preference changes, survives a Renoise restart, and leaves a
@@ -73,6 +77,9 @@ into Renoise's Tools folder, and doctor checks that it's there.
   stopped Renoise loading the tool at all. Written as one table, the whole
   remix's job held more constants than LuaJIT allows, and Renoise refused it
   before building anything; the blocks' jobs were small enough (2026-11-21).
+  Dean, 2026-11-29: don't leave Renoise open after a render. A Renoise a
+  render left open made the next render and renoise-check refuse to run,
+  since neither can tell mph's Renoise from Dean's.
 - **Verify:** test
 
 ### REQ-REN-04: Laptop keyboard performance
@@ -318,8 +325,9 @@ parameters to turn. The bridge loads the plug-in into the voice's
 instrument, picking it from the plug-ins Renoise found by its name (and
 its format, Audio Unit or VST3, when the plan asks for one). It then loads
 the patch: the plug-in's own saved state, put where Renoise keeps it in the
-device's preset data (`<ParameterChunk>`), framed as Renoise frames that
-plug-in's state. Last, it sets each parameter the plan names to the value
+device's preset data (`<ParameterChunk>`, base64 in a CDATA section, as
+Renoise 3.5.4 writes it), framed as Renoise frames that plug-in's state.
+Last, it sets each parameter the plan names to the value
 it shows, found as a mixer device's are (REQ-REN-10). The voice's
 level-matching gain (REQ-BEN-09) is the plug-in instrument's volume, so the
 track's own volume starts at 0 dB (REQ-REN-06). Notes reach the plug-in as

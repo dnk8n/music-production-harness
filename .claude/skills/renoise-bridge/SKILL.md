@@ -129,6 +129,14 @@ note overlaps the next in the other columns so the synth plays it legato
   for the Twist oscillator, its wavetables and its modulation routings are
   only in the patch. As it comes it doesn't render a note the same way
   twice; with every oscillator retriggered and no drift it does.
+- Renoise 3.5.4 keeps `<ParameterChunk>`'s base64 in a CDATA section
+  (`<![CDATA[...]]>`). renoise-check found it on 2026-11-29: decoded
+  leniently, the letters of "CDATA" were read as data, every byte after them
+  shifted, and the VST3 chunk wouldn't decode at all. `surge.bare` takes the
+  base64 out, decoding is strict, and the bridge writes a patch back in a
+  CDATA section when the device's own chunk is in one. Renoise lists Surge
+  XT 1.3.4 with 775 parameters as an Audio Unit (`aumu:SgXT:VmbA`) and 774
+  as a VST3.
 - The fake's Surge XT names, ranges, framings and how its parameters show
   are guesses until renoise-check reports Renoise's. Jobs 4 and 5 of
   renoise-check print how Renoise lists the plug-in, every parameter across

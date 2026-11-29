@@ -64,4 +64,4 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | One branch per PR from the latest main, no stacking; Dean merges | CLAUDE.md rule 4, REQ-PRC-05 |
 | Changes to Dean's checkout need Dean's own go-ahead, typed in the thread and naming the action; mph's data folder may be managed with judgement | the `mac-work` skill |
 | Don't offer to clear caches outside mph's data folder | the `mac-work` skill |
-| Leaving mph's Renoise open after a render is fine | the `mac-work` skill |
+| mph quits the Renoise it started once its renders are done | REQ-REN-03, the `mac-work` skill |

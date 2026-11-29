@@ -206,6 +206,67 @@ def test_a_session_reuses_the_renoise_it_started(tmp_path: Path) -> None:
         bridge.run_job(cfg, runner, home, "three", {}, timeout_s=1, session=bridge.Session())
 
 
+class Quitting:
+    """A Renoise that is open until asked to quit, and quits if it ``will``."""
+
+    def __init__(self, *, will: bool = True, asked: Result | None = None) -> None:
+        self.open = True
+        self.will = will
+        self.asked = asked or Result(0)
+        self.slept = 0.0
+
+    def pgrep(self, _argv: object) -> Result:
+        return Result(0 if self.open else 1)
+
+    def osascript(self, _argv: object) -> Result:
+        if self.asked.ok and self.will:
+            self.open = False
+        return self.asked
+
+    def runner(self) -> FakeRunner:
+        return FakeRunner(responses={"pgrep": self.pgrep, "osascript": self.osascript})
+
+    def clock(self) -> bridge.Clock:
+        return bridge.Clock(now=lambda: self.slept, sleep=self.sleep)
+
+    def sleep(self, seconds: float) -> None:
+        self.slept += seconds
+
+
+@pytest.mark.req("REQ-REN-03")
+def test_finish_quits_the_renoise_a_command_started() -> None:
+    renoise = Quitting()
+    runner = renoise.runner()
+    session = bridge.Session(launched=True)
+    assert bridge.finish(runner, session, renoise.clock()) == ""
+    assert bridge.QUIT == ("osascript", "-e", 'tell application "Renoise" to quit')
+    assert bridge.QUIT in [call for call, _ in runner.calls] and not renoise.open
+    assert not session.launched  # a later job in the session starts a fresh one
+    assert bridge.finish(runner, session, renoise.clock()) == ""  # nothing left to quit
+    assert [call for call, _ in runner.calls].count(bridge.QUIT) == 1
+
+
+@pytest.mark.req("REQ-REN-03")
+def test_finish_never_quits_a_renoise_mph_did_not_start() -> None:
+    renoise = Quitting()
+    runner = renoise.runner()
+    assert bridge.finish(runner, bridge.Session(), renoise.clock()) == ""
+    assert runner.calls == [] and renoise.open
+
+
+@pytest.mark.req("REQ-REN-03")
+def test_finish_says_when_renoise_stays_open() -> None:
+    stuck = Quitting(will=False)  # asking whether to save, say
+    said = bridge.finish(stuck.runner(), bridge.Session(launched=True), stuck.clock())
+    assert said.startswith("Renoise is still open 30 s after mph asked it to quit")
+    assert stuck.open and stuck.slept > bridge.QUIT_S  # left as it is, never forced
+    refused = Quitting(asked=Result(1, stderr="not allowed to send Apple events"))
+    said = bridge.finish(refused.runner(), bridge.Session(launched=True), refused.clock())
+    assert said == (
+        "couldn't ask Renoise to quit (not allowed to send Apple events): quit it by hand"
+    )
+
+
 def test_launch_and_open_report_failures() -> None:
     broken = FakeRunner(responses={"open": Result(1, stderr="no such app")})
     with pytest.raises(bridge.BridgeError, match=r"couldn't start Renoise: no such app"):

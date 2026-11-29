@@ -516,6 +516,7 @@ def test_the_tool_loads_a_plug_in_its_patch_and_its_settings(tmp_path: Path) -> 
     assert len(described) == 34 and AU not in built["described"]
     # Its preset data holds the state it has now: the patch, and the setting on it.
     chunk = plugins[0]["preset"].split("<ParameterChunk>")[1].split("</ParameterChunk>")[0]
+    assert chunk.startswith("<![CDATA[") and chunk.endswith("]]>")  # as Renoise keeps it
     now = surge.find(chunk).patch
     assert (surge.name(now), surge.value(now, "a_osc1_type")) == ("mph", "1")
     assert float(surge.value(now, "a_filter1_cutoff") or 0) == pytest.approx(0.5709, abs=0.002)

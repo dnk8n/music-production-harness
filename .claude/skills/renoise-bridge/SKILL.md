@@ -220,6 +220,15 @@ Classic and Sine so far; for another type, turn it as a parameter, which
 Surge XT handles itself. The same goes for an effect's type. So replay a
 lab pick by its `turned` knobs, in order, not by its `changes`.
 
+Turning a Surge XT knob to where it already is isn't always nothing: a
+filter's type, turned even to the type it has, takes back the subtype Surge
+XT last remembered for that type (not the patch's), and a new oscillator or
+effect type brings its own settings on the next block, undoing that unit's
+knobs turned with it. So turn only the knobs that move, the types first, and
+let Surge XT play a block before turning the rest (`Pedalboard.turn` and
+`turns` in the lab do; a replay must too). The first horn fit missed this
+and never heard the patch it started from.
+
 ## Traps in the API
 
 - Give values as Renoise shows them (Hz, dB, ms, %, lines). The tool finds

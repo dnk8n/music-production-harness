@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import random
+import re
 import sys
 import tomllib
 from collections.abc import Iterator, Mapping, Sequence
@@ -53,6 +54,7 @@ KNOBS: dict[str, tuple[str, tuple[str, ...] | None]] = {
     "A Osc 1 Type": ("a_osc1_type", CHOICES),
     "B Osc 1 Type": ("b_osc1_type", CHOICES),
     "A Filter 1 Type": ("a_filter1_type", ("Off", "Low Pass", "High Pass")),
+    "A Filter 1 Subtype": ("a_filter1_subtype", ("Clean", "Driven")),
     "FX A1 FX Type": ("fx_a1_type", ("Off", "Chorus", "Vocoder")),
     "A Amp EG Decay": ("a_amp_eg_decay", None),
     "A Filter 1 Cutoff": ("a_filter1_cutoff", None),
@@ -60,7 +62,7 @@ KNOBS: dict[str, tuple[str, tuple[str, ...] | None]] = {
 
 
 def patch_xml(name: str, category: str, *, osc: int = 0, filt: int = 0, fx: int = 0,
-              decay: float = 0.5) -> str:  # fmt: skip
+              decay: float = 0.5, sub: int = 0) -> str:  # fmt: skip
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <patch revision="21">
     <meta name="{name}" category="{category}" comment="" author="test" />
@@ -68,6 +70,7 @@ def patch_xml(name: str, category: str, *, osc: int = 0, filt: int = 0, fx: int 
         <a_osc1_type type="0" value="{osc}" />
         <b_osc1_type type="0" value="0" />
         <a_filter1_type type="0" value="{filt}" />
+        <a_filter1_subtype type="0" value="{sub}" />
         <fx_a1_type type="0" value="{fx}" />
         <a_amp_eg_decay type="2" value="{decay:.6f}" />
         <a_filter1_cutoff type="2" value="0.500000" />
@@ -79,13 +82,17 @@ def patch_xml(name: str, category: str, *, osc: int = 0, filt: int = 0, fx: int 
 @dataclass
 class FakeSynth:
     """Surge XT as the lab plays it. A note is a saw, a sine or noise (the
-    oscillator), smoothed or sharpened (the filter), widened (the chorus),
-    and dies away over the decay after its note-off. Audio In and the
-    vocoder need an input, so they are silent."""
+    oscillator), smoothed or sharpened (the filter), driven by the filter's
+    second subtype, widened (the chorus), and dies away over the decay after
+    its note-off. Audio In and the vocoder need an input, so they are silent.
+    As Surge XT does, it turns the types first, and a filter's type, turned
+    even to the type it has, takes back the subtype it remembers for it (the
+    first, here)."""
 
     now: surge.Patch | None = None
     loads: int = 0
     plays: list[tuple[list[Any], float]] = field(default_factory=list)
+    turned: list[tuple[dict[str, str], dict[str, float]]] = field(default_factory=list)
 
     def load(self, patch: surge.Patch) -> None:
         self.now, self.loads = patch, self.loads + 1
@@ -107,18 +114,25 @@ class FakeSynth:
         return found
 
     def turn(self, values: Mapping[str, float]) -> list[Any]:
+        self.turned.append((surge.values(self.patch()), dict(values)))
+        order = sorted(values, key=lambda name: not name.endswith(" Type"))
         changed: dict[str, float | int] = {}
-        for name, raw in values.items():
+        for name in order:
             storage, steps = KNOBS[name]
-            changed[storage] = round(raw * (len(steps) - 1)) if steps else raw
+            changed[storage] = round(values[name] * (len(steps) - 1)) if steps else values[name]
+            if storage == "a_filter1_type":
+                changed["a_filter1_subtype"] = 0
         self.now = surge.set_values(self.patch(), changed)
         now = {k.name: k for k in self.knobs()}
-        return [now[name] for name in values]
+        return [now[name] for name in order]
 
     def play(self, notes: Sequence[Any], seconds: float, rate: int) -> np.ndarray:
         self.plays.append((list(notes), seconds))
         values = surge.values(self.patch())
-        osc, filt, fx = (int(values[k]) for k in ("a_osc1_type", "a_filter1_type", "fx_a1_type"))
+        osc, filt, fx, sub = (
+            int(values[k])
+            for k in ("a_osc1_type", "a_filter1_type", "fx_a1_type", "a_filter1_subtype")
+        )
         decay = 0.01 + float(values["a_amp_eg_decay"])
         out = np.zeros((round(seconds * rate), 2), np.float32)
         if osc == CHOICES.index("Audio In") or fx == 2:  # the vocoder
@@ -135,6 +149,8 @@ class FakeSynth:
                 wave = np.convolve(wave, np.ones(24) / 24, "same")
             elif filt == 2:  # high pass
                 wave = np.diff(wave, prepend=0.0)
+            if filt and sub:  # driven
+                wave = np.tanh(4 * wave) / np.tanh(4)
             sound = wave * note.velocity / 127 * np.exp(-np.maximum(t - note.length_s, 0) / decay)
             late = round(0.007 * rate) if fx == 1 else 0
             out[first:, 0] += 0.5 * sound
@@ -355,6 +371,7 @@ def test_dimensions_are_found_by_the_words_in_surge_xts_parameter_names(
     assert named == {
         ("osc", "type"): ["A Osc 1 Type"],  # scene B's left out
         ("filter", "type"): ["A Filter 1 Type"],
+        ("filter", "subtype"): ["A Filter 1 Subtype"],
         ("fx", "type"): ["FX A1 FX Type"],
     }
     assert ("amp", "eg", "decay") in lab.dimensions(lab.ROLES["kick"], knobs)
@@ -375,7 +392,7 @@ def test_variants_turn_surge_xts_dimensions_and_wild_ones_turn_more(
     suited, wild = lab.vary(synth, lab.ROLES["bass"], [base], patches, count=3, wild=3,
                             rng=seeded(4))  # fmt: skip
     assert suited and wild
-    own = {"a_osc1_type", "a_filter1_type", "fx_a1_type"}
+    own = {"a_osc1_type", "a_filter1_type", "a_filter1_subtype", "fx_a1_type"}
     for variant in suited:
         assert set(variant.changes) <= own  # a bass doesn't turn its envelope
         assert lab.fit(lab.ROLES["bass"], variant.measures) >= lab.SUITS
@@ -479,23 +496,41 @@ def test_an_unknown_voice_is_named_before_anything_starts(
 
 class FakeParameter:
     """A parameter as pedalboard 0.9.26 lists one of Surge XT's: a choice of
-    2,147,483,647 steps, whatever it really is (Dean's Mac, 2026-11-29)."""
+    2,147,483,647 steps, whatever it really is (Dean's Mac, 2026-11-29).
+    Each value it is set to goes in ``log``, by its name."""
 
-    def __init__(self, name: str, shows: Sequence[str]) -> None:
-        self.name, self.valid_values = name, list(shows)
-        self.raw_value, self.string_value = 0.0, shows[0] if shows else ""
+    def __init__(self, name: str, shows: Sequence[str], log: list[str]) -> None:
+        self.name, self.valid_values, self.log = name, list(shows), log
+        self._raw, self.string_value = 0.0, shows[0] if shows else ""
         self.num_steps, self.is_discrete = 2_147_483_647, True
+
+    @property
+    def raw_value(self) -> float:
+        return self._raw
+
+    @raw_value.setter
+    def raw_value(self, value: float) -> None:
+        self.log.append(self.name)
+        self._raw = value
 
 
 class FakePlugin:
+    """Surge XT's VST3 as pedalboard hosts it; each block it plays goes in ``log``."""
+
     def __init__(self) -> None:
+        self.log: list[str] = []
         listed = [
-            FakeParameter("A Osc 1 Type", CHOICES),
-            FakeParameter("A Filter 1 Cutoff", [f"{hz} Hz" for hz in range(1001)]),
+            FakeParameter("A Osc 1 Type", CHOICES, self.log),
+            FakeParameter("A Filter 1 Cutoff", [f"{hz} Hz" for hz in range(1001)], self.log),
         ]
-        hidden = [FakeParameter(f"MIDI CC 0|{n}", ["0"]) for n in range(3)]
+        hidden = [FakeParameter(f"MIDI CC 0|{n}", ["0"], self.log) for n in range(3)]
         self.parameters = {p.name.lower().replace(" ", "_"): p for p in listed}
         self._parameters = listed + hidden
+
+    def __call__(self, midi: object, *, duration: float, sample_rate: int,
+                 num_channels: int) -> np.ndarray:  # fmt: skip
+        self.log.append("block")
+        return np.zeros((num_channels, round(duration * sample_rate)), np.float32)
 
 
 @pytest.mark.req("REQ-REN-14")
@@ -513,6 +548,11 @@ def test_pedalboards_knobs_are_surge_xts_own_with_their_real_choices(
     assert 0 <= lab.new_value(many, seeded(1)) <= 1  # at once, without listing every step
     assert lab.scene_b("FX B1 FX Type") and lab.scene_b("B Osc 1 Type")
     assert not lab.scene_b("FX A1 FX Type") and not lab.scene_b("Global Volume")
+
+    # A new type brings its unit's own settings on the next block: the type first.
+    turned = host.turn({"A Filter 1 Cutoff": 0.25, "A Osc 1 Type": 1 / 3})
+    assert [k.name for k in turned] == ["A Osc 1 Type", "A Filter 1 Cutoff"]
+    assert host.plugin.log == ["A Osc 1 Type", "block", "A Filter 1 Cutoff", "block"]
 
 
 # The song's horn, as the fake plays it: a sine, smoothed, widened by the
@@ -583,6 +623,46 @@ def test_a_fit_turns_the_knobs_that_change_the_sound_toward_the_songs(
     choice = lab.Knob("A Osc 1 Type", 4, 1 / 3, "Sine")
     assert lab.nudges(choice) == {0.0, 2 / 3} and lab.setting(choice, 0.9) == 1.0
     assert sorted(lab.nudges(lab.Knob("A Amp EG Attack", 0, 0.1, ""))) == pytest.approx([0, 0.4])
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_fit_starts_from_the_patch_as_it_came_and_turns_only_what_moves(
+    lab: ModuleType, horn_match: Path
+) -> None:
+    # Turning a filter's type, even to the type it has, takes back the
+    # subtype Surge XT remembers for it: re-turning every knob to where the
+    # patch has it drove the first horn fit off its start (Dean's Mac, 2026-11-29).
+    synth, said = FakeSynth(), list[str]()
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    driven = patch_xml("Driven Lead", "Leads", osc=0, filt=1, sub=1, fx=1)
+    base = lab.Found("patches_factory/Leads/Driven Lead.fxp", "Driven Lead", "Leads", "factory",
+                     "stamp", {"level_db": -12.0})  # fmt: skip
+    fits = lab.fit_patch(ear, base, surge.Patch(driven), count=4, budget=60, seed=5,
+                         say=said.append)  # fmt: skip
+    start = next(line for line in said if "as it came" in line)
+    came, again = re.findall(r"as it came ([\d.]+), heard again ([\d.]+)", start)[0]
+    assert came == again  # the search's first patch is the patch as it came
+    assert fits and all(f.distance < f.start for f in fits)
+    for before, values in synth.turned:  # every knob turned moves from where it was
+        for name, raw in values.items():
+            storage, steps = KNOBS[name]
+            was = float(before[storage])
+            assert (round(raw * (len(steps) - 1)) != was) if steps else (raw != was)
+    for fitted in fits:
+        assert fitted.turned == lab.in_turning_order(fitted.turned)  # the types first
+        assert fitted.turned and set(fitted.turned) <= set(KNOBS)
+
+    cutoff = lab.Knob("A Filter 1 Cutoff", 0, 0.5, "")
+    kind = lab.Knob("A Filter 1 Type", 3, 0.5, "Low Pass")
+    sub = lab.Knob("A Filter 1 Subtype", 2, 1.0, "Driven")
+    assert lab.turns([cutoff, kind, sub], [0.5, 0.6, 0.9]) == {}  # each where the patch has it
+    moved = lab.turns([cutoff, kind, sub], [0.7, 1.0, 1.0])
+    assert list(moved.items()) == [("A Filter 1 Type", 1.0), ("A Filter 1 Cutoff", 0.7)]
+    first = lab.first_patches([cutoff, kind], {"A Filter 1 Type": 1.0}, 6,
+                              np.random.default_rng(1))  # fmt: skip
+    assert first.shape == (6, 2) and list(first[0]) == [0.5, 0.5]  # the patch as it came
+    assert list(first[1]) == [0.5, 1.0]  # then the nudge that came closer, on its own
+    assert all(row[1] in (0.0, 0.5, 1.0) for row in first)  # a choice is on one of its steps
 
 
 @pytest.mark.req("REQ-REN-14")

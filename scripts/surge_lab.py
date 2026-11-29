@@ -25,7 +25,9 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    knob of scene A and of the effects turned a little either way to hear
    which change the sound most, then those searched together by differential
    evolution for the patch closest to the song's horn, as the matcher hears
-   it (REQ-MAT-03, in stereo, so space counts). --fit-budget 0 skips it.
+   it (REQ-MAT-03, in stereo, so space counts). The search starts from the
+   patch as it came, heard twice to know how much its own play wanders, the
+   nudges that came closer, and patches around it. --fit-budget 0 skips it.
 5. Audition: each candidate plays the voice's part of the block, alone, at one
    loudness, as an MP3. A page lists them, and lab.json has a recipe for each:
    the patch file it starts from, the knobs it turned in order (what each
@@ -36,7 +38,12 @@ Everything goes to data_dir/scratch/surge-lab/<block>: nothing it makes goes in
 the repo. A run for some voices keeps the candidates an earlier run made for
 the others. Surge XT takes a new state, or a turned knob, on the next block it
 processes (Dean's Mac, 2026-11-29), so the lab processes a quarter of a second
-of silence after each change before it plays or reads the state back.
+of silence after each change before it plays or reads the state back. A knob
+that picks a type is turned first, and a block processed before the rest:
+Surge XT gives an oscillator or an effect the new type's own settings on the
+next block it processes, and a filter, turned even to the type it has, takes
+back the subtype Surge XT last remembered for that type. So the lab turns only
+the knobs that move.
 """
 
 from __future__ import annotations
@@ -98,9 +105,12 @@ FIT_BUDGET = 1500  # renders a fit searches with, for each patch it starts from
 FIT_KNOBS = 24  # the knobs a fit turns: those that change the sound most
 FIT_STARTS = 2  # the patches closest to the song's that a fit starts from
 FIT_POPULATION = 3  # a generation's candidates, for each knob turned
+SPREAD = 0.15  # a fit's first patches lie around the patch as it came, this far either way
+MOVED = 0.1  # and each choice is on another of its steps this often
 SCREEN_STEP = 0.3  # how far a continuous knob is turned either way, to hear what it does
 APART = 0.1  # two fits differ by at least this (RMS of their knobs) to both be kept
 FITS_KEPT = 3
+MIN_POPULATION = 5  # what differential evolution needs to breed
 # A fit leaves alone what sets the pitch, how notes are played, the routing,
 # and the overall level (a candidate is heard at the song's level anyway).
 LEFT_ALONE = frozenset(
@@ -223,7 +233,8 @@ class Synth(Protocol):
     def knobs(self) -> list[Knob]: ...
 
     def turn(self, values: Mapping[str, float]) -> list[Knob]:
-        """Each knob turned to its raw value, in order; the knobs as they are then."""
+        """Each knob turned to its raw value, the types first (see Pedalboard);
+        the knobs as they are then, in the order they were turned."""
         ...
 
 
@@ -274,11 +285,19 @@ class Pedalboard:
         ]
 
     def turn(self, values: Mapping[str, float]) -> list[Knob]:
-        for name, raw in values.items():
-            self.params[name].raw_value = raw
-        self._settle()
+        """Surge XT gives an oscillator or an effect a new type's own settings
+        on the next block it processes, which would undo the unit's other
+        knobs turned with it, so the types are turned and a block processed
+        first, then the rest."""
+        order = in_turning_order(values)
+        types = [name for name in order if model(name)]
+        for batch in (types, order[len(types) :]):
+            for name in batch:
+                self.params[name].raw_value = values[name]
+            if batch:
+                self._settle()
         now = {k.name: k for k in self.knobs()}
-        return [now[name] for name in values]  # in the order they were turned
+        return [now[name] for name in order]
 
 
 def midi(notes: Sequence[Note]) -> list[tuple[bytes, float]]:
@@ -574,6 +593,18 @@ def words(name: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", name.lower()))
 
 
+def model(name: str) -> bool:
+    """A knob that picks a unit's type: an oscillator's, a filter's, a
+    waveshaper's or an effect's ("A Osc 1 Type"; a filter's subtype isn't one)."""
+    return "type" in words(name)
+
+
+def in_turning_order(names: Iterable[str]) -> list[str]:
+    """The knobs' names, the types first, each lot in the order given."""
+    given = list(names)
+    return [n for n in given if model(n)] + [n for n in given if not model(n)]
+
+
 def scene_b(name: str) -> bool:
     """A knob of scene B or its effects, which a patch in one scene doesn't play."""
     return bool(re.match(r"(b |fx b\d)", name.lower()))
@@ -733,7 +764,7 @@ class Fitted:
     """A patch fitted to the song's sound, and how close it came."""
 
     base: Found
-    turned: list[str]  # the knobs the fit turned, by Surge XT's names
+    turned: list[str]  # the knobs the fit moved, by Surge XT's names, in turning order
     distance: float  # to the song's, each view scaled as the fit scaled it
     start: float  # the patch as it came, on the same scale
     views: dict[str, float]  # the distance in each view, scaled and weighted
@@ -760,6 +791,23 @@ def setting(knob: Knob, x: float) -> float:
     return min(1.0, max(0.0, x))
 
 
+def moves(knob: Knob, x: float) -> bool:
+    """Whether a search value puts a knob anywhere but where the patch has it:
+    on another step, for a choice."""
+    if knob.steps > 1:
+        return round(x * (knob.steps - 1)) != round(knob.raw * (knob.steps - 1))
+    return setting(knob, x) != knob.raw
+
+
+def turns(knobs: Sequence[Knob], x: Sequence[float]) -> dict[str, float]:
+    """The knobs a search value moves, at their settings, the types first.
+    A knob turned to where it is isn't left as it was in Surge XT: a filter's
+    type, turned even to the type it has, takes back the subtype Surge XT
+    last remembered for that type, which needn't be the patch's."""
+    moved = {k.name: setting(k, float(v)) for k, v in zip(knobs, x, strict=True) if moves(k, v)}
+    return {name: moved[name] for name in in_turning_order(moved)}
+
+
 def nudges(knob: Knob) -> set[float]:
     """Where a knob is turned to hear what it does: the steps either side of
     a choice's, or SCREEN_STEP either way on a continuous one."""
@@ -769,11 +817,18 @@ def nudges(knob: Knob) -> set[float]:
     return {max(0.0, knob.raw - SCREEN_STEP), min(1.0, knob.raw + SCREEN_STEP)} - {knob.raw}
 
 
-def screen(
-    ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]
-) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-    """How much turning each knob changes the distance to the song's, the
-    views' scales (their medians over every nudge) and the patch's own distance."""
+@dataclass(slots=True)
+class Screen:
+    """What turning each knob a little does to a patch's distance to the song's."""
+
+    start: dict[str, float]  # the patch as it came, in each view, unscaled
+    scales: dict[str, float]  # each view's median over the patch and every nudge
+    change: dict[str, float]  # how far each knob's nudges move the distance, either way
+    closer: dict[str, float]  # where each knob whose nudge came closer came closest
+
+
+def screen(ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]) -> Screen:
+    """Every knob turned a little either way from where the patch has it, and heard."""
     from mph.match import views  # noqa: PLC0415
 
     ear.synth.load(patch)
@@ -783,13 +838,38 @@ def screen(
         for x in sorted(nudges(knob)):
             ear.synth.load(patch)
             ear.synth.turn({knob.name: x})
-            trials.append((knob.name, ear.raw()))
-    scales = views.scales_of([start, *(raw for _, raw in trials)])
+            trials.append((knob.name, x, ear.raw()))
+    scales = views.scales_of([start, *(raw for _, _, raw in trials)])
     base = ear.total(start, scales)
     change: dict[str, float] = {}
-    for name, raw in trials:
-        change[name] = max(change.get(name, 0.0), abs(ear.total(raw, scales) - base))
-    return change, scales, start
+    best: dict[str, tuple[float, float]] = {}
+    for name, x, raw in trials:
+        total = ear.total(raw, scales)
+        change[name] = max(change.get(name, 0.0), abs(total - base))
+        if total < min(base, best.get(name, (math.inf, x))[0]):
+            best[name] = (total, x)
+    return Screen(start, scales, change, {name: x for name, (_, x) in best.items()})
+
+
+def first_patches(
+    knobs: Sequence[Knob], closer: Mapping[str, float], size: int, rng: np.random.Generator
+) -> np.ndarray:
+    """A fit's first generation: the patch as it came, each nudge the screen
+    heard come closer on its own, and the rest around the patch, each
+    continuous knob moved by about SPREAD either way and each choice now and
+    then on another of its steps."""
+    start = np.array([k.raw for k in knobs], dtype=np.float64)
+    first = np.clip(start + rng.normal(0.0, SPREAD, (size, len(knobs))), 0.0, 1.0)
+    for j, knob in enumerate(knobs):
+        if knob.steps > 1:
+            elsewhere = rng.integers(0, knob.steps, size) / (knob.steps - 1)
+            first[:, j] = np.where(rng.random(size) < MOVED, elsewhere, start[j])
+    first[0] = start
+    nudged = [(j, closer[k.name]) for j, k in enumerate(knobs) if k.name in closer]
+    for row, (j, x) in enumerate(nudged[: size - 1], start=1):
+        first[row] = start
+        first[row, j] = x
+    return first
 
 
 def fit_patch(
@@ -799,44 +879,57 @@ def fit_patch(
     """Up to FITS_KEPT patches closer to the song's than ``patch``, each from
     the ``count`` knobs that change its sound most, searched together by
     differential evolution for about ``budget`` renders, and at least APART
-    from each other."""
+    from each other. The patch as it came is heard twice, and a fit must come
+    closer than both by more than they differ, so that a patch that plays a
+    little differently each time isn't called closer by chance."""
     from scipy.optimize import differential_evolution  # noqa: PLC0415 - only when fitting
 
     synth = ear.synth
     synth.load(patch)
     written, knobs = synth.patch(), eligible(synth.knobs())
-    change, scales, start_raw = screen(ear, patch, knobs)
+    screened = screen(ear, patch, knobs)
+    change, scales = screened.change, screened.scales
     chosen = [k for k in sorted(knobs, key=lambda k: -change[k.name]) if change[k.name] > 0]
     chosen = chosen[:count]
-    start = ear.total(start_raw, scales)
+    start = ear.total(screened.start, scales)
     if not chosen:
         return []
     tried: list[tuple[float, np.ndarray]] = []
 
-    def heard(x: np.ndarray) -> float:
+    def play(x: np.ndarray) -> None:
         synth.load(patch)
-        synth.turn({k.name: setting(k, float(v)) for k, v in zip(chosen, x, strict=True)})
+        if moved := turns(chosen, x):
+            synth.turn(moved)
+
+    def heard(x: np.ndarray) -> float:
+        play(x)
         distance = ear.total(ear.raw(), scales)
         tried.append((distance, np.array(x, dtype=np.float64)))
         if len(tried) % 200 == 0:
             say(f"  fit from {base.name}: {len(tried)} renders, closest {min(tried)[0]:.3f}")
         return distance
 
-    size = FIT_POPULATION * len(chosen)
+    again = heard(np.array([k.raw for k in chosen]))
+    beat = min(start, again) - abs(start - again)
+    shown = ", ".join(k.name for k in chosen[:SHOWN_TURNS])
+    say(
+        f"  fit from {base.name}: as it came {start:.3f}, heard again {again:.3f}; "
+        f"searching {len(chosen)} knobs ({shown}"
+        + (f" and {len(chosen) - SHOWN_TURNS} more)" if len(chosen) > SHOWN_TURNS else ")")
+    )
+    rng = np.random.default_rng(seed)
+    size = max(FIT_POPULATION * len(chosen), MIN_POPULATION)
     differential_evolution(
-        heard, [(0.0, 1.0)] * len(chosen), x0=np.array([k.raw for k in chosen]),
-        popsize=FIT_POPULATION, maxiter=max(1, budget // size - 1), seed=seed,
-        init="latinhypercube", polish=False, tol=0.0,
+        heard, [(0.0, 1.0)] * len(chosen), init=first_patches(chosen, screened.closer, size, rng),
+        maxiter=max(1, budget // size - 1), rng=rng, polish=False, tol=0.0,
     )  # fmt: skip
     found = []
-    for distance, x in picks_apart(tried, start):
-        synth.load(patch)
-        synth.turn({k.name: setting(k, float(v)) for k, v in zip(chosen, x, strict=True)})
+    for distance, x in picks_apart(tried, beat):
+        play(x)
         raw, made = ear.raw(), synth.patch()
         weighted = {v: dict(ear.match.weights).get(v, 1.0) * raw[v] / scales[v] for v in raw}
         changed = surge.changes(written, made)
-        turned = [k.name for k in chosen]
-        found.append(Fitted(base, turned, distance, start, weighted, made, changed))
+        found.append(Fitted(base, list(turns(chosen, x)), distance, start, weighted, made, changed))
     return found
 
 
@@ -958,8 +1051,8 @@ def fitted_candidate(
     measures: dict[str, float], now: Mapping[str, Knob], closeness: float | None,
 ) -> Candidate:  # fmt: skip
     """A fitted patch as Dean hears it: how much closer it came, what it
-    turned (the knobs that change the sound most first), and where it is
-    still furthest from the song's."""
+    turned (its types first, then the knobs that change the sound most), and
+    where it is still furthest from the song's."""
     shows = {name: knob.shows.strip() for name, knob in now.items()}
     turned = ", ".join(f"{n} to {shows.get(n, '?')}" for n in fitted.turned[:SHOWN_TURNS])
     more = len(fitted.turned) - SHOWN_TURNS

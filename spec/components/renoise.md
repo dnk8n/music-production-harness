@@ -406,9 +406,13 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   together by differential evolution for the patch closest to the song's
   horn, as the matcher hears it in all its views, width and pan included
   (REQ-MAT-03). It leaves alone what sets the pitch, how notes are played,
-  the routing and the overall level. Up to three fits from each patch that
-  beat it and differ from each other become candidates, each saying how
-  much closer it came, what it turned and where it is still furthest.
+  the routing and the overall level. The search starts from the patch as it
+  came, each nudge that came closer on its own, and patches around it, and
+  turns only the knobs a try moves. The patch as it came is heard twice,
+  and a fit must come closer than both by more than they differ. Up to
+  three fits from each patch that beat it and differ from each other become
+  candidates, each saying how much closer it came, what it turned and where
+  it is still furthest.
 - **Audition:** each candidate plays its voice's part of the block (its
   first 8 bars, as the Renoise take plays it: REQ-REN-13), alone, at one
   loudness, as an MP3. A page lists them by voice and number, and
@@ -417,7 +421,10 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   shows, and its raw value), and the parameters that changed in the patch,
   by storage name. The knobs are what to replay: turning an oscillator's
   or an effect's type sets that unit's other settings too, with value types
-  and switches the changed values alone don't carry (REQ-REN-13). Every parameter Surge XT shows a host goes in `knobs.json`. A run
+  and switches the changed values alone don't carry (REQ-REN-13). A knob
+  that picks a type (an oscillator's, a filter's, a waveshaper's or an
+  effect's) is turned first, and Surge XT plays a block before the rest are
+  turned, so a replay does the same. Every parameter Surge XT shows a host goes in `knobs.json`. A run
   for some voices keeps the candidates an earlier run made for the others.
 
 Everything it makes goes in `data_dir/scratch/surge-lab/<block>`, and none
@@ -446,6 +453,13 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   hidden ones out (the first run picked a step from two billion and ran out
   of memory, Dean's Mac, 2026-11-29). Three of the patch files are written
   in Latin-1, not UTF-8 (such as "µcomputer"), and stopped the first full
-  survey.
+  survey. The first horn fit turned every knob it searched on each try,
+  even those a try left where the patch had them, and never heard the patch
+  as it came: Surge XT gives a filter, turned even to the type it has, the
+  subtype it last remembered for that type, and an oscillator or an effect
+  the new type's own settings on the next block it processes, undoing knobs
+  turned with it. Its first patches came out 10% to 35% further from the
+  song's horn than the patch they started from, and its best came barely
+  closer (6.96 against 6.98) or not at all (Dean's Mac, 2026-11-29).
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page

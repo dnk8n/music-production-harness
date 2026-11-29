@@ -160,86 +160,134 @@ write.(SynthDef(\mph_dunun, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, de
     OffsetOut.ar(out, ((body + skin + stick) * 0.8 * amp) ! 2);
 }));
 
+// A few bits' grit, as a 909's 6-bit cymbal recordings have: the signal held
+// so that only a share of its samples is kept (crush, 1 for every one) and
+// rounded to bits (24 for no rounding). Off, it passes the signal through
+// untouched, at any sample rate.
+~grit = { |sig, bits, crush|
+    var held = Select.ar(crush < 1, [sig, Latch.ar(sig, Impulse.ar(SampleRate.ir * crush))]);
+    var steps = 2 ** (bits - 1);
+    Select.ar(bits < 24, [held, (held * steps).round / steps])
+};
+
 // A 909-style kit (the free version of Love Train remix 1, issue #68). Kick: a
 // sine whose pitch drops from five times its tune within 60 ms, driven a little
 // into tanh for punch, with a click of band-passed noise. Its body is down
 // 18 dB 150 ms after it hits, so a duck is heard after it. Its level ends at 0,
 // so it stops without a click.
+// For fitting it to a real 909's (spec/components/matching.md; Dean's Detroit
+// note): how far above its tune its pitch starts (sweep, times the tune) and
+// how long its main fall takes (drop), how long it holds before it decays
+// (hold), a body that leans from a sine to a 909's triangle (shape), and the
+// click's top (bright) and length (snap). At their defaults it renders byte
+// for byte as without them.
 write.(SynthDef(\mph_kick909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
-    tune = 50, decay = 0.45, punch = 1.8, click = 0.35|
-    var pitch = EnvGen.ar(Env([tune * 5, tune * 1.7, tune], [0.0035, 0.055], \exp));
-    var level = EnvGen.ar(Env([0, 1, 1, 0.001, 0], [0.0004, 0.012, decay, 0.004],
+    tune = 50, decay = 0.45, punch = 1.8, click = 0.35, sweep = 5, drop = 0.055,
+    hold = 0.012, shape = 0, bright = 9000, snap = 0.006|
+    var pitch = EnvGen.ar(Env([tune * sweep, tune * 1.7, tune], [0.0035, drop], \exp));
+    var level = EnvGen.ar(Env([0, 1, 1, 0.001, 0], [0.0004, hold, decay, 0.004],
         [0, 0, \exp, 0]), doneAction: 2);
-    var body = (SinOsc.ar(pitch) * punch).tanh;
+    var sine = SinOsc.ar(pitch);
+    var body = (Select.ar(shape > 0, [sine, sine + ((LFTri.ar(pitch) - sine) * shape)])
+        * punch).tanh;
     var noise;
     RandID.ir(rid);
     RandSeed.ir(1, seed);
-    noise = LPF.ar(HPF.ar(WhiteNoise.ar, 1500), 9000) * EnvGen.ar(Env.perc(0.0002, 0.006,
+    noise = LPF.ar(HPF.ar(WhiteNoise.ar, 1500), bright) * EnvGen.ar(Env.perc(0.0002, snap,
         curve: -4));
     OffsetOut.ar(out, (((body * level) + (noise * click)) * amp * 0.8) ! 2);
 }));
 
 // 909-style clap: band-passed noise struck four times, about 9 ms apart, then
 // a short tail.
+// For fitting it to a real 909's: how far apart its strikes are (gap), how
+// wide its noise band is (band, as a share of its tone), the room a 909 adds
+// after the strikes, from the same noise (room, lasting room_s), and how hard
+// it is driven (drive). At their defaults it renders byte for byte as
+// without them; with a room, the room's end frees it.
 write.(SynthDef(\mph_clap909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
-    decay = 0.17, tone = 1150|
-    var noise, env, sig;
+    decay = 0.17, tone = 1150, gap = 0.0087, band = 0.6, room = 0, room_s = 0.3, drive = 0|
+    var roomy = room > 0;
+    var noise, env, sig, tail, wet;
     RandID.ir(rid);
     RandSeed.ir(1, seed);
     noise = WhiteNoise.ar;
     env = EnvGen.ar(Env(
         [0, 1, 0.12, 1, 0.12, 1, 0.12, 1, 0],
-        [0.0003, 0.0087, 0.0003, 0.0087, 0.0003, 0.0087, 0.0003, decay],
-        [0, -4, 0, -4, 0, -4, 0, -4]), doneAction: 2);
-    sig = (BPF.ar(noise, tone, 0.6) * 2) + (BPF.ar(noise, tone * 2.2, 0.9) * 0.6);
-    OffsetOut.ar(out, (sig * env * amp * 0.6) ! 2);
+        [0.0003, gap, 0.0003, gap, 0.0003, gap, 0.0003, decay],
+        [0, -4, 0, -4, 0, -4, 0, -4]), doneAction: Select.kr(roomy, [2, 0]));
+    sig = ((BPF.ar(noise, tone, band) * 2) + (BPF.ar(noise, tone * 2.2, 0.9) * 0.6)) * env;
+    tail = BPF.ar(noise, tone * 0.8, 1.2) * EnvGen.ar(Env([0, 0, 1, 0],
+        [gap * 3, 0.001, room_s.max(decay + 0.0012)], [0, 0, -5]),
+        doneAction: Select.kr(roomy, [0, 2]));
+    wet = Select.ar(roomy, [sig, sig + (tail * room)]);
+    wet = Select.ar(drive > 0, [wet, (wet * (1 + drive)).tanh / (1 + drive).tanh]);
+    OffsetOut.ar(out, (wet * amp * 0.6) ! 2);
 }));
 
 // 909-style hat: mostly hiss, with some metal from six band-limited squares
 // (pulses at the 808's ratios), high-passed. It hisses rather than rings
 // (spectral flatness about 0.37 above 2 kHz, REQ-BEN-05). gate 0 chokes it.
+// For fitting it to a real 909's, whose hats are 6-bit recordings: how its
+// metal is tuned (ring, times its usual pitch), how wide its band is (band),
+// where it is cut below (low), and the grit of a few bits (bits, 24 for none)
+// at a lower rate (crush, the share of samples kept). At their defaults it
+// renders byte for byte as without them.
 write.(SynthDef(\mph_hat909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
-    decay = 0.05, metal = 0.42, tone = 9000|
-    var freqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0] * 1.43;
+    decay = 0.05, metal = 0.42, tone = 9000, ring = 1, band = 1.4, low = 6000, bits = 24,
+    crush = 1|
+    var freqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0] * 1.43 * ring;
     var metallic = Mix(Pulse.ar(freqs, 0.5)) / 6;
     var noise, src, sig, env, choke;
     RandID.ir(rid);
     RandSeed.ir(1, seed);
     noise = WhiteNoise.ar;
     src = (noise * (1 - metal)) + (metallic * metal * 1.6);
-    sig = HPF.ar(BPF.ar(src, tone, 1.4) + (HPF.ar(src, 7000) * 0.5), 6000);
+    sig = ~grit.(HPF.ar(BPF.ar(src, tone, band) + (HPF.ar(src, 7000) * 0.5), low), bits, crush);
     env = EnvGen.ar(Env.perc(0.0005, decay, curve: -6), doneAction: 2);
     choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
     OffsetOut.ar(out, (sig * env * choke * amp * 0.9) ! 2);
 }));
 
 // 909-style ride: a wash of noise and metal, and a faint bell ping on top.
+// For fitting it to a real 909's, also a 6-bit recording: how its metal is
+// tuned (ring) and its bell (bell, each times their usual pitch), the wash's
+// centre (tone), width (band) and where it is cut below (low), and a few
+// bits' grit (bits) at a lower rate (crush), as the hat has. At their
+// defaults it renders byte for byte as without them.
 write.(SynthDef(\mph_ride909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
-    decay = 1.3, ping = 0.35, metal = 0.6|
-    var freqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0] * 2.17;
+    decay = 1.3, ping = 0.35, metal = 0.6, ring = 1, bell = 1, tone = 6800, band = 1.2,
+    low = 2500, bits = 24, crush = 1|
+    var freqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0] * 2.17 * ring;
     var metallic = Mix(Pulse.ar(freqs, 0.5)) / 6;
-    var noise, wash, bell, env, choke;
+    var noise, wash, pinged, env, choke;
     RandID.ir(rid);
     RandSeed.ir(1, seed);
     noise = WhiteNoise.ar;
-    wash = BPF.ar((noise * (1 - metal)) + (metallic * metal * 1.6), 6800, 1.2)
+    wash = BPF.ar((noise * (1 - metal)) + (metallic * metal * 1.6), tone, band)
         + (HPF.ar(noise, 9000) * 0.25);
-    bell = Klank.ar(`[[3150, 4720, 5340, 6950, 8260], [1, 0.7, 0.6, 0.4, 0.25],
-        [0.8, 0.6, 0.55, 0.4, 0.3]], Impulse.ar(0) * 0.02);
+    pinged = Klank.ar(`[[3150, 4720, 5340, 6950, 8260], [1, 0.7, 0.6, 0.4, 0.25],
+        [0.8, 0.6, 0.55, 0.4, 0.3]], Impulse.ar(0) * 0.02, bell);
     env = EnvGen.ar(Env.perc(0.0008, decay, curve: -5), doneAction: 2);
     choke = EnvGen.ar(Env([1, 1, 0], [0, 0.01], releaseNode: 1), gate, doneAction: 2);
-    OffsetOut.ar(out, ((HPF.ar(wash, 2500) + (bell * ping)) * env * choke * amp * 0.8) ! 2);
+    OffsetOut.ar(out, (~grit.(HPF.ar(wash, low) + (pinged * ping), bits, crush) * env * choke
+        * amp * 0.8) ! 2);
 }));
 
 // 909-style rim shot: resonators near 480 Hz and 1.45 kHz, struck once.
-write.(SynthDef(\mph_rim909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, decay = 0.045|
+// For fitting it to a real 909's: its resonators' pitch (tune, times their
+// usual), its click's noise (snap) and how hard it is driven (drive). At
+// their defaults it renders byte for byte as without them.
+write.(SynthDef(\mph_rim909, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, decay = 0.045,
+    tune = 1, snap = 0.08, drive = 3|
     var exc, sig;
     RandID.ir(rid);
     RandSeed.ir(1, seed);
     exc = (Impulse.ar(0) * 0.3) + (HPF.ar(WhiteNoise.ar, 2000) * EnvGen.ar(Env.perc(0, 0.0015))
-        * 0.08);
-    sig = Klank.ar(`[[480, 1450, 2960], [0.45, 1, 0.25], [decay, decay * 0.75, decay * 0.4]], exc);
-    sig = (sig * 3).tanh * EnvGen.ar(Env([1, 1, 0], [decay * 2, 0.005]), doneAction: 2);
+        * snap);
+    sig = Klank.ar(`[[480, 1450, 2960], [0.45, 1, 0.25], [decay, decay * 0.75, decay * 0.4]], exc,
+        tune);
+    sig = (sig * drive).tanh * EnvGen.ar(Env([1, 1, 0], [decay * 2, 0.005]), doneAction: 2);
     OffsetOut.ar(out, (sig * amp * 0.6) ! 2);
 }));
 

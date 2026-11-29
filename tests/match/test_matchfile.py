@@ -153,6 +153,15 @@ def test_the_synths_controls_come_from_its_synthdef() -> None:
     assert controls["brass"] == 1300.0 and controls["swell"] == 4.5
     assert {"far", "gone", "rise", "fade", "shine"} <= set(controls)  # for fitting (#68)
     assert {"travel", "space", "echo", "echo_s"} <= set(controls)  # where it is, and its space
+    kit = {  # for fitting the 909 kit to references from Dean's library
+        "mph_kick909": {"sweep", "drop", "hold", "shape", "bright", "snap"},
+        "mph_clap909": {"gap", "band", "room", "room_s", "drive"},
+        "mph_hat909": {"ring", "band", "low", "bits", "crush"},
+        "mph_ride909": {"ring", "bell", "tone", "band", "low", "bits", "crush"},
+        "mph_rim909": {"tune", "snap", "drive"},
+    }
+    assert all(knobs <= set(matchfile.synth_controls(synth)) for synth, knobs in kit.items())
+    assert matchfile.synth_controls("mph_hat909")["bits"] == 24.0  # no grit unless turned
 
 
 @pytest.mark.req("REQ-MAT-01")

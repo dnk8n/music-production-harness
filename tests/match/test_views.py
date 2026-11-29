@@ -130,3 +130,23 @@ def test_the_analysis_says_how_wide_each_quarter_is_and_where_it_sits() -> None:
     assert place == pytest.approx(6.0, abs=0.1) and narrow == pytest.approx(-9.5, abs=0.2)
     assert quarters[-1] == pytest.approx((0.0, 0.0), abs=0.1)
     assert describe.space(tone, RATE)[0] == (describe.MONO_DB, 0.0)  # mono sits in the middle
+
+
+@pytest.mark.req("REQ-MAT-01")
+def test_the_analysis_says_where_a_hit_starts_and_how_long_it_rings() -> None:
+    from mph.match import describe  # noqa: PLC0415
+
+    t = np.arange(RATE) / RATE
+    hit = np.sin(2 * np.pi * 60 * t) * np.exp(-t / 0.05)  # 20 dB down every 115 ms
+    late = np.concatenate([np.zeros(RATE // 100), hit])[:RATE]  # 10 ms of silence first
+    shape = describe.shape(late, RATE)
+    assert shape is not None
+    assert shape.onset_s == pytest.approx(0.010, abs=0.002)
+    assert shape.peak_s < 0.03
+    twenty, forty, sixty = shape.falls_s
+    assert twenty == pytest.approx(0.010 + 0.115, abs=0.01)
+    assert forty == pytest.approx(0.010 + 0.230, abs=0.01)
+    assert sixty == pytest.approx(0.010 + 0.345, abs=0.01)
+    held = describe.shape(np.sin(2 * np.pi * 60 * t), RATE)
+    assert held is not None and held.falls_s == (None, None, None)  # it never dies away
+    assert describe.shape(np.zeros(RATE), RATE) is None

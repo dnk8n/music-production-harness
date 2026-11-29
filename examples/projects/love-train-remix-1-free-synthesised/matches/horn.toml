@@ -26,7 +26,12 @@
 # field as it passes (travel), how much the surroundings diffuse it, more
 # when it is far (space), and a far wall's echo from the other side (echo,
 # echo_s seconds later). `mph match analyse` reports each quarter second's
-# width and left-right place, to check what the fit found against the song.
+# width and left-right place. On Dean's Mac (2026-11-29) it heard the song's
+# horn wide, its side within a few dB of its mid most of the way, as a room's
+# reflections make a far sound, and narrower at its loudest (4 to 8 dB
+# under, 4.5 to 5.25 s in); and on the right, 1 to 6 dB louder there as it
+# nears and nearly 10 dB at its peak, then crossing to the middle and a
+# little left as it falls and fades.
 synth = "mph_horn"
 score = "BM-LTFS-05"
 voice = "horn"

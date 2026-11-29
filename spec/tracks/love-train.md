@@ -286,7 +286,17 @@ released over 430 ms).
   it hits (about 19 dB in SuperCollider), so the duck is heard after every
   hit. The hats, ride and shaker hiss rather than ring: their spectral
   flatness is more than twice the tonal limit (REQ-BEN-05). The ride's hits
-  fade before the next one, like a 909's.
+  fade before the next one, like a 909's. For the Detroit pass (Dean's
+  note, ratings 247 to 256, and Dean's choice of 2026-11-29 to fit the free
+  synths to reference sounds from Dean's library), each drum synth has more
+  to fit than its tune and decay: the kick its pitch's sweep and fall, its
+  hold, a triangle body and its click; the clap its strikes' spacing, its
+  band, a room and drive; the hats and ride their metal's tuning, their
+  band and cut, and a 909's 6-bit grit; the rim its resonators' pitch, its
+  click and drive. At their defaults they sound exactly as before. Dean's
+  library has no 909 (2026-11-29), so each is fitted to the nearest
+  (`matches/kick.toml` and on): Loopmasters' Deep & Raw Techno for the kick,
+  clap and hats, and house and dance packs for the rim and ride.
 - **No vocals.** It had new wordless soul lines (REQ-BEN-19), each a
   phrase (REQ-TRK-08) cued on an even bar, sung by machines with soul,
   Dean's choice (2026-11-22): a talk box lead, a vocoder lead, a group and

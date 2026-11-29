@@ -425,11 +425,12 @@ def test_the_lab_plays_every_candidate_as_an_mp3_with_a_page_and_recipes(
 ) -> None:  # fmt: skip
     here = surge_data.parent
     monkeypatch.setattr(lab.score, "load", lambda block: tiny)
-    monkeypatch.setattr(lab, "horn_match", lambda block: here / "absent" / "horn.toml")
+    monkeypatch.setattr(lab, "voice_match", lambda block, voice: here / "absent" / f"{voice}.toml")
     out, said = here / "surge-lab" / "tiny-block", list[str]()
     made = lab.Lab(config.load(), FakeSynth(), ffmpeg, surge_data, out, "tiny-block",
                    seeded(4), say=said.append)  # fmt: skip
     candidates = made.run(["bass", "kick", "strings", "horn"], 2, (2, 1), 0)
+    assert not any("compared" in line for line in said)  # no match files: nothing to compare
 
     voices = [c.voice for c in candidates]
     assert {"bass", "kick", "strings"} <= set(voices)
@@ -672,19 +673,22 @@ def test_the_horn_is_fitted_to_the_songs_own_and_other_voices_keep_their_candida
 ) -> None:  # fmt: skip
     here = surge_data.parent
     monkeypatch.setattr(lab.score, "load", lambda block: tiny_score(TINY_HORN))
-    where = {"match": here / "absent" / "horn.toml"}
-    monkeypatch.setattr(lab, "horn_match", lambda block: where["match"])
+    gone = horn_match.with_name("gone.toml")  # a match whose recording isn't on this computer
+    gone.write_text(HORN_MATCH.replace('path = "song.wav"', 'path = "gone.wav"'), "utf-8")
+    where = {"match": gone}
+    monkeypatch.setattr(lab, "voice_match", lambda block, voice: where["match"])
     out, said = here / "surge-lab" / "tiny-block", list[str]()
     made = lab.Lab(config.load(), FakeSynth(), ffmpeg, surge_data, out, "tiny-block",
                    seeded(4), say=said.append, fitting=lab.Fitting(40, 4, 1))  # fmt: skip
     alone = made.run(["horn"], 2, (1, 1), 0)
-    assert any(line.startswith("the horn isn't compared with the song's") for line in said)
+    assert any(line.startswith("horn isn't compared with its reference") for line in said)
     assert alone and not any(c.how.startswith("fitted") for c in alone)
 
     where["match"] = horn_match
     horns = made.run(["horn"], 2, (1, 1), 0)
     fitted = [c for c in horns if c.how.startswith("fitted")]
     assert fitted and fitted[0].name == "Bright Lead, fitted 1"
+    assert fitted[0].how.startswith("fitted to the song's horn, ")
     assert "% closer than as it came, by turning" in fitted[0].how
     assert all(c.changes and c.closeness is not None for c in fitted)
     assert all(c.turned and len(c.turned) <= 4 for c in fitted)  # the knobs it was given
@@ -697,3 +701,57 @@ def test_the_horn_is_fitted_to_the_songs_own_and_other_voices_keep_their_candida
     assert both[0].voice == "bass"  # in the lab's order of voices
     page = (out / "index.html").read_text("utf-8")
     assert "<h2>bass</h2>" in page and "<h2>horn</h2>" in page
+
+
+# A kick from a made-up library, as the fake Surge XT plays one: a short,
+# smoothed sine, hit at the note the lab plays drums at.
+SONG_KICK = patch_xml("Song Kick", "Drums", osc=1, filt=1, decay=0.05)
+KICK_MATCH = """
+synth = "mph_kick909"
+why = "a test"
+
+[reference]
+path = "kick.wav"
+start_s = 0.0
+end_s = 0.5
+what = "a made-up kick, played by the fake Surge XT"
+licence = "made by the test"
+
+[play]
+notes = ["C2"]
+at_s = 0.05
+length_s = 0.1
+
+[knobs]
+tune = [35, 80, "log"]
+"""
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_drum_with_a_match_file_is_fitted_to_its_reference(
+    lab: ModuleType, surge_data: Path, tiny: score.Score, ffmpeg: FakeRunner,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    here = surge_data.parent
+    synth = FakeSynth()
+    synth.load(surge.Patch(SONG_KICK))
+    played = synth.play([lab.Note(lab.HIT, 0.05, 0.1, lab.PROBE_VELOCITY)], 0.5, SONG_RATE)
+    folder = here / "matches"
+    folder.mkdir()
+    audio.write_float(folder / "kick.wav", played, SONG_RATE)
+    (folder / "kick.toml").write_text(KICK_MATCH, "utf-8")
+    monkeypatch.setattr(lab.score, "load", lambda block: tiny)
+    monkeypatch.setattr(lab, "voice_match", lambda block, voice: folder / f"{voice}.toml")
+    ear = lab.Ear.of(config.load(), FakeSynth(), folder / "kick.toml", drum=True)
+    assert [n.pitch for n in ear.notes] == [lab.HIT]  # played as the lab plays a drum
+    out, said = here / "surge-lab" / "tiny-block", list[str]()
+    made = lab.Lab(config.load(), FakeSynth(), ffmpeg, surge_data, out, "tiny-block",
+                   seeded(4), say=said.append, fitting=lab.Fitting(40, 4, 1))  # fmt: skip
+    kicks = made.run(["kick", "bass"], 2, (1, 1), 0)
+    fitted = [c for c in kicks if c.voice == "kick" and c.how.startswith("fitted")]
+    assert fitted and fitted[0].how.startswith("fitted to its reference, ")
+    assert any(line.startswith("kick: fitted from ") for line in said)
+    assert all(
+        c.closeness is not None for c in kicks if c.voice == "kick" and c.how == "as it comes"
+    )
+    assert all(c.closeness is None for c in kicks if c.voice == "bass")  # it has no match

@@ -232,7 +232,8 @@ def _add_match(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     )
     found_sub = found.add_subparsers(dest="action", required=True)
     found_sub.add_parser(
-        "analyse", help="the reference's level and pitch over time, and its strongest partials"
+        "analyse",
+        help="the reference's level, width, place and pitch over time, and its strongest partials",
     ).add_argument("file", type=Path, help="the match file")
     for action, text in (
         ("check", "hide a patch of the synth and search for it: is the search good enough?"),

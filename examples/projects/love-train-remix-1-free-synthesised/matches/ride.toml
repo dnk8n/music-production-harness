@@ -1,0 +1,47 @@
+# spec/components/matching.md: fit the free remix's ride (mph_ride909, the ride
+# voice of BM-LTFS-05) to a dance ride, for the Detroit pass:
+# Dean asked for "far more Detroit underground techno" and called the voices
+# lame (ratings 247 to 256, 2026-11-22), and chose to fit the free synths to
+# reference sounds from Dean's own library (2026-11-29). Dean's library has
+# no 909 at all (searched 2026-11-29), so the references are the nearest:
+# Loopmasters' Deep & Raw Techno packs, which have no rim or ride, so those
+# two come from a house pack and a dance pack. The reference is named by its
+# hash and stays on Dean's Mac.
+#
+# The fit is for the ride's sound: its wash's tone, width and cut, its metal
+# and bell and their tuning, its decay, and a few bits' grit, as a 909's
+# 6-bit ride has. A ride is mostly noise, so its pitch isn't compared.
+synth = "mph_ride909"
+score = "BM-LTFS-05"
+voice = "ride"
+why = "Dean asked for Detroit voices (ratings 247 to 256): the ride fitted to a real ride"
+budget = 6000
+seed = 1
+tail_s = 0.5
+
+[reference]
+hash = "22e179e4ad219bdf5d45b2d0418ca9ec767eb0314085894adfe002b09183b6ac"
+start_s = 0.0
+end_s = 0.94
+what = "MXE_Ride_08, from Loopmasters' Maximum EDM (2016), in Dean's library"
+licence = "commercial-pack"
+
+[play]
+notes = ["C4"]
+at_s = 0.0
+length_s = 0.94
+
+[weights]
+pitch = 0
+
+[knobs]
+decay = [0.2, 3, "log"]
+ping = [0, 1.5]
+metal = [0, 1]
+ring = [0.5, 2, "log"]
+bell = [0.5, 2, "log"]
+tone = [2000, 12000, "log"]
+band = [0.2, 3, "log"]
+low = [500, 8000, "log"]
+bits = [3, 24]
+crush = [0.05, 1, "log"]

@@ -1,0 +1,44 @@
+# spec/components/matching.md: fit the free remix's clap (mph_clap909, the clap
+# voice of BM-LTFS-05) to a techno clap, for the Detroit pass:
+# Dean asked for "far more Detroit underground techno" and called the voices
+# lame (ratings 247 to 256, 2026-11-22), and chose to fit the free synths to
+# reference sounds from Dean's own library (2026-11-29). Dean's library has
+# no 909 at all (searched 2026-11-29), so the references are the nearest:
+# Loopmasters' Deep & Raw Techno packs, which have no rim or ride, so those
+# two come from a house pack and a dance pack. The reference is named by its
+# hash and stays on Dean's Mac.
+#
+# The fit is for the clap's sound: its strikes' spacing, its band's tone and
+# width, its decay, the room after it and its drive. A clap is noise, so its
+# pitch isn't compared.
+synth = "mph_clap909"
+score = "BM-LTFS-05"
+voice = "clap"
+why = "Dean asked for Detroit voices (ratings 247 to 256): the clap fitted to a techno clap"
+budget = 5000
+seed = 1
+tail_s = 0.5
+
+[reference]
+hash = "10031d471b583ffe18ef47ec35810cada3cb5a8b31ee4574b85a71de3b82a4fa"
+start_s = 0.0
+end_s = 0.53
+what = "DRT_Claps_Snares_05, from Loopmasters' Deep & Raw Techno (2016), in Dean's library"
+licence = "commercial-pack"
+
+[play]
+notes = ["C4"]
+at_s = 0.0
+length_s = 0.1
+
+[weights]
+pitch = 0
+
+[knobs]
+decay = [0.05, 0.6, "log"]
+tone = [500, 3000, "log"]
+gap = [0.004, 0.02, "log"]
+band = [0.15, 1.5, "log"]
+room = [0, 1.5]
+room_s = [0.05, 1, "log"]
+drive = [0, 6]

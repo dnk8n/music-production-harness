@@ -153,3 +153,12 @@ What changed since:
   diffuse it and a far wall's echo, and `mph match analyse` reports the
   song's horn's width and left-right place each quarter second. The fit is
   to run again on Dean's Mac.
+- The song's horn, as `mph match analyse` hears it (2026-11-29): wide,
+  as a room makes a far sound, and narrower at its loudest; on the right
+  as it nears (nearly 10 dB at its peak), then crossing to the middle and a
+  little left as it falls.
+- The 909 kit has more to fit (2026-11-29), and match files fit each drum
+  to a reference from Dean's library. There is no 909 in it, so the
+  references are the nearest: Loopmasters' Deep & Raw Techno kick, clap and
+  hats, a house rim shot and a dance ride. The kit sounds as before until a
+  fit is pinned.

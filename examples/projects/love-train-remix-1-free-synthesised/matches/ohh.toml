@@ -1,0 +1,44 @@
+# spec/components/matching.md: fit the free remix's open hat (mph_hat909, the ohh
+# voice of BM-LTFS-05) to a techno open hat, for the Detroit pass:
+# Dean asked for "far more Detroit underground techno" and called the voices
+# lame (ratings 247 to 256, 2026-11-22), and chose to fit the free synths to
+# reference sounds from Dean's own library (2026-11-29). Dean's library has
+# no 909 at all (searched 2026-11-29), so the references are the nearest:
+# Loopmasters' Deep & Raw Techno packs, which have no rim or ride, so those
+# two come from a house pack and a dance pack. The reference is named by its
+# hash and stays on Dean's Mac.
+#
+# The fit is for the open hat's sound, as the closed hat's is; the score's
+# closed hats still choke it. A hat is noise, so its pitch isn't compared.
+synth = "mph_hat909"
+score = "BM-LTFS-05"
+voice = "ohh"
+why = "Dean asked for Detroit voices (ratings 247 to 256): the open hat fitted to a techno open hat"
+budget = 5000
+seed = 1
+tail_s = 0.5
+
+[reference]
+hash = "828cb8ebf1d0ddedd5728a70148caf24e343b7d94dc94914b7a6dfeac9752c18"
+start_s = 0.0
+end_s = 0.41
+what = "DRT_808_Open_Hat_01, from Loopmasters' Deep & Raw Techno (2016), in Dean's library"
+licence = "commercial-pack"
+
+[play]
+notes = ["C4"]
+at_s = 0.0
+length_s = 0.41
+
+[weights]
+pitch = 0
+
+[knobs]
+decay = [0.05, 1.5, "log"]
+metal = [0, 1]
+tone = [3000, 16000, "log"]
+ring = [0.5, 2, "log"]
+band = [0.2, 3, "log"]
+low = [1500, 12000, "log"]
+bits = [3, 24]
+crush = [0.05, 1, "log"]

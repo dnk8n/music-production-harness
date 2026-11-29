@@ -61,6 +61,16 @@ def cmd_analyse(cfg: Config, match: Match) -> int:
     mono = views.mono(span.audio)
     ref = match.reference
     print(f"{ref.what or span.source}: {ref.start_s:g} to {ref.end_s:g} s of it, at {span.rate} Hz")
+    hit = describe.shape(mono, span.rate)
+    if hit is not None:
+        fell = ", ".join(
+            f"{depth:.0f} dB at {at * 1000:.0f} ms" if at is not None else f"not {depth:.0f} dB"
+            for depth, at in zip(describe.FALLS_DB, hit.falls_s, strict=True)
+        )
+        print(
+            f"It starts at {hit.onset_s * 1000:.0f} ms and peaks at {hit.peak_s * 1000:.0f} ms; "
+            f"under its peak it falls {fell}."
+        )
     print("    from   level   width  left-right  pitch")
     found = describe.quarters(mono, span.rate)
     for quarter, (wide, place) in zip(found, describe.space(span.audio, span.rate), strict=True):

@@ -1,0 +1,44 @@
+# spec/components/matching.md: fit the free remix's kick (mph_kick909, the kick
+# voice of BM-LTFS-05) to a techno kick, for the Detroit pass:
+# Dean asked for "far more Detroit underground techno" and called the voices
+# lame (ratings 247 to 256, 2026-11-22), and chose to fit the free synths to
+# reference sounds from Dean's own library (2026-11-29). Dean's library has
+# no 909 at all (searched 2026-11-29), so the references are the nearest:
+# Loopmasters' Deep & Raw Techno packs, which have no rim or ride, so those
+# two come from a house pack and a dance pack. The reference is named by its
+# hash and stays on Dean's Mac.
+#
+# The fit is for the kick's sound: its tune and how far and fast its pitch
+# falls, its body's shape and drive, how long it holds and decays, and its
+# click. The score keeps the kick's pattern.
+synth = "mph_kick909"
+score = "BM-LTFS-05"
+voice = "kick"
+why = "Dean asked for Detroit voices (ratings 247 to 256): the kick fitted to a techno kick"
+budget = 6000
+seed = 1
+tail_s = 0.5
+
+[reference]
+hash = "ea87205a46ddd340a3e7bc9391b6ffb2800f5818ea643afa12b14b630ec9d9de"
+start_s = 0.0
+end_s = 1.3
+what = "DRT_Kick_Drum_20, from Loopmasters' Deep & Raw Techno (2016), in Dean's library"
+licence = "commercial-pack"
+
+[play]
+notes = ["C2"]
+at_s = 0.0
+length_s = 0.1
+
+[knobs]
+tune = [35, 80, "log"]
+decay = [0.1, 1.2, "log"]
+punch = [0.5, 6, "log"]
+click = [0, 1.5]
+sweep = [1.5, 12, "log"]
+drop = [0.01, 0.2, "log"]
+hold = [0.001, 0.06, "log"]
+shape = [0, 1]
+bright = [1500, 16000, "log"]
+snap = [0.001, 0.03, "log"]

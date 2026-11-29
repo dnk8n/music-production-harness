@@ -116,7 +116,8 @@ def test_analyse_describes_the_references_span(
     out = capsys.readouterr().out
     assert "a made-up horn: 0.5 to 1.5 s of it, at 22050 Hz" in out
     lines = out.splitlines()
-    quarters = lines[2:6]
+    assert lines[1].startswith("It starts at ") and "under its peak it falls" in lines[1]
+    quarters = lines[3:7]
     assert all("E3" in line for line in quarters[1:])  # a quarter in, it's sounding
     assert all(" -60 dB    +0.0 dB" in line for line in quarters)  # mono, in the middle
     partials = lines[lines.index("Its strongest partials where it is loudest:") + 1 :]

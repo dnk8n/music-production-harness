@@ -390,8 +390,11 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   kind of sound (for a drum, its own kind, such as a hat, or any patch that
   measures like one: a drum folder alone doesn't make a kick a hat) and
   whose measurements fit the voice, picked to differ from each other, the
-  best fitting first. The horn's are ranked by the matcher's distance to
-  the song's own horn (REQ-MAT-03) when the reference is on the Mac.
+  best fitting first. A voice with a match file in the block's project
+  (`matches/<voice>.toml`, REQ-MAT-01: the horn's is the song's own horn,
+  the kit's are drums from Dean's library) has them ranked by the
+  matcher's distance to its reference (REQ-MAT-03) when the reference is on
+  the Mac; a drum is heard at the note the lab plays drums at.
 - **Vary:** on a voice's best patches, Surge XT's own dimensions turned a
   few at a time: oscillator and filter models, waveshapers and effects
   (and the amp envelope, for a drum). A variant that sounds different from
@@ -400,12 +403,12 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   drive, unison, feedback and modulation rates too) and only has to sound
   different. A variant never turns to a model that needs an input (Audio
   In, the vocoder), and a silent one is dropped.
-- **Fit (the horn):** from the patches closest to the song's horn, every
-  knob of scene A and of the effects is turned a little either way to hear
-  which change the sound most; those (24 by default) are then searched
-  together by differential evolution for the patch closest to the song's
-  horn, as the matcher hears it in all its views, width and pan included
-  (REQ-MAT-03). It leaves alone what sets the pitch, how notes are played,
+- **Fit (a voice with a match file):** from the patches closest to its
+  reference, every knob of scene A and of the effects is turned a little
+  either way to hear which change the sound most; those (24 by default) are
+  then searched together by differential evolution for the patch closest
+  to the reference, as the matcher hears it in all its views, width and pan
+  included (REQ-MAT-03). It leaves alone what sets the pitch, how notes are played,
   the routing and the overall level. The search starts from the patch as it
   came, each nudge that came closer on its own, and patches around it, and
   turns only the knobs a try moves. The patch as it came is heard twice,

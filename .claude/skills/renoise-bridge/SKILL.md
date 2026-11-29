@@ -194,17 +194,20 @@ be added by the words in its parameters' names. Dean picks by voice and
 number ("bass 3"), and the pick's recipe goes into the Renoise take's
 score.
 
-The horn is also fitted to the song's own horn: from the two patches the
-matcher hears as closest, the lab turns every scene A and effect knob a
-little to find the 24 that change the sound most, then searches those
-together (differential evolution, 1,500 renders a patch) for the patch
-closest to the song's, width and pan included. Each fit renders the
-match's 8.5 s span a couple of thousand times (the screen, then the
-search), so it takes the longest: run every voice first with `--fit-budget 0`, then
-`--voices horn` on its own. A run for some voices keeps the others'
-candidates on the page. The song's horn stem never leaves the Mac: the
-page and `lab.json` hold only distances and recipes, and the MP3s are
-Surge XT's.
+A voice with a match file in the project (`matches/<voice>.toml`: the
+horn's is the song's own horn, the kit's are drums from Dean's library) is
+also fitted to its reference: from the two patches the matcher hears as
+closest, the lab turns every scene A and effect knob a little to find the
+24 that change the sound most, then searches those together (differential
+evolution, 1,500 renders a patch) for the patch closest to the reference,
+width and pan included. A drum is heard at the note the lab plays drums at.
+Each fit renders the match's span a couple of thousand times (the screen,
+then the search; the horn's span is 8.5 s, a drum's under 1.5 s), so fits
+take the longest: run every voice first with `--fit-budget 0`, then the
+voices with match files on their own (`--voices horn,kick,clap,chh,ohh,ride,rim`).
+A run for some voices keeps the others' candidates on the page. A
+reference never leaves the Mac: the page and `lab.json` hold only
+distances and recipes, and the MP3s are Surge XT's.
 
 A patch file may be Latin-1, not UTF-8 (three of Dean's 3,008 are, such
 as "µcomputer"): `surge.read_patch` falls back to Latin-1 and writes it

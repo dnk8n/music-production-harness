@@ -1,6 +1,7 @@
 """What a reference sounds like, to help write its match file
-(spec/components/matching.md, REQ-MAT-01): its level, width, place and pitch
-every quarter of a second, and its strongest partials where it is loudest."""
+(spec/components/matching.md, REQ-MAT-01): how it starts and dies away, its
+level, width, place and pitch every quarter of a second, and its strongest
+partials where it is loudest."""
 
 from __future__ import annotations
 
@@ -22,6 +23,9 @@ APART_HZ = 15.0  # two peaks closer than this are one partial
 QUIET_DB = -120.0
 MONO_DB = -60.0  # a side this far under the mid, or quieter, is heard as mono
 SIDE_DB = 30.0  # a sound this much louder on one side is all on that side
+HIT_HOP_S = 0.001  # how a sound starts and dies away is read every millisecond
+STARTED_DB = 40.0  # a sound has started once it is within this of its peak
+FALLS_DB = (20.0, 40.0, 60.0)  # how far under its peak it is said to have fallen
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 
@@ -32,6 +36,15 @@ class Quarter:
     at_s: float  # from the span's start
     level_db: float  # RMS, dBFS
     pitch_hz: float  # the median pitch where it is voiced; 0 when it isn't
+
+
+@dataclass(frozen=True, slots=True)
+class Shape:
+    """How a sound starts and dies away, in seconds from the span's start."""
+
+    onset_s: float  # where it is first within STARTED_DB of its peak
+    peak_s: float
+    falls_s: tuple[float | None, ...]  # where it stays FALLS_DB under its peak; None: never
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +80,25 @@ def quarters(signal: np.ndarray, rate: int) -> list[Quarter]:
         voiced = level >= loudest - views.VOICED_DB and frames.size > 0
         found.append(Quarter(n * QUARTER_S, level, float(np.median(frames)) if voiced else 0.0))
     return found
+
+
+def shape(signal: np.ndarray, rate: int) -> Shape | None:
+    """Where a mono signal starts, peaks, and falls 20, 40 and 60 dB under its
+    peak for good, read every millisecond: what a drum's match needs to line
+    its hits up and to know how long they ring. None for silence."""
+    step = max(1, round(HIT_HOP_S * rate))
+    levels = np.array([_db(signal[k : k + step]) for k in range(0, len(signal) - step + 1, step)])
+    if not levels.size or levels.max() <= QUIET_DB:
+        return None
+    top = int(np.argmax(levels))
+    peak = float(levels[top])
+    onset = int(np.flatnonzero(levels >= peak - STARTED_DB)[0])
+    falls: list[float | None] = []
+    for depth in FALLS_DB:
+        above = np.flatnonzero(levels >= peak - depth)
+        last = int(above[-1]) + 1
+        falls.append(last * step / rate if last < len(levels) else None)
+    return Shape(onset * step / rate, top * step / rate, tuple(falls))
 
 
 def space(sound: np.ndarray, rate: int) -> list[tuple[float, float]]:

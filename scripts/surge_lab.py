@@ -12,8 +12,9 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    kept in survey.json and reused for a patch file that hasn't changed.
 2. Cast: for each of the block's voices, the patches whose category suits it
    and whose measurements fit it, picked to differ from each other, best first.
-   The horn's are ranked by the matcher's distance to the song's own horn
-   (REQ-MAT-03) when the reference is on this computer.
+   A voice with a match file (the horn's is the song's own horn; the kit's
+   are drums from Dean's library) has them ranked by the matcher's distance
+   to its reference (REQ-MAT-03) when the reference is on this computer.
 3. Vary: on each voice's best patches, Surge XT's own dimensions (oscillator
    and filter models, waveshapers, effects, and the amp envelope for a drum)
    turned a few at a time. A variant that sounds different from its patch and
@@ -21,11 +22,11 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    every dimension the lab knows (filter cutoff and resonance, drive, unison,
    feedback, modulation rates too), and only have to sound different: Dean
    asked to explore Surge XT without holding back (2026-11-29).
-4. Fit (the horn): from the patches closest to the song's own horn, every
-   knob of scene A and of the effects turned a little either way to hear
-   which change the sound most, then those searched together by differential
-   evolution for the patch closest to the song's horn, as the matcher hears
-   it (REQ-MAT-03, in stereo, so space counts). The search starts from the
+4. Fit (a voice with a match file): from the patches closest to its
+   reference, every knob of scene A and of the effects turned a little either
+   way to hear which change the sound most, then those searched together by
+   differential evolution for the patch closest to the reference, as the
+   matcher hears it (REQ-MAT-03, in stereo, so space counts). The search starts from the
    patch as it came, heard twice to know how much its own play wanders, the
    nudges that came closer, and patches around it. --fit-budget 0 skips it.
 5. Audition: each candidate plays the voice's part of the block, alone, at one
@@ -695,13 +696,14 @@ def pick_variants(kept: Sequence[Variant], role: Role, count: int) -> list[Varia
     return [v for n, v in enumerate(kept) if f"{v.base.path}#{n}" in chosen]
 
 
-# --- the horn against the song's ------------------------------------------------------
+# --- a voice against its reference ----------------------------------------------------
 
 
 @dataclass(slots=True)
 class Ear:
-    """The song's own sound, as the matcher hears it (REQ-MAT-03, in stereo),
-    and the synth's patch heard against it, played as the match plays it."""
+    """A voice's reference, such as the song's own horn, as the matcher hears
+    it (REQ-MAT-03, in stereo), and the synth's patch heard against it,
+    played as the match plays it (a drum at the note the lab plays drums at)."""
 
     synth: Synth
     match: Match
@@ -711,14 +713,16 @@ class Ear:
     notes: list[Note]
 
     @classmethod
-    def of(cls, cfg: Config, synth: Synth, match_path: Path) -> Ear:
+    def of(cls, cfg: Config, synth: Synth, match_path: Path, *, drum: bool = False) -> Ear:
         """The match's reference, read on this computer (MatchError if it isn't here)."""
         from mph.match import fit as fitting  # noqa: PLC0415 - librosa, only when matching
         from mph.match import matchfile, views  # noqa: PLC0415
 
         match = matchfile.load(match_path)
         span = fitting.reference_span(cfg, match)
-        pitches = [round(69 + 12 * math.log2(hz / 440)) for hz in match.play.notes]
+        pitches = (
+            [HIT] if drum else [round(69 + 12 * math.log2(hz / 440)) for hz in match.play.notes]
+        )
         notes = [Note(p, match.play.at_s, match.play.length_s, PROBE_VELOCITY) for p in pitches]
         seen = views.look(span.audio, span.rate, match.play.notes)
         return cls(synth, match, span.rate, seen, views.rms_of(span.audio), notes)
@@ -740,7 +744,7 @@ class Ear:
 def closeness_to_reference(
     ear: Ear, role: Role, found: Sequence[Found], *, patches: Callable[[str], surge.Patch]
 ) -> tuple[dict[str, float], dict[str, float]]:
-    """Each suitable patch's distance to the song's sound, for the best
+    """Each suitable patch's distance to the voice's reference, for the best
     fitting POOL of them, and the scale of each view: its median over them
     (REQ-MAT-03)."""
     from mph.match import views  # noqa: PLC0415
@@ -1047,7 +1051,7 @@ SHOWN_TURNS = 6  # the knobs a fitted candidate's page says it turned
 
 
 def fitted_candidate(
-    voice: str, role: Role, fitted: Fitted, *, number: int, nth: int,
+    voice: str, role: Role, fitted: Fitted, *, number: int, nth: int, target: str,
     measures: dict[str, float], now: Mapping[str, Knob], closeness: float | None,
 ) -> Candidate:  # fmt: skip
     """A fitted patch as Dean hears it: how much closer it came, what it
@@ -1059,7 +1063,7 @@ def fitted_candidate(
     gaps = [view for view, _ in sorted(fitted.views.items(), key=lambda kv: -kv[1])[:3]]
     closer = 100 * (1 - fitted.distance / fitted.start) if fitted.start > 0 else 0.0
     how = (
-        f"fitted to the song's horn, {closer:.0f}% closer than as it came, by turning {turned}"
+        f"fitted to {target}, {closer:.0f}% closer than as it came, by turning {turned}"
         + (f" and {more} more" if more > 0 else "")
         + f"; furthest still in {', '.join(gaps[:-1])} and {gaps[-1]}"
     )
@@ -1095,7 +1099,8 @@ td.n {{ width: 2.5em; font-weight: 600; }} audio {{ width: 260px; }}
 <p class="note">Each voice's part of {block}, alone, every candidate at the same loudness
 ({lufs} LUFS). "As it comes" is a Surge XT patch untouched; "turned" is one with some of
 Surge XT's dimensions turned that still suits the voice; "wild" turns more of them and
-needn't; "fitted" is a horn patch searched for the one closest to the song's own horn.
+needn't; "fitted" is a patch searched for the one closest to the voice's reference (the
+song's own horn, or a drum from Dean's library).
 Pick by voice and number, such as "bass 3".</p>
 {sections}
 </body></html>
@@ -1117,7 +1122,7 @@ def row(c: Candidate) -> str:
         f"brightness {m.get('centroid_hz', 0):.0f} Hz, noise {m.get('flatness', 0):.2f}, "
         f"width {m.get('width', 0):.2f}"
     )
-    near = f", distance to the song's {c.closeness:.2f}" if c.closeness is not None else ""
+    near = f", distance to its reference {c.closeness:.2f}" if c.closeness is not None else ""
     player = (
         f'<audio controls preload="none" src="{html.escape(c.file)}"></audio>' if c.file else ""
     )
@@ -1134,7 +1139,7 @@ def row(c: Candidate) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Fitting:
-    """How the horn is fitted to the song's: the renders each fit searches
+    """How a voice is fitted to its reference: the renders each fit searches
     with (0 for none), the knobs it turns, and the patches it starts from."""
 
     budget: int = FIT_BUDGET
@@ -1183,13 +1188,13 @@ class Lab:
     ) -> list[Candidate]:
         """A voice's candidates, each played as an MP3: its patches, then their
         variants (``variants`` says how many suited and how many wild), and for
-        the horn, patches fitted to the song's own."""
+        a voice with a match file, patches fitted to its reference."""
         role, loaded = ROLES[name], score.load(self.block)
         notes, seconds = part(loaded, score.events(loaded), name)
         if not notes:
             self.say(f"{name}: plays nothing in {self.block}")
             return []
-        ear = self.ear() if name == "horn" else None
+        ear = self.ear(name, role)
         closeness, scales = (
             closeness_to_reference(ear, role, found, patches=self.patch) if ear else ({}, {})
         )
@@ -1207,7 +1212,9 @@ class Lab:
             closest = sorted(
                 (f for f in found if f.path in closeness), key=lambda f: closeness[f.path]
             )
-            fitted = self.fitted(ear, role, closest=closest, scales=scales, first=len(patches) + 1)
+            fitted = self.fitted(
+                ear, name, role, closest=closest, scales=scales, first=len(patches) + 1
+            )
             candidates += [c for c, _ in fitted]
             patches += [p for _, p in fitted]
         for old in self.out.glob(f"{name}-*.mp3"):  # what an earlier run played for it
@@ -1224,23 +1231,27 @@ class Lab:
         )
         return candidates
 
-    def ear(self) -> Ear | None:
-        """The song's horn as the matcher hears it; None, saying why, when its
-        reference isn't on this computer."""
+    def ear(self, name: str, role: Role) -> Ear | None:
+        """A voice's reference as the matcher hears it; None for a voice with
+        no match file, or, saying why, when its reference isn't on this computer."""
         from mph.match.matchfile import MatchError  # noqa: PLC0415 - only when matching
 
+        path = voice_match(self.block, name)
+        if not path.is_file():
+            return None
         try:
-            return Ear.of(self.cfg, self.synth, horn_match(self.block))
+            return Ear.of(self.cfg, self.synth, path, drum=role.drum)
         except MatchError as exc:
-            self.say(f"the horn isn't compared with the song's: {exc}")
+            self.say(f"{name} isn't compared with its reference: {exc}")
             return None
 
     def fitted(
-        self, ear: Ear, role: Role, *, closest: Sequence[Found], scales: Mapping[str, float],
-        first: int,
+        self, ear: Ear, name: str, role: Role, *, closest: Sequence[Found],
+        scales: Mapping[str, float], first: int,
     ) -> list[tuple[Candidate, surge.Patch]]:  # fmt: skip
-        """Patches fitted to the song's horn from the closest few, each heard
-        on the same scale as the patches as they come."""
+        """Patches fitted to a voice's reference from the closest few, each
+        heard on the same scale as the patches as they come."""
+        target = "the song's horn" if name == "horn" else "its reference"
         found: list[tuple[Candidate, surge.Patch]] = []
         for base in closest[: self.fitting.starts]:
             began = time.monotonic()
@@ -1249,7 +1260,7 @@ class Lab:
                 budget=self.fitting.budget, seed=self.rng.randrange(2**31), say=self.say,
             )  # fmt: skip
             self.say(
-                f"horn: fitted from {base.name} in {time.monotonic() - began:.0f} s: "
+                f"{name}: fitted from {base.name} in {time.monotonic() - began:.0f} s: "
                 + (", ".join(f"{f.distance:.2f}" for f in fits) or "nothing closer")
                 + (f" (as it came {fits[0].start:.2f})" if fits else "")
             )
@@ -1260,7 +1271,7 @@ class Lab:
                 self.synth.load(fitted.patch)
                 closeness = ear.total(ear.raw(), scales) if scales else None
                 made = fitted_candidate(
-                    "horn", role, fitted, number=first + len(found), nth=nth,
+                    name, role, fitted, number=first + len(found), nth=nth, target=target,
                     measures=measures, now=now, closeness=closeness,
                 )  # fmt: skip
                 found.append((made, fitted.patch))
@@ -1309,9 +1320,10 @@ class Lab:
         ]
 
 
-def horn_match(block: str) -> Path:
-    """The block's project's match for its horn (spec/components/matching.md)."""
-    return projects.current().score(block).project.folder / "matches" / "horn.toml"
+def voice_match(block: str, voice: str) -> Path:
+    """The block's project's match for a voice, such as matches/horn.toml
+    (spec/components/matching.md); it needn't exist."""
+    return projects.current().score(block).project.folder / "matches" / f"{voice}.toml"
 
 
 def arguments(argv: Sequence[str]) -> argparse.Namespace:
@@ -1324,7 +1336,7 @@ def arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--limit", type=int, default=0, help="survey only the first N patch files")
     parser.add_argument(
         "--fit-budget", type=int, default=FIT_BUDGET,
-        help="renders each fit of the horn searches with (0: no fit)",
+        help="renders each fit of a voice with a match file searches with (0: no fit)",
     )  # fmt: skip
     parser.add_argument("--fit-knobs", type=int, default=FIT_KNOBS, help="knobs a fit turns")
     parser.add_argument(

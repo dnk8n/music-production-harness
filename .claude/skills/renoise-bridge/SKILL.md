@@ -6,7 +6,7 @@ description: Change or debug mph's Renoise bridge (the song plan, the mixer plan
 # Change the Renoise bridge
 
 The bridge turns a score into a Renoise song (spec/components/renoise.md,
-REQ-REN-03 and REQ-REN-08 to REQ-REN-12):
+REQ-REN-03 and REQ-REN-08 to REQ-REN-13):
 
 - `src/mph/renoise/plan.py` writes the song plan: patterns, notes, sampled
   synths, what to render and where to save.
@@ -14,8 +14,10 @@ REQ-REN-03 and REQ-REN-08 to REQ-REN-12):
   automation and the duck.
 - The Lua tool in `src/mph/renoise/tool/com.mph.bridge.xrnx/` builds,
   renders and saves the song inside Renoise: `build.lua` (tracks, notes,
-  instruments), `mixer.lua` (devices, automation, render modes), `main.lua`
-  (jobs, idle steps, saving).
+  instruments, plug-in instruments), `mixer.lua` (devices, automation, render
+  modes), `main.lua` (jobs, idle steps, saving).
+- `src/mph/renoise/surge.py` reads and edits a Surge XT patch inside the
+  state Renoise keeps for it (REQ-REN-13).
 
 ## The loop
 
@@ -30,7 +32,7 @@ REQ-REN-03 and REQ-REN-08 to REQ-REN-12):
    shown as the real ones are (below). Change it only to match what real
    Renoise reported, never just to make a test pass.
 4. Push, then run `scripts/renoise-check REF` on Dean's Mac with Renoise
-   closed (the mac-work skill). It builds three small songs in real Renoise.
+   closed (the mac-work skill). It builds small songs in real Renoise.
    The third has a mix and sampled synths, and the check fails if a planned
    setting doesn't show what was asked, the duck fails REQ-BEN-12's checks, a
    #Send mutes its source or an echo comes back late. Its report lists every
@@ -105,6 +107,33 @@ Renoise shows them.
   at its highest point (REQ-BEN-12). Before it did, the remix's takes
   failed at 3.7 dB, half a millisecond before each kick that came 250 ms
   after the last (2026-11-21).
+
+## Plug-in instruments
+
+A voice can play a plug-in, Surge XT first (REQ-REN-13). The plan names it
+(`plan.Plugin`), gives its patch as the state Renoise keeps for it (base64,
+the text of `<ParameterChunk>` in the plug-in's preset data) and any
+parameters by the values they show, set after the patch. Its gain is the
+plug-in instrument's volume, a chord plays a note column a note, and a tied
+note overlaps the next in the other columns so the synth plays it legato
+(0Gxx glides only samples).
+
+- Surge XT's state is its patch: "sub3", the sizes of its XML and its six
+  wavetables, the XML (each parameter by its storage name, such as
+  `a_osc1_type`), the wavetables. JUCE wraps it: in a property list under
+  `jucePluginState` for an Audio Unit, with its own data after it for a
+  VST3. `surge.with_patch` edits the patch inside either and keeps the rest.
+- Surge XT 1.3.4 shows a host 775 parameters, such as "A Osc 1 Type",
+  "A Osc 1 Retrigger" and "A Osc Drift" (Dean's Mac, 2026-11-22, through
+  pedalboard; Renoise's own names are in renoise-check's report). Its model
+  for the Twist oscillator, its wavetables and its modulation routings are
+  only in the patch. As it comes it doesn't render a note the same way
+  twice; with every oscillator retriggered and no drift it does.
+- The fake's Surge XT names, ranges, framings and how its parameters show
+  are guesses until renoise-check reports Renoise's. Jobs 4 and 5 of
+  renoise-check print how Renoise lists the plug-in, every parameter across
+  its range, the preset data around the chunk and what the chunk holds, then
+  load edited patches and check they took and play the same twice.
 
 ## Traps in the API
 

@@ -1,0 +1,171 @@
+"""Surge XT's patches as Renoise keeps them (src/mph/renoise/surge.py, REQ-REN-13)."""
+
+from __future__ import annotations
+
+import base64
+import plistlib
+import struct
+
+import pytest
+
+from mph.renoise import surge
+
+XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<patch revision="21">
+    <meta name="Init Saw" category="Templates" comment="" author="Surge Synth Team" />
+    <parameters>
+        <volume type="2" value="-2.000000" />
+        <a_osc1_type type="0" value="0" />
+        <a_osc1_retrigger type="1" value="0" />
+        <a_filter1_cutoff type="2" value="3.000000" extend_range="0" />
+    </parameters>
+</patch>
+"""
+TRAILER = b"\x00" * 8 + b"private" + struct.pack("<q", 7) + b"JUCEPrivateData"
+
+
+def chunk(raw: bytes) -> str:
+    return base64.b64encode(raw).decode()
+
+
+def to_sine(patch: surge.Patch) -> surge.Patch:
+    return surge.renamed(surge.set_values(patch, {"a_osc1_type": 1}), "mph check")
+
+
+def preset(chunks: list[tuple[bytes, bytes]]) -> bytes:
+    """A VST3 preset, as Steinberg's SDK writes one: its header, its chunks,
+    then their list."""
+    body, entries, at = b"", b"", surge.PRESET.size
+    for name, data in chunks:
+        entries += struct.pack("<4sqq", name, at, len(data))
+        body, at = body + data, at + len(data)
+    cid = b"ABCDEF019182FAEB566D624153675854"
+    listing = b"List" + struct.pack("<i", len(chunks)) + entries
+    return struct.pack("<4si32sq", b"VST3", 1, cid, at) + body + listing
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_patch_is_its_xml_between_a_header_and_its_wavetables() -> None:
+    tables = (12, 0, 0, 0, 0, 0)
+    patch = surge.Patch(XML, tables, b"w" * 12)
+    state = patch.state()
+    assert state[:4] == b"sub3"
+    assert struct.unpack_from("<i", state, 4) == (len(XML.encode()),)
+    assert surge.read_patch(state + b"after") == (patch, len(state))
+    with pytest.raises(surge.SurgeError, match="no Surge XT patch"):
+        surge.read_patch(b"VC2!" + state)
+    with pytest.raises(surge.SurgeError, match="says it is 463 bytes long, in 457"):
+        surge.read_patch(state[:-6])
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_patch_is_edited_by_its_parameters_storage_names() -> None:
+    patch = surge.Patch(XML)
+    edited = surge.set_values(patch, {"a_osc1_type": 1, "a_filter1_cutoff": -7.5})
+    assert surge.value(edited, "a_osc1_type") == "1"
+    assert surge.value(edited, "a_filter1_cutoff") == "-7.500000"
+    assert 'extend_range="0"' in edited.xml  # the rest of the element is kept
+    assert surge.value(edited, "volume") == "-2.000000"
+    with pytest.raises(surge.SurgeError, match="the patch has no a_osc9_type, b_volume"):
+        surge.set_values(patch, {"a_osc9_type": 1, "b_volume": 0.0})
+    assert (surge.name(patch), surge.name(surge.renamed(patch, 'A "B" & C'))) == (
+        "Init Saw",
+        "A &quot;B&quot; &amp; C",
+    )
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_an_audio_units_patch_is_juces_state_in_a_property_list() -> None:
+    state = surge.Patch(XML).state()
+    for fmt in (plistlib.FMT_BINARY, plistlib.FMT_XML):
+        held = {
+            "data": b"",
+            "manufacturer": 1449946689,
+            "name": "Untitled",
+            "jucePluginState": state,
+        }
+        raw = plistlib.dumps(held, fmt=fmt)
+        edited = base64.b64decode(surge.with_patch(chunk(raw), to_sine))
+        assert edited.startswith(b"bplist") == (fmt == plistlib.FMT_BINARY)  # framed as it was
+        found = plistlib.loads(edited)
+        assert {k: v for k, v in found.items() if k != "jucePluginState"} == {
+            "data": b"",
+            "manufacturer": 1449946689,
+            "name": "Untitled",
+        }
+        patch, _ = surge.read_patch(found["jucePluginState"])
+        assert (surge.value(patch, "a_osc1_type"), surge.name(patch)) == ("1", "mph check")
+    held = {"jucePluginState": state, "version": 0}
+    lines = surge.framing(chunk(plistlib.dumps(held, fmt=plistlib.FMT_BINARY)))
+    assert lines[1].startswith(
+        "Surge XT's patch is in a binary property list's jucePluginState (keys: "
+        "jucePluginState (bytes of 451), version (int 0)): XML of 419 bytes, wavetables of 0"
+    )
+    assert lines[-1] == """its XML: <patch revision="21">, named 'Init Saw'"""
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_vst3s_patch_is_found_with_juces_data_after_it_kept() -> None:
+    state = surge.Patch(XML).state()
+    raw = b"\x01\x00\x00\x00" + state + TRAILER  # whatever a host puts first, kept as it is
+    found = base64.b64decode(surge.with_patch(chunk(raw), to_sine))
+    assert found.startswith(b"\x01\x00\x00\x00") and found.endswith(TRAILER)
+    patch, end = surge.read_patch(found[4:])
+    assert surge.value(patch, "a_osc1_type") == "1"
+    assert found[4 + end :] == TRAILER
+    lines = surge.framing(chunk(raw))
+    assert "Surge XT's patch is in the chunk itself" in lines[1]
+    assert "4 bytes before it there, 38 after" in lines[1]
+    assert lines[2] == "before it: 01 00 00 00 |....|"
+    assert lines[3].startswith("after it: 00 00 00 00 00 00 00 00 70 72")
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_vst3_presets_component_chunk_is_edited_and_its_list_kept_true() -> None:
+    state = surge.Patch(XML).state()
+    raw = preset([(b"Comp", state + TRAILER), (b"Cont", b"controller")])
+    edited = base64.b64decode(surge.with_patch(chunk(raw), to_sine))
+    header, chunks = surge._chunks(edited)
+    assert header[:4] == b"VST3" and [name for name, _ in chunks] == [b"Comp", b"Cont"]
+    patch, end = surge.read_patch(chunks[0][1])
+    assert surge.name(patch) == "mph check" and chunks[0][1][end:] == TRAILER
+    assert chunks[1][1] == b"controller"
+    assert edited == preset([(b"Comp", patch.state() + TRAILER), (b"Cont", b"controller")])
+    lines = surge.framing(chunk(raw))
+    assert "a VST3 preset's Comp chunk (chunks: Comp (489 bytes), Cont (10 bytes))" in lines[1]
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_chunk_with_no_patch_says_what_it_holds() -> None:
+    lines = surge.framing(chunk(b"name=value"))
+    assert lines == [
+        "10 bytes, starting 6e 61 6d 65 3d 76 61 6c 75 65 |name=value|",
+        "no Surge XT patch (sub3) in the chunk itself",
+    ]
+    with pytest.raises(surge.SurgeError, match="no Surge XT patch in the property list"):
+        surge.with_patch(chunk(plistlib.dumps({"name": "Untitled"})), to_sine)
+    with pytest.raises(surge.SurgeError, match="holding a list, not a dictionary"):
+        surge.find(chunk(plistlib.dumps(["sub3"])))
+    with pytest.raises(surge.SurgeError, match="chunk list isn't at byte"):
+        surge.find(chunk(b"VST3" + bytes(60)))
+    with pytest.raises(surge.SurgeError, match="no Surge XT patch in the VST3 preset"):
+        surge.find(chunk(preset([(b"Cont", b"controller")])))
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_patch_is_found_under_any_key_or_chunk_that_holds_one() -> None:
+    state = surge.Patch(XML).state()
+    raw = plistlib.dumps({"state": b"juce" + state}, fmt=plistlib.FMT_BINARY)
+    assert surge.find(chunk(raw)).before == b"juce"  # not JUCE's key, but it holds the patch
+    vst3 = preset([(b"Data", state)])  # not called Comp, but it holds the patch
+    assert surge.name(surge.find(chunk(vst3)).patch) == "Init Saw"
+    for broken, problem in (
+        ("abc", "not base64"),
+        (chunk(b"bplist00 and nothing more"), "a property list that won't read"),
+        (chunk(b"VST3"), "a VST3 preset too short for its header"),
+        (chunk(b"nothing here"), "no Surge XT patch .sub3. in it"),
+    ):
+        with pytest.raises(surge.SurgeError, match=problem):
+            surge.with_patch(broken, to_sine)
+    with pytest.raises(surge.SurgeError, match="the patch has no <meta> name"):
+        surge.renamed(surge.Patch("<patch/>"), "x")

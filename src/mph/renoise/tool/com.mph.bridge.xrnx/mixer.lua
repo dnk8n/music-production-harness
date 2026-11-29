@@ -254,12 +254,50 @@ function M.parameter(device, names)
   return nil
 end
 
-local function names_of(device)
+M.LISTED = 24 -- at most this many parameter names in an error message
+
+local function words_of(text)
   local found = {}
-  for _, parameter in ipairs(device.parameters) do
-    found[#found + 1] = parameter.name
+  for word in text:lower():gmatch("%w+") do
+    found[#found + 1] = word
   end
-  return table.concat(found, ", ")
+  return found
+end
+
+-- A device's parameters, for an error message: all their names, or for a
+-- device with more than M.LISTED (a plug-in may have hundreds), how many and
+-- those whose names share the most words with any of `wanted`.
+local function names_of(device, wanted)
+  local words = {}
+  for _, name in ipairs(wanted or {}) do
+    for _, word in ipairs(words_of(name)) do
+      words[word] = true
+    end
+  end
+  local all, near, best = {}, {}, 0
+  for _, parameter in ipairs(device.parameters) do
+    local name, shared = parameter.name, 0
+    all[#all + 1] = name
+    for _, word in ipairs(words_of(name)) do
+      shared = shared + (words[word] and 1 or 0)
+    end
+    if shared > best then
+      near, best = { name }, shared
+    elseif shared == best and shared > 0 then
+      near[#near + 1] = name
+    end
+  end
+  if #all <= M.LISTED then
+    return table.concat(all, ", ")
+  elseif #near == 0 then
+    return string.format("%d, none like it", #all)
+  end
+  local listed = {}
+  for k = 1, math.min(#near, M.LISTED) do
+    listed[k] = near[k]
+  end
+  return string.format("%d, among them %s%s", #all, table.concat(listed, ", "),
+    #near > M.LISTED and ", ..." or "")
 end
 
 -- A device's preset data (XML), or nil if Renoise won't give it.
@@ -379,7 +417,7 @@ local function settle(device, kind, setting, problems, label)
         "%s: no parameter called %s (it has %s)",
         label,
         table.concat(setting.names, " or "),
-        names_of(device)
+        names_of(device, setting.names)
       )
     end
     return
@@ -392,6 +430,7 @@ local function settle(device, kind, setting, problems, label)
   end
   parameter.value = math.min(math.max(value, parameter.value_min), parameter.value_max)
 end
+M.settle = settle -- a plug-in instrument's settings are set the same way (build.lua)
 
 -- Adds planned devices after a track's own mixer device, names and sets them,
 -- and records each kind's parameters in `described`. Anything already after

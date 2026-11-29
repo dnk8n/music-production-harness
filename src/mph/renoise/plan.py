@@ -25,6 +25,13 @@ and a note tied into the next makes that one glide (0Gxx) instead of
 starting again. Every song sets the track headroom to 0 dB (REQ-REN-12) and
 16 ticks a line, Renoise's most, so automation is read as often as Renoise
 can (REQ-REN-11); the glide speeds count in them.
+
+A voice can play a plug-in instead (REQ-REN-13): its track's instrument
+loads the plug-in by name, then its patch (the plug-in's own saved state, as
+Renoise keeps it) and any parameters by the value they show. Its notes are
+MIDI notes, a hit at C-4, with a note-off where each note's gate ends; a
+chord's notes play side by side in note columns of their own, and a tied
+note overlaps the next, in the other columns, so the plug-in plays legato.
 """
 
 from __future__ import annotations
@@ -54,6 +61,8 @@ TPL = 16  # ticks per line: Renoise's most (REQ-REN-11); glide speeds count in t
 GLIDE_STEPS = 16  # 0Gxx glides in sixteenths of a semitone a tick
 FASTEST_GLIDE = 0xFF
 HEADROOM_DB = 0.0  # REQ-REN-12
+MAX_COLUMNS = 12  # note columns in a Renoise track
+PLAIN_VELOCITY = 0.75  # a plug-in voice's plain notes beside its accents (REQ-REN-13)
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,17 +109,40 @@ class Synth:
 
 
 @dataclass(frozen=True, slots=True)
+class Setting:
+    """One parameter of a plug-in, set to the value it shows (REQ-REN-13), in
+    the units a mixer device's settings use (REQ-REN-10): "Hz", "ms", "dB",
+    "%", "number", "choice" (its text), "fraction" of its range or "raw"."""
+
+    name: str
+    value: float | str
+    unit: str = "choice"
+
+
+@dataclass(frozen=True, slots=True)
+class Plugin:
+    """A voice's plug-in instrument (REQ-REN-13)."""
+
+    name: str  # as Renoise lists it, e.g. "Surge XT"
+    kind: str = ""  # "AU" or "VST3" when it matters which; "" takes the first found
+    chunk: str = ""  # its patch, as Renoise keeps the plug-in's state (base64); "" keeps its own
+    settings: tuple[Setting, ...] = ()  # set after the patch, in order
+    describe: bool = False  # report what every parameter shows across its range (first)
+
+
+@dataclass(frozen=True, slots=True)
 class Track:
     """One voice's track and instrument."""
 
     name: str
     sample: str  # the sound file Renoise loads (read in place, never written)
-    gain: float  # linear, on the sample's volume (REQ-BEN-09)
+    gain: float  # linear, on the sample's volume (REQ-BEN-09), or the plug-in's
     semitones: float = 0.0  # pitch change, e.g. to fit a break to the tempo
     slices: tuple[int, ...] = ()  # slice start frames in the sample
     # A clip voice's (file, name), one sample each; None for any other voice.
     clips: tuple[tuple[str, str], ...] | None = None
     synth: Synth | None = None  # a melodic voice's sampled synth
+    plugin: Plugin | None = None  # a voice that plays a plug-in (REQ-REN-13)
 
 
 def lpb(score: Score) -> int:
@@ -289,6 +321,101 @@ def notes(score: Score, events: Sequence[Event], name: str) -> list[dict[str, Da
     return [note for _, _, note in sorted(placed, key=lambda p: (p[0], p[1]))]
 
 
+def note_columns(score: Score, events: Sequence[Event], name: str) -> int:
+    """How many note columns a plug-in voice plays in (REQ-REN-13): one for
+    each note of its chord, and as many again if it ties notes (legato)."""
+    if not any(e.pitch for e in events if e.voice == name):
+        return 1
+    width = len(score.voice(name).chord) or 1
+    ties = any(e.tie for e in events if e.voice == name)
+    count = width * 2 if ties else width
+    if count > MAX_COLUMNS:
+        raise ValueError(
+            f"{name}: a tied {width}-note chord needs {count} note columns; a track has "
+            f"{MAX_COLUMNS}"
+        )
+    return count
+
+
+def _just_after(time_s: float, line_s: float) -> tuple[int, int]:
+    """The delay step after the one ``time_s`` falls on."""
+    line, delay = place(time_s, line_s)
+    return (line + 1, 0) if delay + 1 == DELAY_STEPS else (line, delay + 1)
+
+
+def _banks(own: Sequence[Event], width: int) -> list[range]:
+    """Each note's note columns, from 1: a tie moves the next note to the other set."""
+    found: list[range] = []
+    bank = 0
+    for n in range(len(own)):
+        if n and own[n - 1].tie:
+            bank = 1 - bank
+        found.append(range(bank * width + 1, (bank + 1) * width + 1))
+    return found
+
+
+def _plugin_off(own: Sequence[Event], n: int, line_s: float) -> tuple[int, int] | None:
+    """Where note ``n``'s note-off goes; None when the next note ends it."""
+    event = own[n]
+    later = own[n + 1].time_s if n + 1 < len(own) else math.inf
+    end = event.time_s + event.length_s
+    if event.tie and later < math.inf:
+        return _just_after(later, line_s)  # held until the next has started
+    if later > end + 1e-9:
+        return place(end, line_s)
+    return None  # the next note starts first, in the same columns
+
+
+def plugin_notes(score: Score, events: Sequence[Event], name: str) -> list[dict[str, Data]]:
+    """A plug-in voice's notes (REQ-REN-13): MIDI notes at their pitch and
+    velocity, a chord's notes side by side in note columns of their own, and a
+    note-off in each where its gate ends. A note tied into the next is held
+    until just after that one starts in the other columns, so the plug-in
+    hears them overlap and plays them legato (gliding, if it's set to). A new
+    note in the same columns ends the one before. In a voice with accents, a
+    plain note is hit softer than an accented one: velocity is how a plug-in
+    hears an accent. A hit plays C-4."""
+    own = sorted((e for e in events if e.voice == name), key=lambda e: e.time_s)
+    if not any(e.pitch for e in own):
+        return notes(score, events, name)
+    shape = score.voice(name).chord or (0,)
+    line_s = seconds_per_line(score)
+    banks = _banks(own, len(shape))
+    plain = PLAIN_VELOCITY if any(e.accent for e in own) else 1.0
+    placed: dict[tuple[int, int], tuple[int, dict[str, Data]]] = {}  # a column's one note a line
+    for event, columns in zip(own, banks, strict=True):
+        line, delay = place(event.time_s, line_s)
+        hit = volume(event.velocity * (1.0 if event.accent else plain))
+        for column, above in zip(columns, shape, strict=True):
+            entry: dict[str, Data] = {"note": renoise_note(event.pitch + above), "volume": hit}
+            placed.setdefault((line, column), (delay, entry))
+    for n, columns in enumerate(banks):
+        if (off := _plugin_off(own, n, line_s)) is not None:
+            for column in columns:
+                placed.setdefault((off[0], column), (off[1], {"volume": 0, "off": True}))
+    ordered = sorted(placed.items(), key=lambda p: (p[0][0], p[1][0], p[0][1]))
+    return [
+        {"line": line, "delay": delay, "column": column, **entry}
+        for (line, column), (delay, entry) in ordered
+    ]
+
+
+def _plugin(plugin: Plugin) -> dict[str, Data]:
+    """A plug-in as the tool loads it (REQ-REN-13)."""
+    found: dict[str, Data] = {"name": plugin.name}
+    if plugin.kind:
+        found["kind"] = plugin.kind
+    if plugin.chunk:
+        found["chunk"] = plugin.chunk
+    settings: list[Data] = [
+        {"name": s.name, "value": s.value, "unit": s.unit} for s in plugin.settings
+    ]
+    found["settings"] = settings
+    if plugin.describe:
+        found["describe"] = True
+    return found
+
+
 def lines_for(seconds: float, line_s: float) -> int:
     return max(1, math.ceil(round(seconds / line_s, 6)))
 
@@ -337,6 +464,11 @@ def _track_plan(score: Score, events: Sequence[Event], track: Track) -> dict[str
     }
     if track.clips is not None:
         found["clips"] = [{"file": file, "name": name} for file, name in track.clips]
+    if track.plugin is not None:
+        found["plugin"] = _plugin(track.plugin)
+        found["columns"] = note_columns(score, events, track.name)
+        found["notes"] = plugin_notes(score, events, track.name)
+        return found
     if track.synth is None:
         found["notes"] = notes(score, events, track.name)
         return found

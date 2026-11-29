@@ -69,10 +69,11 @@ class Renoise:
         lag: int = 0,
         echo_s: float = 0.375,
         muted: bool = False,
+        patches_ignored: bool = False,
     ) -> None:
         self.cfg, self.keeps, self.quits = cfg, keeps, quits
         self.duck_db, self.duck_late_s, self.lag = duck_db, duck_late_s, lag
-        self.echo_s, self.muted = echo_s, muted
+        self.echo_s, self.muted, self.patches_ignored = echo_s, muted, patches_ignored
         self.open = False
         self.opened: list[str] = []
         self.waited = 0.0
@@ -104,6 +105,8 @@ class Renoise:
             result: dict[str, Any] = {"ok": True, "files": [], "kept": []}
             if job.name.startswith("renoise-check-3"):
                 result.update(self.mixed(job))
+            if job.name.startswith(("renoise-check-4", "renoise-check-5")):
+                result.update(self.plugged(job))
             job.unlink()
             if job.name.startswith("renoise-check-2") and self.keeps:
                 opened = next(bridge.scratch_dir(self.cfg).glob("renoise-check-*/A.xrns"))
@@ -142,6 +145,35 @@ class Renoise:
         audio.write_float(renders["M stab.wav"], sent, 48000)
         return {"devices": built["described"], "shown": [{"song": "M", **built["shown"]}]}
 
+    def plugged(self, job: Path) -> dict[str, Any]:
+        """A song of Surge XT tracks, built by the tool with the fake Surge XT.
+        Each track renders a chord: a sine's where its first oscillator shows
+        Sine, else a saw's. With ``patches_ignored``, Renoise drops every patch."""
+        (song,) = lua.run("data", str(job))["songs"]
+        for track in song["tracks"]:
+            if self.patches_ignored:
+                track["plugin"].pop("chunk", None)
+        plan = job.with_name("plugged.plan.lua")
+        plan.write_text(luadata.document(song), "utf-8")
+        built = lua.run("build", str(plan))
+        plan.unlink()
+        assert built.get("error") is None, built["error"]
+        plugins = built["shown"]["plugins"]
+        for render in song["renders"]:
+            shows = {p["name"]: p["shows"] for p in plugins[render["solo"] - 1]["parameters"]}
+            audio.write_float(Path(render["file"]), chord(shows["A Osc 1 Type"] == "Sine"), 48000)
+        return {"devices": built["described"], "shown": [{"song": "P", **built["shown"]}]}
+
+
+def chord(sine: bool) -> np.ndarray:
+    """C3, E3 and G3 for two bars, as sines or as saws (ten harmonics)."""
+    t = np.arange(4 * 48000) / 48000
+    harmonics = range(1, 2) if sine else range(1, 11)
+    found = sum(
+        np.sin(2 * np.pi * hz * k * t) / k for hz in (130.81, 164.81, 196.0) for k in harmonics
+    )
+    return (0.1 * np.asarray(found))[:, None]
+
 
 def saves(job: Path) -> list[str]:
     """Where a job's songs are saved, read from its Lua text."""
@@ -160,6 +192,7 @@ def setup(tmp_path: Path) -> tuple[config.Config, Path, Path]:
     installed = tools / bridge.TOOL_FOLDER
     installed.mkdir(parents=True)
     (installed / "main.lua").write_text("-- the tool from main", "utf-8")
+    (home / "Library/Audio/Plug-Ins/VST3/Surge XT.vst3").mkdir(parents=True)
     return cfg, home, installed
 
 
@@ -212,6 +245,25 @@ def test_the_check_passes_when_renoise_never_asks(
     assert "  sidechain: bass dip reached (ms): 2.5, limit <= 5" in out
     assert "FAILED" not in out
     assert "the stab keeps sounding while it sends, and its echo comes back on time" in out
+    # Surge XT (REQ-REN-13): how Renoise lists it and frames its state, and its patches.
+    assert "job 4: built, rendered and saved P, Surge XT as an Audio Unit and as a VST3" in out
+    assert (
+        "  au: Audio/Generators/AU/aumu:SgXT:VmbA, named 'Surge XT', listed as "
+        "'AU: Surge Synth Team: Surge XT' ('Surge XT'); 34 parameters, 0 presets"
+    ) in out
+    assert "    A Osc 1 Type: Classic | Classic | Alias (quantum 0)" in out  # described
+    assert "<ParameterChunkType>Chunk</ParameterChunkType> <ParameterChunk>[" in out
+    assert "Surge XT's patch is in an XML property list's jucePluginState (keys: " in out
+    assert "Surge XT's patch is in the chunk itself: XML of 1884 bytes" in out  # the VST3's
+    assert (
+        "job 5: patches compared by A Osc 1 Type, and steadied by A Osc 1 Retrigger, "
+        "A Osc 2 Retrigger, A Osc 3 Retrigger, B Osc 1 Retrigger"
+    ) in out
+    assert "    its XML: <patch revision=\"21\">, named 'mph renoise-check'" in out
+    assert "P au, as it comes: its root's second harmonic is 5.3 dB under it" in out
+    assert "Q vstpatch: its root's second harmonic is 106.8 dB under it" in out
+    assert "Q patch, twice: the largest difference is 0 of its peak" in out
+    assert "Surge XT took its patches, and plays them the same way twice" in out
     assert out.strip().endswith("PASS: Renoise never asked to save")
     assert renoise.opened == ["A.xrns", "B.xrns"] and not renoise.open
     # The tool from before is back, and the check's songs and A's copy are gone.
@@ -245,6 +297,53 @@ def test_the_check_fails_when_renoise_asks_or_keeps_nothing(
     already.open = True
     assert renoise_check.check(cfg, already.runner(), home, already.clock()) == 2
     assert "Renoise is open" in capsys.readouterr().out
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-13")
+def test_the_check_fails_when_surge_xt_drops_its_patches(
+    renoise_check: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, home, _ = setup(tmp_path)
+    dropped = Renoise(cfg, patches_ignored=True)
+    assert renoise_check.check(cfg, dropped.runner(), home, dropped.clock()) == 1
+    out = capsys.readouterr().out
+    failure = out[out.index("FAIL: ") :].splitlines()
+    assert failure[:7] == [
+        "FAIL: Surge XT didn't take its patches:",
+        "  patch: A Osc 1 Type shows 'Classic', not Sine",
+        "  vstpatch: A Osc 1 Type shows 'Classic', not Sine",
+        "  patch: its patch is named 'Init Saw', not 'mph renoise-check'",
+        "  vstpatch: its patch is named 'Init Saw', not 'mph renoise-check'",
+        "  Q patch doesn't sound like a sine (5.3 dB, a saw 5.3)",
+        "  Q vstpatch doesn't sound like a sine (5.3 dB, a saw 5.3)",
+    ]
+    assert not dropped.open  # and Renoise was asked to quit
+
+    # Where Surge XT is only an Audio Unit, only the Audio Unit is checked.
+    (home / "Library/Audio/Plug-Ins/VST3/Surge XT.vst3").rmdir()
+    alone = Renoise(cfg)
+    assert renoise_check.check(cfg, alone.runner(), home, alone.clock()) == 0
+    out = capsys.readouterr().out
+    assert "Surge XT as an Audio Unit (no VST3 here), as it comes" in out
+    assert "vst3" not in out.lower().replace("no vst3 here", "")
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_the_check_steadies_surge_xt_and_compares_renders(renoise_check: ModuleType) -> None:
+    described = [{"name": n} for n in ("A Osc 1 Type", "A Osc Drift", "B Osc 2 Retrigger", "Drive")]
+    steady = renoise_check.steadying(described)
+    assert [(s.name, s.value, s.unit) for s in steady] == [
+        ("B Osc 2 Retrigger", "On", "choice"),
+        ("A Osc Drift", 0.0, "fraction"),
+    ]
+    one = np.zeros((10, 2))
+    assert renoise_check.difference(one, one) == 0.0
+    assert renoise_check.difference(one, np.zeros((11, 2))) == float("inf")
+    with pytest.raises(renoise_check.CheckFailed, match="no <ParameterChunk>"):
+        renoise_check.chunk_of("<FilterDevicePreset/>")
+    with pytest.raises(renoise_check.CheckFailed, match="no parameter like 'A Osc 1 Type'"):
+        renoise_check.patched_song(Path("x"), {}, described[1:])
 
 
 @pytest.mark.req("REQ-REN-08")

@@ -1,5 +1,5 @@
 -- Builds one song from a plan table (spec/components/renoise.md: REQ-REN-01, REQ-REN-06,
--- REQ-REN-09 to REQ-REN-12; spec/components/tracks.md: REQ-TRK-02, REQ-TRK-04).
+-- REQ-REN-09 to REQ-REN-13; spec/components/tracks.md: REQ-TRK-02, REQ-TRK-04).
 -- Pure use of the Renoise API, so tests can run it against a fake `renoise`.
 --
 -- A song plan:
@@ -11,8 +11,11 @@
 --                label (its instrument's name), release (seconds),
 --                more = { { name, zones, instrument }, ... } or nil: its other
 --                       instruments, accented or for a syllable (REQ-BEN-19),
+--                plugin = { name, kind, chunk, settings = { { name, value, unit }, ... },
+--                           describe } or nil: a plug-in instrument (REQ-REN-13),
+--                columns: note columns (a plug-in's chords and legato notes),
 --                notes = { { line, delay, volume, note | slice | clip | off,
---                            sound (into more), glide }, ... } }, ... }
+--                            sound (into more), glide, column }, ... } }, ... }
 --   mix, modes: the mixer (mixer.lua), if the score has one
 -- Lines are 0-based across the whole song; Renoise's own indices are 1-based.
 
@@ -83,7 +86,7 @@ end
 -- mix plans its own devices, that filter among them where it's wanted).
 local function setup_track(track, plan, spare_filter)
   track.name = plan.name
-  track.visible_note_columns = 1
+  track.visible_note_columns = plan.columns or 1 -- a plug-in's chords play side by side
   track.volume_column_visible = true
   track.delay_column_visible = true
   if plan.zones then
@@ -220,10 +223,97 @@ local function setup_synth(instrument, plan, zones, name, described)
   end
 end
 
+-- The path of the plug-in called `name` among those Renoise found, of `kind`
+-- ("AU", "VST3") when the plan asks for one: one with that name, else one
+-- whose name has it in. Else nil, and the names of the plug-ins that look
+-- like it, for the error.
+function M.find_plugin(properties, name, kind)
+  local infos = properties.available_plugin_infos or {}
+  if #infos == 0 then -- only paths: the name must be in one
+    infos = {}
+    for _, path in ipairs(properties.available_plugins or {}) do
+      infos[#infos + 1] = { path = path, name = path }
+    end
+  end
+  local want, names = name:lower(), {}
+  local function kind_of(path)
+    return kind == nil or kind == "" or path:find("/" .. kind .. "/", 1, true) ~= nil
+  end
+  for _, exact in ipairs({ true, false }) do
+    for _, info in ipairs(infos) do
+      local path = info.path or ""
+      local short, long = (info.short_name or ""):lower(), (info.name or ""):lower()
+      local named = (short == want or long == want)
+        or (not exact and (short:find(want, 1, true) or long:find(want, 1, true)))
+      if named and kind_of(path) then
+        return path
+      end
+    end
+  end
+  for _, info in ipairs(infos) do
+    names[#names + 1] = info.name or info.path
+  end
+  return nil, mixer.near(names, name)
+end
+
+-- Loads a plug-in's patch: its own saved state, given as Renoise keeps it in
+-- the device's preset data (REQ-REN-13).
+function M.load_chunk(device, chunk, label)
+  local data = device.active_preset_data
+  local open = "<ParameterChunk>"
+  local first = data:find(open, 1, true)
+  local last = data:find("</ParameterChunk>", 1, true)
+  if not first or not last then
+    error(string.format("%s: %s keeps no <ParameterChunk> in its preset data", label, device.name), 0)
+  end
+  device.active_preset_data = data:sub(1, first + #open - 1) .. chunk .. data:sub(last)
+end
+
+-- A plug-in instrument (REQ-REN-13): the plug-in, then its patch, then each
+-- setting by the value it shows; the level-matching gain is its volume. Asked
+-- to, it first records what each parameter shows across its range, once for
+-- each plug-in, in `described` (which turns every knob: the patch comes after).
+local function setup_plugin(instrument, plan, described)
+  local wanted = plan.plugin
+  instrument.name = plan.name
+  local properties = instrument.plugin_properties
+  local path, near = M.find_plugin(properties, wanted.name, wanted.kind)
+  if path == nil then
+    local kind = (wanted.kind and wanted.kind ~= "") and (" as " .. wanted.kind) or ""
+    error(string.format("%s: Renoise has no plug-in %s%s (it has %s)", plan.name, wanted.name, kind,
+      near), 0)
+  end
+  if not properties:load_plugin(path) then
+    error(string.format("%s: Renoise could not load the plug-in %s", plan.name, path), 0)
+  end
+  local device = properties.plugin_device
+  if wanted.describe and described[path] == nil then
+    described[path] = mixer.describe(device)
+  end
+  if wanted.chunk then
+    M.load_chunk(device, wanted.chunk, plan.name)
+  end
+  local problems = {}
+  for _, setting in ipairs(wanted.settings or {}) do
+    slice.pause()
+    local entry = { names = { setting.name }, unit = setting.unit, value = setting.value }
+    mixer.settle(device, path, entry, problems, plan.name)
+  end
+  if #problems > 0 then
+    error(table.concat(problems, "\n"), 0)
+  end
+  properties.volume = plan.volume
+  return function(note)
+    return note.note or M.C4
+  end
+end
+
 -- Sets up a track's instrument(s) and returns how its notes map to Renoise notes.
 local function setup_sound(song, plan, index, described)
   local instrument = song:instrument(plan.instrument or index)
-  if plan.clips then
+  if plan.plugin then
+    return setup_plugin(instrument, plan, described)
+  elseif plan.clips then
     return setup_clips(instrument, plan)
   elseif plan.zones then
     setup_synth(instrument, plan, plan.zones, plan.label or plan.name, described)
@@ -244,7 +334,7 @@ local function write_note(song, starts, index, plan, note, pitch)
   end
   local pattern = song:pattern(song.sequencer.pattern_sequence[position])
   local line = pattern:track(index):line(note.line - starts[position] + 1)
-  local column = line:note_column(1)
+  local column = line:note_column(note.column or 1)
   if note.off then
     column.note_value = M.NOTE_OFF
   elseif note.glide then -- tied into: the playing note bends to this one
@@ -300,9 +390,42 @@ end
 -- Turns the mixer's devices on or off for a kind of render (mixer.lua).
 M.switch = mixer.switch
 
--- What the song's mixer devices (mixer.lua) and synth envelopes show once
--- built, for the result file; nil for a song with neither.
+-- A plug-in instrument as built (REQ-REN-13): its path, what each parameter
+-- shows, its volume and its preset data.
+local function plugin_shown(instrument)
+  local properties = instrument.plugin_properties
+  local device = properties.plugin_device
+  local parameters = {}
+  for _, parameter in ipairs(device.parameters) do
+    parameters[#parameters + 1] = { name = parameter.name, shows = parameter.value_string }
+  end
+  local listed = nil -- how Renoise lists it among the plug-ins it found
+  for _, info in ipairs(properties.available_plugin_infos or {}) do
+    if info.path == device.device_path then
+      listed = { name = info.name, short_name = info.short_name, favorite_name = info.favorite_name }
+    end
+  end
+  return {
+    instrument = instrument.name,
+    path = device.device_path,
+    name = device.name,
+    listed = listed,
+    volume = properties.volume,
+    presets = #(device.presets or {}),
+    parameters = parameters,
+    preset = device.active_preset_data,
+  }
+end
+
+-- What the song's mixer devices (mixer.lua), synth envelopes and plug-ins
+-- show once built, for the result file; nil for a song with none of them.
 function M.shown(song, plan)
+  local plugins = {}
+  for index, track in ipairs(plan.tracks) do
+    if track.plugin then
+      plugins[#plugins + 1] = plugin_shown(song:instrument(track.instrument or index))
+    end
+  end
   local envelopes = {}
   for index, track in ipairs(plan.tracks) do
     local numbers = track.zones and { track.instrument or index } or {}
@@ -318,12 +441,13 @@ function M.shown(song, plan)
       end
     end
   end
-  if plan.mix == nil and #envelopes == 0 then
+  if plan.mix == nil and #envelopes == 0 and #plugins == 0 then
     return nil
   end
   return {
     tracks = plan.mix and mixer.shown(song, plan) or {},
     envelopes = envelopes,
+    plugins = plugins,
     refused_ends = mixer.refused(), -- automations kept to their pattern's last line
   }
 end

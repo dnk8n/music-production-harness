@@ -2,8 +2,8 @@
 
 **Status:** draft (benchmark songs built in step 3, the track template in
 step 4; synths, the mixer and ducking for remix 1's second version,
-2026-11-15). Target: Renoise 3.5.4 arm64 (licensed), Lua API 6. Decision:
-ADR-0009.
+2026-11-15; plug-in instruments for the free remix, 2026-11-29). Target:
+Renoise 3.5.4 arm64 (licensed), Lua API 6. Decision: ADR-0009.
 
 ### REQ-REN-01: Songs are generated, not hand-built
 Python turns score data into a song plan: tempo, lines per beat, tracks,
@@ -142,7 +142,9 @@ they are an hour old (REQ-RET-05).
 
 ### REQ-REN-09: Synth parts as sampled instruments
 A melodic voice (REQ-BEN-17, REQ-BEN-18) plays from a Renoise instrument
-sampled from its SuperCollider synth, the way a sampler holds a synth patch:
+sampled from its SuperCollider synth, the way a sampler holds a synth
+patch, unless its score gives it a plug-in to play in Renoise
+(REQ-REN-13):
 - SuperCollider renders one sample for each sound the voice makes: each
   pitch it plays, plain and accented, on each syllable it sings
   (REQ-BEN-19), with a chord sampled whole at its root (chord memory). Each
@@ -308,3 +310,45 @@ so a take's levels are the ones REQ-BEN-09 set.
 - **Why:** a new song's headroom is -6 dB, so every Renoise take came out
   6 dB quieter than the SuperCollider take of the same score (#35).
 - **Verify:** test
+
+### REQ-REN-13: Plug-in instruments
+A voice can play a plug-in instrument, as a Renoise user plays a synth
+they chose. The plan names the plug-in, the patch it plays and any of its
+parameters to turn. The bridge loads the plug-in into the voice's
+instrument, picking it from the plug-ins Renoise found by its name (and
+its format, Audio Unit or VST3, when the plan asks for one). It then loads
+the patch: the plug-in's own saved state, put where Renoise keeps it in the
+device's preset data (`<ParameterChunk>`), framed as Renoise frames that
+plug-in's state. Last, it sets each parameter the plan names to the value
+it shows, found as a mixer device's are (REQ-REN-10). The voice's
+level-matching gain (REQ-BEN-09) is the plug-in instrument's volume, so the
+track's own volume starts at 0 dB (REQ-REN-06). Notes reach the plug-in as
+MIDI notes: velocity from the volume column, and a note-off where each
+note's gate ends. In a voice with accents, a plain note is hit at three
+quarters of an accented note's velocity, since velocity is how a plug-in
+hears an accent; its patch decides what that does. A chord (REQ-BEN-18) plays its notes side by side, a note
+column each, as a Renoise user writes one. A note tied into the next is held
+until just after the next starts, in the other columns, so the plug-in hears
+the two overlap and plays them legato, gliding if its patch says so: a
+Renoise glide (0Gxx) moves a sample's pitch, not a plug-in's. A track has at
+most 12 note columns, so a score whose tied chord needs more fails.
+
+If the plug-in isn't there or won't load, the build fails naming the
+plug-ins Renoise has that look like it; a parameter that isn't there, or
+never shows the value asked for, fails it too, naming the plug-in's
+parameters. The result file lists, for each plug-in in the song, its path,
+every parameter as Renoise names and shows it once the patch is in, and
+its preset data, so a change in either comes to light in one run.
+- **Why:** Dean's rule for the free remix (2026-11-22): its Renoise take
+  doesn't rely on SuperCollider, and is built as a Renoise programmer
+  would, with plug-ins they chose and Renoise's own devices and features.
+  Surge XT is free and open source, and runs on any Mac (REQ-REN-05). A
+  patch loaded whole carries every setting the synth has, its modulation
+  routings and oscillator models among them, which a host can't set as
+  parameters: Surge XT 1.3.4 lists 775 parameters to a host, and none of
+  them picks its Twist oscillator's model or routes an envelope to a pitch
+  (2026-11-22). In the song, the plug-in stays live, so Dean can open it
+  and keep turning its knobs.
+- **Verify:** test, with the fake Renoise; inspect on the Mac with
+  `scripts/renoise-check`: Surge XT loads, takes a patch and plays it, the
+  same way twice

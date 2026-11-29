@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -7,7 +8,7 @@ from typing import Any, cast
 import pytest
 
 from mph.bench import score
-from mph.renoise import luadata
+from mph.renoise import luadata, surge
 from mph.renoise import plan as song_plan
 from tests.renoise import lua
 
@@ -336,3 +337,210 @@ def test_the_tool_adds_tracks_before_the_master(tmp_path: Path) -> None:
     built = lua.run("build", str(path))
     names = [(t["name"], t["type"]) for t in built["mixer"]]
     assert names == [*((f"voice {n}", 1) for n in range(1, 15)), ("Master", 2)]
+
+
+# --- plug-in instruments (REQ-REN-13) --------------------------------------------------
+
+CHORDS = """
+id = "P"
+bpm = 120
+bars = 1
+
+[voices.keys]
+notes = "C4 C4 C4 C4 F4 F4 F4 F4 G4 G4 G4 G4 C4 C4 C4 C4"
+gate  = "x  -  -  -  x  .  .  .  x  .  .  .  .  .  .  ."
+chord = [0, 4, 7]
+sound = { synth = "mph_stab" }
+
+[voices.hat]
+grid = "x . . . x . . . x . . . x . . ."
+sound = { role = "hat" }
+"""
+
+VST3 = "Audio/Generators/VST3/ABCDEF019182FAEB566D624153675854"  # the fake's Surge XT
+AU = "Audio/Generators/AU/aumu:SgXT:VmbA"
+
+
+def _shown(found: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+    return [(n["line"], n["delay"], n["column"], n.get("note", "off")) for n in found]
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_plug_in_plays_midi_notes_legato_where_they_tie() -> None:
+    loaded = score.load_text(ACID)
+    found = cast(
+        "list[dict[str, Any]]", song_plan.plugin_notes(loaded, score.events(loaded), "bass")
+    )
+    assert _shown(found) == [
+        (0, 0, 1, 24),
+        (1, 0, 1, "off"),  # a plain note's gate: half a sixteenth
+        (4, 0, 1, 36),  # held through "-": the next note, in the same column, ends it
+        (8, 0, 1, 17),
+        (9, 0, 1, "off"),
+        (16, 0, 1, 19),  # slid into the next note...
+        (18, 0, 2, 21),  # ...which starts in the other column...
+        (18, 1, 1, "off"),  # ...before this one ends, so the two overlap
+        (19, 0, 2, "off"),
+    ]
+    # Velocity is how a plug-in hears an accent: the plain notes are hit softer.
+    assert [n["volume"] for n in found if "note" in n] == [0x60, 0x80, 0x60, 0x60, 0x60]
+    assert not any("glide" in n for n in found)  # 0Gxx moves samples, not plug-ins
+    assert song_plan.note_columns(loaded, score.events(loaded), "bass") == 2
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_plug_in_plays_a_chord_side_by_side_and_a_hit_at_c4() -> None:
+    loaded = score.load_text(CHORDS)
+    found = score.events(loaded)
+    keys = cast("list[dict[str, Any]]", song_plan.plugin_notes(loaded, found, "keys"))
+    assert _shown(keys) == [
+        (0, 0, 1, 48),  # C-4, E-4 and G-4, a column each
+        (0, 0, 2, 52),
+        (0, 0, 3, 55),
+        (8, 0, 1, 53),  # the next chord ends the held one, column by column
+        (8, 0, 2, 57),
+        (8, 0, 3, 60),
+        (9, 0, 1, "off"),
+        (9, 0, 2, "off"),
+        (9, 0, 3, "off"),
+        (16, 0, 1, 55),
+        (16, 0, 2, 59),
+        (16, 0, 3, 62),
+        (17, 0, 1, "off"),
+        (17, 0, 2, "off"),
+        (17, 0, 3, "off"),
+    ]
+    assert song_plan.note_columns(loaded, found, "keys") == 3
+    # A drum voice's hits play C-4, as a sample's do, in one column.
+    assert song_plan.plugin_notes(loaded, found, "hat") == song_plan.notes(loaded, found, "hat")
+    assert song_plan.note_columns(loaded, found, "hat") == 1
+    # A tied chord takes twice its notes' columns, and a track has 12.
+    wide = score.load_text(
+        ACID.replace('sound = { synth = "mph_bass" }', "chord = [0, 2, 4, 5, 7, 9, 11]")
+    )
+    with pytest.raises(ValueError, match="needs 14 note columns; a track has 12"):
+        song_plan.note_columns(wide, score.events(wide), "bass")
+
+
+def _surge(values: dict[str, float]) -> str:
+    """A patch as the fake Surge XT keeps it as a VST3, by its parameters'
+    storage names: a choice's number, else a 0 to 1 value."""
+    lines = [
+        f'<{k} type="0" value="{v}" />' if isinstance(v, int) else f'<{k} type="2" value="{v}" />'
+        for k, v in values.items()
+    ]
+    xml = '<patch revision="21"><meta name="mph" /><parameters>' + "".join(lines) + "</parameters>"
+    return base64.b64encode(surge.Patch(xml + "</patch>").state()).decode()
+
+
+def _plugin_song(tmp_path: Path, keys: song_plan.Plugin, hat: song_plan.Plugin) -> Path:
+    loaded = score.load_text(CHORDS)
+    tracks = [
+        song_plan.Track("keys", "", 0.5, plugin=keys),
+        song_plan.Track("hat", "", 2.0, plugin=hat),
+    ]
+    song = song_plan.song(loaded, score.events(loaded), tracks, rate=48000, save="x", renders=[])
+    path = tmp_path / "plan.lua"
+    path.write_text(luadata.document(song), "utf-8")
+    return path
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_plug_in_voice_plans_its_plug_in_patch_and_settings() -> None:
+    loaded = score.load_text(CHORDS)
+    plugin = song_plan.Plugin(
+        "Surge XT", "VST3", "c3Vi", (song_plan.Setting("A Filter 1 Cutoff", 1000.0, "Hz"),)
+    )
+    tracks = [song_plan.Track("keys", "", 0.5, plugin=plugin)]
+    song = song_plan.song(loaded, score.events(loaded), tracks, rate=48000, save="x", renders=[])
+    (keys,) = cast("list[dict[str, Any]]", song["tracks"])
+    assert keys["plugin"] == {
+        "name": "Surge XT",
+        "kind": "VST3",
+        "chunk": "c3Vi",
+        "settings": [{"name": "A Filter 1 Cutoff", "value": 1000.0, "unit": "Hz"}],
+    }
+    assert (keys["volume"], keys["columns"], song["instruments"]) == (0.5, 3, 1)
+    assert "zones" not in keys  # nothing sampled from SuperCollider
+    plain = song_plan.song(
+        loaded,
+        score.events(loaded),
+        [song_plan.Track("keys", "", 1.0, plugin=song_plan.Plugin("Surge XT"))],
+        rate=48000,
+        save="x",
+        renders=[],
+    )
+    assert cast("list[dict[str, Any]]", plain["tracks"])[0]["plugin"] == {
+        "name": "Surge XT",
+        "settings": [],
+    }
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-13")
+def test_the_tool_loads_a_plug_in_its_patch_and_its_settings(tmp_path: Path) -> None:
+    patch = _surge({"a_osc1_type": 1, "a_amp_eg_release": 0.6})
+    cutoff = song_plan.Setting("A Filter 1 Cutoff", 1000.0, "Hz")
+    keys = song_plan.Plugin("Surge XT", "VST3", patch, (cutoff,), describe=True)
+    built = lua.run("build", str(_plugin_song(tmp_path, keys, song_plan.Plugin("surge xt", "AU"))))
+
+    assert "error" not in built
+    first, second = built["instrument_states"]
+    assert (first["plugin"]["path"], second["plugin"]["path"]) == (VST3, AU)
+    assert first["plugin"]["chunk"] == patch  # the patch went in whole
+    shows = first["plugin"]["shows"]
+    assert shows["A Osc 1 Type"] == "Sine"  # from the patch
+    assert shows["A Amp EG Release"] == "870.6 ms"
+    assert float(shows["A Filter 1 Cutoff"].split()[0]) == pytest.approx(1000, rel=0.02)
+    assert shows["B Osc 1 Type"] == "Classic"  # left as the patch had it
+    assert "chunk" not in second["plugin"]  # no patch: the plug-in keeps its own
+    assert (first["plugin"]["volume"], second["plugin"]["volume"]) == (0.5, 2.0)
+    assert [t["note_columns"] for t in built["tracks"]] == [3, 1]
+    notes = [(n["track"], n["line"], n["column"], n["note"]) for n in built["notes"]]
+    assert {(1, 8, 1, 53), (1, 8, 2, 57), (1, 8, 3, 60), (1, 9, 3, 120)} <= set(notes)
+    assert (2, 8, 1, 48) in notes  # a hit plays C-4
+    plugins = built["shown"]["plugins"]
+    assert [(p["instrument"], p["path"], p["volume"]) for p in plugins] == [
+        ("keys", VST3, 0.5),
+        ("hat", AU, 2.0),
+    ]
+    listed = {p["name"]: p["shows"] for p in plugins[0]["parameters"]}
+    assert listed == shows  # every parameter, as it shows once the patch is in
+    assert plugins[0]["listed"] == {
+        "name": "VST3: Surge Synth Team: Surge XT",
+        "short_name": "Surge XT",
+    }
+    # Asked to, it first reports what each parameter shows across its range.
+    described = {p["name"]: p["shows"] for p in built["described"][VST3]}
+    assert described["A Osc 1 Type"] == ["Classic", "Classic", "Alias"]
+    assert len(described) == 34 and AU not in built["described"]
+    # Its preset data holds the state it has now: the patch, and the setting on it.
+    chunk = plugins[0]["preset"].split("<ParameterChunk>")[1].split("</ParameterChunk>")[0]
+    now = surge.find(chunk).patch
+    assert (surge.name(now), surge.value(now, "a_osc1_type")) == ("mph", "1")
+    assert float(surge.value(now, "a_filter1_cutoff") or 0) == pytest.approx(0.5709, abs=0.002)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-13")
+def test_a_plug_in_or_parameter_renoise_lacks_fails_naming_look_alikes(tmp_path: Path) -> None:
+    both = "AU: Surge Synth Team: Surge XT, VST3: Surge Synth Team: Surge XT"
+    hat = song_plan.Plugin("Surge XT")
+    built = lua.run("build", str(_plugin_song(tmp_path, song_plan.Plugin("Surge XX"), hat)))
+    assert built["error"] == f"keys: Renoise has no plug-in Surge XX (it has {both})"
+    built = lua.run("build", str(_plugin_song(tmp_path, song_plan.Plugin("Surge XT", "VST"), hat)))
+    assert built["error"] == f"keys: Renoise has no plug-in Surge XT as VST (it has {both})"
+    wrong = song_plan.Plugin(
+        "Surge XT",
+        settings=(
+            song_plan.Setting("A Osc 1 Typo", "Sine"),
+            song_plan.Setting("A Osc 2 Type", "Theremin"),
+        ),
+    )
+    built = lua.run("build", str(_plugin_song(tmp_path, wrong, hat)))
+    assert built["error"].splitlines() == [
+        # Of its 34 parameters, those sharing the most words with the one asked for.
+        "keys: no parameter called A Osc 1 Typo"
+        " (it has 34, among them A Osc 1 Type, A Osc 1 Pitch, A Osc 1 Retrigger)",
+        "keys: A Osc 2 Type never shows Theremin",
+    ]

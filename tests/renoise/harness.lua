@@ -84,7 +84,18 @@ local function instrument_state(instrument)
     end
     sets[#sets + 1] = { name = set.name, devices = devices }
   end
-  return { name = instrument.name, samples = samples, modulation_sets = sets }
+  local plugin = nil
+  local properties = instrument.plugin_properties
+  if properties and properties.plugin_loaded then
+    local device = properties.plugin_device
+    plugin = {
+      path = device.device_path,
+      volume = properties.volume,
+      chunk = device.loaded_chunk,
+      shows = device_state(device).shows,
+    }
+  end
+  return { name = instrument.name, samples = samples, modulation_sets = sets, plugin = plugin }
 end
 
 local function describe(song)
@@ -104,18 +115,18 @@ local function describe(song)
     end
     for track_index, track in pairs(pattern.tracks) do
       for line_index, line in pairs(track.lines) do
-        local column = line.columns[1]
-        if column then
+        for column_index, column in pairs(line.columns) do
           local note = {
             track = track_index,
             line = offset + line_index - 1,
+            column = column_index,
             note = column.note_value,
             instrument = column.instrument_value,
             volume = column.volume_value,
             delay = column.delay_value,
           }
           local effect = line.effects[1]
-          if effect then
+          if effect and column_index == 1 then
             note.effect = effect.number_string
             note.amount = effect.amount_value
           end
@@ -137,8 +148,10 @@ local function describe(song)
   table.sort(out.notes, function(a, b)
     if a.track ~= b.track then
       return a.track < b.track
+    elseif a.line ~= b.line then
+      return a.line < b.line
     end
-    return a.line < b.line
+    return a.column < b.column
   end)
   table.sort(out.automation, function(a, b)
     if a.track ~= b.track then
@@ -175,6 +188,7 @@ local function describe(song)
       zones = zones,
       name = track.name,
       devices = devices,
+      note_columns = track.visible_note_columns,
       volume_column = track.volume_column_visible,
       delay_column = track.delay_column_visible,
       effect_columns = track.visible_effect_columns,

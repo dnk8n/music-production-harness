@@ -1,0 +1,283 @@
+"""Surge XT's patches as Renoise keeps them (spec/components/renoise.md: REQ-REN-13).
+
+Renoise keeps a plug-in instrument's own state in its preset data, in base64,
+between ``<ParameterChunk>`` tags. Inside, Surge XT's state is its patch: the
+tag "sub3", then little-endian 32-bit sizes of the patch's XML and of each
+oscillator's wavetable (two scenes of three), then the XML, then the
+wavetables. Surge XT's XML names each parameter by its storage name, such as
+``a_osc1_type``, and gives its value.
+
+What wraps the patch depends on the plug-in's format and on the host. Surge
+XT is built with JUCE: an Audio Unit's state is a property list holding the
+patch under JUCE's key "jucePluginState"; a VST3's is the patch with JUCE's
+own data after it, which a host may keep as it is or in a VST3 preset
+("VST3", its chunks listed at its end). ``with_patch`` finds the patch in any
+of these, edits it, and frames it again as it was, so Renoise loads it as
+its own; ``framing`` says what it found, for scripts/renoise-check to report
+how Renoise frames each format.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import plistlib
+import re
+import struct
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
+
+TAG = b"sub3"
+HEADER = struct.Struct("<4s7i")  # the tag, the XML's size, each oscillator's wavetable's
+JUCE_KEY = "jucePluginState"
+PRESET = struct.Struct("<4si32sq")  # "VST3", its version, the class id, where its list is
+PRESET_MAGIC = b"VST3"
+LIST_MAGIC = b"List"
+ENTRY = struct.Struct("<4sqq")  # a VST3 preset chunk's id, where it starts, its size
+DUMPED = 48  # bytes shown of what comes before and after a patch
+
+
+class SurgeError(ValueError):
+    """A chunk with no Surge XT patch in it, or a patch that doesn't add up."""
+
+
+@dataclass(frozen=True, slots=True)
+class Patch:
+    """A Surge XT patch, as its state holds it."""
+
+    xml: str
+    tables: tuple[int, ...] = (0,) * 6  # each oscillator's wavetable's size in bytes
+    data: bytes = b""  # the wavetables, after the XML
+
+    def state(self) -> bytes:
+        body = self.xml.encode("utf-8")
+        return HEADER.pack(TAG, len(body), *self.tables) + body + self.data
+
+
+def read_patch(state: bytes) -> tuple[Patch, int]:
+    """The patch at the start of ``state``, and the byte after it."""
+    if len(state) < HEADER.size or state[:4] != TAG:
+        raise SurgeError("no Surge XT patch (sub3) here")
+    _, size, *tables = HEADER.unpack_from(state)
+    end = HEADER.size + size + sum(tables)
+    if min(size, *tables) < 0 or end > len(state):
+        raise SurgeError(f"a Surge XT patch that says it is {end} bytes long, in {len(state)}")
+    xml = state[HEADER.size : HEADER.size + size].decode("utf-8")
+    return Patch(xml, tuple(tables), state[HEADER.size + size : end]), end
+
+
+Edit = Callable[[Patch], Patch]
+
+
+@dataclass(frozen=True, slots=True)
+class Found:
+    """Where a chunk's patch is: what holds it, and the bytes around it there."""
+
+    container: str  # how the chunk wraps it, for people
+    patch: Patch
+    before: bytes  # in what holds it, before the patch
+    after: bytes  # and after it, such as JUCE's own data
+
+
+def _splice(blob: bytes, edit: Edit) -> bytes:
+    """``blob`` with the patch in it edited, everything around it kept."""
+    at = blob.find(TAG)
+    if at < 0:
+        raise SurgeError("no Surge XT patch (sub3) in it")
+    patch, end = read_patch(blob[at:])
+    return blob[:at] + edit(patch).state() + blob[at + end :]
+
+
+def _find(blob: bytes, container: str) -> Found:
+    at = blob.find(TAG)
+    if at < 0:
+        raise SurgeError(f"no Surge XT patch (sub3) in {container}")
+    patch, end = read_patch(blob[at:])
+    return Found(container, patch, blob[:at], blob[at + end :])
+
+
+def _decoded(chunk: str) -> bytes:
+    try:
+        return base64.b64decode(chunk, validate=False)
+    except (binascii.Error, ValueError) as exc:
+        raise SurgeError(f"not base64: {exc}") from exc
+
+
+def _is_plist(raw: bytes) -> bool:
+    return raw.startswith(b"bplist") or (raw.lstrip()[:5] == b"<?xml" and b"<plist" in raw[:400])
+
+
+def _plist(raw: bytes) -> dict[str, object]:
+    try:
+        found = plistlib.loads(raw)
+    except (plistlib.InvalidFileException, ValueError, KeyError) as exc:
+        raise SurgeError(f"a property list that won't read: {exc}") from exc
+    if not isinstance(found, dict):
+        raise SurgeError(f"a property list holding a {type(found).__name__}, not a dictionary")
+    return found
+
+
+def _state_key(found: Mapping[str, object]) -> str:
+    """The property list's key that holds the patch: JUCE's, or any that does."""
+    if isinstance(found.get(JUCE_KEY), bytes):
+        return JUCE_KEY
+    for key, value in found.items():
+        if isinstance(value, bytes) and TAG in value:
+            return key
+    raise SurgeError(f"no Surge XT patch in the property list (its keys: {', '.join(found)})")
+
+
+def _chunks(raw: bytes) -> tuple[bytes, list[tuple[bytes, bytes]]]:
+    """A VST3 preset's header and its chunks, as (id, data), in their order."""
+    if len(raw) < PRESET.size:
+        raise SurgeError("a VST3 preset too short for its header")
+    _, _, _, listed = PRESET.unpack_from(raw)
+    if raw[listed : listed + 4] != LIST_MAGIC:
+        raise SurgeError(f"a VST3 preset whose chunk list isn't at byte {listed}")
+    (count,) = struct.unpack_from("<i", raw, listed + 4)
+    entries = [ENTRY.unpack_from(raw, listed + 8 + n * ENTRY.size) for n in range(count)]
+    found = [(name, raw[start : start + size]) for name, start, size in sorted(entries, key=_at)]
+    return raw[: PRESET.size], found
+
+
+def _at(entry: tuple[bytes, int, int]) -> int:
+    return entry[1]
+
+
+def _preset(header: bytes, chunks: list[tuple[bytes, bytes]]) -> bytes:
+    """A VST3 preset of these chunks, laid out one after another, then the list."""
+    body, entries, at = b"", b"", PRESET.size
+    for name, data in chunks:
+        entries += ENTRY.pack(name, at, len(data))
+        body, at = body + data, at + len(data)
+    magic, version, cid, _ = PRESET.unpack_from(header)
+    listing = LIST_MAGIC + struct.pack("<i", len(chunks)) + entries
+    return PRESET.pack(magic, version, cid, at) + body + listing
+
+
+def _component(chunks: list[tuple[bytes, bytes]]) -> int:
+    """Which of a VST3 preset's chunks holds the patch: its component state."""
+    names = [name for name, _ in chunks]
+    if b"Comp" in names:
+        return names.index(b"Comp")
+    for n, (_, data) in enumerate(chunks):
+        if TAG in data:
+            return n
+    raise SurgeError(f"no Surge XT patch in the VST3 preset (its chunks: {names})")
+
+
+def with_patch(chunk: str, edit: Edit) -> str:
+    """The chunk (base64, as Renoise keeps it) with its Surge XT patch edited
+    and everything around it kept as it was."""
+    raw = _decoded(chunk)
+    if raw[:4] == PRESET_MAGIC:
+        header, chunks = _chunks(raw)
+        n = _component(chunks)
+        chunks[n] = (chunks[n][0], _splice(chunks[n][1], edit))
+        made = _preset(header, chunks)
+    elif _is_plist(raw):
+        found = _plist(raw)
+        key = _state_key(found)
+        found[key] = _splice(found[key], edit)  # type: ignore[arg-type] # bytes: see _state_key
+        fmt = plistlib.FMT_BINARY if raw.startswith(b"bplist") else plistlib.FMT_XML
+        made = plistlib.dumps(found, fmt=fmt, sort_keys=False)
+    else:
+        made = _splice(raw, edit)
+    return base64.b64encode(made).decode("ascii")
+
+
+def find(chunk: str) -> Found:
+    """Where a chunk's Surge XT patch is, and the patch."""
+    raw = _decoded(chunk)
+    if raw[:4] == PRESET_MAGIC:
+        _, chunks = _chunks(raw)
+        name, data = chunks[_component(chunks)]
+        listed = ", ".join(f"{n.decode('latin-1')} ({len(d)} bytes)" for n, d in chunks)
+        return _find(data, f"a VST3 preset's {name.decode('latin-1')} chunk (chunks: {listed})")
+    if _is_plist(raw):
+        found = _plist(raw)
+        key = _state_key(found)
+        kind = "a binary" if raw.startswith(b"bplist") else "an XML"
+        keys = ", ".join(f"{k} ({_kind(v)})" for k, v in found.items())
+        return _find(found[key], f"{kind} property list's {key} (keys: {keys})")  # type: ignore[arg-type]
+    return _find(raw, "the chunk itself")
+
+
+def _kind(value: object) -> str:
+    if isinstance(value, bytes | str):
+        return f"{type(value).__name__} of {len(value)}"
+    return f"{type(value).__name__} {value!r}"[:60]
+
+
+def dump(data: bytes) -> str:
+    """Bytes as hex, then as text where they're printable, for a report."""
+    text = "".join(chr(b) if chr(b).isascii() and chr(b).isprintable() else "." for b in data)
+    return f"{data.hex(' ')} |{text}|"
+
+
+def framing(chunk: str) -> list[str]:
+    """What a chunk holds, line by line, for scripts/renoise-check's report."""
+    raw = _decoded(chunk)
+    lines = [f"{len(raw)} bytes, starting {dump(raw[:DUMPED])}"]
+    try:
+        found = find(chunk)
+    except SurgeError as exc:
+        return [*lines, str(exc)]
+    patch = found.patch
+    lines.append(
+        f"Surge XT's patch is in {found.container}: XML of {len(patch.xml.encode())} bytes, "
+        f"wavetables of {sum(patch.tables)}; {len(found.before)} bytes before it there, "
+        f"{len(found.after)} after"
+    )
+    if found.before:
+        lines.append(f"before it: {dump(found.before[-DUMPED:])}")
+    if found.after:
+        lines.append(f"after it: {dump(found.after[:DUMPED])}")
+    head = re.search(r"<patch\b[^>]*>", patch.xml)
+    lines.append(
+        f"its XML: {head.group(0) if head else 'no <patch> element'}, named {name(patch)!r}"
+    )
+    return lines
+
+
+def _element(storage: str) -> re.Pattern[str]:
+    return re.compile(rf'(<{re.escape(storage)}\b[^>]*?\bvalue=")([^"]*)(")')
+
+
+def value(patch: Patch, storage: str) -> str | None:
+    """A parameter's value as the patch writes it, by its storage name."""
+    found = _element(storage).search(patch.xml)
+    return found.group(2) if found else None
+
+
+def set_values(patch: Patch, values: Mapping[str, float]) -> Patch:
+    """The patch with each parameter, by its storage name (``a_osc1_type``),
+    set to a value: an int for a choice, as Surge XT numbers them, else the
+    value in the parameter's own units."""
+    xml, missing = patch.xml, []
+    for storage, wanted in values.items():
+        text = str(wanted) if isinstance(wanted, int) else f"{wanted:.6f}"
+        xml, count = _element(storage).subn(rf"\g<1>{text}\g<3>", xml, 1)
+        if not count:
+            missing.append(storage)
+    if missing:
+        raise SurgeError(f"the patch has no {', '.join(missing)}")
+    return replace(patch, xml=xml)
+
+
+META = re.compile(r'(<meta\b[^>]*?\bname=")([^"]*)(")')
+
+
+def name(patch: Patch) -> str | None:
+    """The patch's name, as Surge XT shows it."""
+    found = META.search(patch.xml)
+    return found.group(2) if found else None
+
+
+def renamed(patch: Patch, new: str) -> Patch:
+    """The patch with a new name."""
+    escaped = new.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+    xml, count = META.subn(lambda m: m.group(1) + escaped + m.group(3), patch.xml, 1)
+    if not count:
+        raise SurgeError("the patch has no <meta> name")
+    return replace(patch, xml=xml)

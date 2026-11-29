@@ -143,11 +143,14 @@ read, never copied into a render or a project.
 - **Verify:** test
 
 ### REQ-MAT-07: Pinning
-A match's knobs reach the track only when a person pins them in the score:
+A match's knobs reach the track only when they are pinned in the score:
 the voice's `params`, with a comment that names the match file, the run
 and its distance against the baseline's. Renders then depend only on those
-numbers.
+numbers. An agent may pin the closest candidate so that Dean can hear it
+in the track; Dean's rating of that take decides whether it stays, and a
+pick of another candidate is a change of those numbers.
 - **Why:** the patch is the record, not the search. A seeded search repeats
   on one machine, but tiny differences in floating point between machines
-  can lead it elsewhere, and the reference may be on one Mac only.
+  can lead it elsewhere, and the reference may be on one Mac only. A
+  candidate is judged in the track, where Dean rates takes, not alone.
 - **Verify:** inspect

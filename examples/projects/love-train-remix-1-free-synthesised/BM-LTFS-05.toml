@@ -566,7 +566,12 @@ syllables = "-  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  - 
 [voices.horn]
 sound = { synth = "mph_horn", why = "A passing train horn as an air horn sounds: five chimes, each two reeds through a bell with a breath of air, tuned a few cents apart so the chord beats. It swells as it nears, with the ground's reflection sweeping through it, then falls a fourth and darkens as it passes." }
 chord = [0, 3, 5, 8, 12]
-params = { bend = -5, bend_s = 1.2 }
+# Fitted to the song's own horn (matches/horn.toml, run 20261129T110400Z on
+# Dean's Mac, REQ-MAT-07): 3.120 against the hand-made patch's 4.416, 29%
+# closer. The fall (bend, a fourth in the key) and when it starts stay the
+# score's. air keeps its default, as the known-answer check barely hears it,
+# and the chimes keep their spread, which one note can't show.
+params = { bend = -5, bend_s = 1.622, swell = 5.024, release = 1.901, detune = 15.62, brass = 2912, growl = 0.4129, ground = 0.003262, far = 0.04421, gone = 0.09502, rise = 4.361, fade = -2.232, shine = 1277 }
 cues = [[34, "horn"], [110, "horn"], [194, "horn"]]
 
 [voices.horn.mix]

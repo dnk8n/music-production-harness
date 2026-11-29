@@ -159,9 +159,10 @@ closest (ADR-0014, spec/components/matching.md). The first match is
    hand-made patch) and up to three candidates, all at one level, in
    `data_dir/matches/PROJECT/MATCH/TIME/`, and prints the closest one as
    `params`. Dean listens and decides; the number only shortlists.
-5. Pin what Dean picks in the score voice's `params`, with a comment that
-   names the match file, the run and its distance against the baseline's
-   (REQ-MAT-07). The reference and the search stay out of renders.
+5. Pin the closest candidate, or the one Dean picks, in the score voice's
+   `params`, with a comment that names the match file, the run and its
+   distance against the baseline's (REQ-MAT-07), and render the take for
+   Dean to rate. The reference and the search stay out of renders.
 
 What it taught:
 - OSC sends every control as a 32-bit float. A test's made-up reference

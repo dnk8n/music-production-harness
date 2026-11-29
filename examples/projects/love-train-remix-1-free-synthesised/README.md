@@ -95,6 +95,13 @@ What changed since:
   half seconds and falling about three semitones from half a second before
   the groove, as a pickup. Here the horn plays a chord in the key and falls
   on the drop.
+- The horn is fitted to the song's (2026-11-29): the matcher's closest
+  patch came 29% closer than the hand-made one, and is pinned in
+  BM-LTFS-05. It is darker (its upper harmonics 15 to 22 dB under the note,
+  where the hand-made horn's 7th and 9th were 6 to 8 dB under, which made it
+  buzzy), swells for five seconds and falls over 1.6 s. Its two reeds beat
+  15.6 cents apart; the chimes keep their own spread, so the chord is tuned
+  as before.
 - Renoise clipped the vocals' accents as it loaded them (float samples
   above full scale); they are lowered now and given their gain back.
 - The vocals are machine soul: a talk box lead sings verse 1 high and busy

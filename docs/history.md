@@ -176,8 +176,10 @@ synth and a local LLM turning knobs were each weighed and set aside, as
 none of them is better at one sound and each would choose the sound
 itself. Known answers come first: with the real horn, a search found six
 hidden knobs to within 0.1% in a minute. The first match fits the free
-remix's horn to the song's own, which stays on Dean's Mac; only the knobs
-Dean picks reach the score.
+remix's horn to the song's own, which stays on Dean's Mac; only pinned
+knobs reach the score. On 2026-11-29 it came 29% closer than the hand-made
+horn, after a known-answer check found 14 of 15 hidden knobs within 5% in
+ten minutes on Dean's Mac, and that patch is pinned for Dean to hear.
 
 ## Outside the repo
 

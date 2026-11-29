@@ -622,7 +622,8 @@ write.(SynthDef(\mph_talkbox, { |out = 0, amp = 1, gate = 1, freq = 220, acc = 0
 // chime is two reeds (a band-limited saw and square) a few cents apart, one per
 // side, through a bell: a high-pass under the note, two brassy resonances and a
 // breath of air (air). A chord is one synth per chime, and each chime is tuned
-// a few cents off the others (by part), as real chimes are, so the chord beats.
+// a few cents off the others (by part, times spread), as real chimes are, so
+// the chord beats.
 // A note settles in: it starts a quarter of a semitone flat with a rough
 // growl an octave down, both gone in 0.3 s (growl). The train swells nearer
 // (for swell seconds), passes (at pass seconds) and falls (bend semitones over
@@ -637,14 +638,14 @@ write.(SynthDef(\mph_talkbox, { |out = 0, amp = 1, gate = 1, freq = 220, acc = 0
 write.(SynthDef(\mph_horn, { |out = 0, amp = 1, gate = 1, freq = 164.81, acc = 0, seed = 1,
     rid = 0, part = 0, swell = 4.5, pass = 5.5, bend = -5, bend_s = 1.2, release = 0.6,
     detune = 7, brass = 1300, accent = 0.5, width = 0.5, air = 0.05, growl = 1, ground = 0.5,
-    far = 0.02, gone = 0.2, rise = 3, fade = -2, shine = 6000|
+    far = 0.02, gone = 0.2, rise = 3, fade = -2, shine = 6000, spread = 1|
     var top = ~top.value;
     var accented = acc * accent;
     var near = EnvGen.ar(Env([far, 1, 1, gone], [swell, (pass - swell).max(0.01), bend_s],
         [rise, 0, fade]));
     var doppler = EnvGen.kr(Env([0, 0, bend], [pass, bend_s], [0, -2])).midiratio;
     var settle = EnvGen.kr(Env([1, 0], [0.3], [-3])) * growl;
-    var cents = Select.kr(part.clip(0, 4), [0, 5, -4, 3, -6]) * (detune / 7);
+    var cents = Select.kr(part.clip(0, 4), [0, 5, -4, 3, -6]) * spread;
     var ratio = (detune / 100).midiratio.sqrt;
     var pitch = freq * doppler * ((cents / 100) - (settle * 0.25)).midiratio;
     var bright = (near.linexp(0.02, 1, 500, shine) * (1 + accented)).min(18000);

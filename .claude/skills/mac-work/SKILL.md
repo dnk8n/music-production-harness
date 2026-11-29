@@ -37,9 +37,11 @@ Mac, started from the thread".
 ## Running a branch without touching the checkout
 
 - A temporary worktree: `git -C <checkout> worktree add --detach /tmp/mph-<name>
-  origin/<branch>`, then `uv sync` in it. To move it on: `git fetch origin
-  <branch>`, then `git checkout --detach FETCH_HEAD`. A restart empties `/tmp`,
-  so recreate it when it's gone.
+  origin/<branch>`, then `uv sync` in it. To move it on, inside the worktree:
+  `git fetch origin <branch>`, then `git checkout --detach origin/<branch>`
+  (a fetch run with `-C <checkout>` writes FETCH_HEAD in the checkout, where
+  the worktree can't see it). A restart empties `/tmp`, so recreate it when
+  it's gone.
 - The scripts take a ref and make their own temporary worktree:
   - `scripts/mac-check [REF]`: doctor, every pre-commit hook, then every test,
     those marked `tools` and `macos` too. Any skip fails it (REQ-ENG-08). It

@@ -18,11 +18,20 @@
 # The score keeps its own fall (bend, a fourth to stay in the key) and when
 # the fall starts (pass, on the drop), so those two are turned only to line
 # the candidates up with the song's horn.
+#
+# Dean heard the fitted horn as better, needing "way more dimensions to get an
+# immersive fit" (2026-11-29). So the fit also places the horn and its
+# surroundings, which the matcher's width and pan views hear (REQ-MAT-03):
+# how far apart its two reeds sit (width), how it travels across the stereo
+# field as it passes (travel), how much the surroundings diffuse it, more
+# when it is far (space), and a far wall's echo from the other side (echo,
+# echo_s seconds later). `mph match analyse` reports each quarter second's
+# width and left-right place, to check what the fit found against the song.
 synth = "mph_horn"
 score = "BM-LTFS-05"
 voice = "horn"
 why = "Dean asked for a horn closer to the song's own, not 'video game like' (rating 246)"
-budget = 9000
+budget = 12000
 seed = 1
 tail_s = 2.0
 keep = ["bend", "pass"]
@@ -55,3 +64,8 @@ gone = [0.003, 0.5, "log"]
 rise = [-4, 8]
 fade = [-8, 4]
 shine = [800, 8000, "log"]
+width = [0, 1]
+travel = [-1, 1]
+space = [0, 2]
+echo = [0, 0.5]
+echo_s = [0.05, 0.8]

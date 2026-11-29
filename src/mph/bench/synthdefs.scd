@@ -635,10 +635,18 @@ write.(SynthDef(\mph_talkbox, { |out = 0, amp = 1, gate = 1, freq = 220, acc = 0
 // of its swell and its fall (rise and fade) and how bright it gets (shine)
 // are there for fitting it to a recorded horn (spec/components/matching.md). An accent is louder and brighter. detune 0,
 // air 0, growl 0 and ground 0 leave one steady reed, for the aliasing probe.
+// Where it is and the space around it are there for an immersive fit (Dean,
+// 2026-11-29): it travels across the stereo field as it passes, from the
+// left when travel is positive (the right when negative), through the middle
+// as it passes, to the other side as it falls; the surroundings diffuse it,
+// more as it is far (space); and a far wall sends it back echo_s seconds
+// later, from the other side (echo). At travel 0, space 0 and echo 0 it
+// renders byte for byte as without them.
 write.(SynthDef(\mph_horn, { |out = 0, amp = 1, gate = 1, freq = 164.81, acc = 0, seed = 1,
     rid = 0, part = 0, swell = 4.5, pass = 5.5, bend = -5, bend_s = 1.2, release = 0.6,
     detune = 7, brass = 1300, accent = 0.5, width = 0.5, air = 0.05, growl = 1, ground = 0.5,
-    far = 0.02, gone = 0.2, rise = 3, fade = -2, shine = 6000, spread = 1|
+    far = 0.02, gone = 0.2, rise = 3, fade = -2, shine = 6000, spread = 1, travel = 0,
+    space = 0, echo = 0, echo_s = 0.3|
     var top = ~top.value;
     var accented = acc * accent;
     var near = EnvGen.ar(Env([far, 1, 1, gone], [swell, (pass - swell).max(0.01), bend_s],
@@ -649,7 +657,8 @@ write.(SynthDef(\mph_horn, { |out = 0, amp = 1, gate = 1, freq = 164.81, acc = 0
     var ratio = (detune / 100).midiratio.sqrt;
     var pitch = freq * doppler * ((cents / 100) - (settle * 0.25)).midiratio;
     var bright = (near.linexp(0.02, 1, 500, shine) * (1 + accented)).min(18000);
-    var reeds, sig, mid, side, level;
+    var pan = EnvGen.kr(Env([travel.neg, 0, travel], [pass, bend_s], \sin));
+    var reeds, sig, mid, side, level, heard, diffused, wall;
     RandID.ir(rid);
     RandSeed.ir(1, seed + (part * 17));
     reeds = [ratio, ratio.reciprocal].collect { |r, i|
@@ -668,7 +677,19 @@ write.(SynthDef(\mph_horn, { |out = 0, amp = 1, gate = 1, freq = 164.81, acc = 0
     side = (sig[0] - sig[1]) * 0.5 * width;
     level = EnvGen.ar(Env.asr(0.08, 1, release, [2, -3]), gate, doneAction: 2) * near
         * (0.75 + (accented * 0.8)) * amp * 0.35;
-    OffsetOut.ar(out, [mid + side, mid - side] * level);
+    heard = [mid + side, mid - side] * level;
+    diffused = heard.collect { |x, i|
+        [0.0113, 0.0071, 0.0043, 0.0029].inject(x, { |y, t|
+            AllpassC.ar(y, 0.05, t * [1, 1.17][i], 0.6)
+        })
+    };
+    heard = 2.collect { |c|
+        Select.ar(space > 0, [heard[c], heard[c] + (diffused[c] * space * (1.5 - near.min(1)))])
+    };
+    heard = heard * [(1 - pan).clip(0, 1), (1 + pan).clip(0, 1)];
+    wall = DelayC.ar(heard.reverse, 1, echo_s.clip(0.01, 1)) * echo;
+    heard = 2.collect { |c| Select.ar(echo > 0, [heard[c], heard[c] + wall[c]]) };
+    OffsetOut.ar(out, heard);
 }));
 
 // The mix (spec/components/mix.md). In a mixed render each voice writes to a

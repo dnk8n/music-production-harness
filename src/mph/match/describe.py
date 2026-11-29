@@ -1,6 +1,6 @@
 """What a reference sounds like, to help write its match file
-(spec/components/matching.md, REQ-MAT-01): its level and pitch every quarter
-of a second, and its strongest partials where it is loudest."""
+(spec/components/matching.md, REQ-MAT-01): its level, width, place and pitch
+every quarter of a second, and its strongest partials where it is loudest."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ PARTIALS = 8
 PARTIAL_FFT = 1 << 16  # zero-padded: the peaks' frequencies to well under a hertz
 APART_HZ = 15.0  # two peaks closer than this are one partial
 QUIET_DB = -120.0
+MONO_DB = -60.0  # a side this far under the mid, or quieter, is heard as mono
+SIDE_DB = 30.0  # a sound this much louder on one side is all on that side
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 
@@ -64,6 +66,25 @@ def quarters(signal: np.ndarray, rate: int) -> list[Quarter]:
         frames = f0[n * step // PITCH_HOP : (n + 1) * step // PITCH_HOP]
         voiced = level >= loudest - views.VOICED_DB and frames.size > 0
         found.append(Quarter(n * QUARTER_S, level, float(np.median(frames)) if voiced else 0.0))
+    return found
+
+
+def space(sound: np.ndarray, rate: int) -> list[tuple[float, float]]:
+    """How wide each quarter second of a sound is, and where it sits: its
+    side's level against its mid's (MONO_DB at the narrowest), and its left's
+    against its right's (positive on the left, at most SIDE_DB either way),
+    in dB, as the matcher's width and pan views hear it (REQ-MAT-03)."""
+    stereo = sound.ndim == 2 and sound.shape[1] == 2  # noqa: PLR2004
+    pair = sound if stereo else np.stack([views.mono(sound)] * 2, 1)
+    left, right = (np.asarray(pair[:, c], dtype=np.float64) for c in (0, 1))
+    step = round(QUARTER_S * rate)
+    found = []
+    for k in range(0, len(left) - step + 1, step):
+        a, b = left[k : k + step], right[k : k + step]
+        mid, side = _db((a + b) / 2), _db((a - b) / 2)
+        wide = max(side - mid, MONO_DB) if mid > QUIET_DB else MONO_DB
+        place = _db(a) - _db(b) if min(_db(a), _db(b)) > QUIET_DB else 0.0
+        found.append((wide, float(np.clip(place, -SIDE_DB, SIDE_DB))))
     return found
 
 

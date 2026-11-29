@@ -152,6 +152,7 @@ def test_the_synths_controls_come_from_its_synthdef() -> None:
     controls = matchfile.synth_controls("mph_horn")
     assert controls["brass"] == 1300.0 and controls["swell"] == 4.5
     assert {"far", "gone", "rise", "fade", "shine"} <= set(controls)  # for fitting (#68)
+    assert {"travel", "space", "echo", "echo_s"} <= set(controls)  # where it is, and its space
 
 
 @pytest.mark.req("REQ-MAT-01")

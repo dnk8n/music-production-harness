@@ -113,3 +113,20 @@ def test_the_space_views_hear_how_wide_a_sound_is_and_where_it_sits() -> None:
     assert alike["width"] == pytest.approx(0.0, abs=1e-6)
     hard = views.look(placed(tone(), right=0.0), RATE, NOTES)
     assert hard.pan.max() == views.PAN_DB  # one side only: as far as is heard
+
+
+@pytest.mark.req("REQ-MAT-01")
+def test_the_analysis_says_how_wide_each_quarter_is_and_where_it_sits() -> None:
+    from mph.match import describe  # noqa: PLC0415
+
+    t = np.arange(RATE) / RATE
+    tone = np.sin(2 * np.pi * 220 * t)
+    other = np.sin(2 * np.pi * 330 * t)
+    left = np.stack([tone, 0.5 * tone], 1)  # 6 dB louder on the left, narrow
+    wide = np.stack([tone + other, tone - other], 1)  # as much side as mid
+    quarters = describe.space(np.concatenate([left, wide]), RATE)
+    assert len(quarters) == 8
+    narrow, place = quarters[0]
+    assert place == pytest.approx(6.0, abs=0.1) and narrow == pytest.approx(-9.5, abs=0.2)
+    assert quarters[-1] == pytest.approx((0.0, 0.0), abs=0.1)
+    assert describe.space(tone, RATE)[0] == (describe.MONO_DB, 0.0)  # mono sits in the middle

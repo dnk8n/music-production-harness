@@ -61,11 +61,15 @@ def cmd_analyse(cfg: Config, match: Match) -> int:
     mono = views.mono(span.audio)
     ref = match.reference
     print(f"{ref.what or span.source}: {ref.start_s:g} to {ref.end_s:g} s of it, at {span.rate} Hz")
-    print("    from   level  pitch")
-    for quarter in describe.quarters(mono, span.rate):
+    print("    from   level   width  left-right  pitch")
+    found = describe.quarters(mono, span.rate)
+    for quarter, (wide, place) in zip(found, describe.space(span.audio, span.rate), strict=True):
         hz = quarter.pitch_hz
         pitch = f"{hz:7.1f} Hz  {describe.note_name(hz)}" if hz else "      -"
-        print(f"  {quarter.at_s:5.2f} s  {quarter.level_db:4.0f} dB  {pitch}")
+        print(
+            f"  {quarter.at_s:5.2f} s  {quarter.level_db:4.0f} dB  {wide:4.0f} dB  "
+            f"{place:+6.1f} dB    {pitch}"
+        )
     print("Its strongest partials where it is loudest:")
     for partial in describe.partials(mono, span.rate):
         name = describe.note_name(partial.hz)

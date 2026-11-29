@@ -147,3 +147,9 @@ What changed since:
   patch Surge XT has, casts each voice of BM-LTFS-01 from the ones that
   suit it, turns Surge XT's own dimensions for more (suited and wild), and
   plays every candidate as an MP3 for Dean to pick from by ear.
+- The horn has a place now, for an immersive fit: its fit
+  (`matches/horn.toml`) also turns how far apart its reeds sit, how it
+  travels across the stereo field as it passes, how much the surroundings
+  diffuse it and a far wall's echo, and `mph match analyse` reports the
+  song's horn's width and left-right place each quarter second. The fit is
+  to run again on Dean's Mac.

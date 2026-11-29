@@ -35,8 +35,9 @@ names:
 A knob or param must be one of the synth's own controls, and not one a
 render sets (`out`, `amp`, `gate`, `freq`, `acc`, `seed`, `rid`, `part`).
 `mph match analyse FILE` describes the reference's span, to help write the
-file: its level and pitch every quarter of a second, and its strongest
-partials where it is loudest.
+file: its level, width (its side's level against its mid's), place (its
+left's level against its right's) and pitch every quarter of a second, and
+its strongest partials where it is loudest.
 - **Why:** a match's inputs are text a person can read and review, and the
   search can run again from them wherever the reference is. What comes out
   is named knobs a person could turn.

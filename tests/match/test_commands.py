@@ -118,6 +118,7 @@ def test_analyse_describes_the_references_span(
     lines = out.splitlines()
     quarters = lines[2:6]
     assert all("E3" in line for line in quarters[1:])  # a quarter in, it's sounding
+    assert all(" -60 dB    +0.0 dB" in line for line in quarters)  # mono, in the middle
     partials = lines[lines.index("Its strongest partials where it is loudest:") + 1 :]
     assert float(partials[0].split()[0]) == pytest.approx(164.8, abs=1.0)  # its fundamental, E3
     assert "E4" in partials[1]  # and its octave

@@ -315,7 +315,13 @@ released over 430 ms).
   section. Dean heard the first version, an E major chord set against the
   harmony as the source's is, as dissonant and "too video game like"
   (rating 246, 2026-11-22): its G# rubbed against the song's G and A, and
-  two plain reeds through two filters had no air, bell or distance.
+  two plain reeds through two filters had no air, bell or distance. Dean
+  heard the horn fitted to the song's as better, needing "way more
+  dimensions to get an immersive fit" (2026-11-29), so it also has a place:
+  it can travel across the stereo field as it passes, the surroundings can
+  diffuse it, more when it is far, and a far wall can echo it from the other
+  side. Its fit to the song's horn decides how much of each
+  (`matches/horn.toml`).
 
 Each benchmark has a `supercollider` take and a `renoise` take (Renoise
 plays each synth's notes as samples SuperCollider made, REQ-REN-09); a

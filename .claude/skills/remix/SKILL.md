@@ -158,8 +158,10 @@ closest (ADR-0014, spec/components/matching.md). The first match is
    every quarter of a second, and its strongest partials: check the notes,
    when they start and how long they hold, and fix the file if they're off.
 3. `uv run mph match check FILE` hides a patch and must find it again. Trust
-   a run only once its check passes, and don't pin a knob it says is
-   barely heard: pin that one by ear, or leave it out.
+   a run only once its check passes. A knob it says is barely heard is one
+   whose fitted value is a guess: note it for step 5, where Dean's ear may
+   change it. If the check doesn't pass, raise the match's `budget` (the
+   horn's 20 knobs needed 18,000 renders) before trusting its run.
 4. `uv run mph match run FILE` leaves `reference.wav`, `baseline.wav` (the
    hand-made patch) and up to three candidates, all at one level, in
    `data_dir/matches/PROJECT/MATCH/TIME/`, and prints the closest one as
@@ -167,7 +169,10 @@ closest (ADR-0014, spec/components/matching.md). The first match is
 5. Pin the closest candidate, or the one Dean picks, in the score voice's
    `params`, with a comment that names the match file, the run and its
    distance against the baseline's (REQ-MAT-07), and render the take for
-   Dean to rate. The reference and the search stay out of renders.
+   Dean to rate. Pin it whole, every knob the run printed: knobs trade off,
+   so a knob put back to its hand-made value makes a sound nobody heard.
+   Name the knobs the check barely heard in the comment instead. The
+   reference and the search stay out of renders.
 
 What it taught:
 - OSC sends every control as a 32-bit float. A test's made-up reference

@@ -178,9 +178,18 @@ the voice's `params`, with a comment that names the match file, the run
 and its distance against the baseline's. Renders then depend only on those
 numbers. An agent may pin the closest candidate so that Dean can hear it
 in the track; Dean's rating of that take decides whether it stays, and a
-pick of another candidate is a change of those numbers.
+pick of another candidate is a change of those numbers. A candidate is
+pinned whole, every knob the run printed, as it was heard; the comment
+names the knobs its known-answer check barely heard, whose values are
+guesses that Dean's ear may change.
 - **Why:** the patch is the record, not the search. A seeded search repeats
   on one machine, but tiny differences in floating point between machines
   can lead it elsewhere, and the reference may be on one Mac only. A
   candidate is judged in the track, where Dean rates takes, not alone.
+  Knobs trade off, so a candidate is one sound: putting one knob back to
+  its hand-made value makes a sound that neither Dean nor the search
+  heard. And a check that barely hears a knob says as much about the
+  search as about the knob: on the same hidden kick, scipy's own trial
+  settings left `punch`, `click`, `shape` and `bright` more than 5% off,
+  and REQ-MAT-04's found all ten (2026-11-29).
 - **Verify:** inspect

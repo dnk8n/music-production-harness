@@ -409,10 +409,13 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   then searched together by differential evolution for the patch closest
   to the reference, as the matcher hears it in all its views, width and pan
   included (REQ-MAT-03). It leaves alone what sets the pitch, how notes are played,
-  the routing and the overall level. The search starts from the patch as it
+  the routing, the overall level and macros nothing is assigned to. The
+  patch as it came is heard twice, since some patches play a little
+  differently each time: a knob counts as changing the sound only when its
+  nudges move it further than that, and a fit must come closer than both
+  hearings by more than they differ. The search starts from the patch as it
   came, each nudge that came closer on its own, and patches around it, and
-  turns only the knobs a try moves. The patch as it came is heard twice,
-  and a fit must come closer than both by more than they differ. Up to
+  turns only the knobs a try moves. Up to
   three fits from each patch that beat it and differ from each other become
   candidates, each saying how much closer it came, what it turned and where
   it is still furthest.
@@ -463,6 +466,11 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   the new type's own settings on the next block it processes, undoing knobs
   turned with it. Its first patches came out 10% to 35% further from the
   song's horn than the patch they started from, and its best came barely
-  closer (6.96 against 6.98) or not at all (Dean's Mac, 2026-11-29).
+  closer (6.96 against 6.98) or not at all (Dean's Mac, 2026-11-29). Once
+  it turned only what moved, both horn fits beat their patches (6.86 to
+  6.18 and 7.04 to 6.42), and the open hat's first fit came 60% closer
+  (5.02 to 2.01). Some patches wander a long way between two hearings
+  ("Hats 1": 5.87, then 6.52), enough to make a knob that does nothing,
+  such as an unassigned macro, look like one that matters.
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page

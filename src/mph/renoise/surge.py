@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import html
 import plistlib
 import re
 import struct
@@ -372,9 +373,10 @@ META = re.compile(r'(<meta\b[^>]*?\bname=")([^"]*)(")')
 
 
 def name(patch: Patch) -> str | None:
-    """The patch's name, as Surge XT shows it."""
+    """The patch's name, as Surge XT shows it: "808s & More", not as its XML
+    writes it ("808s &amp; More")."""
     found = META.search(patch.xml)
-    return found.group(2) if found else None
+    return html.unescape(found.group(2)) if found else None
 
 
 def renamed(patch: Patch, new: str) -> Patch:

@@ -616,10 +616,12 @@ def test_a_fit_turns_the_knobs_that_change_the_sound_toward_the_songs(
     assert [f.distance for f in fits] == sorted(f.distance for f in fits)
 
     names = ("A Osc 1 Pitch", "Global Volume", "FX B1 FX Type", "A Filter 1 Cutoff",
-             "FX A1 Param 1", "A Amp EG Attack", "Polyphony Limit")  # fmt: skip
+             "FX A1 Param 1", "A Amp EG Attack", "Polyphony Limit", "M1: Bright",
+             "M3: -")  # fmt: skip
     knobs = [lab.Knob(name, 0, 0.5, "") for name in names]
+    # A macro nothing is assigned to ("M3: -") turns nothing.
     assert [k.name for k in lab.eligible(knobs)] == [
-        "A Filter 1 Cutoff", "FX A1 Param 1", "A Amp EG Attack"
+        "A Filter 1 Cutoff", "FX A1 Param 1", "A Amp EG Attack", "M1: Bright"
     ]  # fmt: skip
     choice = lab.Knob("A Osc 1 Type", 4, 1 / 3, "Sine")
     assert lab.nudges(choice) == {0.0, 2 / 3} and lab.setting(choice, 0.9) == 1.0
@@ -664,6 +666,50 @@ def test_a_fit_starts_from_the_patch_as_it_came_and_turns_only_what_moves(
     assert first.shape == (6, 2) and list(first[0]) == [0.5, 0.5]  # the patch as it came
     assert list(first[1]) == [0.5, 1.0]  # then the nudge that came closer, on its own
     assert all(row[1] in (0.0, 0.5, 1.0) for row in first)  # a choice is on one of its steps
+
+
+@dataclass
+class WanderingSynth(FakeSynth):
+    """The fake Surge XT, with a faint whistle in every other play, as some
+    patches play a little differently each time."""
+
+    def play(self, notes: Sequence[Any], seconds: float, rate: int) -> np.ndarray:
+        out = super().play(notes, seconds, rate)
+        if len(self.plays) % 2 == 0:
+            t = np.arange(len(out)) / rate
+            out += (0.01 * np.sin(2 * np.pi * 5000 * t)).astype(np.float32)[:, None]
+        return out
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_knob_counts_only_when_it_moves_the_sound_more_than_the_patch_wanders(
+    lab: ModuleType, surge_data: Path, horn_match: Path
+) -> None:
+    # "Hats 1" measured 5.87, then 6.52, on Dean's Mac (2026-11-29): enough
+    # to make a knob that does nothing look like one that matters.
+    synth = WanderingSynth()
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    lead = by_name(lab.survey(synth, surge_data, {}))["Bright Lead"]
+    patch = surge.Patch(PATCHES[lead.path])
+    synth.load(patch)
+    screened = lab.screen(ear, patch, lab.eligible(synth.knobs()))
+    assert screened.wander > 0
+    assert 0 < screened.change["A Filter 1 Cutoff"] <= screened.wander  # the fake doesn't hear it
+    assert max(screened.change.values()) > screened.wander  # but it hears the oscillator
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_long_fit_says_how_close_it_has_come_even_when_tries_tie(
+    lab: ModuleType, surge_data: Path, horn_match: Path
+) -> None:
+    # A kick's fit on Dean's Mac stopped at its 200th render: two tries the
+    # same distance off, and min() went on to compare their knobs (2026-11-29).
+    synth, said = FakeSynth(), list[str]()
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    lead = by_name(lab.survey(synth, surge_data, {}))["Bright Lead"]
+    lab.fit_patch(ear, lead, surge.Patch(PATCHES[lead.path]), count=4, budget=240, seed=3,
+                  say=said.append)  # fmt: skip
+    assert any(re.search(r": 200 renders, closest [\d.]+$", line) for line in said)
 
 
 @pytest.mark.req("REQ-REN-14")

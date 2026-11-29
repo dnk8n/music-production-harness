@@ -232,6 +232,14 @@ let Surge XT play a block before turning the rest (`Pedalboard.turn` and
 `turns` in the lab do; a replay must too). The first horn fit missed this
 and never heard the patch it started from.
 
+A fit's distances are scaled by each view's median over the patch and its
+nudges, so when most nudges don't change a drum's sound, the patch as it
+came scores exactly the number of views that differ: "as it came 6.000"
+is a mono drum against a mono reference (pan 0), not a bug (Dean's Mac,
+2026-11-29). Surge XT plays some patches a little differently each time
+(the horn's "heard again" was 0.09 to 0.16 off), which is why a fit must
+beat both hearings of its start by more than they differ.
+
 ## Traps in the API
 
 - Give values as Renoise shows them (Hz, dB, ms, %, lines). The tool finds

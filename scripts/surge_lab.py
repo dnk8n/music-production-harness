@@ -26,9 +26,11 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    reference, every knob of scene A and of the effects turned a little either
    way to hear which change the sound most, then those searched together by
    differential evolution for the patch closest to the reference, as the
-   matcher hears it (REQ-MAT-03, in stereo, so space counts). The search starts from the
-   patch as it came, heard twice to know how much its own play wanders, the
-   nudges that came closer, and patches around it. --fit-budget 0 skips it.
+   matcher hears it (REQ-MAT-03, in stereo, so space counts). The patch as it
+   came is heard twice, to know how much its own play wanders: a knob counts
+   only when its nudges move the sound further than that. The search starts
+   from the patch as it came, the nudges that came closer, and patches around
+   it. --fit-budget 0 skips it.
 5. Audition: each candidate plays the voice's part of the block, alone, at one
    loudness, as an MP3. A page lists them, and lab.json has a recipe for each:
    the patch file it starts from, the knobs it turned in order (what each
@@ -119,6 +121,7 @@ LEFT_ALONE = frozenset(
      "solo", "bypass", "disable", "active", "mode", "routing"}
 )  # fmt: skip
 KEPT_LEVELS = frozenset({"global volume", "a volume"})
+UNASSIGNED = re.compile(r"M\d+: -")  # a macro nothing is assigned to
 MP3_BITRATE = "192k"
 FFMPEG_TIMEOUT_S = 120.0
 
@@ -778,13 +781,14 @@ class Fitted:
 
 def eligible(knobs: Sequence[Knob]) -> list[Knob]:
     """The knobs a fit may turn: scene A's and its effects', not pitch, play,
-    routing or the overall level."""
+    routing, the overall level or a macro nothing is assigned to ("M3: -")."""
     return [
         k
         for k in knobs
         if not scene_b(k.name)
         and k.name.lower() not in KEPT_LEVELS
         and not words(k.name) & LEFT_ALONE
+        and not UNASSIGNED.fullmatch(k.name)
     ]
 
 
@@ -829,22 +833,27 @@ class Screen:
     scales: dict[str, float]  # each view's median over the patch and every nudge
     change: dict[str, float]  # how far each knob's nudges move the distance, either way
     closer: dict[str, float]  # where each knob whose nudge came closer came closest
+    wander: float = 0.0  # how far the patch as it came moves when heard again
 
 
 def screen(ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]) -> Screen:
-    """Every knob turned a little either way from where the patch has it, and heard."""
+    """Every knob turned a little either way from where the patch has it, and
+    heard; and the patch as it came heard twice, for how much it wanders."""
     from mph.match import views  # noqa: PLC0415
 
     ear.synth.load(patch)
     start = ear.raw()
+    ear.synth.load(patch)
+    again = ear.raw()  # some patches play a little differently each time
     trials = []
     for knob in knobs:
         for x in sorted(nudges(knob)):
             ear.synth.load(patch)
             ear.synth.turn({knob.name: x})
             trials.append((knob.name, x, ear.raw()))
-    scales = views.scales_of([start, *(raw for _, _, raw in trials)])
+    scales = views.scales_of([start, again, *(raw for _, _, raw in trials)])
     base = ear.total(start, scales)
+    wander = abs(ear.total(again, scales) - base)
     change: dict[str, float] = {}
     best: dict[str, tuple[float, float]] = {}
     for name, x, raw in trials:
@@ -852,7 +861,8 @@ def screen(ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]) -> Screen:
         change[name] = max(change.get(name, 0.0), abs(total - base))
         if total < min(base, best.get(name, (math.inf, x))[0]):
             best[name] = (total, x)
-    return Screen(start, scales, change, {name: x for name, (_, x) in best.items()})
+    closer = {name: x for name, (_, x) in best.items()}
+    return Screen(start, scales, change, closer, wander)
 
 
 def first_patches(
@@ -893,7 +903,8 @@ def fit_patch(
     written, knobs = synth.patch(), eligible(synth.knobs())
     screened = screen(ear, patch, knobs)
     change, scales = screened.change, screened.scales
-    chosen = [k for k in sorted(knobs, key=lambda k: -change[k.name]) if change[k.name] > 0]
+    moves = [k for k in knobs if change[k.name] > screened.wander]  # more than its own play wanders
+    chosen = sorted(moves, key=lambda k: -change[k.name])
     chosen = chosen[:count]
     start = ear.total(screened.start, scales)
     if not chosen:
@@ -910,7 +921,8 @@ def fit_patch(
         distance = ear.total(ear.raw(), scales)
         tried.append((distance, np.array(x, dtype=np.float64)))
         if len(tried) % 200 == 0:
-            say(f"  fit from {base.name}: {len(tried)} renders, closest {min(tried)[0]:.3f}")
+            closest = min(distance for distance, _ in tried)  # ties never reach the arrays
+            say(f"  fit from {base.name}: {len(tried)} renders, closest {closest:.3f}")
         return distance
 
     again = heard(np.array([k.raw for k in chosen]))

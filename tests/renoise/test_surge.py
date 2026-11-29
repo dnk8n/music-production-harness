@@ -70,8 +70,9 @@ def test_a_patch_is_edited_by_its_parameters_storage_names() -> None:
         surge.set_values(patch, {"a_osc9_type": 1, "b_volume": 0.0})
     assert (surge.name(patch), surge.name(surge.renamed(patch, 'A "B" & C'))) == (
         "Init Saw",
-        "A &quot;B&quot; &amp; C",
+        'A "B" & C',  # as Surge XT shows it, though its XML escapes it
     )
+    assert 'name="A &quot;B&quot; &amp; C"' in surge.renamed(patch, 'A "B" & C').xml
 
 
 @pytest.mark.req("REQ-REN-13")

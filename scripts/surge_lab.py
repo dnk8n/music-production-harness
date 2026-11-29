@@ -28,8 +28,9 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    it (REQ-MAT-03, in stereo, so space counts). --fit-budget 0 skips it.
 5. Audition: each candidate plays the voice's part of the block, alone, at one
    loudness, as an MP3. A page lists them, and lab.json has a recipe for each:
-   the patch file it starts from and the parameters it changes, by storage
-   name, so a pick can go into a score as text (REQ-REN-13).
+   the patch file it starts from, the knobs it turned in order (what each
+   shows, and its raw value), and the parameters that changed in the patch,
+   by storage name, so a pick can go into a score as text (REQ-REN-13).
 
 Everything goes to data_dir/scratch/surge-lab/<block>: nothing it makes goes in
 the repo. A run for some voices keeps the candidates an earlier run made for
@@ -221,7 +222,9 @@ class Synth(Protocol):
 
     def knobs(self) -> list[Knob]: ...
 
-    def turn(self, values: Mapping[str, float]) -> list[Knob]: ...
+    def turn(self, values: Mapping[str, float]) -> list[Knob]:
+        """Each knob turned to its raw value, in order; the knobs as they are then."""
+        ...
 
 
 class Pedalboard:
@@ -274,7 +277,8 @@ class Pedalboard:
         for name, raw in values.items():
             self.params[name].raw_value = raw
         self._settle()
-        return [k for k in self.knobs() if k.name in values]
+        now = {k.name: k for k in self.knobs()}
+        return [now[name] for name in values]  # in the order they were turned
 
 
 def midi(notes: Sequence[Note]) -> list[tuple[bytes, float]]:
@@ -867,6 +871,10 @@ class Candidate:
     fit: float
     closeness: float | None = None
     file: str = ""
+    # The knobs turned, in order, as (name, what it shows, raw value): turning
+    # an oscillator's or effect's type sets that unit's other settings, which
+    # ``changes`` (values only) doesn't carry, so these are what to replay.
+    turned: list[tuple[str, str, float]] = field(default_factory=list)
 
 
 def loud(data: np.ndarray, rate: int) -> np.ndarray:
@@ -936,6 +944,7 @@ def variant_candidates(
         made = Candidate(
             voice, n, f"{v.base.name}, {kind}: {to}", v.base.path, v.changes, how, v.base.source,
             v.measures, fit(role, v.measures),
+            turned=[(k.name, k.shows.strip(), k.raw) for k in v.turned],
         )  # fmt: skip
         found.append(made)
     return found
@@ -946,11 +955,12 @@ SHOWN_TURNS = 6  # the knobs a fitted candidate's page says it turned
 
 def fitted_candidate(
     voice: str, role: Role, fitted: Fitted, *, number: int, nth: int,
-    measures: dict[str, float], shows: Mapping[str, str], closeness: float | None,
+    measures: dict[str, float], now: Mapping[str, Knob], closeness: float | None,
 ) -> Candidate:  # fmt: skip
     """A fitted patch as Dean hears it: how much closer it came, what it
     turned (the knobs that change the sound most first), and where it is
     still furthest from the song's."""
+    shows = {name: knob.shows.strip() for name, knob in now.items()}
     turned = ", ".join(f"{n} to {shows.get(n, '?')}" for n in fitted.turned[:SHOWN_TURNS])
     more = len(fitted.turned) - SHOWN_TURNS
     gaps = [view for view, _ in sorted(fitted.views.items(), key=lambda kv: -kv[1])[:3]]
@@ -960,9 +970,10 @@ def fitted_candidate(
         + (f" and {more} more" if more > 0 else "")
         + f"; furthest still in {', '.join(gaps[:-1])} and {gaps[-1]}"
     )
+    knobs = [(n, shows[n], now[n].raw) for n in fitted.turned if n in now]
     return Candidate(
         voice, number, f"{fitted.base.name}, fitted {nth}", fitted.base.path, fitted.changes,
-        how, fitted.base.source, measures, fit(role, measures), closeness,
+        how, fitted.base.source, measures, fit(role, measures), closeness, turned=knobs,
     )  # fmt: skip
 
 
@@ -1151,13 +1162,13 @@ class Lab:
             )
             for nth, fitted in enumerate(fits, start=1):
                 self.synth.load(fitted.patch)
-                shows = {k.name: k.shows.strip() for k in self.synth.knobs()}
+                now = {k.name: k for k in self.synth.knobs()}
                 measures = measure(probe(self.synth, RATE), RATE, PROBE_HELD_S)
                 self.synth.load(fitted.patch)
                 closeness = ear.total(ear.raw(), scales) if scales else None
                 made = fitted_candidate(
                     "horn", role, fitted, number=first + len(found), nth=nth,
-                    measures=measures, shows=shows, closeness=closeness,
+                    measures=measures, now=now, closeness=closeness,
                 )  # fmt: skip
                 found.append((made, fitted.patch))
         return found

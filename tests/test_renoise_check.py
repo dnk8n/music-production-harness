@@ -15,7 +15,7 @@ import pytest
 from mph import config
 from mph.bench import audio
 from mph.proc import Result
-from mph.renoise import bridge, luadata
+from mph.renoise import bridge, luadata, surge
 from tests.fakes import FakeRunner
 from tests.renoise import lua
 
@@ -147,8 +147,9 @@ class Renoise:
 
     def plugged(self, job: Path) -> dict[str, Any]:
         """A song of Surge XT tracks, built by the tool with the fake Surge XT.
-        Each track renders a chord: a sine's where its first oscillator shows
-        Sine, else a saw's. With ``patches_ignored``, Renoise drops every patch."""
+        Each track renders a chord: a sine's where its state holds a sine with
+        the sine's own settings, else a saw's. With ``patches_ignored``,
+        Renoise drops every patch."""
         (song,) = lua.run("data", str(job))["songs"]
         for track in song["tracks"]:
             if self.patches_ignored:
@@ -160,9 +161,20 @@ class Renoise:
         assert built.get("error") is None, built["error"]
         plugins = built["shown"]["plugins"]
         for render in song["renders"]:
-            shows = {p["name"]: p["shows"] for p in plugins[render["solo"] - 1]["parameters"]}
-            audio.write_float(Path(render["file"]), chord(shows["A Osc 1 Type"] == "Sine"), 48000)
+            plays = sine_held(plugins[render["solo"] - 1]["preset"])
+            audio.write_float(Path(render["file"]), chord(plays), 48000)
         return {"devices": built["described"], "shown": [{"song": "P", **built["shown"]}]}
+
+
+def sine_held(preset: str) -> bool:
+    """Whether a Surge XT's state holds a sine as Surge XT plays one: its
+    first oscillator a Sine with no feedback. A type changed in the patch
+    alone keeps a Classic's width of 0.5 as the sine's feedback, and that
+    sounds as rich as a saw (renoise-check, Dean's Mac, 2026-11-29)."""
+    chunk = preset.partition("<ParameterChunk>")[2].partition("</ParameterChunk>")[0]
+    patch = surge.find(surge.bare(chunk)).patch
+    feedback = surge.value(patch, "a_osc1_param1")
+    return surge.value(patch, "a_osc1_type") == "1" and float(feedback or 0) == 0
 
 
 def chord(sine: bool) -> np.ndarray:
@@ -261,8 +273,8 @@ def test_the_check_passes_when_renoise_never_asks(
     ) in out  # the base64, shortened, in the CDATA section Renoise keeps it in
     assert "Surge XT's patch is in an XML property list's jucePluginState (keys: " in out
     assert (
-        "Surge XT's patch is in a VST3 preset's Comp chunk (chunks: Comp (1954 bytes), "
-        "Cont (0 bytes)): XML of 1884 bytes"
+        "Surge XT's patch is in a VST3 preset's Comp chunk (chunks: Comp (2311 bytes), "
+        "Cont (0 bytes)): XML of 2241 bytes"
     ) in out  # the VST3's, framed as Renoise frames it (renoise-check, 2026-11-29)
     assert "34 parameters, 0 presets; its instrument is named 'vst3'" in out
     assert (

@@ -8,6 +8,15 @@ oscillator's wavetable (two scenes of three), then the XML, then the
 wavetables. Surge XT's XML names each parameter by its storage name, such as
 ``a_osc1_type``, and gives its value.
 
+An oscillator's seven settings (``a_osc1_param0`` to ``a_osc1_param6``) mean
+what its type says: a Classic's second is its width, a Sine's its feedback.
+When Surge XT's type is turned, as a parameter or in its window, Surge XT
+sets those settings to the new type's own; a type changed in the XML alone
+keeps the old type's, which the new type then reads with its own meanings
+(a Classic's width of 0.5 played as a Sine's feedback of 0.5, as rich as a
+saw: renoise-check, Dean's Mac, 2026-11-29). ``set_osc_type`` changes it as
+Surge XT does.
+
 What wraps the patch depends on the plug-in's format and on the host. Surge
 XT is built with JUCE: an Audio Unit's state is a property list holding the
 patch under JUCE's key "jucePluginState"; a VST3's is the patch with JUCE's
@@ -54,6 +63,20 @@ COMPONENT = re.compile(rb"(<IComponent>)([^<]*)(</IComponent>)")
 FXP = struct.Struct(">4si4si4sii28si")  # a VST2 program: "CcnK", its size, "FPCh", its
 # version, the plug-in's id ("cjs3"), its version, its parameters, its name, its chunk's size
 FXP_MAGIC = (b"CcnK", b"FPCh", b"cjs3")
+# Each oscillator type's seven settings as Surge XT sets them when the type is
+# chosen (its oscillators' init_default_values), as its XML writes them: the
+# value's type (0 a whole number, 2 a fraction), the value, and "1" for a
+# setting that starts switched off. Only the types mph has needed so far.
+OSC_TYPES = {
+    0: (  # Classic: shape, width 1 and 2, sub mix, sync, unison detune and voices
+        ("2", "0.000000", ""), ("2", "0.500000", ""), ("2", "0.500000", ""),
+        ("2", "0.000000", ""), ("2", "0.000000", ""), ("2", "0.100000", ""), ("0", "1", ""),
+    ),
+    1: (  # Sine: shape, feedback, FM behaviour, low cut and high cut (off), unison
+        ("0", "0", ""), ("2", "0.000000", ""), ("0", "1", ""), ("2", "-60.000000", "1"),
+        ("2", "70.000000", "1"), ("2", "0.100000", ""), ("0", "1", ""),
+    ),
+}  # fmt: skip
 
 
 class SurgeError(ValueError):
@@ -295,6 +318,28 @@ def set_values(patch: Patch, values: Mapping[str, float]) -> Patch:
             missing.append(storage)
     if missing:
         raise SurgeError(f"the patch has no {', '.join(missing)}")
+    return replace(patch, xml=xml)
+
+
+def set_osc_type(patch: Patch, osc: str, kind: int) -> Patch:
+    """The patch with oscillator ``osc`` (``a_osc1``) turned to type ``kind``
+    (Surge XT numbers them from Classic, 0) as Surge XT turns it: its seven
+    settings set to the new type's own. Anything modulating a setting stays."""
+    if kind not in OSC_TYPES:
+        known = ", ".join(str(k) for k in sorted(OSC_TYPES))
+        raise SurgeError(
+            f"mph doesn't know what Surge XT sets oscillator type {kind}'s settings to (only "
+            f"{known}); turn the type as a parameter instead, and Surge XT sets them"
+        )
+    xml = set_values(patch, {f"{osc}_type": kind}).xml
+    for n, (valtype, wanted, off) in enumerate(OSC_TYPES[kind]):
+        storage = f"{osc}_param{n}"
+        attributes = f'type="{valtype}" value="{wanted}"' + (f' deactivated="{off}"' if off else "")
+        xml, count = re.subn(
+            rf"<{storage}\b[^>]*?(\s*/)?>", rf"<{storage} {attributes}\g<1>>", xml, count=1
+        )
+        if not count:
+            raise SurgeError(f"the patch has no {storage}")
     return replace(patch, xml=xml)
 
 

@@ -276,3 +276,43 @@ def test_a_patch_written_in_latin_1_reads_and_writes_back_the_same() -> None:
     assert (surge.name(patch), patch.encoding, end) == ("\u00b5computer", "latin-1", len(old))
     assert patch.state() == old  # unchanged, it gives back the same bytes
     assert surge.set_values(patch, {"a_osc1_type": 1}).state().count(b"\xb5") == 1
+
+
+CLASSIC = """<patch revision="24">
+    <meta name="Init Saw" category="Templates" comment="" />
+    <parameters>
+        <a_osc1_type type="0" value="0" />
+        <a_osc1_param0 type="2" value="0.000000" />
+        <a_osc1_param1 type="2" value="0.500000">
+            <modrouting source="6" depth="0.250000" muted="0" source_index="0" />
+        </a_osc1_param1>
+        <a_osc1_param2 type="2" value="0.500000" />
+        <a_osc1_param3 type="2" value="0.000000" />
+        <a_osc1_param4 type="2" value="0.000000" />
+        <a_osc1_param5 type="2" value="0.100000" extend_range="0" />
+        <a_osc1_param6 type="0" value="1" />
+        <a_osc2_param1 type="2" value="0.500000" />
+    </parameters>
+</patch>
+"""
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_an_oscillators_type_is_changed_with_the_new_types_own_settings() -> None:
+    sine = surge.set_osc_type(surge.Patch(CLASSIC), "a_osc1", 1)
+    assert surge.value(sine, "a_osc1_type") == "1"
+    # A Classic's width of 0.5 would be the sine's feedback: the sine's own is 0.
+    assert '<a_osc1_param1 type="2" value="0.000000">' in sine.xml
+    assert '<a_osc1_param0 type="0" value="0" />' in sine.xml  # a whole number, its shape
+    assert '<a_osc1_param2 type="0" value="1" />' in sine.xml
+    assert '<a_osc1_param3 type="2" value="-60.000000" deactivated="1" />' in sine.xml
+    assert '<a_osc1_param4 type="2" value="70.000000" deactivated="1" />' in sine.xml
+    assert 'source="6" depth="0.250000"' in sine.xml  # what modulates a setting stays
+    assert surge.value(sine, "a_osc2_param1") == "0.500000"  # another oscillator's are kept
+    back = surge.set_osc_type(sine, "a_osc1", 0)
+    assert surge.values(back) == surge.values(surge.Patch(CLASSIC))
+    with pytest.raises(surge.SurgeError, match="oscillator type 2's settings"):
+        surge.set_osc_type(surge.Patch(CLASSIC), "a_osc1", 2)
+    short = CLASSIC.replace('        <a_osc1_param6 type="0" value="1" />\n', "")
+    with pytest.raises(surge.SurgeError, match="no a_osc1_param6"):
+        surge.set_osc_type(surge.Patch(short), "a_osc1", 1)

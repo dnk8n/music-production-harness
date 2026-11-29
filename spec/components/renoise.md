@@ -331,7 +331,9 @@ its format, Audio Unit or VST3, when the plan asks for one). It then loads
 the patch: the plug-in's own saved state, put where Renoise keeps it in the
 device's preset data (`<ParameterChunk>`, base64 in a CDATA section, as
 Renoise 3.5.4 writes it), framed as Renoise frames that plug-in's state.
-Then it sets each parameter the plan names to the value
+A patch edited to change one of Surge XT's oscillators to another type gives
+that oscillator the new type's own settings, as Surge XT does when its type
+is turned. Then it sets each parameter the plan names to the value
 it shows, found as a mixer device's are (REQ-REN-10). Renoise names an
 instrument after the plug-in it loads ("AU: Surge XT (Init)"), so last the
 bridge names it after its voice again. The voice's
@@ -366,7 +368,11 @@ its preset data, so a change in either comes to light in one run.
   as JUCE does (renoise-check, 2026-11-29): an Audio Unit's as a binary
   property list holding the patch under "jucePluginState", a VST3's as a
   VST3 preset whose "Comp" chunk holds the patch and JUCE's own data, with
-  an empty "Cont" chunk.
+  an empty "Cont" chunk. An oscillator's seven settings mean what its type
+  says, and a type changed in the patch alone keeps the old type's: a patch
+  with its first oscillator changed from Classic to Sine played as rich as
+  a saw, because the Classic's width of 0.5 became the Sine's feedback
+  (renoise-check, Dean's Mac, 2026-11-29).
 - **Verify:** test, with the fake Renoise; inspect on the Mac with
   `scripts/renoise-check`: Surge XT loads, takes a patch and plays it, the
   same way twice
@@ -406,9 +412,12 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
 - **Audition:** each candidate plays its voice's part of the block (its
   first 8 bars, as the Renoise take plays it: REQ-REN-13), alone, at one
   loudness, as an MP3. A page lists them by voice and number, and
-  `lab.json` holds each one's recipe: the patch file it starts from and
-  the parameters it changes, by the storage names in the patch, ready for a
-  score. Every parameter Surge XT shows a host goes in `knobs.json`. A run
+  `lab.json` holds each one's recipe, ready for a score: the patch file it
+  starts from, the knobs it turned in the order it turned them (what each
+  shows, and its raw value), and the parameters that changed in the patch,
+  by storage name. The knobs are what to replay: turning an oscillator's
+  or an effect's type sets that unit's other settings too, with value types
+  and switches the changed values alone don't carry (REQ-REN-13). Every parameter Surge XT shows a host goes in `knobs.json`. A run
   for some voices keeps the candidates an earlier run made for the others.
 
 Everything it makes goes in `data_dir/scratch/surge-lab/<block>`, and none

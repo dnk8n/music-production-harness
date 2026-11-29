@@ -210,6 +210,16 @@ A patch file may be Latin-1, not UTF-8 (three of Dean's 3,008 are, such
 as "µcomputer"): `surge.read_patch` falls back to Latin-1 and writes it
 back the same way.
 
+To change an oscillator's type in a patch, use `surge.set_osc_type`, not
+`set_values`: Surge XT gives an oscillator the new type's own seven
+settings when its type is turned, but a patch is loaded as written, so a
+type changed alone reads the old type's settings with its own meanings. A
+Classic's width of 0.5 became a Sine's feedback, and renoise-check's
+"sine" sounded like a saw (Dean's Mac, 2026-11-29). `set_osc_type` knows
+Classic and Sine so far; for another type, turn it as a parameter, which
+Surge XT handles itself. The same goes for an effect's type. So replay a
+lab pick by its `turned` knobs, in order, not by its `changes`.
+
 ## Traps in the API
 
 - Give values as Renoise shows them (Hz, dB, ms, %, lines). The tool finds

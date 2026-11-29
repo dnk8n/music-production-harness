@@ -85,7 +85,8 @@ end
 local onoff = choice({ "Off", "On" })
 
 -- A parameter: { name, min, max, default, quantum, show }.
-local function new_parameter(spec)
+local function new_parameter(spec) -- its name, range, default, quantum, display, and
+  -- what else changes when it's set (as a Surge XT oscillator's type sets its settings)
   local state = {
     name = spec[1],
     value_min = spec[2],
@@ -111,6 +112,9 @@ local function new_parameter(spec)
       end
       state.value = value
       fake.writes = fake.writes + 1
+      if spec[7] then
+        spec[7](value)
+      end
     end,
   })
 end
@@ -493,17 +497,34 @@ end
 
 local CHOICES = {} -- each choice's number of choices, by its name
 
+-- The first oscillator's seven settings as Surge XT writes them, for the
+-- two types renoise-check uses: Surge XT sets them to the type's own when
+-- its type is turned as a parameter, but a patch is loaded as it is
+-- written (Dean's Mac, 2026-11-29). A Classic's width 1 is a Sine's feedback.
+local OSC_SETTINGS = {
+  Classic = { 'type="2" value="0.000000"', 'type="2" value="0.500000"',
+    'type="2" value="0.500000"', 'type="2" value="0.000000"', 'type="2" value="0.000000"',
+    'type="2" value="0.100000"', 'type="0" value="1"' },
+  Sine = { 'type="0" value="0"', 'type="2" value="0.000000"', 'type="0" value="1"',
+    'type="2" value="-60.000000" deactivated="1"', 'type="2" value="70.000000" deactivated="1"',
+    'type="2" value="0.100000"', 'type="0" value="1"' },
+}
+
 -- Some of Surge XT's parameters for each of its two scenes, more than a
 -- build lists when one isn't there (Surge XT has 775).
-local function surge_parameters()
+local function surge_parameters(settings)
   local found = {}
   local function add(...)
     found[#found + 1] = new_parameter({ ... })
   end
+  local function first_type(value) -- the first oscillator's settings follow its type
+    settings.a_osc1 = OSC_SETTINGS[stepped(OSCILLATORS)(value)] or settings.a_osc1
+  end
   for _, scene in ipairs({ "A", "B" }) do
     for osc = 1, 3 do
       CHOICES[scene .. " Osc " .. osc .. " Type"] = #OSCILLATORS
-      add(scene .. " Osc " .. osc .. " Type", 0, 1, 0, 0, stepped(OSCILLATORS))
+      local turned = (scene == "A" and osc == 1) and first_type or nil
+      add(scene .. " Osc " .. osc .. " Type", 0, 1, 0, 0, stepped(OSCILLATORS), turned)
       add(scene .. " Osc " .. osc .. " Pitch", 0, 1, 0.5, 0, semitones)
       CHOICES[scene .. " Osc " .. osc .. " Retrigger"] = 2
       add(scene .. " Osc " .. osc .. " Retrigger", 0, 1, 0, 0, stepped({ "Off", "On" }))
@@ -551,7 +572,8 @@ local JUCE_DATA = string.rep("\0", 8) .. "private" .. le32(7) .. le32(0) .. "JUC
 -- the patch and JUCE's data, with an empty "Cont" chunk; the Audio Unit's is
 -- a binary property list, which this fake writes as XML (mph reads both).
 local function new_plugin_device(info)
-  local parameters = surge_parameters()
+  local settings = { a_osc1 = OSC_SETTINGS.Classic }
+  local parameters = surge_parameters(settings)
   local object = {
     name = info.short_name,
     device_path = info.path,
@@ -579,6 +601,9 @@ local function new_plugin_device(info)
         lines[#lines + 1] = string.format('        <%s type="2" value="%.6f" />', storage,
           parameter.value)
       end
+    end
+    for n, attributes in ipairs(settings.a_osc1) do
+      lines[#lines + 1] = string.format("        <a_osc1_param%d %s />", n - 1, attributes)
     end
     lines[#lines + 1] = "    </parameters>"
     lines[#lines + 1] = "</patch>\n"
@@ -622,6 +647,13 @@ local function new_plugin_device(info)
         number = number / (count - 1)
       end
       parameter.value = number or parameter.value_default
+    end
+    local written = {} -- the first oscillator's settings, as the patch writes them
+    for n, attributes in xml:gmatch("<a_osc1_param(%d) (.-)%s*/>") do
+      written[tonumber(n) + 1] = attributes
+    end
+    if #written == #OSC_SETTINGS.Classic then
+      settings.a_osc1 = written
     end
     object.loaded_chunk = chunk
   end

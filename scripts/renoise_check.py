@@ -710,7 +710,10 @@ def steadying(described: Sequence[dict[str, Any]]) -> list[song_plan.Setting]:
 
 
 def to_sine(patch: surge.Patch) -> surge.Patch:
-    return surge.renamed(surge.set_values(patch, {"a_osc1_type": SINE}), PATCH_NAME)
+    """The patch with its first oscillator a sine, with the sine's own
+    settings: a type changed alone kept a Classic's width as the sine's
+    feedback, as rich as a saw (renoise-check, Dean's Mac, 2026-11-29)."""
+    return surge.renamed(surge.set_osc_type(patch, "a_osc1", SINE), PATCH_NAME)
 
 
 def steadied(patch: surge.Patch) -> surge.Patch:

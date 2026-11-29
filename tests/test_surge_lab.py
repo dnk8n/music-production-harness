@@ -112,7 +112,8 @@ class FakeSynth:
             storage, steps = KNOBS[name]
             changed[storage] = round(raw * (len(steps) - 1)) if steps else raw
         self.now = surge.set_values(self.patch(), changed)
-        return [k for k in self.knobs() if k.name in values]
+        now = {k.name: k for k in self.knobs()}
+        return [now[name] for name in values]
 
     def play(self, notes: Sequence[Any], seconds: float, rate: int) -> np.ndarray:
         self.plays.append((list(notes), seconds))
@@ -428,8 +429,15 @@ def test_the_lab_plays_every_candidate_as_an_mp3_with_a_page_and_recipes(
     recipes = json.loads((out / "lab.json").read_text("utf-8"))
     assert [r["patch"] for r in recipes] == [c.patch for c in candidates]
     turned = [r for r in recipes if r["how"].startswith(("turned", "wild"))]
-    assert turned and all(r["changes"] for r in turned)
-    assert all(r["changes"] == {} for r in recipes if r["how"] == "as it comes")
+    assert turned and all(r["changes"] and r["turned"] for r in turned)
+    assert all(r["changes"] == {} and r["turned"] == [] for r in recipes
+               if r["how"] == "as it comes")  # fmt: skip
+    for recipe in turned:  # its knobs, turned in order on its patch, make it again
+        synth = FakeSynth()
+        synth.load(surge.Patch(PATCHES[recipe["patch"]]))
+        synth.turn({name: raw for name, _, raw in recipe["turned"]})
+        made = surge.changes(surge.Patch(PATCHES[recipe["patch"]]), synth.patch())
+        assert made == recipe["changes"]
     assert len(json.loads((out / "knobs.json").read_text("utf-8"))) == len(KNOBS)
     assert (out.parent / "survey.json").is_file()  # shared by every block's run
     encoded = [argv for argv, _ in ffmpeg.calls]
@@ -599,6 +607,7 @@ def test_the_horn_is_fitted_to_the_songs_own_and_other_voices_keep_their_candida
     assert fitted and fitted[0].name == "Bright Lead, fitted 1"
     assert "% closer than as it came, by turning" in fitted[0].how
     assert all(c.changes and c.closeness is not None for c in fitted)
+    assert all(c.turned and len(c.turned) <= 4 for c in fitted)  # the knobs it was given
     assert all(c.closeness is not None for c in horns if c.how == "as it comes")
     assert any(line.startswith("horn: fitted from Bright Lead in") for line in said)
     assert sorted(p.name for p in out.glob("horn-*.mp3")) == sorted(c.file for c in horns)

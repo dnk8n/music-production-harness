@@ -59,8 +59,11 @@ benchmark renders in SuperCollider; with Renoise set up (`mph renoise
 install`), the `renoise` take renders too, as a song you can open and
 change. In a Linux cloud copy each block took 70 to 115 seconds to render
 in SuperCollider, and the whole track about 5 minutes; on Dean's Mac the
-whole track's Renoise take took under 13 minutes (2026-11-21). Every take
-rendered so far passes every measurement.
+whole track's Renoise take took under 13 minutes (2026-11-21). On Dean's
+Mac, BM-LTFS-01's takes of 2026-11-29 pass every measurement. The other
+blocks' takes of 2026-11-22 (75dfea2) miss one by a hair: the lead's
+accents aren't brighter than its plain notes (a ratio of 0.997 to 0.999,
+over 1 wanted), and BM-LTFS-05 also misses a velocity check on the robot.
 
 ## What Dean thought
 
@@ -70,6 +73,21 @@ I know there is much more potential for more sophisticated sound. The voice
 substitutes don't match, we want high energy, soulful and interesting...
 what we have is lethargic and low energy." Its Renoise take didn't render
 then: a voice that rests in a block broke the song plan (fixed in PR #71).
+
+Every block and the whole track, both takes, 2 stars (ratings 247 to 256,
+2026-11-22, on the renders of 25e1824). One note, given on BM-LTFS-05,
+stands for every section: "Better than before. It is still suspicious that
+both variants sound similar. Are they really fully rendered in isolation? I
+need the whole track to be a lot more Detroit Underground Techno inspired,
+including automation and effects, and voices that would fit with Juan
+Atkins, Jeff Mills or Robert Hood, Carl Craig, Theo Parrish and the likes.
+The voices here are pretty lame. We are looking to uplift people on the
+dancefloor. Save this feedback until you have the synth matching done.
+Giving generic rating here. It applies throughout, all sections. I won't
+repeat this message in each section." The two takes sounded alike because
+each engine rendered its own take, but the Renoise take's voices were
+samples that SuperCollider rendered from the same synths (REQ-REN-09):
+only the sequencing, mixer and effects were Renoise's.
 
 What Dean asked for next (2026-11-22):
 - Get BM-LTFS-01 right in both engines before the rest of the track.
@@ -109,3 +127,6 @@ What changed since:
   in verse 2, and the group shouts on the drops and in the verse's gaps.
   The pre-choruses, hooks, vamp and ad-libs keep their lines, now on the
   talk box, until Dean has heard the verse.
+- Renoise can play plug-in instruments, such as the free Surge XT, with
+  patches of their own (REQ-REN-13, 2026-11-29), so the Renoise take can
+  stop borrowing SuperCollider's sounds. Its voices are next.

@@ -39,6 +39,13 @@ sections = [
 
 # --- drums: a 909-style kit, synthesised (synthdefs.scd) ---
 
+# Each drum is fitted to a drum from Dean's library (matches/, REQ-MAT-07),
+# for the Detroit pass (Dean, 2026-11-29). Dean's library has no 909, so the
+# kick, clap and hats are fitted to Loopmasters' Deep & Raw Techno, the rim
+# to a house rim shot and the ride to a dance ride. Each is pinned whole, as
+# its run heard it; a knob its known-answer check barely heard is named, as
+# its value is a guess.
+
 # Four to the floor, with a push on the last eighth of every fourth bar.
 [voices.kick]
 grid = "X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . x ."
@@ -49,7 +56,11 @@ highpass = 28
 
 [voices.clap]
 grid = ". . . . x . . . . . . . x . . ."
-sound = { role = "clap", synth = "mph_clap909", why = "A 909-style clap: band-passed noise struck four times, about 9 ms apart." }
+sound = { role = "clap", synth = "mph_clap909", why = "A techno clap, fitted to one from Dean's library: wide, dark noise around 540 Hz struck four times 6.6 ms apart, driven hard, with a short room after it." }
+# Fitted to the clap (matches/clap.toml, run 20261129T230738Z on Dean's Mac):
+# 3.215 against the hand-made clap's 5.188, 38% closer. Its check found every
+# knob.
+params = { decay = 0.1039, tone = 537.5, gap = 0.006585, band = 2.926, room = 0.1617, room_s = 0.4789, drive = 13.34 }
 
 [voices.clap.mix]
 highpass = 180
@@ -59,8 +70,12 @@ send = { hall = -16 }
 # Closed hats on the sixteenths around the open hats, which they choke.
 [voices.chh]
 grid = "x x . x x x . x x x . x x x . x"
-sound = { role = "hat", synth = "mph_hat909", why = "A 909-style hat: mostly hiss with a little metal, so it hisses rather than rings." }
+sound = { role = "hat", synth = "mph_hat909", why = "A closed hat fitted to an analogue one from Dean's library: bright, cut below 4.2 kHz, ringing for about a tenth of a second, at half the rate for a little grit." }
 chokes = ["ohh"]
+# Fitted to the closed hat (matches/chh.toml, run 20261129T231126Z on Dean's
+# Mac): 3.046 against the hand-made hat's 5.440, 44% closer. Its check barely
+# heard metal and bits.
+params = { decay = 0.1419, metal = 0.9677, tone = 13160, ring = 1.171, band = 0.5023, low = 4240, bits = 16.39, crush = 0.5 }
 
 [voices.chh.mix]
 highpass = 350
@@ -73,8 +88,12 @@ level = [[1, -2], [109, -2], [109, -20], [113, -2]]
 
 [voices.ohh]
 grid = ". . o . . . o . . . o . . . o ."
-sound = { role = "hat_open", synth = "mph_hat909", why = "The same hat left to ring, until the next closed hat chokes it." }
-params = { decay = 0.35 }
+sound = { role = "hat_open", synth = "mph_hat909", why = "The same hat fitted to an 808-style open hat from Dean's library: around 8 kHz, ringing for nearly half a second until the next closed hat chokes it, at half the rate." }
+# Fitted to the open hat (matches/ohh.toml, run 20261129T231438Z on Dean's
+# Mac): 1.431 against the hand-made hat's 2.351, 39% closer. Its check barely
+# heard metal, ring, band, low and bits: only its decay, tone and rate are
+# sure.
+params = { decay = 0.4369, metal = 0.9576, tone = 8137, ring = 1.56, band = 0.8993, low = 4341, bits = 17.86, crush = 0.4989 }
 
 [voices.ohh.mix]
 highpass = 400
@@ -85,8 +104,12 @@ send = { hall = -22 }
 # The ride on the eighths, each hit fading before the next, like a 909's.
 [voices.ride]
 grid = "x . X . x . X . x . X . x . X ."
-sound = { role = "ride", synth = "mph_ride909", why = "A 909-style ride: a wash of noise and metal with a faint bell on top." }
-params = { decay = 0.4 }
+sound = { role = "ride", synth = "mph_ride909", why = "A ride fitted to a dance ride from Dean's library: a full wash, cut only below 760 Hz, fading in half a second, at half the rate." }
+# Fitted to the ride (matches/ride.toml, run 20261129T231745Z on Dean's Mac):
+# 3.218 against the hand-made ride's 4.123, 22% closer. Its check barely
+# heard ping, metal, bell, tone, band and bits: only its decay, ring, cut and
+# rate are sure.
+params = { decay = 0.498, ping = 0.6304, metal = 0.2085, ring = 1.123, bell = 0.782, tone = 8974, band = 0.9203, low = 761.6, bits = 20.79, crush = 0.4998 }
 gain_db = -4
 
 [voices.ride.mix]
@@ -98,7 +121,11 @@ send = { hall = -18 }
 # A syncopated two-bar figure, echoing deeper in the dubs.
 [voices.rim]
 grid = ". . . x . . x . . . . x . . x . | . x . . . . x . . . x . . . . ."
-sound = { role = "rim", synth = "mph_rim909", why = "A 909-style rim shot: resonators near 480 Hz and 1.45 kHz, struck once." }
+sound = { role = "rim", synth = "mph_rim909", why = "A hard house rim shot, fitted to one from Dean's library: resonators near 360 Hz and 1.1 kHz ringing for a quarter of a second, a loud click, driven almost square." }
+# Fitted to the rim shot (matches/rim.toml, run 20261129T232141Z on Dean's
+# Mac): 2.711 against the hand-made rim's 5.356, 49% closer. Its check found
+# every knob. Its drive is at the top of its range.
+params = { decay = 0.225, tune = 0.7521, snap = 0.6611, drive = 39.2 }
 
 [voices.rim.mix]
 highpass = 300
@@ -235,14 +262,15 @@ level = [[1, -14], [37, 0], [109, 0], [109, -10], [113, 0], [193, 0], [193, -10]
 # fourth in 1.2 seconds as the train passes (to B D E G B, a G major sixth,
 # in key at the drop), and fades away there as the section drops.
 [voices.horn]
-sound = { synth = "mph_horn", why = "A passing train horn as an air horn sounds: five chimes, each two reeds through a bell with a breath of air, tuned a few cents apart so the chord beats. It swells as it nears, with the ground's reflection sweeping through it, then falls a fourth and darkens as it passes." }
+sound = { synth = "mph_horn", why = "A passing train horn as an air horn sounds: five chimes, each two reeds through a bell with a breath of air, tuned a few cents apart so the chord beats. It swells for five seconds as it nears from the right, wide, as a far sound is in a room, crosses the stereo field as it passes, and falls a fourth and darkens as it goes, with a far wall sending it back." }
 chord = [0, 3, 5, 8, 12]
-# Fitted to the song's own horn (matches/horn.toml, run 20261129T110400Z on
-# Dean's Mac, REQ-MAT-07): 3.120 against the hand-made patch's 4.416, 29%
-# closer. The fall (bend, a fourth in the key) and when it starts stay the
-# score's. air keeps its default, as the known-answer check barely hears it,
-# and the chimes keep their spread, which one note can't show.
-params = { bend = -5, bend_s = 1.622, swell = 5.024, release = 1.901, detune = 15.62, brass = 2912, growl = 0.4129, ground = 0.003262, far = 0.04421, gone = 0.09502, rise = 4.361, fade = -2.232, shine = 1277 }
+# Fitted to the song's own horn, with its place (matches/horn.toml, run
+# 20261129T233658Z on Dean's Mac, REQ-MAT-07): 4.435 against the 5.944 of the
+# first fit, pinned here before (run 20261129T110400Z), 25% closer. The fall
+# (bend, a fourth in the key) and when it passes stay the score's, and the
+# chimes keep their spread, which one note can't show. Its check barely heard
+# air, ground and space.
+params = { bend = -5, bend_s = 2.241, brass = 1094, detune = 4.393, fade = -5.222, far = 0.07663, gone = 0.1003, ground = 0.09409, growl = 0.8763, release = 1.884, rise = 3.33, shine = 2345, swell = 5.383, air = 0.2991, width = 0.9121, travel = -0.4809, space = 0.09695, echo = 0.3389, echo_s = 0.1691 }
 cues = [[34, "horn"], [110, "horn"], [194, "horn"]]
 
 [voices.horn.mix]

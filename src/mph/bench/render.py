@@ -406,10 +406,14 @@ def can_render(variant: Variant, home: Path, *, only: str = "") -> str:
 
 
 def take(benchmark_id: str, variant: str, engine: str, home: Path) -> tuple[Score, Variant, str]:
-    """A take's score, its variant, and the engine it renders in."""
+    """A take's score, its variant, and the engine it renders in. Only the
+    Renoise take plays a voice's plug-in, so only its score keeps them
+    (REQ-REN-15)."""
     loaded = load(benchmark_id)
     score, chosen_variant = variant_of(loaded, variant or first_take(loaded, home, engine).name)
     chosen = pick_engine(chosen_variant.engine or engine, home, only=score.supercollider_only)
+    if chosen != "renoise":
+        score = replace(score, voices=tuple(replace(v, renoise=None) for v in score.voices))
     return score, chosen_variant, chosen
 
 

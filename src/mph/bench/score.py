@@ -177,6 +177,27 @@ class Play:
 
 
 @dataclass(frozen=True, slots=True)
+class Turn:
+    """A knob a Surge XT lab recipe turned (REQ-REN-15): its name, what it
+    showed then, and its raw value, from 0 to 1."""
+
+    name: str
+    shows: str
+    raw: float
+
+
+@dataclass(frozen=True, slots=True)
+class Plugged:
+    """How the Renoise take plays a voice (REQ-REN-15): a plug-in, a patch
+    file in its data folder, and the knobs to turn, in order."""
+
+    plugin: str  # as Renoise lists it, e.g. "Surge XT"
+    patch: str  # e.g. "patches_factory/Basses/Acid Classic.fxp"
+    kind: str = ""  # "AU" or "VST3" when it matters which
+    turn: tuple[Turn, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Voice:
     name: str
     sound: Sound
@@ -200,6 +221,7 @@ class Voice:
     strip: Strip | None = None  # its channel strip in a mix (REQ-MIX-01)
     syllables: tuple[str, ...] = ()  # one per step: a syllable where a note starts, else "-"
     phrases: tuple[Phrase, ...] = ()  # lines cued like clips (REQ-TRK-08)
+    renoise: Plugged | None = None  # what the Renoise take plays it on (REQ-REN-15)
 
     @property
     def melodic(self) -> bool:
@@ -381,6 +403,7 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
         "strip": voice.strip is None,
         "syllables": not voice.syllables,
         "phrases": not voice.phrases,
+        "renoise": voice.renoise is None,
     }
     for key in (k for k, empty in unused.items() if empty):
         shape.pop(key)
@@ -646,6 +669,58 @@ def _tokens(text: object) -> tuple[str, ...]:
     return tuple(n for n in str(text).split() if n != BAR)
 
 
+PLUGGED_KEYS = ("plugin", "patch", "kind", "turn")
+PLUGIN_KINDS = ("", "AU", "VST3")
+
+
+def _turn(where: str, entry: object) -> Turn:
+    """One knob of a recipe: [name, what it shows, raw value from 0 to 1]."""
+    if isinstance(entry, list) and len(entry) == 3:  # noqa: PLR2004 - name, shows, raw
+        name, shows, raw = entry
+        number = isinstance(raw, int | float) and not isinstance(raw, bool) and 0 <= raw <= 1
+        if isinstance(name, str) and name.strip() and isinstance(shows, str) and number:
+            return Turn(name.strip(), shows, float(raw))
+    raise ScoreError(
+        f"{where}: turn lists [knob, what it shows, raw value from 0 to 1], "
+        'like [["A Osc 1 Type", "Sine", 0.0667]]'
+    )
+
+
+def _plugged(name: str, raw: object) -> Plugged:
+    """A voice's renoise table (REQ-REN-15)."""
+    where = f"voice {name}: renoise"
+    if not isinstance(raw, dict):
+        raise ScoreError(f"{where} is a table of its own, [voices.{name}.renoise]")
+    unknown = sorted(set(raw) - set(PLUGGED_KEYS))
+    if unknown:
+        raise ScoreError(f"{where} has no {', '.join(unknown)}: it takes {', '.join(PLUGGED_KEYS)}")
+    plugin, patch, kind = raw.get("plugin"), raw.get("patch"), raw.get("kind", "")
+    if not isinstance(plugin, str) or not plugin.strip():
+        raise ScoreError(f'{where} names the plug-in, as Renoise lists it: plugin = "Surge XT"')
+    parts = patch.replace("\\", "/").split("/") if isinstance(patch, str) else []
+    if not parts or not parts[-1].endswith(".fxp") or parts[0] == "" or ".." in parts:
+        raise ScoreError(
+            f"{where} names a patch file inside the plug-in's data folder, like "
+            'patch = "patches_factory/Basses/Acid Classic.fxp"'
+        )
+    if kind not in PLUGIN_KINDS:
+        raise ScoreError(f'{where}: kind is "AU" or "VST3", or left out')
+    turns = raw.get("turn", [])
+    if not isinstance(turns, list):
+        raise ScoreError(f"{where}: turn is a list of knobs")
+    knobs = tuple(_turn(where, t) for t in turns)
+    return Plugged(plugin.strip(), "/".join(parts), str(kind), knobs)
+
+
+def _plays_plugin(voice: Voice) -> None:
+    """Only a synth voice plays a plug-in in the Renoise take (REQ-REN-15)."""
+    if voice.renoise is not None and (voice.clips or voice.slices or voice.sings):
+        raise ScoreError(
+            f"voice {voice.name}: only a synth voice plays a plug-in in the Renoise take, "
+            "not a recording's clips, a break's slices or a voice that sings (REQ-REN-15)"
+        )
+
+
 def _voice(name: str, raw: dict[str, Any]) -> Voice:
     ramp = raw.get("ramp")
     voice = Voice(
@@ -671,7 +746,9 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
         strip=_strip(name, raw),
         syllables=_tokens(raw.get("syllables", "")),
         phrases=_phrases(name, raw["phrases"]) if "phrases" in raw else (),
+        renoise=_plugged(name, raw["renoise"]) if "renoise" in raw else None,
     )
+    _plays_plugin(voice)
     if voice.phrases:
         if voice.notes or "gate" in raw or voice.accents or voice.slides or voice.syllables:
             raise ScoreError(

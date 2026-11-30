@@ -12,11 +12,16 @@
 # falls, its body's shape and drive, how long it holds and decays, and its
 # click. The score keeps the kick's pattern.
 #
-# `mph match analyse` on Dean's Mac (2026-11-29): it starts at 0 ms, and its
-# body holds near its peak (at about 102 ms, 4 dB down by 0.25 s) and then
-# falls 20 dB under its peak by 542 ms, 40 by 778 ms and 60 by 976 ms: about
-# a third of a second of hold before a 0.65 s decay, far longer than a 909's.
-# So hold reaches 0.4 s. Its pitch is about 51 Hz all the way.
+# The reference is the pack's tightest kick, a distorted one: 12 dB under its
+# peak 100 ms after it, 22 dB by 150 ms and 48 dB by 300 ms (20 dB by 150 ms,
+# 40 by 255 and 60 by 370), with its body at about 44 Hz, near the bass's F1
+# (Dean's Mac, 2026-11-30). The pack has six kicks in all. The first
+# reference, DRT_Kick_Drum_20, held full for a third of a second and fell
+# 20 dB only by 375 ms: fitted to it, the kick filled each beat, so the
+# score's pump was no longer heard in the whole mix (0.68 dB down after each
+# kick, where REQ-BEN-12 asks for 2) and the soft kick pushed onto the last
+# eighth of every fourth bar was lost in the one before it. A drive this hard
+# needs punch to reach 12.
 synth = "mph_kick909"
 score = "BM-LTFS-05"
 voice = "kick"
@@ -26,10 +31,10 @@ seed = 1
 tail_s = 0.5
 
 [reference]
-hash = "ea87205a46ddd340a3e7bc9391b6ffb2800f5818ea643afa12b14b630ec9d9de"
+hash = "bb037f7d82482d9244581ffb186383cf627e36fbc57c95baa4394d58e8207929"
 start_s = 0.0
-end_s = 1.3
-what = "DRT_Kick_Drum_20, from Loopmasters' Deep & Raw Techno (2016), in Dean's library"
+end_s = 0.6
+what = "DRT_Distorted_Kicks_16, from Loopmasters' Deep & Raw Techno (2016), in Dean's library"
 licence = "commercial-pack"
 
 [play]
@@ -39,8 +44,8 @@ length_s = 0.1
 
 [knobs]
 tune = [35, 80, "log"]
-decay = [0.1, 1.2, "log"]
-punch = [0.5, 6, "log"]
+decay = [0.05, 1.2, "log"]
+punch = [0.5, 12, "log"]
 click = [0, 1.5]
 sweep = [1.5, 12, "log"]
 drop = [0.01, 0.2, "log"]

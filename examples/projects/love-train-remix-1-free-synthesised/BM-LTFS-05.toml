@@ -262,10 +262,10 @@ level = [[1, -14], [37, 0], [109, 0], [109, -10], [113, 0], [193, 0], [193, -10]
 # with the strings' chord on the even bars, and over their E minor 7 on the
 # odd bars it adds the A and C of a C major 13th. Dean heard the E major chord
 # it had before as dissonant (rating 246, 2026-11-22): its G# rubbed against
-# the song's G and A. From the second beat of an even bar it swells for two
-# bars and a beat, peaks on the third beat of its third bar, then falls a
-# fourth in 1.2 seconds as the train passes (to B D E G B, a G major sixth,
-# in key at the drop), and fades away there as the section drops.
+# the song's G and A. From the second beat of an even bar it swells for 5.4
+# seconds, peaking just before the drop's first beat, then from that beat
+# falls a fourth over 2.2 seconds as the train passes (to B D E G B, a G
+# major sixth, in key at the drop), and fades away there as the section drops.
 [voices.horn]
 sound = { synth = "mph_horn", why = "A passing train horn as an air horn sounds: five chimes, each two reeds through a bell with a breath of air, tuned a few cents apart so the chord beats. It swells for five seconds as it nears from the right, wide, as a far sound is in a room, crosses the stereo field as it passes, and falls a fourth and darkens as it goes, with a far wall sending it back." }
 chord = [0, 3, 5, 8, 12]

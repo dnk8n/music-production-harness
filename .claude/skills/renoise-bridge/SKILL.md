@@ -290,6 +290,13 @@ beat both hearings of its start by more than they differ.
   duck doubles that, up to what a four-bar pattern of 512 lines holds.
 - A new song's track headroom is -6 dB: set it to 0 dB (REQ-REN-12), or
   every Renoise take comes out 6 dB quieter than its SuperCollider take.
+- A check that fails on one voice in the Renoise take only: look at what
+  else is heard in that voice's templates. They once came from one render
+  of the templates song, and the strings' last one, released over 1.4 s,
+  still faded into the horn's, so the horn's quiet start measured 0.64 off
+  its velocity (2026-11-30). Each voice's templates now render with the
+  others muted, and a long release gets a longer slot (REQ-BEN-01,
+  REQ-BEN-10).
 
 ## Dean's rule for takes
 

@@ -24,9 +24,10 @@ A hit is found by matching the voice's own sound, rendered alone, within
 through its loudest point (at least 20 ms, at most 250 ms, and never into
 the voice's next note), and it compares shape, not loudness. So a sound that
 swells in is found where it starts, not pulled late toward its louder part.
-Each sound is rendered alone held as scored, but for at most 0.75 s, so a
-long pad's release has died away before the next sound of that voice
-starts, 2 s later. The check names the hit that is furthest off.
+Each sound is rendered alone, held as scored but for at most 0.75 s, and
+the voice's next sound starts once its release has died away: 2 s later,
+or later for a synth whose release is longer than 1.25 s. The check names
+the hit that is furthest off.
 A note that starts while the voice's note before it still sounds, held
 into it or in its release (a legato line, or a pad's next chord), isn't
 matched: the note before covers its start, and a steady pitch looks the
@@ -40,6 +41,9 @@ is.
   On 2026-11-21, a legato vocoder line for the free version of remix 1
   matched one note 3.4 ms late, exactly one period of its D4, and 18% too
   loud, with every note on time, whatever its attack, release or scoop.
+  On 2026-11-30 the free remix's strings (a 1.4 s release) and its horn
+  (1.9 s) outlasted the 2 s: a strings chord held 0.75 s was still fading
+  as the next began.
 - **Verify:** measure, test
 
 ### REQ-BEN-02: Every benchmark has a written expectation
@@ -193,16 +197,23 @@ through Renoise (ADR-0009). The song has one track per voice. Synth voices
 are first rendered once by SuperCollider into one-shot samples, and break
 slices become Renoise slice markers. mph renders the song, again for
 determinism, then each track alone for its stem. The templates for matching
-come from a second small song with each voice's sounds spaced apart. Without
-Renoise, or with `--engine supercollider`, the render runs in SuperCollider
-alone as before. A benchmark with a melodic voice (glides, per-note filter
+come from a second small song with each voice's sounds spaced apart,
+rendered once for each voice with the others muted, as its stem is, so no
+other voice's sound reaches into its templates. Without Renoise, or with
+`--engine supercollider`, the render runs in SuperCollider alone as
+before. A benchmark with a melodic voice (glides, per-note filter
 envelopes) renders in SuperCollider either way, and asking for Renoise is
 refused with a plain reason. So does one with a sidechain (REQ-BEN-12) or a
 mix. An arranged track's `renoise` take renders all of them in Renoise
 (REQ-REN-09 to REQ-REN-11), and its `supercollider` take in SuperCollider.
 The report names the engine and its version.
-- **Why:** what Dean hears is the song he can open and change, while CI and
-  machines without Renoise can still render and test every benchmark.
+- **Why:** the song Dean hears is the one Dean can open and change, while
+  CI and machines without Renoise can still render and test every
+  benchmark. The templates were once cut from one render of them all. On
+  2026-11-30 the free remix's Renoise take measured its horn's one chord
+  0.64 off its velocity, with the chord on time: the strings' last
+  template was still fading into the horn's, and the fitted horn starts
+  far off and very quiet, so the strings drowned its start.
 - **Verify:** test
 
 ### REQ-BEN-11: Benchmarks belong to a project

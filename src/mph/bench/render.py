@@ -65,7 +65,7 @@ from mph.proc import Runner
 from mph.renoise import bridge
 from mph.renoise import plan as song_plan
 
-TEMPLATE_GAP_S = 2.0  # each template hit gets this long to itself
+TEMPLATE_GAP_S = 2.0  # each template hit gets at least this long to itself
 TEMPLATE_HOLD_S = 0.75  # and is held at most this long, so a pad's release ends before the next
 LEGATO_SLACK_S = 1e-6  # a note that starts as the one before falls silent isn't legato
 NOTE_PART = 0.5  # of a step: how much of each note the accent check compares
@@ -243,13 +243,25 @@ def _held(event: Event) -> float:
     return min(event.length_s, TEMPLATE_HOLD_S)
 
 
-def template_events(score: Score, found: Sequence[Event]) -> list[Event]:
-    """Each voice's distinct sounds, alone, at full velocity, one per gap."""
+def _slot_s(voice: Voice, releases: Mapping[str, float] | None) -> float:
+    """How long each of a voice's templates gets to itself: TEMPLATE_GAP_S,
+    or longer when a note held TEMPLATE_HOLD_S and then released would still
+    sound then, as a long pad's or a horn's would (REQ-BEN-01)."""
+    release = (releases or {}).get(voice.name, 0.0)
+    return max(TEMPLATE_GAP_S, TEMPLATE_HOLD_S + release + SAMPLE_MARGIN_S)
+
+
+def template_events(
+    score: Score, found: Sequence[Event], releases: Mapping[str, float] | None = None
+) -> list[Event]:
+    """Each voice's distinct sounds, alone, at full velocity, one per slot.
+    ``releases`` has each melodic voice's release in seconds."""
     out = []
     for voice in _templated(score):
+        slot = _slot_s(voice, releases)
         kinds = _kinds([e for e in found if e.voice == voice.name])
         out += [
-            replace(e, step=0, time_s=n * TEMPLATE_GAP_S, velocity=1.0, length_s=_held(e))
+            replace(e, step=0, time_s=n * slot, velocity=1.0, length_s=_held(e))
             for n, e in enumerate(kinds)
         ]
     return sorted(out, key=lambda e: (e.time_s, e.voice))
@@ -266,15 +278,19 @@ def template_score(score: Score, templates: Sequence[Event]) -> Score:
     )
 
 
-def spaced_templates(score: Score, found: Sequence[Event]) -> list[Event]:
-    """Templates one after another on whole lines, so one Renoise render holds them all."""
-    lines = math.ceil(TEMPLATE_GAP_S / score.step_s)
+def spaced_templates(
+    score: Score, found: Sequence[Event], releases: Mapping[str, float] | None = None
+) -> list[Event]:
+    """Templates one after another on whole steps, so one small Renoise song
+    holds them all. Each voice's are rendered alone (REQ-BEN-10)."""
     out: list[Event] = []
+    step = 0
     for voice in _templated(score):
+        steps = math.ceil(_slot_s(voice, releases) / score.step_s)
         for kind in _kinds([e for e in found if e.voice == voice.name]):
-            slot = len(out)
-            at = slot * lines * score.step_s
+            at = step * score.step_s
             out.append(replace(kind, step=0, time_s=at, velocity=1.0, length_s=_held(kind)))
+            step += steps
     return out
 
 
@@ -445,7 +461,7 @@ def _passes(
 def _render_supercollider(runner: Runner, tools: sc.Tools, setup: Setup) -> Rendered:
     score, plan, found, work = setup.score, setup.plan, setup.found, setup.folder / "work"
     stems, dry, master, again = _passes(runner, tools, setup)
-    templates = template_events(score, found)
+    templates = template_events(score, found, releases(score, plan))
     ref_plan = replace(plan, score=template_score(score, templates))
     ref_file = sc.render(runner, tools, ref_plan, templates, work / "templates.wav")
     names = [v.name for v in score.voices]
@@ -720,7 +736,7 @@ def renoise_job(
 ) -> tuple[dict[str, Any], list[Event]]:
     """The songs to build and render: the score, with each voice's stem dry and
     each ducked voice once more without its duck (REQ-REN-03), and the
-    templates."""
+    templates, each voice's alone (REQ-BEN-10)."""
     score, folder, work = setup.score, setup.folder, setup.folder / "work"
     tracks = renoise_tracks(setup, clips, synths)
     # The first render of a freshly built song starts ~30 samples late, so warm up first.
@@ -747,18 +763,34 @@ def renoise_job(
         save=str(folder / f"{score.id}.xrns"),
         renders=renders,
     )
-    templates = spaced_templates(score, setup.found)
+    templates = spaced_templates(score, setup.found, releases(score, setup.plan))
     solo_score = template_score(score, templates)
+    heard = _template_voices(templates)
     reference = song_plan.song(
         solo_score,
         templates,
         [replace(t, clips=()) if t.clips else t for t in tracks],  # clips have no templates
         rate=setup.rate,
         save=str(work / "templates.xrns"),
-        renders=[warm_up, {"file": str(work / "templates.wav")}],
+        renders=[warm_up]
+        + [
+            {"file": str(work / _template_file(v.name)), "solo": n}
+            for n, v in enumerate(score.voices, start=1)
+            if v.name in heard
+        ],
         seconds=solo_score.length_s,
     )
     return {"songs": [main, reference]}, templates
+
+
+def _template_voices(templates: Sequence[Event]) -> list[str]:
+    """The voices that have templates, in the order they come."""
+    return list(dict.fromkeys(t.voice for t in templates))
+
+
+def _template_file(voice: str) -> str:
+    """The render of the templates song with only ``voice`` heard (REQ-BEN-10)."""
+    return f"templates-{voice}.wav"
 
 
 def renoise_timeout_s(job: dict[str, Any]) -> float:
@@ -824,7 +856,8 @@ def _render_renoise(
         return _fit(data, length)
 
     (work / "warm-up.wav").unlink(missing_ok=True)
-    reference = take("templates.wav", round(template_score(score, templates).length_s * setup.rate))
+    template_frames = round(template_score(score, templates).length_s * setup.rate)
+    reference = {v: take(_template_file(v), template_frames) for v in _template_voices(templates)}
     stems = {v.name: take(f"stem-{v.name}.wav", frames) for v in score.voices}
     dry = {name: take(f"dry-{name}.wav", frames) for name in _ducked(score)}
     files = {"project": f"{score.id}.xrns"}
@@ -834,7 +867,7 @@ def _render_renoise(
         master=take("render.wav", frames),
         again=take("again.wav", frames),
         stems=stems,
-        reference={v.name: reference for v in score.voices},
+        reference=reference,
         templates=templates,
         tools={"renoise": str(outcome.get("renoise", "unknown"))},
         files=files,

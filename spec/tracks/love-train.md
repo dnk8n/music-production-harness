@@ -324,9 +324,10 @@ released over 430 ms).
   E3 G3 A3 C4 E4, a C major sixth over E, in the key. It shares every note
   with the strings' chord on the even bars, and over their E minor 7 on the
   odd bars it adds the A and C of a C major 13th. From the second beat of
-  an even bar it swells for 4.5 seconds to its peak on the third beat of
-  its third bar, holds, then on the drop falls a fourth in 1.2 seconds (to
-  a G major sixth, also in the key) and fades away there, darker. Cued at
+  an even bar it swells for 5.4 seconds, to just before the drop, then on
+  the drop falls a fourth over 2.2 seconds (to a G major sixth, also in the
+  key) and fades away there, darker: the fit to the song's horn below set
+  both lengths (they were 4.5 and 1.2 seconds by hand). Cued at
   bars 34, 110 and 194, as version 2's horns are, each fall lands a
   section. Dean heard the first version, an E major chord set against the
   harmony as the source's is, as dissonant and "too video game like"

@@ -383,7 +383,9 @@ def survey(
     for n, path in enumerate(files, start=1):
         rel = path.relative_to(data).as_posix()
         if rel in kept and kept[rel].stamp == stamp(path):
-            found.append(kept[rel])
+            # A name kept before names were read as Surge XT shows them, not
+            # as its XML writes them ("808s &amp; More"), is shown as it should be.
+            found.append(replace(kept[rel], name=html.unescape(kept[rel].name)))
             continue
         item, patch = describe(path, data)
         if patch is not None:

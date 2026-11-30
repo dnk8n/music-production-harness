@@ -13,7 +13,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -222,6 +222,9 @@ def test_the_survey_measures_every_patch_and_keeps_what_hasnt_changed(
     kept = {f.path: f for f in found.values()}
     assert lab.survey(synth, surge_data, kept) == list(kept.values())
     assert synth.loads == 6  # nothing changed, so nothing played again
+    hat = kept["patches_factory/Percussion/Hat.fxp"]
+    escaped = {**kept, hat.path: replace(hat, name="Hats &amp; More")}
+    assert by_name(lab.survey(synth, surge_data, escaped))["Hat"].name == "Hats & More"
     lead = surge_data / "patches_factory" / "Leads" / "Bright Lead.fxp"
     lead.write_bytes(fxp(patch_xml("Bright Lead", "Leads", osc=1)))
     later = lead.stat().st_mtime + 10

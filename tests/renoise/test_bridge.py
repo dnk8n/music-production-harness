@@ -353,6 +353,47 @@ def test_the_tool_runs_a_job_from_the_folder_to_a_result(tmp_path: Path) -> None
 
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-03")
+@pytest.mark.req("REQ-REN-15")
+def test_a_render_can_mute_tracks_and_the_song_is_saved_with_none_muted(tmp_path: Path) -> None:
+    # A take leaves the voices that play by chance out of its second pair of
+    # renders (REQ-REN-15) by muting their tracks, alone or with a solo.
+    cfg, installed, sample = _setup_tool(tmp_path)
+    out = tmp_path / "out"
+    kick: dict[str, luadata.Data] = {
+        "name": "kick",
+        "sample": str(sample),
+        "volume": 1.0,
+        "transpose": 0,
+        "fine_tune": 0,
+        "slices": [],
+        "notes": [{"line": 0, "delay": 0, "volume": 128}],
+    }
+    renders: list[luadata.Data] = [
+        {"file": str(out / "mix.wav")},
+        {"file": str(out / "no snare.wav"), "mute": [2]},
+        {"file": str(out / "kick.wav"), "solo": 1, "mute": [2]},
+        {"file": str(out / "nothing.wav"), "solo": 2, "mute": [2]},
+    ]
+    song: dict[str, luadata.Data] = {
+        "bpm": 120,
+        "lpb": 4,
+        "patterns": [{"lines": 16}],
+        "lines": 16,
+        "rate": 48000,
+        "tracks": [kick, {**kick, "name": "snare"}],
+        "save": str(out / "a.xrns"),
+        "renders": renders,
+    }
+    bridge.submit(cfg, "BM-1", {"songs": [song]})
+
+    seen = lua.run("job", str(installed), "14")
+
+    assert [r["active"] for r in seen["renders"]] == [["kick", "snare"], ["kick"], ["kick"], []]
+    assert seen["muted_at_save"] == [[], [], []]  # built, rendered, then the scratch song
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-03")
 @pytest.mark.parametrize(
     ("ticks", "options", "done"),
     [("8", (), True), ("8", ("slice=0",), False), ("14", ("slice=0",), True)],

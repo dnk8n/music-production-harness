@@ -76,7 +76,8 @@ class Renoise:
     bass and tone stems are their dry renders ducked ``duck_db`` at every
     kick, ``duck_late_s`` late (the tone's ``lag`` samples later still); and
     its stab, rendered with its sends, is the dry stab (unless ``muted``)
-    plus the thrown note's echo, ``echo_s`` later."""
+    plus the thrown note's echo, ``echo_s`` later; muted, it is silent unless
+    its sends ``leak``."""
 
     def __init__(
         self,
@@ -89,11 +90,13 @@ class Renoise:
         lag: int = 0,
         echo_s: float = 0.375,
         muted: bool = False,
+        leak: bool = False,
         patches_ignored: bool = False,
     ) -> None:
         self.cfg, self.keeps, self.quits = cfg, keeps, quits
         self.duck_db, self.duck_late_s, self.lag = duck_db, duck_late_s, lag
         self.echo_s, self.muted, self.patches_ignored = echo_s, muted, patches_ignored
+        self.leak = leak
         self.open = False
         self.opened: list[str] = []
         self.waited = 0.0
@@ -163,6 +166,8 @@ class Renoise:
         sent[at : at + len(t), 0] += 0.6 * blip  # the echo, on the left
         audio.write_float(renders["M stab dry.wav"], stab, 48000)
         audio.write_float(renders["M stab.wav"], sent, 48000)
+        echo = sent - stab * (0.0 if self.muted else 0.7)  # the echo alone
+        audio.write_float(renders["M stab muted.wav"], echo if self.leak else 0 * echo, 48000)
         return {"devices": built["described"], "shown": [{"song": "M", **built["shown"]}]}
 
     def plugged(self, job: Path) -> dict[str, Any]:
@@ -280,7 +285,11 @@ def test_the_check_passes_when_renoise_never_asks(
     assert "  sidechain: bass dip (dB): 24, limit 24 ± 1 (8 of 8 hits measured)" in out
     assert "  sidechain: bass dip reached (ms): 2.5, limit <= 5" in out
     assert "FAILED" not in out
-    assert "the stab keeps sounding while it sends, and its echo comes back on time" in out
+    assert "M stab muted: its peak is -inf dBFS" in out
+    assert (
+        "the stab keeps sounding while it sends, its echo comes back on time, "
+        "and muted it is silent, its sends too"
+    ) in out
     # Surge XT (REQ-REN-13): how Renoise lists it and frames its state, and its patches.
     assert "job 4: built, rendered and saved P, Surge XT as an Audio Unit and as a VST3" in out
     assert (
@@ -499,6 +508,12 @@ def test_the_check_fails_when_the_mixer_isnt_as_planned(
     assert "FAIL: the stab is " in out and "while it sends: its #Send mutes it" in out
     assert "the stab's echo should come back at 1.625 s" in out
     assert "the loudest sound then is at 1.375 s" in out
+    # A muted track whose sends go on would leave a voice that plays by chance
+    # in a take's null test (REQ-REN-15).
+    leaky = Renoise(cfg, leak=True)
+    assert renoise_check.check(cfg, leaky.runner(), home, leaky.clock()) == 1
+    out = capsys.readouterr().out
+    assert "FAIL: the stab, muted, still sounds: its sends go on (-10.6 dBFS)" in out
 
 
 @pytest.mark.req("REQ-REN-10")

@@ -71,6 +71,13 @@ mkdir -p "$XDG_RUNTIME_DIR"
 - Then the Mac: `scripts/mac-check origin/<branch>` for anything that touches
   renders, the Renoise bridge or the Keychain, and `scripts/renoise-check`
   for the bridge (the `mac-work` skill).
+- Don't change the checkout while a push runs: the pre-push hook's tests
+  take about 4 minutes, pre-commit fails a hook when files change under it
+  ("files were modified by this hook"), and a retry stashes the changes
+  away until it ends. To keep working, push from a clean worktree of the
+  commit instead: `git worktree add --detach <scratch>/push-wt HEAD`, then
+  `git push origin HEAD:<branch>` from there (2026-11-30). Never skip the
+  hook with `--no-verify`.
 
 ## Pictures for the docs
 

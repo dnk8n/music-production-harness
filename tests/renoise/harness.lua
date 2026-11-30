@@ -272,6 +272,7 @@ elseif mode == "job" then
   end
   print(json.encode({
     saved = state.saved,
+    muted_at_save = state.muted_at_save,
     renders = fake.renders,
     prompts = state.prompts,
     unsaved = state.unsaved,

@@ -156,7 +156,10 @@ showed and its raw value; leave out `changes`, which the knobs make. Add
 `kind = "AU"` or `"VST3"` only when it matters. The SuperCollider take
 keeps the voice's synth, and its hash doesn't change. Render the Renoise
 take on the Mac; the report lists the voice's sound as the patch and its
-knobs, at the level Surge XT itself plays it.
+knobs, at the level Surge XT itself plays it. Many patches play by chance
+(an oscillator that isn't retriggered, drift, noise): the take plays them as
+picked, its kit entry says so, and its null test and note timing leave them
+out (REQ-REN-15).
 
 ## Fitting a synth to a recorded sound
 

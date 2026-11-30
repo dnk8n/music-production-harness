@@ -28,7 +28,8 @@ A small Renoise tool (Lua, shipped in `src/mph/renoise/tool/`) watches a job
 folder under `data_dir/renoise/jobs/`. mph writes a job (the plan, as a Lua
 data table), and the tool starts a new song, builds it, saves the `.xrns`,
 renders each requested WAV (32-bit float at the production rate, with
-other tracks muted for a stem), saves it again, then writes a result file
+other tracks muted for a stem, or with the tracks it names muted), saves it
+again, then writes a result file
 with any error. It leaves nothing unsaved behind it (REQ-REN-08). The first render of a freshly
 built song starts about 30 samples late in Renoise 3.5.4, so mph asks for a
 throwaway warm-up render first and measures only the renders after it. A
@@ -520,6 +521,15 @@ for it:
   release: the room its templates get (REQ-BEN-01) and what counts as
   legato. The report lists the voice's sound as the plug-in and its patch,
   with the knobs turned.
+- **Its chance:** Surge XT seeds its chance from the clock: an oscillator
+  that isn't retriggered starts each note at a random point in its cycle,
+  drift wanders, and noise is noise, so many patches never play a note the
+  same way twice. The level render plays each voice's note twice, after a
+  warm-up, and a voice whose two renders don't null below -120 dBFS plays
+  by chance. It plays as picked, and the report says so. The take's null
+  test (REQ-AUD-05) renders the master twice more with those voices' tracks
+  muted, and compares the two; the master it delivers has them. Their notes
+  aren't timed against their templates either (REQ-BEN-01).
 - Its templates come from the plug-in too, in the templates song
   (REQ-BEN-10).
 - **Why:** Dean (2026-11-29) asked to explore Surge XT freely, each engine
@@ -538,9 +548,16 @@ for it:
   would take the patch and the types only in the render, so the check after
   the renders catches it. A Surge XT patch can be far louder or quieter
   than the synth it stands in for, and can ring for seconds, so its level
-  and its release come from Surge XT itself.
+  and its release come from Surge XT itself. Its chance is part of its
+  sound (unison voices that start apart, drift, noise): steadying it would
+  change what Dean picked, and noise can't be steadied, so the null test
+  leaves such a voice out and still holds the rest of the take to it.
+  A muted track's sends must go quiet with it, or the voice would still be
+  heard in its reverb and echo, so renoise-check mutes a track that sends
+  and listens for silence.
 - **Verify:** test, with the fake Renoise; inspect on the Mac with
   `scripts/renoise-check`: a voice from a factory patch, with a type turned
   and knobs after it, among them knobs that steady it (every oscillator
   retriggered, no drift), shows what its recipe says, plays the new type's
-  sound, and renders the same twice
+  sound, and renders the same twice; a track that sends, muted, is silent,
+  its sends too; the take of a score with a lab pick passes its null test

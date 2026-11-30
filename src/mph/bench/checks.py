@@ -225,11 +225,26 @@ def lead_in(levels: Mapping[str, float]) -> Check:
     )
 
 
-def determinism(first: Audio, second: Audio, *, null_limit_db: float | None = None) -> Check:
+def null_db(first: Audio, second: Audio) -> float:
+    """How far two renders of the same length are apart: the peak of their
+    difference in dBFS, -200 when they are the same."""
+    peak = float(abs(first - second).max()) if first.size else 0.0
+    return max(round(audio.db(peak), 1), -200.0) if peak else -200.0
+
+
+def determinism(
+    first: Audio,
+    second: Audio,
+    *,
+    null_limit_db: float | None = None,
+    left_out: Sequence[str] = (),
+) -> Check:
     """REQ-AUD-05: the same score rendered twice gives the same samples.
 
     SuperCollider must be bit-identical. Renoise passes a null test instead:
-    the two renders may differ only below ``null_limit_db`` (-120 dBFS)."""
+    the two renders may differ only below ``null_limit_db`` (-120 dBFS).
+    ``left_out`` names the voices muted in both, because their plug-in plays
+    by chance (REQ-REN-15)."""
     if null_limit_db is None:
         same_shape = first.shape == second.shape
         differing = int((first != second).sum()) if same_shape else -1
@@ -243,14 +258,17 @@ def determinism(first: Audio, second: Audio, *, null_limit_db: float | None = No
     if first.shape != second.shape:
         return Check("determinism: null test of a second render (dBFS)", 0.0, "same length", False)
     differing = int((first != second).sum())
-    peak = float(abs(first - second).max()) if first.size else 0.0
-    level = max(round(audio.db(peak), 1), -200.0) if peak else -200.0
+    level = null_db(first, second)
+    note = f"{differing} samples differ" if differing else "bit-identical"
+    if left_out:
+        plays = "plays" if len(left_out) == 1 else "play"
+        note += f"; without {', '.join(left_out)}, which {plays} by chance (REQ-REN-15)"
     return Check(
         "determinism: null test of a second render (dBFS)",
         level,
         f"<= {null_limit_db:g}",
         level <= null_limit_db,
-        f"{differing} samples differ" if differing else "bit-identical",
+        note,
     )
 
 

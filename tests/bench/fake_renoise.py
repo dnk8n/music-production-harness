@@ -12,17 +12,21 @@ instrument the note names (accented, or for its syllable), transposed from
 the zone's own note; a glide plays on the note before it; a cut or note-off fades over the
 synth's release. A plug-in instrument (REQ-REN-13) is a fake Surge XT,
 whatever its patch: each note a decaying sine at its pitch, faded over
-PLUGIN_RELEASE_S after its note-off. A render in the "mix" or "stem" mode ducks each target
+PLUGIN_RELEASE_S after its note-off. A patch whose first oscillator isn't
+retriggered starts each note at a random point in its cycle, a new one in
+every render, as Surge XT does: it seeds its chance from the clock
+(REQ-REN-15). A render in the "mix" or "stem" mode ducks each target
 with its Duck's automation (REQ-REN-11); the fake has no other mixer, so a
-mix's master is its ducked tracks' sum. Its result lists one device kind's
-parameters, and each mixed song (with no devices shown), as the real tool's
-does, and each plug-in's preset data: the patch it was given, or its own
-state framed as an Audio Unit's (REQ-REN-15).
+mix's master is its ducked tracks' sum, without the tracks a render mutes.
+Its result lists one device kind's parameters, and each mixed song (with no
+devices shown), as the real tool's does, and each plug-in's preset data: the
+patch it was given, or its own state framed as an Audio Unit's (REQ-REN-15).
 """
 
 from __future__ import annotations
 
 import base64
+import itertools
 import json
 import plistlib
 from collections.abc import Callable
@@ -47,6 +51,7 @@ OWN_PATCH = '<patch revision="21"><meta name="Init Saw" /><parameters /></patch>
 OWN_STATE = base64.b64encode(
     plistlib.dumps({"jucePluginState": surge.Patch(OWN_PATCH).state(), "name": "Untitled"})
 ).decode()
+CHANCE = itertools.count(1)  # each render's own chance, as Surge XT seeds its own from the clock
 
 
 def _played(path: str, track: dict[str, Any], rate: int) -> tuple[np.ndarray, float]:
@@ -86,24 +91,38 @@ def _synth(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.nd
     return piece
 
 
-def _plugin(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.ndarray]:
+def by_chance(track: dict[str, Any]) -> bool:
+    """Whether a track's fake Surge XT plays by chance: its patch's first
+    oscillator isn't retriggered."""
+    chunk = track.get("plugin", {}).get("chunk")
+    return bool(chunk) and surge.value(surge.find(chunk).patch, "a_osc1_retrigger") == "0"
+
+
+def _plugin(
+    track: dict[str, Any], rate: int, chance: np.random.Generator | None = None
+) -> Callable[[dict[str, Any]], np.ndarray]:
     """What the fake Surge XT plays for a note: a decaying sine at its pitch
-    (C-4 is MIDI's 60), at the instrument's volume."""
+    (C-4 is MIDI's 60), at the instrument's volume, from a random point in its
+    cycle when it plays by ``chance``."""
     seconds = np.arange(rate * 2) / rate
 
     def piece(note: dict[str, Any]) -> np.ndarray:
         hz = 440 * 2 ** ((note.get("note", 48) + 12 - 69) / 12)
-        tone = PLUGIN_LEVEL * np.exp(-PLUGIN_DECAY * seconds) * np.sin(2 * np.pi * hz * seconds)
+        phase = chance.uniform(0, 2 * np.pi) if chance is not None else 0.0
+        decay = PLUGIN_LEVEL * np.exp(-PLUGIN_DECAY * seconds)
+        tone = decay * np.sin(2 * np.pi * hz * seconds + phase)
         return np.repeat(tone[:, None], 2, axis=1).astype(np.float32) * float(track["volume"])
 
     return piece
 
 
-def _player(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.ndarray]:
+def _player(
+    track: dict[str, Any], rate: int, chance: np.random.Generator | None = None
+) -> Callable[[dict[str, Any]], np.ndarray]:
     """What each note of a track plays: its plug-in, its clip, its slice, its
     synth's zone, or the whole sound."""
     if "plugin" in track:
-        return _plugin(track, rate)
+        return _plugin(track, rate, chance)
     if "zones" in track:
         return _synth(track, rate)
     if "clips" in track:
@@ -120,10 +139,15 @@ def _player(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.n
     return piece
 
 
-def _track(song: dict[str, Any], track: dict[str, Any], frames: int) -> np.ndarray:
+def _track(
+    song: dict[str, Any],
+    track: dict[str, Any],
+    frames: int,
+    chance: np.random.Generator | None = None,
+) -> np.ndarray:
     rate = song["rate"]
     line_s = 60.0 / song["bpm"] / song["lpb"]
-    play = _player(track, rate)
+    play = _player(track, rate, chance)
     release_s = PLUGIN_RELEASE_S if "plugin" in track else track.get("release", 0.0)
     release = round(float(release_s) * rate)
     out = np.zeros((frames, 2), np.float32)
@@ -172,14 +196,22 @@ def perform(job: dict[str, Any]) -> list[str]:
     for song in job["songs"]:
         line_s = 60.0 / song["bpm"] / song["lpb"]
         frames = round(song["lines"] * line_s * song["rate"])
-        dry = [_track(song, t, frames) for t in song["tracks"]]
-        ducks = [_duck(song, n, frames) for n in range(len(dry))]
-        ducked = [t if d is None else t * d for t, d in zip(dry, ducks, strict=True)]
+        steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
+        ducks = [_duck(song, n, frames) for n in range(len(steady))]
         Path(song["save"]).write_bytes(b"fake xrns")
         for wanted in song["renders"]:
+            chance = np.random.default_rng(next(CHANCE))
+            dry = [
+                _track(song, t, frames, chance) if s is None else s
+                for s, t in zip(steady, song["tracks"], strict=True)
+            ]
+            ducked = [t if d is None else t * d for t, d in zip(dry, ducks, strict=True)]
             tracks = dry if wanted.get("mode") == "dry" else ducked
-            solo = wanted.get("solo")
-            mix = tracks[solo - 1] if solo else np.sum(tracks, axis=0)
+            solo, muted = wanted.get("solo"), set(wanted.get("mute", ()))
+            heard = [
+                t for n, t in enumerate(tracks, start=1) if n not in muted and solo in (None, n)
+            ]
+            mix = np.sum(heard, axis=0) if heard else np.zeros((frames, 2), np.float32)
             audio.write_float(Path(wanted["file"]), mix, song["rate"])
             files.append(wanted["file"])
     return files

@@ -32,7 +32,10 @@ A note that starts while the voice's note before it still sounds, held
 into it or in its release (a legato line, or a pad's next chord), isn't
 matched: the note before covers its start, and a steady pitch looks the
 same one period later. A line's first note, and every note after a rest,
-is.
+is. A plug-in voice that plays by chance (REQ-REN-15) isn't matched either:
+each of its notes starts at a point in its cycle that no other render
+shares, so its sound rendered alone can't fit it to the sample. The check
+names the voices it leaves out.
 - **Why:** a quantised groove that drifts sounds sloppy. We need to know the
   pipeline is sample-accurate before blaming the music. On 2026-11-13,
   BM-DRUM-02's fresh take failed at 5 ms with every hit on time. Its kick

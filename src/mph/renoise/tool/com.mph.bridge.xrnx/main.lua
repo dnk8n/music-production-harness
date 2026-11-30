@@ -6,9 +6,9 @@
 -- the open song if it's mph's. Then, for each song, it starts a new song,
 -- builds it (build.lua), saves it, renders each WAV, checks that its
 -- plug-ins' knobs still show what the plan says, and saves it again. A
--- render can solo a track and switch the mixer to a kind of render ("stem"
--- or "dry", mixer.lua); the song is saved with nothing muted and every
--- device as built. Last it saves the open song as mph's scratch song and
+-- render can solo a track, mute others, and switch the mixer to a kind of
+-- render ("stem" or "dry", mixer.lua); the song is saved with nothing muted
+-- and every device as built. Last it saves the open song as mph's scratch song and
 -- writes `<name>.result.json`, with the error if anything failed, the
 -- parameters of every kind of mixer device the songs used, and what each
 -- song's mixer devices and synth envelopes show once built. Heavy work runs
@@ -163,7 +163,7 @@ local function next_render()
     job.phase = "save" -- on the next idle step, after this change
     return
   end
-  build.solo(song, wanted.solo)
+  build.solo(song, wanted.solo, wanted.mute)
   build.switch(song, plan, wanted.mode)
   job.phase = "rendering"
   local options = {

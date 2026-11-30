@@ -156,7 +156,14 @@ def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
     # Then its first note alone, at full velocity and unit volume, sets its level.
     assert bass["volume"] == 1.0
     assert [n.get("note", "off") for n in bass["notes"]] == [24, "off"]  # C-2, let go
-    assert [r.get("solo") for r in level[0]["renders"]] == [1]
+    # After a warm-up, it is rendered twice: two renders that differ would show a
+    # patch that plays by chance, and this one plays the same both times.
+    assert [r.get("solo") for r in level[0]["renders"]] == [None, 1, 1]
+    assert [Path(r["file"]).name for r in main["renders"][:3]] == [
+        "warm-up.wav",
+        "render.wav",
+        "again.wav",
+    ]
     one_shot, rate = audio.read(outcome.folder / "sounds" / "bass.wav")
     gain_db = levels.gain_db(plugged().voice("bass"), levels.hit_loudness(one_shot, rate))
     tracks = {t["name"]: t for t in main["tracks"]}
@@ -170,7 +177,50 @@ def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
     entry = next(k for k in report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
     assert entry["sound"] == "Surge XT: patches_factory/Basses/Acid Classic.fxp"
     assert entry["turned"] == [["A Osc 1 Type", "Sine"], ["A Filter 1 Cutoff", "233.08 Hz"]]
-    assert entry["gain_db"] == gain_db
+    assert entry["gain_db"] == gain_db and entry["chance"] is False
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.req("REQ-AUD-05")
+def test_a_voice_that_plays_by_chance_is_left_out_of_the_null_test(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Surge XT seeds its chance from the clock: an oscillator that isn't
+    # retriggered starts each note at a random point, so its renders differ.
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    loose = ACID.replace("</parameters>", '<a_osc1_retrigger type="0" value="0" /></parameters>')
+    patch_file.write_bytes(fxp(surge.Patch(loose), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    _, _, (main, _) = (job["songs"] for job in fake.performed)
+    bass = 1 + [t["name"] for t in main["tracks"]].index("bass")
+    assert [(Path(r["file"]).name, r.get("mute")) for r in main["renders"][:4]] == [
+        ("warm-up.wav", None),
+        ("render.wav", None),  # the take as it plays, delivered
+        ("steady.wav", [bass]),  # and twice without the bass, for the null test
+        ("again.wav", [bass]),
+    ]
+    report = outcome.report
+    measured = {m["name"]: m for m in report["measurements"]}  # type: ignore[attr-defined]
+    assert [m for m in measured.values() if not m["passed"]] == []
+    left_out = "without bass, which plays by chance (REQ-REN-15)"
+    assert measured["determinism: null test of a second render (dBFS)"]["note"].endswith(left_out)
+    # Its notes start anywhere in their cycle, so no template fits them: the
+    # kick alone is timed.
+    timing = measured["timing: worst hit error (ms)"]
+    assert timing["note"].startswith("8 hits checked") and timing["note"].endswith(left_out)
+    entry = next(k for k in report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    assert entry["chance"] is True
+    assert "it plays by chance (its note rendered twice came out " in entry["why"]
 
 
 @pytest.mark.lua

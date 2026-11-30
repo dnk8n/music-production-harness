@@ -931,6 +931,7 @@ function fake.install(bundle_path)
   local state = {
     song = fake.new_song(),
     saved = {},
+    muted_at_save = {}, -- for each save, the sequencer tracks muted then
     prompts = {}, -- songs Renoise asked about saving
     unsaved = false, -- whether the open song has unsaved changes
     refuse_new_song = false,
@@ -950,6 +951,13 @@ function fake.install(bundle_path)
     handle:write("xrns")
     handle:close()
     state.saved[#state.saved + 1] = path
+    local muted = {}
+    for index = 1, state.song.sequencer_track_count do
+      if state.song.tracks[index].mute_state ~= renoise.Track.MUTE_STATE_ACTIVE then
+        muted[#muted + 1] = state.song.tracks[index].name
+      end
+    end
+    state.muted_at_save[#state.muted_at_save + 1] = muted
     state.song.file_name = path
     state.saved_this_tick = true
   end

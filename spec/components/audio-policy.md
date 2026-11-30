@@ -42,9 +42,13 @@ oversampled or uses band-limited oscillators, whatever the production rate.
 ### REQ-AUD-05: Deterministic renders
 Rendering the same score, config and sources twice gives bit-identical
 stems from SuperCollider NRT. For Renoise renders, the null test of two
-renders is below -120 dBFS.
+renders is below -120 dBFS, with any voice whose plug-in plays by chance
+muted in both (REQ-REN-15).
 - **Why:** reproducibility is what makes the system debuggable and the spec
-  meaningful.
+  meaningful. Surge XT seeds its chance from the clock, so a patch with any
+  in it (an oscillator that isn't retriggered, drift, noise) never renders a
+  note the same way twice; the take plays it as picked, and the rest of the
+  take is still held to the null test.
 - **Verify:** measure
 
 ### REQ-AUD-06: No empty bytes

@@ -195,6 +195,19 @@ models the hard case: a suspended plug-in plays no block until a render,
 and the harness's `silent` option turns the audio off, so the check after
 the renders is what catches it.
 
+Surge XT seeds its chance from the clock (`SurgeStorage::rngGen`, seeded
+from the system time): an oscillator that isn't retriggered starts each
+note at a random point in its cycle, and drift and noise draw from it too.
+So the level job renders each voice's note twice, after a warm-up, and a
+voice whose two renders don't null below -120 dBFS plays by chance
+(`Plugged.chance`). Its kit entry says so, its notes aren't timed against
+its templates (they can't fit a note that starts elsewhere in its cycle),
+and the take's null test compares two more renders of the master with its
+track muted (a render's `mute` list, `build.solo`), not the master it
+delivers. That relies on a muted track's sends going quiet too, which
+renoise-check's song M checks (the stab, soloed and muted, must be silent).
+The bench fake plays by chance when a patch's `a_osc1_retrigger` is 0.
+
 ## Exploring Surge XT's sounds
 
 Dean asked (2026-11-29) to explore Surge XT freely for each voice, as its

@@ -16,8 +16,10 @@ tool, then, in one Renoise that mph starts:
    REQ-BEN-12's own checks at every kick on a steady tone and on the bass,
    rendered in a take's order and measured as a render's report measures it,
    the stab must still sound on its own track
-   while it sends (its #Send keeps its source), and the stab's echo must come
-   back a dotted eighth after the note thrown into it. It prints each kind of
+   while it sends (its #Send keeps its source), the stab's echo must come
+   back a dotted eighth after the note thrown into it, and the stab muted
+   must be silent, its sends too (a take mutes the voices whose plug-in
+   plays by chance, REQ-REN-15). It prints each kind of
    device's parameters as Renoise names and shows them, the optional settings
    Renoise doesn't have or didn't take, the other settings in those devices'
    preset data, how far apart in samples each ducked render and its dry
@@ -108,6 +110,7 @@ KEPT_DB = 10.0  # the stab with its strip and sends on, at most this much under 
 ECHO_SEARCH_S = (1.36, 1.74)  # after the thrown note has died away, before the next note
 ECHO_SLACK_S = 0.015
 ECHO_FLOOR_DB = 20.0  # the echo, at most this much under the thrown note
+SILENT_DB = -120.0  # a muted track's render, sends and all, peaks under this (REQ-AUD-05's null)
 # The tone in M: one steady sine through both bars, ducked like the bass, so
 # the duck's shape can be read without notes starting under it. A little noise
 # in the sample tells one cycle of the sine from the next, so the renders'
@@ -309,7 +312,8 @@ def mixed_song(folder: Path, sample: Path) -> dict[str, luadata.Data]:
     then stems, the kick's first, then the ducked parts dry. A take's first
     stem follows the switch from the mix, and in Renoise 3.5.4 the bass's
     first 0.6 ms came out about 6 dB quieter when its stem did. Last, the
-    stab with its sends and without."""
+    stab with its sends, the stab muted (so its sends must go quiet too), and
+    the stab without its sends."""
     loaded = score.load_text(MIXED)
     events = score.events(loaded)
 
@@ -344,6 +348,7 @@ def mixed_song(folder: Path, sample: Path) -> dict[str, luadata.Data]:
         {"file": str(folder / "M dry.wav"), "solo": 2, "mode": "dry"},
         {"file": str(folder / "M tone dry.wav"), "solo": 4, "mode": "dry"},
         {"file": str(folder / "M stab.wav"), "solo": 3},  # with its strip, sends and their effects
+        {"file": str(folder / "M stab muted.wav"), "solo": 3, "mute": [3]},
         {"file": str(folder / "M stab dry.wav"), "solo": 3, "mode": "dry"},
     ]
     save = str(folder / "M.xrns")
@@ -657,9 +662,17 @@ def listen(folder: Path) -> None:
     mixed, rate = audio.read(folder / "M stab.wav")
     alone, _ = audio.read(folder / "M stab dry.wav")
     wrong = sends_wrong(mixed, alone, rate)
+    muted, _ = audio.read(folder / "M stab muted.wav")
+    peak = float(np.abs(muted).max()) if muted.size else 0.0
+    print(f"M stab muted: its peak is {audio.db(peak) if peak else -math.inf:.1f} dBFS")
+    if peak > 10 ** (SILENT_DB / 20):
+        wrong.append(f"the stab, muted, still sounds: its sends go on ({audio.db(peak):.1f} dBFS)")
     if wrong:
         raise CheckFailed("; ".join(wrong))
-    print("the stab keeps sounding while it sends, and its echo comes back on time")
+    print(
+        "the stab keeps sounding while it sends, its echo comes back on time, "
+        "and muted it is silent, its sends too"
+    )
 
 
 def has_vst3(home: Path) -> bool:

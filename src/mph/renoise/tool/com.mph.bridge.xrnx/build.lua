@@ -537,11 +537,16 @@ function M.shown(song, plan)
   }
 end
 
--- Mutes every sequencer track except `solo` (nil: none muted).
-function M.solo(song, solo)
+-- Mutes every sequencer track except `solo` (nil: none muted), and the
+-- tracks `muted` lists (their numbers) besides.
+function M.solo(song, solo, muted)
+  local silent = {}
+  for _, index in ipairs(muted or {}) do
+    silent[index] = true
+  end
   for index = 1, song.sequencer_track_count do
     local track = song:track(index)
-    if solo == nil or index == solo then
+    if (solo == nil or index == solo) and not silent[index] then
       track.mute_state = renoise.Track.MUTE_STATE_ACTIVE
     else
       track.mute_state = renoise.Track.MUTE_STATE_MUTED

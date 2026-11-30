@@ -5,9 +5,12 @@
 -- Job options: `refuse` (Renoise never starts a new song), `open=<path>`
 -- (someone has that song open before the first tick), `changed` (with
 -- unsaved changes) and `loading=<n>` (no song for the first n ticks, as while
--- one loads), and `slice=<s>` (a build pauses once it has run s seconds of
--- CPU time; 0 pauses at every chance). Each tick moves the clock on 1000 s,
--- so timeouts are quick.
+-- one loads), `slice=<s>` (a build pauses once it has run s seconds of
+-- CPU time; 0 pauses at every chance) and `silent` (the audio is off, so a
+-- plug-in plays no block until a render). Each tick moves the clock on
+-- 1000 s, so timeouts are quick. A build runs in a coroutine, as in
+-- Renoise, and each time it yields the plug-ins Renoise keeps playing play
+-- a block.
 
 local here = arg[0]:match("^(.*)/") or "."
 local tool_dir, mode = arg[1], arg[2]
@@ -91,6 +94,7 @@ local function instrument_state(instrument)
     plugin = {
       path = device.device_path,
       volume = properties.volume,
+      auto_suspend = properties.auto_suspend,
       chunk = device.loaded_chunk,
       shows = device_state(device).shows,
     }
@@ -222,7 +226,14 @@ elseif mode == "build" then
   local song = renoise.song()
   local plan = load_data(arg[3])
   local described = {}
-  local ok, problem = pcall(build.build, song, plan, described)
+  local builder = coroutine.create(function()
+    build.build(song, plan, described)
+  end)
+  local ok, problem = coroutine.resume(builder)
+  while ok and coroutine.status(builder) ~= "dead" do
+    fake.play_blocks() -- an idle step goes by
+    ok, problem = coroutine.resume(builder)
+  end
   local out = describe(song)
   out.error = (not ok) and tostring(problem) or nil
   out.described = described
@@ -242,6 +253,7 @@ elseif mode == "job" then
     options[key or arg[n]] = value or true
   end
   state.refuse_new_song = options.refuse == true
+  fake.silent = options.silent == true
   state.clock = 0
   os.time = function()
     return state.clock

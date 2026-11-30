@@ -78,7 +78,7 @@ if TYPE_CHECKING:  # librosa and scipy load only when a run matches
     from mph.match.views import Sound
 
 RATE = 48000
-SURGE_DATA = Path("/Library/Application Support/Surge XT")
+SURGE_DATA = surge.DATA
 PATCH_FOLDERS = ("patches_factory", "patches_3rdparty")
 PLUGIN = "/Library/Audio/Plug-Ins/VST3/Surge XT.vst3"
 SETTLE_S = 0.25  # Surge XT takes a new state on the next block it processes
@@ -599,16 +599,8 @@ def words(name: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", name.lower()))
 
 
-def model(name: str) -> bool:
-    """A knob that picks a unit's type: an oscillator's, a filter's, a
-    waveshaper's or an effect's ("A Osc 1 Type"; a filter's subtype isn't one)."""
-    return "type" in words(name)
-
-
-def in_turning_order(names: Iterable[str]) -> list[str]:
-    """The knobs' names, the types first, each lot in the order given."""
-    given = list(names)
-    return [n for n in given if model(n)] + [n for n in given if not model(n)]
+model = surge.picks_type  # the Renoise take turns a recipe the same way (REQ-REN-15)
+in_turning_order = surge.in_turning_order
 
 
 def scene_b(name: str) -> bool:

@@ -18,8 +18,17 @@ from mph.proc import Result
 from mph.renoise import bridge, luadata, surge
 from tests.fakes import FakeRunner
 from tests.renoise import lua
+from tests.renoise.test_surge import fxp
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "renoise_check.py"
+# Surge XT's "Init Saw", as its patch file holds it: the first oscillator a
+# Classic, with the Classic's own settings.
+INIT_SAW = '<patch revision="21"><meta name="Init Saw" /><parameters>'
+INIT_SAW += '<a_osc1_type type="0" value="0" />' + "".join(
+    f'<a_osc1_param{n} type="2" value="{v}" />'
+    for n, v in enumerate(("0.0", "0.5", "0.5", "0.0", "0.0", "0.1"))
+)
+INIT_SAW += '<a_osc1_param6 type="0" value="1" /></parameters></patch>'
 
 
 @pytest.fixture(scope="module")
@@ -29,6 +38,17 @@ def renoise_check() -> ModuleType:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(autouse=True)
+def surge_data(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Surge XT's data folder, with its "Init Saw" for job 6 (REQ-REN-15)."""
+    data = tmp_path / "Surge XT"
+    patch = data / "patches_factory" / "Templates" / "Init Saw.fxp"
+    patch.parent.mkdir(parents=True)
+    patch.write_bytes(fxp(surge.Patch(INIT_SAW), b"Init Saw"))
+    monkeypatch.setattr(surge, "DATA", data)
+    return data
 
 
 KICKS = [0.5 * beat for beat in range(8)]  # the mixed song's kicks: every beat for 2 bars
@@ -105,7 +125,7 @@ class Renoise:
             result: dict[str, Any] = {"ok": True, "files": [], "kept": []}
             if job.name.startswith("renoise-check-3"):
                 result.update(self.mixed(job))
-            if job.name.startswith(("renoise-check-4", "renoise-check-5")):
+            if job.name.startswith(("renoise-check-4", "renoise-check-5", "renoise-check-6")):
                 result.update(self.plugged(job))
             job.unlink()
             if job.name.startswith("renoise-check-2") and self.keeps:
@@ -265,7 +285,7 @@ def test_the_check_passes_when_renoise_never_asks(
     assert "job 4: built, rendered and saved P, Surge XT as an Audio Unit and as a VST3" in out
     assert (
         "  au: Audio/Generators/AU/aumu:SgXT:VmbA, named 'Surge XT', listed as "
-        "'AU: Surge Synth Team: Surge XT' ('Surge XT'); 34 parameters, 0 presets"
+        "'AU: Surge Synth Team: Surge XT' ('Surge XT'); 40 parameters, 0 presets"
     ) in out
     assert "    A Osc 1 Type: Classic | Classic | Alias (quantum 0)" in out  # described
     assert (
@@ -273,10 +293,10 @@ def test_the_check_passes_when_renoise_never_asks(
     ) in out  # the base64, shortened, in the CDATA section Renoise keeps it in
     assert "Surge XT's patch is in an XML property list's jucePluginState (keys: " in out
     assert (
-        "Surge XT's patch is in a VST3 preset's Comp chunk (chunks: Comp (2311 bytes), "
-        "Cont (0 bytes)): XML of 2241 bytes"
+        "Surge XT's patch is in a VST3 preset's Comp chunk (chunks: Comp (2665 bytes), "
+        "Cont (0 bytes)): XML of 2595 bytes"
     ) in out  # the VST3's, framed as Renoise frames it (renoise-check, 2026-11-29)
-    assert "34 parameters, 0 presets; its instrument is named 'vst3'" in out
+    assert "40 parameters, 0 presets; its instrument is named 'vst3'" in out
     assert (
         "job 5: patches compared by A Osc 1 Type, and steadied by A Osc 1 Retrigger, "
         "A Osc 2 Retrigger, A Osc 3 Retrigger, B Osc 1 Retrigger"
@@ -286,6 +306,21 @@ def test_the_check_passes_when_renoise_never_asks(
     assert "Q vstpatch: from 1.00 s, its root's second harmonic is 110.8 dB down" in out
     assert "Q patch, twice: the largest difference is 0 of its peak" in out
     assert "Surge XT took its patches, and plays them the same way twice" in out
+    # A score voice plays a lab recipe as the Renoise take does (REQ-REN-15): the
+    # detune is listed first, and the type is turned first.
+    assert (
+        "job 6: a score voice from patches_factory/Templates/Init Saw.fxp, its recipe turning "
+        "A Osc 1 Type to 'Sine' then A Osc 1 Unison Detune to '100.00 cents'"
+    ) in out
+    assert (
+        "  and steadying it: A Osc 1 Retrigger to 'On', A Osc 2 Retrigger to 'On', "
+        "A Osc 3 Retrigger to 'On', B Osc 1 Retrigger to 'On', B Osc 2 Retrigger to 'On', "
+        "B Osc 3 Retrigger to 'On', A Osc Drift to '0.000 %', B Osc Drift to '0.000 %'"
+    ) in out  # Surge XT seeds its chance from the clock, so R is steadied to render the same
+    assert "  recipe: A Osc 1 Type shows 'Sine', A Osc 1 Unison Detune shows '100.00 cents'" in out
+    assert "R recipe: from 1.00 s, its root's second harmonic is 110.8 dB down" in out
+    assert "R recipe, twice: the largest difference is 0 of its peak" in out
+    assert "Surge XT played the recipe: the type first, the knob after it kept" in out
     assert out.strip().endswith("PASS: Renoise never asked to save")
     assert renoise.opened == ["A.xrns", "B.xrns"] and not renoise.open
     # The tool from before is back, and the check's songs and A's copy are gone.

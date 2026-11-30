@@ -340,7 +340,8 @@ bridge names it after its voice again. The voice's
 level-matching gain (REQ-BEN-09) is the plug-in instrument's volume, so the
 track's own volume starts at 0 dB (REQ-REN-06). Notes reach the plug-in as
 MIDI notes: velocity from the volume column, and a note-off where each
-note's gate ends. In a voice with accents, a plain note is hit at three
+note's gate ends; a hit, which has no gate, plays middle C (C-4) and is let
+go a sixteenth note later, as the Surge XT lab plays one (REQ-REN-14). In a voice with accents, a plain note is hit at three
 quarters of an accented note's velocity, since velocity is how a plug-in
 hears an accent; its patch decides what that does. A chord (REQ-BEN-18) plays its notes side by side, a note
 column each, as a Renoise user writes one. A note tied into the next is held
@@ -484,31 +485,41 @@ them in a `renoise` table, as text:
 [voices.bass.renoise]
 plugin = "Surge XT"
 patch = "patches_factory/Basses/Acid Classic.fxp"
-turn = [["A Osc 1 Type", "Sine", 0.0667], ["A Filter 1 Cutoff", "233.08 Hz", 0.4375]]
+turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4375]]
 ```
 
 `patch` is a patch file in Surge XT's data folder (on a Mac,
 `/Library/Application Support/Surge XT`), read where it is, never copied.
-`turn` lists the recipe's knobs in the order the lab turned them, each with
-what it showed and its raw value. `kind` ("AU" or "VST3") picks a format
+`turn` lists the recipe's knobs in the order the lab turned them, each once,
+with what it showed and its raw value. `kind` ("AU" or "VST3") picks a format
 when it matters. Only the Renoise take reads the table: the SuperCollider
 take plays the voice's synth, and its hash doesn't change with the table.
 
 In the Renoise take, the voice's instrument is the plug-in (REQ-REN-13),
-not samples of its synth (REQ-REN-09):
+not samples of its synth (REQ-REN-09), and the take needs no SuperCollider
+for it:
 - **The patch:** the file's patch goes into Surge XT's state as Renoise
   frames it. mph learns that framing from Renoise itself first: it loads
-  the plug-in in a song of its own and reads back its preset data.
-- **The knobs:** each is turned to its raw value, in the recipe's order:
-  the knobs that pick a type first, then the rest once Surge XT has played
-  a block (Renoise doesn't suspend the plug-in, and the build waits a
-  quarter of a second), then another block. Each must then show what the
-  recipe says it showed, or the build fails naming it.
+  the plug-in, bare, in a song of its own and reads back its preset data.
+  A patch file that isn't there stops the render before Renoise starts.
+- **The knobs:** the bridge finds each knob by the name Surge XT gives it
+  as it loads, as the lab named it, and turns it to its raw value, in the
+  recipe's order: the knobs that pick a type first, then the rest. Renoise
+  doesn't suspend the plug-in, and the bridge lets it play a block (a
+  quarter of a second) after the patch, after the types and after the
+  rest. Each knob must then show what the recipe says it showed (the same
+  text in any case, or the same number and unit to within a step of the
+  last digit either shows), or the build fails naming it. After the
+  renders the knobs are checked again, and one that moved fails the job.
 - **Its level:** before the song is built, Renoise plays the voice's first
-  note (a drum's hit at middle C), on the plug-in alone, at full velocity
-  and unit volume, as SuperCollider renders a synth's one-shot, and that
-  sets the voice's level-matching gain (REQ-BEN-09). The report lists the
-  voice's sound as the plug-in and its patch.
+  note on the plug-in alone, at full velocity and unit volume, as
+  SuperCollider renders a synth's one-shot (a drum's hit at middle C, held
+  a sixteenth note), with four seconds more for it to ring out. That sets
+  the voice's level-matching gain (REQ-BEN-09), and how long the note rang
+  after its note-off, until it was 60 dB under its peak, is the voice's
+  release: the room its templates get (REQ-BEN-01) and what counts as
+  legato. The report lists the voice's sound as the plug-in and its patch,
+  with the knobs turned.
 - Its templates come from the plug-in too, in the templates song
   (REQ-BEN-10).
 - **Why:** Dean (2026-11-29) asked to explore Surge XT freely, each engine
@@ -521,10 +532,15 @@ not samples of its synth (REQ-REN-09):
   Renoise's own framing rather than writing one. Surge XT takes a turned
   knob on the next block it plays, and turning an oscillator's or an
   effect's type sets that unit's other settings then (REQ-REN-14), so the
-  types go first and the rest after a block, as the lab turned them. A
-  Surge XT patch can be far louder or quieter than the synth it stands in
-  for, so its level comes from Surge XT itself.
+  types go first and the rest after a block, as the lab turned them; it
+  takes a new patch on the next block too, which would undo knobs turned
+  before it. A Surge XT that played no block while the song was built
+  would take the patch and the types only in the render, so the check after
+  the renders catches it. A Surge XT patch can be far louder or quieter
+  than the synth it stands in for, and can ring for seconds, so its level
+  and its release come from Surge XT itself.
 - **Verify:** test, with the fake Renoise; inspect on the Mac with
   `scripts/renoise-check`: a voice from a factory patch, with a type turned
-  and a knob after it, shows what its recipe says, plays the new type's
+  and knobs after it, among them knobs that steady it (every oscillator
+  retriggered, no drift), shows what its recipe says, plays the new type's
   sound, and renders the same twice

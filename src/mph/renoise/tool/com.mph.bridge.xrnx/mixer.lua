@@ -409,19 +409,24 @@ local function settle_preset(device, setting, problems, label)
   end
 end
 
-local function settle(device, kind, setting, problems, label)
+-- The parameter a setting names, or nil with the problem added (none for an
+-- optional one).
+function M.find(device, setting, problems, label)
   local parameter = M.parameter(device, setting.names)
-  if parameter == nil then
-    if not setting.optional then
-      problems[#problems + 1] = string.format(
-        "%s: no parameter called %s (it has %s)",
-        label,
-        table.concat(setting.names, " or "),
-        names_of(device, setting.names)
-      )
-    end
-    return
+  if parameter == nil and not setting.optional then
+    problems[#problems + 1] = string.format(
+      "%s: no parameter called %s (it has %s)",
+      label,
+      table.concat(setting.names, " or "),
+      names_of(device, setting.names)
+    )
   end
+  return parameter
+end
+
+-- Turns `parameter`, of a device of kind `kind`, to the value that shows
+-- what the setting wants.
+function M.turn(kind, parameter, setting, problems, label)
   local value = M.value_for(kind, parameter, setting.unit, setting.value)
   if value == nil then
     problems[#problems + 1] =
@@ -430,7 +435,13 @@ local function settle(device, kind, setting, problems, label)
   end
   parameter.value = math.min(math.max(value, parameter.value_min), parameter.value_max)
 end
-M.settle = settle -- a plug-in instrument's settings are set the same way (build.lua)
+
+local function settle(device, kind, setting, problems, label)
+  local parameter = M.find(device, setting, problems, label)
+  if parameter ~= nil then
+    M.turn(kind, parameter, setting, problems, label)
+  end
+end
 
 -- Adds planned devices after a track's own mixer device, names and sets them,
 -- and records each kind's parameters in `described`. Anything already after

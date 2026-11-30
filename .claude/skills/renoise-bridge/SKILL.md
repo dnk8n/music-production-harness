@@ -153,7 +153,12 @@ note overlaps the next in the other columns so the synth plays it legato
   until renoise-check reports Renoise's. Jobs 4 and 5 of
   renoise-check print how Renoise lists the plug-in, every parameter across
   its range, the preset data around the chunk and what the chunk holds, then
-  load edited patches and check they took and play the same twice.
+  load edited patches and check they took and play the same twice. Job 6
+  plays a score voice with a Renoise table (a factory "Init Saw" turned to a
+  sine, its detune after it) through the render's own code; its recipe
+  steadies it too (every oscillator retriggered, no drift), since Surge XT
+  seeds its chance from the clock and a factory patch as it comes never
+  renders the same twice.
 - Surge XT takes a new state, or a turned knob, on the next block it
   processes. A sweep of its knobs (describing them, or settling a value by
   turning it) can leave the swept values in its state, such as an effect
@@ -164,6 +169,31 @@ note overlaps the next in the other columns so the synth plays it legato
   state: a patched VST3 Surge XT played the sine its state held while
   Renoise still showed "Classic" (renoise-check, 2026-11-29). Judge a
   patched plug-in by its state and its render, not by what Renoise shows.
+
+## A lab pick in the Renoise take
+
+A voice's `[voices.X.renoise]` table (REQ-REN-15) names the plug-in, the
+patch file (relative to Surge XT's data folder, `surge.DATA`) and the
+recipe's `turn` list, copied from the pick's `lab.json` recipe: `patch` and
+`turned`, as text. Only the Renoise take reads it. For such a voice the
+render (`render._plug_in`) runs two small jobs before the song's, in the
+same Renoise: one loads the plug-in bare and reads back its preset data,
+which is Renoise's own framing of Surge XT's state; the other plays the
+voice's first note on the plug-in alone (a hit at middle C, held a
+sixteenth note) for its level and for how long it rings after its note-off
+(to 60 dB under its peak), which gives its templates their room. Then the
+song's track loads the plug-in, the patch in that framing, and the knobs.
+
+The bridge (`setup_plugin` in build.lua) finds the knobs by name as soon
+as the plug-in loads (the names the lab saw), turns auto suspend off, and
+lets Surge XT play a block (`slice.wait`, three idle steps) after the
+patch, after the type knobs (the plan's first `types`) and after the rest.
+Each knob with `shows` must then show it, trimmed and in any case, or as
+the same number and unit within a step of the last digit; after the renders
+`main.lua` checks again, and a knob that moved fails the job. The fake
+models the hard case: a suspended plug-in plays no block until a render,
+and the harness's `silent` option turns the audio off, so the check after
+the renders is what catches it.
 
 ## Exploring Surge XT's sounds
 

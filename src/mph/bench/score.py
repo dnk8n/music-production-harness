@@ -682,7 +682,7 @@ def _turn(where: str, entry: object) -> Turn:
             return Turn(name.strip(), shows, float(raw))
     raise ScoreError(
         f"{where}: turn lists [knob, what it shows, raw value from 0 to 1], "
-        'like [["A Osc 1 Type", "Sine", 0.0667]]'
+        'like [["A Osc 1 Type", "Sine", 0.0909]]'
     )
 
 
@@ -709,6 +709,9 @@ def _plugged(name: str, raw: object) -> Plugged:
     if not isinstance(turns, list):
         raise ScoreError(f"{where}: turn is a list of knobs")
     knobs = tuple(_turn(where, t) for t in turns)
+    names = [k.name for k in knobs]
+    if twice := sorted({n for n in names if names.count(n) > 1}):
+        raise ScoreError(f"{where} turns {', '.join(twice)} twice: a recipe turns each knob once")
     return Plugged(plugin.strip(), "/".join(parts), str(kind), knobs)
 
 

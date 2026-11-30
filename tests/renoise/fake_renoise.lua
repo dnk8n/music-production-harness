@@ -17,7 +17,7 @@
 -- in Renoise; this fake's #Send starts with its source muted, the harder case
 -- for the tool, because Renoise's own default isn't known yet.
 
-local fake = { renders = {}, writes = 0 }
+local fake = { renders = {}, writes = 0, plugins = {} }
 
 -- A table whose field writes count as changes to the song.
 local function watched(object)
@@ -499,8 +499,9 @@ local CHOICES = {} -- each choice's number of choices, by its name
 
 -- The first oscillator's seven settings as Surge XT writes them, for the
 -- two types renoise-check uses: Surge XT sets them to the type's own when
--- its type is turned as a parameter, but a patch is loaded as it is
--- written (Dean's Mac, 2026-11-29). A Classic's width 1 is a Sine's feedback.
+-- its type is turned as a parameter, on the next block it plays, but a
+-- patch is loaded as it is written (Dean's Mac, 2026-11-29). A Classic's
+-- width 1 is a Sine's feedback.
 local OSC_SETTINGS = {
   Classic = { 'type="2" value="0.000000"', 'type="2" value="0.500000"',
     'type="2" value="0.500000"', 'type="2" value="0.000000"', 'type="2" value="0.000000"',
@@ -510,15 +511,21 @@ local OSC_SETTINGS = {
     'type="2" value="0.100000"', 'type="0" value="1"' },
 }
 
+local function cents(value) -- 0 to 1: up to 100 cents
+  return string.format("%.2f cents", value * 100)
+end
+
 -- Some of Surge XT's parameters for each of its two scenes, more than a
--- build lists when one isn't there (Surge XT has 775).
+-- build lists when one isn't there (Surge XT has 775). Turning the first
+-- oscillator's type is queued for the next block, which gives the
+-- oscillator the type's own settings, its unison detune among them.
 local function surge_parameters(settings)
   local found = {}
   local function add(...)
     found[#found + 1] = new_parameter({ ... })
   end
-  local function first_type(value) -- the first oscillator's settings follow its type
-    settings.a_osc1 = OSC_SETTINGS[stepped(OSCILLATORS)(value)] or settings.a_osc1
+  local function first_type(value)
+    settings.queued_type = stepped(OSCILLATORS)(value)
   end
   for _, scene in ipairs({ "A", "B" }) do
     for osc = 1, 3 do
@@ -528,6 +535,10 @@ local function surge_parameters(settings)
       add(scene .. " Osc " .. osc .. " Pitch", 0, 1, 0.5, 0, semitones)
       CHOICES[scene .. " Osc " .. osc .. " Retrigger"] = 2
       add(scene .. " Osc " .. osc .. " Retrigger", 0, 1, 0, 0, stepped({ "Off", "On" }))
+      add(scene .. " Osc " .. osc .. " Unison Detune", 0, 1, 0.1, 0, cents)
+      if turned then
+        settings.detune = found[#found]
+      end
     end
     add(scene .. " Osc Drift", 0, 1, 0, 0, percent)
     add(scene .. " Filter 1 Cutoff", 0, 1, 0.5, 0, cutoff)
@@ -571,9 +582,16 @@ local JUCE_DATA = string.rep("\0", 8) .. "private" .. le32(7) .. le32(0) .. "JUC
 -- (2026-11-29): the VST3's state is a VST3 preset whose "Comp" chunk holds
 -- the patch and JUCE's data, with an empty "Cont" chunk; the Audio Unit's is
 -- a binary property list, which this fake writes as XML (mph reads both).
+--
+-- Surge XT takes a new state, or a turned type, on the next block it plays
+-- (Dean's Mac, 2026-11-29), so loading preset data or turning the first
+-- oscillator's type only queues it, and `play` (a block) takes what's
+-- queued: the state first, then the type. Until then the preset data holds
+-- the state it had.
 local function new_plugin_device(info)
   local settings = { a_osc1 = OSC_SETTINGS.Classic }
   local parameters = surge_parameters(settings)
+  local queued_chunk = nil
   local object = {
     name = info.short_name,
     device_path = info.path,
@@ -655,7 +673,18 @@ local function new_plugin_device(info)
     if #written == #OSC_SETTINGS.Classic then
       settings.a_osc1 = written
     end
-    object.loaded_chunk = chunk
+    settings.queued_type = nil -- the patch is loaded as it is written
+  end
+  local function play() -- one block: what's queued takes effect
+    if queued_chunk then
+      load(queued_chunk)
+      queued_chunk = nil
+    end
+    if settings.queued_type then
+      settings.a_osc1 = OSC_SETTINGS[settings.queued_type] or settings.a_osc1
+      settings.queued_type = nil
+      settings.detune.value = settings.detune.value_default
+    end
   end
   return setmetatable({}, {
     __index = function(_, key)
@@ -679,13 +708,14 @@ local function new_plugin_device(info)
         local held = assert(value:match("<ParameterChunk>(.-)</ParameterChunk>"), "no chunk")
         local chunk = held:match("^<!%[CDATA%[(.-)%]%]>$") or held
         assert(not chunk:find("[^%w%+/=]"), "a chunk that isn't base64: " .. chunk:sub(1, 40))
-        load(chunk)
+        from_base64(chunk) -- a chunk that isn't a state fails here, as it would in Renoise
+        queued_chunk, object.loaded_chunk = chunk, chunk
       else
         object[key] = value
       end
       fake.writes = fake.writes + 1
     end,
-  })
+  }), play
 end
 
 -- Loading a plug-in names its instrument after it, as Renoise 3.5.4 does
@@ -697,10 +727,13 @@ local function new_plugin_properties(instrument)
     properties.available_plugins[#properties.available_plugins + 1] = info.path
   end
   properties.volume = 1.0
+  properties.auto_suspend = true -- suspended while silent: no blocks played (the hard case)
   function properties:load_plugin(path)
     for _, info in ipairs(PLUGINS) do
       if info.path == path then
-        self.plugin_device = new_plugin_device(info)
+        local device, play = new_plugin_device(info)
+        self.plugin_device = device
+        fake.plugins[#fake.plugins + 1] = { properties = self, play = play }
         self.plugin_loaded = true
         local au = info.path:find("/AU/", 1, true) ~= nil
         local kind = au and "AU: " or "VST3: "
@@ -714,6 +747,17 @@ local function new_plugin_properties(instrument)
 end
 
 fake.to_base64 = to_base64
+
+-- Renoise's audio engine plays a block: each loaded plug-in that isn't
+-- suspended plays it, unless the audio is off (`silent`). A render plays
+-- every plug-in.
+function fake.play_blocks(rendering)
+  for _, plugin in ipairs(fake.plugins) do
+    if rendering or not (fake.silent or plugin.properties.auto_suspend) then
+      plugin.play()
+    end
+  end
+end
 
 local function new_instrument()
   local instrument = {
@@ -862,6 +906,7 @@ function fake.new_song(file_name)
         end
       end
     end
+    fake.play_blocks(true)
     fake.renders[#fake.renders + 1] =
       { file = file, active = active, rate = options.sample_rate, devices_on = on }
     local handle = assert(io.open(file, "w"))
@@ -964,9 +1009,11 @@ function fake.install(bundle_path)
     state.unsaved = changed
   end
 
-  -- Drives Renoise's event loop: new documents, finished renders, idle notifiers.
+  -- Drives Renoise's event loop: blocks played, new documents, finished
+  -- renders, idle notifiers.
   function state.tick()
     local writes = fake.writes
+    fake.play_blocks() -- what a block changes counts as a change in this step
     state.saved_this_tick = false
     if state.new_song_wanted then
       state.new_song_wanted = false

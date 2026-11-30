@@ -10,15 +10,21 @@ plays that clip's sample (REQ-TRK-02); the pitch change resamples the sound.
 A sampled synth (REQ-REN-09) plays the zone its note falls in, from the
 instrument the note names (accented, or for its syllable), transposed from
 the zone's own note; a glide plays on the note before it; a cut or note-off fades over the
-synth's release. A render in the "mix" or "stem" mode ducks each target
+synth's release. A plug-in instrument (REQ-REN-13) is a fake Surge XT,
+whatever its patch: each note a decaying sine at its pitch, faded over
+PLUGIN_RELEASE_S after its note-off. A render in the "mix" or "stem" mode ducks each target
 with its Duck's automation (REQ-REN-11); the fake has no other mixer, so a
 mix's master is its ducked tracks' sum. Its result lists one device kind's
-parameters, and each mixed song (with no devices shown), as the real tool's does.
+parameters, and each mixed song (with no devices shown), as the real tool's
+does, and each plug-in's preset data: the patch it was given, or its own
+state framed as an Audio Unit's (REQ-REN-15).
 """
 
 from __future__ import annotations
 
+import base64
 import json
+import plistlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,10 +34,19 @@ import soundfile
 import soxr
 
 from mph.bench import audio
-from mph.renoise import bridge
+from mph.renoise import bridge, surge
 from tests.renoise import lua
 
 FULL = 0x80
+PLUGIN_LEVEL = 0.25  # the fake Surge XT's peak at full velocity and unit volume
+PLUGIN_DECAY = 3.0  # per second
+PLUGIN_RELEASE_S = 0.3
+# The fake Surge XT's own state, as Renoise frames an Audio Unit's: a property
+# list holding the patch under JUCE's key.
+OWN_PATCH = '<patch revision="21"><meta name="Init Saw" /><parameters /></patch>'
+OWN_STATE = base64.b64encode(
+    plistlib.dumps({"jucePluginState": surge.Patch(OWN_PATCH).state(), "name": "Untitled"})
+).decode()
 
 
 def _played(path: str, track: dict[str, Any], rate: int) -> tuple[np.ndarray, float]:
@@ -71,9 +86,24 @@ def _synth(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.nd
     return piece
 
 
+def _plugin(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.ndarray]:
+    """What the fake Surge XT plays for a note: a decaying sine at its pitch
+    (C-4 is MIDI's 60), at the instrument's volume."""
+    seconds = np.arange(rate * 2) / rate
+
+    def piece(note: dict[str, Any]) -> np.ndarray:
+        hz = 440 * 2 ** ((note.get("note", 48) + 12 - 69) / 12)
+        tone = PLUGIN_LEVEL * np.exp(-PLUGIN_DECAY * seconds) * np.sin(2 * np.pi * hz * seconds)
+        return np.repeat(tone[:, None], 2, axis=1).astype(np.float32) * float(track["volume"])
+
+    return piece
+
+
 def _player(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.ndarray]:
-    """What each note of a track plays: its clip, its slice, its synth's zone,
-    or the whole sound."""
+    """What each note of a track plays: its plug-in, its clip, its slice, its
+    synth's zone, or the whole sound."""
+    if "plugin" in track:
+        return _plugin(track, rate)
     if "zones" in track:
         return _synth(track, rate)
     if "clips" in track:
@@ -94,7 +124,8 @@ def _track(song: dict[str, Any], track: dict[str, Any], frames: int) -> np.ndarr
     rate = song["rate"]
     line_s = 60.0 / song["bpm"] / song["lpb"]
     play = _player(track, rate)
-    release = round(float(track.get("release", 0.0)) * rate)
+    release_s = PLUGIN_RELEASE_S if "plugin" in track else track.get("release", 0.0)
+    release = round(float(release_s) * rate)
     out = np.zeros((frames, 2), np.float32)
     notes = [n for n in track["notes"] if "glide" not in n]  # a glide bends the note before it
     starts = [round((n["line"] + n["delay"] / 256) * line_s * rate) for n in notes]
@@ -157,6 +188,30 @@ def perform(job: dict[str, Any]) -> list[str]:
 DESCRIBED = {"Audio/Effects/Native/Gainer": [{"name": "Gain", "shows": ["-INF dB", "0.000 dB"]}]}
 
 
+def _preset(plugin: dict[str, Any]) -> str:
+    """A plug-in's preset data: the patch it was given, else its own state."""
+    chunk = plugin.get("chunk") or OWN_STATE
+    return f"<ParameterChunk><![CDATA[{chunk}]]></ParameterChunk>"
+
+
+def _shown(job: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the tool reports of each song with a mixer or a plug-in."""
+    return [
+        {
+            "song": Path(song["save"]).stem,
+            "tracks": [],
+            "envelopes": [],
+            "plugins": [
+                {"track": t["name"], "preset": _preset(t["plugin"])}
+                for t in song["tracks"]
+                if "plugin" in t
+            ],
+        }
+        for song in job["songs"]
+        if "mix" in song or any("plugin" in t for t in song["tracks"])
+    ]
+
+
 class FakeRenoise:
     """The clock mph waits on, doing the tool's work when first asked to sleep."""
 
@@ -177,12 +232,10 @@ class FakeRenoise:
             result: dict[str, Any] = {"ok": False, "error": "could not load the kick"}
             if not self.broken:
                 result = {"ok": True, "renoise": "3.5.4 (fake)", "files": perform(job)}
-                mixed = [song for song in job["songs"] if "mix" in song]
-                if mixed:
+                if any("mix" in song for song in job["songs"]):
                     result["devices"] = DESCRIBED
-                    result["shown"] = [
-                        {"song": Path(s["save"]).stem, "tracks": [], "envelopes": []} for s in mixed
-                    ]
+                if shown := _shown(job):
+                    result["shown"] = shown
                 self.performed.append(job)
             (self.jobs / job_file.name.replace(".job.lua", ".result.json")).write_text(
                 json.dumps(result), "utf-8"

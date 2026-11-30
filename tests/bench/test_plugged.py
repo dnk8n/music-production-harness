@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from mph.bench import render, score
+from mph.bench import audio, levels, render, sc, score
 from mph.bench.score import Plugged, ScoreError, Turn
+from mph.renoise import bridge, surge
+from tests.bench.fake_renoise import FakeRenoise
+from tests.bench.test_render import cfg_for, renoise_ready, runner
+from tests.renoise.test_surge import fxp
 
 GATE = "x" + " ." * 15
 BASS = f"""
@@ -30,7 +35,7 @@ PLUGGED = """
 [voices.bass.renoise]
 plugin = "Surge XT"
 patch = "patches_factory/Basses/Acid Classic.fxp"
-turn = [["A Osc 1 Type", "Sine", 0.0667], ["A Filter 1 Cutoff", "233.08 Hz", 0.4375]]
+turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4375]]
 """
 
 
@@ -44,7 +49,7 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
     assert bass.renoise == Plugged(
         "Surge XT",
         "patches_factory/Basses/Acid Classic.fxp",
-        turn=(Turn("A Osc 1 Type", "Sine", 0.0667), Turn("A Filter 1 Cutoff", "233.08 Hz", 0.4375)),
+        turn=(Turn("A Osc 1 Type", "Sine", 0.0909), Turn("A Filter 1 Cutoff", "233.08 Hz", 0.4375)),
     )
     assert plugged().voice("kick").renoise is None
     as_vst3 = plugged(PLUGGED.replace('plugin = "Surge XT"', 'plugin = "Surge XT"\nkind = "VST3"'))
@@ -63,10 +68,14 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
         (("patches_factory/Basses/Acid Classic.fxp", "/etc/passwd.fxp"), "inside the plug-in's"),
         (("patches_factory/Basses/Acid Classic.fxp", "../../x.fxp"), "inside the plug-in's"),
         (("Acid Classic.fxp", "Acid Classic.wav"), "names a patch file"),
-        (('"Sine", 0.0667', '"Sine", 1.5'), "raw value from 0 to 1"),
-        (('"Sine", 0.0667', '"Sine"'), "turn lists"),
-        (('["A Osc 1 Type", "Sine", 0.0667]', '["", "Sine", 0.0667]'), "turn lists"),
-        (('"Sine", 0.0667', '"Sine", true'), "turn lists"),
+        (('"Sine", 0.0909', '"Sine", 1.5'), "raw value from 0 to 1"),
+        (('"Sine", 0.0909', '"Sine"'), "turn lists"),
+        (('["A Osc 1 Type", "Sine", 0.0909]', '["", "Sine", 0.0909]'), "turn lists"),
+        (('"Sine", 0.0909', '"Sine", true'), "turn lists"),
+        (
+            ('"A Filter 1 Cutoff", "233.08 Hz"', '"A Osc 1 Type", "Sine"'),
+            "turns A Osc 1 Type twice",
+        ),
     ],
 )
 def test_renoise_table_mistakes(change: tuple[str, str], message: str) -> None:
@@ -105,3 +114,74 @@ def test_only_the_renoise_take_hears_the_table(
     monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
     renoise_take, _, engine = render.take("BM-PLUG", "renoise", "auto", tmp_path)
     assert engine == "renoise" and renoise_take.voice("bass").renoise is not None
+
+
+ACID = '<patch revision="21"><meta name="Acid Classic" /><parameters>'
+ACID += '<a_osc1_type type="0" value="0" /></parameters></patch>'
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = tmp_path / "Surge XT"  # Surge XT's data folder, its patches read where they are
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    framing, level, (main, templates) = (job["songs"] for job in fake.performed)
+    # First Renoise loads Surge XT bare, so mph learns how it frames the plug-in's state.
+    (bare,) = framing
+    assert [t["plugin"] for t in bare["tracks"]] == [{"name": "Surge XT", "settings": []}]
+    assert bare["renders"] == []
+    # The patch goes into that framing, and the recipe's knobs are turned by raw value.
+    (bass,) = level[0]["tracks"]
+    plugin: dict[str, Any] = bass["plugin"]
+    found = surge.find(plugin["chunk"])
+    assert surge.name(found.patch) == "Acid Classic"
+    assert "property list's jucePluginState" in found.container  # Renoise's framing, kept
+    assert plugin["settings"] == [
+        {"name": "A Osc 1 Type", "value": 0.0909, "unit": "raw", "shows": "Sine"},
+        {"name": "A Filter 1 Cutoff", "value": 0.4375, "unit": "raw", "shows": "233.08 Hz"},
+    ]
+    assert plugin["types"] == 1
+    # Then its first note alone, at full velocity and unit volume, sets its level.
+    assert bass["volume"] == 1.0
+    assert [n.get("note", "off") for n in bass["notes"]] == [24, "off"]  # C-2, let go
+    assert [r.get("solo") for r in level[0]["renders"]] == [1]
+    one_shot, rate = audio.read(outcome.folder / "sounds" / "bass.wav")
+    gain_db = levels.gain_db(plugged().voice("bass"), levels.hit_loudness(one_shot, rate))
+    tracks = {t["name"]: t for t in main["tracks"]}
+    assert tracks["bass"]["plugin"] == plugin and "zones" not in tracks["bass"]
+    assert tracks["bass"]["volume"] == round(levels.linear(gain_db), 6)
+    assert tracks["kick"]["sample"].endswith("sounds/kick.wav")  # a sample of its synth
+    # Its templates come from Surge XT too, and the take passes.
+    assert {t["name"]: t.get("plugin") for t in templates["tracks"]}["bass"] == plugin
+    report = outcome.report
+    assert [m for m in report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+    entry = next(k for k in report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    assert entry["sound"] == "Surge XT: patches_factory/Basses/Acid Classic.fxp"
+    assert entry["turned"] == [["A Osc 1 Type", "Sine"], ["A Filter 1 Cutoff", "233.08 Hz"]]
+    assert entry["gain_db"] == gain_db
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+def test_a_patch_surge_xt_lacks_stops_the_render(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(surge, "DATA", tmp_path / "Surge XT")
+    monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+    with pytest.raises(sc.RenderError, match=r"bass: Surge XT has no patch .*Acid Classic"):
+        render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())

@@ -1,4 +1,5 @@
-"""Surge XT's patches as Renoise keeps them (spec/components/renoise.md: REQ-REN-13).
+"""Surge XT's patches as Renoise keeps them (spec/components/renoise.md: REQ-REN-13,
+REQ-REN-15).
 
 Renoise keeps a plug-in instrument's own state in its preset data, in base64,
 in a CDATA section between ``<ParameterChunk>`` tags (``bare`` takes the base64
@@ -34,7 +35,12 @@ holds the component's state in JUCE's own base64 (``juce_decode``), and that
 is the patch with JUCE's data after it (Dean's Mac, 2026-11-29).
 ``host_patch`` reads the patch there and ``host_state`` puts one in, for
 scripts/surge_lab.py. Surge XT's own patch files (.fxp) are a VST2 program
-around the patch (``read_fxp``).
+around the patch (``read_fxp``), in Surge XT's data folder (``DATA``).
+
+Surge XT takes a turned knob on the next block it plays, and turning a knob
+that picks a type (``picks_type``) gives that unit the type's own settings
+then, so the lab and the Renoise take turn a recipe's knobs in the same
+order (``in_turning_order``): the types first, a block, then the rest.
 """
 
 from __future__ import annotations
@@ -45,8 +51,9 @@ import html
 import plistlib
 import re
 import struct
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 TAG = b"sub3"
 HEADER = struct.Struct("<4s7i")  # the tag, the XML's size, each oscillator's wavetable's
@@ -78,6 +85,21 @@ OSC_TYPES = {
         ("2", "70.000000", "1"), ("2", "0.100000", ""), ("0", "1", ""),
     ),
 }  # fmt: skip
+
+
+DATA = Path("/Library/Application Support/Surge XT")  # on a Mac: its patches and wavetables
+
+
+def picks_type(name: str) -> bool:
+    """A knob that picks a unit's type: an oscillator's, a filter's, a
+    waveshaper's or an effect's ("A Osc 1 Type"; a filter's subtype isn't one)."""
+    return "type" in re.findall(r"[a-z0-9]+", name.lower())
+
+
+def in_turning_order(names: Iterable[str]) -> list[str]:
+    """The knobs' names, the types first, each lot in the order given."""
+    given = list(names)
+    return [n for n in given if picks_type(n)] + [n for n in given if not picks_type(n)]
 
 
 class SurgeError(ValueError):
@@ -149,6 +171,15 @@ def bare(chunk: str) -> str:
     if text.startswith(CDATA[0]) and text.endswith(CDATA[1]):
         text = text[len(CDATA[0]) : -len(CDATA[1])]
     return "".join(text.split())
+
+
+def preset_chunk(preset: str) -> str:
+    """A plug-in's own state in a device's preset data, as Renoise keeps it:
+    the base64 between ``<ParameterChunk>`` tags, out of its CDATA section."""
+    start, end = preset.find("<ParameterChunk>"), preset.find("</ParameterChunk>")
+    if start < 0 or end < start:
+        raise SurgeError("the plug-in's preset data has no <ParameterChunk>")
+    return bare(preset[start + len("<ParameterChunk>") : end])
 
 
 def _decoded(chunk: str) -> bytes:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 from importlib import resources
@@ -10,7 +11,7 @@ import pytest
 from mph import config
 from mph.bench import rerender
 from mph.proc import Result
-from mph.renoise import bridge, luadata
+from mph.renoise import bridge, luadata, surge
 from tests.fakes import FakeRunner
 from tests.renoise import lua
 
@@ -372,6 +373,61 @@ def test_a_build_goes_on_across_idle_steps(
         assert json.loads(result.read_text("utf-8"))["ok"] is True
         assert len(seen["renders"]) == 2 and len(seen["saved"]) == 5
         assert seen["prompts"] == [] and seen["unsaved"] is False
+
+
+def _surge_job(tmp_path: Path) -> dict[str, luadata.Data]:
+    """A song whose one voice plays Surge XT: a patch, then a type and a knob after it."""
+    xml = '<patch revision="21"><meta name="mph" /><parameters>'
+    xml += '<a_osc1_type type="0" value="0" /></parameters></patch>'
+    settings: list[luadata.Data] = [
+        {"name": "A Osc 1 Type", "value": 1 / 11, "unit": "raw", "shows": "Sine"},
+        {"name": "A Osc 1 Unison Detune", "value": 0.25, "unit": "raw", "shows": "25.00 cents"},
+    ]
+    plugin: dict[str, luadata.Data] = {
+        "name": "Surge XT",
+        "kind": "VST3",
+        "chunk": base64.b64encode(surge.Patch(xml).state()).decode(),
+        "settings": settings,
+        "types": 1,
+    }
+    track: dict[str, luadata.Data] = {
+        "name": "keys",
+        "sample": "",
+        "volume": 1.0,
+        "plugin": plugin,
+        "notes": [{"line": 0, "delay": 0, "volume": 128, "note": 48}],
+    }
+    song: dict[str, luadata.Data] = {
+        "bpm": 120,
+        "lpb": 4,
+        "patterns": [{"lines": 16}],
+        "lines": 16,
+        "rate": 48000,
+        "tracks": [track],
+        "save": str(tmp_path / "out" / "a.xrns"),
+        "renders": [{"file": str(tmp_path / "out" / "mix.wav")}],
+    }
+    return {"songs": [song]}
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+def test_a_plug_in_that_took_its_patch_only_in_the_render_fails_the_job(tmp_path: Path) -> None:
+    cfg, installed, _ = _setup_tool(tmp_path)
+    result = bridge.submit(cfg, "BM-1", _surge_job(tmp_path))
+    seen = lua.run("job", str(installed), "40")
+    assert json.loads(result.read_text("utf-8"))["ok"] is True  # it played blocks as it was built
+    assert len(seen["renders"]) == 1 and seen["unsaved"] is False
+
+    # With the audio off, Surge XT takes the patch and the type only once the render plays
+    # it: the knobs turned after them are lost, and the job says so.
+    shutil.rmtree(bridge.jobs_dir(cfg))
+    late = bridge.submit(cfg, "BM-2", _surge_job(tmp_path))
+    lua.run("job", str(installed), "40", "silent")
+    assert json.loads(late.read_text("utf-8"))["error"].splitlines() == [
+        "after the renders, keys: A Osc 1 Type shows Classic, not Sine",
+        "after the renders, keys: A Osc 1 Unison Detune shows 10.00 cents, not 25.00 cents",
+    ]
 
 
 @pytest.mark.lua

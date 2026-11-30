@@ -117,17 +117,19 @@ class Setting:
     name: str
     value: float | str
     unit: str = "choice"
+    shows: str = ""  # what it must show once set, as a lab recipe's knob did (REQ-REN-15)
 
 
 @dataclass(frozen=True, slots=True)
 class Plugin:
-    """A voice's plug-in instrument (REQ-REN-13)."""
+    """A voice's plug-in instrument (REQ-REN-13, REQ-REN-15)."""
 
     name: str  # as Renoise lists it, e.g. "Surge XT"
     kind: str = ""  # "AU" or "VST3" when it matters which; "" takes the first found
     chunk: str = ""  # its patch, as Renoise keeps the plug-in's state (base64); "" keeps its own
     settings: tuple[Setting, ...] = ()  # set after the patch, in order
     describe: bool = False  # report what every parameter shows across its range (first)
+    types: int = 0  # how many of the first settings pick a type: a block is played after them
 
 
 @dataclass(frozen=True, slots=True)
@@ -299,11 +301,22 @@ def melodic_notes(score: Score, events: Sequence[Event], track: Track) -> list[d
     return [note for _, _, note in sorted(placed, key=lambda p: (p[0], p[1]))]
 
 
-def notes(score: Score, events: Sequence[Event], name: str) -> list[dict[str, Data]]:
+def hit_held_s(score: Score) -> float:
+    """How long a plug-in holds a hit before its note-off: a sixteenth note, as
+    the Surge XT lab plays one (REQ-REN-13)."""
+    return score.beat_s / 4
+
+
+def notes(
+    score: Score, events: Sequence[Event], name: str, *, held_s: float = 0.0
+) -> list[dict[str, Data]]:
+    """A voice's hits, slices or clips, each cut where it must stop and, with
+    ``held_s``, let go that long after it starts unless the next comes first."""
     line_s = seconds_per_line(score)
     placed: list[tuple[int, int, dict[str, Data]]] = []
     taken: set[int] = set()
-    for event in (e for e in events if e.voice == name):
+    own = [e for e in events if e.voice == name]
+    for event in own:
         line, delay = place(event.time_s, line_s)
         note: dict[str, Data] = {"line": line, "delay": delay, "volume": volume(event.velocity)}
         if event.slice:
@@ -312,7 +325,12 @@ def notes(score: Score, events: Sequence[Event], name: str) -> list[dict[str, Da
             note["clip"] = event.clip
         placed.append((line, delay, note))
         taken.add(line)
-    for time_s in _offs(score, events, name):
+    offs = _offs(score, events, name)
+    if held_s:
+        starts = sorted(e.time_s for e in own)
+        nexts = [*starts[1:], math.inf][: len(starts)]
+        offs += [t + held_s for t, after in zip(starts, nexts, strict=True) if after > t + held_s]
+    for time_s in sorted(offs):
         line, delay = place(time_s, line_s)
         if line not in taken:  # a new note on that line cuts the old one anyway
             off: dict[str, Data] = {"line": line, "delay": delay, "volume": 0, "off": True}
@@ -374,10 +392,10 @@ def plugin_notes(score: Score, events: Sequence[Event], name: str) -> list[dict[
     hears them overlap and plays them legato (gliding, if it's set to). A new
     note in the same columns ends the one before. In a voice with accents, a
     plain note is hit softer than an accented one: velocity is how a plug-in
-    hears an accent. A hit plays C-4."""
+    hears an accent. A hit plays C-4 for a sixteenth note."""
     own = sorted((e for e in events if e.voice == name), key=lambda e: e.time_s)
     if not any(e.pitch for e in own):
-        return notes(score, events, name)
+        return notes(score, events, name, held_s=hit_held_s(score))
     shape = score.voice(name).chord or (0,)
     line_s = seconds_per_line(score)
     banks = _banks(own, len(shape))
@@ -407,10 +425,16 @@ def _plugin(plugin: Plugin) -> dict[str, Data]:
         found["kind"] = plugin.kind
     if plugin.chunk:
         found["chunk"] = plugin.chunk
-    settings: list[Data] = [
-        {"name": s.name, "value": s.value, "unit": s.unit} for s in plugin.settings
-    ]
+    settings: list[Data] = []
+    for setting in plugin.settings:
+        entry: dict[str, Data] = {"name": setting.name, "value": setting.value}
+        entry["unit"] = setting.unit
+        if setting.shows:
+            entry["shows"] = setting.shows
+        settings.append(entry)
     found["settings"] = settings
+    if plugin.types:
+        found["types"] = plugin.types
     if plugin.describe:
         found["describe"] = True
     return found

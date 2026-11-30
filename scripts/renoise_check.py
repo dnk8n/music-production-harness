@@ -36,7 +36,18 @@ tool, then, in one Renoise that mph starts:
    state back. Each patched instrument must show the sine and the new name,
    sound like a sine (its root's second harmonic far under a saw's) and render
    the same twice, with every oscillator retriggered and no drift;
-6. B is opened the same way, and Renoise is asked to quit.
+6. a sixth job builds R, a score voice that plays Surge XT as the Renoise
+   take does (REQ-REN-15): a factory patch whose first oscillator is a
+   saw ("Init Saw"), read from Surge XT's data folder and put in the Audio
+   Unit's state as P showed it, then a recipe that turns the oscillator to
+   a sine and its unison detune all the way up, the detune listed first,
+   and steadies the voice as job 5 steadies its patches (every oscillator
+   retriggered, no drift: Surge XT seeds its chance from the clock). The
+   bridge must turn the type first, and every knob must show what the
+   recipe says, after the build and again after the renders (the bridge
+   fails the job otherwise). The voice must sound like a sine and render
+   the same twice;
+7. B is opened the same way, and Renoise is asked to quit.
 
 If a step fails, the check still asks the Renoise it started to quit.
 
@@ -49,6 +60,7 @@ back. Sources, renders and the catalogue aren't touched.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import shutil
@@ -62,7 +74,7 @@ from typing import Any
 import numpy as np
 
 from mph import config, proc
-from mph.bench import audio, checks, sampling, score
+from mph.bench import audio, checks, render, sampling, score
 from mph.config import Config
 from mph.proc import Runner
 from mph.renoise import bridge, luadata, surge
@@ -206,6 +218,15 @@ PATCH_NAME = "mph renoise-check"
 SAW_GAP_DB = 15.0  # a sine's second harmonic is at least this much further down than a saw's
 SAME_LIMIT = 1e-6  # two renders this close, against their peak, are the same
 DIFFERENCES_SHOWN = 10
+RECIPE_PATCH = "patches_factory/Templates/Init Saw.fxp"  # a saw, so the sine after it is heard
+SINE_RAW = 1 / 11  # Surge XT 1.3's twelve oscillator types, from Classic: the Sine's raw value
+RECIPE = """
+[voices.recipe.renoise]
+plugin = "Surge XT"
+kind = "AU"
+patch = "{patch}"
+turn = [{turns}]
+"""
 
 
 class CheckFailed(RuntimeError):
@@ -687,10 +708,10 @@ def found_song(folder: Path, vst3: bool) -> dict[str, luadata.Data]:
 def chunk_of(preset: str) -> str:
     """A plug-in's own state in its preset data: the base64, out of the CDATA
     section Renoise keeps it in."""
-    start, end = preset.find("<ParameterChunk>"), preset.find("</ParameterChunk>")
-    if start < 0 or end < start:
-        raise CheckFailed("the plug-in's preset data has no <ParameterChunk>")
-    return surge.bare(preset[start + len("<ParameterChunk>") : end])
+    try:
+        return surge.preset_chunk(preset)
+    except surge.SurgeError as missing:
+        raise CheckFailed(str(missing)) from None
 
 
 def words(name: str) -> set[str]:
@@ -755,6 +776,86 @@ def patched_song(
     renders = [(track, n) for n, (track, _) in enumerate(tracks, start=1)]
     renders += [(f"{track} again", n) for track, n in renders if track == "patch"]
     return plugged_song(folder, "Q", tracks, renders), osc[0], problems
+
+
+def saw_patch() -> str:
+    """A factory patch whose first oscillator is a Classic (a saw), by its path
+    in Surge XT's data folder: "Init Saw", else the first such patch."""
+    if (surge.DATA / RECIPE_PATCH).is_file():
+        return RECIPE_PATCH
+    for path in sorted((surge.DATA / "patches_factory").rglob("*.fxp")):
+        try:
+            _, patch = surge.read_fxp(path.read_bytes())
+        except surge.SurgeError:
+            continue
+        if surge.value(patch, "a_osc1_type") == "0":
+            return str(path.relative_to(surge.DATA))
+    raise CheckFailed(f"no factory patch with a saw in {surge.DATA / 'patches_factory'}")
+
+
+def recipe_turns(
+    described: Sequence[dict[str, Any]], osc: str, detune: str
+) -> list[tuple[str, str, float]]:
+    """R's recipe, each knob with what it shows at its raw value: the detune all
+    the way up, listed before the type it belongs to, the type a sine, then
+    every oscillator retriggered and no drift, so that Surge XT's chance
+    doesn't change the voice between two renders (as ``steadying`` does)."""
+    shown = {p["name"]: [str(s).strip() for s in p["shows"]] for p in described}
+    turns = [(detune, shown[detune][-1], 1.0), (osc, "Sine", SINE_RAW)]
+    turns += [(name, shown[name][-1], 1.0) for name in named(described, "retrigger")]
+    return turns + [(name, shown[name][0], 0.0) for name in named(described, "osc", "drift")]
+
+
+def recipe_song(
+    folder: Path, found: dict[str, dict[str, Any]], described: Sequence[dict[str, Any]]
+) -> tuple[dict[str, luadata.Data], str, str]:
+    """Song R: a score voice with a Renoise table, as a lab pick reaches the
+    Renoise take (REQ-REN-15), made by the render's own code: its patch read
+    from Surge XT's data folder and put in the Audio Unit's state as P showed
+    it, and its recipe's knobs turned by raw value. The recipe lists the
+    detune before the type, so the bridge must put the type first. Returns
+    the song, and the type's and the detune's parameters."""
+    osc = sorted(named(described, "a", "osc", "1", "type"), key=len)
+    detune = sorted(named(described, "a", "osc", "1", "detune"), key=len)
+    if not osc or not detune:
+        raise CheckFailed(f"{SURGE} has no parameters like 'A Osc 1 Type' and 'A Osc 1 Detune'")
+    turns = ", ".join(
+        f"[{json.dumps(name)}, {json.dumps(shows)}, {raw!r}]"
+        for name, shows, raw in recipe_turns(described, osc[0], detune[0])
+    )
+    table = RECIPE.format(patch=saw_patch(), turns=turns)
+    voice = PLUGGED.format(name="recipe") + table
+    loaded = score.load_text(f'id = "RC-RECIPE"\nbpm = 120\nbars = 2\n{voice}')
+    voices = [loaded.voice("recipe")]
+    framed = {(SURGE, "AU"): chunk_of(found["au"]["preset"])}
+    plugin = render.plugin_instruments(voices, render.patches(voices), framed)["recipe"]
+    renders = [("recipe", 1), ("recipe again", 1)]
+    return plugged_song(folder, "R", [("recipe", plugin)], renders), osc[0], detune[0]
+
+
+def recipe_wrong(folder: Path, made: dict[str, dict[str, Any]], osc: str, detune: str) -> list[str]:
+    """What's wrong with R: its state must hold the sine, it must sound like
+    one (against P's saw), and it must render the same twice."""
+    shows = shows_of(made["recipe"])
+    print(f"  recipe: {osc} shows {shows.get(osc)!r}, {detune} shows {shows.get(detune)!r}")
+    wrong = []
+    if (held := held_in(made["recipe"], "a_osc1_type")) != str(SINE):
+        wrong.append(f"recipe: its state holds a_osc1_type={held}, not {SINE} (the sine)")
+    saw, rate = audio.read(folder / "P au.wav")
+    gap, _ = harmonic_db(saw, rate)
+    sound, _ = audio.read(folder / "R recipe.wav")
+    found, start = harmonic_db(sound, rate)
+    print(f"R recipe: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down")
+    if math.isnan(found):
+        wrong.append("R recipe is silent")
+    elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
+        wrong.append(f"R recipe doesn't sound like a sine ({found:.1f} dB, a saw {gap:.1f})")
+    again, _ = audio.read(folder / "R recipe again.wav")
+    apart = difference(sound, again)
+    print(f"R recipe, twice: the largest difference is {apart:.2g} of its peak")
+    if apart > SAME_LIMIT:
+        wrong.append(f"R recipe doesn't render the same twice ({apart:.2g} of its peak apart)")
+    return wrong
 
 
 def onset_s(flat: np.ndarray, rate: int) -> float:
@@ -1056,6 +1157,24 @@ class Check:
         if wrong:
             raise CheckFailed(f"{SURGE} didn't take its patches:\n  " + "\n  ".join(wrong))
         print(f"{SURGE} took its patches, and plays them the same way twice")
+        self.recipe(folder, found, described)
+
+    def recipe(
+        self, folder: Path, found: dict[str, dict[str, Any]], described: Sequence[dict[str, Any]]
+    ) -> None:
+        planned, osc, detune = recipe_song(folder, found, described)
+        settings = planned["tracks"][0]["plugin"]["settings"]
+        turned = " then ".join(f"{s['name']} to {s['shows']!r}" for s in settings[:2])
+        steady = ", ".join(f"{s['name']} to {s['shows']!r}" for s in settings[2:])
+        print(f"job 6: a score voice from {saw_patch()}, its recipe turning {turned}")
+        print(f"  and steadying it: {steady}")
+        outcome = self.job("renoise-check-6", [planned])
+        made = {p["track"]: p for s in outcome.get("shown", []) for p in s["plugins"]}
+        print("job 6: built, rendered and saved R; its knobs showed the recipe's after both")
+        wrong = recipe_wrong(folder, made, osc, detune)
+        if wrong:
+            raise CheckFailed(f"{SURGE} didn't play the recipe:\n  " + "\n  ".join(wrong))
+        print(f"{SURGE} played the recipe: the type first, the knob after it kept")
 
     def quit(self) -> None:
         self.asked_to_quit = True

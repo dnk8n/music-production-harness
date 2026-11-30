@@ -139,6 +139,25 @@ voices come back:
 - A free version with cleared vocal samples (Freesound and other free
   sources) is the next variant of issue #68.
 
+A free version's Renoise take plays Surge XT, each voice explored on its
+own terms in the Surge XT lab (REQ-REN-14; the `renoise-bridge` skill runs
+it). When Dean picks a candidate ("bass 3"), copy its recipe from the
+lab's `lab.json` into the score voice as a Renoise table (REQ-REN-15):
+
+```toml
+[voices.bass.renoise]
+plugin = "Surge XT"
+patch = "patches_factory/Basses/Acid Classic.fxp"  # the recipe's patch, as lab.json has it
+turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4375]]
+```
+
+`turn` is the recipe's `turned` list as it stands, each knob with what it
+showed and its raw value; leave out `changes`, which the knobs make. Add
+`kind = "AU"` or `"VST3"` only when it matters. The SuperCollider take
+keeps the voice's synth, and its hash doesn't change. Render the Renoise
+take on the Mac; the report lists the voice's sound as the patch and its
+knobs, at the level Surge XT itself plays it.
+
 ## Fitting a synth to a recorded sound
 
 A synth made by hand can be fitted to a recording, such as the song's own

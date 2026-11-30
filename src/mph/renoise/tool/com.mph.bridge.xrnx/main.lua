@@ -1,10 +1,11 @@
--- mph bridge (spec/components/renoise.md, REQ-REN-03, REQ-REN-08).
+-- mph bridge (spec/components/renoise.md, REQ-REN-03, REQ-REN-08, REQ-REN-15).
 --
 -- Watches mph's job folder. A job (`<name>.job.lua`) is a Lua data table that
 -- mph wrote: a list of songs, each with its plan, where to save it, and the
 -- renders wanted, and where scratch songs go. For a job this tool first saves
 -- the open song if it's mph's. Then, for each song, it starts a new song,
--- builds it (build.lua), saves it, renders each WAV, and saves it again. A
+-- builds it (build.lua), saves it, renders each WAV, checks that its
+-- plug-ins' knobs still show what the plan says, and saves it again. A
 -- render can solo a track and switch the mixer to a kind of render ("stem"
 -- or "dry", mixer.lua); the song is saved with nothing muted and every
 -- device as built. Last it saves the open song as mph's scratch song and
@@ -153,6 +154,10 @@ local function next_render()
   job.render = job.render + 1
   local wanted = plan.renders[job.render]
   if wanted == nil then
+    local problems = build.check_plugins() -- a knob lost in a render fails the job (REQ-REN-15)
+    if #problems > 0 then
+      error(table.concat(problems, "\n"), 0)
+    end
     build.solo(song, nil)
     build.switch(song, plan, "mix")
     job.phase = "save" -- on the next idle step, after this change

@@ -411,8 +411,14 @@ def test_a_plug_in_plays_a_chord_side_by_side_and_a_hit_at_c4() -> None:
         (17, 0, 3, "off"),
     ]
     assert song_plan.note_columns(loaded, found, "keys") == 3
-    # A drum voice's hits play C-4, as a sample's do, in one column.
-    assert song_plan.plugin_notes(loaded, found, "hat") == song_plan.notes(loaded, found, "hat")
+    # A drum voice's hits play C-4, as a sample's do, in one column, each let go a
+    # sixteenth note later, as the Surge XT lab plays a hit.
+    hat = song_plan.plugin_notes(loaded, found, "hat")
+    assert hat == song_plan.notes(loaded, found, "hat", held_s=loaded.beat_s / 4)
+    assert [(n["line"], n.get("off", False)) for n in hat] == [
+        (0, False), (2, True), (8, False), (10, True), (16, False), (18, True), (24, False),
+        (26, True),
+    ]  # fmt: skip
     assert song_plan.note_columns(loaded, found, "hat") == 1
     # A tied chord takes twice its notes' columns, and a track has 12.
     wide = score.load_text(
@@ -515,7 +521,7 @@ def test_the_tool_loads_a_plug_in_its_patch_and_its_settings(tmp_path: Path) -> 
     # Asked to, it first reports what each parameter shows across its range.
     described = {p["name"]: p["shows"] for p in built["described"][VST3]}
     assert described["A Osc 1 Type"] == ["Classic", "Classic", "Alias"]
-    assert len(described) == 34 and AU not in built["described"]
+    assert len(described) == 40 and AU not in built["described"]
     # Its preset data holds the state it has now: the patch, and the setting on it.
     chunk = plugins[0]["preset"].split("<ParameterChunk>")[1].split("</ParameterChunk>")[0]
     assert chunk.startswith("<![CDATA[") and chunk.endswith("]]>")  # as Renoise keeps it
@@ -542,8 +548,53 @@ def test_a_plug_in_or_parameter_renoise_lacks_fails_naming_look_alikes(tmp_path:
     )
     built = lua.run("build", str(_plugin_song(tmp_path, wrong, hat)))
     assert built["error"].splitlines() == [
-        # Of its 34 parameters, those sharing the most words with the one asked for.
+        # Of its 40 parameters, those sharing the most words with the one asked for.
         "keys: no parameter called A Osc 1 Typo"
-        " (it has 34, among them A Osc 1 Type, A Osc 1 Pitch, A Osc 1 Retrigger)",
+        " (it has 40, among them A Osc 1 Type, A Osc 1 Pitch, A Osc 1 Retrigger,"
+        " A Osc 1 Unison Detune)",
         "keys: A Osc 2 Type never shows Theremin",
+    ]
+
+
+def _recipe(*turns: tuple[str, float, str], types: int = 1) -> song_plan.Plugin:
+    """Surge XT given a patch, then the knobs a lab recipe turned, each by its raw value."""
+    patch = _surge({"a_osc1_type": 0, "a_amp_eg_release": 0.6})
+    settings = tuple(song_plan.Setting(name, raw, "raw", shows) for name, raw, shows in turns)
+    return song_plan.Plugin("Surge XT", "VST3", patch, settings, types=types)
+
+
+SINE = ("A Osc 1 Type", 1 / 11, "sine")  # in any case
+DETUNE = ("A Osc 1 Unison Detune", 0.25, "25.00 cents")
+CUTOFF = ("A Filter 1 Cutoff", 0.4375, "367.3 Hz")  # a digit short of what it shows
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+def test_a_recipe_turns_the_types_then_the_rest_once_a_block_has_played(tmp_path: Path) -> None:
+    keys = _recipe(SINE, DETUNE, CUTOFF)
+    built = lua.run("build", str(_plugin_song(tmp_path, keys, song_plan.Plugin("Surge XT"))))
+
+    assert "error" not in built
+    first, second = built["instrument_states"]
+    assert (first["plugin"]["auto_suspend"], second["plugin"]["auto_suspend"]) == (False, False)
+    shows = first["plugin"]["shows"]
+    assert (shows["A Osc 1 Type"], shows["A Osc 1 Unison Detune"]) == ("Sine", "25.00 cents")
+    assert (shows["A Filter 1 Cutoff"], shows["A Amp EG Release"]) == ("367.33 Hz", "870.6 ms")
+    # The patch went in, then Sine's own oscillator settings with the type, then the knobs.
+    chunk = built["shown"]["plugins"][0]["preset"]
+    now = surge.find(chunk.split("<ParameterChunk>")[1].split("</ParameterChunk>")[0]).patch
+    assert (surge.name(now), surge.value(now, "a_osc1_type")) == ("mph", "1")
+    assert surge.value(now, "a_osc1_param2") == "1"  # Sine's FM behaviour, where Classic has 0.5
+    assert float(surge.value(now, "a_osc1_unison_detune") or 0) == pytest.approx(0.25)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+def test_a_knob_that_does_not_show_what_its_recipe_says_fails_the_build(tmp_path: Path) -> None:
+    # Taken for one lot, the type takes effect on the block after the detune, which it undoes.
+    late = _recipe(SINE, DETUNE, ("A Filter 1 Cutoff", 0.4375, "233.08 Hz"), types=0)
+    built = lua.run("build", str(_plugin_song(tmp_path, late, song_plan.Plugin("Surge XT"))))
+    assert built["error"].splitlines() == [
+        "keys: A Osc 1 Unison Detune shows 10.00 cents, not 25.00 cents",
+        "keys: A Filter 1 Cutoff shows 367.33 Hz, not 233.08 Hz",
     ]

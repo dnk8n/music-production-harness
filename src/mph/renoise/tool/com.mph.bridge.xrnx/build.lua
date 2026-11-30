@@ -1,5 +1,5 @@
 -- Builds one song from a plan table (spec/components/renoise.md: REQ-REN-01, REQ-REN-06,
--- REQ-REN-09 to REQ-REN-13; spec/components/tracks.md: REQ-TRK-02, REQ-TRK-04).
+-- REQ-REN-09 to REQ-REN-13, REQ-REN-15; spec/components/tracks.md: REQ-TRK-02, REQ-TRK-04).
 -- Pure use of the Renoise API, so tests can run it against a fake `renoise`.
 --
 -- A song plan:
@@ -11,8 +11,9 @@
 --                label (its instrument's name), release (seconds),
 --                more = { { name, zones, instrument }, ... } or nil: its other
 --                       instruments, accented or for a syllable (REQ-BEN-19),
---                plugin = { name, kind, chunk, settings = { { name, value, unit }, ... },
---                           describe } or nil: a plug-in instrument (REQ-REN-13),
+--                plugin = { name, kind, chunk, settings = { { name, value, unit, shows }, ... },
+--                           types, describe } or nil: a plug-in instrument (REQ-REN-13,
+--                           REQ-REN-15),
 --                columns: note columns (a plug-in's chords and legato notes),
 --                notes = { { line, delay, volume, note | slice | clip | off,
 --                            sound (into more), glide, column }, ... } }, ... }
@@ -29,6 +30,7 @@ M.AHDSR = "Modulation/AHDSR"
 M.NOTE_OFF = 120
 M.C4 = 48
 M.GLIDE = "0G"
+M.BLOCK_STEPS = 3 -- idle steps a plug-in gets to play a block: about a quarter of a second
 M.NAMES = { "C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-" }
 
 -- A Renoise note as it shows in a pattern: 48 is C-4.
@@ -280,12 +282,65 @@ function M.load_chunk(device, chunk, label)
   device.active_preset_data = data:sub(1, first + #open - 1) .. body .. data:sub(last)
 end
 
--- A plug-in instrument (REQ-REN-13): the plug-in, then its patch, then each
--- setting by the value it shows; the level-matching gain is its volume. Asked
--- to, it first records what each parameter shows across its range, once for
--- each plug-in, in `described` (which turns every knob: the patch comes after).
--- Renoise names an instrument after the plug-in it loads ("AU: Surge XT
--- (Init)"), so the voice's name goes back on last.
+-- Whether a parameter showing `shown` shows what `wanted` says: the same text
+-- in any case, or the same number and unit to within a step of the last
+-- digit either shows ("233.08 Hz" is "233.1 Hz"), since a host may round a
+-- hair apart from the one the lab used.
+function M.shows_as(shown, wanted)
+  local a = tostring(shown):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  local b = tostring(wanted):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if a == b then
+    return true
+  end
+  local x, x_unit = a:match("^([%+%-]?%d*%.?%d+)%s*(.-)$")
+  local y, y_unit = b:match("^([%+%-]?%d*%.?%d+)%s*(.-)$")
+  if x == nil or y == nil or x_unit ~= y_unit then
+    return false
+  end
+  local digits = math.min(#(x:match("%.(%d+)$") or ""), #(y:match("%.(%d+)$") or ""))
+  return math.abs(tonumber(x) - tonumber(y)) <= 1.001 * 10 ^ -digits
+end
+
+local turned = {} -- each plug-in's settings that say what they show, to check again later
+
+-- Adds a problem for each of a plug-in's settings that doesn't show what its
+-- plan says (REQ-REN-15).
+local function check_turned(entry, problems, when)
+  for n, setting in ipairs(entry.settings) do
+    local parameter = entry.found[n]
+    if parameter ~= nil and setting.shows and not M.shows_as(parameter.value_string, setting.shows) then
+      problems[#problems + 1] = string.format("%s%s: %s shows %s, not %s", when, entry.label,
+        setting.name, tostring(parameter.value_string), setting.shows)
+    end
+  end
+end
+
+-- What's wrong with the last song's plug-ins now, as after its renders: each
+-- setting must still show what its plan says (REQ-REN-15). A plug-in that
+-- took its patch or a type late, only once the render played it, has lost
+-- the knobs turned after it.
+function M.check_plugins()
+  local problems = {}
+  for _, entry in ipairs(turned) do
+    check_turned(entry, problems, "after the renders, ")
+  end
+  return problems
+end
+
+-- A plug-in instrument (REQ-REN-13, REQ-REN-15): the plug-in, then its patch,
+-- then each setting in order, set by the value it shows or by its raw value;
+-- the level-matching gain is its volume. Renoise keeps the plug-in playing
+-- (no auto suspend), because Surge XT takes a new patch, or a turned knob,
+-- on the next block it plays, and turning a type gives that unit the type's
+-- own settings then. So the build lets a block go by after the patch, after
+-- the settings that pick a type (the plan's first `types`) and after the
+-- rest; then each setting the plan says what to show must show it. The
+-- settings' parameters are found as soon as the plug-in loads, by the names
+-- it gives them then, as the lab named them. Asked to, it first records what
+-- each parameter shows across its range, once for each plug-in, in
+-- `described` (which turns every knob: the patch comes after). Renoise names
+-- an instrument after the plug-in it loads ("AU: Surge XT (Init)"), so the
+-- voice's name goes back on last.
 local function setup_plugin(instrument, plan, described)
   local wanted = plan.plugin
   local properties = instrument.plugin_properties
@@ -298,22 +353,37 @@ local function setup_plugin(instrument, plan, described)
   if not properties:load_plugin(path) then
     error(string.format("%s: Renoise could not load the plug-in %s", plan.name, path), 0)
   end
+  properties.auto_suspend = false
   local device = properties.plugin_device
+  local settings, found, problems = wanted.settings or {}, {}, {}
+  for n, setting in ipairs(settings) do
+    local entry = { names = { setting.name }, unit = setting.unit, value = setting.value }
+    found[n] = mixer.find(device, entry, problems, plan.name)
+  end
   if wanted.describe and described[path] == nil then
     described[path] = mixer.describe(device)
   end
   if wanted.chunk then
     M.load_chunk(device, wanted.chunk, plan.name)
+    slice.wait(M.BLOCK_STEPS)
   end
-  local problems = {}
-  for _, setting in ipairs(wanted.settings or {}) do
+  local types = wanted.types or 0
+  for n, setting in ipairs(settings) do
     slice.pause()
-    local entry = { names = { setting.name }, unit = setting.unit, value = setting.value }
-    mixer.settle(device, path, entry, problems, plan.name)
+    if found[n] ~= nil then
+      local entry = { names = { setting.name }, unit = setting.unit, value = setting.value }
+      mixer.turn(path, found[n], entry, problems, plan.name)
+    end
+    if n == types or n == #settings then
+      slice.wait(M.BLOCK_STEPS)
+    end
   end
+  local entry = { label = plan.name, settings = settings, found = found }
+  check_turned(entry, problems, "")
   if #problems > 0 then
     error(table.concat(problems, "\n"), 0)
   end
+  turned[#turned + 1] = entry
   properties.volume = plan.volume
   instrument.name = plan.name
   return function(note)
@@ -370,6 +440,7 @@ end
 function M.build(song, plan, described)
   described = described or {}
   mixer.reset()
+  turned = {}
   song.transport.bpm = plan.bpm
   song.transport.lpb = plan.lpb
   if plan.tpl then

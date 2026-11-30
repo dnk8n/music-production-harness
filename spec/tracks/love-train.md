@@ -296,7 +296,13 @@ released over 430 ms).
   click and drive. At their defaults they sound exactly as before. Dean's
   library has no 909 (2026-11-29), so each is fitted to the nearest
   (`matches/kick.toml` and on): Loopmasters' Deep & Raw Techno for the kick,
-  clap and hats, and house and dance packs for the rim and ride.
+  clap and hats, and house and dance packs for the rim and ride. Each fit is
+  pinned whole (REQ-MAT-07, 2026-11-30): the clap 38% closer to its
+  reference than the hand-made clap, the closed hat 44%, the open hat 39%,
+  the ride 22% and the rim 49%. The kick is fitted to the pack's tightest
+  kick, a distorted one, 30% closer, with its hold and fade kept as short as
+  a 909's: fitted freely, Deep & Raw Techno's kicks held full for up to a
+  third of a second, and the pump was under 1 dB in the whole mix.
 - **No vocals.** It had new wordless soul lines (REQ-BEN-19), each a
   phrase (REQ-TRK-08) cued on an even bar, sung by machines with soul,
   Dean's choice (2026-11-22): a talk box lead, a vocoder lead, a group and
@@ -331,7 +337,10 @@ released over 430 ms).
   it can travel across the stereo field as it passes, the surroundings can
   diffuse it, more when it is far, and a far wall can echo it from the other
   side. Its fit to the song's horn decides how much of each
-  (`matches/horn.toml`).
+  (`matches/horn.toml`, pinned 2026-11-30, 25% closer than its first fit):
+  it nears from the right, wide, as a far sound is in a room, crosses the
+  stereo field as it passes and falls away to the left, with a far wall
+  sending it back 170 ms later.
 
 Each benchmark has a `supercollider` take and a `renoise` take (Renoise
 plays each synth's notes as samples SuperCollider made, REQ-REN-09); a

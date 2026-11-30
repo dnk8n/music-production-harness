@@ -49,7 +49,12 @@ sections = [
 # Four to the floor, with a push on the last eighth of every fourth bar.
 [voices.kick]
 grid = "X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . x ."
-sound = { role = "kick", synth = "mph_kick909", why = "A 909-style kick: a sine that drops fast from five times its 50 Hz tune, with a click on top. Its body is down 18 dB 150 ms after it hits, so the duck is heard after every hit." }
+sound = { role = "kick", synth = "mph_kick909", why = "A distorted techno kick, fitted to one from Dean's library: a body driven hard, falling from about 450 Hz to its 40 Hz over 130 ms under a burst of dark noise, with a 909's short hold and half-second fade so the duck is heard after every hit." }
+# Fitted to Deep & Raw Techno's tightest kick (matches/kick.toml, run
+# 20261130T024425Z on Dean's Mac): 1.737 against the hand-made kick's 2.467,
+# 30% closer, with the body's hold and fade kept short by the match so the
+# pump is heard. Its check barely heard shape.
+params = { tune = 40.18, decay = 0.4484, punch = 6.34, click = 0.9709, sweep = 11.18, drop = 0.1294, hold = 0.02762, shape = 0.155, bright = 2243, snap = 0.02365 }
 
 [voices.kick.mix]
 highpass = 28

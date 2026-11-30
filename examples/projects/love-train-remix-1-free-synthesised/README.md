@@ -160,5 +160,38 @@ What changed since:
 - The 909 kit has more to fit (2026-11-29), and match files fit each drum
   to a reference from Dean's library. There is no 909 in it, so the
   references are the nearest: Loopmasters' Deep & Raw Techno kick, clap and
-  hats, a house rim shot and a dance ride. The kit sounds as before until a
-  fit is pinned.
+  hats, a house rim shot and a dance ride.
+- The matcher's search finds patches whose knobs work together now
+  (REQ-MAT-04): each try moves a random candidate toward the best and turns
+  most of its knobs at once. With it, every known-answer check passed on
+  Dean's Mac, the horn's with all 20 of its knobs.
+- The kit and the horn are fitted and pinned in BM-LTFS-05 (2026-11-30),
+  each whole, as its run on Dean's Mac heard it (REQ-MAT-07). A knob a
+  check barely heard is named in the score: its value is a guess.
+  - The clap, 38% closer to Deep & Raw Techno's than the hand-made one:
+    wide, dark noise around 540 Hz struck four times 6.6 ms apart, driven
+    hard, with a short room after it.
+  - The closed hat, 44% closer to an analogue one: bright, cut below
+    4.2 kHz, at half the rate for a little grit. The open hat, 39% closer
+    to an 808-style one, rings for nearly half a second until a closed hat
+    chokes it.
+  - The ride, 22% closer to a dance ride: a fuller wash, cut only below
+    760 Hz, fading in half a second.
+  - The rim shot, 49% closer to a house rim shot: lower (near 360 Hz and
+    1.1 kHz), ringing for a quarter of a second, with a loud click, driven
+    almost square.
+  - The horn, 25% closer to the song's own horn than its first fit, now
+    with a place: it nears from the right, wide, as a far sound is in a
+    room, crosses the stereo field as it passes and falls away to the left,
+    with a far wall sending it back 170 ms later. Its reeds beat 4.4 cents
+    apart now (15.6 before), and its fall takes 2.2 s.
+  - The kick, 30% closer to Deep & Raw Techno's tightest kick, a distorted
+    one: a body driven hard, falling from about 450 Hz to its 40 Hz over
+    130 ms under a burst of dark noise. Fitted freely, to that kick or to
+    the pack's first pick, it held full for up to a third of a second, and
+    the pump was under 1 dB in the whole mix (2 is the bar), so the match
+    keeps a 909's short hold and half-second fade: its body is down 19 dB
+    150 ms after it hits, and the pump is heard (2.5 dB).
+- Surge XT's kit has its own fits in the lab (2026-11-30): 151 candidates
+  for BM-LTFS-01's voices, with every drum fitted to the same references
+  from patches that came closest.

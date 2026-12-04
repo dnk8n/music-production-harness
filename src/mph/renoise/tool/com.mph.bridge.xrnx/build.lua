@@ -329,12 +329,15 @@ end
 
 -- A plug-in instrument (REQ-REN-13, REQ-REN-15): the plug-in, then its patch,
 -- then each setting in order, set by the value it shows or by its raw value;
--- the level-matching gain is its volume. Renoise keeps the plug-in playing
--- (no auto suspend), because Surge XT takes a new patch, or a turned knob,
--- on the next block it plays, and turning a type gives that unit the type's
--- own settings then. So the build lets a block go by after the patch, after
--- the settings that pick a type (the plan's first `types`) and after the
--- rest; then each setting the plan says what to show must show it. The
+-- the level-matching gain is its volume. While it is set up, Renoise keeps
+-- the plug-in playing (no auto suspend), because Surge XT takes a new patch,
+-- or a turned knob, on the next block it plays, and turning a type gives that
+-- unit the type's own settings then. So the build lets a block go by after
+-- the patch, after the settings that pick a type (the plan's first `types`)
+-- and after the rest; then each setting the plan says what to show must show
+-- it, and the plug-in suspends again as Renoise had it: kept playing through
+-- the renders, Surge XT rendered a steadied patch a hair differently each
+-- time (0.00014 of its peak apart; renoise-check, Dean's Mac, 2026-12-04). The
 -- settings' parameters are found as soon as the plug-in loads, by the names
 -- it gives them then, as the lab named them. Asked to, it first records what
 -- each parameter shows across its range, once for each plug-in, in
@@ -353,6 +356,7 @@ local function setup_plugin(instrument, plan, described)
   if not properties:load_plugin(path) then
     error(string.format("%s: Renoise could not load the plug-in %s", plan.name, path), 0)
   end
+  local suspends = properties.auto_suspend
   properties.auto_suspend = false
   local device = properties.plugin_device
   local settings, found, problems = wanted.settings or {}, {}, {}
@@ -384,6 +388,7 @@ local function setup_plugin(instrument, plan, described)
     error(table.concat(problems, "\n"), 0)
   end
   turned[#turned + 1] = entry
+  properties.auto_suspend = suspends
   properties.volume = plan.volume
   instrument.name = plan.name
   return function(note)

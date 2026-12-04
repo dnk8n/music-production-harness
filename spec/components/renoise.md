@@ -518,13 +518,14 @@ for it:
   A patch file that isn't there stops the render before Renoise starts.
 - **The knobs:** the bridge finds each knob by the name Surge XT gives it
   as it loads, as the lab named it, and turns it to its raw value, in the
-  recipe's order: the knobs that pick a type first, then the rest. Renoise
-  doesn't suspend the plug-in, and the bridge lets it play a block (a
-  quarter of a second) after the patch, after the types and after the
-  rest. Each knob must then show what the recipe says it showed (the same
-  text in any case, or the same number and unit to within a step of the
-  last digit either shows), or the build fails naming it. After the
-  renders the knobs are checked again, and one that moved fails the job.
+  recipe's order: the knobs that pick a type first, then the rest. While
+  the song is built, Renoise doesn't suspend the plug-in, and the bridge
+  lets it play a block (a quarter of a second) after the patch, after the
+  types and after the rest. Each knob must then show what the recipe says
+  it showed (the same text in any case, or the same number and unit to
+  within a step of the last digit either shows), or the build fails naming
+  it; then the plug-in suspends again as Renoise had it. After the renders
+  the knobs are checked again, and one that moved fails the job.
 - **Its level:** before the song is built, Renoise plays the voice's first
   note on the plug-in alone, at full velocity and unit volume, as
   SuperCollider renders a synth's one-shot (a drum's hit at middle C, held
@@ -559,7 +560,10 @@ for it:
   takes a new patch on the next block too, which would undo knobs turned
   before it. A Surge XT that played no block while the song was built
   would take the patch and the types only in the render, so the check after
-  the renders catches it. A Surge XT patch can be far louder or quieter
+  the renders catches it. Kept playing through the renders as well, Surge
+  XT rendered a steadied patch 0.00014 of its peak apart from one render to
+  the next, where suspended between them, as Renoise has it, it had
+  rendered the same both times (renoise-check, Dean's Mac, 2026-12-04). A Surge XT patch can be far louder or quieter
   than the synth it stands in for, and can ring for seconds, so its level
   and its release come from Surge XT itself. Its chance is part of its
   sound (unison voices that start apart, drift, noise): steadying it would

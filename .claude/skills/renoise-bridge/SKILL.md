@@ -191,7 +191,12 @@ lets Surge XT play a block (`slice.wait`, three idle steps) after the
 patch, after the type knobs (the plan's first `types`) and after the rest.
 Each knob with `shows` must then show it, trimmed and in any case, or as
 the same number and unit within a step of the last digit; after the renders
-`main.lua` checks again, and a knob that moved fails the job. The fake
+`main.lua` checks again, and a knob that moved fails the job. Once the knobs
+show their values, auto suspend goes back to what Renoise gave it: kept
+playing through the renders too, Surge XT rendered job 5's steadied patch
+0.00014 of its peak apart twice (2026-12-04), where suspended between
+renders it had rendered it the same both times. renoise-check prints where
+two renders part (`where_apart`) when they do. The fake
 models the hard case: a suspended plug-in plays no block until a render,
 and the harness's `silent` option turns the audio off, so the check after
 the renders is what catches it.

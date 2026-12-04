@@ -576,7 +576,9 @@ def test_a_recipe_turns_the_types_then_the_rest_once_a_block_has_played(tmp_path
 
     assert "error" not in built
     first, second = built["instrument_states"]
-    assert (first["plugin"]["auto_suspend"], second["plugin"]["auto_suspend"]) == (False, False)
+    # Kept playing while it was set up, so it took the knobs, then suspended
+    # as Renoise had it: kept playing, it rendered a hair differently each time.
+    assert (first["plugin"]["auto_suspend"], second["plugin"]["auto_suspend"]) == (True, True)
     shows = first["plugin"]["shows"]
     assert (shows["A Osc 1 Type"], shows["A Osc 1 Unison Detune"]) == ("Sine", "25.00 cents")
     assert (shows["A Filter 1 Cutoff"], shows["A Amp EG Release"]) == ("367.33 Hz", "870.6 ms")

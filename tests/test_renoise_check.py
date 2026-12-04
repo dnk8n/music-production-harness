@@ -406,6 +406,14 @@ def test_the_check_steadies_surge_xt_and_compares_renders(renoise_check: ModuleT
     one = np.zeros((10, 2))
     assert renoise_check.difference(one, one) == 0.0
     assert renoise_check.difference(one, np.zeros((11, 2))) == float("inf")
+    # Where two renders part, for the record: Surge XT kept playing parted a hair (2026-12-04).
+    sine = np.sin(np.arange(48000) / 48000 * 2 * np.pi * 131)[:, None].repeat(2, axis=1)
+    off = sine.copy()
+    off[4800:, 1] += 2e-6
+    off[9600, 0] += 1e-4
+    assert renoise_check.where_apart(sine, sine, 48000) == ""
+    assert renoise_check.where_apart(sine, off, 48000) == " (apart from 0.100 s, most at 0.200 s)"
+    assert renoise_check.where_apart(sine, off[:-1], 48000) == ""  # difference() says so
     with pytest.raises(renoise_check.CheckFailed, match="no <ParameterChunk>"):
         renoise_check.chunk_of("<FilterDevicePreset/>")
     held = "<ParameterChunk><![CDATA[c3ViMw==]]></ParameterChunk>"  # as Renoise keeps it

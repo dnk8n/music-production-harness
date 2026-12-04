@@ -864,8 +864,8 @@ def recipe_wrong(folder: Path, made: dict[str, dict[str, Any]], osc: str, detune
     elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
         wrong.append(f"R recipe doesn't sound like a sine ({found:.1f} dB, a saw {gap:.1f})")
     again, _ = audio.read(folder / "R recipe again.wav")
-    apart = difference(sound, again)
-    print(f"R recipe, twice: the largest difference is {apart:.2g} of its peak")
+    apart, where = difference(sound, again), where_apart(sound, again, rate)
+    print(f"R recipe, twice: the largest difference is {apart:.2g} of its peak{where}")
     if apart > SAME_LIMIT:
         wrong.append(f"R recipe doesn't render the same twice ({apart:.2g} of its peak apart)")
     return wrong
@@ -932,6 +932,19 @@ def difference(a: np.ndarray, b: np.ndarray) -> float:
         return math.inf
     peak = max(float(np.abs(a).max()), float(np.abs(b).max()), 1e-12)
     return float(np.abs(a - b).max()) / peak
+
+
+def where_apart(a: np.ndarray, b: np.ndarray, rate: int) -> str:
+    """Where two renders part, for the record: from when their difference
+    passes SAME_LIMIT of their peak, and where it is largest ("" if never)."""
+    if a.shape != b.shape or not a.size:
+        return ""
+    peak = max(float(np.abs(a).max()), float(np.abs(b).max()), 1e-12)
+    gap = np.abs(a - b).reshape(len(a), -1).max(axis=1) / peak
+    over = np.nonzero(gap > SAME_LIMIT)[0]
+    if not over.size:
+        return ""
+    return f" (apart from {over[0] / rate:.3f} s, most at {int(gap.argmax()) / rate:.3f} s)"
 
 
 def shows_of(plugin: dict[str, Any]) -> dict[str, str]:
@@ -1066,10 +1079,9 @@ def twice_wrong(folder: Path) -> list[str]:
     for first, second in (("P vst3", "P vst3 again"), ("Q patch", "Q patch again")):
         if not (folder / f"{second}.wav").exists():
             continue
-        apart = difference(
-            audio.read(folder / f"{first}.wav")[0], audio.read(folder / f"{second}.wav")[0]
-        )
-        print(f"{first}, twice: the largest difference is {apart:.2g} of its peak")
+        (one, rate), (other, _) = (audio.read(folder / f"{n}.wav") for n in (first, second))
+        apart, where = difference(one, other), where_apart(one, other, rate)
+        print(f"{first}, twice: the largest difference is {apart:.2g} of its peak{where}")
         if first.startswith("Q") and apart > SAME_LIMIT:
             wrong.append(f"{first} doesn't render the same twice ({apart:.2g} of its peak apart)")
     return wrong

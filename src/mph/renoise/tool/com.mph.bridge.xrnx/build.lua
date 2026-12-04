@@ -303,11 +303,22 @@ end
 
 local turned = {} -- each plug-in's settings that say what they show, to check again later
 
+-- The parameter at `place` among a plug-in instrument's, as it is now: Renoise
+-- makes a plug-in's parameters anew once it takes a patch, so one found
+-- before is gone (REQ-REN-15).
+local function knob(instrument, place)
+  local device = instrument.plugin_properties.plugin_device
+  if place == nil or device == nil then
+    return nil
+  end
+  return device.parameters[place]
+end
+
 -- Adds a problem for each of a plug-in's settings that doesn't show what its
 -- plan says (REQ-REN-15).
 local function check_turned(entry, problems, when)
   for n, setting in ipairs(entry.settings) do
-    local parameter = entry.found[n]
+    local parameter = knob(entry.instrument, entry.places[n])
     if parameter ~= nil and setting.shows and not M.shows_as(parameter.value_string, setting.shows) then
       problems[#problems + 1] = string.format("%s%s: %s shows %s, not %s", when, entry.label,
         setting.name, tostring(parameter.value_string), setting.shows)
@@ -339,7 +350,10 @@ end
 -- the renders, Surge XT rendered a steadied patch a hair differently each
 -- time (0.00014 of its peak apart; renoise-check, Dean's Mac, 2026-12-04). The
 -- settings' parameters are found as soon as the plug-in loads, by the names
--- it gives them then, as the lab named them. Asked to, it first records what
+-- it gives them then, as the lab named them, and each is kept by its place
+-- among them: once the plug-in takes a patch, Renoise has made them anew,
+-- and a parameter found before is "a nil object ... no longer available"
+-- (renoise-check, Dean's Mac, 2026-12-04). Asked to, it first records what
 -- each parameter shows across its range, once for each plug-in, in
 -- `described` (which turns every knob: the patch comes after). Renoise names
 -- an instrument after the plug-in it loads ("AU: Surge XT (Init)"), so the
@@ -359,10 +373,11 @@ local function setup_plugin(instrument, plan, described)
   local suspends = properties.auto_suspend
   properties.auto_suspend = false
   local device = properties.plugin_device
-  local settings, found, problems = wanted.settings or {}, {}, {}
+  local settings, places, problems = wanted.settings or {}, {}, {}
   for n, setting in ipairs(settings) do
     local entry = { names = { setting.name }, unit = setting.unit, value = setting.value }
-    found[n] = mixer.find(device, entry, problems, plan.name)
+    local _, place = mixer.find(device, entry, problems, plan.name)
+    places[n] = place
   end
   if wanted.describe and described[path] == nil then
     described[path] = mixer.describe(device)
@@ -374,15 +389,16 @@ local function setup_plugin(instrument, plan, described)
   local types = wanted.types or 0
   for n, setting in ipairs(settings) do
     slice.pause()
-    if found[n] ~= nil then
+    local parameter = knob(instrument, places[n])
+    if parameter ~= nil then
       local entry = { names = { setting.name }, unit = setting.unit, value = setting.value }
-      mixer.turn(path, found[n], entry, problems, plan.name)
+      mixer.turn(path, parameter, entry, problems, plan.name)
     end
     if n == types or n == #settings then
       slice.wait(M.BLOCK_STEPS)
     end
   end
-  local entry = { label = plan.name, settings = settings, found = found }
+  local entry = { label = plan.name, settings = settings, instrument = instrument, places = places }
   check_turned(entry, problems, "")
   if #problems > 0 then
     error(table.concat(problems, "\n"), 0)

@@ -517,7 +517,9 @@ for it:
   the plug-in, bare, in a song of its own and reads back its preset data.
   A patch file that isn't there stops the render before Renoise starts.
 - **The knobs:** the bridge finds each knob by the name Surge XT gives it
-  as it loads, as the lab named it, and turns it to its raw value, in the
+  as it loads, as the lab named it, keeps its place among the plug-in's
+  knobs, and asks for the knob at that place each time it turns or reads
+  it. It turns each to its raw value, in the
   recipe's order: the knobs that pick a type first, then the rest. While
   the song is built, Renoise doesn't suspend the plug-in, and the bridge
   lets it play a block (a quarter of a second) after the patch, after the
@@ -563,7 +565,12 @@ for it:
   the renders catches it. Kept playing through the renders as well, Surge
   XT rendered a steadied patch 0.00014 of its peak apart from one render to
   the next, where suspended between them, as Renoise has it, it had
-  rendered the same both times (renoise-check, Dean's Mac, 2026-12-04). A Surge XT patch can be far louder or quieter
+  rendered the same both times (renoise-check, Dean's Mac, 2026-12-04).
+  Once Surge XT takes a patch, Renoise has made its knobs anew: a knob
+  found before the patch was gone after it, and the build stopped with
+  Renoise's "trying to access a nil object" (renoise-check, Dean's Mac,
+  2026-12-04), so the bridge keeps a knob's place, which a patch doesn't
+  change, rather than the knob. A Surge XT patch can be far louder or quieter
   than the synth it stands in for, and can ring for seconds, so its level
   and its release come from Surge XT itself. Its chance is part of its
   sound (unison voices that start apart, drift, noise): steadying it would

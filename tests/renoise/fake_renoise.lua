@@ -84,6 +84,13 @@ end
 
 local onoff = choice({ "Off", "On" })
 
+-- Parameters Renoise has made anew, as it makes a plug-in's once the plug-in
+-- takes a patch: using one found before fails as it does in Renoise 3.5.4
+-- (renoise-check, Dean's Mac, 2026-12-04).
+local gone = setmetatable({}, { __mode = "k" })
+local GONE = "trying to access a nil object of type 'class FilterDeviceParameter'. "
+  .. "the object is not or no longer available."
+
 -- A parameter: { name, min, max, default, quantum, show }.
 local function new_parameter(spec) -- its name, range, default, quantum, display, and
   -- what else changes when it's set (as a Surge XT oscillator's type sets its settings)
@@ -97,13 +104,19 @@ local function new_parameter(spec) -- its name, range, default, quantum, display
   }
   local show = spec[6]
   return setmetatable({}, {
-    __index = function(_, key)
+    __index = function(parameter, key)
+      if gone[parameter] then
+        error(GONE, 2)
+      end
       if key == "value_string" then
         return show(state.value)
       end
       return state[key]
     end,
-    __newindex = function(_, key, value)
+    __newindex = function(parameter, key, value)
+      if gone[parameter] then
+        error(GONE, 2)
+      end
       assert(key == "value", "can't set a parameter's " .. key)
       assert(value >= state.value_min - 1e-9 and value <= state.value_max + 1e-9, "out of range")
       if state.value_quantum > 0 then
@@ -587,7 +600,9 @@ local JUCE_DATA = string.rep("\0", 8) .. "private" .. le32(7) .. le32(0) .. "JUC
 -- (Dean's Mac, 2026-11-29), so loading preset data or turning the first
 -- oscillator's type only queues it, and `play` (a block) takes what's
 -- queued: the state first, then the type. Until then the preset data holds
--- the state it had.
+-- the state it had. Taking a state, it has its parameters made anew, as
+-- Renoise makes a plug-in's once it takes a patch, and those found before
+-- are gone (renoise-check's job 6 on Dean's Mac, 2026-12-04).
 local function new_plugin_device(info)
   local settings = { a_osc1 = OSC_SETTINGS.Classic }
   local parameters = surge_parameters(settings)
@@ -659,6 +674,11 @@ local function new_plugin_device(info)
       loaded[storage] = assert(tonumber(number), "not a value: " .. number)
     end
     object.patch_name = xml:match('<meta name="([^"]*)"') or ""
+    for _, parameter in ipairs(parameters) do
+      gone[parameter] = true
+    end
+    parameters = surge_parameters(settings)
+    object.parameters = parameters
     for _, parameter in ipairs(parameters) do
       local number, count = loaded[storage_name(parameter.name)], CHOICES[parameter.name]
       if number and count then

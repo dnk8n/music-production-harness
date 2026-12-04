@@ -241,17 +241,25 @@ function M.value_for(kind, parameter, unit, wanted)
   return by_number(runs(shown, unit), unit, wanted)
 end
 
--- The first of `names` the device has, in any case.
-function M.parameter(device, names)
+-- The place among the device's parameters of the first of `names` it has,
+-- in any case, and that parameter.
+function M.place(device, names)
+  local parameters = device.parameters
   for _, name in ipairs(names) do
     local want = name:lower()
-    for _, parameter in ipairs(device.parameters) do
+    for place, parameter in ipairs(parameters) do
       if trim(parameter.name):lower() == want then
-        return parameter
+        return place, parameter
       end
     end
   end
   return nil
+end
+
+-- The first of `names` the device has, in any case.
+function M.parameter(device, names)
+  local _, parameter = M.place(device, names)
+  return parameter
 end
 
 M.LISTED = 24 -- at most this many parameter names in an error message
@@ -409,10 +417,10 @@ local function settle_preset(device, setting, problems, label)
   end
 end
 
--- The parameter a setting names, or nil with the problem added (none for an
--- optional one).
+-- The parameter a setting names, and its place among the device's, or nil
+-- with the problem added (none for an optional one).
 function M.find(device, setting, problems, label)
-  local parameter = M.parameter(device, setting.names)
+  local place, parameter = M.place(device, setting.names)
   if parameter == nil and not setting.optional then
     problems[#problems + 1] = string.format(
       "%s: no parameter called %s (it has %s)",
@@ -421,7 +429,7 @@ function M.find(device, setting, problems, label)
       names_of(device, setting.names)
     )
   end
-  return parameter
+  return parameter, place
 end
 
 -- Turns `parameter`, of a device of kind `kind`, to the value that shows

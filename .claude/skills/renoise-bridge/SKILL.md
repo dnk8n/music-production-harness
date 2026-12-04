@@ -186,7 +186,12 @@ sixteenth note) for its level and for how long it rings after its note-off
 song's track loads the plug-in, the patch in that framing, and the knobs.
 
 The bridge (`setup_plugin` in build.lua) finds the knobs by name as soon
-as the plug-in loads (the names the lab saw), turns auto suspend off, and
+as the plug-in loads (the names the lab saw) and keeps each one's place
+among the plug-in's parameters, not the parameter: once Surge XT takes a
+patch, Renoise has made them anew, and one found before fails with
+"trying to access a nil object of type 'class FilterDeviceParameter'"
+(renoise-check's job 6, 2026-12-04). `knob(instrument, place)` asks for it
+again each time it's turned or read. It turns auto suspend off, and
 lets Surge XT play a block (`slice.wait`, three idle steps) after the
 patch, after the type knobs (the plan's first `types`) and after the rest.
 Each knob with `shows` must then show it, trimmed and in any case, or as
@@ -299,7 +304,9 @@ beat both hearings of its start by more than they differ.
 - A setting that isn't a parameter lives in `device.active_preset_data`, an
   XML string. Rewrite its tag, assign the whole string back, then read it
   again to see whether Renoise took it. Set preset data before parameters:
-  loading it can change them.
+  loading it can change them. On a plug-in it does more: once the plug-in
+  takes the state, its parameters are new objects, and holding an old one
+  is an error, so keep a parameter's place and ask for it again.
 - `insert_track_at` at the master's index makes a send track. Send tracks
   come after the master.
 - A track's first device is its mixer and can't be deleted. Planned devices

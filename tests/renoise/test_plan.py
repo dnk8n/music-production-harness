@@ -574,6 +574,8 @@ def test_a_recipe_turns_the_types_then_the_rest_once_a_block_has_played(tmp_path
     keys = _recipe(SINE, DETUNE, CUTOFF)
     built = lua.run("build", str(_plugin_song(tmp_path, keys, song_plan.Plugin("Surge XT"))))
 
+    # Once Surge XT takes the patch, its knobs are new objects, as in Renoise: the
+    # bridge kept their places and asked for them again (renoise-check, 2026-12-04).
     assert "error" not in built
     first, second = built["instrument_states"]
     # Kept playing while it was set up, so it took the knobs, then suspended

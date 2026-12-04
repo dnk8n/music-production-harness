@@ -745,6 +745,52 @@ def test_a_knob_counts_only_when_it_moves_the_sound_more_than_the_patch_wanders(
     assert max(screened.change.values()) > screened.wander  # but it hears the oscillator
 
 
+@dataclass
+class FadingSynth(FakeSynth):
+    """The fake Surge XT, whose filter's cutoff opened past FADES plays the
+    song's own horn 40 dB down: as close as can be at the reference's level,
+    which is how the matcher hears every try."""
+
+    def play(self, notes: Sequence[Any], seconds: float, rate: int) -> np.ndarray:
+        if float(surge.values(self.patch())["a_filter1_cutoff"]) <= FADES:
+            return super().play(notes, seconds, rate)
+        now, self.now = self.now, surge.Patch(SONG_HORN)
+        try:
+            return super().play(notes, seconds, rate) * np.float32(0.01)
+        finally:
+            self.now = now
+
+
+FADES = 0.6  # where FadingSynth's cutoff fades it; the screen turns it to 0.8
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_fit_never_keeps_a_patch_that_faded_however_close_it_sounds(
+    lab: ModuleType, surge_data: Path, horn_match: Path
+) -> None:
+    # Seven of the first run's fits played silent on Dean's page (2026-12-04): heard at
+    # the reference's level, a fit had faded toward silence unheard.
+    synth = FadingSynth()
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    lead = by_name(lab.survey(synth, surge_data, {}))["Bright Lead"]
+    patch = surge.Patch(PATCHES[lead.path])
+    synth.load(patch)
+    came = lab.screen(ear, patch, lab.eligible(synth.knobs())).loudness
+    synth.load(patch)
+    _, loudness = ear.hear()
+    assert came == pytest.approx(loudness)  # the patch's own hit loudness, as it came
+    synth.load(surge.set_values(patch, {"a_filter1_cutoff": 0.8}))
+    faded, quiet = ear.hear()
+    assert quiet == pytest.approx(came - 40, abs=3)  # the horn is quieter than the lead
+    assert ear.total(faded, {v: 1.0 for v in faded}) < 1e-3  # and the song's own
+
+    fits = lab.fit_patch(ear, lead, patch, count=4, budget=60, seed=3, say=lambda line: None)
+    tried = [values.get("A Filter 1 Cutoff", 0.0) for _, values in synth.turned]
+    assert max(tried) > FADES  # the search heard it faded
+    assert fits and all(f.distance < f.start for f in fits)
+    assert all(float(surge.value(f.patch, "a_filter1_cutoff") or 0) <= FADES for f in fits)
+
+
 @pytest.mark.req("REQ-REN-14")
 def test_a_long_fit_says_how_close_it_has_come_even_when_tries_tie(
     lab: ModuleType, surge_data: Path, horn_match: Path

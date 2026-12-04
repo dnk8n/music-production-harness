@@ -295,6 +295,15 @@ is a mono drum against a mono reference (pan 0), not a bug (Dean's Mac,
 (the horn's "heard again" was 0.09 to 0.16 off), which is why a fit must
 beat both hearings of its start by more than they differ.
 
+The matcher hears every try at its reference's level, so it can't tell a
+fit that fades: seven of the first run's fits (an open hat, a rim shot and
+five horns) played silent on Dean's page (2026-12-04). `Ear.hear` gives a
+try's hit loudness as well (REQ-BEN-09's measure), the screen keeps the
+patch's own as it came, and a try more than `QUIETER_DB` (20 dB) under it
+counts as `FADED` in the search. The page's MP3s are all at one loudness,
+so check a candidate's `level_db` in `lab.json` before trusting how loud
+it sounded.
+
 ## Traps in the API
 
 - Give values as Renoise shows them (Hz, dB, ms, %, lines). The tool finds

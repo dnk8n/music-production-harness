@@ -30,7 +30,9 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    came is heard twice, to know how much its own play wanders: a knob counts
    only when its nudges move the sound further than that. The search starts
    from the patch as it came, the nudges that came closer, and patches around
-   it. --fit-budget 0 skips it.
+   it. The matcher hears every try at the reference's level, so a try that
+   fades 20 dB under the patch as it came counts as far as can be: fits had
+   faded to silence unheard. --fit-budget 0 skips it.
 5. Audition: each candidate plays the voice's part of the block, alone, at one
    loudness, as an MP3. A page lists them, and lab.json has a recipe for each:
    the patch file it starts from, the knobs it turned in order (what each
@@ -73,7 +75,7 @@ import numpy as np
 import pyloudnorm
 
 from mph import config, proc
-from mph.bench import audio, projects, score
+from mph.bench import audio, levels, projects, score
 from mph.config import Config
 from mph.proc import Runner
 from mph.renoise import surge
@@ -119,6 +121,8 @@ MOVED = 0.1  # and each choice is on another of its steps this often
 SCREEN_STEP = 0.3  # how far a continuous knob is turned either way, to hear what it does
 APART = 0.1  # two fits differ by at least this (RMS of their knobs) to both be kept
 FITS_KEPT = 3
+QUIETER_DB = 20.0  # a try this far under its patch's hit loudness as it came has faded
+FADED = 1e9  # ... and is as far from the reference as can be (finite, for the search's sums)
 MIN_POPULATION = 5  # what differential evolution needs to breed
 # A fit leaves alone what sets the pitch, how notes are played, the routing,
 # and the overall level (a candidate is heard at the song's level anyway).
@@ -730,13 +734,19 @@ class Ear:
         seen = views.look(span.audio, span.rate, match.play.notes)
         return cls(synth, match, span.rate, seen, views.rms_of(span.audio), notes)
 
-    def raw(self) -> dict[str, float]:
-        """The loaded patch's distance to the song's in each view, unscaled."""
+    def hear(self) -> tuple[dict[str, float], float]:
+        """The loaded patch's distance to the song's in each view, unscaled,
+        and its hit loudness as it played (REQ-BEN-09), in dB."""
         from mph.match import views  # noqa: PLC0415
 
         played = self.synth.play(self.notes, self.match.reference.length_s, self.rate)
         level = views.scaled_to(played, self.rms)  # as the matcher hears a candidate
-        return views.distances(self.reference, views.look(level, self.rate, self.match.play.notes))
+        heard = views.look(level, self.rate, self.match.play.notes)
+        return views.distances(self.reference, heard), levels.hit_loudness(played, self.rate)
+
+    def raw(self) -> dict[str, float]:
+        """The loaded patch's distance to the song's in each view, unscaled."""
+        return self.hear()[0]
 
     def total(self, raw: Mapping[str, float], scales: Mapping[str, float]) -> float:
         from mph.match import views  # noqa: PLC0415
@@ -834,6 +844,7 @@ class Screen:
     change: dict[str, float]  # how far each knob's nudges move the distance, either way
     closer: dict[str, float]  # where each knob whose nudge came closer came closest
     wander: float = 0.0  # how far the patch as it came moves when heard again
+    loudness: float = -math.inf  # the patch's hit loudness as it came, in dB (REQ-BEN-09)
 
 
 def screen(ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]) -> Screen:
@@ -842,7 +853,7 @@ def screen(ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]) -> Screen:
     from mph.match import views  # noqa: PLC0415
 
     ear.synth.load(patch)
-    start = ear.raw()
+    start, loudness = ear.hear()
     ear.synth.load(patch)
     again = ear.raw()  # some patches play a little differently each time
     trials = []
@@ -862,7 +873,7 @@ def screen(ear: Ear, patch: surge.Patch, knobs: Sequence[Knob]) -> Screen:
         if total < min(base, best.get(name, (math.inf, x))[0]):
             best[name] = (total, x)
     closer = {name: x for name, (_, x) in best.items()}
-    return Screen(start, scales, change, closer, wander)
+    return Screen(start, scales, change, closer, wander, loudness)
 
 
 def first_patches(
@@ -895,7 +906,9 @@ def fit_patch(
     differential evolution for about ``budget`` renders, and at least APART
     from each other. The patch as it came is heard twice, and a fit must come
     closer than both by more than they differ, so that a patch that plays a
-    little differently each time isn't called closer by chance."""
+    little differently each time isn't called closer by chance. Every try is
+    heard at the reference's level, so one that fades QUIETER_DB under the
+    patch as it came counts as FADED: fits had faded to silence unheard."""
     from scipy.optimize import differential_evolution  # noqa: PLC0415 - only when fitting
 
     synth = ear.synth
@@ -910,6 +923,7 @@ def fit_patch(
     if not chosen:
         return []
     tried: list[tuple[float, np.ndarray]] = []
+    floor = screened.loudness - QUIETER_DB
 
     def play(x: np.ndarray) -> None:
         synth.load(patch)
@@ -918,7 +932,8 @@ def fit_patch(
 
     def heard(x: np.ndarray) -> float:
         play(x)
-        distance = ear.total(ear.raw(), scales)
+        raw, loudness = ear.hear()
+        distance = ear.total(raw, scales) if loudness >= floor else FADED
         tried.append((distance, np.array(x, dtype=np.float64)))
         if len(tried) % 200 == 0:
             closest = min(distance for distance, _ in tried)  # ties never reach the arrays

@@ -417,7 +417,9 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   nudges move it further than that, and a fit must come closer than both
   hearings by more than they differ. The search starts from the patch as it
   came, each nudge that came closer on its own, and patches around it, and
-  turns only the knobs a try moves. Up to
+  turns only the knobs a try moves. A try whose hit loudness (REQ-BEN-09)
+  is more than 20 dB under the patch's as it came has faded, and counts as
+  far from the reference as can be. Up to
   three fits from each patch that beat it and differ from each other become
   candidates, each saying how much closer it came, what it turned and where
   it is still furthest.
@@ -481,7 +483,13 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   6.18 and 7.04 to 6.42), and the open hat's first fit came 60% closer
   (5.02 to 2.01). Some patches wander a long way between two hearings
   ("Hats 1": 5.87, then 6.52), enough to make a knob that does nothing,
-  such as an unassigned macro, look like one that matters. A recipe copied
+  such as an unassigned macro, look like one that matters. The matcher
+  hears every try at its reference's level, so a fit could fade toward
+  silence unheard: seven of the first run's fits (an open hat, a rim shot
+  and five horns) played silent on the page (Dean, 2026-12-04). 20 dB is
+  past the 12 dB a voice's
+  gain can make up in a take (REQ-BEN-09), with room for a fit that only
+  shortens a hit, whose loudest 100 ms then holds less. A recipe copied
   by hand invites slips, and a raw value cut short shows another value
   than the lab heard: at four decimals, a filter's cutoff near 370 Hz (its
   knob spans 130 semitones) can be off by more than a tenth of a hertz,

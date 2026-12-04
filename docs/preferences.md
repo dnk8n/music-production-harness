@@ -53,6 +53,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Get one block right in every engine before the rest of a track | examples/projects/love-train-remix-1-free-synthesised/README.md |
 | A Renoise take is built as a Renoise programmer would (chosen plug-ins, Renoise's own devices) and doesn't rely on SuperCollider | examples/projects/love-train-remix-1-free-synthesised/README.md, issue #30 |
 | Each engine is approached on its own terms: don't hold one back to match another's take; explore Surge XT freely (2026-11-29) | REQ-REN-14, examples/projects/love-train-remix-1-free-synthesised/README.md |
+| Surge XT's chance stays as picked (random start phases, drift, noise): a take leaves such a voice out of its renders-match check rather than steady it (2026-11-30) | REQ-REN-15, REQ-AUD-05, examples/projects/love-train-remix-1-free-synthesised/README.md |
 | Fitting a synth to a given sound runs on Dean's Mac, with no cloud credits | examples/projects/love-train-remix-1-free-synthesised/README.md (its own spec to come) |
 
 ## Working with agents

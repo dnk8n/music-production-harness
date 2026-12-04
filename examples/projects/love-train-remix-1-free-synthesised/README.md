@@ -195,3 +195,10 @@ What changed since:
 - Surge XT's kit has its own fits in the lab (2026-11-30): 151 candidates
   for BM-LTFS-01's voices, with every drum fitted to the same references
   from patches that came closest.
+- A lab pick reaches the Renoise take as text in the score: the patch and
+  the knobs its recipe turned (REQ-REN-15, 2026-11-30). Surge XT seeds its
+  chance from the clock, so many patches never play a note the same way
+  twice (an oscillator that isn't retriggered, drift, noise). Asked whether
+  to keep that or steady the voices, Dean chose to keep it, as picked
+  (2026-11-30): such a voice plays as the lab played it, and the take's
+  check that two renders match leaves it out, saying so.

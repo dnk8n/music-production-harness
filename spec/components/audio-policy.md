@@ -47,8 +47,8 @@ muted in both (REQ-REN-15).
 - **Why:** reproducibility is what makes the system debuggable and the spec
   meaningful. Surge XT seeds its chance from the clock, so a patch with any
   in it (an oscillator that isn't retriggered, drift, noise) never renders a
-  note the same way twice; the take plays it as picked, and the rest of the
-  take is still held to the null test.
+  note the same way twice; the take plays it as picked (Dean, 2026-11-30),
+  and the rest of the take is still held to the null test.
 - **Verify:** measure
 
 ### REQ-AUD-06: No empty bytes

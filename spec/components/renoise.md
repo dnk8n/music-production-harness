@@ -550,8 +550,9 @@ for it:
   than the synth it stands in for, and can ring for seconds, so its level
   and its release come from Surge XT itself. Its chance is part of its
   sound (unison voices that start apart, drift, noise): steadying it would
-  change what Dean picked, and noise can't be steadied, so the null test
-  leaves such a voice out and still holds the rest of the take to it.
+  change what Dean picked, and noise can't be steadied, so Dean chose to
+  keep it as picked (2026-11-30), and the null test leaves such a voice out
+  and still holds the rest of the take to it.
   A muted track's sends must go quiet with it, or the voice would still be
   heard in its reverb and echo, so renoise-check mutes a track that sends
   and listens for silence.

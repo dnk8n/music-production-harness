@@ -7,11 +7,13 @@
 #   scripts/renoise-check REF    check a branch, tag or commit (e.g. origin/main)
 #                                in a temporary worktree; this checkout is untouched
 #
-# Quit Renoise first. The check starts Renoise and runs five small jobs: the
+# Quit Renoise first. The check starts Renoise and runs six small jobs: the
 # third a song with a mix and sampled synths whose every setting and duck it
-# checks, printing how Renoise names and shows each kind of device; the
-# fourth and fifth play Surge XT, report how Renoise keeps its state and
-# check that it takes an edited patch and plays it the same twice. It opens
+# checks, printing how Renoise names and shows each kind of device, and that
+# a muted track's sends go quiet; the fourth and fifth play Surge XT, report
+# how Renoise keeps its state and check that it takes an edited patch and
+# plays it the same twice; the sixth plays a score voice's lab recipe on a
+# factory patch, as the Renoise take does (REQ-REN-15). It opens
 # songs the way "Open in Renoise" does, then asks Renoise to quit, which it
 # must do without asking anything (scripts/renoise_check.py says more). The
 # bridge tool that was installed before is put back afterwards.

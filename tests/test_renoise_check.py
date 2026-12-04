@@ -51,6 +51,16 @@ def surge_data(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return data
 
 
+@pytest.fixture(autouse=True)
+def system_root(renoise_check: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """The system's plug-in folders, empty, never the Mac's own: Dean's has
+    Surge XT's VST3 installed for everyone (mac-check, 2026-12-04; REQ-ENG-03)."""
+    root = tmp_path / "root"
+    root.mkdir()
+    monkeypatch.setattr(renoise_check, "SYSTEM", root)
+    return root
+
+
 KICKS = [0.5 * beat for beat in range(8)]  # the mixed song's kicks: every beat for 2 bars
 LONG = np.arange(4 * 48000) / 48000  # the mixed song's 2 bars, in seconds
 
@@ -368,8 +378,9 @@ def test_the_check_fails_when_renoise_asks_or_keeps_nothing(
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-13")
 def test_the_check_fails_when_surge_xt_drops_its_patches(
-    renoise_check: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+    renoise_check: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    system_root: Path,
+) -> None:  # fmt: skip
     cfg, home, _ = setup(tmp_path)
     dropped = Renoise(cfg, patches_ignored=True)
     assert renoise_check.check(cfg, dropped.runner(), home, dropped.clock()) == 1
@@ -393,6 +404,8 @@ def test_the_check_fails_when_surge_xt_drops_its_patches(
     out = capsys.readouterr().out
     assert "Surge XT as an Audio Unit (no VST3 here), as it comes" in out
     assert "vst3" not in out.lower().replace("no vst3 here", "")
+    (system_root / "Library/Audio/Plug-Ins/VST3/Surge XT.vst3").mkdir(parents=True)
+    assert renoise_check.has_vst3(home)  # installed for everyone, as on Dean's Mac
 
 
 @pytest.mark.req("REQ-REN-13")

@@ -210,6 +210,7 @@ chord = [0, 4, 7]
 sound = {{ synth = "mph_stab" }}
 """
 SURGE = "Surge XT"
+SYSTEM = Path("/")  # where the system's own plug-in folders are; the tests' is a temporary one
 VST3_FOLDERS = ("/Library/Audio/Plug-Ins/VST3", "~/Library/Audio/Plug-Ins/VST3")
 HELD_S = (0.1, 0.6)  # inside the first chord, held for 0.875 s from where it starts
 ONSET_DB = 20.0  # the first chord starts where the level first comes this close to its loudest
@@ -676,9 +677,12 @@ def listen(folder: Path) -> None:
 
 
 def has_vst3(home: Path) -> bool:
-    """Whether Surge XT is installed as a VST3 as well as an Audio Unit."""
+    """Whether Surge XT is installed as a VST3 as well as an Audio Unit, for
+    everyone (under SYSTEM) or for the user (under ``home``)."""
     return any(
-        (Path(folder.replace("~", str(home), 1)) / f"{SURGE}.vst3").exists()
+        (home / folder[2:] if folder.startswith("~/") else SYSTEM / folder.lstrip("/"))
+        .joinpath(f"{SURGE}.vst3")
+        .exists()
         for folder in VST3_FOLDERS
     )
 

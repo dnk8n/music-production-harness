@@ -174,8 +174,9 @@ note overlaps the next in the other columns so the synth plays it legato
 
 A voice's `[voices.X.renoise]` table (REQ-REN-15) names the plug-in, the
 patch file (relative to Surge XT's data folder, `surge.DATA`) and the
-recipe's `turn` list, copied from the pick's `lab.json` recipe: `patch` and
-`turned`, as text. Only the Renoise take reads it. For such a voice the
+recipe's `turn` list, from the pick's `lab.json` recipe (`patch` and
+`turned`), as text: `scripts/surge_lab.py --picks "bass 3"` prints it, raw
+values in full. Only the Renoise take reads it. For such a voice the
 render (`render._plug_in`) runs two small jobs before the song's, in the
 same Renoise: one loads the plug-in bare and reads back its preset data,
 which is Renoise's own framing of Surge XT's state; the other plays the
@@ -234,8 +235,9 @@ plus changed parameters by storage name), all in
 40 patch files, for a quick try. It prints which parameters each dimension
 turns (and writes every parameter to `knobs.json`), so a new dimension can
 be added by the words in its parameters' names. Dean picks by voice and
-number ("bass 3"), and the pick's recipe goes into the Renoise take's
-score.
+number ("bass 3"), and `--picks "bass 3, kick 2"` prints the picks'
+tables for the Renoise take's score from `lab.json`, running nothing else
+(no pedalboard needed).
 
 A voice with a match file in the project (`matches/<voice>.toml`: the
 horn's is the song's own horn, the kit's are drums from Dean's library) is

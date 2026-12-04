@@ -434,6 +434,14 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   effect's) is turned first, and Surge XT plays a block before the rest are
   turned, so a replay does the same. Every parameter Surge XT shows a host goes in `knobs.json`. A run
   for some voices keeps the candidates an earlier run made for the others.
+- **Picks:** `--picks "bass 3, kick 2"` prints the `renoise` tables
+  (REQ-REN-15) of the candidates Dean picked, by voice and number as the
+  page lists them, from the last run's `lab.json`, without running the
+  lab: each pick's patch and every knob it turned, in order, with what it
+  showed and its raw value in full. A lab voice that plays several of the
+  score's (the strings) gets a table for each. A pick the lab hasn't got,
+  a voice picked twice or a block the lab hasn't run for is named, and
+  nothing is printed.
 
 Everything it makes goes in `data_dir/scratch/surge-lab/<block>`, and none
 of it goes in the repo (REQ-ENG-10). It never touches the song's stems: the
@@ -473,7 +481,12 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   6.18 and 7.04 to 6.42), and the open hat's first fit came 60% closer
   (5.02 to 2.01). Some patches wander a long way between two hearings
   ("Hats 1": 5.87, then 6.52), enough to make a knob that does nothing,
-  such as an unassigned macro, look like one that matters.
+  such as an unassigned macro, look like one that matters. A recipe copied
+  by hand invites slips, and a raw value cut short shows another value
+  than the lab heard: at four decimals, a filter's cutoff near 370 Hz (its
+  knob spans 130 semitones) can be off by more than a tenth of a hertz,
+  over ten steps of the last digit it shows, and the Renoise take refuses
+  a knob that doesn't show its recipe's value (REQ-REN-15).
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page
 

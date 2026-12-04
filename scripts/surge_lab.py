@@ -36,6 +36,11 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
    the patch file it starts from, the knobs it turned in order (what each
    shows, and its raw value), and the parameters that changed in the patch,
    by storage name, so a pick can go into a score as text (REQ-REN-13).
+6. Picks: with --picks, and nothing else run, the score's renoise table for
+   each candidate Dean picked (REQ-REN-15), from the last run's lab.json,
+   ready to go under its voice:
+
+    uv run python scripts/surge_lab.py --block BM-LTFS-01 --picks "bass 3, kick 2"
 
 Everything goes to data_dir/scratch/surge-lab/<block>: nothing it makes goes in
 the repo. A run for some voices keeps the candidates an earlier run made for
@@ -81,6 +86,7 @@ RATE = 48000
 SURGE_DATA = surge.DATA
 PATCH_FOLDERS = ("patches_factory", "patches_3rdparty")
 PLUGIN = "/Library/Audio/Plug-Ins/VST3/Surge XT.vst3"
+PLUGIN_NAME = "Surge XT"  # as Renoise lists it, for a score's renoise table
 SETTLE_S = 0.25  # Surge XT takes a new state on the next block it processes
 PROBE = 48  # C3
 PROBE_HELD_S = 1.0
@@ -1140,6 +1146,76 @@ def row(c: Candidate) -> str:
     )
 
 
+# --- picks, for the score --------------------------------------------------------------
+
+PICK = re.compile(r"([a-z_]+)\s*(\d+)")  # "bass 3", as the page numbers a voice's candidates
+
+
+def picked(candidates: Sequence[Candidate], picks: str) -> list[Candidate]:
+    """The candidates Dean picked, such as "bass 3, kick 2"; ValueError names
+    a pick the lab hasn't got, or a voice picked twice."""
+    have = {(c.voice, c.number): c for c in candidates}
+    chosen: list[Candidate] = []
+    for text in filter(None, (t.strip() for t in picks.split(","))):
+        named = PICK.fullmatch(text.lower())
+        if named is None:
+            raise ValueError(f'"{text}" isn\'t a pick: name a voice and its number, like "bass 3"')
+        voice, number = named.group(1), int(named.group(2))
+        if (voice, number) not in have:
+            numbers = [str(n) for v, n in have if v == voice]
+            voices = ", ".join(dict.fromkeys(v for v, _ in have))
+            there = f"it has {voice} {', '.join(numbers)}" if numbers else f"its voices: {voices}"
+            raise ValueError(f"the lab has no {voice} {number}; {there}")
+        if any(c.voice == voice for c in chosen):
+            raise ValueError(f"{voice} is picked twice: a voice plays one sound")
+        chosen.append(have[voice, number])
+    if not chosen:
+        raise ValueError('no picks: name them by voice and number, like "bass 3, kick 2"')
+    return chosen
+
+
+def quoted(text: str) -> str:
+    """``text`` as a TOML string: JSON's escapes are TOML's, but for DEL's."""
+    return json.dumps(text, ensure_ascii=False).replace("\x7f", "\\u007f")
+
+
+def table(block: str, c: Candidate) -> str:
+    """A pick as the score's renoise tables (REQ-REN-15), one for each of the
+    score's voices its lab voice plays: its patch, and the knobs it turned in
+    the order it turned them, each with what it showed and its raw value in
+    full, since a value cut short can show another than the lab heard."""
+    knobs = [
+        f"  [{quoted(name)}, {quoted(shows)}, {float(raw)!r}]," for name, shows, raw in c.turned
+    ]
+    name = " ".join(c.name.split())
+    lines = []
+    for voice in PARTS.get(c.voice, (c.voice,)):
+        lines += [
+            f"# {block}'s Surge XT lab, {c.voice} {c.number}: {name}",
+            f"[voices.{voice}.renoise]",
+            f"plugin = {quoted(PLUGIN_NAME)}",
+            f"patch = {quoted(c.patch)}",
+            *(["turn = [", *knobs, "]"] if knobs else []),
+            "",
+        ]
+    return "\n".join(lines)
+
+
+def print_picks(out: Path, block: str, picks: str) -> int:
+    """The renoise tables of Dean's picks from the lab's last run for ``block``."""
+    kept = out / "lab.json"
+    if not kept.is_file():
+        tell(f"the lab hasn't run for {block}: {kept} isn't there")
+        return 2
+    try:
+        chosen = picked([Candidate(**d) for d in json.loads(kept.read_text("utf-8"))], picks)
+    except ValueError as exc:
+        tell(str(exc))
+        return 2
+    tell("\n".join(table(block, c) for c in chosen))
+    return 0
+
+
 # --- the whole run -------------------------------------------------------------------
 
 
@@ -1349,6 +1425,9 @@ def arguments(argv: Sequence[str]) -> argparse.Namespace:
         "--fit-starts", type=int, default=FIT_STARTS, help="patches a fit starts from"
     )
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument(
+        "--picks", help='only print the score\'s tables for these candidates, like "bass 3, kick 2"'
+    )
     parser.add_argument("--surge-data", default=str(SURGE_DATA))
     parser.add_argument("--plugin", default=PLUGIN)
     return parser.parse_args(argv)
@@ -1362,6 +1441,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     cfg = config.load()
     out = cfg.data_dir / "scratch" / "surge-lab" / args.block
+    if args.picks is not None:
+        return print_picks(out, args.block, args.picks)
     rng = random.Random(args.seed)  # noqa: S311 - for variety, not secrecy
     runner = proc.SubprocessRunner(FFMPEG_TIMEOUT_S)
     lab = Lab(

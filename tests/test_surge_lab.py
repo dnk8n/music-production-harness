@@ -13,7 +13,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -496,6 +496,50 @@ def test_an_unknown_voice_is_named_before_anything_starts(
 ) -> None:
     assert lab.main(["--voices", "bass,trumpet"]) == 2
     assert "no voice called trumpet" in capsys.readouterr().out
+
+
+@pytest.mark.req("REQ-REN-14")
+@pytest.mark.req("REQ-REN-15")
+def test_picks_print_as_the_scores_renoise_tables(
+    lab: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    settings = tmp_path / "mph.toml"
+    settings.write_text(f'[paths]\ndata_dir = "{(tmp_path / "data").as_posix()}"\n', "utf-8")
+    monkeypatch.setenv("MPH_CONFIG", str(settings))
+    out = tmp_path / "data" / "scratch" / "surge-lab" / "tiny-block"
+    assert lab.main(["--block", "tiny-block", "--picks", "bass 2"]) == 2
+    assert "the lab hasn't run for tiny-block" in capsys.readouterr().out
+
+    turned = [("A Osc 1 Type", "Sine", 1 / 11), ("A Filter 1 Cutoff", "367.31 Hz", 0.4375)]
+    acid = "patches_factory/Basses/Acid.fxp"
+    bass = lab.Candidate("bass", 2, 'Acid "Classic", turned: Sine', acid, {"a_osc1_type": "1"},
+                         "turned: ...", "factory", {}, 0.9, turned=turned)  # fmt: skip
+    pad = lab.Candidate("strings", 1, "Pad", "patches_3rdparty/Someone/Pads/Pad.fxp", {},
+                        "as it comes", "Someone", {}, 0.8)  # fmt: skip
+    out.mkdir(parents=True)
+    (out / "lab.json").write_text(json.dumps([asdict(bass), asdict(pad)]), "utf-8")
+    assert lab.main(["--block", "tiny-block", "--picks", "Bass 2, strings 1"]) == 0
+    printed = capsys.readouterr().out
+    assert '# tiny-block\'s Surge XT lab, bass 2: Acid "Classic", turned: Sine' in printed
+    played = tiny_score(TINY + printed)  # the score's own reading of them
+    knobs = tuple(score.Turn(*knob) for knob in turned)  # every raw value as the lab turned it
+    assert played.voice("bass").renoise == score.Plugged("Surge XT", acid, "", knobs)
+    for strings in ("strings_a", "strings_b"):  # the lab's strings play both of the score's
+        assert played.voice(strings).renoise == score.Plugged(
+            "Surge XT", "patches_3rdparty/Someone/Pads/Pad.fxp", "", ()
+        )
+    assert played.voice("kick").renoise is None
+
+    for picks, said in (
+        ("bass 3", "the lab has no bass 3; it has bass 2"),
+        ("horn 1", "the lab has no horn 1; its voices: bass, strings"),
+        ("bass 2, bass 2", "bass is picked twice"),
+        ("bass", '"bass" isn\'t a pick'),
+        (" , ", "no picks"),
+    ):
+        assert lab.main(["--block", "tiny-block", "--picks", picks]) == 2
+        assert capsys.readouterr().out.startswith(said)
 
 
 class FakeParameter:

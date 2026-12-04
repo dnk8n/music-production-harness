@@ -141,8 +141,12 @@ voices come back:
 
 A free version's Renoise take plays Surge XT, each voice explored on its
 own terms in the Surge XT lab (REQ-REN-14; the `renoise-bridge` skill runs
-it). When Dean picks a candidate ("bass 3"), copy its recipe from the
-lab's `lab.json` into the score voice as a Renoise table (REQ-REN-15):
+it). When Dean picks candidates ("bass 3, kick 2"), print their Renoise
+tables (REQ-REN-15) from the lab's `lab.json`, on the Mac in the lab's
+worktree (no pedalboard needed), and put each under its voice in the score:
+
+    uv run python scripts/surge_lab.py --block BM-LTFS-01 --picks "bass 3, kick 2"
+
 
 ```toml
 [voices.bass.renoise]
@@ -152,7 +156,10 @@ turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4
 ```
 
 `turn` is the recipe's `turned` list as it stands, each knob with what it
-showed and its raw value; leave out `changes`, which the knobs make. Add
+showed and its raw value in full: a value cut short can show another than
+the lab heard, and the take refuses a knob that doesn't show its recipe's
+value. `changes` stays out, since the knobs make it. The lab's strings play
+both string voices, so they get a table each. Add
 `kind = "AU"` or `"VST3"` only when it matters. The SuperCollider take
 keeps the voice's synth, and its hash doesn't change. Render the Renoise
 take on the Mac; the report lists the voice's sound as the patch and its

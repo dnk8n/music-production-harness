@@ -9,6 +9,7 @@ measured on a Mac or in a cloud copy (`mph bench render BM-LTFS-05`).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -42,14 +43,26 @@ def test_it_keeps_remix_ones_form_parts_and_mix() -> None:
     # Instrumental: no voice sings, and none of the machines that sang is left.
     assert not any(v.sings for v in free.voices)
     assert not {v.name for v in free.voices} & set(SINGERS)
+    # Remix 1's parts note for note; the Renoise take may play one on Surge XT (REQ-REN-15).
     for name in ("bass", "organ", "stabs", "strings_a", "strings_b"):
-        assert free.voice(name) == remix.voice(name), name
+        assert replace(free.voice(name), renoise=None) == remix.voice(name), name
     assert (free.sends, free.master, free.sidechain) == (remix.sends, remix.master, remix.sidechain)
     # Every drum plays remix 1's pattern, on a 909-style synth.
     for name in ("kick", "clap", "chh", "ohh", "ride", "rim", "shaker"):
         drum, was = free.voice(name), remix.voice(name)
         assert (drum.grid, drum.chokes, drum.sound.role) == (was.grid, was.chokes, was.sound.role)
         assert drum.sound.synth.startswith("mph_") and not drum.sound.hash
+
+
+@pytest.mark.req("REQ-REN-15")
+def test_its_renoise_take_plays_the_surge_xt_patches_dean_picked() -> None:
+    # Dean picked from the Surge XT lab for BM-LTFS-01 (2026-12-04): every voice that plays
+    # there has a patch of Surge XT's own, by its path in Surge XT's data folder.
+    block = score.load("BM-LTFS-01")
+    plugged = {v.name: v.renoise for v in block.voices if v.renoise}
+    assert set(plugged) == {e.voice for e in score.events(block)}
+    assert {(p.plugin, p.patch.endswith(".fxp")) for p in plugged.values()} == {("Surge XT", True)}
+    assert plugged["clap"] == plugged["ride"]  # one patch's note for both, as Dean liked them
 
 
 @pytest.mark.req("REQ-MST-04")

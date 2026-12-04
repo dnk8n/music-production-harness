@@ -33,6 +33,11 @@ no placeholder can stand in for.
 - Weave the vocal lines through the arrangement one at a time, each on its
   own chords, rather than playing long passages of the source.
 - Never stretch the vocals: the remix runs at the source's tempo.
+- No harsh or jarring sounds, even where they came closest to a reference.
+  A part may play a sound that isn't its drum when it sits well: of the
+  Surge XT lab's 151 candidates, Dean found most others "way too harsh and
+  jarring" and picked a sequence patch's note for the clap and the ride
+  (2026-12-04).
 - About 8 minutes, as one Renoise song a person can edit, with short blocks
   of 28 to 32 bars that Dean rates first (REQ-TRK-03). Finish one remix
   before starting the next.
@@ -146,6 +151,13 @@ tables (REQ-REN-15) from the lab's `lab.json`, on the Mac in the lab's
 worktree (no pedalboard needed), and put each under its voice in the score:
 
     uv run python scripts/surge_lab.py --block BM-LTFS-01 --picks "bass 3, kick 2"
+
+A voice plays one sound. Where Dean liked several (a star marks a
+favourite), take, of those that play as they come (no knob to go wrong
+between the lab and Renoise), the one that came closest to the voice's
+reference (`closeness` in `lab.json`, lower is closer), or the first where
+there is none, and not another voice's patch. Write that and the others in
+the project's README, so Dean can swap one in by number.
 
 
 ```toml

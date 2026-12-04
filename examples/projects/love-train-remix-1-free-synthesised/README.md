@@ -36,6 +36,10 @@ remix 1's, so the two versions can be heard side by side.
 - **The train's horn**, synthesised as an air horn sounds: five chimes in a
   real horn's voicing, moved into the key (E3 G3 A3 C4 E4), that swell and
   fall a fourth across the drops at bars 34, 110 and 194.
+- **Surge XT in the Renoise take**: every voice that plays in BM-LTFS-01
+  plays a Surge XT patch Dean picked in the Surge XT lab (2026-12-04), named
+  in BM-LTFS-05's `renoise` tables. The SuperCollider take keeps the synths
+  above.
 
 ## How to hear it
 
@@ -202,3 +206,55 @@ What changed since:
   to keep that or steady the voices, Dean chose to keep it, as picked
   (2026-11-30): such a voice plays as the lab played it, and the take's
   check that two renders match leaves it out, saying so.
+
+What Dean said on 2026-12-04, having heard the Surge XT lab's 151
+candidates for BM-LTFS-01:
+
+> The picks of what I like:
+>
+> kick: 1, 3\*, 8, 10 (3 works more as a lead, than a kick though)
+>
+> clap: 3\* (although it doesn't seem to be a clap, all other claps are too harsh)
+>
+> chh: 2, 3, 4, 5, 7, 9, 10
+>
+> ohh: 3, 4, 5
+>
+> ride: 3\* , 13 (not a ride, but nice)
+>
+> rim: 2, 4, 12
+>
+> shaker: 1, 2, 5, 6, 8
+>
+> bass: 6, 12
+>
+> stabs: 1, 5, 6, 10
+>
+> strings: 3, 4
+>
+> horn: 2
+>
+> Most other instruments/samples are way too harsh and jarring, some were silent.
+
+So:
+- Harsh and jarring sounds are out, even where they came closest to their
+  reference. A part may play a sound that isn't its drum when it sits well:
+  the clap and the ride play a note of a sequence patch. Most picks (24 of
+  34) are patches as they come.
+- The Renoise take plays one sound per voice, each a patch as it comes, in
+  BM-LTFS-05's `renoise` tables: kick 1 ("808s & More"), clap 3 and ride 3
+  (both "One Note IDM"; a star is read as a favourite), closed hat 2 ("DR
+  hats open VA"), open hat 4 ("DR T8 Cymbal"), rim 2 ("Happy Bass 2"),
+  shaker 2 ("Shakers"), bass 6 ("Bass N4"), stabs 1 ("I See I Saw"), both
+  string parts 3 ("70s fizzy string") and horn 2 ("Clarinet"). Where Dean
+  liked several, the take has, of those that play as they come, the one
+  that came closest to the voice's reference, or the first where the lab
+  has no reference (the shaker, bass, stabs and strings), leaving out
+  another voice's patch (shaker 1 is the closed hat's). The others stay in
+  the lab, to swap in by number.
+- Kick 3 ("Funk Feedback Lead") is kept for a lead, not the kick.
+- Bass 12, stabs 10 and shaker 8 can't be played again yet: the lab made
+  them before it recorded the knobs it turned, so it has to make them again.
+- The silent candidates were fits (an open hat, a rim shot and five horns):
+  the lab heard every try at its reference's level as it fitted, so a fit
+  could fade toward silence unheard. The lab is to stop keeping such fits.

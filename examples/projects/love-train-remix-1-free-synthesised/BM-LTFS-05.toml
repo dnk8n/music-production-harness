@@ -56,6 +56,12 @@ sound = { role = "kick", synth = "mph_kick909", why = "A distorted techno kick, 
 # pump is heard. Its check barely heard shape.
 params = { tune = 40.18, decay = 0.4484, punch = 6.34, click = 0.9709, sweep = 11.18, drop = 0.1294, hold = 0.02762, shape = 0.155, bright = 2243, snap = 0.02365 }
 
+# The Renoise take plays Surge XT's "808s & More" as it comes: Dean's pick
+# kick 1 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.kick.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Kinsey Dulcet/Percussion/808s & More.fxp"
+
 [voices.kick.mix]
 highpass = 28
 
@@ -66,6 +72,12 @@ sound = { role = "clap", synth = "mph_clap909", why = "A techno clap, fitted to 
 # 3.215 against the hand-made clap's 5.188, 38% closer. Its check found every
 # knob.
 params = { decay = 0.1039, tone = 537.5, gap = 0.006585, band = 2.926, room = 0.1617, room_s = 0.4789, drive = 13.34 }
+
+# The Renoise take plays Surge XT's "One Note IDM" as it comes: Dean's pick
+# clap 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.clap.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/TNMG/Sequences/One Note IDM.fxp"
 
 [voices.clap.mix]
 highpass = 180
@@ -81,6 +93,12 @@ chokes = ["ohh"]
 # Mac): 3.046 against the hand-made hat's 5.440, 44% closer. Its check barely
 # heard metal and bits.
 params = { decay = 0.1419, metal = 0.9677, tone = 13160, ring = 1.171, band = 0.5023, low = 4240, bits = 16.39, crush = 0.5 }
+
+# The Renoise take plays Surge XT's "DR hats open VA" as it comes: Dean's pick
+# chh 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.chh.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Emu/Drums/Hat Open.fxp"
 
 [voices.chh.mix]
 highpass = 350
@@ -100,6 +118,12 @@ sound = { role = "hat_open", synth = "mph_hat909", why = "The same hat fitted to
 # sure.
 params = { decay = 0.4369, metal = 0.9576, tone = 8137, ring = 1.56, band = 0.8993, low = 4341, bits = 17.86, crush = 0.4989 }
 
+# The Renoise take plays Surge XT's "DR T8 Cymbal" as it comes: Dean's pick
+# ohh 4 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.ohh.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Emu/Drums/T8 Cymbal.fxp"
+
 [voices.ohh.mix]
 highpass = 400
 pan = -0.15
@@ -117,6 +141,12 @@ sound = { role = "ride", synth = "mph_ride909", why = "A ride fitted to a dance 
 params = { decay = 0.498, ping = 0.6304, metal = 0.2085, ring = 1.123, bell = 0.782, tone = 8974, band = 0.9203, low = 761.6, bits = 20.79, crush = 0.4998 }
 gain_db = -4
 
+# The Renoise take plays Surge XT's "One Note IDM" as it comes: Dean's pick
+# ride 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.ride.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/TNMG/Sequences/One Note IDM.fxp"
+
 [voices.ride.mix]
 highpass = 500
 pan = 0.3
@@ -132,6 +162,12 @@ sound = { role = "rim", synth = "mph_rim909", why = "A hard house rim shot, fitt
 # every knob. Its drive is at the top of its range.
 params = { decay = 0.225, tune = 0.7521, snap = 0.6611, drive = 39.2 }
 
+# The Renoise take plays Surge XT's "Happy Bass 2" as it comes: Dean's pick
+# rim 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.rim.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Slowboat/Basses/Happy Bass 2.fxp"
+
 [voices.rim.mix]
 highpass = 300
 pan = -0.3
@@ -145,6 +181,12 @@ echo = [[1, -14], [77, -14], [77, -6], [93, -6], [93, -14], [177, -14], [177, -6
 [voices.shaker]
 grid = "x x X x x x X x x x X x x x X x"
 sound = { role = "shaker", synth = "mph_beads", why = "A garage shaker: seeded beads that swell and thin out through a high resonance." }
+
+# The Renoise take plays Surge XT's "Shakers" as it comes: Dean's pick
+# shaker 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.shaker.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Slowboat/Drums/Shakers.fxp"
 
 [voices.shaker.mix]
 highpass = 600
@@ -163,6 +205,12 @@ accent = ".  .  X  .  .  .  X  .  .  .  X  .  .  .  X  .  | .  .  X  .  .  .  X 
 slide  = ".  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  | .  .  .  .  .  .  .  .  .  .  .  .  .  S  .  ."
 sound = { synth = "mph_bass" }
 params = { cutoff = 380.0, resonance = 0.3, envmod = 0.5, decay = 0.14, sub = 0.9, glide = 0.06 }
+
+# The Renoise take plays Surge XT's "Bass N4" as it comes: Dean's pick
+# bass 6 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.bass.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Damon Armani/Basses/Bass N4.fxp"
 
 [voices.bass.mix]
 highpass = 30
@@ -199,6 +247,12 @@ sound = { synth = "mph_stab" }
 params = { cutoff = 700.0, resonance = 0.35, envmod = 3.5, decay = 0.2, release = 0.15 }
 gain_db = -4
 
+# The Renoise take plays Surge XT's "I See I Saw" as it comes: Dean's pick
+# stabs 1 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.stabs.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/A.Liv/Keys/I See I Saw.fxp"
+
 [voices.stabs.mix]
 highpass = 250
 lowpass = 600
@@ -231,11 +285,23 @@ sound = { synth = "mph_strings" }
 params = { attack = 0.6, release = 1.4, cutoff = 4500.0, vibrato = 0.1 }
 gain_db = -3
 
+# The Renoise take plays Surge XT's "70s fizzy string" as it comes: Dean's pick
+# strings 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.strings_a.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/Pads/70s Fizzy String.fxp"
+
 [voices.strings_a.mix]
 highpass = 200
 lowpass = 7000
 pan = -0.2
 send = { hall = -8 }
+
+# The Renoise take plays Surge XT's "70s fizzy string" as it comes: Dean's pick
+# strings 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.strings_b.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/Pads/70s Fizzy String.fxp"
 
 [voices.strings_b.mix]
 highpass = 200
@@ -277,6 +343,12 @@ chord = [0, 3, 5, 8, 12]
 # air, ground and space.
 params = { bend = -5, bend_s = 2.241, brass = 1094, detune = 4.393, fade = -5.222, far = 0.07663, gone = 0.1003, ground = 0.09409, growl = 0.8763, release = 1.884, rise = 3.33, shine = 2345, swell = 5.383, air = 0.2991, width = 0.9121, travel = -0.4809, space = 0.09695, echo = 0.3389, echo_s = 0.1691 }
 cues = [[34, "horn"], [110, "horn"], [194, "horn"]]
+
+# The Renoise take plays Surge XT's "Clarinet" as it comes: Dean's pick
+# horn 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.horn.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/Winds/Clarinet.fxp"
 
 [voices.horn.mix]
 highpass = 90

@@ -1,0 +1,296 @@
+# Love Train remix 1, free: synthesised
+
+Remix 1 of "Love Train" for everyone: the same 8-minute Detroit techno track
+with a splash of Jersey garage as
+[Dean's remix 1](../love-train-remix-1-detroit-x-jersey/README.md), at 120
+BPM, with nothing taken from the song and no samples at all. Synths play
+every sound, so anyone can render it from a fresh clone of this repo, it
+sounds the same wherever it is rendered, and every render is marked
+`licence:clear`. It is written up in
+[spec/tracks/love-train.md](../../../spec/tracks/love-train.md), under "Love
+Train remix 1, free: synthesised" (issue #68).
+
+| Benchmark | What it is |
+|---|---|
+| BM-LTFS-05 | the whole track: 240 bars, 8 minutes |
+| BM-LTFS-01 | bars 25-52: build, departure and groove A |
+| BM-LTFS-02 | bars 53-80: pre-chorus and hook |
+| BM-LTFS-03 | bars 97-128: breakdown, the horn again and the peak |
+| BM-LTFS-04 | bars 173-204: dub-out, the last train and the outro |
+
+The blocks are excerpts of BM-LTFS-05 (REQ-TRK-03), cut at the same bars as
+remix 1's, so the two versions can be heard side by side.
+
+## What is in it
+
+- **Kept from remix 1**: the form and sections, the rolling bass, the
+  Jersey organ bass, the chord stabs and the strings note for note, and the
+  whole mix: the strips, the dub echo, the hall, every filter move and
+  send, and the kick's 24 dB duck.
+- **A 909-style kit**, synthesised: kick, clap, closed and open hats, ride,
+  rim shot and a garage shaker, playing remix 1's patterns.
+- **No vocals**, for now. It had wordless soul lines sung by machines (a
+  talk box, a vocoder, a group and the group's shouts); Dean scrapped them
+  on 2026-11-29 as worse than none (below), until synthesised voices can be
+  made convincing (issue #78). The lines are in BM-LTFS-05.toml's history.
+- **The train's horn**, synthesised as an air horn sounds: five chimes in a
+  real horn's voicing, moved into the key (E3 G3 A3 C4 E4), that swell and
+  fall a fourth across the drops at bars 34, 110 and 194.
+- **Surge XT in the Renoise take**: every voice that plays in BM-LTFS-01
+  plays a Surge XT patch Dean picked in the Surge XT lab (2026-12-04), named
+  in BM-LTFS-05's `renoise` tables. The SuperCollider take keeps the synths
+  above.
+
+## How to hear it
+
+From a fresh clone, with no config and no samples:
+
+```sh
+uv sync
+uv run mph doctor                         # SuperCollider is the one tool it needs
+uv run mph bench render BM-LTFS-01 BM-LTFS-02 BM-LTFS-03 BM-LTFS-04 BM-LTFS-05
+uv run mph bench serve                    # listen, and rate each take
+```
+
+On a Mac without Renoise, or anywhere with `--engine supercollider`, each
+benchmark renders in SuperCollider; with Renoise set up (`mph renoise
+install`), the `renoise` take renders too, as a song you can open and
+change. In a Linux cloud copy each block took 70 to 115 seconds to render
+in SuperCollider, and the whole track about 5 minutes; on Dean's Mac the
+whole track's Renoise take took under 13 minutes (2026-11-21). On Dean's
+Mac, BM-LTFS-01's takes of 2026-11-29 pass every measurement. Every take
+so far was made with the voices, which are gone now, so each renders again
+without them.
+
+## What Dean thought
+
+BM-LTFS-01's SuperCollider take, 1 star (rating 246, 2026-11-22): "The
+chords of the train horn have dissonant notes, and are too video game like.
+I know there is much more potential for more sophisticated sound. The voice
+substitutes don't match, we want high energy, soulful and interesting...
+what we have is lethargic and low energy." Its Renoise take didn't render
+then: a voice that rests in a block broke the song plan (fixed in PR #71).
+
+Every block and the whole track, both takes, 2 stars (ratings 247 to 256,
+2026-11-22, on the renders of 25e1824). One note, given on BM-LTFS-05,
+stands for every section: "Better than before. It is still suspicious that
+both variants sound similar. Are they really fully rendered in isolation? I
+need the whole track to be a lot more Detroit Underground Techno inspired,
+including automation and effects, and voices that would fit with Juan
+Atkins, Jeff Mills or Robert Hood, Carl Craig, Theo Parrish and the likes.
+The voices here are pretty lame. We are looking to uplift people on the
+dancefloor. Save this feedback until you have the synth matching done.
+Giving generic rating here. It applies throughout, all sections. I won't
+repeat this message in each section." The two takes sounded alike because
+each engine rendered its own take, but the Renoise take's voices were
+samples that SuperCollider rendered from the same synths (REQ-REN-09):
+only the sequencing, mixer and effects were Renoise's.
+
+What Dean asked for next (2026-11-22):
+- Get BM-LTFS-01 right in both engines before the rest of the track.
+- In this project the Renoise take doesn't rely on SuperCollider: it is
+  built as a Renoise programmer would, with chosen plug-ins and Renoise's
+  own effects and features.
+- The vocals aim for machine soul with high energy: talkbox and vocoder
+  leads with gospel group shouts, written for energy and owning that they
+  are machines, as talkbox funk does.
+- A way to fit a synth to a given sound, tuned to the track's key and
+  tempo, that runs on Dean's Mac without cloud credits. Dean chose to build
+  it in this PR (#71).
+
+What Dean said on 2026-11-29, answering whether to take up the Detroit
+note now ("1. A": yes, now): "But scrap the current robotic/choir
+synthesised voices, instrumental is better than them. We can later on have
+a session learning how to produce convincing ones. The train horn is better
+but I think we need way more dimensions to get an immersive fit." And:
+"Focus on the Renoise Surge XT, push its new dimensions and see what sounds
+come out of it, don't restrict yourself, explore! And don't limit software
+A's capabilities try match Software B's... they each should be approached
+individually." So:
+- The track is instrumental until synthesised voices convince Dean (#78).
+- The horn's fit is better, and needs far more dimensions to sound
+  immersive.
+- Surge XT is explored as an instrument of its own for every voice, not as
+  a copy of the SuperCollider take; each engine's take is made the best it
+  can be on its own terms.
+- A render quits the Renoise it opened (REQ-REN-03), so nothing is left
+  open on Dean's Mac.
+
+What changed since:
+- The horn is in the key, voiced as a real five-chime horn is, and built as
+  an air horn sounds (a bell, air, beating chimes and the ground's
+  reflection). It is built by hand, not yet fitted to the song's horn.
+- The matcher is built (`mph match`, spec/components/matching.md), and its
+  first match, `matches/horn.toml`, fits the horn's sound to the song's own
+  horn. The score keeps its fall, a fourth to stay in the key, and the
+  fall's place on the drop. The matcher heard the song's horn as one note,
+  not a chord: about 163 Hz (E3, 20 cents flat), swelling for four and a
+  half seconds and falling about three semitones from half a second before
+  the groove, as a pickup. Here the horn plays a chord in the key and falls
+  on the drop.
+- The horn is fitted to the song's (2026-11-29): the matcher's closest
+  patch came 29% closer than the hand-made one, and is pinned in
+  BM-LTFS-05. It is darker (its upper harmonics 15 to 22 dB under the note,
+  where the hand-made horn's 7th and 9th were 6 to 8 dB under, which made it
+  buzzy), swells for five seconds and falls over 1.6 s. Its two reeds beat
+  15.6 cents apart; the chimes keep their own spread, so the chord is tuned
+  as before.
+- Renoise clipped the vocals' accents as it loaded them (float samples
+  above full scale); they are lowered now and given their gain back.
+- The vocals are machine soul: a talk box lead sings verse 1 high and busy
+  (D4 to D5, where it was low and close), the vocoder sings the same lines
+  in verse 2, and the group shouts on the drops and in the verse's gaps.
+  The pre-choruses, hooks, vamp and ad-libs keep their lines, now on the
+  talk box, until Dean has heard the verse.
+- Renoise can play plug-in instruments, such as the free Surge XT, with
+  patches of their own (REQ-REN-13, 2026-11-29), so the Renoise take can
+  stop borrowing SuperCollider's sounds. Its voices are next.
+- The vocals are gone (2026-11-29), and the dub is one section again, as in
+  remix 1, now that no vocoder bridge splits it.
+- A Surge XT sound lab (`scripts/surge_lab.py`, REQ-REN-14) measures every
+  patch Surge XT has, casts each voice of BM-LTFS-01 from the ones that
+  suit it, turns Surge XT's own dimensions for more (suited and wild), and
+  plays every candidate as an MP3 for Dean to pick from by ear.
+- The horn has a place now, for an immersive fit: its fit
+  (`matches/horn.toml`) also turns how far apart its reeds sit, how it
+  travels across the stereo field as it passes, how much the surroundings
+  diffuse it and a far wall's echo, and `mph match analyse` reports the
+  song's horn's width and left-right place each quarter second. The fit is
+  to run again on Dean's Mac.
+- The song's horn, as `mph match analyse` hears it (2026-11-29): wide,
+  as a room makes a far sound, and narrower at its loudest; on the right
+  as it nears (nearly 10 dB at its peak), then crossing to the middle and a
+  little left as it falls.
+- The 909 kit has more to fit (2026-11-29), and match files fit each drum
+  to a reference from Dean's library. There is no 909 in it, so the
+  references are the nearest: Loopmasters' Deep & Raw Techno kick, clap and
+  hats, a house rim shot and a dance ride.
+- The matcher's search finds patches whose knobs work together now
+  (REQ-MAT-04): each try moves a random candidate toward the best and turns
+  most of its knobs at once. With it, every known-answer check passed on
+  Dean's Mac, the horn's with all 20 of its knobs.
+- The kit and the horn are fitted and pinned in BM-LTFS-05 (2026-11-30),
+  each whole, as its run on Dean's Mac heard it (REQ-MAT-07). A knob a
+  check barely heard is named in the score: its value is a guess.
+  - The clap, 38% closer to Deep & Raw Techno's than the hand-made one:
+    wide, dark noise around 540 Hz struck four times 6.6 ms apart, driven
+    hard, with a short room after it.
+  - The closed hat, 44% closer to an analogue one: bright, cut below
+    4.2 kHz, at half the rate for a little grit. The open hat, 39% closer
+    to an 808-style one, rings for nearly half a second until a closed hat
+    chokes it.
+  - The ride, 22% closer to a dance ride: a fuller wash, cut only below
+    760 Hz, fading in half a second.
+  - The rim shot, 49% closer to a house rim shot: lower (near 360 Hz and
+    1.1 kHz), ringing for a quarter of a second, with a loud click, driven
+    almost square.
+  - The horn, 25% closer to the song's own horn than its first fit, now
+    with a place: it nears from the right, wide, as a far sound is in a
+    room, crosses the stereo field as it passes and falls away to the left,
+    with a far wall sending it back 170 ms later. Its reeds beat 4.4 cents
+    apart now (15.6 before), and its fall takes 2.2 s.
+  - The kick, 30% closer to Deep & Raw Techno's tightest kick, a distorted
+    one: a body driven hard, falling from about 450 Hz to its 40 Hz over
+    130 ms under a burst of dark noise. Fitted freely, to that kick or to
+    the pack's first pick, it held full for up to a third of a second, and
+    the pump was under 1 dB in the whole mix (2 is the bar), so the match
+    keeps a 909's short hold and half-second fade: its body is down 19 dB
+    150 ms after it hits, and the pump is heard (2.5 dB).
+- Surge XT's kit has its own fits in the lab (2026-11-30): 151 candidates
+  for BM-LTFS-01's voices, with every drum fitted to the same references
+  from patches that came closest.
+- A lab pick reaches the Renoise take as text in the score: the patch and
+  the knobs its recipe turned (REQ-REN-15, 2026-11-30). Surge XT seeds its
+  chance from the clock, so many patches never play a note the same way
+  twice (an oscillator that isn't retriggered, drift, noise). Asked whether
+  to keep that or steady the voices, Dean chose to keep it, as picked
+  (2026-11-30): such a voice plays as the lab played it, and the take's
+  check that two renders match leaves it out, saying so.
+
+What Dean said on 2026-12-04, having heard the Surge XT lab's 151
+candidates for BM-LTFS-01:
+
+> The picks of what I like:
+>
+> kick: 1, 3\*, 8, 10 (3 works more as a lead, than a kick though)
+>
+> clap: 3\* (although it doesn't seem to be a clap, all other claps are too harsh)
+>
+> chh: 2, 3, 4, 5, 7, 9, 10
+>
+> ohh: 3, 4, 5
+>
+> ride: 3\* , 13 (not a ride, but nice)
+>
+> rim: 2, 4, 12
+>
+> shaker: 1, 2, 5, 6, 8
+>
+> bass: 6, 12
+>
+> stabs: 1, 5, 6, 10
+>
+> strings: 3, 4
+>
+> horn: 2
+>
+> Most other instruments/samples are way too harsh and jarring, some were silent.
+
+So:
+- Harsh and jarring sounds are out, even where they came closest to their
+  reference. A part may play a sound that isn't its drum when it sits well:
+  the clap and the ride play a note of a sequence patch. Most picks (24 of
+  34) are patches as they come.
+- The Renoise take plays one sound per voice, each a patch as it comes, in
+  BM-LTFS-05's `renoise` tables: kick 1 ("808s & More"), clap 3 and ride 3
+  (both "One Note IDM"; a star is read as a favourite), closed hat 2 ("DR
+  hats open VA"), open hat 4 ("DR T8 Cymbal"), rim 2 ("Happy Bass 2"),
+  shaker 2 ("Shakers"), bass 6 ("Bass N4"), stabs 1 ("I See I Saw"), both
+  string parts 3 ("70s fizzy string") and horn 2 ("Clarinet"). Where Dean
+  liked several, the take has, of those that play as they come, the one
+  that came closest to the voice's reference, or the first where the lab
+  has no reference (the shaker, bass, stabs and strings), leaving out
+  another voice's patch (shaker 1 is the closed hat's). The others stay in
+  the lab, to swap in by number.
+- Kick 3 ("Funk Feedback Lead") is kept for a lead, not the kick (#83).
+- Bass 12, stabs 10 and shaker 8 can't be played again yet: the lab made
+  them before it recorded the knobs it turned, so it has to make them again
+  (#81).
+- The silent candidates were fits (an open hat, a rim shot and five horns):
+  the lab heard every try at its reference's level as it fitted, so a fit
+  could fade toward silence unheard. The lab no longer keeps such fits: a
+  try 20 dB quieter than its patch as it came counts as far from the
+  reference as can be (REQ-REN-14).
+
+Bass 6, "Bass N4", is made to sound two octaves under the keys it's played
+on (its scene's Octave is at -2). The lab played it the score's notes, and
+so did the take at first: the bass line's C2 sounded near 16 Hz and its F1
+near 11 Hz, under the 30 Hz high-pass the mix gives the bass, its level
+came out 7 dB apart from one take to the next, and its accent, slide and
+pump checks failed. Asked on 2026-12-05 how the take should play it, Dean
+chose "Two octaves up, at the written pitch": the patch stays as it comes,
+and its notes move up two octaves (`transpose = 24` in its `renoise`
+table), so it sounds at C2 like the SuperCollider bass.
+
+Kick 1, "808s & More", holds full as it comes: its amp stays at full level
+while a note is held and fades over about 300 ms after. In the Renoise take
+that filled the moment after each hit, where the duck should be heard, and
+the whole mix dipped 0.81 dB where 2 is wanted (BM-LTFS-01, 2026-12-05).
+This track asks its kick's body to be down at least 12 dB 150 ms after it
+hits, so its `renoise` table turns the kick's amp envelope shorter: a 160 ms
+decay to 12.5%, released over 80 ms. Its body is then down 19 dB at 150 ms,
+as the SuperCollider kick's is, and its tone and attack are as they were.
+
+With the kick shortened the mix pumped 1.71 dB, still short of 2: stabs 1,
+"I See I Saw", rings on through the kick (15 dB under its peak 350 ms after
+a note, where the SuperCollider stab has gone by 200 ms). The score's rule
+is that the kick ducks the parts that hold under it, so in the Renoise take
+it ducks the stabs too (`ducked = true` in their `renoise` table), keeping
+their ring; the SuperCollider take's short stabs stay as they were.
+Computed from that take's stems, the pump comes to about 2.3 dB that way.
+
+That was the first version (PR #71, 2026-12-05): BM-LTFS-01 passes in both
+engines, its Renoise take playing Dean's Surge XT picks. What's next has
+its own issues: Renoise's own devices and automation toward the Detroit
+note, then the other blocks in Renoise (#82); the lab's three missing
+picks (#81); kick 3 as a lead (#83).

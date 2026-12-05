@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 from importlib import resources
@@ -10,7 +11,7 @@ import pytest
 from mph import config
 from mph.bench import rerender
 from mph.proc import Result
-from mph.renoise import bridge, luadata
+from mph.renoise import bridge, luadata, surge
 from tests.fakes import FakeRunner
 from tests.renoise import lua
 
@@ -206,6 +207,67 @@ def test_a_session_reuses_the_renoise_it_started(tmp_path: Path) -> None:
         bridge.run_job(cfg, runner, home, "three", {}, timeout_s=1, session=bridge.Session())
 
 
+class Quitting:
+    """A Renoise that is open until asked to quit, and quits if it ``will``."""
+
+    def __init__(self, *, will: bool = True, asked: Result | None = None) -> None:
+        self.open = True
+        self.will = will
+        self.asked = asked or Result(0)
+        self.slept = 0.0
+
+    def pgrep(self, _argv: object) -> Result:
+        return Result(0 if self.open else 1)
+
+    def osascript(self, _argv: object) -> Result:
+        if self.asked.ok and self.will:
+            self.open = False
+        return self.asked
+
+    def runner(self) -> FakeRunner:
+        return FakeRunner(responses={"pgrep": self.pgrep, "osascript": self.osascript})
+
+    def clock(self) -> bridge.Clock:
+        return bridge.Clock(now=lambda: self.slept, sleep=self.sleep)
+
+    def sleep(self, seconds: float) -> None:
+        self.slept += seconds
+
+
+@pytest.mark.req("REQ-REN-03")
+def test_finish_quits_the_renoise_a_command_started() -> None:
+    renoise = Quitting()
+    runner = renoise.runner()
+    session = bridge.Session(launched=True)
+    assert bridge.finish(runner, session, renoise.clock()) == ""
+    assert bridge.QUIT == ("osascript", "-e", 'tell application "Renoise" to quit')
+    assert bridge.QUIT in [call for call, _ in runner.calls] and not renoise.open
+    assert not session.launched  # a later job in the session starts a fresh one
+    assert bridge.finish(runner, session, renoise.clock()) == ""  # nothing left to quit
+    assert [call for call, _ in runner.calls].count(bridge.QUIT) == 1
+
+
+@pytest.mark.req("REQ-REN-03")
+def test_finish_never_quits_a_renoise_mph_did_not_start() -> None:
+    renoise = Quitting()
+    runner = renoise.runner()
+    assert bridge.finish(runner, bridge.Session(), renoise.clock()) == ""
+    assert runner.calls == [] and renoise.open
+
+
+@pytest.mark.req("REQ-REN-03")
+def test_finish_says_when_renoise_stays_open() -> None:
+    stuck = Quitting(will=False)  # asking whether to save, say
+    said = bridge.finish(stuck.runner(), bridge.Session(launched=True), stuck.clock())
+    assert said.startswith("Renoise is still open 30 s after mph asked it to quit")
+    assert stuck.open and stuck.slept > bridge.QUIT_S  # left as it is, never forced
+    refused = Quitting(asked=Result(1, stderr="not allowed to send Apple events"))
+    said = bridge.finish(refused.runner(), bridge.Session(launched=True), refused.clock())
+    assert said == (
+        "couldn't ask Renoise to quit (not allowed to send Apple events): quit it by hand"
+    )
+
+
 def test_launch_and_open_report_failures() -> None:
     broken = FakeRunner(responses={"open": Result(1, stderr="no such app")})
     with pytest.raises(bridge.BridgeError, match=r"couldn't start Renoise: no such app"):
@@ -291,6 +353,47 @@ def test_the_tool_runs_a_job_from_the_folder_to_a_result(tmp_path: Path) -> None
 
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-03")
+@pytest.mark.req("REQ-REN-15")
+def test_a_render_can_mute_tracks_and_the_song_is_saved_with_none_muted(tmp_path: Path) -> None:
+    # A take leaves the voices that play by chance out of its second pair of
+    # renders (REQ-REN-15) by muting their tracks, alone or with a solo.
+    cfg, installed, sample = _setup_tool(tmp_path)
+    out = tmp_path / "out"
+    kick: dict[str, luadata.Data] = {
+        "name": "kick",
+        "sample": str(sample),
+        "volume": 1.0,
+        "transpose": 0,
+        "fine_tune": 0,
+        "slices": [],
+        "notes": [{"line": 0, "delay": 0, "volume": 128}],
+    }
+    renders: list[luadata.Data] = [
+        {"file": str(out / "mix.wav")},
+        {"file": str(out / "no snare.wav"), "mute": [2]},
+        {"file": str(out / "kick.wav"), "solo": 1, "mute": [2]},
+        {"file": str(out / "nothing.wav"), "solo": 2, "mute": [2]},
+    ]
+    song: dict[str, luadata.Data] = {
+        "bpm": 120,
+        "lpb": 4,
+        "patterns": [{"lines": 16}],
+        "lines": 16,
+        "rate": 48000,
+        "tracks": [kick, {**kick, "name": "snare"}],
+        "save": str(out / "a.xrns"),
+        "renders": renders,
+    }
+    bridge.submit(cfg, "BM-1", {"songs": [song]})
+
+    seen = lua.run("job", str(installed), "14")
+
+    assert [r["active"] for r in seen["renders"]] == [["kick", "snare"], ["kick"], ["kick"], []]
+    assert seen["muted_at_save"] == [[], [], []]  # built, rendered, then the scratch song
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-03")
 @pytest.mark.parametrize(
     ("ticks", "options", "done"),
     [("8", (), True), ("8", ("slice=0",), False), ("14", ("slice=0",), True)],
@@ -311,6 +414,61 @@ def test_a_build_goes_on_across_idle_steps(
         assert json.loads(result.read_text("utf-8"))["ok"] is True
         assert len(seen["renders"]) == 2 and len(seen["saved"]) == 5
         assert seen["prompts"] == [] and seen["unsaved"] is False
+
+
+def _surge_job(tmp_path: Path) -> dict[str, luadata.Data]:
+    """A song whose one voice plays Surge XT: a patch, then a type and a knob after it."""
+    xml = '<patch revision="21"><meta name="mph" /><parameters>'
+    xml += '<a_osc1_type type="0" value="0" /></parameters></patch>'
+    settings: list[luadata.Data] = [
+        {"name": "A Osc 1 Type", "value": 1 / 11, "unit": "raw", "shows": "Sine"},
+        {"name": "A Osc 1 Unison Detune", "value": 0.25, "unit": "raw", "shows": "25.00 cents"},
+    ]
+    plugin: dict[str, luadata.Data] = {
+        "name": "Surge XT",
+        "kind": "VST3",
+        "chunk": base64.b64encode(surge.Patch(xml).state()).decode(),
+        "settings": settings,
+        "types": 1,
+    }
+    track: dict[str, luadata.Data] = {
+        "name": "keys",
+        "sample": "",
+        "volume": 1.0,
+        "plugin": plugin,
+        "notes": [{"line": 0, "delay": 0, "volume": 128, "note": 48}],
+    }
+    song: dict[str, luadata.Data] = {
+        "bpm": 120,
+        "lpb": 4,
+        "patterns": [{"lines": 16}],
+        "lines": 16,
+        "rate": 48000,
+        "tracks": [track],
+        "save": str(tmp_path / "out" / "a.xrns"),
+        "renders": [{"file": str(tmp_path / "out" / "mix.wav")}],
+    }
+    return {"songs": [song]}
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+def test_a_plug_in_that_took_its_patch_only_in_the_render_fails_the_job(tmp_path: Path) -> None:
+    cfg, installed, _ = _setup_tool(tmp_path)
+    result = bridge.submit(cfg, "BM-1", _surge_job(tmp_path))
+    seen = lua.run("job", str(installed), "40")
+    assert json.loads(result.read_text("utf-8"))["ok"] is True  # it played blocks as it was built
+    assert len(seen["renders"]) == 1 and seen["unsaved"] is False
+
+    # With the audio off, Surge XT takes the patch and the type only once the render plays
+    # it: the knobs turned after them are lost, and the job says so.
+    shutil.rmtree(bridge.jobs_dir(cfg))
+    late = bridge.submit(cfg, "BM-2", _surge_job(tmp_path))
+    lua.run("job", str(installed), "40", "silent")
+    assert json.loads(late.read_text("utf-8"))["error"].splitlines() == [
+        "after the renders, keys: A Osc 1 Type shows Classic, not Sine",
+        "after the renders, keys: A Osc 1 Unison Detune shows 10.00 cents, not 25.00 cents",
+    ]
 
 
 @pytest.mark.lua

@@ -8,6 +8,7 @@ to its role's target, plus the score's own ``gain_db`` for that voice.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 from pyloudnorm.iirfilter import IIRfilter
@@ -57,6 +58,13 @@ def hit_loudness(data: np.ndarray, rate: int) -> float:
     sums = np.convolve(power, np.ones(window), mode="valid") / window
     loudest = float(sums.max())
     return BS1770_OFFSET_DB + 10 * math.log10(loudest) if loudest > 0 else float("-inf")
+
+
+def mean_loudness(loudness: Sequence[float]) -> float:
+    """Loudnesses (dB) averaged as power, a silent one counting as none; -inf
+    when every one is silent."""
+    powers = [10 ** (db / 10) for db in loudness if math.isfinite(db)]
+    return 10 * math.log10(sum(powers) / len(loudness)) if powers else float("-inf")
 
 
 def target_for(voice: Voice) -> float:

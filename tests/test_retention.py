@@ -7,6 +7,7 @@ import os
 from dataclasses import replace
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -307,6 +308,42 @@ def test_bench_serve_can_render_on_demand(tmp_path: Path) -> None:
     render_one = commands.render_on_demand(cfg, runner(), tmp_path)
     assert render_one("BM-DRUM-01", "synth-kit") == ""  # nothing to say
     assert list((cfg.data_dir / "renders" / "BM-DRUM-01").glob("*/report.json"))
+
+
+@pytest.mark.req("REQ-REN-03")
+def test_renders_quit_the_renoise_they_started(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from mph.bench import commands  # noqa: PLC0415
+    from mph.renoise import bridge  # noqa: PLC0415
+    from tests.renoise.test_bridge import Quitting  # noqa: PLC0415
+
+    def starts_renoise(*_args: object, session: bridge.Session, **_kwargs: object) -> None:
+        session.launched = True  # as run_job does when Renoise isn't open
+        raise bridge.BridgeError("Renoise: the build failed")
+
+    monkeypatch.setattr(render, "run", starts_renoise)
+    real_clock, ticks = bridge.Clock, Quitting()  # a clock that never really waits
+
+    def clock(**given: Any) -> bridge.Clock:
+        return real_clock(**given) if given else ticks.clock()
+
+    monkeypatch.setattr(bridge, "Clock", clock)
+    renoise = Quitting()
+    runner = renoise.runner()
+    code = commands.cmd_render(
+        cfg_for(tmp_path), runner, ["BM-DRUM-01"], render_all=False, engine="renoise",
+        home=tmp_path, variants=["renoise"],
+    )  # fmt: skip
+    assert code == 1 and "the build failed" in capsys.readouterr().err
+    assert bridge.QUIT in [call for call, _ in runner.calls] and not renoise.open
+
+    page = Quitting()  # a render the listening page asks for quits Renoise the same way
+    asked = page.runner()
+    render_one = commands.render_on_demand(cfg_for(tmp_path), asked, tmp_path)
+    with pytest.raises(bridge.BridgeError, match="the build failed"):
+        render_one("BM-DRUM-01", "renoise")
+    assert bridge.QUIT in [call for call, _ in asked.calls] and not page.open
 
 
 @pytest.mark.req("REQ-REN-08")

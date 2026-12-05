@@ -1,0 +1,421 @@
+# spec/tracks/love-train.md#bm-ltfs-05: the free version of remix 1, the whole track.
+# Remix 1's form, parts and mix (BM-LTDJ-05), with everything that was a
+# recording or a sample made anew: a synthesised 909 kit and a synthesised
+# train horn. It is instrumental (Dean, 2026-11-29). It needs no samples, no
+# recordings and no keys, so it renders the same from a fresh clone (issue #68).
+id = "BM-LTFS-05"
+title = "Remix 1 for everyone, the whole track"
+hear = "a Detroit techno track with nothing recorded and no voices. A dry 909 groove builds with a rolling bass and dark, echoing stabs. Everything drops away for the train's horn, whose fall lands the groove, and the stabs answer the bass through the verse. In the hooks the organ bass, the shaker and the swelling strings lift it into Jersey. The dub strips it back to the drums, the bass and the echoing stabs, the breakdown swells on the strings, and the horn drops the peak and, at the end, the outro."
+project = "Love Train remix 1, free: synthesised"
+bpm = 120
+bars = 240
+swing = 0.55
+rate = 48000
+
+sections = [
+  { name = "Intro", bars = [1, 8], play = ["kick", "chh", "rim"] },
+  { name = "Intro", bars = [9, 16], play = ["kick", "chh", "rim", "ride"] },
+  { name = "Build", bars = [17, 24], play = ["kick", "chh", "rim", "ride", "ohh", "bass"] },
+  { name = "Build", bars = [25, 32], play = ["kick", "chh", "rim", "ride", "ohh", "bass", "clap", "stabs"] },
+  { name = "Departure", bars = [33, 36], play = ["strings_a", "strings_b", "shaker", "horn"] },
+  { name = "Groove A", bars = [37, 52], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "bass", "stabs", "horn"] },
+  { name = "Pre-chorus", bars = [53, 60], play = ["kick", "clap", "chh", "ohh", "ride", "bass", "stabs", "strings_a", "strings_b"] },
+  { name = "Hook", bars = [61, 76], play = ["kick", "clap", "chh", "ohh", "shaker", "organ", "stabs", "strings_a", "strings_b"] },
+  { name = "Dub", bars = [77, 92], play = ["kick", "rim", "ride", "chh", "bass", "stabs"] },
+  { name = "Break", bars = [93, 96], play = ["stabs", "ride"] },
+  { name = "Breakdown", bars = [97, 108], play = ["strings_a", "strings_b", "stabs", "shaker"] },
+  { name = "Departure II", bars = [109, 112], play = ["strings_a", "strings_b", "chh", "horn"] },
+  { name = "Peak", bars = [113, 128], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "shaker", "bass", "stabs", "strings_a", "strings_b", "horn"] },
+  { name = "Groove B", bars = [129, 144], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "bass", "stabs"] },
+  { name = "Pre-chorus 2", bars = [145, 152], play = ["kick", "clap", "chh", "ohh", "ride", "bass", "stabs", "strings_a", "strings_b"] },
+  { name = "Hook 2", bars = [153, 168], play = ["kick", "clap", "chh", "ohh", "shaker", "organ", "stabs", "strings_a", "strings_b"] },
+  { name = "Ad-libs", bars = [169, 176], play = ["kick", "clap", "chh", "ohh", "shaker", "organ", "stabs"] },
+  { name = "Dub-out", bars = [177, 192], play = ["kick", "rim", "ride", "bass", "stabs", "strings_a", "strings_b"] },
+  { name = "Last train", bars = [193, 196], play = ["strings_a", "strings_b", "shaker", "horn"] },
+  { name = "Outro", bars = [197, 208], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "bass", "stabs", "horn"] },
+  { name = "Outro", bars = [209, 224], play = ["kick", "chh", "ohh", "ride", "rim", "bass"] },
+  { name = "DJ outro", bars = [225, 240], play = ["kick", "chh", "rim"] },
+]
+
+# --- drums: a 909-style kit, synthesised (synthdefs.scd) ---
+
+# Each drum is fitted to a drum from Dean's library (matches/, REQ-MAT-07),
+# for the Detroit pass (Dean, 2026-11-29). Dean's library has no 909, so the
+# kick, clap and hats are fitted to Loopmasters' Deep & Raw Techno, the rim
+# to a house rim shot and the ride to a dance ride. Each is pinned whole, as
+# its run heard it; a knob its known-answer check barely heard is named, as
+# its value is a guess.
+
+# Four to the floor, with a push on the last eighth of every fourth bar.
+[voices.kick]
+grid = "X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . x ."
+sound = { role = "kick", synth = "mph_kick909", why = "A distorted techno kick, fitted to one from Dean's library: a body driven hard, falling from about 450 Hz to its 40 Hz over 130 ms under a burst of dark noise, with a 909's short hold and half-second fade so the duck is heard after every hit." }
+# Fitted to Deep & Raw Techno's tightest kick (matches/kick.toml, run
+# 20261130T024425Z on Dean's Mac): 1.737 against the hand-made kick's 2.467,
+# 30% closer, with the body's hold and fade kept short by the match so the
+# pump is heard. Its check barely heard shape.
+params = { tune = 40.18, decay = 0.4484, punch = 6.34, click = 0.9709, sweep = 11.18, drop = 0.1294, hold = 0.02762, shape = 0.155, bright = 2243, snap = 0.02365 }
+
+# The Renoise take plays Surge XT's "808s & More": Dean's pick kick 1 in the
+# Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15). As it comes, its amp
+# holds full while a note is held and fades over about 300 ms after, so 100
+# to 200 ms after each hit the whole mix was the kick, and it dipped 0.81 dB
+# where 2 is wanted (BM-LTFS-01 at 50f46ac, Dean's Mac, 2026-12-05). So its
+# amp envelope is turned shorter, as this track asks of its kick: a 160 ms
+# decay to 12.5%, released over 80 ms. Played alone, its body is then down
+# 19 dB 150 ms after a hit, where it was down 2, with its tone and attack
+# as they were.
+[voices.kick.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Kinsey Dulcet/Percussion/808s & More.fxp"
+turn = [
+  ["A Amp EG Decay", "160.0 ms", 0.4120457172393799],
+  ["A Amp EG Release", "80.0 ms", 0.3351573348045349],
+  ["A Amp EG Sustain", "12.50 %", 0.125],
+]
+
+[voices.kick.mix]
+highpass = 28
+
+[voices.clap]
+grid = ". . . . x . . . . . . . x . . ."
+sound = { role = "clap", synth = "mph_clap909", why = "A techno clap, fitted to one from Dean's library: wide, dark noise around 540 Hz struck four times 6.6 ms apart, driven hard, with a short room after it." }
+# Fitted to the clap (matches/clap.toml, run 20261129T230738Z on Dean's Mac):
+# 3.215 against the hand-made clap's 5.188, 38% closer. Its check found every
+# knob.
+params = { decay = 0.1039, tone = 537.5, gap = 0.006585, band = 2.926, room = 0.1617, room_s = 0.4789, drive = 13.34 }
+
+# The Renoise take plays Surge XT's "One Note IDM" as it comes: Dean's pick
+# clap 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.clap.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/TNMG/Sequences/One Note IDM.fxp"
+
+[voices.clap.mix]
+highpass = 180
+level = -1
+send = { hall = -16 }
+
+# Closed hats on the sixteenths around the open hats, which they choke.
+[voices.chh]
+grid = "x x . x x x . x x x . x x x . x"
+sound = { role = "hat", synth = "mph_hat909", why = "A closed hat fitted to an analogue one from Dean's library: bright, cut below 4.2 kHz, ringing for about a tenth of a second, at half the rate for a little grit." }
+chokes = ["ohh"]
+# Fitted to the closed hat (matches/chh.toml, run 20261129T231126Z on Dean's
+# Mac): 3.046 against the hand-made hat's 5.440, 44% closer. Its check barely
+# heard metal and bits.
+params = { decay = 0.1419, metal = 0.9677, tone = 13160, ring = 1.171, band = 0.5023, low = 4240, bits = 16.39, crush = 0.5 }
+
+# The Renoise take plays Surge XT's "DR hats open VA" as it comes: Dean's pick
+# chh 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.chh.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Emu/Drums/Hat Open.fxp"
+
+[voices.chh.mix]
+highpass = 350
+pan = 0.15
+level = -2
+
+# Rising under the second horn.
+[voices.chh.automate]
+level = [[1, -2], [109, -2], [109, -20], [113, -2]]
+
+[voices.ohh]
+grid = ". . o . . . o . . . o . . . o ."
+sound = { role = "hat_open", synth = "mph_hat909", why = "The same hat fitted to an 808-style open hat from Dean's library: around 8 kHz, ringing for nearly half a second until the next closed hat chokes it, at half the rate." }
+# Fitted to the open hat (matches/ohh.toml, run 20261129T231438Z on Dean's
+# Mac): 1.431 against the hand-made hat's 2.351, 39% closer. Its check barely
+# heard metal, ring, band, low and bits: only its decay, tone and rate are
+# sure.
+params = { decay = 0.4369, metal = 0.9576, tone = 8137, ring = 1.56, band = 0.8993, low = 4341, bits = 17.86, crush = 0.4989 }
+
+# The Renoise take plays Surge XT's "DR T8 Cymbal" as it comes: Dean's pick
+# ohh 4 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.ohh.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Emu/Drums/T8 Cymbal.fxp"
+
+[voices.ohh.mix]
+highpass = 400
+pan = -0.15
+level = -2
+send = { hall = -22 }
+
+# The ride on the eighths, each hit fading before the next, like a 909's.
+[voices.ride]
+grid = "x . X . x . X . x . X . x . X ."
+sound = { role = "ride", synth = "mph_ride909", why = "A ride fitted to a dance ride from Dean's library: a full wash, cut only below 760 Hz, fading in half a second, at half the rate." }
+# Fitted to the ride (matches/ride.toml, run 20261129T231745Z on Dean's Mac):
+# 3.218 against the hand-made ride's 4.123, 22% closer. Its check barely
+# heard ping, metal, bell, tone, band and bits: only its decay, ring, cut and
+# rate are sure.
+params = { decay = 0.498, ping = 0.6304, metal = 0.2085, ring = 1.123, bell = 0.782, tone = 8974, band = 0.9203, low = 761.6, bits = 20.79, crush = 0.4998 }
+gain_db = -4
+
+# The Renoise take plays Surge XT's "One Note IDM" as it comes: Dean's pick
+# ride 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.ride.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/TNMG/Sequences/One Note IDM.fxp"
+
+[voices.ride.mix]
+highpass = 500
+pan = 0.3
+level = -3
+send = { hall = -18 }
+
+# A syncopated two-bar figure, echoing deeper in the dubs.
+[voices.rim]
+grid = ". . . x . . x . . . . x . . x . | . x . . . . x . . . x . . . . ."
+sound = { role = "rim", synth = "mph_rim909", why = "A hard house rim shot, fitted to one from Dean's library: resonators near 360 Hz and 1.1 kHz ringing for a quarter of a second, a loud click, driven almost square." }
+# Fitted to the rim shot (matches/rim.toml, run 20261129T232141Z on Dean's
+# Mac): 2.711 against the hand-made rim's 5.356, 49% closer. Its check found
+# every knob. Its drive is at the top of its range.
+params = { decay = 0.225, tune = 0.7521, snap = 0.6611, drive = 39.2 }
+
+# The Renoise take plays Surge XT's "Happy Bass 2" as it comes: Dean's pick
+# rim 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.rim.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Slowboat/Basses/Happy Bass 2.fxp"
+
+[voices.rim.mix]
+highpass = 300
+pan = -0.3
+level = -3
+send = { echo = -14 }
+
+[voices.rim.automate]
+echo = [[1, -14], [77, -14], [77, -6], [93, -6], [93, -14], [177, -14], [177, -6], [193, -6], [193, -14]]
+
+# The Jersey part: a garage shaker on the sixteenths, leaning on the off-beats.
+[voices.shaker]
+grid = "x x X x x x X x x x X x x x X x"
+sound = { role = "shaker", synth = "mph_beads", why = "A garage shaker: seeded beads that swell and thin out through a high resonance." }
+
+# The Renoise take plays Surge XT's "Shakers" as it comes: Dean's pick
+# shaker 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.shaker.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Slowboat/Drums/Shakers.fxp"
+
+[voices.shaker.mix]
+highpass = 600
+pan = 0.35
+level = -3
+send = { hall = -20 }
+
+# --- the synths ---
+
+# Rolling on every sixteenth, C in odd bars and F in even bars, with octave
+# jumps and a glide down to G. The kick ducks it.
+[voices.bass]
+notes  = "C2 C2 C2 C2 C2 C2 C3 C2 C2 C2 C2 C2 C2 C2 C3 C2 | F1 F1 F1 F1 F1 F1 F2 F1 F1 F1 F1 F1 F2 F2 G1 G1"
+gate   = "x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  | x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x"
+accent = ".  .  X  .  .  .  X  .  .  .  X  .  .  .  X  .  | .  .  X  .  .  .  X  .  .  .  X  .  .  .  X  ."
+slide  = ".  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  | .  .  .  .  .  .  .  .  .  .  .  .  .  S  .  ."
+sound = { synth = "mph_bass" }
+params = { cutoff = 380.0, resonance = 0.3, envmod = 0.5, decay = 0.14, sub = 0.9, glide = 0.06 }
+
+# The Renoise take plays Surge XT's "Bass N4" as it comes: Dean's pick
+# bass 6 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+# Its maker set it two octaves down (its scene's Octave at -2), so its
+# notes move up two octaves and it sounds at the written pitch (Dean,
+# 2026-12-05). In the lab it played two octaves lower.
+[voices.bass.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Damon Armani/Basses/Bass N4.fxp"
+transpose = 24
+
+[voices.bass.mix]
+highpass = 30
+lowpass = 250
+resonance = 0.35
+
+# Opening through the builds, closing down through the dubs.
+[voices.bass.automate]
+lowpass = [[1, 250], [17, 250], [25, 1400], [33, 2000], [53, 2000], [61, 3000], [77, 3000], [77, 500], [93, 900], [113, 900], [113, 3500], [129, 3500], [129, 2200], [145, 2200], [153, 3200], [177, 3200], [177, 2000], [193, 220], [197, 220], [197, 1200], [209, 1200], [225, 600]]
+
+# The Jersey organ bass (after a Korg M1 "Organ 2"): a syncopated garage line
+# with octave jumps, in place of the Detroit bass in the hooks.
+[voices.organ]
+notes  = "C2 -  -  C3 -  -  C2 -  C2 -  -  C3 -  -  G2 -  | F2 -  -  F3 -  -  F2 -  F2 -  -  F3 -  F2 G2 -"
+gate   = "x  -  .  x  .  .  x  .  x  -  .  x  .  .  x  .  | x  -  .  x  .  .  x  .  x  -  .  x  .  x  x  ."
+accent = ".  .  .  X  .  .  .  .  .  .  .  X  .  .  .  .  | .  .  .  X  .  .  .  .  .  .  .  X  .  .  .  ."
+sound = { synth = "mph_organ" }
+params = { cutoff = 1200.0, envmod = 2.0, decay = 0.12, chorus = 0.3, fifth = 0.25 }
+gain_db = -1
+
+[voices.organ.mix]
+highpass = 40
+lowpass = 5000
+send = { hall = -20 }
+
+# One minor seventh shape moved in parallel (chord memory): E minor 7 over the
+# C bars and A minor 7 over the F bars, which make Cmaj9 and Fmaj9 with the
+# song's roots. Off-beat sixteenths, into the dub echo.
+[voices.stabs]
+notes = "-  -  -  E4 -  -  -  -  -  -  E4 -  -  -  -  -  | -  -  -  A3 -  -  A3 -  -  -  -  -  -  A3 -  -"
+gate  = ".  .  .  x  .  .  .  .  .  .  x  -  .  .  .  .  | .  .  .  x  .  .  x  .  .  .  .  .  .  x  .  ."
+chord = [0, 3, 7, 10]
+sound = { synth = "mph_stab" }
+params = { cutoff = 700.0, resonance = 0.35, envmod = 3.5, decay = 0.2, release = 0.15 }
+gain_db = -4
+
+# The Renoise take plays Surge XT's "I See I Saw" as it comes: Dean's pick
+# stabs 1 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15). It
+# rings on, 15 dB under its peak 350 ms after a note, where the
+# SuperCollider stab is silent by 200 ms, so it holds under the kick, and
+# the kick ducks it in that take: with the kick shortened, the whole mix
+# dipped 1.71 dB where 2 is wanted, and 2.32 with the stabs ducked too, their
+# ring kept (BM-LTFS-01, from the stems, Dean's Mac, 2026-12-05).
+[voices.stabs.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/A.Liv/Keys/I See I Saw.fxp"
+ducked = true
+
+[voices.stabs.mix]
+highpass = 250
+lowpass = 600
+resonance = 0.25
+pan = 0.2
+send = { echo = -8, hall = -14 }
+
+# Dark in the builds, opening up through the grooves, wide open at the peak,
+# and deeper into the echo in the dubs.
+[voices.stabs.automate]
+lowpass = [[1, 600], [37, 600], [53, 3200], [61, 4000], [77, 4000], [77, 1400], [93, 1400], [97, 2500], [113, 2500], [113, 8000], [129, 8000], [129, 3000], [153, 3000], [153, 4000], [177, 4000], [177, 1800], [197, 1800], [197, 2400]]
+echo = [[1, -8], [77, -8], [77, -2], [93, -2], [93, -8], [177, -8], [177, -3], [197, -3], [197, -6]]
+
+# Strings in two parts, so each chord rings out while the next swells in:
+# Cmaj9 (E G B D above the bass's C) on odd bars, Fmaj9 (E G A C above F) on
+# even bars, voiced above the voice.
+[voices.strings_a]
+notes = "E4 -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+gate  = "x  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  ."
+chord = [0, 3, 7, 10]
+sound = { synth = "mph_strings" }
+params = { attack = 0.6, release = 1.4, cutoff = 4500.0, vibrato = 0.1 }
+gain_db = -3
+
+[voices.strings_b]
+notes = "-  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | E4 -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+gate  = ".  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  | x  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+chord = [0, 3, 5, 8]
+sound = { synth = "mph_strings" }
+params = { attack = 0.6, release = 1.4, cutoff = 4500.0, vibrato = 0.1 }
+gain_db = -3
+
+# The Renoise take plays Surge XT's "70s fizzy string" as it comes: Dean's pick
+# strings 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.strings_a.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/Pads/70s Fizzy String.fxp"
+
+[voices.strings_a.mix]
+highpass = 200
+lowpass = 7000
+pan = -0.2
+send = { hall = -8 }
+
+# The Renoise take plays Surge XT's "70s fizzy string" as it comes: Dean's pick
+# strings 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.strings_b.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/Pads/70s Fizzy String.fxp"
+
+[voices.strings_b.mix]
+highpass = 200
+lowpass = 7000
+pan = 0.2
+send = { hall = -8 }
+
+# Swelling in under each horn.
+[voices.strings_a.automate]
+level = [[1, -14], [37, 0], [109, 0], [109, -10], [113, 0], [193, 0], [193, -10], [197, 0]]
+
+[voices.strings_b.automate]
+level = [[1, -14], [37, 0], [109, 0], [109, -10], [113, 0], [193, 0], [193, -10], [197, 0]]
+
+# --- the train's horn (REQ-TRK-08) ---
+
+# No voices: Dean heard the instrumental as better than the machines' voices
+# it had (2026-11-29). A session on convincing synthesised voices comes later
+# (issue #78); the lines they sang are in this file's history.
+
+# The train's horn, synthesised: five chimes voiced as a real horn's are (the
+# Nathan K5LA's D#4 F#4 G#4 B4 D#5, a B major sixth), a semitone up and an
+# octave down: E3 G3 A3 C4 E4, a C major sixth over E. It shares every note
+# with the strings' chord on the even bars, and over their E minor 7 on the
+# odd bars it adds the A and C of a C major 13th. Dean heard the E major chord
+# it had before as dissonant (rating 246, 2026-11-22): its G# rubbed against
+# the song's G and A. From the second beat of an even bar it swells for 5.4
+# seconds, peaking just before the drop's first beat, then from that beat
+# falls a fourth over 2.2 seconds as the train passes (to B D E G B, a G
+# major sixth, in key at the drop), and fades away there as the section drops.
+[voices.horn]
+sound = { synth = "mph_horn", why = "A passing train horn as an air horn sounds: five chimes, each two reeds through a bell with a breath of air, tuned a few cents apart so the chord beats. It swells for five seconds as it nears from the right, wide, as a far sound is in a room, crosses the stereo field as it passes, and falls a fourth and darkens as it goes, with a far wall sending it back." }
+chord = [0, 3, 5, 8, 12]
+# Fitted to the song's own horn, with its place (matches/horn.toml, run
+# 20261129T233658Z on Dean's Mac, REQ-MAT-07): 4.435 against the 5.944 of the
+# first fit, pinned here before (run 20261129T110400Z), 25% closer. The fall
+# (bend, a fourth in the key) and when it passes stay the score's, and the
+# chimes keep their spread, which one note can't show. Its check barely heard
+# air, ground and space.
+params = { bend = -5, bend_s = 2.241, brass = 1094, detune = 4.393, fade = -5.222, far = 0.07663, gone = 0.1003, ground = 0.09409, growl = 0.8763, release = 1.884, rise = 3.33, shine = 2345, swell = 5.383, air = 0.2991, width = 0.9121, travel = -0.4809, space = 0.09695, echo = 0.3389, echo_s = 0.1691 }
+cues = [[34, "horn"], [110, "horn"], [194, "horn"]]
+
+# The Renoise take plays Surge XT's "Clarinet" as it comes: Dean's pick
+# horn 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+[voices.horn.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/Winds/Clarinet.fxp"
+
+[voices.horn.mix]
+highpass = 90
+send = { echo = -inf, hall = -10 }
+
+# Each horn's peak thrown into the echo as it lands the drop.
+[voices.horn.automate]
+echo = [[1, -inf], [36.5, -inf], [36.5, -4], [37.25, -4], [37.25, -inf], [112.5, -inf], [112.5, -4], [113.25, -4], [113.25, -inf], [196.5, -inf], [196.5, -4], [197.25, -4], [197.25, -inf]]
+
+[voices.horn.phrases.horn]
+gate  = ".  .  .  .  x  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+notes = "-  -  -  -  E3 -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+
+# --- the mix (spec/components/mix.md) ---
+
+# A dub echo on a dotted eighth, alternating left and right, fading into the hall.
+[sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.45
+lowpass = 2800
+pingpong = true
+highpass = 300
+level = -2
+send = { hall = -10 }
+
+[sends.hall]
+kind = "reverb"
+decay_s = 3.2
+damping = 6000
+predelay_ms = 25
+highpass = 250
+level = -4
+
+[master]
+highpass = 25
+
+# The kick ducks the parts that hold under it: the bass, the organ bass and
+# the strings. The stabs sit on the off-beats and need none, but in the
+# Renoise take Dean's Surge XT stab rings on, so the kick ducks it there
+# too (its renoise table). Dean's production duck: BM-SC-01's exaggerated
+# take, 24 dB released over 430 ms.
+[sidechain]
+trigger = "kick"
+targets = ["bass", "organ", "strings_a", "strings_b"]
+depth_db = 24.0
+attack_ms = 2.0
+release_ms = 430.0

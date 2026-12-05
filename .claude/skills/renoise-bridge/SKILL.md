@@ -6,7 +6,7 @@ description: Change or debug mph's Renoise bridge (the song plan, the mixer plan
 # Change the Renoise bridge
 
 The bridge turns a score into a Renoise song (spec/components/renoise.md,
-REQ-REN-03 and REQ-REN-08 to REQ-REN-12):
+REQ-REN-03 and REQ-REN-08 to REQ-REN-13):
 
 - `src/mph/renoise/plan.py` writes the song plan: patterns, notes, sampled
   synths, what to render and where to save.
@@ -14,8 +14,10 @@ REQ-REN-03 and REQ-REN-08 to REQ-REN-12):
   automation and the duck.
 - The Lua tool in `src/mph/renoise/tool/com.mph.bridge.xrnx/` builds,
   renders and saves the song inside Renoise: `build.lua` (tracks, notes,
-  instruments), `mixer.lua` (devices, automation, render modes), `main.lua`
-  (jobs, idle steps, saving).
+  instruments, plug-in instruments), `mixer.lua` (devices, automation, render
+  modes), `main.lua` (jobs, idle steps, saving).
+- `src/mph/renoise/surge.py` reads and edits a Surge XT patch inside the
+  state Renoise keeps for it (REQ-REN-13).
 
 ## The loop
 
@@ -30,7 +32,7 @@ REQ-REN-03 and REQ-REN-08 to REQ-REN-12):
    shown as the real ones are (below). Change it only to match what real
    Renoise reported, never just to make a test pass.
 4. Push, then run `scripts/renoise-check REF` on Dean's Mac with Renoise
-   closed (the mac-work skill). It builds three small songs in real Renoise.
+   closed (the mac-work skill). It builds small songs in real Renoise.
    The third has a mix and sampled synths, and the check fails if a planned
    setting doesn't show what was asked, the duck fails REQ-BEN-12's checks, a
    #Send mutes its source or an echo comes back late. Its report lists every
@@ -106,6 +108,247 @@ Renoise shows them.
   failed at 3.7 dB, half a millisecond before each kick that came 250 ms
   after the last (2026-11-21).
 
+## Plug-in instruments
+
+A voice can play a plug-in, Surge XT first (REQ-REN-13). The plan names it
+(`plan.Plugin`), gives its patch as the state Renoise keeps for it (base64,
+the text of `<ParameterChunk>` in the plug-in's preset data) and any
+parameters by the values they show, set after the patch. Its gain is the
+plug-in instrument's volume, a chord plays a note column a note, and a tied
+note overlaps the next in the other columns so the synth plays it legato
+(0Gxx glides only samples).
+
+- Surge XT's state is its patch: "sub3", the sizes of its XML and its six
+  wavetables, the XML (each parameter by its storage name, such as
+  `a_osc1_type`), the wavetables. JUCE wraps it: in a property list under
+  `jucePluginState` for an Audio Unit, with its own data after it for a
+  VST3. `surge.with_patch` edits the patch inside either and keeps the rest.
+- Surge XT 1.3.4 shows a host 775 parameters, such as "A Osc 1 Type",
+  "A Osc 1 Retrigger" and "A Osc Drift" (Dean's Mac, 2026-11-22, through
+  pedalboard; Renoise's own names are in renoise-check's report). Its model
+  for the Twist oscillator, its wavetables and its modulation routings are
+  only in the patch. As it comes it doesn't render a note the same way
+  twice; with every oscillator retriggered and no drift it does.
+- Renoise 3.5.4 keeps `<ParameterChunk>`'s base64 in a CDATA section
+  (`<![CDATA[...]]>`). renoise-check found it on 2026-11-29: decoded
+  leniently, the letters of "CDATA" were read as data, every byte after them
+  shifted, and the VST3 chunk wouldn't decode at all. `surge.bare` takes the
+  base64 out, decoding is strict, and the bridge writes a patch back in a
+  CDATA section when the device's own chunk is in one. Renoise lists Surge
+  XT 1.3.4 with 775 parameters as an Audio Unit (`aumu:SgXT:VmbA`) and 774
+  as a VST3.
+- Inside the CDATA (renoise-check, 2026-11-29): the Audio Unit's state is a
+  binary property list (keys manufacturer, data, element-name, subtype,
+  version, type, jucePluginState, name), the patch whole under
+  jucePluginState; the VST3's is a VST3 preset ("VST3", version 1, the class
+  id as 32 ASCII characters, where its list is) whose "Comp" chunk holds the
+  patch and 31 bytes of JUCE's data, and whose "Cont" chunk is empty. The
+  fake frames the VST3 the same way, and the Audio Unit as an XML property
+  list (Lua can't easily write a binary one; mph reads both).
+- Loading a plug-in renames its instrument ("AU: Surge XT (Init)",
+  "VST3: Surge XT"), so the tool names it after its voice last. The fake
+  renames it too, and the result file gives each plug-in's track as well as
+  its instrument's name, so key plug-ins by track.
+- The fake's Surge XT parameter names, ranges and how they show are guesses
+  until renoise-check reports Renoise's. Jobs 4 and 5 of
+  renoise-check print how Renoise lists the plug-in, every parameter across
+  its range, the preset data around the chunk and what the chunk holds, then
+  load edited patches and check they took and play the same twice. Job 6
+  plays a score voice with a Renoise table (a factory "Init Saw" turned to a
+  sine, its detune after it) through the render's own code; its recipe
+  steadies it too (every oscillator retriggered, no drift), since Surge XT
+  seeds its chance from the clock and a factory patch as it comes never
+  renders the same twice.
+- Surge XT takes a new state, or a turned knob, on the next block it
+  processes. A sweep of its knobs (describing them, or settling a value by
+  turning it) can leave the swept values in its state, such as an effect
+  turned to "Audio In", which silences it. So change Surge XT in its patch
+  XML, by storage name, not with swept knobs, and read its state back only
+  after it has processed a block.
+- Renoise 3.5.4 doesn't redraw a VST3's knobs after the plug-in takes a new
+  state: a patched VST3 Surge XT played the sine its state held while
+  Renoise still showed "Classic" (renoise-check, 2026-11-29). Judge a
+  patched plug-in by its state and its render, not by what Renoise shows.
+- A note-off only sends a plug-in's note into its release, as long as the
+  patch makes it: in BM-LTFS-01's take (2026-12-05) Surge XT's T8 Cymbal
+  rang on through the closed hat that chokes it, 0.1 dB under its peak. So
+  a plug-in voice that another voice chokes gets a Gainer named Choke,
+  first on its track and on in every render, automated silent from the
+  first choking hit after each of its notes until its next note
+  (`mixplan.choke_curve`, REQ-REN-13). Samples choke by note-off alone. The
+  fake's Surge XT rings 0.3 s after a note-off, so without the Choke the
+  choke check fails in tests too.
+
+## A lab pick in the Renoise take
+
+A voice's `[voices.X.renoise]` table (REQ-REN-15) names the plug-in, the
+patch file (relative to Surge XT's data folder, `surge.DATA`) and the
+recipe's `turn` list, from the pick's `lab.json` recipe (`patch` and
+`turned`), as text: `scripts/surge_lab.py --picks "bass 3"` prints it, raw
+values in full. Only the Renoise take reads it. For such a voice the
+render (`render._plug_in`) runs two small jobs before the song's, in the
+same Renoise: one loads the plug-in bare and reads back its preset data,
+which is Renoise's own framing of Surge XT's state; the other plays the
+voice's first note on the plug-in alone, after the lead-in (a hit at middle
+C, held a sixteenth note) for its level and for how long it rings after its note-off
+(to 60 dB under its peak), which gives its templates their room. Then the
+song's track loads the plug-in, the patch in that framing, and the knobs.
+
+The bridge (`setup_plugin` in build.lua) finds the knobs by name as soon
+as the plug-in loads (the names the lab saw) and keeps each one's place
+among the plug-in's parameters, not the parameter: once Surge XT takes a
+patch, Renoise has made them anew, and one found before fails with
+"trying to access a nil object of type 'class FilterDeviceParameter'"
+(renoise-check's job 6, 2026-12-04). `knob(instrument, place)` asks for it
+again each time it's turned or read. It turns auto suspend off, and
+lets Surge XT play a block (`slice.wait`, three idle steps) after the
+patch, after the type knobs (the plan's first `types`) and after the rest.
+Each knob with `shows` must then show it, trimmed and in any case, or as
+the same number and unit within a step of the last digit; after the renders
+`main.lua` checks again, and a knob that moved fails the job. Once the knobs
+show their values, auto suspend goes back to what Renoise gave it: kept
+playing through the renders too, Surge XT rendered job 5's steadied patch
+0.00014 of its peak apart twice (2026-12-04), where suspended between
+renders it had rendered it the same both times. renoise-check prints where
+two renders part (`where_apart`) when they do. The fake
+models the hard case: a suspended plug-in plays no block until a render,
+and the harness's `silent` option turns the audio off, so the check after
+the renders is what catches it.
+
+Surge XT seeds its chance from the clock (`SurgeStorage::rngGen`, seeded
+from the system time): an oscillator that isn't retriggered starts each
+note at a random point in its cycle, and drift and noise draw from it too.
+So the level job renders each voice's note twice, after a warm-up, and a
+voice whose two renders don't null below -120 dBFS plays by chance
+(`Plugged.chance`). Its kit entry says so, its notes aren't timed against
+its templates (they can't fit a note that starts elsewhere in its cycle),
+and the take's null test compares two more renders of the master with its
+track muted (a render's `mute` list, `build.solo`), not the master it
+delivers. That relies on a muted track's sends going quiet too, which
+renoise-check's song M checks (the stab, soloed and muted, must be silent).
+The bench fake plays by chance when a patch's `a_osc1_retrigger` is 0.
+
+A plug-in's patch decides how loud each velocity plays: Dean's rim pick,
+Happy Bass 2, has a velocity sense of 0 dB, so its hits at 80% matched its
+full-velocity template 0.2 over (2026-12-05). So the velocity check holds a
+plug-in voice's hit to the median of its hits at the same velocity, plain
+or accented (`checks.velocity(matches, plugged)`, REQ-REN-13), and says so
+in its note. The fake's Surge XT follows velocity in a straight line.
+
+A patch can be made to sound away from the keys it's played on. Dean's bass
+pick, Bass N4, has its scene's Octave at -2 (`a_octave` in the patch), so
+the take played the score's C2 near 16 Hz (2026-12-05), and the lab, which
+plays the score's own notes, had too. Before a pick goes in a score, read
+its scenes' octaves (`surge.value(patch, "a_octave")`, and `b_octave` if the
+patch uses scene B), and ask Dean when one isn't 0: the lab let Dean hear
+the pick where it played. A table's `transpose` (semitones, REQ-REN-15)
+moves every note the plug-in gets, hits too, in the level job, the take and
+the templates alike (`plan.plugin_notes(..., transpose)`), so the pattern
+shows the moved notes; a transpose of 0 leaves the score's hash as it was.
+
+A table's `ducked = true` makes the voice one of the sidechain's targets in
+the Renoise take only (`score.renoise_take`, applied in `render.take`): its
+track gets the duck and a dry render, as a target does, and the
+SuperCollider take, which strips the tables, keeps its hash. A voice that
+plays by chance takes its level from both of its level renders, at their
+mean power (`render.plugged_loudness`): one render is one draw, and Bass
+N4's gain moved 1.2 dB between takes (2026-12-05).
+
+## Exploring Surge XT's sounds
+
+Dean asked (2026-11-29) to explore Surge XT freely for each voice, as its
+own instrument, not as a copy of the SuperCollider take.
+`scripts/surge_lab.py` (REQ-REN-14) does it on Dean's Mac, outside Renoise,
+in a worktree:
+
+    uv run --with pedalboard==0.9.26 python scripts/surge_lab.py --block BM-LTFS-01 \
+        [--voices bass,chh] [--per-voice 6] [--variants 4] [--wild 2] [--limit 40] \
+        [--fit-budget 1500] [--fit-knobs 24] [--fit-starts 2]
+
+Run it with output that isn't lost if macOS stops it (the lab flushes
+every line; with `tee`, add `set -o pipefail` so the exit status shows).
+pedalboard 0.9.26 calls every Surge XT parameter a choice of 2,147,483,647
+steps and lists 2,080 hidden "MIDI CC" parameters: the lab reads the real
+choices from pedalboard's own parameter list once at the start and leaves
+the hidden ones out. It surveys every installed patch once (cached in
+`data_dir/scratch/surge-lab/survey.json`), casts each voice from the
+patches that suit it, turns Surge XT's dimensions for suited and wild
+variants, and writes an MP3 of each candidate playing the voice's part,
+`index.html` to hear them and `lab.json` with each one's recipe (patch file
+plus changed parameters by storage name), all in
+`data_dir/scratch/surge-lab/<block>`. `--limit 40` surveys only the first
+40 patch files, for a quick try. It prints which parameters each dimension
+turns (and writes every parameter to `knobs.json`), so a new dimension can
+be added by the words in its parameters' names. Dean picks by voice and
+number ("bass 3"), and `--picks "bass 3, kick 2"` prints the picks'
+tables for the Renoise take's score from `lab.json`, running nothing else
+(no pedalboard needed).
+
+pedalboard 0.9.26 doesn't refresh its knobs' readout when a patch is
+loaded through `raw_state`: a fresh instance that loads 808s & More shows
+Surge XT's Init values (an amp release of 31.2 ms, where the patch has
+about 300 ms), and an instance that turned knobs for one patch still shows
+them after the next loads (Dean's Mac, 2026-12-05). The sound follows the
+patch, and a turned knob shows its new value, so recipes replay as heard.
+Read a patch's own values from its XML (`surge.value`, `surge.values`),
+and measure each patch in a fresh `Pedalboard()` when you compare several.
+The lab still reads the readout for its fits' nudges (#81).
+
+A voice with a match file in the project (`matches/<voice>.toml`: the
+horn's is the song's own horn, the kit's are drums from Dean's library) is
+also fitted to its reference: from the two patches the matcher hears as
+closest, the lab turns every scene A and effect knob a little to find the
+24 that change the sound most, then searches those together (differential
+evolution, 1,500 renders a patch) for the patch closest to the reference,
+width and pan included. A drum is heard at the note the lab plays drums at.
+Each fit renders the match's span a couple of thousand times (the screen,
+then the search; the horn's span is 8.5 s, a drum's under 1.5 s), so fits
+take the longest: run every voice first with `--fit-budget 0`, then the
+voices with match files on their own (`--voices horn,kick,clap,chh,ohh,ride,rim`).
+A run for some voices keeps the others' candidates on the page. A
+reference never leaves the Mac: the page and `lab.json` hold only
+distances and recipes, and the MP3s are Surge XT's.
+
+A patch file may be Latin-1, not UTF-8 (three of Dean's 3,008 are, such
+as "µcomputer"): `surge.read_patch` falls back to Latin-1 and writes it
+back the same way.
+
+To change an oscillator's type in a patch, use `surge.set_osc_type`, not
+`set_values`: Surge XT gives an oscillator the new type's own seven
+settings when its type is turned, but a patch is loaded as written, so a
+type changed alone reads the old type's settings with its own meanings. A
+Classic's width of 0.5 became a Sine's feedback, and renoise-check's
+"sine" sounded like a saw (Dean's Mac, 2026-11-29). `set_osc_type` knows
+Classic and Sine so far; for another type, turn it as a parameter, which
+Surge XT handles itself. The same goes for an effect's type. So replay a
+lab pick by its `turned` knobs, in order, not by its `changes`.
+
+Turning a Surge XT knob to where it already is isn't always nothing: a
+filter's type, turned even to the type it has, takes back the subtype Surge
+XT last remembered for that type (not the patch's), and a new oscillator or
+effect type brings its own settings on the next block, undoing that unit's
+knobs turned with it. So turn only the knobs that move, the types first, and
+let Surge XT play a block before turning the rest (`Pedalboard.turn` and
+`turns` in the lab do; a replay must too). The first horn fit missed this
+and never heard the patch it started from.
+
+A fit's distances are scaled by each view's median over the patch and its
+nudges, so when most nudges don't change a drum's sound, the patch as it
+came scores exactly the number of views that differ: "as it came 6.000"
+is a mono drum against a mono reference (pan 0), not a bug (Dean's Mac,
+2026-11-29). Surge XT plays some patches a little differently each time
+(the horn's "heard again" was 0.09 to 0.16 off), which is why a fit must
+beat both hearings of its start by more than they differ.
+
+The matcher hears every try at its reference's level, so it can't tell a
+fit that fades: seven of the first run's fits (an open hat, a rim shot and
+five horns) played silent on Dean's page (2026-12-04). `Ear.hear` gives a
+try's hit loudness as well (REQ-BEN-09's measure), the screen keeps the
+patch's own as it came, and a try more than `QUIETER_DB` (20 dB) under it
+counts as `FADED` in the search. The page's MP3s are all at one loudness,
+so check a candidate's `level_db` in `lab.json` before trusting how loud
+it sounded.
+
 ## Traps in the API
 
 - Give values as Renoise shows them (Hz, dB, ms, %, lines). The tool finds
@@ -115,7 +358,9 @@ Renoise shows them.
 - A setting that isn't a parameter lives in `device.active_preset_data`, an
   XML string. Rewrite its tag, assign the whole string back, then read it
   again to see whether Renoise took it. Set preset data before parameters:
-  loading it can change them.
+  loading it can change them. On a plug-in it does more: once the plug-in
+  takes the state, its parameters are new objects, and holding an old one
+  is an error, so keep a parameter's place and ask for it again.
 - `insert_track_at` at the master's index makes a send track. Send tracks
   come after the master.
 - A track's first device is its mixer and can't be deleted. Planned devices
@@ -125,8 +370,23 @@ Renoise shows them.
   automation, so a move that crosses patterns needs a point at each
   pattern's start and end. If Renoise refuses points after a pattern's last
   line starts, the tool keeps them to that line, and renoise-check says so.
+- Surge XT loses the notes that start in a render's first moments, a known
+  Renoise problem with plug-ins: on Dean's Mac (2026-12-05) the level job's
+  notes, all at 0 s, came out 20 dB or more too quiet or silent, and the
+  take's bass lost its notes until 0.39 s; renoise-check's songs had lost
+  their first chord since 2026-11-29, which read as "a click, then the chord
+  a second late". So every song with a plug-in starts with a lead-in, an
+  empty pattern of whole bars, at least 2 s (`plan.lead_s`, REQ-REN-13), and
+  whoever reads its renders cuts it off (`render._leads`,
+  `renoise_check.read_plugged`). A new reader of a plug-in song's renders
+  must cut it too. The bench fake loses a plug-in's notes in a render's
+  first 0.4 s (`WAKE_S`), so a reader that forgets fails its tests.
 - The first render of a freshly built song starts about 30 samples late, so
   render a throwaway warm-up first and measure only the renders after it.
+  With Surge XT it starts differently too: renoise-check's song R, rendered
+  first, parted from its second render at its very start by 0.049 of its
+  peak (2026-12-05). A check song that compares renders starts with a
+  warm-up, as a take does.
 - The first render after switching render modes can start quieter on a track
   whose devices were just switched off: the bass's stem, rendered straight
   after the mix, came out about 6 dB quieter in its first 0.6 ms
@@ -156,6 +416,13 @@ Renoise shows them.
   duck doubles that, up to what a four-bar pattern of 512 lines holds.
 - A new song's track headroom is -6 dB: set it to 0 dB (REQ-REN-12), or
   every Renoise take comes out 6 dB quieter than its SuperCollider take.
+- A check that fails on one voice in the Renoise take only: look at what
+  else is heard in that voice's templates. They once came from one render
+  of the templates song, and the strings' last one, released over 1.4 s,
+  still faded into the horn's, so the horn's quiet start measured 0.64 off
+  its velocity (2026-11-30). Each voice's templates now render with the
+  others muted, and a long release gets a longer slot (REQ-BEN-01,
+  REQ-BEN-10).
 
 ## Dean's rule for takes
 

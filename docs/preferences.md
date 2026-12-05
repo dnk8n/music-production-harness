@@ -48,6 +48,14 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | A remix keeps only the vocals and a signature sound, and builds the rest new, with real sound design | spec/tracks/love-train.md, the `remix` skill |
 | A remix runs at the source's tempo, so the vocals are never stretched; nobody quotes the lyrics | the `remix` skill |
 | The first track's palette: spoken word, Detroit techno, a Jersey garage twist, West African drums | spec/components/benchmarks.md (North star) |
+| Synth vocals own being machines, with soul and high energy (talk box, vocoder, gospel shouts), rather than imitate a singer | spec/tracks/love-train.md, examples/projects/love-train-remix-1-free-synthesised/README.md |
+| No synthesised voices until they convince Dean: the free remix is instrumental, and a session on making convincing ones comes later (2026-11-29) | spec/tracks/love-train.md, issue #78 |
+| Get one block right in every engine before the rest of a track | examples/projects/love-train-remix-1-free-synthesised/README.md |
+| A Renoise take is built as a Renoise programmer would (chosen plug-ins, Renoise's own devices) and doesn't rely on SuperCollider | examples/projects/love-train-remix-1-free-synthesised/README.md, issue #30 |
+| Each engine is approached on its own terms: don't hold one back to match another's take; explore Surge XT freely (2026-11-29) | REQ-REN-14, examples/projects/love-train-remix-1-free-synthesised/README.md |
+| Surge XT's chance stays as picked (random start phases, drift, noise): a take leaves such a voice out of its renders-match check rather than steady it (2026-11-30) | REQ-REN-15, REQ-AUD-05, examples/projects/love-train-remix-1-free-synthesised/README.md |
+| No harsh or jarring sounds, even where they came closest to a reference; a part may play a sound that isn't its drum when it sits well (Surge XT lab picks, 2026-12-04) | examples/projects/love-train-remix-1-free-synthesised/README.md, the `remix` skill |
+| Fitting a synth to a given sound runs on Dean's Mac, with no cloud credits | examples/projects/love-train-remix-1-free-synthesised/README.md (its own spec to come) |
 
 ## Working with agents
 
@@ -60,4 +68,4 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | One branch per PR from the latest main, no stacking; Dean merges | CLAUDE.md rule 4, REQ-PRC-05 |
 | Changes to Dean's checkout need Dean's own go-ahead, typed in the thread and naming the action; mph's data folder may be managed with judgement | the `mac-work` skill |
 | Don't offer to clear caches outside mph's data folder | the `mac-work` skill |
-| Leaving mph's Renoise open after a render is fine | the `mac-work` skill |
+| mph quits the Renoise it started once its renders are done | REQ-REN-03, the `mac-work` skill |

@@ -2,8 +2,8 @@
 
 **Status:** draft (benchmark songs built in step 3, the track template in
 step 4; synths, the mixer and ducking for remix 1's second version,
-2026-11-15). Target: Renoise 3.5.4 arm64 (licensed), Lua API 6. Decision:
-ADR-0009.
+2026-11-15; plug-in instruments for the free remix, 2026-11-29). Target:
+Renoise 3.5.4 arm64 (licensed), Lua API 6. Decision: ADR-0009.
 
 ### REQ-REN-01: Songs are generated, not hand-built
 Python turns score data into a song plan: tempo, lines per beat, tracks,
@@ -28,13 +28,15 @@ A small Renoise tool (Lua, shipped in `src/mph/renoise/tool/`) watches a job
 folder under `data_dir/renoise/jobs/`. mph writes a job (the plan, as a Lua
 data table), and the tool starts a new song, builds it, saves the `.xrns`,
 renders each requested WAV (32-bit float at the production rate, with
-other tracks muted for a stem), saves it again, then writes a result file
+other tracks muted for a stem, or with the tracks it names muted), saves it
+again, then writes a result file
 with any error. It leaves nothing unsaved behind it (REQ-REN-08). The first render of a freshly
 built song starts about 30 samples late in Renoise 3.5.4, so mph asks for a
 throwaway warm-up render first and measures only the renders after it. A
 song with a mix (REQ-REN-10) renders its stems dry: each stem with the
 strip devices, the sends and the master's devices switched off and its duck
 on, and each sidechain target once more with its duck off too (REQ-REN-11).
+A plug-in voice's Choke stays on in every render (REQ-REN-13).
 A take renders its mix, then every voice's stem in the score's order, then
 its dry renders, and renoise-check renders in the same order, because the
 first render after a switch from the mix can start quieter on a track whose
@@ -61,7 +63,13 @@ already open when a render command starts, mph refuses and asks the user to
 save their work and quit Renoise: it only renders in a Renoise it started
 itself, from a fresh song, so a song someone is working on is never touched
 and an open session can't change the render. Later renders in the same
-command reuse the Renoise mph started. Nobody needs to click anything. `mph renoise install` copies the tool
+command reuse the Renoise mph started, and once the command's renders are
+done, or one fails, mph asks that Renoise to quit, so none is left open; a
+render the listening page asks for does the same. A Renoise that is still
+open 30 seconds after being asked (it is asking something) is left as it
+is, and mph says so. `scripts/renoise-check` asks its own Renoise to quit
+the same way however it ends, even when the check itself breaks. Nobody
+needs to click anything. `mph renoise install` copies the tool
 into Renoise's Tools folder, and doctor checks that it's there.
 - **Why:** Renoise has no command-line render. A job folder needs no network
   port or preference changes, survives a Renoise restart, and leaves a
@@ -73,6 +81,10 @@ into Renoise's Tools folder, and doctor checks that it's there.
   stopped Renoise loading the tool at all. Written as one table, the whole
   remix's job held more constants than LuaJIT allows, and Renoise refused it
   before building anything; the blocks' jobs were small enough (2026-11-21).
+  Dean, 2026-11-29: don't leave Renoise open after a render. A Renoise a
+  render left open made the next render and renoise-check refuse to run,
+  since neither can tell mph's Renoise from Dean's. A bug in renoise-check
+  left its Renoise open the same way (2026-11-29).
 - **Verify:** test
 
 ### REQ-REN-04: Laptop keyboard performance
@@ -94,7 +106,8 @@ volume, so every track's own volume starts at 0 dB, free for mixing by hand.
 Every track also has a filter device that starts bypassed, unless its
 voice's strip already filters it (REQ-REN-10). Notes
 use the volume and delay columns, so velocity and swing are visible and
-editable in the pattern. Choked voices get a note-off.
+editable in the pattern. Choked voices get a note-off (and a plug-in
+voice its Choke as well, REQ-REN-13).
 - **Why:** Dean should be able to tame a sound, or move a note, without
   adding anything first.
 - **Verify:** test
@@ -142,17 +155,24 @@ they are an hour old (REQ-RET-05).
 
 ### REQ-REN-09: Synth parts as sampled instruments
 A melodic voice (REQ-BEN-17, REQ-BEN-18) plays from a Renoise instrument
-sampled from its SuperCollider synth, the way a sampler holds a synth patch:
+sampled from its SuperCollider synth, the way a sampler holds a synth
+patch, unless its score gives it a plug-in to play in Renoise
+(REQ-REN-13):
 - SuperCollider renders one sample for each sound the voice makes: each
-  pitch it plays, plain and accented, with a chord sampled whole at its root
-  (chord memory). Each is held for the longest note of its pitch (notes
-  tied together count as one) plus the synth's release, at the production
-  rate, full velocity and unit gain.
+  pitch it plays, plain and accented, on each syllable it sings
+  (REQ-BEN-19), with a chord sampled whole at its root (chord memory). Each
+  is held for the longest note of that sound (notes tied together count as
+  one) plus the synth's release, at the production rate, full velocity and
+  unit gain.
 - Each sample sits on its own key, and the keys between sampled notes play
   the nearest one transposed, so any note Dean types sounds. A voice with
   accents has a second instrument, named after it with "accent", that holds
-  its accented samples: an accented note plays that instrument. Velocity
-  stays in the volume column for both.
+  its accented samples: an accented note plays that instrument. A voice
+  that sings has an instrument for each syllable, plain and accented, named
+  after the voice and the syllable ("lead ye", "lead ye accent"), and each
+  note plays the one for its syllable. The voice's track instrument is the
+  plain one for the first syllable it sings. Velocity stays in the volume
+  column for all of them.
 - An AHDSR on volume ends notes as the synth does: a note-off at the end of
   a note's gate releases it over the synth's release time, and a new note
   in the column releases the one before it.
@@ -167,7 +187,14 @@ sampled from its SuperCollider synth, the way a sampler holds a synth patch:
   interval in the synth's glide time, and the sample that is playing bends
   to the new pitch.
 - Each sample's volume holds its voice's level-matching gain (REQ-BEN-09,
-  REQ-REN-06).
+  REQ-REN-06). Renoise clips a float sample above full scale when it loads
+  it, so when any of a voice's samples peaks above 1.0, all of them are
+  lowered by the same factor to peak at 1.0, and the factor goes back on
+  their volume.
+- A melodic voice that plays nothing in a take, as the group did in the
+  free remix's first block (BM-LTFS-01) when it had voices, has nothing to
+  sample: its track keeps the synth's one-shot as a plain instrument and
+  has no notes.
 - **Why:** Dean's rule (2026-11-11): each take is built the way its
   software's users would build it. Renoise users play synth sounds from
   sampled instruments, which Renoise makes itself from a plug-in ("render
@@ -175,10 +202,19 @@ sampled from its SuperCollider synth, the way a sampler holds a synth patch:
   once and played from one key (#40). The notes stay notes, so Dean can
   move, re-pitch and lengthen them in the pattern. A sampler bends a glided
   note's sample rather than keep the synth running, and a glided note keeps
-  the first note's accent. A native Renoise patch for the acid line is
-  #30's job. At 4 lines per beat a plain note's note-off would fall on
-  its own note's line and be lost, so every note would ring on until the
-  next one; Renoise users raise the lines per beat for short gates.
+  the first note's accent. A sampled choir holds a patch for each vowel
+  ("aah", "ooh"), and an instrument for each syllable does the same, with
+  the syllable on the note where Dean can see and change it. A native
+  Renoise patch for the acid line is #30's job. At 4 lines per beat a
+  plain note's note-off would fall on its own note's line and be lost, so
+  every note would ring on until the next one; Renoise users raise the
+  lines per beat for short gates. A synth renders at unit gain, so a hot
+  one's samples go past full scale: the free remix's talk box lead peaked
+  up to 7.4 times it, and Renoise played it flat-topped, 6.7 dB quieter
+  than SuperCollider did, with its accents 1.15 dB louder than its plain
+  notes instead of 2.68 (BM-LTFS-01, 2026-11-22). Lowering all of a
+  voice's samples together keeps their accents and pitches level with
+  each other.
 - **Verify:** test, with the fake Renoise; measure, with the checks the
   SuperCollider take passes
 
@@ -288,3 +324,402 @@ so a take's levels are the ones REQ-BEN-09 set.
 - **Why:** a new song's headroom is -6 dB, so every Renoise take came out
   6 dB quieter than the SuperCollider take of the same score (#35).
 - **Verify:** test
+
+### REQ-REN-13: Plug-in instruments
+A voice can play a plug-in instrument, as a Renoise user plays a synth
+they chose. The plan names the plug-in, the patch it plays and any of its
+parameters to turn. The bridge loads the plug-in into the voice's
+instrument, picking it from the plug-ins Renoise found by its name (and
+its format, Audio Unit or VST3, when the plan asks for one). It then loads
+the patch: the plug-in's own saved state, put where Renoise keeps it in the
+device's preset data (`<ParameterChunk>`, base64 in a CDATA section, as
+Renoise 3.5.4 writes it), framed as Renoise frames that plug-in's state.
+A patch edited to change one of Surge XT's oscillators to another type gives
+that oscillator the new type's own settings, as Surge XT does when its type
+is turned. Then it sets each parameter the plan names to the value
+it shows, found as a mixer device's are (REQ-REN-10). Renoise names an
+instrument after the plug-in it loads ("AU: Surge XT (Init)"), so last the
+bridge names it after its voice again. The voice's
+level-matching gain (REQ-BEN-09) is the plug-in instrument's volume, so the
+track's own volume starts at 0 dB (REQ-REN-06). Notes reach the plug-in as
+MIDI notes: velocity from the volume column, and a note-off where each
+note's gate ends; a hit, which has no gate, plays middle C (C-4) and is let
+go a sixteenth note later, as the Surge XT lab plays one (REQ-REN-14). In a voice with accents, a plain note is hit at three
+quarters of an accented note's velocity, since velocity is how a plug-in
+hears an accent; its patch decides what that does. Its patch decides how
+loud each velocity plays too, so the velocity check (REQ-BEN-01) holds a
+plug-in voice's hit to the level its other hits at the same velocity come
+out at, not to its velocity itself. A chord (REQ-BEN-18) plays its notes side by side, a note
+column each, as a Renoise user writes one. A note tied into the next is held
+until just after the next starts, in the other columns, so the plug-in hears
+the two overlap and plays them legato, gliding if its patch says so: a
+Renoise glide (0Gxx) moves a sample's pitch, not a plug-in's. A track has at
+most 12 note columns, so a score whose tied chord needs more fails.
+
+A plug-in voice that another voice chokes (BM-DRUM-06) also gets a Gainer
+named Choke, first on its track, with its smoothing off as the Duck's is
+(REQ-REN-11). Its gain is automated: 0 dB, but silent from the first hit
+that chokes the voice after each of its notes until its next note. The cut
+and the way back are drawn one tick early, as the duck is, so the cut lands
+on the choking hit's own tick and the voice is open again on its next
+note's tick. The Choke stays on in every render, stems and dry ones too
+(REQ-REN-03), since a choke is part of how the voice plays, and the voice
+still gets its note-offs (REQ-REN-06).
+
+A song with a plug-in starts with a lead-in: an empty pattern named
+"lead-in", of whole bars and at least two seconds long, before the music's
+first pattern. Every render plays it, and mph cuts it off each render before
+using it, so the music still starts on the render's first sample; the song
+keeps it when saved, so it renders whole in Renoise too.
+
+If the plug-in isn't there or won't load, the build fails naming the
+plug-ins Renoise has that look like it; a parameter that isn't there, or
+never shows the value asked for, fails it too, naming the plug-in's
+parameters. The result file lists, for each plug-in in the song, its path,
+every parameter as Renoise names and shows it once the patch is in, and
+its preset data, so a change in either comes to light in one run.
+- **Why:** Dean's rule for the free remix (2026-11-22): its Renoise take
+  doesn't rely on SuperCollider, and is built as a Renoise programmer
+  would, with plug-ins they chose and Renoise's own devices and features.
+  Surge XT is free and open source, and runs on any Mac (REQ-REN-05). A
+  patch loaded whole carries every setting the synth has, its modulation
+  routings and oscillator models among them, which a host can't set as
+  parameters: Surge XT 1.3.4 lists 775 parameters to a host, and none of
+  them picks its Twist oscillator's model or routes an envelope to a pitch
+  (2026-11-22). In the song, the plug-in stays live, so Dean can open it
+  and keep turning its knobs. Renoise 3.5.4 frames Surge XT 1.3.4's state
+  as JUCE does (renoise-check, 2026-11-29): an Audio Unit's as a binary
+  property list holding the patch under "jucePluginState", a VST3's as a
+  VST3 preset whose "Comp" chunk holds the patch and JUCE's own data, with
+  an empty "Cont" chunk. An oscillator's seven settings mean what its type
+  says, and a type changed in the patch alone keeps the old type's: a patch
+  with its first oscillator changed from Classic to Sine played as rich as
+  a saw, because the Classic's width of 0.5 became the Sine's feedback
+  (renoise-check, Dean's Mac, 2026-11-29). Surge XT in Renoise 3.5.4 loses
+  the notes that start in a render's first moments. In BM-LTFS-01's Renoise
+  take (Dean's Mac, 2026-12-05) the level job played each voice's one note
+  at the very start of its render, and the notes came out at least 20 dB
+  under the same voices' notes later in the song, or silent, so 8 voices
+  were held at +12 dB and the mix clipped. In the song the
+  bass lost its notes at 0, 0.14 and 0.25 s and played from 0.39 s, where a
+  voice whose first note came a quarter of a second in played it whole.
+  renoise-check's songs had been losing their first chord the same way
+  since 2026-11-29, which read then as a click before a chord a second
+  late. Renoise's forum has had reports of first notes missing from renders
+  of plug-ins, Surge XT among them, for years, and an empty pattern before
+  the music is the known way round it. Two seconds is five times the
+  longest loss measured, and a pattern of whole bars reads as a lead-in to
+  anyone who opens the song. A note-off only sends a plug-in's note into
+  its release, which lasts as long as its patch says: in the same take,
+  Surge XT's T8 Cymbal on the open hat was still 0.1 dB under its peak
+  just after each closed hat that chokes it, where BM-DRUM-06 wants it 60 dB
+  down. A sample stops within about 7 ms of its note-off because its
+  instrument fades it out; Renoise has nothing like that for a plug-in, and
+  two Surge XTs share no choke group. An automated Gainer cuts any plug-in
+  the same way, as the Duck draws a pump, and Dean can see and move each
+  cut in the automation editor. The cut is a step, as a gate's is, and the
+  closed hat that makes it covers it. Dean's rim pick, Surge XT's Happy
+  Bass 2, doesn't follow velocity at all (its velocity sense is 0 dB), so
+  in the same take its hits, all scored at 80%, came out up to 0.2 off
+  their velocity against its template at full velocity.
+- **Verify:** test, with the fake Renoise, whose plug-ins lose the notes
+  that start in a render's first 0.4 s and ring for 0.3 s after a
+  note-off; inspect on the Mac with `scripts/renoise-check`: Surge XT
+  loads, takes a patch and plays it, the same way twice, and each song's
+  first chord, after the lead-in, starts on its line; measure BM-DRUM-06's
+  choke check on a Renoise take whose open hat plays Surge XT (BM-LTFS-01)
+
+### REQ-REN-14: A sound lab for Surge XT
+`scripts/surge_lab.py` explores Surge XT's sounds for a block's voices on
+Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
+- **Survey:** every patch Surge XT installed (its factory and third-party
+  folders) plays one probe note, and the lab measures it: level, attack,
+  sustain, release, brightness, noise, low end, movement and stereo width.
+  The measurements are kept, every 100 patches as the survey goes, and
+  reused for a patch file that hasn't changed. A patch that won't read or
+  play is counted, not fatal.
+- **Cast:** for each voice, the patches whose category or folders name its
+  kind of sound (for a drum, its own kind, such as a hat, or any patch that
+  measures like one: a drum folder alone doesn't make a kick a hat) and
+  whose measurements fit the voice, picked to differ from each other, the
+  best fitting first. A voice with a match file in the block's project
+  (`matches/<voice>.toml`, REQ-MAT-01: the horn's is the song's own horn,
+  the kit's are drums from Dean's library) has them ranked by the
+  matcher's distance to its reference (REQ-MAT-03) when the reference is on
+  the Mac; a drum is heard at the note the lab plays drums at.
+- **Vary:** on a voice's best patches, Surge XT's own dimensions turned a
+  few at a time: oscillator and filter models, waveshapers and effects
+  (and the amp envelope, for a drum). A variant that sounds different from
+  its patch and still fits the voice is kept. A wild variant turns up to
+  four of every dimension the lab knows (filter cutoff and resonance,
+  drive, unison, feedback and modulation rates too) and only has to sound
+  different. A variant never turns to a model that needs an input (Audio
+  In, the vocoder), and a silent one is dropped.
+- **Fit (a voice with a match file):** from the patches closest to its
+  reference, every knob of scene A and of the effects is turned a little
+  either way to hear which change the sound most; those (24 by default) are
+  then searched together by differential evolution for the patch closest
+  to the reference, as the matcher hears it in all its views, width and pan
+  included (REQ-MAT-03). It leaves alone what sets the pitch, how notes are played,
+  the routing, the overall level and macros nothing is assigned to. The
+  patch as it came is heard twice, since some patches play a little
+  differently each time: a knob counts as changing the sound only when its
+  nudges move it further than that, and a fit must come closer than both
+  hearings by more than they differ. The search starts from the patch as it
+  came, each nudge that came closer on its own, and patches around it, and
+  turns only the knobs a try moves. A try whose hit loudness (REQ-BEN-09)
+  is more than 20 dB under the patch's as it came has faded, and counts as
+  far from the reference as can be. Up to
+  three fits from each patch that beat it and differ from each other become
+  candidates, each saying how much closer it came, what it turned and where
+  it is still furthest.
+- **Audition:** each candidate plays its voice's part of the block (its
+  first 8 bars, as the Renoise take plays it: REQ-REN-13), alone, at one
+  loudness, as an MP3. A page lists them by voice and number, and
+  `lab.json` holds each one's recipe, ready for a score: the patch file it
+  starts from, the knobs it turned in the order it turned them (what each
+  shows, and its raw value), and the parameters that changed in the patch,
+  by storage name. The knobs are what to replay: turning an oscillator's
+  or an effect's type sets that unit's other settings too, with value types
+  and switches the changed values alone don't carry (REQ-REN-13). A knob
+  that picks a type (an oscillator's, a filter's, a waveshaper's or an
+  effect's) is turned first, and Surge XT plays a block before the rest are
+  turned, so a replay does the same. Every parameter Surge XT shows a host goes in `knobs.json`. A run
+  for some voices keeps the candidates an earlier run made for the others.
+- **Picks:** `--picks "bass 3, kick 2"` prints the `renoise` tables
+  (REQ-REN-15) of the candidates Dean picked, by voice and number as the
+  page lists them, from the last run's `lab.json`, without running the
+  lab: each pick's patch and every knob it turned, in order, with what it
+  showed and its raw value in full. A lab voice that plays several of the
+  score's (the strings) gets a table for each. A pick the lab hasn't got,
+  a voice picked twice or a block the lab hasn't run for is named, and
+  nothing is printed.
+
+Everything it makes goes in `data_dir/scratch/surge-lab/<block>`, and none
+of it goes in the repo (REQ-ENG-10). It never touches the song's stems: the
+horn's distance is worked out on the Mac and only the numbers are shown.
+- **Why:** Dean (2026-11-29): "Focus on the Renoise Surge XT, push its new
+  dimensions and see what sounds come out of it, don't restrict yourself,
+  explore! And don't limit software A's capabilities try match Software
+  B's... they each should be approached individually." And of the horn:
+  "The train horn is better but I think we need way more dimensions to get
+  an immersive fit." Surge XT has 637
+  factory and 2,371 third-party patches on Dean's Mac, too many to hear one
+  by one, and its oscillator, filter and effect models make sounds no
+  SuperCollider synth of ours does. Measuring every patch, then letting Dean
+  pick by ear from a short, varied list, finds Surge XT's own sounds for
+  each voice instead of copies of the SuperCollider take's. Surge XT takes
+  a new state, or a turned knob, on the next block it processes (Dean's
+  Mac, 2026-11-29), so the lab processes a quarter of a second of silence
+  after each change before it plays or reads the state back. A patch file
+  is a VST2 program around the patch ("CcnK", "FPCh", then "cjs3"), and
+  pedalboard's VST3 state is JUCE's: "VC2!", the length of an XML document,
+  and the plug-in's state in it in JUCE's own base64. pedalboard 0.9.26
+  calls every Surge XT parameter a choice of 2,147,483,647 steps and lists
+  2,080 hidden "MIDI CC" ones besides its 775: the lab takes each one's
+  real choices from the values pedalboard's own list shows, and leaves the
+  hidden ones out (the first run picked a step from two billion and ran out
+  of memory, Dean's Mac, 2026-11-29). Three of the patch files are written
+  in Latin-1, not UTF-8 (such as "µcomputer"), and stopped the first full
+  survey. The first horn fit turned every knob it searched on each try,
+  even those a try left where the patch had them, and never heard the patch
+  as it came: Surge XT gives a filter, turned even to the type it has, the
+  subtype it last remembered for that type, and an oscillator or an effect
+  the new type's own settings on the next block it processes, undoing knobs
+  turned with it. Its first patches came out 10% to 35% further from the
+  song's horn than the patch they started from, and its best came barely
+  closer (6.96 against 6.98) or not at all (Dean's Mac, 2026-11-29). Once
+  it turned only what moved, both horn fits beat their patches (6.86 to
+  6.18 and 7.04 to 6.42), and the open hat's first fit came 60% closer
+  (5.02 to 2.01). Some patches wander a long way between two hearings
+  ("Hats 1": 5.87, then 6.52), enough to make a knob that does nothing,
+  such as an unassigned macro, look like one that matters. The matcher
+  hears every try at its reference's level, so a fit could fade toward
+  silence unheard: seven of the first run's fits (an open hat, a rim shot
+  and five horns) played silent on the page (Dean, 2026-12-04). 20 dB is
+  past the 12 dB a voice's
+  gain can make up in a take (REQ-BEN-09), with room for a fit that only
+  shortens a hit, whose loudest 100 ms then holds less. A recipe copied
+  by hand invites slips, and a raw value cut short shows another value
+  than the lab heard: at four decimals, a filter's cutoff near 370 Hz (its
+  knob spans 130 semitones) can be off by more than a tenth of a hertz,
+  over ten steps of the last digit it shows, and the Renoise take refuses
+  a knob that doesn't show its recipe's value (REQ-REN-15).
+- **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
+  the page
+
+### REQ-REN-15: A voice that plays Surge XT in the Renoise take
+A voice can say how the Renoise take plays it: a Surge XT patch, picked in
+the lab (REQ-REN-14), the knobs its recipe turned, and any the track needs
+turned. The score names them in a `renoise` table, as text:
+
+```toml
+[voices.bass.renoise]
+plugin = "Surge XT"
+patch = "patches_factory/Basses/Acid Classic.fxp"
+turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4375]]
+```
+
+`patch` is a patch file in Surge XT's data folder (on a Mac,
+`/Library/Application Support/Surge XT`), read where it is, never copied.
+`turn` lists the recipe's knobs in the order the lab turned them, each once,
+with what it showed and its raw value, then any the track needs turned, such
+as a kick's amp envelope made shorter so its body dies away before the duck
+is heard (REQ-BEN-12). `kind` ("AU" or "VST3") picks a format
+when it matters. `transpose` moves every note the plug-in gets, hits too, by
+that many semitones (a whole number from -48 to 48; none if left out), for a
+patch made to sound away from the keys it's played on: a bass whose maker set
+it two octaves down sounds at the score's pitch with `transpose = 24`. The
+pattern holds the moved notes, as someone playing that patch in Renoise would
+type them. `ducked = true` has the kick duck the voice in the Renoise take,
+as the score's sidechain ducks its targets (REQ-BEN-12), where the
+SuperCollider take leaves its synth alone: a patch that rings on can hold
+under the kick where the synth it stands in for doesn't. It needs the
+score's sidechain, and a voice the sidechain already ducks or is triggered
+by can't say it. Only the Renoise take reads the table: the SuperCollider
+take plays the voice's synth, and its hash doesn't change with the table.
+
+In the Renoise take, the voice's instrument is the plug-in (REQ-REN-13),
+not samples of its synth (REQ-REN-09), and the take needs no SuperCollider
+for it:
+- **The patch:** the file's patch goes into Surge XT's state as Renoise
+  frames it. mph learns that framing from Renoise itself first: it loads
+  the plug-in, bare, in a song of its own and reads back its preset data.
+  A patch file that isn't there stops the render before Renoise starts.
+- **The knobs:** the bridge finds each knob by the name Surge XT gives it
+  as it loads, as the lab named it, keeps its place among the plug-in's
+  knobs, and asks for the knob at that place each time it turns or reads
+  it. It turns each to its raw value, in the
+  recipe's order: the knobs that pick a type first, then the rest. While
+  the song is built, Renoise doesn't suspend the plug-in, and the bridge
+  lets it play a block (a quarter of a second) after the patch, after the
+  types and after the rest. Each knob must then show what the recipe says
+  it showed (the same text in any case, or the same number and unit to
+  within a step of the last digit either shows), or the build fails naming
+  it; then the plug-in suspends again as Renoise had it. After the renders
+  the knobs are checked again, and one that moved fails the job.
+- **Its level:** before the song is built, Renoise plays the voice's first
+  note on the plug-in alone, after the lead-in (REQ-REN-13), at unit volume,
+  hit as the take hits a plain note (at full velocity, or as softly as a
+  melodic voice with accents plays its plain notes, REQ-REN-13), as
+  SuperCollider renders a synth's one-shot unaccented (a drum's hit at
+  middle C, held a sixteenth note), with four seconds more for it to ring out. That sets
+  the voice's level-matching gain (REQ-BEN-09), and how long the note rang
+  after its note-off, until it was 60 dB under its peak, is the voice's
+  release: the room its templates get (REQ-BEN-01) and what counts as
+  legato. The report lists the voice's sound as the plug-in and its patch,
+  with the knobs turned, how far its notes are moved and whether the kick
+  ducks it.
+- **Its duck:** a voice whose table says `ducked` is one of the sidechain's
+  targets in the Renoise take: its track gets the duck, renders again
+  without it for the checks (REQ-BEN-12), and is measured as a target is.
+- **Its chance:** Surge XT seeds its chance from the clock: an oscillator
+  that isn't retriggered starts each note at a random point in its cycle,
+  drift wanders, and noise is noise, so many patches never play a note the
+  same way twice. The level render plays each voice's note twice, after a
+  warm-up, and a voice whose two renders don't null below -120 dBFS plays
+  by chance. It plays as picked, and the report says so. The take's null
+  test (REQ-AUD-05) renders the master twice more with those voices' tracks
+  muted, and compares the two; the master it delivers has them. Their notes
+  aren't timed against their templates either (REQ-BEN-01), nor their
+  accents held to their plain notes' templates, and one the sidechain ducks
+  has its dips measured in the whole mix only (REQ-BEN-12). Its level is
+  the mean power of both renders of its note, since each plays it its own
+  way. The report says so.
+- Its templates come from the plug-in too, in the templates song
+  (REQ-BEN-10).
+- **Why:** Dean (2026-11-29) asked to explore Surge XT freely, each engine
+  on its own terms, and the lab's picks have to reach the Renoise take as
+  text in the score (REQ-PRJ-02). In the song Surge XT stays live, with the
+  patch and the knobs in it, so Dean can open it and keep turning. The patch
+  files come with Surge XT, so a score names one and never copies it.
+  Renoise frames Surge XT's state its own way, an Audio Unit's as a property
+  list and a VST3's as a preset with JUCE's data (REQ-REN-13), so mph takes
+  Renoise's own framing rather than writing one. Surge XT takes a turned
+  knob on the next block it plays, and turning an oscillator's or an
+  effect's type sets that unit's other settings then (REQ-REN-14), so the
+  types go first and the rest after a block, as the lab turned them; it
+  takes a new patch on the next block too, which would undo knobs turned
+  before it. A Surge XT that played no block while the song was built
+  would take the patch and the types only in the render, so the check after
+  the renders catches it. Kept playing through the renders as well, Surge
+  XT rendered a steadied patch 0.00014 of its peak apart from one render to
+  the next, where suspended between them, as Renoise has it, it had
+  rendered the same both times (renoise-check, Dean's Mac, 2026-12-04).
+  Once Surge XT takes a patch, Renoise has made its knobs anew: a knob
+  found before the patch was gone after it, and the build stopped with
+  Renoise's "trying to access a nil object" (renoise-check, Dean's Mac,
+  2026-12-04), so the bridge keeps a knob's place, which a patch doesn't
+  change, rather than the knob. A Surge XT patch can be far louder or quieter
+  than the synth it stands in for, and can ring for seconds, so its level
+  and its release come from Surge XT itself. Its chance is part of its
+  sound (unison voices that start apart, drift, noise): steadying it would
+  change what Dean picked, and noise can't be steadied, so Dean chose to
+  keep it as picked (2026-11-30), and the null test leaves such a voice out
+  and still holds the rest of the take to it. Its duck can't be measured on
+  its own for the same reason: its stem and its dry render are two renders,
+  and Bass N4's parted at every note, so its own dip read 130 dB where 24
+  was wanted, with a step of 127 dB in half a millisecond (BM-LTFS-01,
+  Dean's Mac, 2026-12-05). Its accents can't be held to its plain notes
+  either: each template is another note, played its own way, and the check
+  takes the worst pair. Played at its written pitch, Bass N4's accents came
+  out 1.1 dB louder and darker, where its velocity sense of -23.9 dB makes
+  them louder (BM-LTFS-01 at 39021c4, Dean's Mac, 2026-12-05).
+  A plug-in hears an accent as velocity (REQ-REN-13), so a voice with
+  accents hits its plain notes softer. Matched at full velocity, Bass N4
+  played its plain notes softer than the note its level came from, and the
+  whole mix pumped 0.17 dB where 2 is wanted (the same take). SuperCollider's
+  one-shot is an unaccented note, so the level job hits one as the take
+  hits it.
+  A muted track's sends must go quiet with it, or the voice would still be
+  heard in its reverb and echo, so renoise-check mutes a track that sends
+  and listens for silence.
+  A Surge XT patch can be made to be played away from where it sounds:
+  Dean's Bass N4 pick has its scene's Octave at -2, so the take played the
+  score's C2 near 16 Hz and its F1 near 11 Hz, felt more than heard and
+  under the 30 Hz high-pass the score's mix gives the bass. Its
+  oscillators aren't retriggered, so each note starts at a random point in a
+  cycle 60 ms long, and with a short pluck its level came out 7 dB apart from
+  one take to the next (BM-LTFS-01, Dean's Mac, 2026-12-05). The lab plays a
+  patch at the score's own notes (REQ-REN-14), and so did the take; moving
+  the notes plays the patch where its maker meant it to be played, its key
+  tracking too, and leaves the patch as it came, where turning its Octave
+  would change it.
+  A pick is heard alone in the lab, and a track can ask more of a voice
+  than that: this track's kick must die away for the duck to be heard
+  (REQ-BEN-12). Dean's kick pick, 808s & More, holds full while a note is
+  held and fades over about 300 ms, so 100 to 200 ms after each hit the
+  window was the kick, 1.7 dB under the whole mix and 11 dB louder there
+  than the SuperCollider kick, and the mix dipped 0.81 dB where 2 is wanted
+  (BM-LTFS-01 at 50f46ac, Dean's Mac, 2026-12-05). The kick isn't ducked,
+  so nothing ducked could make that window dip. Its decay and release
+  alone barely changed it while it sustained at 100%; a 160 ms decay to
+  12.5%, released over 80 ms, brought its body down 19 dB 150 ms after a
+  hit, as the SuperCollider kick's, where it had been down 2 (Surge XT
+  alone, through pedalboard). A knob turned in the score keeps the patch
+  Dean picked, its tone and its attack, and shows in the song for Dean to
+  turn back.
+  With the kick shortened the mix dipped 1.71 dB (BM-LTFS-01 at 7bbb8ea).
+  Dean's stab pick, I See I Saw, rings on: 350 ms after a note it is 15 dB
+  under its peak, where the SuperCollider stab is silent by 200 ms, so it
+  holds under the kick, and one stab note in five starts inside the window
+  where the duck is heard. The score's rule is that the kick ducks the parts
+  that hold under it, and in the Renoise take the stabs do. Computed from
+  that take's stems, ducking them too brings the dip to 2.32 dB with their
+  ring kept, where silencing them in the window, as a shorter ring would,
+  brings it only to 2.01 (Dean's Mac, 2026-12-05). The SuperCollider stab
+  is short, so ducking it there would cut it off at the next kick.
+  The same take's level renders gave Bass N4 a gain of +3.37 dB, where the
+  take before had +4.54: a voice that plays by chance plays its level note
+  differently each time, so one render of it is one draw, and the pump
+  moved with it. The level job already renders the note twice, so the mean
+  of both costs nothing.
+- **Verify:** test, with the fake Renoise (a voice with `transpose` has its
+  notes moved in every song that plays it, and its templates with them; a
+  voice with `ducked` dips under the kick in the Renoise take only);
+  inspect on the Mac with
+  `scripts/renoise-check`: a voice from a factory patch, with a type turned
+  and knobs after it, among them knobs that steady it (every oscillator
+  retriggered, no drift), shows what its recipe says, plays the new type's
+  sound, and renders the same twice after a warm-up, as a take renders; a track that sends, muted, is silent,
+  its sends too; the take of a score with a lab pick passes its null test

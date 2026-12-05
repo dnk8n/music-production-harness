@@ -294,3 +294,16 @@ engines, its Renoise take playing Dean's Surge XT picks. What's next has
 its own issues: Renoise's own devices and automation toward the Detroit
 note, then the other blocks in Renoise (#82); the lab's three missing
 picks (#81); kick 3 as a lead (#83).
+
+Dean, later on 2026-12-05: the approach works as Dean expects for every
+block and the whole track, but BM-LTFS-01 gets more rounds first, because
+"musically it doesn't sound good". The target is BM-LTDJ-01, remix 1
+itself without its vocals ("we are not too far off"): Surge XT fitted to
+the sound already there. Measured against it, the lab had played every
+drum at middle C, so the 808 kick sat above BM-LTDJ-01's and the clap,
+ride and rim (pitched patches) sat around 120 to 320 Hz, where BM-LTDJ-01's
+are bright; the bass was brighter and wider than its own, the hats wide
+where BM-LTDJ-01's are mono, the strings heavy under 250 Hz, the shaker
+6 dB loud, and the whole mix 6 dB short under 60 Hz and 4 to 5 dB short on
+top. The lab now aims each voice at BM-LTDJ-01's own sound and plays each
+patch at the note where it comes closest (REQ-REN-14).

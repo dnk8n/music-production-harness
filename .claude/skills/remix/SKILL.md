@@ -165,6 +165,19 @@ worktree (no pedalboard needed), and put each under its voice in the score:
 
     uv run python scripts/surge_lab.py --block BM-LTFS-01 --picks "bass 3, kick 2"
 
+To make a free version sound like a remix Dean likes, aim the lab at it:
+`--target BM-LTDJ-01` fits each voice to the sound the same voice plays
+there (its sample, or its synth's one-shot), in a page of its own, and
+every candidate plays at the note where it comes closest, with the
+`transpose` its table then needs (REQ-REN-14). The voice's sound in the
+score now is candidate 1, and a fit starts from it too, so a voice Dean
+picked can move toward the target without losing what Dean liked. Run it
+with `--per-voice 4 --fit-budget 600` or so: every voice fits for minutes.
+Print its picks with the same `--target`. Pinning the closest candidate
+for Dean to hear is allowed (REQ-MAT-07); Dean's rating of the take decides.
+Check the musical sense of each note it chose: a kick a semitone or two
+from the bass's root fights it.
+
 A voice plays one sound. Where Dean liked several (a star marks a
 favourite), take, of those that play as they come (no knob to go wrong
 between the lab and Renoise), the one that came closest to the voice's

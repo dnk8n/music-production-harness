@@ -24,6 +24,7 @@ import pytest
 
 from mph import config
 from mph.bench import audio, score
+from mph.match.matchfile import Match, Play, Reference
 from mph.proc import Result
 from mph.renoise import surge
 from tests.fakes import FakeRunner
@@ -894,3 +895,218 @@ def test_a_drum_with_a_match_file_is_fitted_to_its_reference(
         c.closeness is not None for c in kicks if c.voice == "kick" and c.how == "as it comes"
     )
     assert all(c.closeness is None for c in kicks if c.voice == "bass")  # it has no match
+
+
+# --- the note a patch plays, a target benchmark, the score's own sound (Dean, 2026-12-05) ---
+
+
+def heard_as(lab: ModuleType, path: Path, notes: Sequence[str], *, weights: Any = ()) -> Any:
+    """A match on a recording the test made, as target_match builds one."""
+    rate, frames = audio.info(path)
+    hz = tuple(lab.sc.hz(score.midi(n)) for n in notes)
+    reference = Reference(path=str(path), start_s=0.0, end_s=frames / rate, what="a test")
+    return Match("test", "", path.with_suffix(".toml"), "sample", reference,
+                 Play(hz, 0.0, 0.1), (), weights=weights)  # fmt: skip
+
+
+@dataclass
+class OctavesDownSynth(FakeSynth):
+    """The fake Surge XT with a patch that sounds two octaves under the keys
+    it's played on, as Bass N4 does."""
+
+    def play(self, notes: Sequence[Any], seconds: float, rate: int) -> np.ndarray:
+        return super().play([replace(n, pitch=n.pitch - 24) for n in notes], seconds, rate)
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_patch_plays_at_the_note_where_it_comes_closest(lab: ModuleType, tmp_path: Path) -> None:
+    # The lab played every drum at middle C: Dean's 808 sat above BM-LTDJ-01's
+    # kick, and two pitched patches played a clap and a ride near 300 Hz (2026-12-05).
+    synth = FakeSynth()
+    synth.load(surge.Patch(SONG_KICK))
+    low = synth.play([lab.Note(lab.HIT - 14, 0.0, 0.1, lab.PROBE_VELOCITY)], 0.5, SONG_RATE)
+    audio.write_float(tmp_path / "kick.wav", low, SONG_RATE)
+    ear = lab.Ear.hearing(config.load(), synth, heard_as(lab, tmp_path / "kick.wav", ["C2"]),
+                          drum=True)  # fmt: skip
+    shift, raw = lab.closest_shift(ear)
+    assert shift == -14  # an octave apart first, then the semitones near the closest
+    assert raw["pitch"] < 50  # within half a semitone of the reference
+    tried = {n.pitch - lab.HIT for notes, _ in synth.plays for n in notes}
+    assert {-36, -24, -12, 0, 12, 24} <= tried <= set(range(-36, 25))
+
+    synth.load(surge.Patch(PATCHES["patches_factory/Basses/Sine Bass.fxp"]))
+    bass = synth.play([lab.Note(36, 0.0, 0.1, lab.PROBE_VELOCITY)], 0.5, SONG_RATE)
+    audio.write_float(tmp_path / "bass.wav", bass, SONG_RATE)
+    deep = OctavesDownSynth()
+    deep.load(surge.Patch(PATCHES["patches_factory/Basses/Sine Bass.fxp"]))
+    ear = lab.Ear.hearing(config.load(), deep, heard_as(lab, tmp_path / "bass.wav", ["C2"]))
+    assert lab.closest_shift(ear)[0] == 24  # by octaves, so it stays in the key
+    played = {n.pitch + 24 - 36 for notes, _ in deep.plays for n in notes}  # as it was asked
+    assert played == {-24, -12, 0, 12, 24}
+    assert lab.shifted([lab.Note(120, 0.0, 0.1, 100)], 24)[0].pitch == 127  # on the keyboard
+
+
+TARGET_KICK = "ab" * 32  # a made-up catalogue hash
+TARGET = TINY.replace(
+    'sound = { synth = "mph_kick909" }',
+    f'sound = {{ role = "kick", hash = "{TARGET_KICK}", why = "a test" }}',
+).replace('id = "tiny-block"', 'id = "BM-TGT-00"')
+
+
+@pytest.fixture
+def target(lab: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A rendered target benchmark: a kick sample in the catalogue, and the
+    bass's one-shot in its render, both played by the fake Surge XT."""
+    settings = tmp_path / "mph.toml"
+    settings.write_text(f'[paths]\ndata_dir = "{(tmp_path / "data").as_posix()}"\n', "utf-8")
+    monkeypatch.setenv("MPH_CONFIG", str(settings))
+    tiny, theirs = tiny_score(), tiny_score(TARGET)
+    monkeypatch.setattr(lab.score, "load", lambda b: theirs if b == "BM-TGT-00" else tiny)
+    monkeypatch.setattr(lab, "voice_match", lambda b, v: tmp_path / "absent" / f"{v}.toml")
+    synth = FakeSynth()
+    synth.load(surge.Patch(SONG_KICK))
+    kick = tmp_path / "kick-sample.wav"
+    hit = synth.play([lab.Note(lab.HIT - 12, 0.0, 0.1, 127)], 0.6, SONG_RATE)
+    audio.write_float(kick, hit, SONG_RATE)
+    monkeypatch.setattr(lab, "sample_file", lambda cfg, d: kick if d == TARGET_KICK else None)
+    folder = tmp_path / "data" / "renders" / "BM-TGT-00" / "0123456789abcdef"
+    (folder / "sounds").mkdir(parents=True)
+    report = {"score_hash": folder.name, "rendered_at": "2026-12-05T12:00:00Z",
+              "files": {"delivery": "BM-TGT-00.aiff"}}  # fmt: skip
+    (folder / "report.json").write_text(json.dumps(report), "utf-8")
+    synth.load(surge.Patch(patch_xml("Their Bass", "Basses", osc=0, filt=1, sub=1)))  # driven
+    one = synth.play([lab.Note(36, 0.0, 0.125, 127)], 0.4, SONG_RATE)
+    audio.write_float(folder / "sounds" / "bass.wav", one, SONG_RATE)
+    return tmp_path
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_each_voice_is_aimed_at_its_sound_in_a_target_benchmark(
+    lab: ModuleType, surge_data: Path, target: Path, ffmpeg: FakeRunner
+) -> None:
+    cfg = config.load()
+    kick = lab.target_match(cfg, "BM-TGT-00", "tiny-block", "kick")
+    assert Path(kick.reference.path) == target / "kick-sample.wav"
+    assert kick.reference.what.startswith("BM-TGT-00's kick, the sample abababababab")
+    assert kick.play.notes == (lab.sc.hz(lab.HIT),) and dict(kick.weights) == {"pitch": 0.0}
+    assert kick.reference.end_s == pytest.approx(0.6)  # the whole sample, up to a second
+    bass = lab.target_match(cfg, "BM-TGT-00", "tiny-block", "bass")
+    assert bass.reference.path.endswith("0123456789abcdef/sounds/bass.wav")
+    assert bass.play.notes == (lab.sc.hz(36),)  # its first note, C2, as the one-shot plays it
+    assert lab.target_match(cfg, "BM-TGT-00", "tiny-block", "horn") is None  # it has no horn
+    assert lab.lab_folder(cfg, "BM-LTFS-01", "BM-LTDJ-01").name == "BM-LTFS-01-BM-LTDJ-01"
+
+    out, said = lab.lab_folder(cfg, "tiny-block", "BM-TGT-00"), list[str]()
+    made = lab.Lab(cfg, FakeSynth(), ffmpeg, surge_data, out, "tiny-block", seeded(4),
+                   say=said.append, fitting=lab.Fitting(40, 4, 1), target="BM-TGT-00")  # fmt: skip
+    candidates = made.run(["kick", "bass"], 2, (0, 0), 0)
+    assert any(line.startswith("kick: aimed at BM-TGT-00's kick, the sample") for line in said)
+    assert any(
+        line.startswith("bass: aimed at BM-TGT-00's bass, mph_acid's one-shot") for line in said
+    )
+    assert all(c.closeness is not None for c in candidates)
+    fitted = [c for c in candidates if c.how.startswith("fitted")]
+    assert {c.voice for c in fitted} == {"kick", "bass"}
+    assert all(c.how.startswith(f"fitted to BM-TGT-00's {c.voice}, ") for c in fitted)
+    assert any(c.voice == "kick" and c.transpose for c in candidates)  # played where it fits
+    assert "aimed at BM-TGT-00" in (out / "index.html").read_text("utf-8")
+
+    args = lab.arguments(["--target", "BM-LTDJ-01"])
+    assert lab.varied(args) == (0, 0)  # aimed at a target, nothing is varied unless asked
+    assert lab.varied(lab.arguments([])) == (4, 2)
+    assert lab.varied(lab.arguments(["--target", "BM-LTDJ-01", "--wild", "1"])) == (0, 1)
+
+
+SCORED_KICK = """
+[voices.kick.renoise]
+plugin = "Surge XT"
+patch = "patches_factory/Percussion/Hat.fxp"
+turn = [["A Amp EG Decay", "0.30 ", 0.3]]
+transpose = -12
+"""
+
+
+@pytest.mark.req("REQ-REN-14")
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.usefixtures("target")
+def test_the_scores_own_sound_is_heard_first_and_fitted_without_new_models(
+    lab: ModuleType, surge_data: Path, ffmpeg: FakeRunner, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    theirs, mine = tiny_score(TARGET), tiny_score(TINY + SCORED_KICK)
+    monkeypatch.setattr(lab.score, "load", lambda b: theirs if b == "BM-TGT-00" else mine)
+    cfg = config.load()
+    out = lab.lab_folder(cfg, "tiny-block", "BM-TGT-00")
+    made = lab.Lab(cfg, FakeSynth(), ffmpeg, surge_data, out, "tiny-block", seeded(4),
+                   say=lambda line: None, fitting=lab.Fitting(40, 4, 0),
+                   target="BM-TGT-00")  # fmt: skip
+    kicks = made.run(["kick"], 1, (0, 0), 0)
+    now = kicks[0]
+    assert (now.number, now.name, now.how) == (
+        1,
+        "Hat, as the score plays it",
+        "as the score plays it now",
+    )
+    assert (now.transpose, now.turned) == (-12, [("A Amp EG Decay", "0.30 ", 0.3)])
+    assert now.closeness is not None
+    moved = [c for c in kicks if c.how == "as the score plays it, where it comes closest"]
+    assert all(c.transpose != -12 and "semitone" in c.name for c in moved)
+    fitted = [c for c in kicks if c.how.startswith("fitted")]  # fit starts: the score's only
+    assert fitted and all(
+        c.name.startswith("Hat, fitted") and c.source == "the score" for c in fitted
+    )
+    closest = moved[0].transpose if moved else -12
+    for c in fitted:
+        assert c.transpose == closest
+        names = [name for name, _, _ in c.turned]
+        assert not any(name.endswith(" Type") for name in names)  # its models stay
+        decay = [knob for knob in c.turned if knob[0] == "A Amp EG Decay"]
+        assert len(decay) == 1  # the score's knob, or the fit's value in its place
+        if decay[0] == ("A Amp EG Decay", "0.30 ", 0.3):
+            assert c.turned[0] == decay[0]  # the score's knob first
+
+    assert lab.main(["--block", "tiny-block", "--target", "BM-TGT-00", "--picks", "kick 1"]) == 0
+    printed = capsys.readouterr().out
+    assert "# tiny-block's Surge XT lab aimed at BM-TGT-00, kick 1: Hat" in printed
+    table = tiny_score(TINY + printed).voice("kick").renoise
+    assert table is not None and (table.transpose, table.turn[0].raw) == (-12, 0.3)
+
+
+@dataclass
+class StaleSynth(FakeSynth):
+    """The fake Surge XT, read as pedalboard 0.9.26 reads Surge XT (#81): a
+    patch loaded through its state leaves every knob showing what it showed
+    before, Init's values at first; a knob shows its own value once turned."""
+
+    shown: dict[str, float] = field(default_factory=dict)
+
+    def knobs(self) -> list[Any]:
+        found = []
+        for knob in super().knobs():
+            raw = self.shown.get(knob.name, 0.0)
+            found.append(replace(knob, raw=raw, shows=f"{raw:.2f} "))
+        return found
+
+    def turn(self, values: Mapping[str, float]) -> list[Any]:
+        self.shown.update(values)
+        super().turn(values)
+        now = {k.name: k for k in self.knobs()}
+        return [now[name] for name in sorted(values, key=lambda n: not n.endswith(" Type"))]
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_fits_recipe_is_the_knobs_as_it_turned_them_not_a_stale_readout(
+    lab: ModuleType, surge_data: Path, horn_match: Path
+) -> None:
+    synth = StaleSynth()
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    lead = by_name(lab.survey(synth, surge_data, {}))["Bright Lead"]
+    start = surge.Patch(PATCHES[lead.path])
+    fits = lab.fit_patch(ear, lead, start, count=4, budget=60, seed=3, say=lambda line: None)
+    assert fits
+    for fitted in fits:  # its knobs, replayed on its patch, make it again
+        again = FakeSynth()
+        again.load(start)
+        again.turn({name: raw for name, _, raw in fitted.knobs})
+        assert surge.changes(fitted.patch, again.patch()) == {}
+        assert [name for name, _, _ in fitted.knobs] == fitted.turned

@@ -46,7 +46,10 @@ unless Dean reorders.
       ADR-0014), Surge XT explored for every voice (`scripts/surge_lab.py`),
       and a Renoise take that plays Dean's Surge XT picks without
       SuperCollider; BM-LTFS-01 passes in both engines. Next for it:
-      Renoise's own devices and automation toward the Detroit note, then
+      BM-LTFS-01's Surge XT voices fitted to the sound of BM-LTDJ-01, remix
+      1 itself without its vocals, in rounds until it sounds right to Dean
+      (2026-12-05), then Renoise's own devices and automation toward the
+      Detroit note, then
       the other blocks in Renoise (#82), the lab's three missing picks
       (#81) and kick 3 as a lead (#83);
    2. the cleared-samples variant: vocal samples from Freesound and other

@@ -472,7 +472,37 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   far from the reference as can be. Up to
   three fits from each patch that beat it and differ from each other become
   candidates, each saying how much closer it came, what it turned and where
-  it is still furthest.
+  it is still furthest. A fit's recipe holds each knob as it was turned,
+  what it showed and its raw value then: pedalboard's readout after a patch
+  loads is stale (#81).
+- **The note it plays:** a patch is heard against its reference at the note
+  where it comes closest, which a score's `transpose` then plays
+  (REQ-REN-15): a drum from three octaves under the lab's drum note to two
+  over, an octave apart and then a semitone apart near the closest octave;
+  a melodic voice an octave or two either way of its written pitch, so it
+  stays in the key. A shift whose hit is 20 dB under the loudest of the
+  patch's isn't counted (a patch can fall silent out of its keys' range).
+  Candidates, variants and fits play at their patch's shift, and the page
+  says how far it moved them.
+- **The score's own sound:** a voice the block's score already plays on
+  Surge XT is heard first as the score plays it (its patch, the knobs it
+  turns and its transpose), then, when it has a reference, at the note where
+  it comes closest, if that's another. A fit starts from it too, at that
+  note, turning no knob that picks a model, since a new model would reset
+  the knobs the score turns; its recipe is the score's knobs, then the
+  fit's.
+- **A target:** with `--target BM-ID`, each voice is aimed at the sound the
+  same voice plays in another benchmark rendered on the Mac, instead of its
+  match file: a sample by its hash in the catalogue, heard for up to a
+  second as the voice's match file plays its reference (without one, a hit
+  at middle C with its pitch not counted), or a synth's one-shot (its first
+  note, chord and all) from the target's newest render that kept one, or
+  from the block's own when the block plays that voice on the same synth
+  with the same settings. A voice the target hasn't, or plays from a
+  recording, keeps its match file. Such a run varies nothing unless asked,
+  and keeps its page and `lab.json` in `surge-lab/<block>-<target>`, so the
+  block's own page keeps the numbers Dean picked by; `--picks` with the
+  same `--target` reads them.
 - **Audition:** each candidate plays its voice's part of the block (its
   first 8 bars, as the Renoise take plays it: REQ-REN-13), alone, at one
   loudness, as an MP3. A page lists them by voice and number, and
@@ -544,7 +574,18 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   than the lab heard: at four decimals, a filter's cutoff near 370 Hz (its
   knob spans 130 semitones) can be off by more than a tenth of a hertz,
   over ten steps of the last digit it shows, and the Renoise take refuses
-  a knob that doesn't show its recipe's value (REQ-REN-15).
+  a knob that doesn't show its recipe's value (REQ-REN-15). Dean, 2026-12-05,
+  of BM-LTFS-01's first passing take: "musically it doesn't sound good", and
+  BM-LTDJ-01, remix 1 itself, "is wonderful as a target point (minus
+  vocals)... If you could get Surge XT to fit the sound that is already
+  present there (we are not too far off) that would be a goal reached."
+  Measured against BM-LTDJ-01 on the Mac, the lab had played every drum at
+  middle C: Dean's 808 kick sat above BM-LTDJ-01's (centroid 823 against
+  156 Hz, 11 dB less under 60 Hz), and the clap and ride were a pitched
+  patch (One Note IDM) and the rim a bass (Happy Bass 2), all near 120 to
+  320 Hz, where BM-LTDJ-01's sit at 1.4 to 9.7 kHz. A bass patch that sits
+  two octaves down had already needed a transpose. Its tonal voices are
+  SuperCollider synths, so their one-shots are their sound.
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page
 

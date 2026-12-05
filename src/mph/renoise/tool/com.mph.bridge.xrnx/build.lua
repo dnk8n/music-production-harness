@@ -18,7 +18,10 @@
 --                notes = { { line, delay, volume, note | slice | clip | off,
 --                            sound (into more), glide, column }, ... } }, ... }
 --   mix, modes: the mixer (mixer.lua), if the score has one
+--   lead = { lines, name } or nil: the lead-in of a song with a plug-in (REQ-REN-13)
 -- Lines are 0-based across the whole song; Renoise's own indices are 1-based.
+-- A lead-in is an empty pattern before the music's patterns: lines and
+-- patterns count from after it.
 
 local mixer = require("mixer")
 local slice = require("slice")
@@ -58,9 +61,14 @@ local function ensure_instruments(song, count)
   end
 end
 
--- Makes the song's patterns, names its sections, and returns each pattern's first line.
+-- Makes the song's patterns, names its sections, and returns the line each
+-- place in the sequence starts on. A song with a plug-in starts with its
+-- lead-in (REQ-REN-13), an empty pattern named for it: Surge XT loses the
+-- notes that start in a render's first moments (Dean's Mac, 2026-12-05), and
+-- the renders are cut after it. No note's line falls in it.
 local function ensure_patterns(song, plan)
-  local count = #plan.patterns
+  local first = mixer.music_position(plan, 1)
+  local count = #plan.patterns + first - 1
   local sequencer = song.sequencer
   while #sequencer.pattern_sequence < count do
     sequencer:insert_new_pattern_at(#sequencer.pattern_sequence + 1)
@@ -69,8 +77,16 @@ local function ensure_patterns(song, plan)
     sequencer:delete_sequence_at(#sequencer.pattern_sequence)
   end
   local starts, line = {}, 0
-  for position, wanted in ipairs(plan.patterns) do
+  if plan.lead then
+    local lead = song:pattern(sequencer.pattern_sequence[1])
+    lead:clear()
+    lead.number_of_lines = plan.lead.lines
+    lead.name = plan.lead.name
+    starts[1] = -math.huge
+  end
+  for n, wanted in ipairs(plan.patterns) do
     slice.pause()
+    local position = mixer.music_position(plan, n)
     local pattern = song:pattern(sequencer.pattern_sequence[position])
     pattern:clear()
     pattern.number_of_lines = wanted.lines

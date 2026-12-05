@@ -121,14 +121,20 @@ def _synth(folder: Path, loaded: score.Score, voice: str) -> song_plan.Synth:
     )
 
 
-def planned(tmp_path: Path) -> dict[str, Any]:
+def planned(tmp_path: Path, *, plugged: bool = False) -> dict[str, Any]:
+    """ARRANGED's song; ``plugged`` plays its stab on Surge XT (REQ-REN-13)."""
     loaded = score.load_text(ARRANGED)
     kick = tmp_path / "kick.wav"
     kick.write_bytes(b"x")
+    stab = (
+        song_plan.Track("stab", "", 0.5, plugin=song_plan.Plugin("Surge XT"))
+        if plugged
+        else song_plan.Track("stab", "", 0.5, synth=_synth(tmp_path, loaded, "stab"))
+    )
     tracks = [
         song_plan.Track("kick", str(kick), 1.0),
         song_plan.Track("bass", "", 1.0, synth=_synth(tmp_path, loaded, "bass")),
-        song_plan.Track("stab", "", 0.5, synth=_synth(tmp_path, loaded, "stab")),
+        stab,
     ]
     events = score.events(loaded)
     return song_plan.song(loaded, events, tracks, rate=48000, save="x", renders=[])
@@ -335,6 +341,39 @@ def test_lanes_and_the_duck_are_automated(tmp_path: Path) -> None:
     values = {p["time"]: p["value"] for p in drop["points"]}
     assert values[1 + 16 - 1 / 256] == 0 and values[1 + 16] == 1.0
     assert values[1 + 24 - 1 / 256] == 1.0 and values[1 + 24] == 0
+
+
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.req("REQ-REN-11")
+def test_after_a_lead_in_the_music_keeps_its_patterns_sections_and_automation(
+    tmp_path: Path,
+) -> None:
+    plain = build(tmp_path, planned(tmp_path))
+    plugged = build(tmp_path, planned(tmp_path, plugged=True))
+    # With its stab on Surge XT, the song starts with a bar of nothing (8 lines a beat).
+    lead = 32
+    assert (plugged["patterns"], plugged["pattern_names"][0]) == (
+        [lead, *plain["patterns"]],
+        "lead-in",
+    )
+    assert [(s["position"] - 1, s["line"] - lead, s["name"]) for s in plugged["sections"]] == [
+        (s["position"], s["line"], s["name"]) for s in plain["sections"]
+    ]
+
+    def played(built: dict[str, Any], track: int, shift: int) -> list[tuple[int, int, int]]:
+        return [
+            (n["line"] - shift, n["delay"], n["note"])
+            for n in built["notes"]
+            if n["track"] == track
+        ]
+
+    assert played(plugged, 1, lead) == played(plain, 1, 0)  # the kick, a lead-in later
+    assert played(plugged, 2, lead) == played(plain, 2, 0)  # the bass
+    # Each automation lane is in the music's patterns, a place later in the sequence.
+    for track, parameter in ((2, "Cutoff"), (2, "Gain"), (3, "Amount")):
+        assert [(a["pattern"] - 1, a["points"]) for a in lanes(plugged, track, parameter)] == [
+            (a["pattern"], a["points"]) for a in lanes(plain, track, parameter)
+        ]
 
 
 @pytest.mark.req("REQ-REN-09")

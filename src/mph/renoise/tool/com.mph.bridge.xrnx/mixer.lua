@@ -20,6 +20,7 @@
 --   device = { path, name, role, params = { { names, value, unit, optional }, ... } }
 --   automation = { device (its place among the planned devices, from 1), names, unit,
 --                  patterns = { { pattern, points = { { time, value }, ... } }, ... } }
+--                  (the music's patterns, from 1: after a lead-in, the sequence's from 2)
 --   modes = { mix = { role, ... }, stem = { ... }, dry = { ... } }: the roles left on
 --
 -- The result file gets what each kind of device has (M.describe) and what each
@@ -29,6 +30,12 @@
 
 local slice = require("slice")
 local M = {}
+
+-- Where the music's pattern `n` (from 1) is in the song's sequence: one place
+-- later in a song that starts with a lead-in (REQ-REN-13).
+function M.music_position(plan, n)
+  return n + (plan.lead and 1 or 0)
+end
 
 M.SAMPLES = 1024 -- values tried across a parameter's range, to see what it shows
 M.SILENT_DB = -90 -- a level at or below this is silence: the parameter's lowest
@@ -512,7 +519,7 @@ local function place(automation, points)
   automation.points = kept
 end
 
-local function automate(song, index, devices, lane, problems, label)
+local function automate(song, plan, index, devices, lane, problems, label)
   local entry = devices[lane.device]
   local device = song:track(index):device(lane.device + 1) -- after the track's mixer device
   local parameter = device and M.parameter(device, lane.names)
@@ -524,7 +531,8 @@ local function automate(song, index, devices, lane, problems, label)
   local low, span = parameter.value_min, parameter.value_max - parameter.value_min
   for _, part in ipairs(lane.patterns) do
     slice.pause()
-    local pattern = song:pattern(song.sequencer.pattern_sequence[part.pattern])
+    local position = M.music_position(plan, part.pattern)
+    local pattern = song:pattern(song.sequencer.pattern_sequence[position])
     local track = pattern:track(index)
     local automation = track:find_automation(parameter) or track:create_automation(parameter)
     automation.playmode = renoise.PatternTrackAutomation.PLAYMODE_LINES
@@ -644,7 +652,7 @@ function M.build(song, plan, described, problems)
   end
   every_track(plan, function(index, planned, label)
     for _, lane in ipairs(planned.automation) do
-      automate(song, index, planned.devices, lane, problems, label)
+      automate(song, plan, index, planned.devices, lane, problems, label)
     end
   end)
   M.switch(song, plan, "mix")

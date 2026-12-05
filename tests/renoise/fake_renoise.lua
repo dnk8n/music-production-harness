@@ -338,7 +338,7 @@ local function new_automation(parameter, pattern)
 end
 
 local function new_pattern()
-  local pattern = { number_of_lines = 64, tracks = {} }
+  local pattern = { name = "", number_of_lines = 64, tracks = {} }
   function pattern:clear()
     self.tracks = {}
   end

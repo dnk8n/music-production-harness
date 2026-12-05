@@ -16,6 +16,7 @@ from mph import config
 from mph.bench import audio
 from mph.proc import Result
 from mph.renoise import bridge, luadata, surge
+from mph.renoise import plan as song_plan
 from tests.fakes import FakeRunner
 from tests.renoise import lua
 from tests.renoise.test_surge import fxp
@@ -87,7 +88,8 @@ class Renoise:
     kick, ``duck_late_s`` late (the tone's ``lag`` samples later still); and
     its stab, rendered with its sends, is the dry stab (unless ``muted``)
     plus the thrown note's echo, ``echo_s`` later; muted, it is silent unless
-    its sends ``leak``."""
+    its sends ``leak``. Its Surge XT tracks lose the notes that start in a
+    render's first ``lost_s``, as Surge XT in Renoise does (REQ-REN-13)."""
 
     def __init__(
         self,
@@ -102,11 +104,12 @@ class Renoise:
         muted: bool = False,
         leak: bool = False,
         patches_ignored: bool = False,
+        lost_s: float = 0.4,
     ) -> None:
         self.cfg, self.keeps, self.quits = cfg, keeps, quits
         self.duck_db, self.duck_late_s, self.lag = duck_db, duck_late_s, lag
         self.echo_s, self.muted, self.patches_ignored = echo_s, muted, patches_ignored
-        self.leak = leak
+        self.leak, self.lost_s = leak, lost_s
         self.open = False
         self.opened: list[str] = []
         self.waited = 0.0
@@ -195,10 +198,11 @@ class Renoise:
         plan.unlink()
         assert built.get("error") is None, built["error"]
         plugins = built["shown"]["plugins"]
+        lead_s = song_plan.lead_s(song)
         for n, render in enumerate(song["renders"]):
-            sound = chord(sine_held(plugins[render["solo"] - 1]["preset"]))
-            if n == 0:  # a fresh song's first render starts its own way (Dean's Mac, 2026-12-05)
-                sound[:200] *= 1.05
+            sound = chord(sine_held(plugins[render["solo"] - 1]["preset"]), lead_s, self.lost_s)
+            if n == 0:  # a fresh song's first render starts ~30 samples late (REQ-REN-03)
+                sound = np.concatenate([np.zeros((30, 1)), sound])[: len(sound)]
             audio.write_float(Path(render["file"]), sound, 48000)
         return {"devices": built["described"], "shown": [{"song": "P", **built["shown"]}]}
 
@@ -214,18 +218,23 @@ def sine_held(preset: str) -> bool:
     return surge.value(patch, "a_osc1_type") == "1" and float(feedback or 0) == 0
 
 
-def chord(sine: bool) -> np.ndarray:
-    """C3, E3 and G3 from the second beat to the end of two bars, as sines
-    or as saws (ten harmonics), after a loud click at the very start, as
-    some of Surge XT's renders have (renoise-check, 2026-11-29)."""
-    t = np.arange(3 * 48000) / 48000
+def chord(sine: bool, lead_s: float, lost_s: float) -> np.ndarray:
+    """A render of a song of Surge XT tracks: a loud click at the very start,
+    as some of Surge XT's renders have (renoise-check, 2026-11-29), and then
+    C3, E3 and G3 as sines or as saws (ten harmonics) from the music's first
+    line, after the song's lead-in, to the end of two bars and the tail. A
+    chord that starts in the render's first ``lost_s`` is lost until the
+    next one, a second into the music (Dean's Mac, 2026-11-29 to 2026-12-05)."""
+    rate = 48000
+    first = 1.0 if lead_s < lost_s else 0.0
+    t = np.arange(round((3 - first) * rate)) / rate
     harmonics = range(1, 2) if sine else range(1, 11)
     found = sum(
         np.sin(2 * np.pi * hz * k * t) / k for hz in (130.81, 164.81, 196.0) for k in harmonics
     )
-    click = np.zeros(48000)
-    click[:200] = 0.8  # 4 ms, louder than the chord
-    return np.concatenate([click, 0.1 * np.asarray(found)])[:, None]
+    before = np.zeros(round((lead_s + first) * rate))
+    before[:200] = 0.8  # 4 ms, louder than the chord
+    return np.concatenate([before, 0.1 * np.asarray(found)])[:, None]
 
 
 def saves(job: Path) -> list[str]:
@@ -304,6 +313,7 @@ def test_the_check_passes_when_renoise_never_asks(
     ) in out
     # Surge XT (REQ-REN-13): how Renoise lists it and frames its state, and its patches.
     assert "job 4: built, rendered and saved P, Surge XT as an Audio Unit and as a VST3" in out
+    assert "P's first chords start on their line, after a 2 s lead-in" in out  # REQ-REN-13
     assert (
         "  au: Audio/Generators/AU/aumu:SgXT:VmbA, named 'Surge XT', listed as "
         "'AU: Surge Synth Team: Surge XT' ('Surge XT'); 40 parameters, 0 presets"
@@ -323,8 +333,8 @@ def test_the_check_passes_when_renoise_never_asks(
         "A Osc 2 Retrigger, A Osc 3 Retrigger, B Osc 1 Retrigger"
     ) in out
     assert "    its XML: <patch revision=\"21\">, named 'mph renoise-check'" in out
-    assert "P au, as it comes: from 1.00 s, its root's second harmonic is 5.3 dB down" in out
-    assert "Q vstpatch: from 1.00 s, its root's second harmonic is 110.8 dB down" in out
+    assert "P au, as it comes: from 0.00 s, its root's second harmonic is 5.3 dB down" in out
+    assert "Q vstpatch: from 0.00 s, its root's second harmonic is 110.8 dB down" in out
     assert "Q patch, twice: the largest difference is 0 of its peak" in out
     assert "Surge XT took its patches, and plays them the same way twice" in out
     # A score voice plays a lab recipe as the Renoise take does (REQ-REN-15): the
@@ -339,7 +349,7 @@ def test_the_check_passes_when_renoise_never_asks(
         "B Osc 3 Retrigger to 'On', A Osc Drift to '0.000 %', B Osc Drift to '0.000 %'"
     ) in out  # Surge XT seeds its chance from the clock, so R is steadied to render the same
     assert "  recipe: A Osc 1 Type shows 'Sine', A Osc 1 Unison Detune shows '100.00 cents'" in out
-    assert "R recipe: from 1.00 s, its root's second harmonic is 110.8 dB down" in out
+    assert "R recipe: from 0.00 s, its root's second harmonic is 110.8 dB down" in out
     assert "R recipe, twice: the largest difference is 0 of its peak" in out
     assert "Surge XT played the recipe: the type first, the knob after it kept" in out
     assert out.strip().endswith("PASS: Renoise never asked to save")
@@ -389,7 +399,7 @@ def test_the_check_fails_when_surge_xt_drops_its_patches(
     out = capsys.readouterr().out
     failure = out[out.index("FAIL: ") :].splitlines()
     assert failure[:7] == [
-        "FAIL: Surge XT didn't take its patches:",
+        "FAIL: Surge XT didn't play its patches as planned:",
         "  patch: its state holds a_osc1_type=0, not 1 (the sine)",
         "  vstpatch: its state holds a_osc1_type=0, not 1 (the sine)",
         "  patch: its patch is named 'Init Saw', not 'mph renoise-check'",
@@ -408,6 +418,28 @@ def test_the_check_fails_when_surge_xt_drops_its_patches(
     assert "vst3" not in out.lower().replace("no vst3 here", "")
     (system_root / "Library/Audio/Plug-Ins/VST3/Surge XT.vst3").mkdir(parents=True)
     assert renoise_check.has_vst3(home)  # installed for everyone, as on Dean's Mac
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-13")
+def test_the_check_fails_when_surge_xt_loses_the_notes_a_render_starts_with(
+    renoise_check: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    system_root: Path,
+) -> None:  # fmt: skip
+    # Surge XT lost the notes that started in a render's first moments on Dean's
+    # Mac (2026-12-05): a lead-in shorter than that would lose the first chord.
+    cfg, home, _ = setup(tmp_path)
+    slow = Renoise(cfg, lost_s=3.0)
+    assert renoise_check.check(cfg, slow.runner(), home, slow.clock()) == 1
+    out = capsys.readouterr().out
+    failure = out[out.index("FAIL: ") :].splitlines()
+    assert failure[:4] == [
+        "FAIL: Surge XT lost the notes its renders start with, after a 2 s lead-in:",
+        "  P au's first chord starts 1.00 s in, not on its line: Surge XT lost it",
+        "  P vst3 again's first chord starts 1.00 s in, not on its line: Surge XT lost it",
+        "  P vst3's first chord starts 1.00 s in, not on its line: Surge XT lost it",
+    ]
+    assert not slow.open  # and Renoise was asked to quit
 
 
 @pytest.mark.req("REQ-REN-13")

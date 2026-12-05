@@ -180,8 +180,8 @@ values in full. Only the Renoise take reads it. For such a voice the
 render (`render._plug_in`) runs two small jobs before the song's, in the
 same Renoise: one loads the plug-in bare and reads back its preset data,
 which is Renoise's own framing of Surge XT's state; the other plays the
-voice's first note on the plug-in alone (a hit at middle C, held a
-sixteenth note) for its level and for how long it rings after its note-off
+voice's first note on the plug-in alone, after the lead-in (a hit at middle
+C, held a sixteenth note) for its level and for how long it rings after its note-off
 (to 60 dB under its peak), which gives its templates their room. Then the
 song's track loads the plug-in, the patch in that framing, and the knobs.
 
@@ -325,6 +325,17 @@ it sounded.
   automation, so a move that crosses patterns needs a point at each
   pattern's start and end. If Renoise refuses points after a pattern's last
   line starts, the tool keeps them to that line, and renoise-check says so.
+- Surge XT loses the notes that start in a render's first moments, a known
+  Renoise problem with plug-ins: on Dean's Mac (2026-12-05) the level job's
+  notes, all at 0 s, came out 20 dB or more too quiet or silent, and the
+  take's bass lost its notes until 0.39 s; renoise-check's songs had lost
+  their first chord since 2026-11-29, which read as "a click, then the chord
+  a second late". So every song with a plug-in starts with a lead-in, an
+  empty pattern of whole bars, at least 2 s (`plan.lead_s`, REQ-REN-13), and
+  whoever reads its renders cuts it off (`render._leads`,
+  `renoise_check.read_plugged`). A new reader of a plug-in song's renders
+  must cut it too. The bench fake loses a plug-in's notes in a render's
+  first 0.4 s (`WAKE_S`), so a reader that forgets fails its tests.
 - The first render of a freshly built song starts about 30 samples late, so
   render a throwaway warm-up first and measure only the renders after it.
   With Surge XT it starts differently too: renoise-check's song R, rendered

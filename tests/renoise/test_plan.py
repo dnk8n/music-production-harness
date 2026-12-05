@@ -482,6 +482,32 @@ def test_a_plug_in_voice_plans_its_plug_in_patch_and_settings() -> None:
     }
 
 
+@pytest.mark.req("REQ-REN-13")
+def test_a_song_with_a_plug_in_starts_with_a_lead_in_of_whole_bars() -> None:
+    loaded = score.load_text(CHORDS)
+    surge = [song_plan.Track("keys", "", 1.0, plugin=song_plan.Plugin("Surge XT"))]
+    sampled = [song_plan.Track("keys", "/s/keys.wav", 1.0)]
+
+    def planned(text: str, tracks: list[song_plan.Track]) -> dict[str, Any]:
+        found = score.load_text(text)
+        return song_plan.song(found, score.events(found), tracks, rate=48000, save="x", renders=[])
+
+    # Surge XT loses the notes that start in a render's first moments (Dean's
+    # Mac, 2026-12-05): the music starts after at least two seconds, in bars.
+    song = planned(CHORDS, surge)
+    assert song["lead"] == {"lines": 32, "name": "lead-in"}  # a bar at 8 lines a beat
+    assert song_plan.lead_s(song) == 2.0
+    assert song["patterns"] == song_plan.patterns(loaded, cast("int", song["lines"]))
+    faster = planned(CHORDS.replace("bpm = 120", "bpm = 150"), surge)
+    assert (
+        song_plan.lead_bars(score.load_text(CHORDS.replace("bpm = 120", "bpm = 150"))),
+        song_plan.lead_s(faster),
+    ) == (2, 3.2)
+    # Samples play from a render's first sample, so a song of them needs none.
+    assert "lead" not in planned(CHORDS, sampled)
+    assert song_plan.lead_s(planned(CHORDS, sampled)) == 0.0
+
+
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-13")
 def test_the_tool_loads_a_plug_in_its_patch_and_its_settings(tmp_path: Path) -> None:
@@ -502,9 +528,12 @@ def test_the_tool_loads_a_plug_in_its_patch_and_its_settings(tmp_path: Path) -> 
     assert "chunk" not in second["plugin"]  # no patch: the plug-in keeps its own
     assert (first["plugin"]["volume"], second["plugin"]["volume"]) == (0.5, 2.0)
     assert [t["note_columns"] for t in built["tracks"]] == [3, 1]
-    notes = [(n["track"], n["line"], n["column"], n["note"]) for n in built["notes"]]
+    # A bar of nothing first, a pattern of its own, before the music's.
+    assert (built["patterns"], built["pattern_names"]) == ([32, 48], ["lead-in", ""])
+    notes = [(n["track"], n["line"] - 32, n["column"], n["note"]) for n in built["notes"]]
     assert {(1, 8, 1, 53), (1, 8, 2, 57), (1, 8, 3, 60), (1, 9, 3, 120)} <= set(notes)
     assert (2, 8, 1, 48) in notes  # a hit plays C-4
+    assert min(line for _, line, _, _ in notes) == 0  # the music starts after the lead-in
     plugins = built["shown"]["plugins"]
     # Renoise names an instrument after the plug-in it loads; the tool names
     # it after its voice again.

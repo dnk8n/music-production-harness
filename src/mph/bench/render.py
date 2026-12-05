@@ -906,13 +906,24 @@ def _plugged(score: Score) -> set[str]:
     return {v.name for v in score.voices if v.renoise is not None}
 
 
-def _read_render(path: Path, rate: int) -> audio.Audio:
-    """A render, read and then deleted: renders are made again on demand (ADR-0010)."""
+def _read_render(path: Path, rate: int, leads: Mapping[str, float] | None = None) -> audio.Audio:
+    """A render, read and then deleted: renders are made again on demand
+    (ADR-0010). ``leads`` has how long each render's song's lead-in lasts,
+    which is cut off, so the music starts at its first sample (REQ-REN-13)."""
     data, found = audio.read(path)
     if found != rate:
         raise sc.RenderError(f"Renoise rendered {path.name} at {found} Hz, not {rate}")
     path.unlink()
-    return data
+    return data[round((leads or {}).get(str(path), 0.0) * rate) :]
+
+
+def _leads(job: Mapping[str, Any]) -> dict[str, float]:
+    """Each render file of a job, and how long its song's lead-in lasts (REQ-REN-13)."""
+    return {
+        str(wanted["file"]): song_plan.lead_s(song)
+        for song in job["songs"]
+        for wanted in song["renders"]
+    }
 
 
 def _framed_by(voices: Sequence[Voice]) -> dict[tuple[str, str], str]:
@@ -1070,10 +1081,12 @@ def _plug_in(
     job, hits = level_job(setup, voices, plugins)
     run(job, "levels")
     (work / "level-warm-up.wav").unlink(missing_ok=True)
+    leads = _leads(job)
     gains, rang, sounds, chance = {}, {}, {}, []
     for voice, hit in zip(voices, hits, strict=True):
-        data = _read_render(work / f"level-{voice.name}.wav", setup.rate)
-        again = _fit(_read_render(work / f"level-{voice.name}-again.wav", setup.rate), len(data))
+        data = _read_render(work / f"level-{voice.name}.wav", setup.rate, leads)
+        again = _read_render(work / f"level-{voice.name}-again.wav", setup.rate, leads)
+        again = _fit(again, len(data))
         apart = checks.null_db(data, again)
         trimmed = _trim(data, setup.rate)
         audio.write_float(setup.folder / "sounds" / f"{voice.name}.wav", trimmed, setup.rate)
@@ -1138,9 +1151,10 @@ def _render_renoise(
         raise
     _keep_devices(setup.folder, outcome)
     frames = round(score.length_s * setup.rate)
+    leads = _leads(job)
 
     def take(file: str, length: int) -> audio.Audio:
-        return _fit(_read_render(work / file, setup.rate), length)
+        return _fit(_read_render(work / file, setup.rate, leads), length)
 
     (work / "warm-up.wav").unlink(missing_ok=True)
     template_frames = round(template_score(score, templates).length_s * setup.rate)

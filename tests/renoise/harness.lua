@@ -107,12 +107,14 @@ local function describe(song)
   out.tpl = song.transport.tpl
   out.headroom_db = math.floor(math.lin2db(song.transport.track_headroom) * 1000 + 0.5) / 1000
   out.patterns = {}
+  out.pattern_names = {}
   out.sections = {}
   out.automation = {}
   local offset = 0 -- lines in the patterns before this one
   for position, index in ipairs(song.sequencer.pattern_sequence) do
     local pattern = song.patterns[index]
     out.patterns[position] = pattern.number_of_lines
+    out.pattern_names[position] = pattern.name
     local section = song.sequencer.sections[position]
     if section then
       out.sections[#out.sections + 1] = { position = position, line = offset, name = section }

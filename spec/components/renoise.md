@@ -351,6 +351,12 @@ the two overlap and plays them legato, gliding if its patch says so: a
 Renoise glide (0Gxx) moves a sample's pitch, not a plug-in's. A track has at
 most 12 note columns, so a score whose tied chord needs more fails.
 
+A song with a plug-in starts with a lead-in: an empty pattern named
+"lead-in", of whole bars and at least two seconds long, before the music's
+first pattern. Every render plays it, and mph cuts it off each render before
+using it, so the music still starts on the render's first sample; the song
+keeps it when saved, so it renders whole in Renoise too.
+
 If the plug-in isn't there or won't load, the build fails naming the
 plug-ins Renoise has that look like it; a parameter that isn't there, or
 never shows the value asked for, fails it too, naming the plug-in's
@@ -374,10 +380,26 @@ its preset data, so a change in either comes to light in one run.
   says, and a type changed in the patch alone keeps the old type's: a patch
   with its first oscillator changed from Classic to Sine played as rich as
   a saw, because the Classic's width of 0.5 became the Sine's feedback
-  (renoise-check, Dean's Mac, 2026-11-29).
-- **Verify:** test, with the fake Renoise; inspect on the Mac with
+  (renoise-check, Dean's Mac, 2026-11-29). Surge XT in Renoise 3.5.4 loses
+  the notes that start in a render's first moments. In BM-LTFS-01's Renoise
+  take (Dean's Mac, 2026-12-05) the level job played each voice's one note
+  at the very start of its render, and the notes came out at least 20 dB
+  under the same voices' notes later in the song, or silent, so 8 voices
+  were held at +12 dB and the mix clipped. In the song the
+  bass lost its notes at 0, 0.14 and 0.25 s and played from 0.39 s, where a
+  voice whose first note came a quarter of a second in played it whole.
+  renoise-check's songs had been losing their first chord the same way
+  since 2026-11-29, which read then as a click before a chord a second
+  late. Renoise's forum has had reports of first notes missing from renders
+  of plug-ins, Surge XT among them, for years, and an empty pattern before
+  the music is the known way round it. Two seconds is five times the
+  longest loss measured, and a pattern of whole bars reads as a lead-in to
+  anyone who opens the song.
+- **Verify:** test, with the fake Renoise, whose plug-ins lose the notes
+  that start in a render's first 0.4 s; inspect on the Mac with
   `scripts/renoise-check`: Surge XT loads, takes a patch and plays it, the
-  same way twice
+  same way twice, and each song's first chord, after the lead-in, starts on
+  its line
 
 ### REQ-REN-14: A sound lab for Surge XT
 `scripts/surge_lab.py` explores Surge XT's sounds for a block's voices on
@@ -537,7 +559,8 @@ for it:
   it; then the plug-in suspends again as Renoise had it. After the renders
   the knobs are checked again, and one that moved fails the job.
 - **Its level:** before the song is built, Renoise plays the voice's first
-  note on the plug-in alone, at full velocity and unit volume, as
+  note on the plug-in alone, after the lead-in (REQ-REN-13), at full
+  velocity and unit volume, as
   SuperCollider renders a synth's one-shot (a drum's hit at middle C, held
   a sixteenth note), with four seconds more for it to ring out. That sets
   the voice's level-matching gain (REQ-BEN-09), and how long the note rang

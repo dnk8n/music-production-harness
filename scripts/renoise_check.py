@@ -31,7 +31,7 @@ tool, then, in one Renoise that mph starts:
    playing chords and a legato pair, with no patch of mph's: it prints how
    Renoise lists the plug-in, what each of its parameters shows across its
    range, and how Renoise frames Surge XT's state in each format's preset
-   data;
+   data. Each of P's first chords must start on its line, after the lead-in;
 5. a fifth job builds Q from what P showed: Surge XT given a patch edited from
    its own (its first oscillator a sine, the patch renamed), as each format,
    beside one with the oscillator set as a parameter and one given its own
@@ -50,6 +50,11 @@ tool, then, in one Renoise that mph starts:
    fails the job otherwise). The voice must sound like a sine and render
    the same twice after a warm-up, as a take renders;
 7. B is opened the same way, and Renoise is asked to quit.
+
+P, Q and R start with a lead-in, a bar of nothing, as every song with a
+plug-in does (REQ-REN-13): Surge XT loses the notes that start in a render's
+first moments. Each of their renders is read after it, and the first chord of
+each, on the music's first line, must start there.
 
 If a step fails, the check still asks the Renoise it started to quit.
 
@@ -214,6 +219,7 @@ SYSTEM = Path("/")  # where the system's own plug-in folders are; the tests' is 
 VST3_FOLDERS = ("/Library/Audio/Plug-Ins/VST3", "~/Library/Audio/Plug-Ins/VST3")
 HELD_S = (0.1, 0.6)  # inside the first chord, held for 0.875 s from where it starts
 ONSET_DB = 20.0  # the first chord starts where the level first comes this close to its loudest
+ON_LINE_S = 0.05  # a first chord that starts later than this, after the lead-in, was lost
 STEADY = 10  # ... and stays there for this many 10 ms frames: a click before it doesn't
 QUARTERS = 8  # the report gives a render's level every quarter second for its first 2 s
 ROOT_HZ = 130.81  # its root, C3
@@ -707,6 +713,36 @@ def plugged_song(
     )
 
 
+def lead_s() -> float:
+    """How long the lead-in of P, Q and R lasts (REQ-REN-13): a bar at 120 BPM."""
+    loaded = score.load_text(f'id = "RC-PLUG"\nbpm = 120\nbars = 2\n{PLUGGED.format(name="x")}')
+    return float(song_plan.lead_bars(loaded) * loaded.bar_s)
+
+
+def read_plugged(path: Path) -> tuple[np.ndarray, int]:
+    """A render of P, Q or R, from the music's first line: after the lead-in
+    every render of a song with a plug-in starts with (REQ-REN-13)."""
+    data, rate = audio.read(path)
+    return data[round(lead_s() * rate) :], rate
+
+
+def on_its_line(path: Path) -> list[str]:
+    """A problem if a render of a song of Surge XT tracks doesn't start with
+    its first chord, after the lead-in."""
+    data, rate = read_plugged(path)
+    _, start = harmonic_db(data, rate)
+    return late_start(path.stem, start)
+
+
+def late_start(name: str, start: float) -> list[str]:
+    """A problem if a render's first chord, on the music's first line, started
+    later: Surge XT lost the notes it started with, as it did in every render
+    before songs had a lead-in (Dean's Mac, 2026-11-29 to 2026-12-05)."""
+    if math.isnan(start) or start <= ON_LINE_S:
+        return []
+    return [f"{name}'s first chord starts {start:.2f} s in, not on its line: Surge XT lost it"]
+
+
 def found_song(folder: Path, vst3: bool) -> dict[str, luadata.Data]:
     """Song P: Surge XT as it comes, and a third instrument of its own whose
     Audio Unit has its parameters described. Describing turns every knob, and
@@ -860,16 +896,17 @@ def recipe_wrong(folder: Path, made: dict[str, dict[str, Any]], osc: str, detune
     wrong = []
     if (held := held_in(made["recipe"], "a_osc1_type")) != str(SINE):
         wrong.append(f"recipe: its state holds a_osc1_type={held}, not {SINE} (the sine)")
-    saw, rate = audio.read(folder / "P au.wav")
+    saw, rate = read_plugged(folder / "P au.wav")
     gap, _ = harmonic_db(saw, rate)
-    sound, _ = audio.read(folder / "R recipe.wav")
+    sound, _ = read_plugged(folder / "R recipe.wav")
     found, start = harmonic_db(sound, rate)
     print(f"R recipe: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down")
+    wrong += late_start("R recipe", start)
     if math.isnan(found):
         wrong.append("R recipe is silent")
     elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
         wrong.append(f"R recipe doesn't sound like a sine ({found:.1f} dB, a saw {gap:.1f})")
-    again, _ = audio.read(folder / "R recipe again.wav")
+    again, _ = read_plugged(folder / "R recipe again.wav")
     apart, where = difference(sound, again), where_apart(sound, again, rate)
     print(f"R recipe, twice: the largest difference is {apart:.2g} of its peak{where}")
     if apart > SAME_LIMIT:
@@ -879,9 +916,11 @@ def recipe_wrong(folder: Path, made: dict[str, dict[str, Any]], osc: str, detune
 
 def onset_s(flat: np.ndarray, rate: int) -> float:
     """Where a render's first chord starts: the first STEADY frames of 10 ms
-    that all stay within ONSET_DB of the loudest such stretch. Some of
-    Surge XT's renders click once at the very start, a second before their
-    chord (renoise-check, 2026-11-29), and a click is too short to count."""
+    that all stay within ONSET_DB of the loudest such stretch, so a click is
+    too short to count. Before songs had a lead-in (REQ-REN-13), some of
+    Surge XT's renders clicked once at the very start and then lost the
+    notes they started with: their first steady sound was the next note, a
+    second in (renoise-check, 2026-11-29 to 2026-12-05)."""
     frame = round(0.01 * rate)
     count = len(flat) // frame
     if count < STEADY:
@@ -1055,23 +1094,25 @@ def sines_wrong(made: dict[str, dict[str, Any]], osc: str) -> list[str]:
 
 
 def sounds_wrong(folder: Path, made: dict[str, dict[str, Any]]) -> list[str]:
-    """What Q's renders say: each sine is a sine, and the patch renders the
-    same twice. P's VST3 is compared with itself too, for the record."""
+    """What Q's renders say: each starts on its line (after the lead-in), each
+    sine is a sine, and the patch renders the same twice. P's VST3 is
+    compared with itself too, for the record."""
     for path in sorted(folder.glob("[PQ] *.wav")):
-        data, rate = audio.read(path)
+        data, rate = read_plugged(path)
         print(
             f"{path.stem}: {heard(data, rate)}; each quarter second: {quarters(mono(data), rate)}"
         )
-    saw, rate = audio.read(folder / "P au.wav")
+    saw, rate = read_plugged(folder / "P au.wav")
     gap, start = harmonic_db(saw, rate)
     print(f"P au, as it comes: from {start:.2f} s, its root's second harmonic is {gap:.1f} dB down")
-    wrong = ["P au is silent"] if math.isnan(gap) else []
+    wrong = ["P au is silent"] if math.isnan(gap) else late_start("P au", start)
     for track in ("set", "patch", "vstpatch"):
         if track not in made:
             continue
-        sound, _ = audio.read(folder / f"Q {track}.wav")
+        sound, _ = read_plugged(folder / f"Q {track}.wav")
         found, start = harmonic_db(sound, rate)
         print(f"Q {track}: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down")
+        wrong += late_start(f"Q {track}", start)
         if math.isnan(found):
             wrong.append(f"Q {track} is silent")
         elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
@@ -1085,7 +1126,7 @@ def twice_wrong(folder: Path) -> list[str]:
     for first, second in (("P vst3", "P vst3 again"), ("Q patch", "Q patch again")):
         if not (folder / f"{second}.wav").exists():
             continue
-        (one, rate), (other, _) = (audio.read(folder / f"{n}.wav") for n in (first, second))
+        (one, rate), (other, _) = (read_plugged(folder / f"{n}.wav") for n in (first, second))
         apart, where = difference(one, other), where_apart(one, other, rate)
         print(f"{first}, twice: the largest difference is {apart:.2g} of its peak{where}")
         if first.startswith("Q") and apart > SAME_LIMIT:
@@ -1169,6 +1210,13 @@ class Check:
         print(f"job 4: built, rendered and saved P, {SURGE} {formats}, as it comes")
         found = {p["track"]: p for s in outcome.get("shown", []) for p in s["plugins"]}
         report_plugins(found)
+        late = [line for path in sorted(folder.glob("P *.wav")) for line in on_its_line(path)]
+        if late:
+            raise CheckFailed(
+                f"{SURGE} lost the notes its renders start with, after a {lead_s():g} s "
+                "lead-in:\n  " + "\n  ".join(late)
+            )
+        print(f"P's first chords start on their line, after a {lead_s():g} s lead-in")
         print(f"what {SURGE}'s parameters show (lowest | default | highest):")
         report_devices(outcome)
         path = found["au"]["path"]
@@ -1186,7 +1234,9 @@ class Check:
         report_states(made, osc)
         wrong = problems + patches_wrong(found, made, osc) + sounds_wrong(folder, made)
         if wrong:
-            raise CheckFailed(f"{SURGE} didn't take its patches:\n  " + "\n  ".join(wrong))
+            raise CheckFailed(
+                f"{SURGE} didn't play its patches as planned:\n  " + "\n  ".join(wrong)
+            )
         print(f"{SURGE} took its patches, and plays them the same way twice")
         self.recipe(folder, found, described)
 

@@ -5,12 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 from mph.bench import audio, levels, render, sc, score
 from mph.bench.score import Plugged, ScoreError, Turn
 from mph.renoise import bridge, surge
-from tests.bench.fake_renoise import FakeRenoise
+from mph.renoise import plan as song_plan
+from tests.bench.fake_renoise import PLUGIN_LEVEL, FakeRenoise
 from tests.bench.test_render import cfg_for, renoise_ready, runner
 from tests.renoise.test_surge import fxp
 
@@ -138,6 +140,11 @@ def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
     outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
 
     framing, level, (main, templates) = (job["songs"] for job in fake.performed)
+    # Every song with Surge XT starts with a bar of nothing, which each render
+    # is cut after: Surge XT loses the notes that start in a render's first
+    # moments (REQ-REN-13; the fake loses those in its first 0.4 s).
+    lead = {"lines": 32, "name": "lead-in"}  # a bar at 8 lines a beat
+    assert [s.get("lead") for s in (*framing, *level, main, templates)] == [lead] * 4
     # First Renoise loads Surge XT bare, so mph learns how it frames the plug-in's state.
     (bare,) = framing
     assert [t["plugin"] for t in bare["tracks"]] == [{"name": "Surge XT", "settings": []}]
@@ -165,6 +172,7 @@ def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
         "again.wav",
     ]
     one_shot, rate = audio.read(outcome.folder / "sounds" / "bass.wav")
+    assert float(np.abs(one_shot[:480]).max()) == pytest.approx(PLUGIN_LEVEL, rel=0.05)  # whole
     gain_db = levels.gain_db(plugged().voice("bass"), levels.hit_loudness(one_shot, rate))
     tracks = {t["name"]: t for t in main["tracks"]}
     assert tracks["bass"]["plugin"] == plugin and "zones" not in tracks["bass"]
@@ -178,6 +186,38 @@ def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
     assert entry["sound"] == "Surge XT: patches_factory/Basses/Acid Classic.fxp"
     assert entry["turned"] == [["A Osc 1 Type", "Sine"], ["A Filter 1 Cutoff", "233.08 Hz"]]
     assert entry["gain_db"] == gain_db and entry["chance"] is False
+    # The bass's first note, on the music's first line, starts the stem.
+    stem, _ = audio.read(outcome.folder / "stems" / "bass.wav")
+    assert float(np.abs(stem[:480]).max()) > 0.5 * PLUGIN_LEVEL * levels.linear(gain_db)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-13")
+def test_without_its_lead_in_surge_xt_loses_the_notes_a_render_starts_with(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # As on Dean's Mac (2026-12-05): the level job's one note, at the very start
+    # of its render, came out silent, so the voice got no gain at all, and the
+    # take's first notes were lost.
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
+    monkeypatch.setattr(song_plan, "lead_bars", lambda _score: 0)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    one_shot, _ = audio.read(outcome.folder / "sounds" / "bass.wav")
+    assert float(np.abs(one_shot).max()) == 0.0
+    entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    assert entry["gain_db"] == 0.0
+    failed = {m["name"] for m in outcome.report["measurements"] if not m["passed"]}  # type: ignore[attr-defined]
+    assert "velocity: worst level error" in failed
 
 
 @pytest.mark.lua

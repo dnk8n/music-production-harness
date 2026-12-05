@@ -15,7 +15,10 @@ whatever its patch: each note a decaying sine at its pitch, faded over
 PLUGIN_RELEASE_S after its note-off. A patch whose first oscillator isn't
 retriggered starts each note at a random point in its cycle, a new one in
 every render, as Surge XT does: it seeds its chance from the clock
-(REQ-REN-15). A render in the "mix" or "stem" mode ducks each target
+(REQ-REN-15). A plug-in loses the notes that start in a render's first
+WAKE_S, as Surge XT in Renoise did on Dean's Mac (2026-12-05); a song with a
+plug-in plays its lead-in first (REQ-REN-13), an empty stretch every render
+starts with. A render in the "mix" or "stem" mode ducks each target
 with its Duck's automation (REQ-REN-11); the fake has no other mixer, so a
 mix's master is its ducked tracks' sum, without the tracks a render mutes.
 Its result lists one device kind's parameters, and each mixed song (with no
@@ -45,6 +48,7 @@ FULL = 0x80
 PLUGIN_LEVEL = 0.25  # the fake Surge XT's peak at full velocity and unit volume
 PLUGIN_DECAY = 3.0  # per second
 PLUGIN_RELEASE_S = 0.3
+WAKE_S = 0.4  # a plug-in loses the notes that start this soon in a render (REQ-REN-13)
 # The fake Surge XT's own state, as Renoise frames an Audio Unit's: a property
 # list holding the patch under JUCE's key.
 OWN_PATCH = '<patch revision="21"><meta name="Init Saw" /><parameters /></patch>'
@@ -139,6 +143,13 @@ def _player(
     return piece
 
 
+def _lead(song: dict[str, Any]) -> int:
+    """How many frames of a render the song's lead-in takes (REQ-REN-13)."""
+    line_s = 60.0 / float(song["bpm"]) / float(song["lpb"])
+    lines = float(song.get("lead", {}).get("lines", 0))
+    return round(lines * line_s * float(song["rate"]))
+
+
 def _track(
     song: dict[str, Any],
     track: dict[str, Any],
@@ -152,10 +163,13 @@ def _track(
     release = round(float(release_s) * rate)
     out = np.zeros((frames, 2), np.float32)
     notes = [n for n in track["notes"] if "glide" not in n]  # a glide bends the note before it
-    starts = [round((n["line"] + n["delay"] / 256) * line_s * rate) for n in notes]
+    lead = _lead(song)
+    starts = [lead + round((n["line"] + n["delay"] / 256) * line_s * rate) for n in notes]
     for n, note in enumerate(notes):
         if note.get("off"):
             continue
+        if "plugin" in track and starts[n] < round(WAKE_S * rate):
+            continue  # lost: the plug-in wasn't awake yet
         start = starts[n]
         end = min(starts[n + 1] if n + 1 < len(starts) else frames, frames)
         sound = play(note) * (note["volume"] / FULL)
@@ -181,10 +195,11 @@ def _duck(song: dict[str, Any], index: int, frames: int) -> np.ndarray | None:
     lane = next(a for a in planned["automation"] if a["device"] == roles.index("duck") + 1)
     line_s = 60.0 / song["bpm"] / song["lpb"]
     starts = np.cumsum([0] + [p["lines"] for p in song["patterns"]])
+    lead_s = _lead(song) / song["rate"]
     times, gains = [], []
     for part in lane["patterns"]:
         for time, db in part["points"]:
-            times.append((starts[part["pattern"] - 1] + time - 1) * line_s)
+            times.append(lead_s + (starts[part["pattern"] - 1] + time - 1) * line_s)
             gains.append(10 ** (db / 20))
     seconds = np.arange(frames) / song["rate"]
     gain: np.ndarray = np.interp(seconds, times, gains).astype(np.float32)
@@ -195,7 +210,7 @@ def perform(job: dict[str, Any]) -> list[str]:
     files = []
     for song in job["songs"]:
         line_s = 60.0 / song["bpm"] / song["lpb"]
-        frames = round(song["lines"] * line_s * song["rate"])
+        frames = _lead(song) + round(song["lines"] * line_s * song["rate"])
         steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
         ducks = [_duck(song, n, frames) for n in range(len(steady))]
         Path(song["save"]).write_bytes(b"fake xrns")

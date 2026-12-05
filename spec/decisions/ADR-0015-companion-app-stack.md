@@ -1,6 +1,6 @@
-# ADR-0015: The companion app: Starlette, pages made on the server, htmx
+# ADR-0015: Booth, the companion app: Starlette, pages made on the server, htmx
 
-**Status:** proposed
+**Status:** accepted
 **Date:** 2026-12-05
 
 ## Context
@@ -100,13 +100,13 @@ in CI.
 
 ### Name
 
-Dean picks the name (asked 2026-12-05). Recommended: **Booth**, both the
-record shop's listening booth, where takes are judged, and the DJ booth,
-with its knobs and, later, live play. The other options: **Crate**, the
-working name (crate digging through samples); **Dubplate** (a one-off cut
-played on the system before release); and **Desk** (the mixing desk, and the
-desk a brief is written at). The command is `mph app` whatever the name, so
-a later rename changes only what the pages say.
+**Booth**, Dean's pick (2026-12-05): both the record shop's listening
+booth, where takes are judged, and the DJ booth, with its knobs and, later,
+live play. The other options were Crate, the working name (crate digging
+through samples), Dubplate (a one-off cut played on the system before
+release) and Desk (the mixing desk, and the desk a brief is written at).
+The command is `mph app`, so a later rename would change only what the
+pages say.
 
 ## Alternatives considered
 

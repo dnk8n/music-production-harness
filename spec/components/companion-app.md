@@ -1,16 +1,17 @@
-# Companion app
+# Booth, the companion app
 
 **Status:** draft (ADR-0015; built in slices under issue #31)
 
-mph's local companion app: one web app on Dean's Mac for everything mph
-shows Dean and asks of Dean. It lists what needs Dean's ear, plays and rates
-takes, finds and plays sounds, takes ideas, renders on demand and shows
-health, and with issue #79 it will take briefs and turn knobs. It replaces
+Booth is mph's local companion app: one web app on Dean's Mac for
+everything mph shows Dean and asks of Dean. It lists what needs Dean's ear,
+plays and rates takes, finds and plays sounds, takes ideas, renders on
+demand and shows health, and with issue #79 it will take briefs and turn
+knobs. It replaces
 the sample browser and the listening page (spec/components/browser.md,
 spec/components/feedback.md) and keeps their rules: those files say what
 searches, ratings and ideas mean, and this one says where everything is and
-how it behaves. Its stack and layers are ADR-0015's. Dean picks its name
-(ADR-0015); until then this file says "the app".
+how it behaves. Its stack and layers are ADR-0015's, and so is its name,
+which Dean chose on 2026-12-05. This file mostly calls it "the app".
 Implementation: `src/mph/app/` (planned).
 
 ## Views
@@ -108,14 +109,14 @@ ones in the Views table, so an agent can write a link to any take:
 - **Verify:** test
 
 ### REQ-APP-06: The same frame on every view
-Every view has the same frame: a header with the app's name, the main
+Every view has the same frame: a header with the name Booth, the main
 navigation (Inbox, Projects, Sounds, Ideas, Health, and Briefs once #79 adds
 them) with the current section marked, and the search box (REQ-APP-07);
 breadcrumbs inside a project or a sound (Projects › Drum patterns ›
 BM-DRUM-02); the view itself; and the player bar along the bottom
-(REQ-APP-08). Each view's title names what it shows, then the app's name
-("BM-DRUM-02 Jersey garage shuffle · Booth", were it called Booth). An
-address that matches nothing gets a page that says so, with links back.
+(REQ-APP-08). Each view's title names what it shows, then the app
+("BM-DRUM-02 Jersey garage shuffle · Booth"). An address that matches
+nothing gets a page that says so, with links back.
 - **Why:** a frame that never moves is what makes an app easy to find one's
   way round: where am I, where can I go, how do I get back. Titles name each
   entry in the browser's history and tabs.

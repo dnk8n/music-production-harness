@@ -8,8 +8,8 @@ a selection and play it in order or layered in sync, and walk a derived
 sound's lineage back to its source, playing each step. The step 3 feedback
 page (spec/components/feedback.md) reuses its player and server.
 
-The companion app (spec/components/companion-app.md, ADR-0015) replaces
-this page, view by view. Its Sounds views keep the rules here; the slice
+Booth, the companion app (spec/components/companion-app.md, ADR-0015),
+replaces this page, view by view. Its Sounds views keep the rules here; the slice
 that replaces the page points REQ-BRW-02's layout at them.
 
 ### REQ-BRW-01: Local and read-only

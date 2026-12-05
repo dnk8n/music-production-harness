@@ -6,8 +6,8 @@ A local web page where Dean judges renders by ear, and a loop in which
 agents turn his ratings and ideas into spec or code changes. No code reading
 needed.
 
-The companion app (spec/components/companion-app.md, ADR-0015) replaces
-the page, view by view. Its views keep the rules here; the slice that
+Booth, the companion app (spec/components/companion-app.md, ADR-0015),
+replaces the page, view by view. Its views keep the rules here; the slice that
 replaces the page points the layout parts of REQ-FBK-01 (the Benchmarks
 tab, folded projects and benchmarks) at its Projects and Benchmark views.
 

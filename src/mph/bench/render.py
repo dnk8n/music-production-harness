@@ -56,8 +56,12 @@ from mph.bench.score import (
     first_note,
     load,
     plays,
+    renoise_take,
     unmixed,
     variant_of,
+)
+from mph.bench.score import (
+    Plugged as PluggedTable,
 )
 from mph.catalogue.scanner import utc_now
 from mph.config import Config
@@ -478,12 +482,15 @@ def can_render(variant: Variant, home: Path, *, only: str = "") -> str:
 
 def take(benchmark_id: str, variant: str, engine: str, home: Path) -> tuple[Score, Variant, str]:
     """A take's score, its variant, and the engine it renders in. Only the
-    Renoise take plays a voice's plug-in, so only its score keeps them
+    Renoise take plays a voice's plug-in, so only its score keeps them, and
+    its sidechain ducks the plug-in voices the score says it does
     (REQ-REN-15)."""
     loaded = load(benchmark_id)
     score, chosen_variant = variant_of(loaded, variant or first_take(loaded, home, engine).name)
     chosen = pick_engine(chosen_variant.engine or engine, home, only=score.supercollider_only)
-    if chosen != "renoise":
+    if chosen == "renoise":
+        score = renoise_take(score)
+    else:
         score = replace(score, voices=tuple(replace(v, renoise=None) for v in score.voices))
     return score, chosen_variant, chosen
 
@@ -1073,6 +1080,32 @@ def _rang_s(data: audio.Audio, rate: int, held_s: float) -> float:
     return max(0.0, (last + 1) / rate - held_s)
 
 
+def plugged_loudness(data: audio.Audio, again: audio.Audio, by_chance: bool, rate: int) -> float:
+    """A plug-in voice's loudness from its level renders (REQ-REN-15): its
+    note as rendered, or, for a voice that plays by chance, both renders of
+    it at their mean power, since each render plays the note its own way."""
+    first = levels.hit_loudness(_trim(data, rate), rate)
+    if not by_chance:
+        return first
+    return levels.mean_loudness((first, levels.hit_loudness(_trim(again, rate), rate)))
+
+
+def _plugged_why(table: PluggedTable, apart: float) -> str:
+    """Why a plug-in voice sounds as it does, for its kit entry (REQ-REN-15)."""
+    why = "the score names this patch and the knobs it turns"
+    if apart > RENOISE_NULL_DB:
+        why += (
+            f"; it plays by chance (its note rendered twice came out {apart:g} dBFS apart),"
+            " so the checks that hold one render of it to another leave it out, and its"
+            " level is both renders' mean (REQ-REN-15)"
+        )
+    if table.transpose:
+        why += f"; its notes are moved {table.transpose:+d} semitones, as the score says"
+    if table.ducked:
+        why += "; the kick ducks it in this take, as the score says (REQ-BEN-12)"
+    return why
+
+
 def _plug_in(
     cfg: Config,
     runner: Runner,
@@ -1118,29 +1151,26 @@ def _plug_in(
         again = _read_render(work / f"level-{voice.name}-again.wav", setup.rate, leads)
         again = _fit(again, len(data))
         apart = checks.null_db(data, again)
+        by_chance = apart > RENOISE_NULL_DB
         trimmed = _trim(data, setup.rate)
         audio.write_float(setup.folder / "sounds" / f"{voice.name}.wav", trimmed, setup.rate)
-        gains[voice.name] = levels.gain_db(voice, levels.hit_loudness(trimmed, setup.rate))
+        gains[voice.name] = levels.gain_db(
+            voice, plugged_loudness(data, again, by_chance, setup.rate)
+        )
         rang[voice.name] = _rang_s(data, setup.rate, hit.length_s or song_plan.hit_held_s(score))
         table = voice.renoise
         assert table is not None  # noqa: S101 - only plug-in voices
-        why = "the score names this patch and the knobs it turns"
-        if apart > RENOISE_NULL_DB:
+        if by_chance:
             chance.append(voice.name)
-            why += (
-                f"; it plays by chance (its note rendered twice came out {apart:g} dBFS apart),"
-                " so the checks that hold one render of it to another leave it out (REQ-REN-15)"
-            )
-        if table.transpose:
-            why += f"; its notes are moved {table.transpose:+d} semitones, as the score says"
         sounds[voice.name] = {
             "sound": f"{table.plugin}: {table.patch}",
             "turned": [[t.name, t.shows] for t in table.turn],
             "transpose": table.transpose,
+            "ducked": table.ducked,
             "hash": hashlib.sha256(plugins[voice.name].chunk.encode()).hexdigest()[:16],
-            "why": why,
+            "why": _plugged_why(table, apart),
             "gain_db": gains[voice.name],
-            "chance": apart > RENOISE_NULL_DB,
+            "chance": by_chance,
         }
     gain_of = dict(zip((v.name for v in score.voices), setup.plan.gains, strict=True))
     gain_of |= {voice: levels.linear(db) for voice, db in gains.items()}

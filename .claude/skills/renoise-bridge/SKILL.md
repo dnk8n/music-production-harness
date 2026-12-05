@@ -246,6 +246,14 @@ moves every note the plug-in gets, hits too, in the level job, the take and
 the templates alike (`plan.plugin_notes(..., transpose)`), so the pattern
 shows the moved notes; a transpose of 0 leaves the score's hash as it was.
 
+A table's `ducked = true` makes the voice one of the sidechain's targets in
+the Renoise take only (`score.renoise_take`, applied in `render.take`): its
+track gets the duck and a dry render, as a target does, and the
+SuperCollider take, which strips the tables, keeps its hash. A voice that
+plays by chance takes its level from both of its level renders, at their
+mean power (`render.plugged_loudness`): one render is one draw, and Bass
+N4's gain moved 1.2 dB between takes (2026-12-05).
+
 ## Exploring Surge XT's sounds
 
 Dean asked (2026-11-29) to explore Surge XT freely for each voice, as its

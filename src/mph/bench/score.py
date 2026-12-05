@@ -190,13 +190,15 @@ class Turn:
 @dataclass(frozen=True, slots=True)
 class Plugged:
     """How the Renoise take plays a voice (REQ-REN-15): a plug-in, a patch
-    file in its data folder, and the knobs to turn, in order."""
+    file in its data folder, the knobs to turn, in order, how far its notes
+    move, and whether the kick ducks it in that take too."""
 
     plugin: str  # as Renoise lists it, e.g. "Surge XT"
     patch: str  # e.g. "patches_factory/Basses/Acid Classic.fxp"
     kind: str = ""  # "AU" or "VST3" when it matters which
     turn: tuple[Turn, ...] = ()
     transpose: int = 0  # semitones every note the plug-in gets is moved by
+    ducked: bool = False  # one of the sidechain's targets in the Renoise take
 
 
 @dataclass(frozen=True, slots=True)
@@ -409,8 +411,10 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
     }
     for key in (k for k, empty in unused.items() if empty):
         shape.pop(key)
-    if voice.renoise is not None and not voice.renoise.transpose:
-        shape["renoise"].pop("transpose")  # tables from before it keep their hashes
+    if voice.renoise is not None:  # tables from before these keep their hashes
+        for key, used in (("transpose", voice.renoise.transpose), ("ducked", voice.renoise.ducked)):
+            if not used:
+                shape["renoise"].pop(key)
     return shape
 
 
@@ -673,7 +677,7 @@ def _tokens(text: object) -> tuple[str, ...]:
     return tuple(n for n in str(text).split() if n != BAR)
 
 
-PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "transpose")
+PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "transpose", "ducked")
 PLUGIN_KINDS = ("", "AU", "VST3")
 TRANSPOSE_LIMIT = 48  # semitones either way: four octaves
 
@@ -717,7 +721,14 @@ def _plugged(name: str, raw: object) -> Plugged:
     names = [k.name for k in knobs]
     if twice := sorted({n for n in names if names.count(n) > 1}):
         raise ScoreError(f"{where} turns {', '.join(twice)} twice: a recipe turns each knob once")
-    return Plugged(plugin.strip(), "/".join(parts), str(kind), knobs, _transpose(where, raw))
+    return Plugged(
+        plugin.strip(),
+        "/".join(parts),
+        str(kind),
+        knobs,
+        _transpose(where, raw),
+        _ducked(where, raw),
+    )
 
 
 def _transpose(where: str, raw: dict[str, Any]) -> int:
@@ -730,6 +741,39 @@ def _transpose(where: str, raw: dict[str, Any]) -> int:
         f"{where}: transpose is a whole number of semitones from -{TRANSPOSE_LIMIT} to "
         f"{TRANSPOSE_LIMIT}, like transpose = 24 for two octaves up"
     )
+
+
+def _ducked(where: str, raw: dict[str, Any]) -> bool:
+    """Whether the kick ducks a plug-in voice in the Renoise take (REQ-REN-15)."""
+    ducked = raw.get("ducked", False)
+    if isinstance(ducked, bool):
+        return ducked
+    raise ScoreError(f"{where}: ducked is true or false, like ducked = true")
+
+
+def _check_ducked(score: Score) -> None:
+    """A voice the Renoise take ducks needs the score's sidechain, and one
+    the sidechain doesn't duck or trigger already (REQ-REN-15)."""
+    chain = score.sidechain
+    for voice in (v for v in score.voices if v.renoise is not None and v.renoise.ducked):
+        where = f"voice {voice.name}: renoise: ducked"
+        if chain is None:
+            raise ScoreError(f"{where} needs the score's [sidechain], which does the ducking")
+        role = {chain.trigger: "trigger", **dict.fromkeys(chain.targets, "target")}
+        if voice.name in role:
+            raise ScoreError(
+                f"{where} is for a voice the sidechain leaves alone, not its {role[voice.name]}"
+            )
+
+
+def renoise_take(score: Score) -> Score:
+    """The score as the Renoise take plays it (REQ-REN-15): its sidechain
+    ducks every voice whose renoise table says ducked, as well as its targets."""
+    chain = score.sidechain
+    more = tuple(v.name for v in score.voices if v.renoise is not None and v.renoise.ducked)
+    if chain is None or not more:
+        return score
+    return replace(score, sidechain=replace(chain, targets=chain.targets + more))
 
 
 def _plays_plugin(voice: Voice) -> None:
@@ -1057,6 +1101,7 @@ def parse(raw: dict[str, Any]) -> Score:
         raise ScoreError(f"{score.id}: swing must be from 0.5 (straight) to under 1")
     for voice in voices:
         _check_chokes(score, voice)
+    _check_ducked(score)
     return _arranged(score)
 
 

@@ -571,7 +571,12 @@ that many semitones (a whole number from -48 to 48; none if left out), for a
 patch made to sound away from the keys it's played on: a bass whose maker set
 it two octaves down sounds at the score's pitch with `transpose = 24`. The
 pattern holds the moved notes, as someone playing that patch in Renoise would
-type them. Only the Renoise take reads the table: the SuperCollider
+type them. `ducked = true` has the kick duck the voice in the Renoise take,
+as the score's sidechain ducks its targets (REQ-BEN-12), where the
+SuperCollider take leaves its synth alone: a patch that rings on can hold
+under the kick where the synth it stands in for doesn't. It needs the
+score's sidechain, and a voice the sidechain already ducks or is triggered
+by can't say it. Only the Renoise take reads the table: the SuperCollider
 take plays the voice's synth, and its hash doesn't change with the table.
 
 In the Renoise take, the voice's instrument is the plug-in (REQ-REN-13),
@@ -603,7 +608,11 @@ for it:
   after its note-off, until it was 60 dB under its peak, is the voice's
   release: the room its templates get (REQ-BEN-01) and what counts as
   legato. The report lists the voice's sound as the plug-in and its patch,
-  with the knobs turned and how far its notes are moved.
+  with the knobs turned, how far its notes are moved and whether the kick
+  ducks it.
+- **Its duck:** a voice whose table says `ducked` is one of the sidechain's
+  targets in the Renoise take: its track gets the duck, renders again
+  without it for the checks (REQ-BEN-12), and is measured as a target is.
 - **Its chance:** Surge XT seeds its chance from the clock: an oscillator
   that isn't retriggered starts each note at a random point in its cycle,
   drift wanders, and noise is noise, so many patches never play a note the
@@ -614,8 +623,9 @@ for it:
   muted, and compares the two; the master it delivers has them. Their notes
   aren't timed against their templates either (REQ-BEN-01), nor their
   accents held to their plain notes' templates, and one the sidechain ducks
-  has its dips measured in the whole mix only (REQ-BEN-12). The report
-  says so.
+  has its dips measured in the whole mix only (REQ-BEN-12). Its level is
+  the mean power of both renders of its note, since each plays it its own
+  way. The report says so.
 - Its templates come from the plug-in too, in the templates song
   (REQ-BEN-10).
 - **Why:** Dean (2026-11-29) asked to explore Surge XT freely, each engine
@@ -689,8 +699,24 @@ for it:
   alone, through pedalboard). A knob turned in the score keeps the patch
   Dean picked, its tone and its attack, and shows in the song for Dean to
   turn back.
+  With the kick shortened the mix dipped 1.71 dB (BM-LTFS-01 at 7bbb8ea).
+  Dean's stab pick, I See I Saw, rings on: 350 ms after a note it is 15 dB
+  under its peak, where the SuperCollider stab is silent by 200 ms, so it
+  holds under the kick, and one stab note in five starts inside the window
+  where the duck is heard. The score's rule is that the kick ducks the parts
+  that hold under it, and in the Renoise take the stabs do. Computed from
+  that take's stems, ducking them too brings the dip to 2.32 dB with their
+  ring kept, where silencing them in the window, as a shorter ring would,
+  brings it only to 2.01 (Dean's Mac, 2026-12-05). The SuperCollider stab
+  is short, so ducking it there would cut it off at the next kick.
+  The same take's level renders gave Bass N4 a gain of +3.37 dB, where the
+  take before had +4.54: a voice that plays by chance plays its level note
+  differently each time, so one render of it is one draw, and the pump
+  moved with it. The level job already renders the note twice, so the mean
+  of both costs nothing.
 - **Verify:** test, with the fake Renoise (a voice with `transpose` has its
-  notes moved in every song that plays it, and its templates with them);
+  notes moved in every song that plays it, and its templates with them; a
+  voice with `ducked` dips under the kick in the Renoise take only);
   inspect on the Mac with
   `scripts/renoise-check`: a voice from a factory patch, with a type turned
   and knobs after it, among them knobs that steady it (every oscillator

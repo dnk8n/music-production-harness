@@ -97,7 +97,14 @@ no placeholder can stand in for.
   a line placed on an even bar of the remix stays on its own chords.
 - Dean's production duck is BM-SC-01's exaggerated take: 24 dB in 2 ms,
   released over 430 ms. The parts that hold under the kick take it (bass,
-  organ bass, strings); off-beat stabs need none.
+  organ bass, strings); off-beat stabs need none while they're short. A
+  plug-in that rings on holds where its synth doesn't: Dean's Surge XT
+  stab, I See I Saw, rang through the kick and held the free remix's pump
+  at 1.71 dB, so its `renoise` table says `ducked = true`, which ducks it in
+  the Renoise take only (about 2.3 dB from the stems, 2026-12-05). Ducking
+  kept its ring; a shorter ring would have helped less. Never duck a part
+  that hits with the kick, such as a clap on 2 and 4: the duck would swallow
+  its hit.
 
 ## A free version: lines written as phrases
 

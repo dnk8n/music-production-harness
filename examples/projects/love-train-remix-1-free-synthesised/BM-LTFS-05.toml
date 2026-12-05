@@ -264,10 +264,16 @@ params = { cutoff = 700.0, resonance = 0.35, envmod = 3.5, decay = 0.2, release 
 gain_db = -4
 
 # The Renoise take plays Surge XT's "I See I Saw" as it comes: Dean's pick
-# stabs 1 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+# stabs 1 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15). It
+# rings on, 15 dB under its peak 350 ms after a note, where the
+# SuperCollider stab is silent by 200 ms, so it holds under the kick, and
+# the kick ducks it in that take: with the kick shortened, the whole mix
+# dipped 1.71 dB where 2 is wanted, and 2.32 with the stabs ducked too, their
+# ring kept (BM-LTFS-01, from the stems, Dean's Mac, 2026-12-05).
 [voices.stabs.renoise]
 plugin = "Surge XT"
 patch = "patches_3rdparty/A.Liv/Keys/I See I Saw.fxp"
+ducked = true
 
 [voices.stabs.mix]
 highpass = 250
@@ -403,8 +409,10 @@ level = -4
 highpass = 25
 
 # The kick ducks the parts that hold under it: the bass, the organ bass and
-# the strings. The stabs sit on the off-beats and need none. Dean's
-# production duck: BM-SC-01's exaggerated take, 24 dB released over 430 ms.
+# the strings. The stabs sit on the off-beats and need none, but in the
+# Renoise take Dean's Surge XT stab rings on, so the kick ducks it there
+# too (its renoise table). Dean's production duck: BM-SC-01's exaggerated
+# take, 24 dB released over 430 ms.
 [sidechain]
 trigger = "kick"
 targets = ["bass", "organ", "strings_a", "strings_b"]

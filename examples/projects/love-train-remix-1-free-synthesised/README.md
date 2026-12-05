@@ -280,3 +280,11 @@ This track asks its kick's body to be down at least 12 dB 150 ms after it
 hits, so its `renoise` table turns the kick's amp envelope shorter: a 160 ms
 decay to 12.5%, released over 80 ms. Its body is then down 19 dB at 150 ms,
 as the SuperCollider kick's is, and its tone and attack are as they were.
+
+With the kick shortened the mix pumped 1.71 dB, still short of 2: stabs 1,
+"I See I Saw", rings on through the kick (15 dB under its peak 350 ms after
+a note, where the SuperCollider stab has gone by 200 ms). The score's rule
+is that the kick ducks the parts that hold under it, so in the Renoise take
+it ducks the stabs too (`ducked = true` in their `renoise` table), keeping
+their ring; the SuperCollider take's short stabs stay as they were.
+Computed from that take's stems, the pump comes to about 2.3 dB that way.

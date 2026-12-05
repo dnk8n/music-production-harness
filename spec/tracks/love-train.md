@@ -277,7 +277,9 @@ both a formant lead and a vocoder lead; it is instrumental for now (below).
 bass, organ bass, chord stabs and strings note for note, and the whole mix:
 the strips, the dub echo and the hall, every filter move and send, and the
 kick's duck on the bass, the organ bass and the strings (24 dB in 2 ms,
-released over 430 ms).
+released over 430 ms). In the Renoise take the kick ducks the stabs too:
+Dean's Surge XT stab (I See I Saw) rings on through the kick, where the
+SuperCollider stab is short (REQ-REN-15).
 
 ### What is new
 - **Drums**, a 909-style kit made by synths (`mph_kick909`, `mph_clap909`,

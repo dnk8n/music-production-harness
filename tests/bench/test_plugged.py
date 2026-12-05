@@ -88,6 +88,7 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = -49'), "from -48 to 48"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = "24"'), "a whole number"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = true'), "a whole number"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\nducked = "yes"'), "true or false"),
     ],
 )
 def test_renoise_table_mistakes(change: tuple[str, str], message: str) -> None:
@@ -130,6 +131,90 @@ def test_only_the_renoise_take_hears_the_table(
     # transposes; one that moves the notes is a new Renoise take.
     assert plugged(PLUGGED + "transpose = 0\n").digest() == with_table.digest()
     assert plugged(PLUGGED + "transpose = 24\n").digest() != with_table.digest()
+
+
+PADDED = (
+    BASS.replace('play = ["kick", "bass"]', 'play = ["kick", "bass", "pad"]')
+    + f"""
+[voices.pad]
+notes = "{" ".join(["C3"] * 16)}"
+gate = "{GATE}"
+sound = {{ synth = "mph_bass" }}
+
+[sidechain]
+trigger = "kick"
+targets = ["pad"]
+depth_db = 12
+"""
+)
+DUCKED = PADDED + PLUGGED + "ducked = true\n"
+
+
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.req("REQ-BEN-12")
+def test_the_renoise_take_ducks_a_voice_whose_table_says_so(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A patch that rings on holds under the kick where the synth it stands in
+    # for doesn't: Dean's stab pick rang 15 dB under its peak 350 ms after a
+    # note, where the SuperCollider stab was silent by 200 ms (2026-12-05).
+    ducked, plain = score.load_text(DUCKED), score.load_text(PADDED + PLUGGED)
+    table = ducked.voice("bass").renoise
+    assert table is not None and table.ducked
+    assert ducked.sidechain is not None and ducked.sidechain.targets == ("pad",)
+    taken = score.renoise_take(ducked).sidechain
+    assert taken is not None and taken.targets == ("pad", "bass")
+    # Left out or false, it keeps the hash a table had before there was one.
+    assert score.load_text(PADDED + PLUGGED + "ducked = false\n").digest() == plain.digest()
+    assert ducked.digest() != plain.digest()
+    monkeypatch.setattr(render, "load", {"BM-PLUG": ducked, "BM-PLAIN": plain}.__getitem__)
+    sc_take, _, _ = render.take("BM-PLUG", "supercollider", "auto", tmp_path)
+    plain_take, _, _ = render.take("BM-PLAIN", "supercollider", "auto", tmp_path)
+    assert sc_take.sidechain is not None and sc_take.sidechain.targets == ("pad",)
+    assert sc_take.digest() == plain_take.digest()  # the SuperCollider take is as it was
+    monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
+    renoise_take, _, _ = render.take("BM-PLUG", "renoise", "auto", tmp_path)
+    assert renoise_take.sidechain is not None
+    assert renoise_take.sidechain.targets == ("pad", "bass")
+
+
+KICK_TABLE = """
+[voices.kick.renoise]
+plugin = "Surge XT"
+patch = "patches_factory/Drums/Kick.fxp"
+ducked = true
+"""
+
+
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (BASS + PLUGGED + "ducked = true\n", r"needs the score's \[sidechain\]"),
+        (DUCKED.replace('targets = ["pad"]', 'targets = ["pad", "bass"]'), "not its target"),
+        (PADDED + KICK_TABLE, "not its trigger"),
+    ],
+)
+def test_a_voice_the_renoise_take_ducks_is_one_the_sidechain_leaves_alone(
+    text: str, message: str
+) -> None:
+    with pytest.raises(ScoreError, match=message):
+        score.load_text(text)
+
+
+@pytest.mark.req("REQ-REN-15")
+def test_a_voice_that_plays_by_chance_gets_its_level_from_both_renders_of_its_note() -> None:
+    # Each render plays its note its own way: Bass N4's gain came out +4.54 dB
+    # in one take and +3.37 in the next (Dean's Mac, 2026-12-05).
+    rate = 48000
+    tone = np.sin(2 * np.pi * 220 * np.arange(rate // 2) / rate)[:, None] * np.ones((1, 2))
+    loud, soft = 0.5 * tone, 0.25 * tone  # 6 dB apart
+    first = levels.hit_loudness(loud, rate)
+    assert render.plugged_loudness(loud, soft, False, rate) == first
+    both = render.plugged_loudness(loud, soft, True, rate)
+    assert both == pytest.approx(first + 10 * np.log10((1 + 0.25) / 2), abs=0.01)
+    assert levels.mean_loudness([first, float("-inf")]) == pytest.approx(first - 3.01, abs=0.01)
+    assert levels.mean_loudness([float("-inf")] * 2) == float("-inf")
 
 
 ACID = '<patch revision="21"><meta name="Acid Classic" /><parameters>'
@@ -415,6 +500,32 @@ def test_a_ducked_voice_that_plays_by_chance_has_its_dips_measured_in_the_whole_
     else:
         assert len(own) == 4 and measured["sidechain: bass dip (dB)"]["passed"]
         assert "by chance" not in whole
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.req("REQ-BEN-12")
+def test_a_voice_its_table_ducks_is_ducked_in_the_renoise_take(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(render, "load", {"BM-PLUG": score.load_text(DUCKED)}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    measured = {m["name"]: m for m in outcome.report["measurements"]}  # type: ignore[attr-defined]
+    # Its track dips under the kick and renders again without it, as a target does.
+    assert measured["sidechain: bass dip (dB)"]["passed"]
+    entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    assert entry["ducked"] is True
+    assert "the kick ducks it in this take, as the score says" in entry["why"]
 
 
 ACCENTED = BASS.replace(

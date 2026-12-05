@@ -178,6 +178,17 @@ for Dean to hear is allowed (REQ-MAT-07); Dean's rating of the take decides.
 Check the musical sense of each note it chose: a kick a semitone or two
 from the bass's root fights it.
 
+Measure each round the same way, before and after, on the Mac (REQ-MIX-05):
+
+    uv run python scripts/take_compare.py BM-LTFS-01 BM-LTDJ-01
+
+It reads both blocks' newest Renoise takes and prints each shared voice's
+level against its own sum, centroid, five bands, width and strongest
+partial beside the target's, then the widest gaps. The stems are dry, so a
+strip's filter or pan isn't in them; the two scores share their strips, so
+a gap there is the sound's. Fix the widest gap first, since one voice too
+loud makes the others read quiet, and say which gaps a round closed.
+
 A voice plays one sound. Where Dean liked several (a star marks a
 favourite), take, of those that play as they come (no knob to go wrong
 between the lab and Renoise), the one that came closest to the voice's

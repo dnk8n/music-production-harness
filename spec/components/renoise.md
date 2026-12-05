@@ -564,7 +564,12 @@ turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4
 `/Library/Application Support/Surge XT`), read where it is, never copied.
 `turn` lists the recipe's knobs in the order the lab turned them, each once,
 with what it showed and its raw value. `kind` ("AU" or "VST3") picks a format
-when it matters. Only the Renoise take reads the table: the SuperCollider
+when it matters. `transpose` moves every note the plug-in gets, hits too, by
+that many semitones (a whole number from -48 to 48; none if left out), for a
+patch made to sound away from the keys it's played on: a bass whose maker set
+it two octaves down sounds at the score's pitch with `transpose = 24`. The
+pattern holds the moved notes, as someone playing that patch in Renoise would
+type them. Only the Renoise take reads the table: the SuperCollider
 take plays the voice's synth, and its hash doesn't change with the table.
 
 In the Renoise take, the voice's instrument is the plug-in (REQ-REN-13),
@@ -595,7 +600,7 @@ for it:
   after its note-off, until it was 60 dB under its peak, is the voice's
   release: the room its templates get (REQ-BEN-01) and what counts as
   legato. The report lists the voice's sound as the plug-in and its patch,
-  with the knobs turned.
+  with the knobs turned and how far its notes are moved.
 - **Its chance:** Surge XT seeds its chance from the clock: an oscillator
   that isn't retriggered starts each note at a random point in its cycle,
   drift wanders, and noise is noise, so many patches never play a note the
@@ -639,7 +644,20 @@ for it:
   A muted track's sends must go quiet with it, or the voice would still be
   heard in its reverb and echo, so renoise-check mutes a track that sends
   and listens for silence.
-- **Verify:** test, with the fake Renoise; inspect on the Mac with
+  A Surge XT patch can be made to be played away from where it sounds:
+  Dean's Bass N4 pick has its scene's Octave at -2, so the take played the
+  score's C2 near 16 Hz and its F1 near 11 Hz, felt more than heard and
+  under the 30 Hz high-pass the score's mix gives the bass. Its
+  oscillators aren't retriggered, so each note starts at a random point in a
+  cycle 60 ms long, and with a short pluck its level came out 7 dB apart from
+  one take to the next (BM-LTFS-01, Dean's Mac, 2026-12-05). The lab plays a
+  patch at the score's own notes (REQ-REN-14), and so did the take; moving
+  the notes plays the patch where its maker meant it to be played, its key
+  tracking too, and leaves the patch as it came, where turning its Octave
+  would change it.
+- **Verify:** test, with the fake Renoise (a voice with `transpose` has its
+  notes moved in every song that plays it, and its templates with them);
+  inspect on the Mac with
   `scripts/renoise-check`: a voice from a factory patch, with a type turned
   and knobs after it, among them knobs that steady it (every oscillator
   retriggered, no drift), shows what its recipe says, plays the new type's

@@ -60,6 +60,9 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
     assert as_vst3.voice("bass").renoise.kind == "VST3"  # type: ignore[union-attr]
     windows = PLUGGED.replace("patches_factory/Basses/", "patches_factory\\\\Basses\\\\")
     assert plugged(windows).voice("bass").renoise.patch.startswith("patches_factory/Basses/")  # type: ignore[union-attr]
+    assert plugged().voice("bass").renoise.transpose == 0  # type: ignore[union-attr]
+    up = plugged(PLUGGED + "transpose = 24\n").voice("bass").renoise
+    assert up is not None and up.transpose == 24
 
 
 @pytest.mark.req("REQ-REN-15")
@@ -80,6 +83,11 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
             ('"A Filter 1 Cutoff", "233.08 Hz"', '"A Osc 1 Type", "Sine"'),
             "turns A Osc 1 Type twice",
         ),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = 24.5'), "a whole number"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = 49'), "from -48 to 48"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = -49'), "from -48 to 48"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = "24"'), "a whole number"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = true'), "a whole number"),
     ],
 )
 def test_renoise_table_mistakes(change: tuple[str, str], message: str) -> None:
@@ -118,6 +126,10 @@ def test_only_the_renoise_take_hears_the_table(
     monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
     renoise_take, _, engine = render.take("BM-PLUG", "renoise", "auto", tmp_path)
     assert engine == "renoise" and renoise_take.voice("bass").renoise is not None
+    # A transpose of none leaves a table's hash as it was before there were
+    # transposes; one that moves the notes is a new Renoise take.
+    assert plugged(PLUGGED + "transpose = 0\n").digest() == with_table.digest()
+    assert plugged(PLUGGED + "transpose = 24\n").digest() != with_table.digest()
 
 
 ACID = '<patch revision="21"><meta name="Acid Classic" /><parameters>'
@@ -191,6 +203,44 @@ def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
     # The bass's first note, on the music's first line, starts the stem.
     stem, _ = audio.read(outcome.folder / "stems" / "bass.wav")
     assert float(np.abs(stem[:480]).max()) > 0.5 * PLUGIN_LEVEL * levels.linear(gain_db)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+def test_a_transposed_voice_plays_every_song_with_its_notes_moved(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Surge XT's Bass N4 is made two octaves under the keys it's played on, so
+    # the score moves its notes up two octaves: in the level job, the take and
+    # the templates alike, so the take still matches its templates.
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    moved = plugged(PLUGGED + "transpose = 24\n")
+    monkeypatch.setattr(render, "load", {"BM-PLUG": moved}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    _, level, (main, templates) = (job["songs"] for job in fake.performed)
+    for song in (*level, main, templates):
+        bass = next(t for t in song["tracks"] if t["name"] == "bass")
+        assert {n["note"] for n in bass["notes"] if not n.get("off")} == {48}  # C-4, not C-2
+    # The fake Surge XT plays a sine at the note it gets, so the stem is up there too.
+    stem, rate = audio.read(outcome.folder / "stems" / "bass.wav")
+    part = audio.mono(stem)[: rate // 4]
+    spectrum = np.abs(np.fft.rfft(part * np.hanning(len(part))))
+    peak_hz = float(np.fft.rfftfreq(len(part), 1 / rate)[int(np.argmax(spectrum))])
+    assert peak_hz == pytest.approx(261.63, abs=5)
+    report = outcome.report
+    assert [m for m in report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+    entry = next(k for k in report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    assert entry["transpose"] == 24
+    assert "its notes are moved +24 semitones" in entry["why"]
 
 
 @pytest.mark.lua

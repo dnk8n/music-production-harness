@@ -998,7 +998,8 @@ def plugin_instruments(
     framed: Mapping[tuple[str, str], str],
 ) -> dict[str, song_plan.Plugin]:
     """Each voice's plug-in: its patch put in the state as Renoise frames it,
-    then the knobs its recipe turned, by raw value, the types first (REQ-REN-15)."""
+    then the knobs its recipe turned, by raw value, the types first, and how
+    far its notes are moved (REQ-REN-15)."""
     found = {}
     for voice in voices:
         table = voice.renoise
@@ -1008,7 +1009,9 @@ def plugin_instruments(
         order = surge.in_turning_order(turns)
         settings = tuple(song_plan.Setting(n, turns[n].raw, "raw", turns[n].shows) for n in order)
         types = sum(surge.picks_type(n) for n in order)
-        found[voice.name] = song_plan.Plugin(table.plugin, table.kind, chunk, settings, types=types)
+        found[voice.name] = song_plan.Plugin(
+            table.plugin, table.kind, chunk, settings, types=types, transpose=table.transpose
+        )
     return found
 
 
@@ -1104,9 +1107,12 @@ def _plug_in(
                 f"; it plays by chance (its note rendered twice came out {apart:g} dBFS apart),"
                 " so the take's null test leaves it out"
             )
+        if table.transpose:
+            why += f"; its notes are moved {table.transpose:+d} semitones, as the score says"
         sounds[voice.name] = {
             "sound": f"{table.plugin}: {table.patch}",
             "turned": [[t.name, t.shows] for t in table.turn],
+            "transpose": table.transpose,
             "hash": hashlib.sha256(plugins[voice.name].chunk.encode()).hexdigest()[:16],
             "why": why,
             "gain_db": gains[voice.name],

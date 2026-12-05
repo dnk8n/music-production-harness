@@ -62,6 +62,7 @@ FINE_TUNE_LIMIT = 127
 CLIP_KEYS = 120 - 48  # clips sit on keys from C-4 (48) to B-9 (119)
 TOP_NOTE = 119  # B-9
 MIDI_OFFSET = 12  # Renoise's C-4 (48) is MIDI's middle C (60)
+HIT_PITCH = 60  # a plug-in voice's hit plays middle C, C-4 (REQ-REN-13)
 TPL = 16  # ticks per line: Renoise's most (REQ-REN-11); glide speeds count in them
 GLIDE_STEPS = 16  # 0Gxx glides in sixteenths of a semitone a tick
 FASTEST_GLIDE = 0xFF
@@ -137,6 +138,7 @@ class Plugin:
     settings: tuple[Setting, ...] = ()  # set after the patch, in order
     describe: bool = False  # report what every parameter shows across its range (first)
     types: int = 0  # how many of the first settings pick a type: a block is played after them
+    transpose: int = 0  # semitones every note it gets is moved by (REQ-REN-15)
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,7 +409,9 @@ def _plugin_off(own: Sequence[Event], n: int, line_s: float) -> tuple[int, int] 
     return None  # the next note starts first, in the same columns
 
 
-def plugin_notes(score: Score, events: Sequence[Event], name: str) -> list[dict[str, Data]]:
+def plugin_notes(
+    score: Score, events: Sequence[Event], name: str, transpose: int = 0
+) -> list[dict[str, Data]]:
     """A plug-in voice's notes (REQ-REN-13): MIDI notes at their pitch and
     velocity, a chord's notes side by side in note columns of their own, and a
     note-off in each where its gate ends. A note tied into the next is held
@@ -415,10 +419,16 @@ def plugin_notes(score: Score, events: Sequence[Event], name: str) -> list[dict[
     hears them overlap and plays them legato (gliding, if it's set to). A new
     note in the same columns ends the one before. In a voice with accents, a
     plain note is hit softer than an accented one: velocity is how a plug-in
-    hears an accent. A hit plays C-4 for a sixteenth note."""
+    hears an accent. A hit plays C-4 for a sixteenth note. Every note is
+    moved by ``transpose`` semitones, for a patch made to sound away from the
+    keys it's played on (REQ-REN-15)."""
     own = sorted((e for e in events if e.voice == name), key=lambda e: e.time_s)
     if not any(e.pitch for e in own):
-        return notes(score, events, name, held_s=hit_held_s(score))
+        hits = notes(score, events, name, held_s=hit_held_s(score))
+        if not transpose:
+            return hits
+        moved = renoise_note(HIT_PITCH + transpose)
+        return [hit if hit.get("off") else {**hit, "note": moved} for hit in hits]
     shape = score.voice(name).chord or (0,)
     line_s = seconds_per_line(score)
     banks = _banks(own, len(shape))
@@ -428,7 +438,8 @@ def plugin_notes(score: Score, events: Sequence[Event], name: str) -> list[dict[
         line, delay = place(event.time_s, line_s)
         hit = volume(event.velocity * (1.0 if event.accent else plain))
         for column, above in zip(columns, shape, strict=True):
-            entry: dict[str, Data] = {"note": renoise_note(event.pitch + above), "volume": hit}
+            pitch = event.pitch + above + transpose
+            entry: dict[str, Data] = {"note": renoise_note(pitch), "volume": hit}
             placed.setdefault((line, column), (delay, entry))
     for n, columns in enumerate(banks):
         if (off := _plugin_off(own, n, line_s)) is not None:
@@ -514,7 +525,7 @@ def _track_plan(score: Score, events: Sequence[Event], track: Track) -> dict[str
     if track.plugin is not None:
         found["plugin"] = _plugin(track.plugin)
         found["columns"] = note_columns(score, events, track.name)
-        found["notes"] = plugin_notes(score, events, track.name)
+        found["notes"] = plugin_notes(score, events, track.name, track.plugin.transpose)
         return found
     if track.synth is None:
         found["notes"] = notes(score, events, track.name)

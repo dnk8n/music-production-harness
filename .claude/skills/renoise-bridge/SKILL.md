@@ -235,6 +235,17 @@ plug-in voice's hit to the median of its hits at the same velocity, plain
 or accented (`checks.velocity(matches, plugged)`, REQ-REN-13), and says so
 in its note. The fake's Surge XT follows velocity in a straight line.
 
+A patch can be made to sound away from the keys it's played on. Dean's bass
+pick, Bass N4, has its scene's Octave at -2 (`a_octave` in the patch), so
+the take played the score's C2 near 16 Hz (2026-12-05), and the lab, which
+plays the score's own notes, had too. Before a pick goes in a score, read
+its scenes' octaves (`surge.value(patch, "a_octave")`, and `b_octave` if the
+patch uses scene B), and ask Dean when one isn't 0: the lab let Dean hear
+the pick where it played. A table's `transpose` (semitones, REQ-REN-15)
+moves every note the plug-in gets, hits too, in the level job, the take and
+the templates alike (`plan.plugin_notes(..., transpose)`), so the pattern
+shows the moved notes; a transpose of 0 leaves the score's hash as it was.
+
 ## Exploring Surge XT's sounds
 
 Dean asked (2026-11-29) to explore Surge XT freely for each voice, as its

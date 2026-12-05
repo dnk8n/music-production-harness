@@ -195,6 +195,7 @@ class Plugged:
     patch: str  # e.g. "patches_factory/Basses/Acid Classic.fxp"
     kind: str = ""  # "AU" or "VST3" when it matters which
     turn: tuple[Turn, ...] = ()
+    transpose: int = 0  # semitones every note the plug-in gets is moved by
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,6 +408,8 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
     }
     for key in (k for k, empty in unused.items() if empty):
         shape.pop(key)
+    if voice.renoise is not None and not voice.renoise.transpose:
+        shape["renoise"].pop("transpose")  # tables from before it keep their hashes
     return shape
 
 
@@ -669,8 +672,9 @@ def _tokens(text: object) -> tuple[str, ...]:
     return tuple(n for n in str(text).split() if n != BAR)
 
 
-PLUGGED_KEYS = ("plugin", "patch", "kind", "turn")
+PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "transpose")
 PLUGIN_KINDS = ("", "AU", "VST3")
+TRANSPOSE_LIMIT = 48  # semitones either way: four octaves
 
 
 def _turn(where: str, entry: object) -> Turn:
@@ -712,7 +716,19 @@ def _plugged(name: str, raw: object) -> Plugged:
     names = [k.name for k in knobs]
     if twice := sorted({n for n in names if names.count(n) > 1}):
         raise ScoreError(f"{where} turns {', '.join(twice)} twice: a recipe turns each knob once")
-    return Plugged(plugin.strip(), "/".join(parts), str(kind), knobs)
+    return Plugged(plugin.strip(), "/".join(parts), str(kind), knobs, _transpose(where, raw))
+
+
+def _transpose(where: str, raw: dict[str, Any]) -> int:
+    """How far a plug-in voice's notes are moved, in whole semitones (REQ-REN-15)."""
+    transpose = raw.get("transpose", 0)
+    whole = isinstance(transpose, int) and not isinstance(transpose, bool)
+    if whole and abs(transpose) <= TRANSPOSE_LIMIT:
+        return int(transpose)
+    raise ScoreError(
+        f"{where}: transpose is a whole number of semitones from -{TRANSPOSE_LIMIT} to "
+        f"{TRANSPOSE_LIMIT}, like transpose = 24 for two octaves up"
+    )
 
 
 def _plays_plugin(voice: Voice) -> None:

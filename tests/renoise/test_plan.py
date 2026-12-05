@@ -428,6 +428,29 @@ def test_a_plug_in_plays_a_chord_side_by_side_and_a_hit_at_c4() -> None:
         song_plan.note_columns(wide, score.events(wide), "bass")
 
 
+@pytest.mark.req("REQ-REN-15")
+def test_a_plug_in_voices_notes_move_by_its_transpose() -> None:
+    # A patch made to sound two octaves under the keys it's played on (Surge XT's
+    # Bass N4) is played two octaves up: every note moves, its hits too, and the
+    # note-offs stay where they were.
+    loaded = score.load_text(CHORDS)
+    found = score.events(loaded)
+    up = song_plan.Plugin("Surge XT", transpose=24)
+    tracks = [song_plan.Track(name, "", 1.0, plugin=up) for name in ("keys", "hat")]
+    song = song_plan.song(loaded, found, tracks, rate=48000, save="x", renders=[])
+    keys, hat = cast("list[dict[str, Any]]", song["tracks"])
+    as_written = cast("list[dict[str, Any]]", song_plan.plugin_notes(loaded, found, "keys"))
+    assert _shown(keys["notes"]) == [
+        (line, delay, column, note if note == "off" else note + 24)
+        for line, delay, column, note in _shown(as_written)
+    ]
+    assert [n.get("note", "off") for n in hat["notes"]] == [72, "off"] * 4  # C-6, not C-4
+    assert [n["line"] for n in hat["notes"]] == [0, 2, 8, 10, 16, 18, 24, 26]
+    assert "transpose" not in keys["plugin"]  # the notes move, the plug-in doesn't
+    down = cast("list[dict[str, Any]]", song_plan.plugin_notes(loaded, found, "keys", -12))
+    assert [n["note"] for n in down[:3]] == [36, 40, 43]  # C-3, E-3 and G-3
+
+
 def _surge(values: dict[str, float]) -> str:
     """A patch as the fake Surge XT keeps it as a VST3, by its parameters'
     storage names: a choice's number, else a 0 to 1 value."""

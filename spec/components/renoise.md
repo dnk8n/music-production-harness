@@ -592,5 +592,5 @@ for it:
   `scripts/renoise-check`: a voice from a factory patch, with a type turned
   and knobs after it, among them knobs that steady it (every oscillator
   retriggered, no drift), shows what its recipe says, plays the new type's
-  sound, and renders the same twice; a track that sends, muted, is silent,
+  sound, and renders the same twice after a warm-up, as a take renders; a track that sends, muted, is silent,
   its sends too; the take of a score with a lab pick passes its null test

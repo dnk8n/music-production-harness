@@ -195,9 +195,11 @@ class Renoise:
         plan.unlink()
         assert built.get("error") is None, built["error"]
         plugins = built["shown"]["plugins"]
-        for render in song["renders"]:
-            plays = sine_held(plugins[render["solo"] - 1]["preset"])
-            audio.write_float(Path(render["file"]), chord(plays), 48000)
+        for n, render in enumerate(song["renders"]):
+            sound = chord(sine_held(plugins[render["solo"] - 1]["preset"]))
+            if n == 0:  # a fresh song's first render starts its own way (Dean's Mac, 2026-12-05)
+                sound[:200] *= 1.05
+            audio.write_float(Path(render["file"]), sound, 48000)
         return {"devices": built["described"], "shown": [{"song": "P", **built["shown"]}]}
 
 

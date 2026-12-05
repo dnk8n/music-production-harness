@@ -48,7 +48,7 @@ tool, then, in one Renoise that mph starts:
    bridge must turn the type first, and every knob must show what the
    recipe says, after the build and again after the renders (the bridge
    fails the job otherwise). The voice must sound like a sine and render
-   the same twice;
+   the same twice after a warm-up, as a take renders;
 7. B is opened the same way, and Renoise is asked to quit.
 
 If a step fails, the check still asks the Renoise it started to quit.
@@ -846,7 +846,9 @@ def recipe_song(
     voices = [loaded.voice("recipe")]
     framed = {(SURGE, "AU"): chunk_of(found["au"]["preset"])}
     plugin = render.plugin_instruments(voices, render.patches(voices), framed)["recipe"]
-    renders = [("recipe", 1), ("recipe again", 1)]
+    # Rendered as a take renders: a warm-up first. Rendered first, R parted from
+    # its second render at its very start (0.049 of its peak; Dean's Mac, 2026-12-05).
+    renders = [("warm-up", 1), ("recipe", 1), ("recipe again", 1)]
     return plugged_song(folder, "R", [("recipe", plugin)], renders), osc[0], detune[0]
 
 

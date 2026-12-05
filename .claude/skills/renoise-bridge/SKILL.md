@@ -327,6 +327,10 @@ it sounded.
   line starts, the tool keeps them to that line, and renoise-check says so.
 - The first render of a freshly built song starts about 30 samples late, so
   render a throwaway warm-up first and measure only the renders after it.
+  With Surge XT it starts differently too: renoise-check's song R, rendered
+  first, parted from its second render at its very start by 0.049 of its
+  peak (2026-12-05). A check song that compares renders starts with a
+  warm-up, as a take does.
 - The first render after switching render modes can start quieter on a track
   whose devices were just switched off: the bass's stem, rendered straight
   after the mix, came out about 6 dB quieter in its first 0.6 ms

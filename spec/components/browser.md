@@ -8,6 +8,10 @@ a selection and play it in order or layered in sync, and walk a derived
 sound's lineage back to its source, playing each step. The step 3 feedback
 page (spec/components/feedback.md) reuses its player and server.
 
+The companion app (spec/components/companion-app.md, ADR-0015) replaces
+this page, view by view. Its Sounds views keep the rules here; the slice
+that replaces the page points REQ-BRW-02's layout at them.
+
 ### REQ-BRW-01: Local and read-only
 The server listens on 127.0.0.1 only and answers only requests addressed to
 `127.0.0.1` or `localhost` on its port. Audio is requested by content hash,

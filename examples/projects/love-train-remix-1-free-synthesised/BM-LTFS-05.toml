@@ -208,9 +208,13 @@ params = { cutoff = 380.0, resonance = 0.3, envmod = 0.5, decay = 0.14, sub = 0.
 
 # The Renoise take plays Surge XT's "Bass N4" as it comes: Dean's pick
 # bass 6 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+# Its maker set it two octaves down (its scene's Octave at -2), so its
+# notes move up two octaves and it sounds at the written pitch (Dean,
+# 2026-12-05). In the lab it played two octaves lower.
 [voices.bass.renoise]
 plugin = "Surge XT"
 patch = "patches_3rdparty/Damon Armani/Basses/Bass N4.fxp"
+transpose = 24
 
 [voices.bass.mix]
 highpass = 30

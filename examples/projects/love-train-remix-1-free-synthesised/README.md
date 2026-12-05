@@ -258,3 +258,13 @@ So:
 - The silent candidates were fits (an open hat, a rim shot and five horns):
   the lab heard every try at its reference's level as it fitted, so a fit
   could fade toward silence unheard. The lab is to stop keeping such fits.
+
+Bass 6, "Bass N4", is made to sound two octaves under the keys it's played
+on (its scene's Octave is at -2). The lab played it the score's notes, and
+so did the take at first: the bass line's C2 sounded near 16 Hz and its F1
+near 11 Hz, under the 30 Hz high-pass the mix gives the bass, its level
+came out 7 dB apart from one take to the next, and its accent, slide and
+pump checks failed. Asked on 2026-12-05 how the take should play it, Dean
+chose "Two octaves up, at the written pitch": the patch stays as it comes,
+and its notes move up two octaves (`transpose = 24` in its `renoise`
+table), so it sounds at C2 like the SuperCollider bass.

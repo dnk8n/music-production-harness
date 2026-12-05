@@ -17,7 +17,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Benchmarks pass Dean's ear before any track gets a spec | spec/vision.md, spec/components/benchmarks.md |
 | Renoise holds the patterns, as songs a person can open and change; SuperCollider makes sounds and coded parts | ADR-0009 |
 | Laptop keyboard first, MIDI controllers later, and live performance only after full tracks render | ADR-0007, docs/roadmap.md |
-| AI in the loop is minimal: a brief becomes a project with no model call, and agents only build the parts that are missing (2026-12-04) | issue #79 (spec to come) |
+| AI in the loop is minimal (2026-12-04). Briefs run at three levels: 1, no LLM (established patterns and templates, plus local statistics, machine learning and evolutionary or other optimisation); 2, local LLMs in a local agent loop, alone or with level 1; 3, Claude, to explore and to turn what it learns into reuse for levels 1 and 2 (2026-12-05) | issue #79 (spec to come) |
 | A brief's parts (patterns, palettes, patches, mix presets, arrangements) are data files in the repo (2026-12-05) | issue #79 (spec to come) |
 
 ## Sounds and audio

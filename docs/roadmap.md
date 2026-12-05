@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2026-11-21. GitHub issues
+Where the work stands and what comes next, as of 2026-12-05. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -21,12 +21,24 @@ written only once Dean has passed the benchmarks it depends on.
 
 ## Next, in order
 
-Agreed with Dean on 2026-11-13 and kept since; agents take the next item
-unless Dean reorders.
+Agreed with Dean on 2026-11-13; agents take the next item unless Dean
+reorders. On 2026-12-05 Dean put a first version of the free remix (item 5:
+#68's part 1, PR #71) ahead of the rest. Item 1 follows it.
 
-1. **#31** Harden and name the catalogue and benchmark site, with an API for
-   exploring samples with an LLM. An ADR comes first, and Dean picks the
-   name.
+1. **#31** Rebuild the catalogue and benchmark site as mph's local companion
+   app, a prerequisite for #79: much easier to navigate, with a robust
+   architecture and standard UI practice. The spec codifies its user
+   experience and end-to-end tests match it, with unit and functional tests
+   in the backend and frontend (Dean, 2026-12-05). It keeps its API for
+   exploring samples with an LLM, as an optional extra. An ADR comes first,
+   and Dean picks the name.
+   Then **#79**: projects built from a brief at one of three levels (Dean,
+   2026-12-05): with no LLM (established patterns and templates, plus local
+   statistics, machine learning and optimisation), with local LLMs, or with
+   Claude, whose findings become reuse for the first two. Its parts are data
+   files in the repo, `mph assemble` builds the project, a runner on Dean's
+   Mac renders it, and the new site has its knobs and intake form. It uses
+   what the remix work taught.
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet

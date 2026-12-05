@@ -266,7 +266,10 @@ compare against it:
   like one after a kick pushed onto the last eighth of a bar, is followed
   only up to that hit, so its recovery isn't checked. A target with no
   note held under any hit in the render is skipped: an excerpt can leave
-  a target out, and a pad may only play where the kick rests.
+  a target out, and a pad may only play where the kick rests. So is a
+  target whose plug-in plays by chance (REQ-REN-15): its dry render parts
+  from its stem at every note, so only the whole mix measures its dips,
+  and that check says so.
 - **The whole mix.** The ducked mix is compared with the same mix holding
   the dry targets, which is exactly what bypass sounds like. Both are
   K-weighted, as loudness is measured (ITU-R BS.1770). The comparison

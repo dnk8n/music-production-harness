@@ -609,7 +609,8 @@ for it:
   by chance. It plays as picked, and the report says so. The take's null
   test (REQ-AUD-05) renders the master twice more with those voices' tracks
   muted, and compares the two; the master it delivers has them. Their notes
-  aren't timed against their templates either (REQ-BEN-01).
+  aren't timed against their templates either (REQ-BEN-01), and one the
+  sidechain ducks has its dips measured in the whole mix only (REQ-BEN-12).
 - Its templates come from the plug-in too, in the templates song
   (REQ-BEN-10).
 - **Why:** Dean (2026-11-29) asked to explore Surge XT freely, each engine
@@ -640,7 +641,11 @@ for it:
   sound (unison voices that start apart, drift, noise): steadying it would
   change what Dean picked, and noise can't be steadied, so Dean chose to
   keep it as picked (2026-11-30), and the null test leaves such a voice out
-  and still holds the rest of the take to it.
+  and still holds the rest of the take to it. Its duck can't be measured on
+  its own for the same reason: its stem and its dry render are two renders,
+  and Bass N4's parted at every note, so its own dip read 130 dB where 24
+  was wanted, with a step of 127 dB in half a millisecond (BM-LTFS-01,
+  Dean's Mac, 2026-12-05).
   A muted track's sends must go quiet with it, or the voice would still be
   heard in its reverb and echo, so renoise-check mutes a track that sends
   and listens for silence.

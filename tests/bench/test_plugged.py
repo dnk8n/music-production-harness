@@ -376,6 +376,47 @@ def test_a_voice_that_plays_by_chance_is_left_out_of_the_null_test(
     assert "it plays by chance (its note rendered twice came out " in entry["why"]
 
 
+DUCK = """
+[sidechain]
+trigger = "kick"
+targets = ["bass"]
+depth_db = 12
+"""
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.req("REQ-BEN-12")
+@pytest.mark.parametrize("by_chance", [True, False])
+def test_a_ducked_voice_that_plays_by_chance_has_its_dips_measured_in_the_whole_mix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, by_chance: bool
+) -> None:
+    # Its stem and its dry render are two renders, which part at every note:
+    # Bass N4's own dip read 130 dB where 24 was wanted (Dean's Mac, 2026-12-05).
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    loose = ACID.replace("</parameters>", '<a_osc1_retrigger type="0" value="0" /></parameters>')
+    patch_file.write_bytes(fxp(surge.Patch(loose if by_chance else ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(render, "load", {"BM-PLUG": plugged(DUCK + PLUGGED)}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    measured = {m["name"]: m for m in outcome.report["measurements"]}  # type: ignore[attr-defined]
+    own = [name for name in measured if name.startswith("sidechain: bass")]
+    whole = measured["sidechain: whole mix 100-200 ms after the kick (dB)"]["note"]
+    if by_chance:
+        assert own == []
+        assert whole.endswith("; measured here only: bass plays by chance (REQ-REN-15)")
+    else:
+        assert len(own) == 4 and measured["sidechain: bass dip (dB)"]["passed"]
+        assert "by chance" not in whole
+
+
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-15")
 def test_a_patch_surge_xt_lacks_stops_the_render(

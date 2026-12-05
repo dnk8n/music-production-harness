@@ -566,10 +566,16 @@ def _bypassed(runner: Runner, tools: sc.Tools, setup: Setup) -> dict[str, audio.
 
 
 def _ducking(
-    setup: Setup, stems: dict[str, audio.Audio], dry: dict[str, audio.Audio]
+    setup: Setup,
+    stems: dict[str, audio.Audio],
+    dry: dict[str, audio.Audio],
+    by_chance: Sequence[str] = (),
 ) -> list[checks.Check]:
     """REQ-BEN-12: the dip, measured as the ducked targets against the targets
-    before it. In a mix the voices are summed as they enter their strips."""
+    before it. In a mix the voices are summed as they enter their strips. A
+    target whose plug-in plays by chance is measured in the whole mix only:
+    its stem and its dry render are two renders, which part at every note,
+    so its own dips can't be told from chance (REQ-REN-15)."""
     score, plan = setup.score, setup.plan
     chain = score.sidechain
     if chain is None or not chain.active:
@@ -579,7 +585,7 @@ def _ducking(
     if not targets:
         return []
     found = []
-    for target in targets:
+    for target in (t for t in targets if t not in by_chance):
         found += checks.sidechain(chain, target, stems[target], dry[target], hits, rate=plan.rate)
     # The whole mix, ducked and as bypass would have it, weighted as loudness is,
     # after the hits where a target sounds, without the vocals riding on top.
@@ -593,7 +599,12 @@ def _ducking(
         )
         for lo, hi in (checks.MIX_UNDER_KICK_S, checks.MIX_AFTER_KICK_S)
     )
-    return found + checks.sidechain_mix(under, after, len(hits))
+    mixed = checks.sidechain_mix(under, after, len(hits))
+    if chancy := [t for t in targets if t in by_chance]:
+        plays = "plays" if len(chancy) == 1 else "play"
+        why = f"measured here only: {', '.join(chancy)} {plays} by chance (REQ-REN-15)"
+        mixed = [replace(c, note="; ".join(filter(None, (c.note, why)))) for c in mixed]
+    return found + mixed
 
 
 def riding(score: Score) -> set[str]:
@@ -1181,7 +1192,7 @@ def _render_renoise(
         templates=templates,
         tools={"renoise": str(outcome.get("renoise", "unknown"))},
         files=files,
-        extra_checks=_ducking(setup, stems, dry),
+        extra_checks=_ducking(setup, stems, dry, plugged.chance),
         dry=dry,
         releases=plugged.rang,
         sounds=plugged.sounds,

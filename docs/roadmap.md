@@ -41,11 +41,14 @@ unless Dean reorders.
       (`love-train-remix-1-free-synthesised`, BM-LTFS-01 to 05; PR #71),
       instrumental since Dean scrapped its machines' voices (2026-11-29;
       a vocals session is #78). Dean rated BM-LTFS-01 low (2026-11-22), so
-      that block comes first in both engines: far more Detroit underground,
-      the horn fitted to the song's own with more dimensions (`mph match`,
+      that block came first in both engines. The first version (2026-12-05)
+      has the kit and the horn fitted to sounds Dean chose (`mph match`,
       ADR-0014), Surge XT explored for every voice (`scripts/surge_lab.py`),
-      then a Renoise take built with Renoise's own devices and plug-ins,
-      without SuperCollider;
+      and a Renoise take that plays Dean's Surge XT picks without
+      SuperCollider; BM-LTFS-01 passes in both engines. Next for it:
+      Renoise's own devices and automation toward the Detroit note, then
+      the other blocks in Renoise (#82), the lab's three missing picks
+      (#81) and kick 3 as a lead (#83);
    2. the cleared-samples variant: vocal samples from Freesound and other
       free sources, with a command that fetches them and a track-analysis
       command;

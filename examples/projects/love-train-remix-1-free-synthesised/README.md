@@ -288,3 +288,9 @@ is that the kick ducks the parts that hold under it, so in the Renoise take
 it ducks the stabs too (`ducked = true` in their `renoise` table), keeping
 their ring; the SuperCollider take's short stabs stay as they were.
 Computed from that take's stems, the pump comes to about 2.3 dB that way.
+
+That was the first version (PR #71, 2026-12-05): BM-LTFS-01 passes in both
+engines, its Renoise take playing Dean's Surge XT picks. What's next has
+its own issues: Renoise's own devices and automation toward the Detroit
+note, then the other blocks in Renoise (#82); the lab's three missing
+picks (#81); kick 3 as a lead (#83).

@@ -181,6 +181,31 @@ knobs reach the score. On 2026-11-29 it came 29% closer than the hand-made
 horn, after a known-answer check found 14 of 15 hidden knobs within 5% in
 ten minutes on Dean's Mac, and that patch is pinned for Dean to hear.
 
+## 2026-11-29 to 12-05: Surge XT for the Renoise take
+
+Dean took up the Detroit note on 2026-11-29: the free remix's sung voices
+went (instrumental is better until synthesised voices convince, #78), and
+Surge XT was to be explored freely, each engine on its own terms. The
+matcher fitted the 909 kit to the nearest drums in Dean's library and gave
+the horn a place in the stereo field, each fit pinned whole (REQ-MAT-07). A
+Surge XT lab (`scripts/surge_lab.py`, REQ-REN-14) measured every patch on
+Dean's Mac, cast and varied them for each voice of BM-LTFS-01, fitted the
+drums and the horn, and played 151 candidates. Dean picked by ear on
+2026-12-04: harsh sounds out, and a sound that isn't its drum in when it
+sits well. The Renoise take now plays those picks as Surge XT patches named
+in the score (REQ-REN-15), with no SuperCollider. Getting it to pass taught
+four things, each now in the spec. Surge XT seeds its chance from the
+clock, and Dean chose to keep such voices as picked (2026-11-30), so the
+checks that hold one render to another leave them out. A patch can sound
+away from the keys it's played on: Bass N4 sat two octaves down, and Dean
+chose to move its notes up rather than change the patch. A plug-in hears
+an accent as velocity, so a voice's level comes from a plain note. And
+whatever rings into the moment after the kick hides the pump, in Surge XT
+as with samples: the kick's envelope is turned shorter in the score, and
+the Renoise take ducks the stab, which rings on where SuperCollider's is
+short. With that, BM-LTFS-01 passed in both engines on 2026-12-05: the
+first version of the free remix (PR #71).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

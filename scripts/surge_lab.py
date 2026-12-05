@@ -73,6 +73,7 @@ the knobs that move.
 from __future__ import annotations
 
 import argparse
+import bisect
 import html
 import json
 import math
@@ -1615,11 +1616,14 @@ def voice_match(block: str, voice: str) -> Path:
 def target_match(cfg: Config, target: str, block: str, voice: str) -> Match | None:
     """What a voice is fitted to with --target: the sound the same voice plays
     in ``target`` (Dean, 2026-12-05: BM-LTDJ-01 for BM-LTFS-01). A drum's
-    sample is heard for up to SAMPLE_SPAN_S, as the voice's match file plays
-    its reference (its notes and weights; without one, a hit at middle C,
-    its pitch not counted). A synth's one-shot is its first note, chord and
-    all, as the one-shot plays it. None when the target hasn't the voice, or
-    plays it from a recording (the song's horn has its own match file)."""
+    sample is heard for as long as the target lets a hit sound (up to
+    SAMPLE_SPAN_S, its ``seconds``, or until the voice that chokes it hits),
+    and a patch plays it as the Renoise take plays a hit, for a sixteenth
+    note, with the voice's match file's notes and weights (without one, at
+    middle C, its pitch not counted). A synth's one-shot is its first note,
+    chord and all, as the one-shot plays it. None when the target hasn't the
+    voice, or plays it from a recording (the song's horn has its own match
+    file)."""
     from mph.match.matchfile import Match, Play, Reference, load  # noqa: PLC0415
 
     theirs = score.load(target)
@@ -1639,8 +1643,8 @@ def target_match(cfg: Config, target: str, block: str, voice: str) -> Match | No
     else:
         own = voice_match(block, voice)
         like = load(own) if own.is_file() else None
-        span = min(frames / rate, SAMPLE_SPAN_S)
-        held = like.play.length_s if like else theirs.beat_s / 4
+        span = min(frames / rate, SAMPLE_SPAN_S, heard_for(theirs, sound))
+        held = theirs.beat_s / 4  # as the Renoise take holds a hit (REQ-REN-13)
         play = Play(like.play.notes if like else (sc.hz(HIT),), 0.0, min(held, span))
         weights = like.weights if like else (("pitch", 0.0),)
     reference = Reference(path=str(path), start_s=0.0, end_s=span, what=what)
@@ -1648,6 +1652,24 @@ def target_match(cfg: Config, target: str, block: str, voice: str) -> Match | No
         voice, target, Path(f"{target}-{voice}.toml"), sound.sound.synth or "sample", reference,
         play, (), weights=weights,
     )  # fmt: skip
+
+
+def heard_for(loaded: score.Score, voice: score.Voice) -> float:
+    """How long a score lets one of a voice's hits sound: its length limit
+    (``seconds``), or until a voice that chokes it hits (the median over its
+    hits), whichever is shorter; inf when neither cuts it."""
+    limit = voice.seconds or math.inf
+    chokers = {v.name for v in loaded.voices if voice.name in v.chokes}
+    if not chokers:
+        return limit
+    events = score.events(loaded)
+    cuts = sorted(e.time_s for e in events if e.voice in chokers)
+    gaps = []
+    for hit in sorted(e.time_s for e in events if e.voice == voice.name):
+        after = bisect.bisect_right(cuts, hit + 1e-9)
+        if after < len(cuts):
+            gaps.append(cuts[after] - hit)
+    return min(limit, float(np.median(gaps))) if gaps else limit
 
 
 def target_sound(

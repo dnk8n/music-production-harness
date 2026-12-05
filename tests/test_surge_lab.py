@@ -980,6 +980,39 @@ def target(lab: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     return tmp_path
 
 
+CUT_KIT = """
+id = "BM-CUT-00"
+bpm = 120
+bars = 1
+
+[voices.chh]
+grid = "x x . x x x . x x x . x x x . x"
+chokes = ["ohh"]
+sound = { synth = "mph_hat909" }
+
+[voices.ohh]
+grid = ". . o . . . o . . . o . . . o ."
+sound = { synth = "mph_hat909" }
+
+[voices.ride]
+grid = "x . x . x . x . x . x . x . x ."
+seconds = 0.24
+sound = { synth = "mph_ride909" }
+"""
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_target_drum_is_heard_for_as_long_as_its_score_lets_a_hit_sound(
+    lab: ModuleType,
+) -> None:
+    # BM-LTDJ-01 cuts its ride at 0.24 s, and its closed hat chokes its open
+    # hat a sixteenth after each (2026-12-05).
+    kit = score.parse(tomllib.loads(CUT_KIT))
+    assert lab.heard_for(kit, kit.voice("ohh")) == pytest.approx(0.125)  # until the next chh
+    assert lab.heard_for(kit, kit.voice("ride")) == pytest.approx(0.24)  # its length limit
+    assert lab.heard_for(kit, kit.voice("chh")) == float("inf")  # nothing cuts it
+
+
 @pytest.mark.req("REQ-REN-14")
 def test_each_voice_is_aimed_at_its_sound_in_a_target_benchmark(
     lab: ModuleType, surge_data: Path, target: Path, ffmpeg: FakeRunner
@@ -990,6 +1023,7 @@ def test_each_voice_is_aimed_at_its_sound_in_a_target_benchmark(
     assert kick.reference.what.startswith("BM-TGT-00's kick, the sample abababababab")
     assert kick.play.notes == (lab.sc.hz(lab.HIT),) and dict(kick.weights) == {"pitch": 0.0}
     assert kick.reference.end_s == pytest.approx(0.6)  # the whole sample, up to a second
+    assert kick.play.length_s == pytest.approx(0.125)  # held a sixteenth, as the take holds a hit
     bass = lab.target_match(cfg, "BM-TGT-00", "tiny-block", "bass")
     assert bass.reference.path.endswith("0123456789abcdef/sounds/bass.wav")
     assert bass.play.notes == (lab.sc.hz(36),)  # its first note, C2, as the one-shot plays it

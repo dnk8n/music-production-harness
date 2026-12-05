@@ -493,9 +493,12 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   fit's.
 - **A target:** with `--target BM-ID`, each voice is aimed at the sound the
   same voice plays in another benchmark rendered on the Mac, instead of its
-  match file: a sample by its hash in the catalogue, heard for up to a
-  second as the voice's match file plays its reference (without one, a hit
-  at middle C with its pitch not counted), or a synth's one-shot (its first
+  match file: a sample by its hash in the catalogue, heard for as long as
+  the target lets one of its hits sound (up to a second, its length limit,
+  or until the voice that chokes it hits, the median over its hits), and
+  played as the Renoise take plays a hit, for a sixteenth note, with the
+  voice's match file's notes and weights (without one, at middle C with
+  its pitch not counted); or a synth's one-shot (its first
   note, chord and all) from the target's newest render that kept one, or
   from the block's own when the block plays that voice on the same synth
   with the same settings. A voice the target hasn't, or plays from a
@@ -585,7 +588,11 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   patch (One Note IDM) and the rim a bass (Happy Bass 2), all near 120 to
   320 Hz, where BM-LTDJ-01's sit at 1.4 to 9.7 kHz. A bass patch that sits
   two octaves down had already needed a transpose. Its tonal voices are
-  SuperCollider synths, so their one-shots are their sound.
+  SuperCollider synths, so their one-shots are their sound. BM-LTDJ-01
+  cuts its ride at 0.24 s and its rim at 0.2 s, and its closed hat chokes
+  its open hat a sixteenth after each, so a whole sample isn't what it
+  plays; the ride's match file held its note for 0.93 s, where the Renoise
+  take holds a hit for a sixteenth note (REQ-REN-13).
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page
 

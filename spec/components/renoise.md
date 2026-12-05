@@ -36,6 +36,7 @@ throwaway warm-up render first and measures only the renders after it. A
 song with a mix (REQ-REN-10) renders its stems dry: each stem with the
 strip devices, the sends and the master's devices switched off and its duck
 on, and each sidechain target once more with its duck off too (REQ-REN-11).
+A plug-in voice's Choke stays on in every render (REQ-REN-13).
 A take renders its mix, then every voice's stem in the score's order, then
 its dry renders, and renoise-check renders in the same order, because the
 first render after a switch from the mix can start quieter on a track whose
@@ -105,7 +106,8 @@ volume, so every track's own volume starts at 0 dB, free for mixing by hand.
 Every track also has a filter device that starts bypassed, unless its
 voice's strip already filters it (REQ-REN-10). Notes
 use the volume and delay columns, so velocity and swing are visible and
-editable in the pattern. Choked voices get a note-off.
+editable in the pattern. Choked voices get a note-off (and a plug-in
+voice its Choke as well, REQ-REN-13).
 - **Why:** Dean should be able to tame a sound, or move a note, without
   adding anything first.
 - **Verify:** test
@@ -351,6 +353,16 @@ the two overlap and plays them legato, gliding if its patch says so: a
 Renoise glide (0Gxx) moves a sample's pitch, not a plug-in's. A track has at
 most 12 note columns, so a score whose tied chord needs more fails.
 
+A plug-in voice that another voice chokes (BM-DRUM-06) also gets a Gainer
+named Choke, first on its track, with its smoothing off as the Duck's is
+(REQ-REN-11). Its gain is automated: 0 dB, but silent from the first hit
+that chokes the voice after each of its notes until its next note. The cut
+and the way back are drawn one tick early, as the duck is, so the cut lands
+on the choking hit's own tick and the voice is open again on its next
+note's tick. The Choke stays on in every render, stems and dry ones too
+(REQ-REN-03), since a choke is part of how the voice plays, and the voice
+still gets its note-offs (REQ-REN-06).
+
 A song with a plug-in starts with a lead-in: an empty pattern named
 "lead-in", of whole bars and at least two seconds long, before the music's
 first pattern. Every render plays it, and mph cuts it off each render before
@@ -394,12 +406,22 @@ its preset data, so a change in either comes to light in one run.
   of plug-ins, Surge XT among them, for years, and an empty pattern before
   the music is the known way round it. Two seconds is five times the
   longest loss measured, and a pattern of whole bars reads as a lead-in to
-  anyone who opens the song.
+  anyone who opens the song. A note-off only sends a plug-in's note into
+  its release, which lasts as long as its patch says: in the same take,
+  Surge XT's T8 Cymbal on the open hat was still 0.1 dB under its peak
+  just after each closed hat that chokes it, where BM-DRUM-06 wants it 60 dB
+  down. A sample stops within about 7 ms of its note-off because its
+  instrument fades it out; Renoise has nothing like that for a plug-in, and
+  two Surge XTs share no choke group. An automated Gainer cuts any plug-in
+  the same way, as the Duck draws a pump, and Dean can see and move each
+  cut in the automation editor. The cut is a step, as a gate's is, and the
+  closed hat that makes it covers it.
 - **Verify:** test, with the fake Renoise, whose plug-ins lose the notes
-  that start in a render's first 0.4 s; inspect on the Mac with
-  `scripts/renoise-check`: Surge XT loads, takes a patch and plays it, the
-  same way twice, and each song's first chord, after the lead-in, starts on
-  its line
+  that start in a render's first 0.4 s and ring for 0.3 s after a
+  note-off; inspect on the Mac with `scripts/renoise-check`: Surge XT
+  loads, takes a patch and plays it, the same way twice, and each song's
+  first chord, after the lead-in, starts on its line; measure BM-DRUM-06's
+  choke check on a Renoise take whose open hat plays Surge XT (BM-LTFS-01)
 
 ### REQ-REN-14: A sound lab for Surge XT
 `scripts/surge_lab.py` explores Surge XT's sounds for a block's voices on

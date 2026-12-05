@@ -169,6 +169,15 @@ note overlaps the next in the other columns so the synth plays it legato
   state: a patched VST3 Surge XT played the sine its state held while
   Renoise still showed "Classic" (renoise-check, 2026-11-29). Judge a
   patched plug-in by its state and its render, not by what Renoise shows.
+- A note-off only sends a plug-in's note into its release, as long as the
+  patch makes it: in BM-LTFS-01's take (2026-12-05) Surge XT's T8 Cymbal
+  rang on through the closed hat that chokes it, 0.1 dB under its peak. So
+  a plug-in voice that another voice chokes gets a Gainer named Choke,
+  first on its track and on in every render, automated silent from the
+  first choking hit after each of its notes until its next note
+  (`mixplan.choke_curve`, REQ-REN-13). Samples choke by note-off alone. The
+  fake's Surge XT rings 0.3 s after a note-off, so without the Choke the
+  choke check fails in tests too.
 
 ## A lab pick in the Renoise take
 

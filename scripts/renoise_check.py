@@ -713,17 +713,17 @@ def plugged_song(
     )
 
 
-def lead_s() -> float:
+def lead_in_s() -> float:
     """How long the lead-in of P, Q and R lasts (REQ-REN-13): a bar at 120 BPM."""
     loaded = score.load_text(f'id = "RC-PLUG"\nbpm = 120\nbars = 2\n{PLUGGED.format(name="x")}')
-    return float(song_plan.lead_bars(loaded) * loaded.bar_s)
+    return float(song_plan.lead_in_bars(loaded) * loaded.bar_s)
 
 
 def read_plugged(path: Path) -> tuple[np.ndarray, int]:
     """A render of P, Q or R, from the music's first line: after the lead-in
     every render of a song with a plug-in starts with (REQ-REN-13)."""
     data, rate = audio.read(path)
-    return data[round(lead_s() * rate) :], rate
+    return data[round(lead_in_s() * rate) :], rate
 
 
 def on_its_line(path: Path) -> list[str]:
@@ -1213,10 +1213,10 @@ class Check:
         late = [line for path in sorted(folder.glob("P *.wav")) for line in on_its_line(path)]
         if late:
             raise CheckFailed(
-                f"{SURGE} lost the notes its renders start with, after a {lead_s():g} s "
+                f"{SURGE} lost the notes its renders start with, after a {lead_in_s():g} s "
                 "lead-in:\n  " + "\n  ".join(late)
             )
-        print(f"P's first chords start on their line, after a {lead_s():g} s lead-in")
+        print(f"P's first chords start on their line, after a {lead_in_s():g} s lead-in")
         print(f"what {SURGE}'s parameters show (lowest | default | highest):")
         report_devices(outcome)
         path = found["au"]["path"]

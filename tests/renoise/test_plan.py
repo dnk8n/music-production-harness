@@ -496,16 +496,16 @@ def test_a_song_with_a_plug_in_starts_with_a_lead_in_of_whole_bars() -> None:
     # Mac, 2026-12-05): the music starts after at least two seconds, in bars.
     song = planned(CHORDS, surge)
     assert song["lead"] == {"lines": 32, "name": "lead-in"}  # a bar at 8 lines a beat
-    assert song_plan.lead_s(song) == 2.0
+    assert song_plan.lead_in_s(song) == 2.0
     assert song["patterns"] == song_plan.patterns(loaded, cast("int", song["lines"]))
     faster = planned(CHORDS.replace("bpm = 120", "bpm = 150"), surge)
     assert (
-        song_plan.lead_bars(score.load_text(CHORDS.replace("bpm = 120", "bpm = 150"))),
-        song_plan.lead_s(faster),
+        song_plan.lead_in_bars(score.load_text(CHORDS.replace("bpm = 120", "bpm = 150"))),
+        song_plan.lead_in_s(faster),
     ) == (2, 3.2)
     # Samples play from a render's first sample, so a song of them needs none.
     assert "lead" not in planned(CHORDS, sampled)
-    assert song_plan.lead_s(planned(CHORDS, sampled)) == 0.0
+    assert song_plan.lead_in_s(planned(CHORDS, sampled)) == 0.0
 
 
 @pytest.mark.lua

@@ -1,5 +1,5 @@
 """The bridge tool builds a song's mixer and sampled synths (spec/components/renoise.md,
-REQ-REN-03, REQ-REN-09 to REQ-REN-12).
+REQ-REN-03, REQ-REN-09 to REQ-REN-13).
 
 build.lua and mixer.lua run under Lua 5.1 against fake_renoise.lua, whose
 devices are named and show their values as Renoise 3.5.4's do ("2.50 kHz",
@@ -332,9 +332,9 @@ def test_lanes_and_the_duck_are_automated(tmp_path: Path) -> None:
     gains = {p["time"]: 20 * math.log10(4 * p["value"]) for p in duck[0]["points"]}
     assert gains[1.0] == pytest.approx(-12.0, abs=0.01)  # a tick into the first dip
     assert number(shows(built, 2, "Duck")["Gain"]) == pytest.approx(gains[1.0], abs=0.01)
-    lead_s, kick = LINE_S / 16, 8 * LINE_S  # 16 ticks a line; the next kick
-    assert gains[slot(kick - lead_s)] == pytest.approx(0.0, abs=0.01)  # 0 dB a tick before it
-    assert gains[slot(kick - lead_s + 0.002)] == pytest.approx(-12.0, abs=0.01)  # 2 ms on
+    early_s, kick = LINE_S / 16, 8 * LINE_S  # 16 ticks a line; the next kick
+    assert gains[slot(kick - early_s)] == pytest.approx(0.0, abs=0.01)  # 0 dB a tick before it
+    assert gains[slot(kick - early_s + 0.002)] == pytest.approx(-12.0, abs=0.01)  # 2 ms on
     # The stab's echo throw: silent, open for a quarter bar at bar 3.5, silent again.
     throw = lanes(built, 3, "Amount")
     drop = next(t for t in throw if t["pattern"] == 2)
@@ -454,6 +454,58 @@ def test_renders_switch_devices_by_role(tmp_path: Path, mode: str, on: set[str])
     del switched[("kick", "Filter")]
     assert {name for (_, name), active in switched.items() if active} == on
     assert all(active == (name in on) for (_, name), active in switched.items())
+
+
+HATS = """
+id = "BM-HATS"
+title = "An open hat on Surge XT that a closed hat chokes"
+bpm = 120
+bars = 1
+
+[voices.chh]
+grid = "x x . x x x . x x x . x x x . x"
+sound = { role = "hat" }
+chokes = ["ohh"]
+
+[voices.ohh]
+grid = ". . o . . . o . . . o . . . o ."
+sound = { role = "hat_open" }
+"""
+
+
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.req("REQ-REN-03")
+@pytest.mark.parametrize("mode", ["mix", "stem", "dry"])
+def test_a_choked_plug_in_voice_has_a_choke_on_in_every_render(tmp_path: Path, mode: str) -> None:
+    loaded = score.load_text(HATS)
+    chh = tmp_path / "chh.wav"
+    chh.write_bytes(b"x")
+    tracks = [
+        song_plan.Track("chh", str(chh), 1.0),
+        song_plan.Track("ohh", "", 1.0, plugin=song_plan.Plugin("Surge XT")),
+    ]
+    song = song_plan.song(loaded, score.events(loaded), tracks, rate=48000, save="x", renders=[])
+    built = build(tmp_path, song, mode)
+    assert built.get("error") is None
+    assert devices(built, 2) == [("Choke", GAINER, True), ("Filter", FILTER, False)]
+    assert preset(built, 2, "Choke")["SmoothParameterChanges"] == "false"
+    assert shows(built, 2, "Choke")["Gain"] == "0.000 dB"
+    switched = {
+        (track["name"], device["display_name"]): device["active"]
+        for track in built["switched"]
+        for device in track["devices"]
+    }
+    assert switched[("ohh", "Choke")] is True
+    # Its automation is in the music's patterns, after the lead-in: open (the
+    # Gainer's 0 dB is a quarter of its range), cut a tick before the closed
+    # hat at step 3, open again a tick before the open hat's next note.
+    assert built["pattern_names"][0] == "lead-in"
+    first, *_ = lanes(built, 2, "Gain")
+    assert first["pattern"] == 2
+    values = {p["time"]: p["value"] for p in first["points"]}
+    assert values[1.0] == 0.25
+    assert values[1 + 3 - 1 / 16 - 1 / 256] == 0.25 and values[1 + 3 - 1 / 16] == 0
+    assert values[1 + 6 - 1 / 16 - 1 / 256] == 0 and values[1 + 6 - 1 / 16] == 0.25
 
 
 @pytest.mark.req("REQ-REN-03")

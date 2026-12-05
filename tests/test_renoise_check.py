@@ -198,9 +198,9 @@ class Renoise:
         plan.unlink()
         assert built.get("error") is None, built["error"]
         plugins = built["shown"]["plugins"]
-        lead_s = song_plan.lead_s(song)
+        lead_in_s = song_plan.lead_in_s(song)
         for n, render in enumerate(song["renders"]):
-            sound = chord(sine_held(plugins[render["solo"] - 1]["preset"]), lead_s, self.lost_s)
+            sound = chord(sine_held(plugins[render["solo"] - 1]["preset"]), lead_in_s, self.lost_s)
             if n == 0:  # a fresh song's first render starts ~30 samples late (REQ-REN-03)
                 sound = np.concatenate([np.zeros((30, 1)), sound])[: len(sound)]
             audio.write_float(Path(render["file"]), sound, 48000)
@@ -218,7 +218,7 @@ def sine_held(preset: str) -> bool:
     return surge.value(patch, "a_osc1_type") == "1" and float(feedback or 0) == 0
 
 
-def chord(sine: bool, lead_s: float, lost_s: float) -> np.ndarray:
+def chord(sine: bool, lead_in_s: float, lost_s: float) -> np.ndarray:
     """A render of a song of Surge XT tracks: a loud click at the very start,
     as some of Surge XT's renders have (renoise-check, 2026-11-29), and then
     C3, E3 and G3 as sines or as saws (ten harmonics) from the music's first
@@ -226,13 +226,13 @@ def chord(sine: bool, lead_s: float, lost_s: float) -> np.ndarray:
     chord that starts in the render's first ``lost_s`` is lost until the
     next one, a second into the music (Dean's Mac, 2026-11-29 to 2026-12-05)."""
     rate = 48000
-    first = 1.0 if lead_s < lost_s else 0.0
+    first = 1.0 if lead_in_s < lost_s else 0.0
     t = np.arange(round((3 - first) * rate)) / rate
     harmonics = range(1, 2) if sine else range(1, 11)
     found = sum(
         np.sin(2 * np.pi * hz * k * t) / k for hz in (130.81, 164.81, 196.0) for k in harmonics
     )
-    before = np.zeros(round((lead_s + first) * rate))
+    before = np.zeros(round((lead_in_s + first) * rate))
     before[:200] = 0.8  # 4 ms, louder than the chord
     return np.concatenate([before, 0.1 * np.asarray(found)])[:, None]
 

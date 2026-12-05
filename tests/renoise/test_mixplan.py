@@ -1,4 +1,5 @@
-"""A score's mix as a Renoise mixer plan (spec/components/renoise.md, REQ-REN-10, REQ-REN-11).
+"""A score's mix as a Renoise mixer plan (spec/components/renoise.md, REQ-REN-10,
+REQ-REN-11, REQ-REN-13).
 
 The plan is plain data for the bridge tool; ``test_mixer.py`` builds it in
 the fake Renoise.
@@ -20,7 +21,7 @@ from tests.bench.test_mix import mixed
 
 LINE_S = 0.125  # 120 BPM, 4 lines a beat
 TPL = 16  # ticks a line
-LEAD_S = LINE_S / TPL  # the duck is drawn one tick early
+EARLY_S = LINE_S / TPL  # the duck is drawn one tick early
 
 
 def slot(seconds: float) -> float:
@@ -117,9 +118,9 @@ def test_a_mix_becomes_devices_send_tracks_and_a_master() -> None:
         ("Level", "master"),
     ]
     assert mixplan.MODES == {
-        "mix": ("duck", "strip", "send", "effect", "master"),
-        "stem": ("duck",),
-        "dry": (),
+        "mix": ("choke", "duck", "strip", "send", "effect", "master"),
+        "stem": ("choke", "duck"),
+        "dry": ("choke",),  # a choke is part of how a plug-in voice plays (REQ-REN-13)
     }
 
 
@@ -163,10 +164,10 @@ def test_the_duck_dips_at_every_hit() -> None:
     assert params(mixer["tracks"][1]["devices"][0])["Gain"] == (points[0][1], "dB")
     # The second kick, a beat in: 0 dB a tick before it, the full 12 dB 2 ms
     # later, then a half-cosine back over 400 ms, with a point every 1/32 of it.
-    start = slot(0.5 - LEAD_S)
+    start = slot(0.5 - EARLY_S)
     assert [start, 0.0] in points
-    assert [slot(0.502 - LEAD_S), pytest.approx(-12.0)] in points
-    release = [p for p in points if start < p[0] <= slot(0.902 - LEAD_S)]
+    assert [slot(0.502 - EARLY_S), pytest.approx(-12.0)] in points
+    release = [p for p in points if start < p[0] <= slot(0.902 - EARLY_S)]
     assert len(release) == 1 + mixplan.RELEASE_POINTS
     assert release[-1][1] == 0.0
     assert all(b[1] >= a[1] for a, b in itertools.pairwise(release))
@@ -288,3 +289,93 @@ def test_the_duck_starts_where_its_automation_does() -> None:
     # Each later kick: 0 dB a tick before it, the floor on its own line.
     points = dict((t, v) for t, v in bass["automation"][0]["patterns"][0]["points"])
     assert points[1 + 16 - 1 / 16] == 0.0 and points[1 + 16] == pytest.approx(-24.0, abs=0.01)
+
+
+HATS = """
+id = "X"
+bpm = 120
+bars = 1
+
+[voices.chh]
+grid = "x x . x x x . x x x . x x x . x"
+sound = { role = "hat" }
+chokes = ["ohh"]
+
+[voices.ohh]
+grid = ". . o . . . o . . . o . . . o ."
+sound = { role = "hat_open" }
+"""
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_plug_in_voice_another_voice_chokes_gets_a_choke() -> None:
+    loaded = score.load_text(HATS)
+    events = score.events(loaded)
+
+    def mixer(plugged: tuple[str, ...]) -> dict[str, Any] | None:
+        return mixplan.plan(
+            loaded, events, [16], line_s=LINE_S, lpb=4, bar_lines=16, tpl=TPL, plugged=plugged
+        )
+
+    # Sampled hats choke by note-off alone (REQ-REN-06), and this score has no
+    # mix, so it needs no mixer; nor does a closed hat on a plug-in.
+    assert mixer(()) is None and mixer(("chh",)) is None
+    found = mixer(("ohh",))
+    assert found is not None
+    chh, ohh = found["tracks"]
+    assert [(d["name"], d["role"]) for d in chh["devices"]] == [("Filter", "spare")]
+    assert [(d["name"], d["role"]) for d in ohh["devices"]] == [
+        ("Choke", "choke"),
+        ("Filter", "spare"),
+    ]
+    # A Gainer that steps at the tick that reads it, as the Duck does, open
+    # where the song starts.
+    choke = ohh["devices"][0]
+    assert choke["path"] == mixplan.GAINER
+    assert params(choke) == {
+        "SmoothParameterChanges": ("false", "preset"),
+        "Gain": (0.0, "dB"),
+    }
+    cut = lane(ohh, 1)
+    assert cut["names"] == ["Gain"] and cut["unit"] == "dB"
+    points = dict((t, v) for t, v in cut["patterns"][0]["points"])
+    silent = mixplan.SILENT_DB
+    # The open hat at step 2; the closed hat at step 3 cuts it, until the open
+    # hat's next note at step 6, both drawn one tick early. The closed hats at
+    # steps 4 and 5 find it cut already.
+    step = loaded.step_s
+    assert points[1.0] == 0.0
+    assert points[slot(3 * step - EARLY_S) - 1 / 256] == 0.0
+    assert points[slot(3 * step - EARLY_S)] == silent
+    assert points[slot(6 * step - EARLY_S) - 1 / 256] == silent
+    assert points[slot(6 * step - EARLY_S)] == 0.0
+    # After its last note (step 14), the cut at step 15 lasts to the end.
+    assert points[slot(15 * step - EARLY_S)] == silent
+    assert points[16 + 255 / 256] == silent
+    assert sorted(v for v in points.values() if v == silent) == [silent] * 2 * 4
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_choke_cuts_from_the_first_choking_hit_after_each_note_until_the_next() -> None:
+    timeline = mixplan.Timeline((64,), LINE_S, 4, 16)
+    # Notes at 0.25 s and 0.75 s; a choking hit before the first note has
+    # nothing to cut, a second one finds it cut already, and one with the next
+    # note leaves that note alone.
+    curve = mixplan.choke_curve([0.25, 0.75], [0.0, 0.375, 0.5, 0.75, 1.0], timeline)
+
+    def at(seconds: float) -> tuple[float, float]:  # just before, and at
+        line = seconds / LINE_S
+        return curve.before(line), curve.value(line)
+
+    silent = mixplan.SILENT_DB
+    assert curve.times == (0.375 / LINE_S, 0.75 / LINE_S, 1.0 / LINE_S)
+    assert at(0.0) == (0.0, 0.0)
+    assert at(0.375) == (0.0, silent)
+    assert at(0.5) == (silent, silent)
+    assert at(0.75) == (silent, 0.0)
+    assert at(0.9) == (0.0, 0.0)
+    assert at(1.0) == (0.0, silent)
+    assert at(10.0) == (silent, silent)
+    # Drawn early, it moves with no change in shape.
+    early = mixplan.choke_curve([0.25, 0.75], [0.375], timeline, early_s=EARLY_S)
+    assert early.times == ((0.375 - EARLY_S) / LINE_S, (0.75 - EARLY_S) / LINE_S)

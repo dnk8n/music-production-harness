@@ -917,10 +917,10 @@ def _read_render(path: Path, rate: int, leads: Mapping[str, float] | None = None
     return data[round((leads or {}).get(str(path), 0.0) * rate) :]
 
 
-def _leads(job: Mapping[str, Any]) -> dict[str, float]:
+def _lead_ins(job: Mapping[str, Any]) -> dict[str, float]:
     """Each render file of a job, and how long its song's lead-in lasts (REQ-REN-13)."""
     return {
-        str(wanted["file"]): song_plan.lead_s(song)
+        str(wanted["file"]): song_plan.lead_in_s(song)
         for song in job["songs"]
         for wanted in song["renders"]
     }
@@ -1081,7 +1081,7 @@ def _plug_in(
     job, hits = level_job(setup, voices, plugins)
     run(job, "levels")
     (work / "level-warm-up.wav").unlink(missing_ok=True)
-    leads = _leads(job)
+    leads = _lead_ins(job)
     gains, rang, sounds, chance = {}, {}, {}, []
     for voice, hit in zip(voices, hits, strict=True):
         data = _read_render(work / f"level-{voice.name}.wav", setup.rate, leads)
@@ -1151,7 +1151,7 @@ def _render_renoise(
         raise
     _keep_devices(setup.folder, outcome)
     frames = round(score.length_s * setup.rate)
-    leads = _leads(job)
+    leads = _lead_ins(job)
 
     def take(file: str, length: int) -> audio.Audio:
         return _fit(_read_render(work / file, setup.rate, leads), length)

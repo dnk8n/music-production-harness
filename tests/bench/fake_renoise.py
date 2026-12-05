@@ -18,9 +18,10 @@ every render, as Surge XT does: it seeds its chance from the clock
 (REQ-REN-15). A plug-in loses the notes that start in a render's first
 WAKE_S, as Surge XT in Renoise did on Dean's Mac (2026-12-05); a song with a
 plug-in plays its lead-in first (REQ-REN-13), an empty stretch every render
-starts with. A render in the "mix" or "stem" mode ducks each target
-with its Duck's automation (REQ-REN-11); the fake has no other mixer, so a
-mix's master is its ducked tracks' sum, without the tracks a render mutes.
+starts with. A render applies each track's Choke and Duck automation
+(REQ-REN-13, REQ-REN-11) where the plan's modes leave them on, as the tool
+switches devices by role; the fake has no other mixer, so a mix's master is
+its tracks' sum, without the tracks a render mutes.
 Its result lists one device kind's parameters, and each mixed song (with no
 devices shown), as the real tool's does, and each plug-in's preset data: the
 patch it was given, or its own state framed as an Audio Unit's (REQ-REN-15).
@@ -40,11 +41,12 @@ import numpy as np
 import soundfile
 import soxr
 
-from mph.bench import audio
+from mph.bench import audio, mix
 from mph.renoise import bridge, surge
 from tests.renoise import lua
 
 FULL = 0x80
+GAINER = "Audio/Effects/Native/Gainer"
 PLUGIN_LEVEL = 0.25  # the fake Surge XT's peak at full velocity and unit volume
 PLUGIN_DECAY = 3.0  # per second
 PLUGIN_RELEASE_S = 0.3
@@ -143,7 +145,7 @@ def _player(
     return piece
 
 
-def _lead(song: dict[str, Any]) -> int:
+def _lead_in(song: dict[str, Any]) -> int:
     """How many frames of a render the song's lead-in takes (REQ-REN-13)."""
     line_s = 60.0 / float(song["bpm"]) / float(song["lpb"])
     lines = float(song.get("lead", {}).get("lines", 0))
@@ -163,7 +165,7 @@ def _track(
     release = round(float(release_s) * rate)
     out = np.zeros((frames, 2), np.float32)
     notes = [n for n in track["notes"] if "glide" not in n]  # a glide bends the note before it
-    lead = _lead(song)
+    lead = _lead_in(song)
     starts = [lead + round((n["line"] + n["delay"] / 256) * line_s * rate) for n in notes]
     for n, note in enumerate(notes):
         if note.get("off"):
@@ -183,56 +185,73 @@ def _track(
     return out
 
 
-def _duck(song: dict[str, Any], index: int, frames: int) -> np.ndarray | None:
-    """The gain a track's Duck is automated to, sample by sample, or None."""
+def _automated(song: dict[str, Any], index: int, frames: int) -> dict[str, np.ndarray]:
+    """The gain each of a track's automated Gainers (its Choke, its Duck) is
+    automated to, sample by sample, by role. Silence is the Gainer's lowest
+    value, as the tool sets it."""
     mixer = song.get("mix")
     if mixer is None:
-        return None
+        return {}
     planned = mixer["tracks"][index]
-    roles = [d["role"] for d in planned["devices"]]
-    if "duck" not in roles:
-        return None
-    lane = next(a for a in planned["automation"] if a["device"] == roles.index("duck") + 1)
     line_s = 60.0 / song["bpm"] / song["lpb"]
     starts = np.cumsum([0] + [p["lines"] for p in song["patterns"]])
-    lead_s = _lead(song) / song["rate"]
-    times, gains = [], []
-    for part in lane["patterns"]:
-        for time, db in part["points"]:
-            times.append(lead_s + (starts[part["pattern"] - 1] + time - 1) * line_s)
-            gains.append(10 ** (db / 20))
+    lead_in_s = _lead_in(song) / song["rate"]
     seconds = np.arange(frames) / song["rate"]
-    gain: np.ndarray = np.interp(seconds, times, gains).astype(np.float32)
-    return gain[:, None]
+    found = {}
+    for lane in planned["automation"]:
+        device = planned["devices"][lane["device"] - 1]
+        if device["path"] != GAINER or device["role"] not in ("choke", "duck"):
+            continue
+        times, gains = [], []
+        for part in lane["patterns"]:
+            for time, db in part["points"]:
+                times.append(lead_in_s + (starts[part["pattern"] - 1] + time - 1) * line_s)
+                gains.append(0.0 if db <= mix.SILENT_DB else 10 ** (db / 20))
+        found[device["role"]] = np.interp(seconds, times, gains).astype(np.float32)[:, None]
+    return found
+
+
+def _heard(
+    track: np.ndarray, gains: dict[str, np.ndarray], song: dict[str, Any], mode: str | None
+) -> np.ndarray:
+    """A track through its automated Gainers that the render's mode leaves on."""
+    on = song.get("modes", {}).get(mode or "mix", ())
+    for role, gain in gains.items():
+        if role in on:
+            track = track * gain
+    return track
 
 
 def perform(job: dict[str, Any]) -> list[str]:
     files = []
     for song in job["songs"]:
         line_s = 60.0 / song["bpm"] / song["lpb"]
-        frames = _lead(song) + round(song["lines"] * line_s * song["rate"])
+        frames = _lead_in(song) + round(song["lines"] * line_s * song["rate"])
         steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
-        ducks = [_duck(song, n, frames) for n in range(len(steady))]
+        automated = [_automated(song, n, frames) for n in range(len(steady))]
         Path(song["save"]).write_bytes(b"fake xrns")
         for wanted in song["renders"]:
             chance = np.random.default_rng(next(CHANCE))
-            dry = [
-                _track(song, t, frames, chance) if s is None else s
-                for s, t in zip(steady, song["tracks"], strict=True)
+            tracks = [
+                _heard(
+                    _track(song, t, frames, chance) if s is None else s,
+                    gains,
+                    song,
+                    wanted.get("mode"),
+                )
+                for s, t, gains in zip(steady, song["tracks"], automated, strict=True)
             ]
-            ducked = [t if d is None else t * d for t, d in zip(dry, ducks, strict=True)]
-            tracks = dry if wanted.get("mode") == "dry" else ducked
             solo, muted = wanted.get("solo"), set(wanted.get("mute", ()))
             heard = [
                 t for n, t in enumerate(tracks, start=1) if n not in muted and solo in (None, n)
             ]
-            mix = np.sum(heard, axis=0) if heard else np.zeros((frames, 2), np.float32)
-            audio.write_float(Path(wanted["file"]), mix, song["rate"])
+            master = np.sum(heard, axis=0) if heard else np.zeros((frames, 2), np.float32)
+            audio.write_float(Path(wanted["file"]), master, song["rate"])
             files.append(wanted["file"])
     return files
 
 
-DESCRIBED = {"Audio/Effects/Native/Gainer": [{"name": "Gain", "shows": ["-INF dB", "0.000 dB"]}]}
+DESCRIBED = {GAINER: [{"name": "Gain", "shows": ["-INF dB", "0.000 dB"]}]}
 
 
 def _preset(plugin: dict[str, Any]) -> str:

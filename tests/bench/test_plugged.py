@@ -1,4 +1,5 @@
-"""A voice that plays Surge XT in the Renoise take (spec/components/renoise.md: REQ-REN-15)."""
+"""A voice that plays Surge XT in the Renoise take (spec/components/renoise.md:
+REQ-REN-13, REQ-REN-15)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import pytest
 
 from mph.bench import audio, levels, render, sc, score
 from mph.bench.score import Plugged, ScoreError, Turn
-from mph.renoise import bridge, surge
+from mph.renoise import bridge, mixplan, surge
 from mph.renoise import plan as song_plan
 from tests.bench.fake_renoise import PLUGIN_LEVEL, FakeRenoise
 from tests.bench.test_render import cfg_for, renoise_ready, runner
@@ -205,7 +206,7 @@ def test_without_its_lead_in_surge_xt_loses_the_notes_a_render_starts_with(
     patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
     monkeypatch.setattr(surge, "DATA", data)
     monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
-    monkeypatch.setattr(song_plan, "lead_bars", lambda _score: 0)
+    monkeypatch.setattr(song_plan, "lead_in_bars", lambda _score: 0)
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
     fake = FakeRenoise(bridge.jobs_dir(cfg))
@@ -218,6 +219,67 @@ def test_without_its_lead_in_surge_xt_loses_the_notes_a_render_starts_with(
     assert entry["gain_db"] == 0.0
     failed = {m["name"] for m in outcome.report["measurements"] if not m["passed"]}  # type: ignore[attr-defined]
     assert "velocity: worst level error" in failed
+
+
+HATS = """
+id = "BM-PLUG-HATS"
+title = "An open hat that plays Surge XT, choked by a closed hat"
+bpm = 120
+bars = 2
+
+[voices.chh]
+grid = "x x . x x x . x x x . x x x . x"
+sound = { synth = "mph_hat909" }
+chokes = ["ohh"]
+
+[voices.ohh]
+grid = ". . o . . . o . . . o . . . o ."
+sound = { synth = "mph_hat909" }
+
+[voices.ohh.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Emu/Drums/T8 Cymbal.fxp"
+"""
+CYMBAL = '<patch revision="21"><meta name="T8 Cymbal" /><parameters /></patch>'
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.parametrize("choked", [True, False])
+def test_a_choke_cuts_a_plug_in_that_rings_on_after_its_note_off(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, choked: bool
+) -> None:
+    # The fake Surge XT, like Surge XT's T8 Cymbal on Dean's Mac (2026-12-05),
+    # rings on after a note-off: only the Choke silences the open hat when the
+    # closed hat plays.
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_3rdparty" / "Emu" / "Drums" / "T8 Cymbal.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(CYMBAL), b"T8 Cymbal"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(render, "load", {"BM-PLUG-HATS": score.load_text(HATS)}.__getitem__)
+    if not choked:
+        off = {
+            mode: tuple(r for r in roles if r != mixplan.CHOKE)
+            for mode, roles in mixplan.MODES.items()
+        }
+        monkeypatch.setattr(mixplan, "MODES", off)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG-HATS", cfg, runner(), None, home=home, clock=fake.clock())
+
+    _, _, (main, _) = (job["songs"] for job in fake.performed)
+    ohh = main["mix"]["tracks"][1]
+    assert [d["name"] for d in ohh["devices"]] == ["Choke", "Filter"]
+    measured = {m["name"]: m for m in outcome.report["measurements"]}  # type: ignore[attr-defined]
+    choke = measured["choke: chh cuts ohh (dB left)"]
+    if choked:
+        assert choke["passed"] and choke["value"] == -200.0  # silent
+        assert [m for m in measured.values() if not m["passed"]] == []
+    else:
+        assert not choke["passed"] and choke["value"] > -6.0  # still ringing
 
 
 @pytest.mark.lua

@@ -32,9 +32,10 @@ Renoise keeps it) and any parameters by the value they show. Its notes are
 MIDI notes, a hit at C-4, with a note-off where each note's gate ends; a
 chord's notes play side by side in note columns of their own, and a tied
 note overlaps the next, in the other columns, so the plug-in plays legato.
-A song with a plug-in starts with a lead-in, an empty pattern of whole bars,
-at least LEAD_S long, because Surge XT loses the notes that start just after
-a render starts; whoever reads a render cuts the lead-in off (``lead_s``).
+A choked plug-in voice also gets a Choke in the mixer (mixplan). A song with
+a plug-in starts with a lead-in, an empty pattern of whole bars, at least
+LEAD_IN_S long, because Surge XT loses the notes that start just after a
+render starts; whoever reads a render cuts the lead-in off (``lead_in_s``).
 """
 
 from __future__ import annotations
@@ -67,8 +68,8 @@ FASTEST_GLIDE = 0xFF
 HEADROOM_DB = 0.0  # REQ-REN-12
 MAX_COLUMNS = 12  # note columns in a Renoise track
 PLAIN_VELOCITY = 0.75  # a plug-in voice's plain notes beside its accents (REQ-REN-13)
-LEAD_S = 2.0  # a song with a plug-in starts with at least this long, in whole bars (REQ-REN-13)
-LEAD_NAME = "lead-in"
+LEAD_IN_S = 2.0  # a song with a plug-in starts with at least this long, in whole bars (REQ-REN-13)
+LEAD_IN_NAME = "lead-in"
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,14 +174,14 @@ def seconds_per_line(score: Score) -> float:
     return score.beat_s / lpb(score)
 
 
-def lead_bars(score: Score) -> int:
+def lead_in_bars(score: Score) -> int:
     """How many empty bars a song with a plug-in starts with (REQ-REN-13): Surge
     XT loses the notes that start in a render's first moments, up to 0.39 s
-    on Dean's Mac (2026-12-05), so the music starts at least LEAD_S in."""
-    return max(1, math.ceil(round(LEAD_S / score.bar_s, 6)))
+    on Dean's Mac (2026-12-05), so the music starts at least LEAD_IN_S in."""
+    return max(1, math.ceil(round(LEAD_IN_S / score.bar_s, 6)))
 
 
-def lead_s(song: Mapping[str, Any]) -> float:
+def lead_in_s(song: Mapping[str, Any]) -> float:
     """How long a planned song's lead-in lasts, which every render of it
     starts with and its reader cuts off; 0 for a song with none."""
     lead = song.get("lead")
@@ -557,7 +558,7 @@ def song(
 ) -> dict[str, Data]:
     """One song for the bridge tool: the plan, its mixer if the score mixes or
     ducks (REQ-REN-10, REQ-REN-11), where to save it, and what to render. A
-    song with a plug-in starts with its lead-in (REQ-REN-13): ``lead_s`` says
+    song with a plug-in starts with its lead-in (REQ-REN-13): ``lead_in_s`` says
     how much of each render to cut."""
     line_s = seconds_per_line(score)
     lines = lines_for(score.length_s if seconds is None else seconds, line_s)
@@ -577,10 +578,18 @@ def song(
         "tracks": plans,
         "renders": list(renders),
     }
-    if any(track.plugin is not None for track in tracks):
-        found["lead"] = {"lines": lead_bars(score) * bar_lines, "name": LEAD_NAME}
+    plugged = {track.name for track in tracks if track.plugin is not None}
+    if plugged:
+        found["lead"] = {"lines": lead_in_bars(score) * bar_lines, "name": LEAD_IN_NAME}
     mixer = mixplan.plan(
-        score, events, lengths, line_s=line_s, lpb=lpb(score), bar_lines=bar_lines, tpl=TPL
+        score,
+        events,
+        lengths,
+        line_s=line_s,
+        lpb=lpb(score),
+        bar_lines=bar_lines,
+        tpl=TPL,
+        plugged=plugged,
     )
     if mixer is not None:
         found["mix"] = mixer

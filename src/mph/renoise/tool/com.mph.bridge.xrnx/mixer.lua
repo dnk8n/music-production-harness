@@ -575,8 +575,9 @@ local function every_track(plan, each)
   end
 end
 
--- Turns each planned device on or off for a kind of render (REQ-REN-03):
--- "mix", as built; "stem", with only the ducks on; "dry", with all off.
+-- Turns each planned device on or off for a kind of render (REQ-REN-03), by
+-- the roles the plan leaves on in it: "mix", as built; "stem", with only the
+-- chokes and ducks on; "dry", with only the chokes (REQ-REN-13).
 function M.switch(song, plan, mode)
   if plan.mix == nil then
     return

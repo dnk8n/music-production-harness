@@ -228,6 +228,13 @@ delivers. That relies on a muted track's sends going quiet too, which
 renoise-check's song M checks (the stab, soloed and muted, must be silent).
 The bench fake plays by chance when a patch's `a_osc1_retrigger` is 0.
 
+A plug-in's patch decides how loud each velocity plays: Dean's rim pick,
+Happy Bass 2, has a velocity sense of 0 dB, so its hits at 80% matched its
+full-velocity template 0.2 over (2026-12-05). So the velocity check holds a
+plug-in voice's hit to the median of its hits at the same velocity, plain
+or accented (`checks.velocity(matches, plugged)`, REQ-REN-13), and says so
+in its note. The fake's Surge XT follows velocity in a straight line.
+
 ## Exploring Surge XT's sounds
 
 Dean asked (2026-11-29) to explore Surge XT freely for each voice, as its

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 
 from mph.bench import audio
@@ -71,17 +71,42 @@ def timing(matches: Mapping[str, Sequence[Match]]) -> Check:
     )
 
 
-def velocity(matches: Mapping[str, Sequence[Match]]) -> Check:
-    errors = [(abs(m.level - m.event.velocity), m) for found in matches.values() for m in found]
+def velocity(matches: Mapping[str, Sequence[Match]], plugged: Collection[str] = ()) -> Check:
+    """Each hit's level against its velocity. A ``plugged`` voice plays a
+    plug-in, whose patch decides how loud each velocity plays (REQ-REN-13):
+    its hit is held to the level its other hits at the same velocity, plain or
+    accented, come out at."""
+    errors = []
+    for name, found in matches.items():
+        expected = _own_levels(found) if name in plugged else {}
+        for m in found:
+            wanted = expected.get(_heard_as(m.event), m.event.velocity)
+            errors.append((abs(m.level - wanted), m))
     worst, where = max(errors, key=lambda pair: pair[0], default=(0.0, None))
-    note = f"{where.event.voice} step {where.event.step}" if where else ""
+    notes = [f"{where.event.voice} step {where.event.step}" if where else ""]
+    own = sorted(name for name in matches if name in plugged and matches[name])
+    if own:
+        notes.append(f"{', '.join(own)} against {'its' if len(own) == 1 else 'their'} own hits")
     return Check(
         "velocity: worst level error",
         round(worst, 3),
         f"<= {VELOCITY_LIMIT}",
         worst <= VELOCITY_LIMIT,
-        note,
+        "; ".join(filter(None, notes)),
     )
+
+
+def _heard_as(event: Event) -> tuple[float, bool]:
+    """The velocity a plug-in hears a hit at: its own, plain or accented."""
+    return round(event.velocity, 3), event.accent
+
+
+def _own_levels(found: Sequence[Match]) -> dict[tuple[float, bool], float]:
+    """A voice's level at each velocity it plays: the median of its hits there."""
+    by: dict[tuple[float, bool], list[float]] = {}
+    for m in found:
+        by.setdefault(_heard_as(m.event), []).append(m.level)
+    return {key: statistics.median(levels) for key, levels in by.items()}
 
 
 def swing(score: Score, matches: Mapping[str, Sequence[Match]]) -> list[Check]:

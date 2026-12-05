@@ -382,12 +382,15 @@ def measure(
     as_scored: bool = True,
     releases: Mapping[str, float] | None = None,
     by_chance: Sequence[str] = (),
+    plugged: Sequence[str] = (),
 ) -> list[checks.Check]:
     """The checks on a take's stems. ``releases`` has each melodic voice's
     release in seconds, for what counts as a legato note (REQ-BEN-01).
     ``by_chance`` names the voices whose plug-in plays by chance: their notes
     start anywhere in their cycle, so no template fits them to the sample,
-    and they aren't timed (REQ-REN-15)."""
+    and they aren't timed (REQ-REN-15). ``plugged`` names every voice that
+    plays a plug-in, whose patch decides how loud each velocity plays
+    (REQ-REN-13)."""
     matches, peaks = _matched(
         score,
         found,
@@ -401,7 +404,7 @@ def measure(
     untimed = [v.name for v in _templated(score) if v.name in by_chance]
     found_checks = [
         _leaving_out(checks.timing(matches), untimed),
-        _leaving_out(checks.velocity(matches), untimed),
+        _leaving_out(checks.velocity(matches, plugged), untimed),
     ]
     found_checks += checks.swing(score, matches)
     found_checks += checks.feel(score, matches)
@@ -1467,6 +1470,7 @@ def run(
         as_scored=chosen_variant.as_scored,
         releases={**releases(score, setup.plan), **rendered.releases},
         by_chance=rendered.chance,
+        plugged=tuple(rendered.sounds),
     )
     found_checks += rendered.extra_checks
     found_checks += clip_checks(setup, rendered.stems)

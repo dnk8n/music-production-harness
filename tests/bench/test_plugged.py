@@ -9,8 +9,9 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mph.bench import audio, levels, render, sc, score
-from mph.bench.score import Plugged, ScoreError, Turn
+from mph.bench import audio, checks, levels, render, sc, score
+from mph.bench.audio import Match
+from mph.bench.score import Event, Plugged, ScoreError, Turn
 from mph.renoise import bridge, mixplan, surge
 from mph.renoise import plan as song_plan
 from tests.bench.fake_renoise import PLUGIN_LEVEL, FakeRenoise
@@ -337,3 +338,30 @@ def test_a_patch_surge_xt_lacks_stops_the_render(
     fake = FakeRenoise(bridge.jobs_dir(cfg))
     with pytest.raises(sc.RenderError, match=r"bass: Surge XT has no patch .*Acid Classic"):
         render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+
+@pytest.mark.req("REQ-REN-13")
+def test_a_plug_in_voices_velocity_is_judged_by_its_own_hits() -> None:
+    # Surge XT's Happy Bass 2 doesn't follow velocity: its hits at 80% come
+    # out as loud as its template at full velocity, on Dean's Mac (2026-12-05).
+    def hits(levels: list[tuple[float, float, bool]]) -> list[Match]:
+        return [
+            Match(Event("rim", n, n * 0.125, velocity, accent=accent), 0.0, level)
+            for n, (velocity, level, accent) in enumerate(levels)
+        ]
+
+    flat = {"rim": hits([(0.8, 1.0, False)] * 4 + [(1.0, 1.0, True)])}
+    sampled = checks.velocity(flat)
+    assert (sampled.value, sampled.passed, sampled.note) == (0.2, False, "rim step 0")
+    plugged = checks.velocity(flat, plugged=["rim"])
+    assert (plugged.value, plugged.passed) == (0.0, True)
+    assert plugged.note == "rim step 0; rim against its own hits"
+    # A hit that comes out unlike the voice's others at its velocity still fails,
+    # plain and accented notes each held to their own.
+    uneven = {"rim": hits([(0.8, 1.0, False)] * 3 + [(0.8, 0.7, False), (0.8, 0.5, True)])}
+    found = checks.velocity(uneven, plugged=["rim"])
+    assert (found.value, found.passed, found.note) == (
+        0.3,
+        False,
+        "rim step 3; rim against its own hits",
+    )

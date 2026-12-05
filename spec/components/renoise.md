@@ -346,7 +346,10 @@ MIDI notes: velocity from the volume column, and a note-off where each
 note's gate ends; a hit, which has no gate, plays middle C (C-4) and is let
 go a sixteenth note later, as the Surge XT lab plays one (REQ-REN-14). In a voice with accents, a plain note is hit at three
 quarters of an accented note's velocity, since velocity is how a plug-in
-hears an accent; its patch decides what that does. A chord (REQ-BEN-18) plays its notes side by side, a note
+hears an accent; its patch decides what that does. Its patch decides how
+loud each velocity plays too, so the velocity check (REQ-BEN-01) holds a
+plug-in voice's hit to the level its other hits at the same velocity come
+out at, not to its velocity itself. A chord (REQ-BEN-18) plays its notes side by side, a note
 column each, as a Renoise user writes one. A note tied into the next is held
 until just after the next starts, in the other columns, so the plug-in hears
 the two overlap and plays them legato, gliding if its patch says so: a
@@ -415,7 +418,10 @@ its preset data, so a change in either comes to light in one run.
   two Surge XTs share no choke group. An automated Gainer cuts any plug-in
   the same way, as the Duck draws a pump, and Dean can see and move each
   cut in the automation editor. The cut is a step, as a gate's is, and the
-  closed hat that makes it covers it.
+  closed hat that makes it covers it. Dean's rim pick, Surge XT's Happy
+  Bass 2, doesn't follow velocity at all (its velocity sense is 0 dB), so
+  in the same take its hits, all scored at 80%, came out up to 0.2 off
+  their velocity against its template at full velocity.
 - **Verify:** test, with the fake Renoise, whose plug-ins lose the notes
   that start in a render's first 0.4 s and ring for 0.3 s after a
   note-off; inspect on the Mac with `scripts/renoise-check`: Surge XT

@@ -1,0 +1,651 @@
+# Companion app
+
+**Status:** draft (ADR-0015; built in slices under issue #31)
+
+mph's local companion app: one web app on Dean's Mac for everything mph
+shows Dean and asks of Dean. It lists what needs Dean's ear, plays and rates
+takes, finds and plays sounds, takes ideas, renders on demand and shows
+health, and with issue #79 it will take briefs and turn knobs. It replaces
+the sample browser and the listening page (spec/components/browser.md,
+spec/components/feedback.md) and keeps their rules: those files say what
+searches, ratings and ideas mean, and this one says where everything is and
+how it behaves. Its stack and layers are ADR-0015's. Dean picks its name
+(ADR-0015); until then this file says "the app".
+Implementation: `src/mph/app/` (planned).
+
+## Views
+
+| View | Address | For |
+|---|---|---|
+| Inbox | `/` | What needs Dean now: takes to hear, renders, ideas, health |
+| Projects | `/projects` | Every project and how its takes stand, with project ideas |
+| Project | `/projects/<id>` | One project's benchmarks, or a track's blocks, with benchmark ideas |
+| Benchmark | `/benchmarks/<id>?take=<variant>` | Hear, compare and rate a benchmark's takes |
+| Sounds | `/sounds?q=<words>&role=...` | Search the catalogue and audition what it finds |
+| Sound | `/sounds/<hash>` | One sound: what mph knows, its lineage, the takes that used it |
+| Made by mph | `/made` | Everything mph made, newest first |
+| Ideas | `/ideas` | Every idea: open, built and dropped |
+| Health | `/health` | Doctor's findings, disk use, the config in use |
+| Briefs | `/briefs` | Briefs and the intake form, with #79 |
+| Components | `/components` | Every component in every state, from demo data |
+| API | `/api/...` | JSON for scripts and agent loops (REQ-API-01) |
+
+## Shape
+
+### REQ-APP-01: One app, one command
+`mph app` starts the app on 127.0.0.1, port 8765 unless `--port` says
+otherwise, and opens the browser at the Inbox, or at the view named after it
+(`mph app /benchmarks/BM-DRUM-02`). `--no-open` only prints the address.
+When the app is already running on that port, the command opens the view
+there instead of failing; when another program holds the port, it says so
+and suggests `--port`. `mph catalogue browse` and `mph bench serve` open
+the Sounds and Projects views. Ctrl-C stops the app.
+- **Why:** Dean opens one thing for everything mph shows. Until now two
+  commands opened one page at two tabs. Opening a view by its address lets
+  an agent hand Dean a link or a command that lands where the work is.
+- **Verify:** test
+
+### REQ-APP-02: Layers, each with one job
+The app is built in four layers (ADR-0015):
+1. domain modules (`mph.catalogue`, `mph.bench`, `mph.query`) hold every
+   rule: search, ratings and standings, ideas, renders, the query tools;
+2. view models (`mph.app.views`) turn domain data into what one view shows,
+   as plain data, with no HTTP and no HTML;
+3. routes render a view model as a page or as JSON (REQ-API-01), and turn a
+   form into one domain call;
+4. the browser shows the pages, and its scripts handle sound and input.
+
+Templates lay out what a view model holds and compute nothing. Browser
+scripts compute no domain fact: the level a take plays at to match
+loudness, for one, is a number the view model gives. A fact the app shows
+comes from the same function the CLI and the query channel use
+(REQ-QRY-03). Domain modules never import the app; only the server module
+imports Starlette and uvicorn, and only the pages module imports Jinja2.
+- **Why:** ADR-0013's rule, that the page only shows what Python works out,
+  made part of the structure, so the pages, the API, the CLI and the query
+  channel can't disagree and each layer is tested on its own. The old page
+  worked out loudness matching and how takes stand in JavaScript that no
+  test covered.
+- **Verify:** test
+
+### REQ-APP-03: The app never calls a model
+The app makes no model call and no network request beyond answering the
+browser on 127.0.0.1, whatever a brief's level (#79). It imports no HTTP
+client and not mph's network module, and its pages load nothing from
+another origin (REQ-APP-18). Level 2 and 3 work runs outside the app, in
+#79's commands, and reaches the tools through the API (REQ-API-02).
+- **Why:** Dean, 2026-12-04: AI in the loop should be "minimal to
+  non-existent", so #31's scope (2026-12-05) has the whole site work at
+  level 1. A page that called a model would spend tokens out of sight, and
+  one that fetched from the Internet would break offline.
+- **Verify:** test
+
+### REQ-APP-04: Decisions are kept by mph, not the browser
+What Dean decides (ratings, ideas, and with #79 briefs and kept knob
+settings) is saved by mph, in the catalogue or in files, never only in the
+browser. The browser keeps only how Dean likes to see things, in its local
+storage under the app's own keys: the player's switches, the selection,
+which sections are open, and drafts of forms not yet saved.
+- **Why:** clearing the browser must never lose a decision, and agents read
+  decisions through the query channel. Drafts kept in the browser mean
+  typing is never lost before a save (REQ-APP-12).
+- **Verify:** test
+
+## Finding the way
+
+### REQ-APP-05: Every view has an address
+Each view, and each state of one worth coming back to, has its own URL: a
+search and its filters, the take chosen on a benchmark, the page of a long
+list. Back and Forward move between them, Reload shows the same thing, and
+an address pasted in or sent by an agent opens it. The addresses are the
+ones in the Views table, so an agent can write a link to any take:
+`http://127.0.0.1:8765/benchmarks/BM-DRUM-02?take=renoise`.
+- **Why:** the old page had one address, so Back left it, nothing could be
+  linked, and an agent could only describe where to click. Dean asked for
+  the site to be "a lot more easy to navigate" (2026-12-05); a link straight
+  to the take that needs hearing is the shortest way from an agent's work to
+  Dean's rating.
+- **Verify:** test
+
+### REQ-APP-06: The same frame on every view
+Every view has the same frame: a header with the app's name, the main
+navigation (Inbox, Projects, Sounds, Ideas, Health, and Briefs once #79 adds
+them) with the current section marked, and the search box (REQ-APP-07);
+breadcrumbs inside a project or a sound (Projects › Drum patterns ›
+BM-DRUM-02); the view itself; and the player bar along the bottom
+(REQ-APP-08). Each view's title names what it shows, then the app's name
+("BM-DRUM-02 Jersey garage shuffle · Booth", were it called Booth). An
+address that matches nothing gets a page that says so, with links back.
+- **Why:** a frame that never moves is what makes an app easy to find one's
+  way round: where am I, where can I go, how do I get back. Titles name each
+  entry in the browser's history and tabs.
+- **Verify:** test
+
+### REQ-APP-07: One search box finds anything
+The header's search box (`/` jumps to it) finds projects, benchmarks and
+ideas by id or title, and sounds by words (REQ-CAT-05), and lists them by
+kind, best first. An exact id, such as `BM-DRUM-02`, a project's id or the
+first 8 or more characters of a sound's hash, opens that thing on Enter.
+The Sounds view keeps the full search with its filters (REQ-BRW-02).
+- **Why:** Dean often knows the name already, from an agent's message, and
+  one box that jumps there is the standard way. Filters stay where they
+  help: on Sounds.
+- **Verify:** test
+
+### REQ-APP-08: The player stays
+One player bar plays everything: sounds, takes and stems. It shows what is
+playing with a link to it, the time and a seek bar, and keeps playing while
+Dean moves between views. "Match loudness" and "Keep the playhead"
+(REQ-FBK-01) are its switches, and hold wherever takes play. Space plays
+and pauses (on Sounds, the marked hit) unless a text box or a control has
+focus; Escape stops everything, layered playback included.
+- **Why:** listening goes on while Dean looks something up, as in any music
+  app. The old player lived on a page that couldn't be left.
+- **Verify:** test
+
+## Standard UI
+
+### REQ-APP-09: Accessible to WCAG 2.2 AA
+Every view meets WCAG 2.2 level AA: landmarks, and headings in order; a
+link that skips to the content; a label on every control; focus always
+visible and in a sensible order; colour never the only sign, so every badge
+has words; contrast of at least 4.5 to 1 for text and 3 to 1 for controls
+and focus rings, in light and dark; targets at least 24 by 24 pixels.
+axe-core finds no violation of its WCAG 2.2 A and AA rules on any view or
+component state, light and dark, at desktop and phone widths.
+- **Why:** standard practice, and what makes an app work as well by
+  keyboard and screen reader as by mouse. The old page's stars and folds
+  were made for the mouse.
+- **Verify:** test
+
+### REQ-APP-10: Everything works from the keyboard
+Every journey (REQ-UX-01 onwards) can be done with the keyboard alone, with
+the platform's keys: Tab moves, Enter and Space act, arrows move within
+stars, tabs and lists, Escape closes what opened. The old shortcuts stay
+(`/` search, Space play or pause, ↑ and ↓ move through a list, `a` adds to
+the selection, `l` shows lineage, Escape stops). They never act while a
+text box has focus, never take Space or Enter from a focused control, and
+`?` lists them.
+- **Why:** Dean works fast from the keyboard while listening. A shortcut
+  that fired while typing would play, or worse rate, by accident.
+- **Verify:** test
+
+### REQ-APP-11: One way to make each component
+Buttons, badges, stars, take tabs, forms, lists, and empty, loading and
+error states are each made one way, by one template macro or one custom
+element, and look and behave the same on every view. The Components view
+shows each in each of its states, from demo data (REQ-APP-25), and the
+tests scan it (REQ-APP-09).
+- **Why:** consistency makes an interface learnable, and one implementation
+  per component keeps it consistent. The Components view lets Dean judge the
+  look without reading code (spec/vision.md, goal 3).
+- **Verify:** test
+
+### REQ-APP-12: Nothing is lost, and nothing moves by itself
+- Text typed into a form (a rating's notes, an idea, a brief) is kept as it
+  is typed, and is there again after leaving the view, a reload or a
+  restart, until it is saved or discarded.
+- A save, a finished render or any other update the app makes changes only
+  what changed: the scroll position, open sections, focus and playing audio
+  stay as they were.
+- A section opens or closes only when clicked, and stays as Dean left it
+  across saves, renders and reloads.
+- Dropping something offers Undo instead of asking first (REQ-FBK-08).
+- **Why:** Dean's rule for the old page's folds (REQ-FBK-01), kept for the
+  new layout: the page must never jump while Dean is listening and writing.
+  A lost note is a lost listen.
+- **Verify:** test
+
+### REQ-APP-13: Every action says how it went
+A button that starts something shows at once that it is working and can't
+be pressed twice. On success the view shows the result in place, with a
+short message in a status area that screen readers announce. On failure it
+says what went wrong and what to do, next to where Dean acted, and keeps
+what Dean entered. A wait longer than a second shows progress.
+- **Why:** standard practice. A silent button reads as broken, and a form
+  that forgets its input on an error punishes the person, not the fault.
+- **Verify:** test
+
+### REQ-APP-14: Any window, light or dark
+Every view works from 360 pixels wide, a phone's width, to a wide screen,
+without sideways scrolling. It follows the system's light or dark setting
+and its reduced motion setting. It is tested in Chrome (or Chromium,
+REQ-APP-23) and uses only web features that are Baseline widely available,
+so it should work in Safari and Firefox too.
+- **Why:** the app is used on whatever screen is at hand, and the old page's
+  dark mode and narrow layout are kept. Baseline features keep the app off
+  anything one browser alone supports.
+- **Verify:** test
+
+### REQ-APP-15: Quick with a big library
+With five times the library Dean had on 2026-11-21 (20,000 sounds) and 100
+benchmarks of 4 takes each, every view is ready within one second on Dean's
+Mac. Lists longer than 50 items are paged by the server, the page in the
+address.
+- **Why:** the library grows (4,060 sounds on 2026-11-21,
+  docs/reference-mac.md), and the old page drew every benchmark at once.
+- **Verify:** test (the demo library at that size, timed by
+  `scripts/mac-check` on the Mac)
+
+## Safe and sturdy
+
+### REQ-APP-16: Local only
+The app listens on 127.0.0.1 only and never on another interface, whatever
+it is asked. It answers only requests whose Host is `127.0.0.1` or
+`localhost` with its port (REQ-BRW-01, REQ-FBK-05).
+- **Why:** nothing on the network may read Dean's library or ratings, and a
+  web page elsewhere must not reach the app through a domain name it
+  controls (DNS rebinding). Chrome now asks before a public site reaches
+  localhost (Local Network Access), but not every browser does, so the app
+  checks for itself.
+- **Verify:** test
+
+### REQ-APP-17: Only the app's own pages change what Dean decides
+GET and HEAD never change anything. Any other request that a browser marks
+as coming from another site is refused: a `Sec-Fetch-Site` other than
+`same-origin`, or an `Origin` that isn't the app's own. The pages' own
+changes (ratings, ideas, renders, opening Renoise) also need the browser's
+word that they came from the app: `Sec-Fetch-Site: same-origin`, or, from a
+browser too old to send it, the app's own `Origin`. A request with neither
+comes from a program, not a page, and may only use the API (REQ-API-03,
+REQ-API-04).
+- **Why:** this stops another website from rating a take or starting a
+  render in Dean's name (cross-site request forgery) without a token in
+  every form: every major browser has sent Fetch Metadata since 2023, and
+  Go's standard library guards the same way since Go 1.25. A program on the
+  Mac could fake the headers, as it could write the catalogue's file
+  directly; the rule keeps scripts and agents to the API, whose writes are
+  capabilities Dean turns on.
+- **Verify:** test
+
+### REQ-APP-18: Headers and errors that give nothing away
+Every response carries a Content-Security-Policy that allows only the app's
+own scripts, styles, media and connections, with no inline script and no
+`eval` (`default-src 'self'; object-src 'none'; base-uri 'none';
+frame-ancestors 'none'; form-action 'self'`), and `X-Content-Type-Options:
+nosniff`, `Referrer-Policy: no-referrer`, and `Cross-Origin-Opener-Policy`
+and `Cross-Origin-Resource-Policy` set to `same-origin`. An error says what
+went wrong in plain words, as a page or as problem details (REQ-API-01),
+and never shows a stack trace, a file path or a secret. The full error goes
+to `data_dir/logs/app.log`, which keeps at most three files of 10 MB.
+- **Why:** issue #31's security review: a page that can't run injected
+  script or be framed by another site, and errors that don't map Dean's disk
+  for anyone reading them.
+- **Verify:** test
+
+### REQ-APP-19: Bounded requests and memory
+A request body is at most 64 KB (a brief's, 256 KB), a query string at most
+4 KB, and a page of a list at most 200 items. Audio is served only for
+sounds the catalogue knows by hash and files a render's report lists
+(REQ-BRW-01, REQ-FBK-05). A file the browser plays as stored is streamed
+from disk with byte ranges, never read whole into memory. AIFF decodes
+(REQ-BRW-03), which have to be made in memory, are kept up to a total
+size, 512 MB unless `[app] decode_cache_mb` says otherwise, least recently
+played first out; a decode bigger than that serves its request and isn't
+kept.
+- **Why:** the old server read a file whole for every request, which for a
+  long take's 96 kHz float stems is hundreds of megabytes each time the
+  player seeks, and kept up to eight decodes whatever their size, on a Mac
+  with 16 GB. Limits keep a runaway page or script from filling memory.
+- **Verify:** test
+
+### REQ-APP-20: Renders wait in a queue
+Renders asked for in the app (REQ-RET-06, and knobs with #79) join a queue:
+one runs at a time, the others wait in order, and one that hasn't started
+can be taken off. The Inbox shows the queue, the running render's progress
+and the last failure with its error; the header shows that something is
+rendering; and views update by themselves when a render ends
+(REQ-APP-12).
+- **Why:** the old page refused a second render while one ran, so asking
+  for several meant waiting by the screen (issue #31). One at a time keeps
+  the Mac usable.
+- **Verify:** test
+
+### REQ-APP-21: Third-party files are pinned
+htmx, and any other third-party file the app serves, is kept in the repo as
+text with its version, licence and SHA-256 in a manifest beside it, and a
+test checks the files against the manifest. Nothing is loaded from a CDN.
+An upgrade is a pull request that says what changed upstream.
+- **Why:** Dependabot can't see a file copied into the repo, so the manifest
+  shows its version and the test checks its bytes. Serving it from the app
+  keeps the app working offline and the CSP strict (REQ-APP-18).
+- **Verify:** test
+
+## Journeys
+
+A journey is a task Dean does in the app, as numbered steps: what Dean does
+and what the app shows. Each has one end-to-end test that follows the steps
+in order, in a real browser, against the demo library (REQ-APP-22). A
+journey changes here first, and its test changes with it.
+
+### REQ-UX-01: See what needs me
+1. Opening the app shows the Inbox.
+2. It lists the takes waiting for Dean's ear, newest first: those rendered
+   again since they were rated (REQ-FBK-06), then those never rated, each
+   naming its project, benchmark and take, and linking to the benchmark
+   with that take chosen.
+3. It shows the renders running or waiting, with progress, and the last one
+   that failed, with its error.
+4. It counts the open ideas and doctor's problems, linking to Ideas and
+   Health, and lists the unresolved takes waiting for an agent
+   (REQ-QRY-12) under a heading of their own, so Dean sees what is being
+   worked on.
+5. With nothing waiting, it says so.
+- **Why:** Dean comes to the app to hear what changed and rate it. The old
+  page opened on a search form, with the takes to hear inside folds.
+- **Verify:** test
+
+### REQ-UX-02: Find a benchmark
+1. Projects lists every project by name, each with how many of its takes are
+   resolved, unresolved and still to rate, and the open project ideas among
+   them. Benchmarks only another branch rendered come last, under "Not in
+   this checkout" (REQ-QRY-09).
+2. Choosing a project shows its benchmarks, or a track's blocks in bar
+   order, each with badges: rendered or not, measurements passing or not,
+   how its takes stand.
+3. Choosing a benchmark opens its page, and the breadcrumbs lead back.
+4. Typing a benchmark's id into the search box and pressing Enter opens it.
+- **Why:** the old page folded every project and benchmark into one long
+  list, so finding one meant scrolling and unfolding.
+- **Verify:** test
+
+### REQ-UX-03: Compare takes
+1. A benchmark's page shows its title, id and what to hear; a tab for each
+   take (REQ-BEN-07), with its stars and standing; and one table of every
+   take's measurements side by side, each with its value, limit and pass or
+   fail.
+2. Playing a take plays it from the top, at matched loudness (REQ-FBK-01).
+3. Choosing another take while one plays switches to it from the top, or at
+   the same moment when "Keep the playhead" is on; the address names the
+   take.
+4. The chosen take shows its sounds, each playable alone and as the take's
+   stem; the commit and branch it was rendered from; its Render and "Open in
+   Renoise" buttons where they apply; its rating form; and its ratings so
+   far.
+- **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
+  keeps one take's details on screen instead of every take's at once, and a
+  measurements table compares them better than lists opened one by one.
+- **Verify:** test
+
+### REQ-UX-04: Rate a take
+1. On the chosen take, Dean picks 0 to 5 stars, and may click Resolved or
+   Unresolved; the form says what the choice means ("4 stars: a pass,
+   resolved by its stars, so it renders again only when forced").
+2. The notes take free text, and "+ time" adds the playhead's time ("0:42").
+3. Saving shows the new rating on the take's tab and at the top of its
+   ratings, with a message, while the page stays where it was and the take
+   keeps playing.
+4. Saving 0 stars with neither status clears the take's own rating
+   (REQ-FBK-02); with nothing to clear, the form says there is nothing to
+   save.
+- **Why:** rating is what the app is mostly for, and its rules are
+  REQ-FBK-02 and REQ-FBK-06. Saving mid-listen must not stop the music or
+  lose the place.
+- **Verify:** test
+
+### REQ-UX-05: Rate every take at once
+1. "Rate every take" on a benchmark's page saves one rating for every take
+   rendered now (REQ-FBK-02).
+2. A take rated on its own keeps its own rating, and the page says which
+   takes each rating covers.
+- **Why:** Dean rates a benchmark as a whole and singles out the takes that
+  differ (REQ-FBK-02).
+- **Verify:** test
+
+### REQ-UX-06: Follow a link to a take
+1. Opening `/benchmarks/<id>?take=<variant>` shows that benchmark with that
+   take chosen and its rating form ready.
+2. A benchmark or take that doesn't exist, or no longer does, gets a page
+   that says so and links to its project or benchmark where those exist. A
+   take only another branch rendered shows as REQ-QRY-09 lists it.
+- **Why:** agents point Dean at the take they want heard (REQ-APP-05), and a
+  stale link should still lead somewhere useful.
+- **Verify:** test
+
+### REQ-UX-07: Rate a take by keyboard alone
+1. From the Inbox, Tab reaches the first waiting take and Enter opens it.
+2. Space plays it, the arrow keys move between stars, Tab reaches Resolved,
+   the notes and Save, and Enter saves.
+3. Focus stays on the form, which says it saved.
+- **Why:** REQ-APP-10, made concrete for the journey Dean does most.
+- **Verify:** test
+
+### REQ-UX-08: Render on demand
+1. A take whose audio was pruned, or never made, shows Render; pressing it
+   puts the render in the queue (REQ-APP-20).
+2. While it waits the take shows its place in the queue, then the render's
+   progress.
+3. When it is done the take can play; if it failed, the take shows why.
+4. Playing a pruned take queues its render and plays it when it is ready
+   (REQ-RET-06).
+- **Why:** with only fresh renders kept, revisiting a take must not need the
+  terminal (REQ-RET-06).
+- **Verify:** test
+
+### REQ-UX-09: Open a take in Renoise
+1. A take whose render saved a Renoise song shows "Open in Renoise".
+2. Pressing it opens that song in Renoise (REQ-REN-07) and says so, or says
+   why it couldn't.
+- **Why:** the take is a starting point Dean can change by hand (ADR-0009).
+- **Verify:** test
+
+### REQ-UX-10: Add and drop ideas
+1. "+ Project idea" on Projects, "+ Benchmark idea" on a project's page and
+   "+ Variant idea" on a benchmark's page each open a form: title, notes and
+   an optional id.
+2. Saving with no id fills one in (REQ-FBK-08) and shows the idea where it
+   would go. A typed id that is taken or malformed is refused, with the
+   reason next to the field.
+3. Drop removes an open idea and the open ideas under it, and offers Undo,
+   which brings back just those.
+4. Ideas lists every idea, open, built and dropped, by project.
+- **Why:** ideas come while listening, and the page is where Dean is then
+  (REQ-FBK-08).
+- **Verify:** test
+
+### REQ-UX-11: Search the catalogue
+1. On Sounds, Dean searches by words and filters (role, BPM, key, form,
+   length, loudness), and the address holds the search.
+2. Each hit shows its name, pack, labels, why it matched and a play button;
+   ↑ and ↓ move through the hits, and Space plays the one marked.
+3. Long results come in pages.
+4. With no catalogue yet, Sounds says to run `mph catalogue scan`.
+- **Why:** choosing samples is done by ear (REQ-BRW-02), quickly.
+- **Verify:** test
+
+### REQ-UX-12: Layer a selection
+1. Dean adds hits to the selection, with + or `a`. It shows beside the
+   results on every Sounds view, and outlasts a reload.
+2. "Play in order" plays them one after another. "Play together" starts
+   them at once from a common start, each at its own level, looping if
+   asked.
+3. Stop stops them all, and Clear empties the selection.
+- **Why:** layering candidates is how to hear whether they fit
+  (REQ-BRW-02).
+- **Verify:** test
+
+### REQ-UX-13: Trace a sound
+1. A sound's page shows its files, its labels and where each came from, its
+   analysis, licence and stashes, and the renders that used it, linking to
+   their takes.
+2. Its lineage tree has a play button on every step back to the source.
+- **Why:** where a sound came from decides its licence, and so whether a
+  track can be marked `licence:clear` (REQ-MST-04); the renders that used
+  it say where it has been heard.
+- **Verify:** test
+
+### REQ-UX-14: See what mph made
+1. Made by mph lists every derivative, newest first, with its recipe, length
+   and the stashes keeping it, each playable and linking to its sound page.
+- **Why:** the old page's tab for it didn't open (#63).
+- **Verify:** test
+
+### REQ-UX-15: Check health
+1. Health shows doctor's findings, each problem with its fix as a command to
+   copy; the config files in use and the data folder; and the disk renders
+   use with what `mph prune` would free (REQ-RET-07).
+2. It changes nothing: fixes run in the terminal.
+- **Why:** Dean sees whether mph is ready without opening the terminal; the
+  page stays read-only, as `mph doctor` is.
+- **Verify:** test
+
+### REQ-UX-16: Write a brief
+Built with #79's intake form (its slice 7).
+1. Briefs lists the briefs; "New brief" opens the intake form.
+2. Dean first chooses the level: 1, no LLM; 2, a local LLM; 3, Claude; each
+   with a line on what it means.
+3. The form's fields come from the brief's schema in #79's spec, so a field
+   added there appears here with no change to the app.
+4. Check runs the same validation as `mph brief check` and lists what the
+   part registry can't supply, beside the fields concerned.
+5. Save writes the brief file where #79's spec keeps briefs, and the form
+   makes no model call at any level (REQ-APP-03).
+- **Why:** Dean, 2026-12-05: briefs come in through an intake form on the
+  rebuilt app, at three levels. A form drawn from the schema leaves the
+  brief's spec as the one place its fields are defined.
+- **Verify:** test
+
+### REQ-UX-17: Turn a knob
+Built with #79's knobs (its slice 6).
+1. A take whose parts declare parameters shows a knob for each, with its
+   name, value, range and unit.
+2. Turning one and letting go queues a render of the take with that value
+   (REQ-APP-20), with no agent.
+3. When it is done, the new render plays from the same moment, and Dean can
+   switch between it and the one before, as between takes.
+4. Dean keeps the value or goes back with one press; where a kept value is
+   saved is #79's to say.
+- **Why:** #79: parts declare their parameters, and the rebuilt site shows
+  them and renders again on a change, with no agent.
+- **Verify:** test
+
+## API
+
+| Method and address | Answers |
+|---|---|
+| `GET /api/openapi.json` | The OpenAPI 3.1 description of everything below |
+| `GET /api/tools` | The query tools: name, title, description, input schema |
+| `POST /api/tools/<name>` | One tool's answer, as `mph mcp call` prints it |
+| `GET /api/renders` | The render queue, the running render's progress, recent results |
+| `POST /api/renders` | Queue a render (capability `render`) |
+| `DELETE /api/renders/<n>` | Take a waiting render off the queue (capability `render`) |
+| `GET /api/events` | Server-sent events: renders starting, progressing and ending |
+
+Choosing sounds with a model, recording a pick with its reasons and the
+model and prompt behind it, and a budget per run (issue #31, section 4) are
+level 2 and 3 work, specified with #79's agent loop; this API is their way
+to the tools.
+
+### REQ-API-01: One API, described by OpenAPI
+The app serves JSON under `/api/`, described by an OpenAPI 3.1 document at
+`/api/openapi.json` that the app generates from the same registries its
+routes come from, so the two can't drift apart. Every answer and error is in
+it. Errors are problem details (RFC 9457) whose reason a person or a model
+can act on (REQ-QRY-06).
+- **Why:** scripts and agent loops need a contract they can read, and one
+  generated from the code is never out of date. Problem details are HTTP's
+  standard shape for errors.
+- **Verify:** test
+
+### REQ-API-02: The query tools over HTTP
+`GET /api/tools` lists the query channel's tools as MCP's `tools/list` does.
+`POST /api/tools/<name>`, with the arguments as a JSON object, answers with
+exactly what `mph mcp call` prints for them (REQ-QRY-08), with the same
+argument checks, limits (REQ-QRY-05) and read-only guarantees (REQ-QRY-02).
+A tool error is a 422 with its reason, and an unknown tool a 404.
+- **Why:** #31 asked for one set of tools with three ways in: MCP, HTTP, and
+  tool use inside the Claude API or Ollama, which describe tools in the same
+  shape. Level 2's local agent loop (#79) explores the catalogue this way.
+- **Verify:** test
+
+### REQ-API-03: Writes are capabilities, off by default
+Besides reading, the API offers the writes a script or agent loop may need,
+each a named capability: `render` first, and #79's runs later. A capability
+is off until Dean turns it on in config (`[app] api_writes = ["render"]`),
+and a call to one that is off is refused, saying how to turn it on. The
+app's own pages need no capability: what they do, Dean does
+(REQ-APP-17). Every write, from the API or from the pages, is added to
+`data_dir/logs/app-writes.jsonl` with its time, where it came from (page or
+API), its capability, its arguments and its outcome.
+- **Why:** issue #31: reading stays open, each write is a capability the
+  caller asks for, and every write is logged. Any program on the Mac can
+  reach 127.0.0.1, as it can read the catalogue's file, so writes are
+  guarded by Dean's config rather than by a key, and the log says who
+  changed what.
+- **Verify:** test
+
+### REQ-API-04: Dean's judgements stay Dean's
+No API call, with any capability turned on, can rate a take, resolve one, or
+add or drop an idea. Those are saved only from the app's own pages
+(REQ-APP-17).
+- **Why:** ratings are Dean's ear, the human gate every change passes
+  (ADR-0006). An agent must never be able to rate its own work.
+- **Verify:** test
+
+## Tests
+
+### REQ-APP-22: Each journey has its end-to-end test
+Each journey (REQ-UX) has an end-to-end test that follows its steps in
+order, in a real browser, against the app serving the demo library,
+marked `e2e` and linked by the journey's ID with `@pytest.mark.req`.
+`mph spec check` fails a journey in a built spec file that no `e2e` test
+links.
+- **Why:** Dean, 2026-12-05: the value is in the spec, and end-to-end tests
+  match the user experience it codifies. A link the spec gate checks is what
+  keeps the two from drifting.
+- **Verify:** test
+
+### REQ-APP-23: Tests at every layer
+- Unit tests for view models, the request checks, the OpenAPI document,
+  capabilities and the write log.
+- Functional tests of every route through Starlette's test client: status,
+  headers, the page's structure (landmarks, headings, labels), JSON against
+  the OpenAPI document, and the refusals of REQ-APP-16 to REQ-APP-19.
+- Component tests of each custom element and each partial page update, on
+  its own in a real browser, through the roles and names a screen reader
+  would use.
+- End-to-end tests of the journeys (REQ-APP-22), and the accessibility scan
+  (REQ-APP-09).
+
+All are pytest tests linked to their requirements (REQ-PRC-02), run in CI on
+Linux (browser tests in a job of their own, on the pinned image of
+REQ-ENG-06) and on the Mac by `scripts/mac-check`, and the Python layers
+count towards coverage (REQ-ENG-01). Browser tests drive Google Chrome where
+it is installed and Playwright's Chromium elsewhere; `mph doctor` says how
+to get one when neither is there.
+- **Why:** Dean, 2026-12-05: equal attention to unit and functional tests in
+  the backend and the frontend. One test runner keeps every test traceable
+  to the spec.
+- **Verify:** inspect (the test suite and CI)
+
+### REQ-APP-24: A clean browser console
+A browser test fails if the page logs an error or a warning to the console,
+fails to load a resource, or breaks its Content-Security-Policy.
+- **Why:** a script error or a blocked resource can leave a page
+  half-working with nothing on screen to say so. The console is where it
+  shows.
+- **Verify:** test
+
+### REQ-APP-25: A demo library
+`mph app --demo` serves a made-up library from a temporary folder: sounds,
+projects, takes with renders and reports, ratings and ideas, and a fake
+renderer and Renoise. The tests, the Components view and the pictures in the
+docs use it. It never reads or writes the real catalogue, data folder or
+sources.
+- **Why:** journeys need the same known data every run, and pictures for the
+  docs must never show Dean's own files or ratings (the `cloud-checks`
+  skill). A new user can see the app before scanning a library.
+- **Verify:** test
+
+## When this is built
+
+The slice that replaces the old page also:
+- rewrites the layout parts of REQ-FBK-01 (the Benchmarks tab, folded
+  projects and benchmarks) and REQ-BRW-02 (tabs) to point at the views
+  here, keeping their rules, and sets browser.md and feedback.md to built
+  with this file;
+- adds `mph app` to REQ-CLI-01, the `[app]` settings (`port`,
+  `decode_cache_mb`, `api_writes`) to spec/components/config.md, and the
+  `browser` and `e2e` test markers to REQ-ENG-06's list of markers;
+- replaces the old page's pictures in `docs/images/` with the demo
+  library's, and updates the guides and skills that name the old commands.

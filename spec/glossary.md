@@ -42,4 +42,7 @@
 | **Licence marker** | `licence:clear` when every ingredient of a render has a publishable licence, otherwise `licence:private`. |
 | **Doctor** | `mph doctor`: read-only diagnosis of installation and config, with a fix for each problem. |
 | **Query channel** | `mph mcp`: a read-only MCP server through which Claude asks about the catalogue, benchmarks, renders and health. |
+| **Companion app** | `mph app`: mph's local web app, where Dean hears and rates takes, finds sounds, adds ideas and checks health, and later writes briefs and turns knobs (spec/components/companion-app.md). |
+| **Journey** | A task Dean does in the companion app, written as numbered steps, with an end-to-end test that follows them (REQ-APP-22). |
+| **Capability** | A write the companion app's API offers to scripts and agent loops, such as queueing a render. Off until Dean turns it on in config (REQ-API-03). |
 | **Stage** | A pipeline phase: core, catalogue, synthesis, vocals, renoise, mastering, ai. |

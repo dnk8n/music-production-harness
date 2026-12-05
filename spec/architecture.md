@@ -49,6 +49,7 @@
 | retention | Keep fresh renders, prune the rest, render again on demand | [retention.md](components/retention.md) | 3 |
 | mastering | Loudness, true peak, delivery QA | [mastering.md](components/mastering.md) | 4 |
 | query channel | Read-only tools through which Claude asks about the catalogue, benchmarks, renders and health | [query-channel.md](components/query-channel.md) | 3 |
+| companion app | The local web app: what needs Dean's ear, takes and ratings, sounds, ideas, health, an HTTP API; later briefs and knobs | [companion-app.md](components/companion-app.md) | 3 (replaces the browser and the listening page) |
 
 ## Boundaries
 
@@ -64,6 +65,10 @@
   component is testable without the real tools (REQ-ENG-03).
 - **Claude** reads what mph knows through the query channel, a local MCP
   server over stdio that can only read (ADR-0011).
+- **The companion app** (`mph app`) is mph's one web interface, on
+  127.0.0.1: pages for Dean, and an HTTP API through which scripts and local
+  agent loops use the query channel's tools. It calls no model itself
+  (ADR-0015).
 
 ## Data ownership
 

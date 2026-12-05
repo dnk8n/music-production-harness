@@ -417,6 +417,55 @@ def test_a_ducked_voice_that_plays_by_chance_has_its_dips_measured_in_the_whole_
         assert "by chance" not in whole
 
 
+ACCENTED = BASS.replace(
+    f'gate = "{GATE}"',
+    'gate = "x . . . . . . . x . . . . . . ."\naccent = ". . . . . . . . X . . . . . . ."',
+)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.parametrize("by_chance", [True, False])
+def test_a_voice_with_accents_gets_its_level_from_a_plain_note(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, by_chance: bool
+) -> None:
+    # A plug-in hears an accent as velocity, so a voice with accents hits its
+    # plain notes softer: matched at full velocity, Bass N4 sat too low for the
+    # mix to pump (Dean's Mac, 2026-12-05). Its level note is hit as the take
+    # hits a plain one. Played by chance, its accents can't be held to its plain
+    # notes: each template is played its own way.
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    loose = ACID.replace("</parameters>", '<a_osc1_retrigger type="0" value="0" /></parameters>')
+    patch_file.write_bytes(fxp(surge.Patch(loose if by_chance else ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(
+        render, "load", {"BM-PLUG": score.load_text(ACCENTED + PLUGGED)}.__getitem__
+    )
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    _, level, (main, _) = (job["songs"] for job in fake.performed)
+    (bass,) = level[0]["tracks"]
+    assert [n["volume"] for n in bass["notes"] if not n.get("off")] == [0x60]  # as a plain note
+    take = next(t for t in main["tracks"] if t["name"] == "bass")
+    assert [n["volume"] for n in take["notes"] if not n.get("off")] == [0x60, 0x80] * 2
+    measured = {m["name"]: m for m in outcome.report["measurements"]}  # type: ignore[attr-defined]
+    accents = [name for name in measured if name.startswith("accent: bass")]
+    entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    if by_chance:
+        assert accents == []
+        assert "the checks that hold one render of it to another leave it out" in entry["why"]
+    else:
+        # The fake Surge XT follows velocity in a straight line: 2.5 dB louder.
+        assert measured["accent: bass louder (dB)"]["value"] == pytest.approx(2.5, abs=0.1)
+
+
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-15")
 def test_a_patch_surge_xt_lacks_stops_the_render(

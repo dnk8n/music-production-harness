@@ -412,13 +412,15 @@ def measure(
     found_checks += checks.humanise(score, matches)
     for voice in (v for v in score.voices if v.melodic):
         own = [e for e in found if e.voice == voice.name]
+        # A voice that plays by chance plays each template its own way, so an
+        # accented note can't be told from its plain twin by them (REQ-REN-15).
         pairs = [
             (
                 _template(reference, templates, voice.name, t.kind, rate),
                 _template(reference, templates, voice.name, replace(t, accent=False).kind, rate),
             )
             for t in templates
-            if t.voice == voice.name and t.accent
+            if t.voice == voice.name and t.accent and voice.name not in by_chance
         ]
         # Declared variants push controls to the ends of their range, where an accent
         # needn't get brighter (the filter is already open), so only the controls as
@@ -1026,15 +1028,26 @@ def plugin_instruments(
     return found
 
 
+def _own(setup: Setup, voice: str) -> list[Event]:
+    return [e for e in setup.found if e.voice == voice]
+
+
 def level_job(
     setup: Setup, voices: Sequence[Voice], plugins: Mapping[str, song_plan.Plugin]
 ) -> tuple[dict[str, Any], list[Event]]:
     """A song that plays each plug-in voice's first note (a drum's hit) on its
-    plug-in at full velocity and unit volume, rendered voice by voice, twice
-    each, with room for its release: two renders that differ show a voice
-    whose plug-in plays by chance (REQ-REN-15)."""
+    plug-in at unit volume, rendered voice by voice, twice each, with room for
+    its release: two renders that differ show a voice whose plug-in plays by
+    chance (REQ-REN-15). The note is hit as the take hits a plain one: at full
+    velocity, or softer in a melodic voice with accents (REQ-REN-13), as
+    SuperCollider's one-shot is an unaccented note."""
     score, work = setup.score, setup.folder / "work"
-    hits = oneshot_hits(score, [v.name for v in voices])
+    hits = [
+        replace(hit, velocity=hit.velocity * song_plan.plain_velocity(_own(setup, hit.voice)))
+        if hit.pitch
+        else hit
+        for hit in oneshot_hits(score, [v.name for v in voices])
+    ]
     tail = max(ONESHOT_S, *(h.length_s for h in hits)) + PLUGIN_RING_S
     solo = replace(template_score(score, hits), tail_s=tail)
     tracks = [song_plan.Track(v.name, "", 1.0, plugin=plugins[v.name]) for v in voices]
@@ -1116,7 +1129,7 @@ def _plug_in(
             chance.append(voice.name)
             why += (
                 f"; it plays by chance (its note rendered twice came out {apart:g} dBFS apart),"
-                " so the take's null test leaves it out"
+                " so the checks that hold one render of it to another leave it out (REQ-REN-15)"
             )
         if table.transpose:
             why += f"; its notes are moved {table.transpose:+d} semitones, as the score says"

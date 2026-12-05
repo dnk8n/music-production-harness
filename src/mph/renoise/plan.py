@@ -409,6 +409,13 @@ def _plugin_off(own: Sequence[Event], n: int, line_s: float) -> tuple[int, int] 
     return None  # the next note starts first, in the same columns
 
 
+def plain_velocity(own: Sequence[Event]) -> float:
+    """How hard a melodic plug-in voice's plain notes are hit (REQ-REN-13):
+    softer than its accents, if it has any, since velocity is how a plug-in
+    hears an accent."""
+    return PLAIN_VELOCITY if any(e.accent for e in own) else 1.0
+
+
 def plugin_notes(
     score: Score, events: Sequence[Event], name: str, transpose: int = 0
 ) -> list[dict[str, Data]]:
@@ -432,7 +439,7 @@ def plugin_notes(
     shape = score.voice(name).chord or (0,)
     line_s = seconds_per_line(score)
     banks = _banks(own, len(shape))
-    plain = PLAIN_VELOCITY if any(e.accent for e in own) else 1.0
+    plain = plain_velocity(own)
     placed: dict[tuple[int, int], tuple[int, dict[str, Data]]] = {}  # a column's one note a line
     for event, columns in zip(own, banks, strict=True):
         line, delay = place(event.time_s, line_s)

@@ -592,10 +592,11 @@ for it:
   it; then the plug-in suspends again as Renoise had it. After the renders
   the knobs are checked again, and one that moved fails the job.
 - **Its level:** before the song is built, Renoise plays the voice's first
-  note on the plug-in alone, after the lead-in (REQ-REN-13), at full
-  velocity and unit volume, as
-  SuperCollider renders a synth's one-shot (a drum's hit at middle C, held
-  a sixteenth note), with four seconds more for it to ring out. That sets
+  note on the plug-in alone, after the lead-in (REQ-REN-13), at unit volume,
+  hit as the take hits a plain note (at full velocity, or as softly as a
+  melodic voice with accents plays its plain notes, REQ-REN-13), as
+  SuperCollider renders a synth's one-shot unaccented (a drum's hit at
+  middle C, held a sixteenth note), with four seconds more for it to ring out. That sets
   the voice's level-matching gain (REQ-BEN-09), and how long the note rang
   after its note-off, until it was 60 dB under its peak, is the voice's
   release: the room its templates get (REQ-BEN-01) and what counts as
@@ -609,8 +610,10 @@ for it:
   by chance. It plays as picked, and the report says so. The take's null
   test (REQ-AUD-05) renders the master twice more with those voices' tracks
   muted, and compares the two; the master it delivers has them. Their notes
-  aren't timed against their templates either (REQ-BEN-01), and one the
-  sidechain ducks has its dips measured in the whole mix only (REQ-BEN-12).
+  aren't timed against their templates either (REQ-BEN-01), nor their
+  accents held to their plain notes' templates, and one the sidechain ducks
+  has its dips measured in the whole mix only (REQ-BEN-12). The report
+  says so.
 - Its templates come from the plug-in too, in the templates song
   (REQ-BEN-10).
 - **Why:** Dean (2026-11-29) asked to explore Surge XT freely, each engine
@@ -645,7 +648,17 @@ for it:
   its own for the same reason: its stem and its dry render are two renders,
   and Bass N4's parted at every note, so its own dip read 130 dB where 24
   was wanted, with a step of 127 dB in half a millisecond (BM-LTFS-01,
-  Dean's Mac, 2026-12-05).
+  Dean's Mac, 2026-12-05). Its accents can't be held to its plain notes
+  either: each template is another note, played its own way, and the check
+  takes the worst pair. Played at its written pitch, Bass N4's accents came
+  out 1.1 dB louder and darker, where its velocity sense of -23.9 dB makes
+  them louder (BM-LTFS-01 at 39021c4, Dean's Mac, 2026-12-05).
+  A plug-in hears an accent as velocity (REQ-REN-13), so a voice with
+  accents hits its plain notes softer. Matched at full velocity, Bass N4
+  played its plain notes softer than the note its level came from, and the
+  whole mix pumped 0.17 dB where 2 is wanted (the same take). SuperCollider's
+  one-shot is an unaccented note, so the level job hits one as the take
+  hits it.
   A muted track's sends must go quiet with it, or the voice would still be
   heard in its reverb and echo, so renoise-check mutes a track that sends
   and listens for silence.

@@ -32,9 +32,12 @@ reorders. On 2026-12-05 Dean put a first version of the free remix (item 5:
    in the backend and frontend (Dean, 2026-12-05). It keeps its API for
    exploring samples with an LLM, as an optional extra. An ADR comes first,
    and Dean picks the name.
-   Then **#79**: projects built from a brief with no AI at run time (a brief
-   file, a registry of parts kept as data files in the repo, `mph assemble`,
-   a runner on Dean's Mac, knobs and an intake form on the new site), using
+   Then **#79**: projects built from a brief at one of three levels (Dean,
+   2026-12-05): with no LLM (established patterns and templates, plus local
+   statistics, machine learning and optimisation), with local LLMs, or with
+   Claude, whose findings become reuse for the first two. Its parts are data
+   files in the repo, `mph assemble` builds the project, a runner on Dean's
+   Mac renders it, and the new site has its knobs and intake form. It uses
    what the remix work taught.
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.

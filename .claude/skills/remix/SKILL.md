@@ -83,7 +83,13 @@ no placeholder can stand in for.
 - A kick with a long body hides the pump: remix 1's first kick held near
   full level for 150 ms, and the duck couldn't be heard in the whole mix.
   Pick a tight kick (about 18 dB down 150 ms after it hits) and watch the
-  `sidechain: whole mix 100-200 ms after the kick` check.
+  `sidechain: whole mix 100-200 ms after the kick` check. A Surge XT kick
+  can hold too: Dean's pick, 808s & More, sustains at 100%, and the free
+  remix's Renoise take pumped 0.81 dB until its `renoise` table turned its
+  amp envelope shorter (BM-LTFS-01, 2026-12-05). Measure a kick pick's body
+  through pedalboard before it goes in, and turn its Amp EG's sustain down
+  with a shorter decay and release: decay and release alone do nothing
+  while it sustains at 100%.
 - A loud source sound bleeds into the vocal stem: Love Train's horn plays
   from both its "other" and "vocals" stems at once, so cue both together.
 - Look for where the lines sit on the song's loop. Every vocal line in Love

@@ -178,8 +178,9 @@ class Play:
 
 @dataclass(frozen=True, slots=True)
 class Turn:
-    """A knob a Surge XT lab recipe turned (REQ-REN-15): its name, what it
-    showed then, and its raw value, from 0 to 1."""
+    """A knob the Renoise take turns (REQ-REN-15), one a Surge XT lab recipe
+    turned or one the track needs turned: its name, what it shows, and its raw
+    value, from 0 to 1."""
 
     name: str
     shows: str

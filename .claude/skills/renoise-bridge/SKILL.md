@@ -276,6 +276,16 @@ number ("bass 3"), and `--picks "bass 3, kick 2"` prints the picks'
 tables for the Renoise take's score from `lab.json`, running nothing else
 (no pedalboard needed).
 
+pedalboard 0.9.26 doesn't refresh its knobs' readout when a patch is
+loaded through `raw_state`: a fresh instance that loads 808s & More shows
+Surge XT's Init values (an amp release of 31.2 ms, where the patch has
+about 300 ms), and an instance that turned knobs for one patch still shows
+them after the next loads (Dean's Mac, 2026-12-05). The sound follows the
+patch, and a turned knob shows its new value, so recipes replay as heard.
+Read a patch's own values from its XML (`surge.value`, `surge.values`),
+and measure each patch in a fresh `Pedalboard()` when you compare several.
+The lab still reads the readout for its fits' nudges (#81).
+
 A voice with a match file in the project (`matches/<voice>.toml`: the
 horn's is the song's own horn, the kit's are drums from Dean's library) is
 also fitted to its reference: from the two patches the matcher hears as

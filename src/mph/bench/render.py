@@ -1011,7 +1011,7 @@ def plugin_instruments(
     framed: Mapping[tuple[str, str], str],
 ) -> dict[str, song_plan.Plugin]:
     """Each voice's plug-in: its patch put in the state as Renoise frames it,
-    then the knobs its recipe turned, by raw value, the types first, and how
+    then the knobs the score turns, by raw value, the types first, and how
     far its notes are moved (REQ-REN-15)."""
     found = {}
     for voice in voices:
@@ -1124,7 +1124,7 @@ def _plug_in(
         rang[voice.name] = _rang_s(data, setup.rate, hit.length_s or song_plan.hit_held_s(score))
         table = voice.renoise
         assert table is not None  # noqa: S101 - only plug-in voices
-        why = "the score names this patch and the knobs its lab recipe turned"
+        why = "the score names this patch and the knobs it turns"
         if apart > RENOISE_NULL_DB:
             chance.append(voice.name)
             why += (

@@ -550,8 +550,8 @@ horn's distance is worked out on the Mac and only the numbers are shown.
 
 ### REQ-REN-15: A voice that plays Surge XT in the Renoise take
 A voice can say how the Renoise take plays it: a Surge XT patch, picked in
-the lab (REQ-REN-14), and the knobs its recipe turned. The score names
-them in a `renoise` table, as text:
+the lab (REQ-REN-14), the knobs its recipe turned, and any the track needs
+turned. The score names them in a `renoise` table, as text:
 
 ```toml
 [voices.bass.renoise]
@@ -563,7 +563,9 @@ turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4
 `patch` is a patch file in Surge XT's data folder (on a Mac,
 `/Library/Application Support/Surge XT`), read where it is, never copied.
 `turn` lists the recipe's knobs in the order the lab turned them, each once,
-with what it showed and its raw value. `kind` ("AU" or "VST3") picks a format
+with what it showed and its raw value, then any the track needs turned, such
+as a kick's amp envelope made shorter so its body dies away before the duck
+is heard (REQ-BEN-12). `kind` ("AU" or "VST3") picks a format
 when it matters. `transpose` moves every note the plug-in gets, hits too, by
 that many semitones (a whole number from -48 to 48; none if left out), for a
 patch made to sound away from the keys it's played on: a bass whose maker set
@@ -673,6 +675,20 @@ for it:
   the notes plays the patch where its maker meant it to be played, its key
   tracking too, and leaves the patch as it came, where turning its Octave
   would change it.
+  A pick is heard alone in the lab, and a track can ask more of a voice
+  than that: this track's kick must die away for the duck to be heard
+  (REQ-BEN-12). Dean's kick pick, 808s & More, holds full while a note is
+  held and fades over about 300 ms, so 100 to 200 ms after each hit the
+  window was the kick, 1.7 dB under the whole mix and 11 dB louder there
+  than the SuperCollider kick, and the mix dipped 0.81 dB where 2 is wanted
+  (BM-LTFS-01 at 50f46ac, Dean's Mac, 2026-12-05). The kick isn't ducked,
+  so nothing ducked could make that window dip. Its decay and release
+  alone barely changed it while it sustained at 100%; a 160 ms decay to
+  12.5%, released over 80 ms, brought its body down 19 dB 150 ms after a
+  hit, as the SuperCollider kick's, where it had been down 2 (Surge XT
+  alone, through pedalboard). A knob turned in the score keeps the patch
+  Dean picked, its tone and its attack, and shows in the song for Dean to
+  turn back.
 - **Verify:** test, with the fake Renoise (a voice with `transpose` has its
   notes moved in every song that plays it, and its templates with them);
   inspect on the Mac with

@@ -252,12 +252,15 @@ So:
   has no reference (the shaker, bass, stabs and strings), leaving out
   another voice's patch (shaker 1 is the closed hat's). The others stay in
   the lab, to swap in by number.
-- Kick 3 ("Funk Feedback Lead") is kept for a lead, not the kick.
+- Kick 3 ("Funk Feedback Lead") is kept for a lead, not the kick (#83).
 - Bass 12, stabs 10 and shaker 8 can't be played again yet: the lab made
-  them before it recorded the knobs it turned, so it has to make them again.
+  them before it recorded the knobs it turned, so it has to make them again
+  (#81).
 - The silent candidates were fits (an open hat, a rim shot and five horns):
   the lab heard every try at its reference's level as it fitted, so a fit
-  could fade toward silence unheard. The lab is to stop keeping such fits.
+  could fade toward silence unheard. The lab no longer keeps such fits: a
+  try 20 dB quieter than its patch as it came counts as far from the
+  reference as can be (REQ-REN-14).
 
 Bass 6, "Bass N4", is made to sound two octaves under the keys it's played
 on (its scene's Octave is at -2). The lab played it the score's notes, and
@@ -268,3 +271,12 @@ pump checks failed. Asked on 2026-12-05 how the take should play it, Dean
 chose "Two octaves up, at the written pitch": the patch stays as it comes,
 and its notes move up two octaves (`transpose = 24` in its `renoise`
 table), so it sounds at C2 like the SuperCollider bass.
+
+Kick 1, "808s & More", holds full as it comes: its amp stays at full level
+while a note is held and fades over about 300 ms after. In the Renoise take
+that filled the moment after each hit, where the duck should be heard, and
+the whole mix dipped 0.81 dB where 2 is wanted (BM-LTFS-01, 2026-12-05).
+This track asks its kick's body to be down at least 12 dB 150 ms after it
+hits, so its `renoise` table turns the kick's amp envelope shorter: a 160 ms
+decay to 12.5%, released over 80 ms. Its body is then down 19 dB at 150 ms,
+as the SuperCollider kick's is, and its tone and attack are as they were.

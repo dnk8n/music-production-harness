@@ -286,10 +286,12 @@ SuperCollider stab is short (REQ-REN-15).
   `mph_hat909`, `mph_ride909`, `mph_rim909` and `mph_beads`), playing
   version 2's patterns. The kick's body is down at least 12 dB 150 ms after
   it hits (about 19 dB in SuperCollider), so the duck is heard after every
-  hit. In the Renoise take, Dean's Surge XT kick (808s & More) holds full
-  as it comes, so its amp envelope is turned shorter to do so: a 160 ms
-  decay to 12.5%, released over 80 ms, brings its body down 19 dB
-  (REQ-REN-15). The hats, ride and shaker hiss rather than ring: their spectral
+  hit. In the Renoise take the drums are Surge XT patches fitted to
+  BM-LTDJ-01's own drums (REQ-REN-14, REQ-REN-15), each hit on a note of
+  the key: Dean's kick (808s & More), its amp envelope turned short by its
+  fit (a 286 ms decay to 7%, released over 57 ms), sounds at A1, a minor
+  third under the bass's C2 and a major third over its F1; the clap and rim
+  sound on E, a note of both bars' chords. The hats, ride and shaker hiss rather than ring: their spectral
   flatness is more than twice the tonal limit (REQ-BEN-05). The ride's hits
   fade before the next one, like a 909's. For the Detroit pass (Dean's
   note, ratings 247 to 256, and Dean's choice of 2026-11-29 to fit the free

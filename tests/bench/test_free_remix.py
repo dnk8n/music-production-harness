@@ -60,7 +60,10 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     # Every voice that plays in BM-LTFS-01 has a patch of Surge XT's own, by its path in
     # Surge XT's data folder: Dean's picks from the Surge XT lab (2026-12-04), moved toward
     # BM-LTDJ-01 by the lab aimed at it (2026-12-06). A melodic voice moves by whole
-    # octaves, so its notes stay in the key; a drum may move to any note.
+    # octaves, so its notes stay in the key. A drum's hit, middle C moved by its
+    # transpose, is a note of the key too (round 2, 2026-12-06): the kick at A1 sits a
+    # minor third under the bass's C2 and a major third over its F1, and the clap and
+    # rim on E, a note of both bars' chords.
     block = score.load("BM-LTFS-01")
     plugged = {v.name: v.renoise for v in block.voices if v.renoise}
     assert set(plugged) == {e.voice for e in score.events(block)}
@@ -68,6 +71,9 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     melodic = {v.name for v in block.voices if v.melodic and v.renoise}
     assert melodic == {"bass", "stabs", "strings_a", "strings_b", "horn"}
     assert all(plugged[name].transpose % 12 == 0 for name in melodic)
+    hits = {name: (60 + p.transpose) % 12 for name, p in plugged.items() if name not in melodic}
+    assert set(hits.values()) <= C_MAJOR, hits
+    assert (hits["kick"], hits["clap"], hits["rim"]) == (9, 4, 4)  # A, E and E
 
 
 @pytest.mark.req("REQ-MST-04")

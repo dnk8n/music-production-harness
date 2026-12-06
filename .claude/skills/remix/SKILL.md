@@ -179,7 +179,19 @@ Compare candidates only by `closeness`, the page's scale: a fit's own
 distance is on the scale of its search. Check the musical sense of each
 note it chose: a kick a semitone or two from the bass's root fights it,
 and a drum with a pitch (a rim, a clap, a tom) belongs on a note of the
-key, better one of the chord under it.
+key, better one of the chord under it. BM-LTFS-01's round 2 (2026-12-06)
+put the kick at A1, a minor third under the bass's C2 and a major third
+over its F1, and the clap and rim on E, in both bars' chords.
+
+Don't trust `closeness` alone either. On 2026-12-06 it put the clap 16
+semitones down and the rim's fit 14 down, most of their energy under
+250 Hz where BM-LTDJ-01's have almost none; played again the way the take
+plays them (the patch, then the recipe's knobs, in a fresh Surge XT, at the
+table's note) and measured as take_compare measures, against the target's
+stems, other notes came 4 to 7 times closer. Until the lab does that
+itself (the next step on PR #71), do it before pinning. Renoise takes from
+before 2026-12-06 played every Surge XT note an octave low (REQ-REN-13), so
+they don't show a pick as the lab played it.
 
 Measure each round the same way, before and after, on the Mac (REQ-MIX-05):
 

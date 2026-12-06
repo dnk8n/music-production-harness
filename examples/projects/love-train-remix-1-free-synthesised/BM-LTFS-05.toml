@@ -59,12 +59,15 @@ params = { tune = 40.18, decay = 0.4484, punch = 6.34, click = 0.9709, sweep = 1
 # The Renoise take plays Surge XT's "808s & More", Dean's pick kick 1 in the
 # Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15), fitted to BM-LTDJ-01's
 # kick: kick 7 of the Surge XT lab aimed at BM-LTDJ-01 (Dean's Mac,
-# 2026-12-06, REQ-REN-14), the closest of the kick's 12 candidates (3.78,
-# where the patch as the score played it was 10.30). It plays 14 semitones
-# down, where it came closest. The fit turned 16 knobs, its amp envelope among
+# 2026-12-06, REQ-REN-14). The fit turned 16 knobs, its amp envelope among
 # them: a 286 ms decay to 7%, released over 57 ms, where the score had turned
 # a 160 ms decay to 12.5%, released over 80 ms, so that the duck was heard
-# after each hit (2026-12-05).
+# after each hit (2026-12-05). It plays 15 semitones down, where its body
+# sounds at A1 (55 Hz), near BM-LTDJ-01's kick (about 57 Hz): a minor third
+# under the bass's C2 and a major third over its F1, in key with both bars.
+# Played as Renoise plays it, each of its five bands came within 2 dB of that
+# kick's (2026-12-06). 14 down (A#1) came a little closer by its centroid,
+# but A# isn't in C major, and its sub was 1.7 dB off where 15 down's is 0.7.
 [voices.kick.renoise]
 plugin = "Surge XT"
 patch = "patches_3rdparty/Kinsey Dulcet/Percussion/808s & More.fxp"
@@ -86,7 +89,7 @@ turn = [
   ["A LFO 1 Deform", "3.11 %", 0.515574038028717],
   ["A Filter EG Decay", "9.5 ms", 0.09877198189496994],
 ]
-transpose = -14
+transpose = -15
 
 [voices.kick.mix]
 highpass = 28
@@ -100,14 +103,16 @@ sound = { role = "clap", synth = "mph_clap909", why = "A techno clap, fitted to 
 params = { decay = 0.1039, tone = 537.5, gap = 0.006585, band = 2.926, room = 0.1617, room_s = 0.4789, drive = 13.34 }
 
 # The Renoise take plays Surge XT's "Tofu Delivery" as it comes, 16 semitones
-# down: clap 3 of the Surge XT lab aimed at BM-LTDJ-01 (Dean's Mac,
-# 2026-12-06, REQ-REN-14), the closest of the clap's 15 candidates (2.91,
-# where "One Note IDM", Dean's pick clap 3 in the first lab, was 7.12 as the
-# score played it).
+# up, where it sounds at E5, a note of both bars' chords: clap 3 of the Surge
+# XT lab aimed at BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14). Played as
+# Renoise plays it, it came closest to BM-LTDJ-01's clap there (1.3 by
+# take_compare's measures: centroid, five bands and width; lower is closer).
+# Round 1 played it 16 down, where the lab's distance put it: G#1, with most
+# of its energy under 250 Hz, where BM-LTDJ-01's clap has almost none (8.7).
 [voices.clap.renoise]
 plugin = "Surge XT"
 patch = "patches_3rdparty/Luna/Leads/Tofu Delivery.fxp"
-transpose = -16
+transpose = 16
 
 [voices.clap.mix]
 highpass = 180
@@ -124,34 +129,16 @@ chokes = ["ohh"]
 # heard metal and bits.
 params = { decay = 0.1419, metal = 0.9677, tone = 13160, ring = 1.171, band = 0.5023, low = 4240, bits = 16.39, crush = 0.5 }
 
-# The Renoise take plays Surge XT's "Tasty Hats", fitted to BM-LTDJ-01's
-# closed hat, 17 semitones down: chh 11 of the Surge XT lab aimed at
-# BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14), the closest of the closed
-# hat's 12 candidates (2.59, where "DR hats open VA", Dean's pick chh 2 in the
-# first lab, was 5.34 as the score played it). It is mono, as BM-LTDJ-01's
-# hats are.
+# The Renoise take plays Surge XT's "Tasty Hats", its first filter turned to
+# a 12 dB high-pass, 17 semitones down: chh 10 of the Surge XT lab aimed at
+# BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14). Played as Renoise plays
+# it, it came closest to BM-LTDJ-01's closed hat (0.64, where chh 11, the
+# same patch with 17 knobs turned, which round 1 played, came to 1.27). It is
+# mono, as BM-LTDJ-01's hats are.
 [voices.chh.renoise]
 plugin = "Surge XT"
 patch = "patches_3rdparty/Kinsey Dulcet/Percussion/Tasty Hats.fxp"
-turn = [
-  ["A Osc 1 Type", "Twist", 0.9090909361839294],
-  ["A Filter 1 Type", "HP 12 dB", 0.12121212482452393],
-  ["A Filter 2 Type", "N OB-Xd 12 dB", 0.6363636255264282],
-  ["A Pan", "-2.04 %", 0.48981308937072754],
-  ["A Amp EG Decay", "44.9 ms", 0.2709352970123291],
-  ["FX G1 Param 2", "62.42 %", 0.6241544485092163],
-  ["A Pre-Filter Gain", "19.50 dB", 0.7031400799751282],
-  ["FX G1 Param 1", "Apicolypse", 0.3462715446949005],
-  ["A VCA Gain", "-5.79 dB", 0.4396984875202179],
-  ["A Filter EG Decay", "1.92 s", 0.6880643367767334],
-  ["A Filter 2 Subtype", "None", 0.14090487360954285],
-  ["A Osc 3 Unison Voices", "-186.67 %", 0.2666666805744171],
-  ["A Filter EG Attack", "383.7 ms", 0.5090798139572144],
-  ["A Osc 3 Width 2", "90.81 %", 0.9081124067306519],
-  ["A Osc 1 Volume", "-9.19 dB", 0.7019093036651611],
-  ["A Osc 2 Width 2", "69.99 %", 0.6999139785766602],
-  ["A Osc 2 Shape", "Pulse", 0.12212367355823517],
-]
+turn = [["A Filter 1 Type", "HP 12 dB", 0.12121212482452393]]
 transpose = -17
 
 [voices.chh.mix]
@@ -172,15 +159,15 @@ sound = { role = "hat_open", synth = "mph_hat909", why = "The same hat fitted to
 # sure.
 params = { decay = 0.4369, metal = 0.9576, tone = 8137, ring = 1.56, band = 0.8993, low = 4341, bits = 17.86, crush = 0.4989 }
 
-# The Renoise take plays Surge XT's "Hi-Hat - Phase Noise" as it comes, 6
-# semitones up: ohh 3 of the Surge XT lab aimed at BM-LTDJ-01 (Dean's Mac,
-# 2026-12-06, REQ-REN-14), the closest of the open hat's 11 candidates (1.89,
-# where "DR T8 Cymbal", Dean's pick ohh 4 in the first lab, was 13.39 as the
-# score played it).
+# The Renoise take plays Surge XT's "Hi-Hat - Phase Noise" as it comes, 22
+# semitones down: ohh 3 of the Surge XT lab aimed at BM-LTDJ-01 (Dean's Mac,
+# 2026-12-06, REQ-REN-14). Played as Renoise plays it, it came closer to
+# BM-LTDJ-01's open hat there (1.84) than 6 up, where round 1 played it
+# (2.41).
 [voices.ohh.renoise]
 plugin = "Surge XT"
 patch = "patches_3rdparty/TNMG/Drums/Hi-Hat - Phase Noise.fxp"
-transpose = 6
+transpose = -22
 
 [voices.ohh.mix]
 highpass = 400
@@ -199,16 +186,17 @@ sound = { role = "ride", synth = "mph_ride909", why = "A ride fitted to a dance 
 params = { decay = 0.498, ping = 0.6304, metal = 0.2085, ring = 1.123, bell = 0.782, tone = 8974, band = 0.9203, low = 761.6, bits = 20.79, crush = 0.4998 }
 gain_db = -4
 
-# The Renoise take plays Surge XT's "Ride" as it comes, 22 semitones down:
-# ride 2 of the Surge XT lab aimed at BM-LTDJ-01 (Dean's Mac, 2026-12-06,
-# REQ-REN-14), the closest of the ride's candidates (2.44). "One Note IDM",
-# Dean's pick ride 3 in the first lab, couldn't be heard in that run: Surge XT
-# had crashed on it, its knobs turned, while the clap was fitted, and the lab
-# then left the patch out for every voice.
+# The Renoise take plays Surge XT's "Noise Make" as it comes, two octaves
+# up, where its note is C6: ride 5 of the Surge XT lab aimed at BM-LTDJ-01
+# (Dean's Mac, 2026-12-06, REQ-REN-14). Played as Renoise plays it, it came
+# closest to BM-LTDJ-01's ride (2.0, its two top bands within 0.5 dB of that
+# ride's), where "Ride" 22 semitones down, which round 1 played, came to
+# 3.5, dark and heavy under 250 Hz. "One Note IDM", Dean's pick ride 3 in the
+# first lab, couldn't be heard in that run: Surge XT crashed on it.
 [voices.ride.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/Malfunction/Drums/Ride.fxp"
-transpose = -22
+patch = "patches_3rdparty/Psiome Send Sound/Synths/Noise Make.fxp"
+transpose = 24
 
 [voices.ride.mix]
 highpass = 500
@@ -225,35 +213,33 @@ sound = { role = "rim", synth = "mph_rim909", why = "A hard house rim shot, fitt
 # every knob. Its drive is at the top of its range.
 params = { decay = 0.225, tune = 0.7521, snap = 0.6611, drive = 39.2 }
 
-# The Renoise take plays Surge XT's "Happy Bass 2", Dean's pick rim 2 in the
-# Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15), fitted to BM-LTDJ-01's
-# rim shot, 14 semitones down: rim 7 of the Surge XT lab aimed at BM-LTDJ-01
-# (Dean's Mac, 2026-12-06, REQ-REN-14), at 4.96, where the patch as the
-# score played it was 8.88. The closest, at 4.39, was a fit of "Grandfather
-# Clock Ticking", which Dean didn't pick for the rim in the first lab.
+# The Renoise take plays Surge XT's "Grandfather Clock Ticking", fitted to
+# BM-LTDJ-01's rim shot, 16 semitones up, where its tick sounds near E6, a
+# note of both bars' chords: rim 10 of the Surge XT lab aimed at BM-LTDJ-01
+# (Dean's Mac, 2026-12-06, REQ-REN-14). Played as Renoise plays it, it came
+# closest to that rim (2.8, its centroid within 1% of it). Round 1 played a
+# fit of "Happy Bass 2", Dean's pick rim 2 in the first lab, 14 semitones
+# down, where the lab's distance put it: its body near 128 Hz, where
+# BM-LTDJ-01's rim has almost nothing (12.3).
 [voices.rim.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/Slowboat/Basses/Happy Bass 2.fxp"
+patch = "patches_3rdparty/John Valentine/FX/Grandfather Clock Ticking.fxp"
 turn = [
-  ["A Osc 1 Type", "Wavetable", 0.1818181872367859],
-  ["A LFO 4 Phase", "26.55 %", 0.2654924690723419],
-  ["A Osc 1 Width 1", "29.77 %", 0.6488520503044128],
-  ["A Pan", "15.38 %", 0.5769175291061401],
-  ["A LFO 4 Deform", "-26.18 %", 0.3690767288208008],
-  ["A Osc 1 Shape", "14.94 %", 0.14942112565040588],
-  ["A LFO 4 Rate", "1/16 dotted", 0.5917232632637024],
-  ["A Amp EG Release", "45.5 ms", 0.27235010266304016],
-  ["A LFO 4 Delay", "5.6 ms", 0.03934822604060173],
-  ["A LFO 4 Attack", "8.0 ms", 0.07914891839027405],
-  ["FX A1 Param 4", "-", 0.14938482642173767],
-  ["FX A1 Param 1", "Deck Wrecka", 0.2070065289735794],
-  ["FX A1 Param 3", "-", 0.8362650275230408],
-  ["A LFO 4 Amplitude", "60.89 %", 0.6089330315589905],
-  ["A Highpass", "12.52 Hz", 0.11935335397720337],
-  ["A Amp EG Attack", "0.0 ms", 0.0],
-  ["A VCA Gain", "-7.38 dB", 0.42311304807662964],
+  ["A Pan", "8.48 %", 0.5423872470855713],
+  ["A Filter 1 Cutoff", "20122.81 Hz", 0.9706324338912964],
+  ["A LFO 5 Rate", "0.014 Hz", 0.05138782039284706],
+  ["A Filter 2 Cutoff", "875.45 Hz", 0.5531551241874695],
+  ["A Osc 1 Shape", "Waveshaper", 0.09440135210752487],
+  ["A Scene LFO 2 Rate", "9.681 Hz", 0.6422017216682434],
+  ["A LFO 3 Decay", "836.2 ms", 0.5955349206924438],
+  ["FX S1 Param 2", "-", 0.3035973012447357],
+  ["A Scene LFO 2 Delay", "5.73 s", 0.8090305328369141],
+  ["FX G4 Param 7", "-", 0.9532498717308044],
+  ["A Send FX 1 Level", "-6.70 dB", 0.48664653301239014],
+  ["A LFO 3 Delay", "4.9 ms", 0.02624416910111904],
+  ["FX S3 Param 12", "-", 0.07498130947351456],
 ]
-transpose = -14
+transpose = 16
 
 [voices.rim.mix]
 highpass = 300
@@ -314,16 +300,18 @@ slide  = ".  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  | .  .  .  .  .  .  . 
 sound = { synth = "mph_bass" }
 params = { cutoff = 380.0, resonance = 0.3, envmod = 0.5, decay = 0.14, sub = 0.9, glide = 0.06 }
 
-# The Renoise take plays Surge XT's "Acid Bassline 1" as it comes: bass 3 of
-# the Surge XT lab aimed at BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14),
-# the closest of the bass's 9 candidates (1.98, where "Bass N4", Dean's pick
-# bass 6 in the first lab, was 22.83 as the score played it). It came closest
-# with its notes two octaves up, as Dean chose for "Bass N4" ("Two octaves
-# up, at the written pitch", 2026-12-05). The lab's fits of "Bass N4" played
-# it two octaves under that, so none is pinned.
+# The Renoise take plays Surge XT's "Bass N4" as it comes: Dean's pick
+# bass 6 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+# Its maker set it two octaves down (its scene's Octave at -2), so its
+# notes move up two octaves and it sounds at the written pitch (Dean,
+# 2026-12-05). Until 2026-12-06 the Renoise take played every Surge XT voice
+# an octave under its notes (REQ-REN-13), so it sounded at C1 and F0 there.
+# Played at the written pitch as Renoise plays it, "Acid Bassline 1", which
+# round 1 played, came closer to BM-LTDJ-01's bass (4.4 against 7.0); both
+# are brighter than that bass, and "Bass N4" is wide where it is mono.
 [voices.bass.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/Cybersoda/Basses/Acid Bassline 1 .fxp"
+patch = "patches_3rdparty/Damon Armani/Basses/Bass N4.fxp"
 transpose = 24
 
 [voices.bass.mix]
@@ -361,16 +349,18 @@ sound = { synth = "mph_stab" }
 params = { cutoff = 700.0, resonance = 0.35, envmod = 3.5, decay = 0.2, release = 0.15 }
 gain_db = -4
 
-# The Renoise take plays Surge XT's "Paraphrase" as it comes: stabs 3 of the
-# Surge XT lab aimed at BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14), the
-# closest of the stabs' 8 candidates (3.76, where "I See I Saw", Dean's pick
-# stabs 1 in the first lab, was 13.27 as the score played it). The kick ducks
-# it in this take, as it ducked "I See I Saw", whose ring held under the kick
-# (2026-12-05): "Paraphrase" rings on for about half a second after a note in
-# the lab too.
+# The Renoise take plays Surge XT's "I See I Saw" as it comes: Dean's pick
+# stabs 1 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+# Played as Renoise plays it, it came closer to BM-LTDJ-01's stabs (2.9)
+# than "Paraphrase" (3.7), which round 1 played. It rings on, 15 dB under its
+# peak 350 ms after a note, where the SuperCollider stab is silent by
+# 200 ms, so it holds under the kick, and the kick ducks it in that take:
+# with the kick shortened, the whole mix dipped 1.71 dB where 2 is wanted,
+# and 2.32 with the stabs ducked too, their ring kept (BM-LTFS-01, from the
+# stems, Dean's Mac, 2026-12-05).
 [voices.stabs.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/Altenberg/Synths/Paraphrase.fxp"
+patch = "patches_3rdparty/A.Liv/Keys/I See I Saw.fxp"
 ducked = true
 
 [voices.stabs.mix]
@@ -405,35 +395,13 @@ sound = { synth = "mph_strings" }
 params = { attack = 0.6, release = 1.4, cutoff = 4500.0, vibrato = 0.1 }
 gain_db = -3
 
-# The Renoise take plays Surge XT's "Cello 2021", fitted to BM-LTDJ-01's
-# strings, in both string parts: strings 11 of the Surge XT lab aimed at
-# BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14), the closest of the strings'
-# 12 candidates (4.88, where "70s fizzy string", Dean's pick strings 3 in the
-# first lab, was 8.71 as the score played it).
+# The Renoise take plays Surge XT's "70s fizzy string" as it comes: Dean's
+# pick strings 3 in the Surge XT lab for BM-LTFS-01 (2026-12-04,
+# REQ-REN-15). Played as Renoise plays it, it came closer to BM-LTDJ-01's
+# strings (1.2) than the fit of "Cello 2021" that round 1 played (1.8).
 [voices.strings_a.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/John Valentine/Strings/String Cello.fxp"
-turn = [
-  ["A Osc 1 Shape", "Constant Pink Noise", 0.5800844430923462],
-  ["A VCA Gain", "20.06 dB", 0.7089266180992126],
-  ["FX A2 Param 10", "30.66 dB", 0.8193590044975281],
-  ["FX A2 Param 4", "-12.68 dB", 0.3678818941116333],
-  ["A Pre-Filter Gain", "-23.00 dB", 0.2604013979434967],
-  ["A Pan", "12.29 %", 0.5614606738090515],
-  ["FX G1 Param 12", "92.68 %", 0.9267528057098389],
-  ["A LFO 1 Amplitude", "57.10 %", 0.5709896087646484],
-  ["A Osc 1 Width 1", "13.80 %", 0.1380224972963333],
-  ["FX G2 Param 1", "Galactic", 0.6377296447753906],
-  ["FX G3 Param 6", "44.56 %", 0.4456324577331543],
-  ["A LFO 4 Decay", "196.2 ms", 0.4346684515476227],
-  ["A Osc 1 Width 2", "83.49 %", 0.83486008644104],
-  ["FX S1 Param 11", "-", 0.2792779803276062],
-  ["A LFO 6 Decay", "8.5 ms", 0.08620110899209976],
-  ["FX A2 Param 9", "1.08 octaves", 0.2159758359193802],
-  ["A LFO 3 Unipolar", "Off", 0.0],
-  ["A Scene LFO 2 Deform", "17.28 %", 0.5864203572273254],
-  ["FX S3 Param 5", "-", 0.42689111828804016],
-]
+patch = "patches_3rdparty/John Valentine/Pads/70s Fizzy String.fxp"
 
 [voices.strings_a.mix]
 highpass = 200
@@ -441,32 +409,11 @@ lowpass = 7000
 pan = -0.2
 send = { hall = -8 }
 
-# The same "Cello 2021" as strings_a's: strings 11 of the Surge XT lab aimed
-# at BM-LTDJ-01.
+# The same "70s fizzy string" as strings_a's: Dean's pick strings 3 in the
+# Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
 [voices.strings_b.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/John Valentine/Strings/String Cello.fxp"
-turn = [
-  ["A Osc 1 Shape", "Constant Pink Noise", 0.5800844430923462],
-  ["A VCA Gain", "20.06 dB", 0.7089266180992126],
-  ["FX A2 Param 10", "30.66 dB", 0.8193590044975281],
-  ["FX A2 Param 4", "-12.68 dB", 0.3678818941116333],
-  ["A Pre-Filter Gain", "-23.00 dB", 0.2604013979434967],
-  ["A Pan", "12.29 %", 0.5614606738090515],
-  ["FX G1 Param 12", "92.68 %", 0.9267528057098389],
-  ["A LFO 1 Amplitude", "57.10 %", 0.5709896087646484],
-  ["A Osc 1 Width 1", "13.80 %", 0.1380224972963333],
-  ["FX G2 Param 1", "Galactic", 0.6377296447753906],
-  ["FX G3 Param 6", "44.56 %", 0.4456324577331543],
-  ["A LFO 4 Decay", "196.2 ms", 0.4346684515476227],
-  ["A Osc 1 Width 2", "83.49 %", 0.83486008644104],
-  ["FX S1 Param 11", "-", 0.2792779803276062],
-  ["A LFO 6 Decay", "8.5 ms", 0.08620110899209976],
-  ["FX A2 Param 9", "1.08 octaves", 0.2159758359193802],
-  ["A LFO 3 Unipolar", "Off", 0.0],
-  ["A Scene LFO 2 Deform", "17.28 %", 0.5864203572273254],
-  ["FX S3 Param 5", "-", 0.42689111828804016],
-]
+patch = "patches_3rdparty/John Valentine/Pads/70s Fizzy String.fxp"
 
 [voices.strings_b.mix]
 highpass = 200

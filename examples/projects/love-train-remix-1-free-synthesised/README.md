@@ -349,3 +349,50 @@ sound on one scale for all of a voice's candidates (lower is closer):
   couldn't hear "One Note IDM" as the score played it, and the fits of
   those three came back silent (with tied distances and knobs that showed
   nothing). None of those is used.
+
+Round 1's Renoise take (Dean's Mac, 2026-12-06) measured further from
+BM-LTDJ-01 than the lab promised, for two reasons:
+
+- **Every Surge XT voice played an octave low, in every Renoise take.**
+  Renoise sends a plug-in a note's value as its MIDI note number, so C-4
+  (48) reached Surge XT as MIDI's 48, an octave under middle C, and the
+  bridge wrote a plug-in's notes as it writes a sample's, middle C as C-4.
+  Round 1's stabs measured as Surge XT playing their part outside Renoise
+  an octave down, band for band within 0.5 dB, and the bass the same. So
+  Dean has heard every Surge XT pick an octave under where the lab played
+  it, "Bass N4" at C1 and F0 (22 Hz) where its notes say C2 and F1. The
+  bridge now writes a plug-in's notes at their MIDI numbers (REQ-REN-13),
+  and renoise-check checks that Surge XT plays its notes' pitch.
+- **The lab's distance misled it on the clap, the rim and the bass.** It put
+  the clap 16 semitones down (G#1, most of its energy under 250 Hz, where
+  BM-LTDJ-01's clap has almost none) and the rim's fit of "Happy Bass 2" 14
+  down (its body near 128 Hz). Each candidate was played again the way
+  Renoise plays it (the patch, then its recipe's knobs, in a fresh Surge
+  XT) and measured against BM-LTDJ-01's stems with take_compare's measures:
+  centroid, five bands and width, as one gap (lower is closer).
+
+Round 2 (2026-12-06) plays the closest of those, at notes of the key, and
+Dean's own stabs, strings and bass back at their written pitch:
+
+| voice | round 2 | gap | round 1 | gap |
+|---|---|---|---|---|
+| kick | "808s & More", fitted, 15 down: A1 | 1.4 | the same, 14 down | 1.3 |
+| clap | "Tofu Delivery", 16 up: E5 | 1.3 | the same, 16 down | 8.7 |
+| closed hat | "Tasty Hats", one knob turned, 17 down | 0.6 | the same, 17 knobs | 1.3 |
+| open hat | "Hi-Hat - Phase Noise", 22 down | 1.8 | the same, 6 up | 2.4 |
+| ride | "Noise Make", two octaves up: C6 | 2.0 | "Ride", 22 down | 3.5 |
+| rim | "Grandfather Clock Ticking", fitted, 16 up: E6 | 2.8 | "Happy Bass 2", fitted, 14 down | 12.3 |
+| bass | "Bass N4", two octaves up (Dean's) | 7.0 | "Acid Bassline 1", two octaves up | 4.4 |
+| stabs | "I See I Saw" (Dean's) | 2.9 | "Paraphrase" | 3.7 |
+| strings | "70s fizzy string" (Dean's) | 1.2 | "Cello 2021", fitted | 1.8 |
+
+- The kick plays at A1, not A#1, though A#1 came a little closer by its
+  centroid: A# isn't in C major, and at A1 the kick sits a minor third
+  under the bass's C2 and a major third over its F1, and its sub is closer.
+  The clap and rim sound on E, a note of both bars' chords (Cmaj9 and
+  Fmaj9, with the bass), and the ride on C. Every drum's hit is a note of
+  C major.
+- The shaker ("Shaker Loop", fitted, 21 up) and the horn ("Clarinet") stay.
+- "Acid Bassline 1" still measures closer than "Bass N4" at the same pitch,
+  but both are brighter than BM-LTDJ-01's bass, and Dean hasn't yet heard
+  "Bass N4" where its notes say, so Dean's pick is back for this round.

@@ -474,7 +474,10 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   candidates, each saying how much closer it came, what it turned and where
   it is still furthest. A fit's recipe holds each knob as it was turned,
   what it showed and its raw value then: pedalboard's readout after a patch
-  loads is stale (#81).
+  loads is stale (#81). Before a fit becomes a candidate, it is loaded as
+  Surge XT wrote it back and heard again at its note: one that crashed
+  Surge XT on the way, or that has faded (as a try does), is dropped,
+  saying so.
 - **The note it plays:** a patch is heard against its reference at the note
   where it comes closest, which a score's `transpose` then plays
   (REQ-REN-15): a drum from three octaves under the lab's drum note to two
@@ -482,15 +485,19 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   a melodic voice an octave or two either way of its written pitch, so it
   stays in the key. A shift whose hit is 20 dB under the loudest of the
   patch's isn't counted (a patch can fall silent out of its keys' range).
+  Each patch's notes are then weighed on the scale all of the voice's
+  candidates are shown on (REQ-MAT-03: each view's median over the voice's
+  patches, each at the note where it came closest on its own), so the note
+  a patch plays is the one where its shown distance is least.
   Candidates, variants and fits play at their patch's shift, and the page
   says how far it moved them.
 - **The score's own sound:** a voice the block's score already plays on
   Surge XT is heard first as the score plays it (its patch, the knobs it
   turns and its transpose), then, when it has a reference, at the note where
-  it comes closest, if that's another. A fit starts from it too, at that
-  note, turning no knob that picks a model, since a new model would reset
-  the knobs the score turns; its recipe is the score's knobs, then the
-  fit's.
+  it comes closest, if that's another and comes closer there than the
+  score's own. A fit starts from it too, at the closer of the two,
+  turning no knob that picks a model, since a new model would reset the
+  knobs the score turns; its recipe is the score's knobs, then the fit's.
 - **A target:** with `--target BM-ID`, each voice is aimed at the sound the
   same voice plays in another benchmark rendered on the Mac, instead of its
   match file: a sample by its hash in the catalogue, heard for as long as
@@ -532,9 +539,11 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   Surge XT again, and the patch it was on plays silence until another
   loads, so the lab hears it as silent or faded and goes on. A patch that
   crashed as it came is left out for the rest of the run (in the survey,
-  it is one that wouldn't play), and so is one whose turned states crashed
-  five times. Each crash is said, with the patch's name and how the
-  process ended. The page and `lab.json` are written after each voice, so
+  it is one that wouldn't play). One whose turned states crashed five
+  times still plays as it came, for every voice, but its knobs are left
+  alone for the rest of the run: a try that turns them plays silence.
+  Each crash is said, with the patch's name and how the process ended.
+  The page and `lab.json` are written after each voice, so
   a run that stops keeps the voices it finished. Surge XT settles at the
   rate it last played at.
 
@@ -611,7 +620,19 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   caught in the process that hosts it. A patch that crashes Surge XT in
   the lab could crash Renoise in a render, so it isn't offered. The lab
   had settled Surge XT at 48 kHz between tries played at a reference's own
-  rate, switching its rate twice for every try of such a fit.
+  rate, switching its rate twice for every try of such a fit. Its next run
+  (118 candidates in 82 minutes, Dean's Mac, 2026-12-06) crashed Surge XT
+  15 times, always with knobs turned, on three patches ("One Note IDM",
+  "DR hats open VA" and "Ride"), and left each out after five crashes for
+  every voice: "One Note IDM" was the score's ride, so the ride's own
+  sound was heard as silence. The fits found on those patches before the
+  crashes were kept, though heard again they played silence (three of a
+  voice tied at one distance, their knobs showing nothing). Each patch's
+  notes were weighed on a scale of its own: the score's "Bass N4"
+  came closest two octaves under its transpose that way, though on the
+  scale its candidates were shown on it was further there (30.99 against
+  22.83), so its fits started there and played two octaves under the
+  written pitch.
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page
 

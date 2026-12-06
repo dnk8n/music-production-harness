@@ -28,7 +28,7 @@ import pytest
 
 from mph import config
 from mph.bench import audio, score
-from mph.match.matchfile import Match, Play, Reference
+from mph.match.matchfile import VIEWS, Match, Play, Reference
 from mph.proc import Result
 from mph.renoise import surge
 from tests.fakes import FakeRunner
@@ -961,6 +961,37 @@ def test_a_patch_plays_at_the_note_where_it_comes_closest(lab: ModuleType, tmp_p
     assert lab.shifted([lab.Note(120, 0.0, 0.1, 100)], 24)[0].pitch == 127  # on the keyboard
 
 
+@pytest.mark.req("REQ-REN-14")
+def test_a_patchs_note_is_weighed_on_the_scale_its_voice_is_shown_on(
+    lab: ModuleType, surge_data: Path, horn_match: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Bass N4 at its keys came 30.99 from BM-LTDJ-01's bass on the page, and
+    # 22.83 two octaves up; weighed on its own scale, where all its notes are
+    # far off in pitch, its keys had looked closest (2026-12-06).
+    def raw(pitch: float, spectrum: float) -> dict[str, float]:
+        return {view: 1.0 for view in VIEWS} | {"pitch": pitch, "spectrum": spectrum}
+
+    deep = {-12: raw(1200, 2.0), 0: raw(600, 1.0), 24: raw(10, 4.0)}
+    synth, role = FakeSynth(), lab.ROLES["bass"]
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    found = lab.survey(synth, surge_data, {})
+    pool = [f for f in found if f.heard and lab.suits(role, f)]
+    assert len(pool) >= 2
+
+    def heard_shifts(ear: Any) -> dict[int, dict[str, float]]:
+        return deep if surge.name(ear.synth.patch()) == pool[0].name else {0: raw(30, 8.0)}
+
+    monkeypatch.setattr(lab, "heard_shifts", heard_shifts)
+    closeness, scales, shift_of = lab.closeness_to_reference(
+        ear, role, found, patches=lambda path: surge.Patch(PATCHES[path])
+    )
+    assert lab.closest_of(ear, deep) == 0  # on its own scale, its keys
+    assert shift_of[pool[0].path] == 24  # on its voice's, two octaves up
+    assert closeness[pool[0].path] == pytest.approx(ear.total(deep[24], scales))
+    synth.load(surge.Patch(PATCHES[pool[0].path]))
+    assert lab.closest_shift(ear, scales)[0] == 24  # as the score's own sound is placed
+
+
 TARGET_KICK = "ab" * 32  # a made-up catalogue hash
 TARGET = TINY.replace(
     'sound = { synth = "mph_kick909" }',
@@ -1078,8 +1109,9 @@ def test_surge_xt_plays_in_a_process_of_its_own_that_a_crash_starts_again(
     synth.load(ring)  # left out: Surge XT doesn't get it again
     assert lab.crashed(synth) and not np.any(synth.play(low, 0.2, RATE)) and len(said) == 1
 
-    # A turned state that crashes it plays silence too, and its patch is
-    # left out once its turned states have crashed LEFT_OUT_AFTER times.
+    # A turned state that crashes it plays silence too, and once its turned
+    # states have crashed LEFT_OUT_AFTER times its knobs are left alone: it
+    # still plays as it came, for any voice, but a turn plays silence.
     for n in range(1, lab.LEFT_OUT_AFTER + 1):
         synth.load(calm)
         assert not lab.crashed(synth)
@@ -1088,12 +1120,14 @@ def test_surge_xt_plays_in_a_process_of_its_own_that_a_crash_starts_again(
         last = n == lab.LEFT_OUT_AFTER
         assert said[-1].endswith(
             "its knobs turned, asked to play: started again"
-            + (", and the patch is left out" if last else "")
+            + (", and its knobs are left alone from now on" if last else "")
         )
     synth.load(calm)
-    assert lab.crashed(synth)
-    turned = synth.turn({"A Filter 1 Cutoff": 0.2})  # as asked, unplayed: it's left out
+    assert not lab.crashed(synth) and np.abs(synth.play(high, 0.2, RATE)).max() > 0
+    turned = synth.turn({"A Filter 1 Cutoff": 0.2})  # as asked, unplayed: it's left alone
     assert [(k.name, k.raw, k.shows) for k in turned] == [("A Filter 1 Cutoff", 0.2, "")]
+    assert lab.crashed(synth) and not np.any(synth.play(high, 0.2, RATE))
+    assert len(said) == 1 + lab.LEFT_OUT_AFTER  # Surge XT never got the turn
 
     # An error in Surge XT's process is raised in the lab, as if made there.
     synth.load(surge.Patch(patch_xml("Other", "Leads")))
@@ -1127,6 +1161,45 @@ def test_a_patch_that_crashes_surge_xt_is_left_out_and_the_run_goes_on(
     assert candidates and all(c.closeness is not None for c in candidates)
     assert not any("Ring Crash" in c.patch for c in candidates)
     assert len(json.loads((out / "lab.json").read_text("utf-8"))) == len(candidates)
+
+
+@dataclass
+class FadingCrashingSynth(CrashingSynth, FadingSynth):
+    """The fake Surge XT, killed by a filter cutoff past 0.9, and playing the
+    song's horn 40 dB down with one past FADES."""
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_fit_that_crashes_or_has_faded_when_heard_again_is_dropped(
+    lab: ModuleType, surge_data: Path, horn_match: Path, ffmpeg: FakeRunner,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    # Fits of patches whose turned states had crashed Surge XT played silence
+    # on Dean's page (2026-12-06), so each fit is heard again, as Surge XT
+    # wrote it back and at its note, before it becomes a candidate.
+    said: list[str] = []
+    synth = lab.Isolated(lambda steps: FadingCrashingSynth(), say=said.append, context=Threads)
+    ear = lab.Ear.of(config.load(), synth, horn_match)
+    lead = by_name(lab.survey(FakeSynth(), surge_data, {}))["Bright Lead"]
+    patch = surge.Patch(PATCHES[lead.path])
+    synth.load(patch)
+    raw, loudness = ear.hear()
+    kept = lab.Fitted(lead, ["A Amp EG Decay"], 1.0, 2.0, dict(raw),
+                      surge.set_values(patch, {"a_amp_eg_decay": 0.3}), {},
+                      [("A Amp EG Decay", "0.30 ", 0.3)], loudness - lab.QUIETER_DB)  # fmt: skip
+    faded = replace(kept, patch=surge.set_values(patch, {"a_filter1_cutoff": 0.8}))
+    crashes = replace(kept, patch=surge.set_values(patch, {"a_filter1_cutoff": 0.95}))
+    monkeypatch.setattr(lab, "fit_patch", lambda *args, **kwargs: [faded, crashes, kept])
+    made = lab.Lab(config.load(), synth, ffmpeg, surge_data, surge_data.parent / "out",
+                   "tiny-block", seeded(4), say=said.append,
+                   fitting=lab.Fitting(40, 4, 1))  # fmt: skip
+    found = made.fitted(ear, "horn", lab.ROLES["horn"], starts=[lab.Start(lead, patch)],
+                        scales={view: 1.0 for view in raw}, first=7)  # fmt: skip
+    synth.close()
+    assert [(c.number, c.name) for c, _ in found] == [(7, "Bright Lead, fitted 1")]
+    assert found[0][1] == kept.patch and found[0][0].closeness is not None
+    assert "horn: a fit from Bright Lead, heard again, has faded: dropped" in said
+    assert "horn: a fit from Bright Lead, heard again, crashed Surge XT: dropped" in said
 
 
 @dataclass
@@ -1281,6 +1354,45 @@ def test_the_scores_own_sound_is_heard_first_and_fitted_without_new_models(
     assert "# tiny-block's Surge XT lab aimed at BM-TGT-00, kick 1: Hat" in printed
     table = tiny_score(TINY + printed).voice("kick").renoise
     assert table is not None and (table.transpose, table.turn[0].raw) == (-12, 0.3)
+
+
+@pytest.mark.req("REQ-REN-14")
+@pytest.mark.usefixtures("target")
+def test_the_scores_own_sound_keeps_its_note_unless_another_comes_closer(
+    lab: ModuleType, surge_data: Path, ffmpeg: FakeRunner, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    # The target's kick sounds an octave under the lab's hit (the fixture), so
+    # a sine played an octave over it comes closer an octave or two down.
+    theirs, cfg = tiny_score(TARGET), config.load()
+
+    def kicks(transpose: int) -> list[Any]:
+        out = surge_data.parent / f"lab{transpose}" / "tiny-block"  # a survey of its own
+        scored = SCORED_KICK.replace("Percussion/Hat", "Basses/Sine Bass").replace(
+            "transpose = -12", f"transpose = {transpose}"
+        )
+        mine = tiny_score(TINY + scored)
+        monkeypatch.setattr(lab.score, "load", lambda b: theirs if b == "BM-TGT-00" else mine)
+        made = lab.Lab(cfg, FakeSynth(), ffmpeg, surge_data, out, "tiny-block", seeded(4),
+                       say=lambda line: None, fitting=lab.Fitting(40, 4, 0),
+                       target="BM-TGT-00")  # fmt: skip
+        candidates: list[Any] = made.run(["kick"], 1, (0, 0), 0)
+        return candidates
+
+    high = kicks(12)
+    now, moved = high[0], [c for c in high if c.how.endswith("where it comes closest")]
+    assert len(moved) == 1 and moved[0].closeness < now.closeness and moved[0].transpose < 12
+    fitted = [c for c in high if c.how.startswith("fitted")]
+    assert fitted and all(c.transpose == moved[0].transpose for c in fitted)
+
+    # Where the note found isn't closer on the scale the page shows, the score's stays.
+    def far(ear: Any, scales: Any = None) -> tuple[int, dict[str, float]]:
+        return 36, ear.raw(36)  # three octaves up, as a patch's own scale might pick
+
+    monkeypatch.setattr(lab, "closest_shift", far)
+    low = kicks(-12)
+    assert not [c for c in low if c.how.endswith("where it comes closest")]
+    fitted = [c for c in low if c.how.startswith("fitted")]
+    assert fitted and all(c.transpose == -12 for c in fitted)
 
 
 @dataclass

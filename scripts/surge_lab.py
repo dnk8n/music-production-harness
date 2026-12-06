@@ -119,7 +119,7 @@ PLUGIN_NAME = "Surge XT"  # as Renoise lists it, for a score's renoise table
 SETTLE_S = 0.25  # Surge XT takes a new state on the next block it processes
 CRASH_S = 600.0  # a call Surge XT's process hasn't answered by then counts as a crash
 JOIN_S = 10.0  # how long a crashed Surge XT's process gets to end
-LEFT_OUT_AFTER = 5  # crashes of one patch's turned states before the patch is left out
+LEFT_OUT_AFTER = 5  # crashes of one patch's turned states before its knobs are left alone
 PROBE = 48  # C3
 PROBE_HELD_S = 1.0
 PROBE_TAIL_S = 1.5
@@ -408,8 +408,9 @@ class Isolated:
     process, or that it doesn't answer within CRASH_S, starts Surge XT
     again, and the patch it was on plays silence until another loads, so the
     lab hears it as silent or faded. A patch that crashed as it came is left
-    out for the rest of the run, and so is one whose turned states crashed
-    LEFT_OUT_AFTER times. Each crash is said, with the patch's name."""
+    out for the rest of the run. One whose turned states crashed
+    LEFT_OUT_AFTER times still plays as it came, but its knobs are left
+    alone: a turn plays silence. Each crash is said, with the patch's name."""
 
     def __init__(
         self, make: Callable[[dict[str, int] | None], Synth], *,
@@ -422,7 +423,8 @@ class Isolated:
         self.turned = False  # a knob was turned since the patch loaded
         self.broken = False  # Surge XT crashed since the patch loaded
         self.crashes: Counter[str] = Counter()  # by the patch as it loaded
-        self.left_out: set[str] = set()
+        self.left_out: set[str] = set()  # patches that crashed as they came
+        self.untouched: set[str] = set()  # patches whose turned states crashed too often
         self._start()
 
     def _start(self) -> None:
@@ -475,8 +477,10 @@ class Isolated:
         self.conn.close()
         key = digest(self.loaded) if self.loaded is not None else ""
         self.crashes[key] += 1
-        if not self.turned or self.crashes[key] >= LEFT_OUT_AFTER:
+        if not self.turned:
             self.left_out.add(key)
+        elif self.crashes[key] >= LEFT_OUT_AFTER:
+            self.untouched.add(key)
         self.broken = True
         name = patch_name(self.loaded) if self.loaded is not None else "no patch"
         self.say(
@@ -484,6 +488,7 @@ class Isolated:
             + ("its knobs turned" if self.turned else "as it came")
             + f", asked to {doing}: started again"
             + (", and the patch is left out" if key in self.left_out else "")
+            + (", and its knobs are left alone from now on" if key in self.untouched else "")
         )
         self._start()
 
@@ -518,6 +523,8 @@ class Isolated:
 
     def turn(self, values: Mapping[str, float]) -> list[Knob]:
         self.turned = True
+        if self.loaded is not None and digest(self.loaded) in self.untouched:
+            self.broken = True  # its turned states crash Surge XT: silence, unasked
         if not self.broken:
             with contextlib.suppress(Crashed):
                 found: list[Knob] = self._call("turn", dict(values))
@@ -998,32 +1005,48 @@ def shifted(notes: Sequence[Note], semitones: int) -> list[Note]:
     return [replace(n, pitch=min(127, max(0, n.pitch + semitones))) for n in notes]
 
 
-def closest_shift(ear: Ear) -> tuple[int, dict[str, float]]:
+def closest_shift(
+    ear: Ear, scales: Mapping[str, float] | None = None
+) -> tuple[int, dict[str, float]]:
     """Where the loaded patch comes closest to the reference: how many
-    semitones its notes move (a drum from three octaves down to two up, an
-    octave apart and then a semitone apart near the closest; a melodic voice
-    by octaves, so it stays in the key), and its distances there, unscaled.
-    Each shift is scaled by the median over this patch's shifts, and one
-    that plays QUIETER_DB under the loudest of them isn't counted: a patch
-    can fall silent out of its keys' range."""
+    semitones its notes move, and its distances there, unscaled. The shifts
+    are weighed on ``scales``, the voice's, or on this patch's own (each
+    view's median over its shifts) when there are none yet."""
+    heard = heard_shifts(ear)
+    best = closest_of(ear, heard, scales)
+    return best, heard[best]
+
+
+def heard_shifts(ear: Ear) -> dict[int, dict[str, float]]:
+    """The loaded patch's distances, unscaled, at each shift it is heard at:
+    a drum from three octaves down to two up, an octave apart and then a
+    semitone apart near the closest; a melodic voice by octaves, so it stays
+    in the key. One that plays QUIETER_DB under the loudest of them isn't
+    counted: a patch can fall silent out of its keys' range."""
     heard = {s: ear.hear(s) for s in (DRUM_OCTAVES if ear.drum else MELODIC_SHIFTS)}
     if ear.drum:
-        near = _closest(ear, heard)
+        near = closest_of(ear, _counted(heard))
         lowest, highest = DRUM_OCTAVES[0], DRUM_OCTAVES[-1]
         for s in range(max(lowest, near - DRUM_NEAR), min(highest, near + DRUM_NEAR) + 1):
             if s not in heard:
                 heard[s] = ear.hear(s)
-    best = _closest(ear, heard)
-    return best, heard[best][0]
+    return _counted(heard)
 
 
-def _closest(ear: Ear, heard: Mapping[int, tuple[dict[str, float], float]]) -> int:
+def _counted(heard: Mapping[int, tuple[dict[str, float], float]]) -> dict[int, dict[str, float]]:
+    loudest = max(loudness for _, loudness in heard.values())
+    return {s: raw for s, (raw, loudness) in heard.items() if loudness >= loudest - QUIETER_DB}
+
+
+def closest_of(
+    ear: Ear, heard: Mapping[int, Mapping[str, float]], scales: Mapping[str, float] | None = None
+) -> int:
+    """The shift of ``heard`` whose distance is least on ``scales``, or on
+    their own medians; the smaller move where two tie."""
     from mph.match import views  # noqa: PLC0415
 
-    loudest = max(loudness for _, loudness in heard.values())
-    counted = {s: raw for s, (raw, loudness) in heard.items() if loudness >= loudest - QUIETER_DB}
-    scales = views.scales_of(list(counted.values()))
-    return min(counted, key=lambda s: (ear.total(counted[s], scales), abs(s)))
+    scales = scales or views.scales_of([dict(raw) for raw in heard.values()])
+    return min(heard, key=lambda s: (ear.total(heard[s], scales), abs(s)))
 
 
 def closeness_to_reference(
@@ -1037,13 +1060,17 @@ def closeness_to_reference(
     pool = sorted(
         (f for f in found if f.heard and suits(role, f)), key=lambda f: -fit(role, f.measures)
     )
-    raws, shift_of = {}, {}
+    heard, raws, shift_of = {}, {}, {}
     for item in pool[:POOL]:
         ear.synth.load(patches(item.path))
-        shift, raw = closest_shift(ear)
+        every = heard_shifts(ear)
         if not crashed(ear.synth):  # a patch that crashed Surge XT is left out
-            shift_of[item.path], raws[item.path] = shift, raw
+            heard[item.path] = every
+            raws[item.path] = every[closest_of(ear, every)]
     scales = views.scales_of(list(raws.values())) if raws else {}
+    for path, every in heard.items():  # each patch's notes, on the scale they're shown on
+        shift_of[path] = closest_of(ear, every, scales)
+        raws[path] = every[shift_of[path]]
     return {path: ear.total(raw, scales) for path, raw in raws.items()}, scales, shift_of
 
 
@@ -1065,6 +1092,7 @@ class Fitted:
     # pedalboard's readout after a patch loads is stale (#81), so these are
     # read as they turn, not afterwards.
     knobs: list[tuple[str, str, float]] = field(default_factory=list)
+    floor: float = -math.inf  # a hit loudness under this has faded (QUIETER_DB under the patch's)
 
 
 def eligible(knobs: Sequence[Knob]) -> list[Knob]:
@@ -1241,10 +1269,15 @@ def fit_patch(
         synth.load(patch)
         moved = turns(chosen, x)
         knobs = [(k.name, k.shows.strip(), k.raw) for k in synth.turn(moved)] if moved else []
+        if crashed(synth):  # turned again, it crashed Surge XT, or its knobs are left alone
+            say(f"  fit from {base.name}: a fit that came {distance:.3f} crashed Surge XT, dropped")
+            continue
         raw, made = ear.raw(), synth.patch()
         weighted = {v: dict(ear.match.weights).get(v, 1.0) * raw[v] / scales[v] for v in raw}
         changed = surge.changes(written, made)
-        found.append(Fitted(base, list(moved), distance, start, weighted, made, changed, knobs))
+        found.append(
+            Fitted(base, list(moved), distance, start, weighted, made, changed, knobs, floor)
+        )
     return found
 
 
@@ -1712,10 +1745,13 @@ class Lab:
         found = [heard(1, mine.shift, "as the score plays it now")]
         if ear is not None:
             self.synth.load(mine.patch)
-            closest, _ = closest_shift(ear)
+            closest, _ = closest_shift(ear, scales)
             if closest != mine.shift:
-                found.append(heard(2, closest, "as the score plays it, where it comes closest"))
-            mine.shift = closest
+                there = heard(2, closest, "as the score plays it, where it comes closest")
+                near, own = there[0].closeness, found[0][0].closeness
+                if near is None or own is None or near < own:
+                    found.append(there)
+                    mine.shift = closest
         return found
 
     def ear(self, name: str, role: Role) -> Ear | None:
@@ -1758,11 +1794,18 @@ class Lab:
                 + (", ".join(f"{f.distance:.2f}" for f in fits) or "nothing closer")
                 + (f" (as it came {fits[0].start:.2f})" if fits else "")
             )
-            for nth, fitted in enumerate(fits, start=1):
+            nth = 0
+            for fitted in fits:
                 self.synth.load(fitted.patch)
                 measures = measure(probe(self.synth, RATE), RATE, PROBE_HELD_S)
-                self.synth.load(fitted.patch)
-                closeness = ear.total(ear.raw(), scales) if scales else None
+                self.synth.load(fitted.patch)  # as Surge XT wrote it back, at its note
+                raw, loudness = ear.hear()
+                if crashed(self.synth) or loudness < fitted.floor:
+                    why = "crashed Surge XT" if crashed(self.synth) else "has faded"
+                    self.say(f"{name}: a fit from {start.base.name}, heard again, {why}: dropped")
+                    continue
+                nth += 1
+                closeness = ear.total(raw, scales) if scales else None
                 made = fitted_candidate(
                     name, role, fitted, number=first + len(found), nth=nth, target=target,
                     measures=measures, closeness=closeness, transpose=start.shift,

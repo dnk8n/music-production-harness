@@ -291,8 +291,14 @@ run down. A crash now starts Surge XT again and costs only that patch: the
 log says `Surge XT crashed (SIGBUS) on <patch>, ...`, and the patch plays
 silence, so it drops out. A patch that crashed as it came is left out for
 the rest of the run; don't pin one by hand, as it could crash Renoise in a
-render. The page and `lab.json` are written after each voice, so a run
-the Mac stops keeps the voices it finished: run the rest with `--voices`.
+render. One whose turned states crashed five times still plays as it came,
+but its knobs are left alone from then on (the log says so): in the
+2026-12-06 run, leaving such patches out silenced the ride's own sound.
+Every fit is heard again, as Surge XT wrote it back, before it's offered,
+and one that crashed or faded is dropped (`heard again, ...: dropped` in
+the log), since such fits had played silence on the page. The page and
+`lab.json` are written after each voice, so a run the Mac stops keeps the
+voices it finished: run the rest with `--voices`.
 
 pedalboard 0.9.26 doesn't refresh its knobs' readout when a patch is
 loaded through `raw_state`: a fresh instance that loads 808s & More shows

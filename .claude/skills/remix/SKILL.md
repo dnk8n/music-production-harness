@@ -175,8 +175,11 @@ picked can move toward the target without losing what Dean liked. Run it
 with `--per-voice 4 --fit-budget 600` or so: every voice fits for minutes.
 Print its picks with the same `--target`. Pinning the closest candidate
 for Dean to hear is allowed (REQ-MAT-07); Dean's rating of the take decides.
-Check the musical sense of each note it chose: a kick a semitone or two
-from the bass's root fights it.
+Compare candidates only by `closeness`, the page's scale: a fit's own
+distance is on the scale of its search. Check the musical sense of each
+note it chose: a kick a semitone or two from the bass's root fights it,
+and a drum with a pitch (a rim, a clap, a tom) belongs on a note of the
+key, better one of the chord under it.
 
 Measure each round the same way, before and after, on the Mac (REQ-MIX-05):
 

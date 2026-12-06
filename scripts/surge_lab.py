@@ -60,7 +60,11 @@ Runs on Dean's Mac, in a worktree, through pedalboard (a JUCE host for Python):
 
 Everything goes to data_dir/scratch/surge-lab/<block>: nothing it makes goes in
 the repo. A run for some voices keeps the candidates an earlier run made for
-the others. Surge XT takes a new state, or a turned knob, on the next block it
+the others, and the page and lab.json are written after each voice, so a run
+that stops keeps the voices it finished. Surge XT runs in a process of its
+own: a patch that crashes it plays silence, the lab says so and goes on, and
+Surge XT starts again (Surge XT 1.3.4's Ring Modulator took a whole run down
+on Dean's Mac, 2026-12-06). Surge XT takes a new state, or a turned knob, on the next block it
 processes (Dean's Mac, 2026-11-29), so the lab processes a quarter of a second
 of silence after each change before it plays or reads the state back. A knob
 that picks a type is turned first, and a block processed before the rest:
@@ -74,17 +78,23 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import contextlib
+import hashlib
 import html
 import json
 import math
+import multiprocessing
 import random
 import re
+import signal
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 import pyloudnorm
@@ -96,6 +106,8 @@ from mph.proc import Runner
 from mph.renoise import surge
 
 if TYPE_CHECKING:  # librosa and scipy load only when a run matches
+    from multiprocessing.connection import Connection
+
     from mph.match.matchfile import Match
     from mph.match.views import Sound
 
@@ -105,6 +117,9 @@ PATCH_FOLDERS = ("patches_factory", "patches_3rdparty")
 PLUGIN = "/Library/Audio/Plug-Ins/VST3/Surge XT.vst3"
 PLUGIN_NAME = "Surge XT"  # as Renoise lists it, for a score's renoise table
 SETTLE_S = 0.25  # Surge XT takes a new state on the next block it processes
+CRASH_S = 600.0  # a call Surge XT's process hasn't answered by then counts as a crash
+JOIN_S = 10.0  # how long a crashed Surge XT's process gets to end
+LEFT_OUT_AFTER = 5  # crashes of one patch's turned states before the patch is left out
 PROBE = 48  # C3
 PROBE_HELD_S = 1.0
 PROBE_TAIL_S = 1.5
@@ -282,19 +297,26 @@ class Pedalboard:
     thousand points, so it is read once, at the start: a parameter with
     fewer than CONTINUOUS values is a choice of that many, and the rest are
     continuous. After that the lab turns knobs through the plug-in's own
-    list, which doesn't read them all again."""
+    list, which doesn't read them all again; a Surge XT started again after
+    a crash (Isolated) is given what the first one read. It settles at the
+    rate it last played at, so a fit whose reference isn't at RATE doesn't
+    switch Surge XT between two rates for every try."""
 
-    def __init__(self, path: str = PLUGIN) -> None:
+    def __init__(self, path: str = PLUGIN, steps: Mapping[str, int] | None = None) -> None:
         import pedalboard  # noqa: PLC0415
 
         self.plugin = pedalboard.load_plugin(path)
-        self.steps: dict[str, int] = {}
-        for listed in self.plugin.parameters.values():
-            values = list(getattr(listed, "valid_values", None) or ())
-            self.steps[str(listed.name)] = len(values) if 1 < len(values) < CONTINUOUS else 0
+        self.rate = RATE
+        if steps is None:
+            steps = {}
+            for listed in self.plugin.parameters.values():
+                values = list(getattr(listed, "valid_values", None) or ())
+                steps[str(listed.name)] = len(values) if 1 < len(values) < CONTINUOUS else 0
+        self.steps: dict[str, int] = dict(steps)
         self.params = {p.name: p for p in self.plugin._parameters if p.name in self.steps}
 
-    def _settle(self, rate: int = RATE) -> None:
+    def _settle(self) -> None:
+        rate = self.rate
         try:
             self.plugin([], duration=SETTLE_S, sample_rate=rate, num_channels=2)
         except TypeError:  # no MIDI at all: a block of silence in, as an effect takes it
@@ -308,7 +330,8 @@ class Pedalboard:
         return surge.host_patch(self.plugin.raw_state)
 
     def play(self, notes: Sequence[Note], seconds: float, rate: int) -> np.ndarray:
-        self._settle(rate)
+        self.rate = rate
+        self._settle()
         played = self.plugin(midi(notes), duration=seconds, sample_rate=rate, num_channels=2)
         return np.ascontiguousarray(np.asarray(played, dtype=np.float32).T)
 
@@ -339,6 +362,190 @@ def midi(notes: Sequence[Note]) -> list[tuple[bytes, float]]:
     found = [(n.at_s, 1, bytes([0x90, n.pitch, n.velocity])) for n in notes]
     found += [(n.at_s + n.length_s, 0, bytes([0x80, n.pitch, 0])) for n in notes]
     return [(message, at) for at, _, message in sorted(found)]
+
+
+# --- Surge XT in a process of its own ----------------------------------------------
+
+
+class Crashed(Exception):
+    """Surge XT's process ended, or stopped answering, while it worked."""
+
+
+def serve(
+    conn: Connection, make: Callable[[dict[str, int] | None], Synth], steps: dict[str, int] | None
+) -> None:
+    """Surge XT's own process (see Isolated): it makes the synth, sends each
+    knob's steps, then does what it's asked until the lab closes the pipe. An
+    error goes back to the lab, to be raised there as if the call were made
+    there."""
+    try:
+        synth = make(steps)
+        conn.send(getattr(synth, "steps", {}))
+        while True:
+            try:
+                call, args = conn.recv()
+            except EOFError:
+                return
+            try:
+                answer: tuple[bool, object] = (True, getattr(synth, call)(*args))
+            except Exception as exc:  # raised again in the lab
+                answer = (False, exc)
+            try:
+                conn.send(answer)
+            except Exception as exc:  # an answer that won't pickle
+                conn.send((False, RuntimeError(f"{type(exc).__name__}: {exc}")))
+    finally:
+        conn.close()
+
+
+class Isolated:
+    """Surge XT in a process of its own, so a crash costs a sound, not the run.
+
+    Surge XT 1.3.4 can bring its host down: its Ring Modulator read past its
+    memory while the lab heard the clap's candidates, a bus error that ended
+    the run (Dean's Mac, 2026-12-06), and a crash in native code can't be
+    caught in the process it happens in. Here a call that ends Surge XT's
+    process, or that it doesn't answer within CRASH_S, starts Surge XT
+    again, and the patch it was on plays silence until another loads, so the
+    lab hears it as silent or faded. A patch that crashed as it came is left
+    out for the rest of the run, and so is one whose turned states crashed
+    LEFT_OUT_AFTER times. Each crash is said, with the patch's name."""
+
+    def __init__(
+        self, make: Callable[[dict[str, int] | None], Synth], *,
+        say: Callable[[str], None] | None = None, context: Any = None,
+    ) -> None:  # fmt: skip
+        self.make, self.say = make, say or tell
+        self.context = context or multiprocessing.get_context("spawn")
+        self.steps: dict[str, int] | None = None
+        self.loaded: surge.Patch | None = None
+        self.turned = False  # a knob was turned since the patch loaded
+        self.broken = False  # Surge XT crashed since the patch loaded
+        self.crashes: Counter[str] = Counter()  # by the patch as it loaded
+        self.left_out: set[str] = set()
+        self._start()
+
+    def _start(self) -> None:
+        self.conn, child = self.context.Pipe()
+        self.worker = self.context.Process(
+            target=serve, args=(child, self.make, self.steps), daemon=True
+        )
+        self.worker.start()
+        child.close()
+        try:
+            self.steps = self._answer()
+        except Crashed as exc:
+            raise RuntimeError(f"Surge XT wouldn't start: {exc}") from None
+
+    def _answer(self) -> Any:
+        try:
+            if not self.conn.poll(CRASH_S):
+                raise Crashed(f"no answer in {CRASH_S:.0f} s")
+            return self.conn.recv()
+        except (EOFError, OSError):
+            raise Crashed(self._ended()) from None
+
+    def _ended(self) -> str:
+        """How Surge XT's process ended, such as SIGBUS for a bus error."""
+        self.worker.join(JOIN_S)
+        code = self.worker.exitcode
+        if code is None:
+            return "its process stopped answering"
+        if code < 0:
+            with contextlib.suppress(ValueError):
+                return signal.Signals(-code).name
+            return f"signal {-code}"
+        return f"exit {code}"
+
+    def _call(self, call: str, *args: object) -> Any:
+        try:
+            self.conn.send((call, args))
+            ok, answer = self._answer()
+        except (Crashed, OSError) as exc:  # a pipe that broke as it was written to
+            self._crashed(call, str(exc) if isinstance(exc, Crashed) else self._ended())
+            raise Crashed from None
+        if not ok:
+            raise answer
+        return answer
+
+    def _crashed(self, doing: str, why: str) -> None:
+        if self.worker.is_alive():
+            self.worker.kill()
+        self.worker.join(JOIN_S)
+        self.conn.close()
+        key = digest(self.loaded) if self.loaded is not None else ""
+        self.crashes[key] += 1
+        if not self.turned or self.crashes[key] >= LEFT_OUT_AFTER:
+            self.left_out.add(key)
+        self.broken = True
+        name = patch_name(self.loaded) if self.loaded is not None else "no patch"
+        self.say(
+            f"  Surge XT crashed ({why}) on {name}, "
+            + ("its knobs turned" if self.turned else "as it came")
+            + f", asked to {doing}: started again"
+            + (", and the patch is left out" if key in self.left_out else "")
+        )
+        self._start()
+
+    def load(self, patch: surge.Patch) -> None:
+        self.loaded, self.turned = patch, False
+        self.broken = digest(patch) in self.left_out
+        if not self.broken:
+            with contextlib.suppress(Crashed):
+                self._call("load", patch)
+
+    def patch(self) -> surge.Patch:
+        if not self.broken:
+            with contextlib.suppress(Crashed):
+                found: surge.Patch = self._call("patch")
+                return found
+        if self.loaded is None:
+            raise RuntimeError("Surge XT crashed before a patch loaded")
+        return self.loaded
+
+    def play(self, notes: Sequence[Note], seconds: float, rate: int) -> np.ndarray:
+        if not self.broken:
+            with contextlib.suppress(Crashed):
+                played: np.ndarray = self._call("play", list(notes), seconds, rate)
+                return played
+        return np.zeros((round(seconds * rate), 2), np.float32)
+
+    def knobs(self) -> list[Knob]:
+        with contextlib.suppress(Crashed):
+            found: list[Knob] = self._call("knobs")  # after a crash, the new Surge XT's
+            return found
+        return []
+
+    def turn(self, values: Mapping[str, float]) -> list[Knob]:
+        self.turned = True
+        if not self.broken:
+            with contextlib.suppress(Crashed):
+                found: list[Knob] = self._call("turn", dict(values))
+                return found
+        steps = self.steps or {}
+        return [Knob(n, steps.get(n, 0), values[n], "") for n in in_turning_order(values)]
+
+    def close(self) -> None:
+        """Surge XT's process ends once the pipe closes."""
+        self.conn.close()
+        self.worker.join(JOIN_S)
+        if self.worker.is_alive():
+            self.worker.kill()
+
+
+def crashed(synth: Synth) -> bool:
+    """Whether Surge XT crashed on the patch loaded last (Isolated says so)."""
+    return bool(getattr(synth, "broken", False))
+
+
+def digest(patch: surge.Patch) -> str:
+    return hashlib.blake2b(patch.state(), digest_size=16).hexdigest()
+
+
+def patch_name(patch: surge.Patch) -> str:
+    """A patch's name, as its XML holds it."""
+    found = re.search(r'<meta\b[^>]*?\bname="([^"]*)"', patch.xml)
+    return html.unescape(found.group(1)) if found else "a patch with no name"
 
 
 # --- the survey ------------------------------------------------------------------
@@ -424,6 +631,8 @@ def survey(
                 item.measures = measure(probe(synth, RATE), RATE, PROBE_HELD_S)
             except Exception as exc:  # one patch must not stop the survey
                 item.error = f"{type(exc).__name__}: {exc}"
+            if crashed(synth):
+                item.error = "Surge XT crashed playing it"
         found.append(item)
         if n % 100 == 0:
             say(f"surveyed {n} of {len(files)} patches in {time.monotonic() - began:.0f} s")
@@ -831,7 +1040,9 @@ def closeness_to_reference(
     raws, shift_of = {}, {}
     for item in pool[:POOL]:
         ear.synth.load(patches(item.path))
-        shift_of[item.path], raws[item.path] = closest_shift(ear)
+        shift, raw = closest_shift(ear)
+        if not crashed(ear.synth):  # a patch that crashed Surge XT is left out
+            shift_of[item.path], raws[item.path] = shift, raw
     scales = views.scales_of(list(raws.values())) if raws else {}
     return {path: ear.total(raw, scales) for path, raw in raws.items()}, scales, shift_of
 
@@ -1578,17 +1789,27 @@ class Lab:
         self.out.mkdir(parents=True, exist_ok=True)
         found = self.surveyed(limit)
         self.tell_dimensions()
-        made = [c for v in voices for c in self.voice(v, found, per_voice, variants)]
+        made: list[Candidate] = []
+        candidates = self.write([], made)
+        for n, name in enumerate(voices):
+            made += self.voice(name, found, per_voice, variants)
+            candidates = self.write(voices[: n + 1], made)
+        self.say(f"wrote {len(candidates)} candidates: {self.out / 'index.html'}")
+        return candidates
+
+    def write(self, done: Sequence[str], made: Sequence[Candidate]) -> list[Candidate]:
+        """The page and lab.json as they stand: this run's candidates for the
+        voices it has done, and an earlier run's for the rest while their
+        MP3s are here, so a run that stops keeps the voices it finished."""
         order = list(ROLES)
         candidates = sorted(
-            [*self.earlier(voices), *made],
+            [*self.earlier(done), *made],
             key=lambda c: (order.index(c.voice) if c.voice in order else len(order), c.number),
         )
         (self.out / "index.html").write_text(page(self.block, candidates, self.target), "utf-8")
         (self.out / "lab.json").write_text(
             json.dumps([asdict(c) for c in candidates], indent=1), "utf-8"
         )
-        self.say(f"wrote {len(candidates)} candidates: {self.out / 'index.html'}")
         return candidates
 
     def earlier(self, voices: Sequence[str]) -> list[Candidate]:
@@ -1765,11 +1986,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return print_picks(out, args.block, args.picks, args.target)
     rng = random.Random(args.seed)  # noqa: S311 - for variety, not secrecy
     runner = proc.SubprocessRunner(FFMPEG_TIMEOUT_S)
-    lab = Lab(
-        cfg, Pedalboard(args.plugin), runner, Path(args.surge_data), out, args.block, rng,
-        fitting=Fitting(args.fit_budget, args.fit_knobs, args.fit_starts), target=args.target,
-    )  # fmt: skip
-    lab.run(args.voices.split(","), args.per_voice, varied(args), args.limit)
+    synth = Isolated(partial(Pedalboard, args.plugin))
+    try:
+        lab = Lab(
+            cfg, synth, runner, Path(args.surge_data), out, args.block, rng,
+            fitting=Fitting(args.fit_budget, args.fit_knobs, args.fit_starts), target=args.target,
+        )  # fmt: skip
+        lab.run(args.voices.split(","), args.per_voice, varied(args), args.limit)
+    finally:
+        synth.close()
     return 0
 
 

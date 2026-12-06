@@ -284,6 +284,16 @@ number ("bass 3"), and `--picks "bass 3, kick 2"` prints the picks'
 tables for the Renoise take's score from `lab.json`, running nothing else
 (no pedalboard needed).
 
+Surge XT runs in a process of its own, because it can crash: its Ring
+Modulator died with a bus error while the lab heard clap candidates at
+their notes (Surge XT 1.3.4, Dean's Mac, 2026-12-06), and took the whole
+run down. A crash now starts Surge XT again and costs only that patch: the
+log says `Surge XT crashed (SIGBUS) on <patch>, ...`, and the patch plays
+silence, so it drops out. A patch that crashed as it came is left out for
+the rest of the run; don't pin one by hand, as it could crash Renoise in a
+render. The page and `lab.json` are written after each voice, so a run
+the Mac stops keeps the voices it finished: run the rest with `--voices`.
+
 pedalboard 0.9.26 doesn't refresh its knobs' readout when a patch is
 loaded through `raw_state`: a fresh instance that loads 808s & More shows
 Surge XT's Init values (an amp release of 31.2 ms, where the patch has

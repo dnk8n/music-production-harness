@@ -527,6 +527,16 @@ Dean's Mac, outside Renoise, through a JUCE host for Python (pedalboard):
   score's (the strings) gets a table for each. A pick the lab hasn't got,
   a voice picked twice or a block the lab hasn't run for is named, and
   nothing is printed.
+- **A crash:** Surge XT runs in a process of its own. A call that ends
+  that process, or that it doesn't answer within ten minutes, starts
+  Surge XT again, and the patch it was on plays silence until another
+  loads, so the lab hears it as silent or faded and goes on. A patch that
+  crashed as it came is left out for the rest of the run (in the survey,
+  it is one that wouldn't play), and so is one whose turned states crashed
+  five times. Each crash is said, with the patch's name and how the
+  process ended. The page and `lab.json` are written after each voice, so
+  a run that stops keeps the voices it finished. Surge XT settles at the
+  rate it last played at.
 
 Everything it makes goes in `data_dir/scratch/surge-lab/<block>`, and none
 of it goes in the repo (REQ-ENG-10). It never touches the song's stems: the
@@ -592,7 +602,16 @@ horn's distance is worked out on the Mac and only the numbers are shown.
   cuts its ride at 0.24 s and its rim at 0.2 s, and its closed hat chokes
   its open hat a sixteenth after each, so a whole sample isn't what it
   plays; the ride's match file held its note for 0.93 s, where the Renoise
-  take holds a hit for a sixteenth note (REQ-REN-13).
+  take holds a hit for a sixteenth note (REQ-REN-13). Aimed at BM-LTDJ-01,
+  the lab fitted the kick, then Surge XT 1.3.4 crashed with a bus error in
+  its Ring Modulator (`RingModulatorEffect::process`, as it rang out) while
+  it heard the clap's candidates at their notes, twice, and took the lab
+  down with it: the kick's fits were lost, as nothing had been written yet
+  (Dean's Mac, 2026-12-06). A crash in a plug-in's native code can't be
+  caught in the process that hosts it. A patch that crashes Surge XT in
+  the lab could crash Renoise in a render, so it isn't offered. The lab
+  had settled Surge XT at 48 kHz between tries played at a reference's own
+  rate, switching its rate twice for every try of such a fit.
 - **Verify:** test, with a fake Surge XT; inspect on the Mac: Dean hears
   the page
 

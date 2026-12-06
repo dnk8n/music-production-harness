@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import multiprocessing
 import os
 import random
 import re
+import signal
 import sys
+import threading
 import tomllib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from multiprocessing.connection import Connection
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -564,10 +568,12 @@ class FakeParameter:
 
 
 class FakePlugin:
-    """Surge XT's VST3 as pedalboard hosts it; each block it plays goes in ``log``."""
+    """Surge XT's VST3 as pedalboard hosts it; each block it plays goes in
+    ``log``, and the rate it plays it at in ``rates``."""
 
     def __init__(self) -> None:
         self.log: list[str] = []
+        self.rates: list[int] = []
         listed = [
             FakeParameter("A Osc 1 Type", CHOICES, self.log),
             FakeParameter("A Filter 1 Cutoff", [f"{hz} Hz" for hz in range(1001)], self.log),
@@ -579,6 +585,7 @@ class FakePlugin:
     def __call__(self, midi: object, *, duration: float, sample_rate: int,
                  num_channels: int) -> np.ndarray:  # fmt: skip
         self.log.append("block")
+        self.rates.append(sample_rate)
         return np.zeros((num_channels, round(duration * sample_rate)), np.float32)
 
 
@@ -602,6 +609,14 @@ def test_pedalboards_knobs_are_surge_xts_own_with_their_real_choices(
     turned = host.turn({"A Filter 1 Cutoff": 0.25, "A Osc 1 Type": 1 / 3})
     assert [k.name for k in turned] == ["A Osc 1 Type", "A Filter 1 Cutoff"]
     assert host.plugin.log == ["A Osc 1 Type", "block", "A Filter 1 Cutoff", "block"]
+
+    # It settles at the rate it last played at, such as a reference's own.
+    host.play([lab.Note(60, 0.0, 0.1, 100)], 0.2, 22050)
+    host.turn({"A Filter 1 Cutoff": 0.5})
+    assert host.plugin.rates == [48000, 48000, 22050, 22050, 22050]
+    # Started again after a crash, it takes the steps the first one read.
+    again = lab.Pedalboard("/Library/Audio/Plug-Ins/VST3/Surge XT.vst3", host.steps)
+    assert again.steps == host.steps and [k.name for k in again.knobs()] == list(knobs)
 
 
 # The song's horn, as the fake plays it: a sine, smoothed, widened by the
@@ -978,6 +993,168 @@ def target(lab: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     one = synth.play([lab.Note(36, 0.0, 0.125, 127)], 0.4, SONG_RATE)
     audio.write_float(folder / "sounds" / "bass.wav", one, SONG_RATE)
     return tmp_path
+
+
+class Died(BaseException):
+    """The fake Surge XT's process, ended by a bus error. It isn't an
+    Exception, so serve() doesn't send it back: it ends the process."""
+
+
+class Threads:
+    """multiprocessing's Pipe and Process, with the process a thread: it gets
+    its own copy of its end of the pipe, as a process does, and a crash ends
+    the thread and closes that copy, as an ended process's is closed."""
+
+    Pipe = staticmethod(multiprocessing.Pipe)
+
+    class Process:
+        def __init__(self, target: Any, args: tuple[Any, ...], daemon: bool) -> None:
+            conn, *rest = args
+            own = Connection(os.dup(conn.fileno()))
+            self.exitcode: int | None = None
+            self.thread = threading.Thread(
+                target=self._run, args=(target, own, rest), daemon=daemon
+            )
+
+        def _run(self, target: Any, conn: Connection, rest: list[Any]) -> None:
+            try:
+                target(conn, *rest)
+                self.exitcode = 0
+            except Died:
+                self.exitcode = -signal.SIGBUS
+
+        def start(self) -> None:
+            self.thread.start()
+
+        def is_alive(self) -> bool:
+            return self.thread.is_alive()
+
+        def kill(self) -> None:
+            raise AssertionError("the fake's crashes end its thread: nothing hangs to be killed")
+
+        def join(self, timeout: float | None = None) -> None:
+            self.thread.join(timeout)
+
+
+@dataclass
+class CrashingSynth(FakeSynth):
+    """The fake Surge XT, killed by a patch named "Ring Crash" playing above
+    middle C, as Surge XT 1.3.4's Ring Modulator killed the lab (Dean's Mac,
+    2026-12-06), and by any patch with its filter cutoff turned past 0.9."""
+
+    def play(self, notes: Sequence[Any], seconds: float, rate: int) -> np.ndarray:
+        ring = "Ring Crash" in self.patch().xml and any(n.pitch > MIDDLE_C for n in notes)
+        if ring or float(surge.values(self.patch())["a_filter1_cutoff"]) > 0.9:
+            raise Died
+        return super().play(notes, seconds, rate)
+
+
+MIDDLE_C = 60  # the lab's HIT
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_surge_xt_plays_in_a_process_of_its_own_that_a_crash_starts_again(
+    lab: ModuleType,
+) -> None:
+    said: list[str] = []
+    synth = lab.Isolated(lambda steps: CrashingSynth(), say=said.append, context=Threads)
+    calm = surge.Patch(patch_xml("Calm", "Leads", osc=1))
+    ring = surge.Patch(patch_xml("Ring Crash", "Percussion", osc=1))
+    low, high = [lab.Note(48, 0.0, 0.1, 100)], [lab.Note(72, 0.0, 0.1, 100)]
+
+    synth.load(ring)
+    assert np.abs(synth.play(low, 0.2, RATE)).max() > 0  # under middle C, it plays
+    first = synth.worker
+    assert not np.any(synth.play(high, 0.2, RATE))  # it crashed Surge XT: silence
+    assert said == [
+        "  Surge XT crashed (SIGBUS) on Ring Crash, as it came, asked to play: started again, "
+        "and the patch is left out"
+    ]
+    assert synth.worker is not first and not first.is_alive() and lab.crashed(synth)
+    assert not np.any(synth.play(low, 0.2, RATE))  # silent until another patch loads
+    assert synth.patch() == ring
+    synth.load(calm)
+    assert not lab.crashed(synth) and np.abs(synth.play(high, 0.2, RATE)).max() > 0
+    synth.load(ring)  # left out: Surge XT doesn't get it again
+    assert lab.crashed(synth) and not np.any(synth.play(low, 0.2, RATE)) and len(said) == 1
+
+    # A turned state that crashes it plays silence too, and its patch is
+    # left out once its turned states have crashed LEFT_OUT_AFTER times.
+    for n in range(1, lab.LEFT_OUT_AFTER + 1):
+        synth.load(calm)
+        assert not lab.crashed(synth)
+        assert [k.name for k in synth.turn({"A Filter 1 Cutoff": 0.95})] == ["A Filter 1 Cutoff"]
+        assert not np.any(synth.play(low, 0.2, RATE))
+        last = n == lab.LEFT_OUT_AFTER
+        assert said[-1].endswith(
+            "its knobs turned, asked to play: started again"
+            + (", and the patch is left out" if last else "")
+        )
+    synth.load(calm)
+    assert lab.crashed(synth)
+    turned = synth.turn({"A Filter 1 Cutoff": 0.2})  # as asked, unplayed: it's left out
+    assert [(k.name, k.raw, k.shows) for k in turned] == [("A Filter 1 Cutoff", 0.2, "")]
+
+    # An error in Surge XT's process is raised in the lab, as if made there.
+    synth.load(surge.Patch(patch_xml("Other", "Leads")))
+    with pytest.raises(KeyError, match="No Such Knob"):
+        synth.turn({"No Such Knob": 0.5})
+    assert not lab.crashed(synth) and len(said) == 1 + lab.LEFT_OUT_AFTER
+    synth.close()
+    assert not synth.worker.is_alive()
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_patch_that_crashes_surge_xt_is_left_out_and_the_run_goes_on(
+    lab: ModuleType, surge_data: Path, target: Path, ffmpeg: FakeRunner
+) -> None:
+    ring = surge_data / "patches_factory" / "Percussion" / "Ring Crash Kick.fxp"
+    ring.write_bytes(fxp(patch_xml("Ring Crash Kick", "Percussion", osc=1, filt=1, decay=0.1)))
+    cfg, said = config.load(), list[str]()
+    synth = lab.Isolated(lambda steps: CrashingSynth(), say=said.append, context=Threads)
+    out = lab.lab_folder(cfg, "tiny-block", "BM-TGT-00")
+    made = lab.Lab(cfg, synth, ffmpeg, surge_data, out, "tiny-block", seeded(4),
+                   say=said.append, fitting=lab.Fitting(40, 4, 1), target="BM-TGT-00")  # fmt: skip
+    candidates = made.run(["kick"], 3, (0, 0), 0)
+    synth.close()
+    crashes = [line for line in said if "Surge XT crashed" in line]
+    assert crashes[0].startswith("  Surge XT crashed (SIGBUS) on Ring Crash Kick, as it came")
+    assert crashes[0].endswith(
+        "and the patch is left out"
+    )  # played above middle C to find its note
+    survey = {f["name"]: f for f in json.loads((out.parent / "survey.json").read_text("utf-8"))}
+    assert survey["Ring Crash Kick"]["error"] == ""  # its probe, under middle C, played
+    assert candidates and all(c.closeness is not None for c in candidates)
+    assert not any("Ring Crash" in c.patch for c in candidates)
+    assert len(json.loads((out / "lab.json").read_text("utf-8"))) == len(candidates)
+
+
+@dataclass
+class SleepingSynth(FakeSynth):
+    """The fake Surge XT, on a Mac that goes to sleep once the bass plays."""
+
+    def play(self, notes: Sequence[Any], seconds: float, rate: int) -> np.ndarray:
+        if any(n.pitch < 45 for n in notes):  # the bass's C2 and G2, not the probe's C3
+            raise RuntimeError("the Mac went to sleep")
+        return super().play(notes, seconds, rate)
+
+
+@pytest.mark.req("REQ-REN-14")
+def test_a_run_that_stops_keeps_the_voices_it_finished(
+    lab: ModuleType, surge_data: Path, tiny: score.Score, ffmpeg: FakeRunner,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    here = surge_data.parent
+    monkeypatch.setattr(lab.score, "load", lambda block: tiny)
+    monkeypatch.setattr(lab, "voice_match", lambda block, voice: here / "absent" / f"{voice}.toml")
+    out = here / "surge-lab" / "tiny-block"
+    made = lab.Lab(config.load(), SleepingSynth(), ffmpeg, surge_data, out, "tiny-block",
+                   seeded(4), say=list[str]().append)  # fmt: skip
+    with pytest.raises(RuntimeError, match="went to sleep"):
+        made.run(["kick", "bass"], 2, (0, 0), 0)
+    kept = json.loads((out / "lab.json").read_text("utf-8"))
+    assert kept and {c["voice"] for c in kept} == {"kick"}
+    assert "<h2>kick</h2>" in (out / "index.html").read_text("utf-8")
 
 
 CUT_KIT = """

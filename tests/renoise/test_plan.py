@@ -372,13 +372,13 @@ def test_a_plug_in_plays_midi_notes_legato_where_they_tie() -> None:
         "list[dict[str, Any]]", song_plan.plugin_notes(loaded, score.events(loaded), "bass")
     )
     assert _shown(found) == [
-        (0, 0, 1, 24),
+        (0, 0, 1, 36),  # C2 is MIDI's 36, as Renoise sends a plug-in its notes
         (1, 0, 1, "off"),  # a plain note's gate: half a sixteenth
-        (4, 0, 1, 36),  # held through "-": the next note, in the same column, ends it
-        (8, 0, 1, 17),
+        (4, 0, 1, 48),  # held through "-": the next note, in the same column, ends it
+        (8, 0, 1, 29),
         (9, 0, 1, "off"),
-        (16, 0, 1, 19),  # slid into the next note...
-        (18, 0, 2, 21),  # ...which starts in the other column...
+        (16, 0, 1, 31),  # slid into the next note...
+        (18, 0, 2, 33),  # ...which starts in the other column...
         (18, 1, 1, "off"),  # ...before this one ends, so the two overlap
         (19, 0, 2, "off"),
     ]
@@ -389,32 +389,35 @@ def test_a_plug_in_plays_midi_notes_legato_where_they_tie() -> None:
 
 
 @pytest.mark.req("REQ-REN-13")
-def test_a_plug_in_plays_a_chord_side_by_side_and_a_hit_at_c4() -> None:
+def test_a_plug_in_plays_a_chord_side_by_side_and_a_hit_at_middle_c() -> None:
     loaded = score.load_text(CHORDS)
     found = score.events(loaded)
     keys = cast("list[dict[str, Any]]", song_plan.plugin_notes(loaded, found, "keys"))
+    # Renoise sends a plug-in a note's value as its MIDI number, so C4, E4 and G4
+    # go in as MIDI's 60, 64 and 67 (C-5, E-5 and G-5 in Renoise), a column each.
     assert _shown(keys) == [
-        (0, 0, 1, 48),  # C-4, E-4 and G-4, a column each
-        (0, 0, 2, 52),
-        (0, 0, 3, 55),
-        (8, 0, 1, 53),  # the next chord ends the held one, column by column
-        (8, 0, 2, 57),
-        (8, 0, 3, 60),
+        (0, 0, 1, 60),
+        (0, 0, 2, 64),
+        (0, 0, 3, 67),
+        (8, 0, 1, 65),  # the next chord ends the held one, column by column
+        (8, 0, 2, 69),
+        (8, 0, 3, 72),
         (9, 0, 1, "off"),
         (9, 0, 2, "off"),
         (9, 0, 3, "off"),
-        (16, 0, 1, 55),
-        (16, 0, 2, 59),
-        (16, 0, 3, 62),
+        (16, 0, 1, 67),
+        (16, 0, 2, 71),
+        (16, 0, 3, 74),
         (17, 0, 1, "off"),
         (17, 0, 2, "off"),
         (17, 0, 3, "off"),
     ]
     assert song_plan.note_columns(loaded, found, "keys") == 3
-    # A drum voice's hits play C-4, as a sample's do, in one column, each let go a
+    # A drum voice's hits play middle C, MIDI's 60, in one column, each let go a
     # sixteenth note later, as the Surge XT lab plays a hit.
     hat = song_plan.plugin_notes(loaded, found, "hat")
-    assert hat == song_plan.notes(loaded, found, "hat", held_s=loaded.beat_s / 4)
+    held = song_plan.notes(loaded, found, "hat", held_s=loaded.beat_s / 4)
+    assert hat == [n if n.get("off") else {**n, "note": 60} for n in held]
     assert [(n["line"], n.get("off", False)) for n in hat] == [
         (0, False), (2, True), (8, False), (10, True), (16, False), (18, True), (24, False),
         (26, True),
@@ -444,11 +447,11 @@ def test_a_plug_in_voices_notes_move_by_its_transpose() -> None:
         (line, delay, column, note if note == "off" else note + 24)
         for line, delay, column, note in _shown(as_written)
     ]
-    assert [n.get("note", "off") for n in hat["notes"]] == [72, "off"] * 4  # C-6, not C-4
+    assert [n.get("note", "off") for n in hat["notes"]] == [84, "off"] * 4  # MIDI's C6, not C4
     assert [n["line"] for n in hat["notes"]] == [0, 2, 8, 10, 16, 18, 24, 26]
     assert "transpose" not in keys["plugin"]  # the notes move, the plug-in doesn't
     down = cast("list[dict[str, Any]]", song_plan.plugin_notes(loaded, found, "keys", -12))
-    assert [n["note"] for n in down[:3]] == [36, 40, 43]  # C-3, E-3 and G-3
+    assert [n["note"] for n in down[:3]] == [48, 52, 55]  # MIDI's C3, E3 and G3
 
 
 def _surge(values: dict[str, float]) -> str:
@@ -554,8 +557,8 @@ def test_the_tool_loads_a_plug_in_its_patch_and_its_settings(tmp_path: Path) -> 
     # A bar of nothing first, a pattern of its own, before the music's.
     assert (built["patterns"], built["pattern_names"]) == ([32, 48], ["lead-in", ""])
     notes = [(n["track"], n["line"] - 32, n["column"], n["note"]) for n in built["notes"]]
-    assert {(1, 8, 1, 53), (1, 8, 2, 57), (1, 8, 3, 60), (1, 9, 3, 120)} <= set(notes)
-    assert (2, 8, 1, 48) in notes  # a hit plays C-4
+    assert {(1, 8, 1, 65), (1, 8, 2, 69), (1, 8, 3, 72), (1, 9, 3, 120)} <= set(notes)
+    assert (2, 8, 1, 60) in notes  # a hit plays middle C, MIDI's 60 (C-5)
     assert min(line for _, line, _, _ in notes) == 0  # the music starts after the lead-in
     plugins = built["shown"]["plugins"]
     # Renoise names an instrument after the plug-in it loads; the tool names

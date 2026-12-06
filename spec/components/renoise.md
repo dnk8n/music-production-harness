@@ -342,8 +342,11 @@ instrument after the plug-in it loads ("AU: Surge XT (Init)"), so last the
 bridge names it after its voice again. The voice's
 level-matching gain (REQ-BEN-09) is the plug-in instrument's volume, so the
 track's own volume starts at 0 dB (REQ-REN-06). Notes reach the plug-in as
-MIDI notes: velocity from the volume column, and a note-off where each
-note's gate ends; a hit, which has no gate, plays middle C (C-4) and is let
+MIDI notes. Renoise sends a plug-in a note's value as its MIDI note number,
+so each note goes in the pattern at its MIDI number: middle C, MIDI's 60,
+shows as C-5, an octave above the key a sample plays its own pitch on
+(C-4). Velocity comes from the volume column, and a note-off where each
+note's gate ends; a hit, which has no gate, plays middle C (C-5) and is let
 go a sixteenth note later, as the Surge XT lab plays one (REQ-REN-14). In a voice with accents, a plain note is hit at three
 quarters of an accented note's velocity, since velocity is how a plug-in
 hears an accent; its patch decides what that does. Its patch decides how
@@ -421,12 +424,25 @@ its preset data, so a change in either comes to light in one run.
   closed hat that makes it covers it. Dean's rim pick, Surge XT's Happy
   Bass 2, doesn't follow velocity at all (its velocity sense is 0 dB), so
   in the same take its hits, all scored at 80%, came out up to 0.2 off
-  their velocity against its template at full velocity.
+  their velocity against its template at full velocity. Until 2026-12-06
+  the bridge wrote a plug-in's notes as it writes a sample's, middle C as
+  C-4, and Renoise sent C-4 to Surge XT as MIDI's 48, so every Surge XT
+  voice in every Renoise take played an octave under its score, and under
+  the lab that picked its patch. In BM-LTFS-01's round-1 take (Dean's Mac,
+  2026-12-06), the stabs measured a centroid of 361 Hz, where Surge XT
+  playing their part outside Renoise measured 468 Hz at the written notes
+  and 366 Hz an octave under, every band under 8 kHz within 0.5 dB of the
+  octave-under render; the bass measured 251 Hz, against 279 Hz written and
+  249 Hz an octave under, its three lowest bands within 0.3 dB. In the
+  takes before it, Dean's bass, Surge XT's Bass N4 moved two octaves up to
+  sound at its score's C2 and F1, was playing C1 and F0 (22 Hz), under what
+  most speakers play.
 - **Verify:** test, with the fake Renoise, whose plug-ins lose the notes
   that start in a render's first 0.4 s and ring for 0.3 s after a
   note-off; inspect on the Mac with `scripts/renoise-check`: Surge XT
-  loads, takes a patch and plays it, the same way twice, and each song's
-  first chord, after the lead-in, starts on its line; measure BM-DRUM-06's
+  loads, takes a patch and plays it, the same way twice, at the pitch its
+  notes say, and each song's first chord, after the lead-in, starts on its
+  line; measure BM-DRUM-06's
   choke check on a Renoise take whose open hat plays Surge XT (BM-LTFS-01)
 
 ### REQ-REN-14: A sound lab for Surge XT

@@ -108,12 +108,13 @@ def _plugin(
     track: dict[str, Any], rate: int, chance: np.random.Generator | None = None
 ) -> Callable[[dict[str, Any]], np.ndarray]:
     """What the fake Surge XT plays for a note: a decaying sine at its pitch
-    (C-4 is MIDI's 60), at the instrument's volume, from a random point in its
-    cycle when it plays by ``chance``."""
+    (its value as its MIDI note number, as Renoise sends it, and C-4 where it
+    has none, as the tool writes it), at the instrument's volume, from a random
+    point in its cycle when it plays by ``chance``."""
     seconds = np.arange(rate * 2) / rate
 
     def piece(note: dict[str, Any]) -> np.ndarray:
-        hz = 440 * 2 ** ((note.get("note", 48) + 12 - 69) / 12)
+        hz = 440 * 2 ** ((note.get("note", 48) - 69) / 12)
         phase = chance.uniform(0, 2 * np.pi) if chance is not None else 0.0
         decay = PLUGIN_LEVEL * np.exp(-PLUGIN_DECAY * seconds)
         tone = decay * np.sin(2 * np.pi * hz * seconds + phase)

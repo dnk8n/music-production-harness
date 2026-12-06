@@ -235,10 +235,25 @@ plug-in voice's hit to the median of its hits at the same velocity, plain
 or accented (`checks.velocity(matches, plugged)`, REQ-REN-13), and says so
 in its note. The fake's Surge XT follows velocity in a straight line.
 
+Renoise sends a plug-in a note's value as its MIDI note number: C-4, 48, is
+MIDI's C3, an octave under middle C. So a plug-in voice's notes go in at
+their MIDI numbers (`plan.plugin_note`: middle C shows as C-5), where a
+sample track's go in an octave lower, on the keys its samples play their own
+pitch on (`plan.renoise_note`: middle C as C-4). Until 2026-12-06 plug-in
+notes went in as a sample's, and every Surge XT voice in every Renoise take
+played an octave under its score and under the lab, whose host (pedalboard)
+sends MIDI numbers as they are: round 1's stabs and bass measured as Surge
+XT's own renders of their parts an octave down, band for band (REQ-REN-13).
+Nothing caught it because renoise-check's sine test measured levels at fixed
+frequencies, which an octave-low chord passes too; its sines now must have
+their root at C3. To check a Renoise take's plug-in voice against the lab,
+render the lab's patch at the same MIDI notes: the two should match band
+for band.
+
 A patch can be made to sound away from the keys it's played on. Dean's bass
 pick, Bass N4, has its scene's Octave at -2 (`a_octave` in the patch), so
-the take played the score's C2 near 16 Hz (2026-12-05), and the lab, which
-plays the score's own notes, had too. Before a pick goes in a score, read
+the lab, which plays the score's own notes, played the score's C2 near
+16 Hz (2026-12-05), and the take lower still. Before a pick goes in a score, read
 its scenes' octaves (`surge.value(patch, "a_octave")`, and `b_octave` if the
 patch uses scene B), and ask Dean when one isn't 0: the lab let Dean hear
 the pick where it played. A table's `transpose` (semitones, REQ-REN-15)

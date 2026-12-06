@@ -28,8 +28,10 @@ can (REQ-REN-11); the glide speeds count in them.
 
 A voice can play a plug-in instead (REQ-REN-13): its track's instrument
 loads the plug-in by name, then its patch (the plug-in's own saved state, as
-Renoise keeps it) and any parameters by the value they show. Its notes are
-MIDI notes, a hit at C-4, with a note-off where each note's gate ends; a
+Renoise keeps it) and any parameters by the value they show. Its notes go in
+at their MIDI numbers, which Renoise sends the plug-in as they are (middle C
+is C-5, an octave above the key a sample plays its own pitch on), a hit at
+middle C, with a note-off where each note's gate ends; a
 chord's notes play side by side in note columns of their own, and a tied
 note overlaps the next, in the other columns, so the plug-in plays legato.
 A choked plug-in voice also gets a Choke in the mixer (mixplan). A song with
@@ -61,8 +63,8 @@ FINE_TUNE_STEPS = 128  # per semitone
 FINE_TUNE_LIMIT = 127
 CLIP_KEYS = 120 - 48  # clips sit on keys from C-4 (48) to B-9 (119)
 TOP_NOTE = 119  # B-9
-MIDI_OFFSET = 12  # Renoise's C-4 (48) is MIDI's middle C (60)
-HIT_PITCH = 60  # a plug-in voice's hit plays middle C, C-4 (REQ-REN-13)
+MIDI_OFFSET = 12  # a sample made at MIDI's middle C (60) plays its own pitch on C-4 (48)
+HIT_PITCH = 60  # a plug-in voice's hit plays middle C, MIDI's 60: C-5 (REQ-REN-13)
 TPL = 16  # ticks per line: Renoise's most (REQ-REN-11); glide speeds count in them
 GLIDE_STEPS = 16  # 0Gxx glides in sixteenths of a semitone a tick
 FASTEST_GLIDE = 0xFF
@@ -214,8 +216,17 @@ def volume(velocity: float) -> int:
 
 
 def renoise_note(pitch: int) -> int:
-    """A MIDI note as Renoise numbers it (C-4 is 48), kept on the keyboard."""
+    """The key a sample made at MIDI note ``pitch`` sits on and plays its own
+    pitch from, as Renoise numbers keys (C-4, 48, for middle C), kept on the
+    keyboard. A plug-in's notes are their MIDI numbers instead (``plugin_note``)."""
     return min(max(pitch - MIDI_OFFSET, 0), TOP_NOTE)
+
+
+def plugin_note(pitch: int) -> int:
+    """The note that reaches a plug-in as MIDI note ``pitch``: Renoise sends a
+    note's value as its MIDI number, so middle C (60) is C-5 (REQ-REN-13).
+    Kept on the keyboard."""
+    return min(max(pitch, 0), TOP_NOTE)
 
 
 def glide_speed(interval: int, glide_s: float, line_s: float) -> int:
@@ -426,16 +437,14 @@ def plugin_notes(
     hears them overlap and plays them legato (gliding, if it's set to). A new
     note in the same columns ends the one before. In a voice with accents, a
     plain note is hit softer than an accented one: velocity is how a plug-in
-    hears an accent. A hit plays C-4 for a sixteenth note. Every note is
+    hears an accent. A hit plays middle C (C-5) for a sixteenth note. Every note is
     moved by ``transpose`` semitones, for a patch made to sound away from the
     keys it's played on (REQ-REN-15)."""
     own = sorted((e for e in events if e.voice == name), key=lambda e: e.time_s)
     if not any(e.pitch for e in own):
+        key = plugin_note(HIT_PITCH + transpose)
         hits = notes(score, events, name, held_s=hit_held_s(score))
-        if not transpose:
-            return hits
-        moved = renoise_note(HIT_PITCH + transpose)
-        return [hit if hit.get("off") else {**hit, "note": moved} for hit in hits]
+        return [hit if hit.get("off") else {**hit, "note": key} for hit in hits]
     shape = score.voice(name).chord or (0,)
     line_s = seconds_per_line(score)
     banks = _banks(own, len(shape))
@@ -446,7 +455,7 @@ def plugin_notes(
         hit = volume(event.velocity * (1.0 if event.accent else plain))
         for column, above in zip(columns, shape, strict=True):
             pitch = event.pitch + above + transpose
-            entry: dict[str, Data] = {"note": renoise_note(pitch), "volume": hit}
+            entry: dict[str, Data] = {"note": plugin_note(pitch), "volume": hit}
             placed.setdefault((line, column), (delay, entry))
     for n, columns in enumerate(banks):
         if (off := _plugin_off(own, n, line_s)) is not None:

@@ -36,8 +36,9 @@ tool, then, in one Renoise that mph starts:
    its own (its first oscillator a sine, the patch renamed), as each format,
    beside one with the oscillator set as a parameter and one given its own
    state back. Each patched instrument must show the sine and the new name,
-   sound like a sine (its root's second harmonic far under a saw's) and render
-   the same twice, with every oscillator retriggered and no drift;
+   sound like a sine (its root's second harmonic far under a saw's) at the
+   pitch its notes say (its chord's root at C3) and render the same twice,
+   with every oscillator retriggered and no drift;
 6. a sixth job builds R, a score voice that plays Surge XT as the Renoise
    take does (REQ-REN-15): a factory patch whose first oscillator is a
    saw ("Init Saw"), read from Surge XT's data folder and put in the Audio
@@ -47,8 +48,9 @@ tool, then, in one Renoise that mph starts:
    retriggered, no drift: Surge XT seeds its chance from the clock). The
    bridge must turn the type first, and every knob must show what the
    recipe says, after the build and again after the renders (the bridge
-   fails the job otherwise). The voice must sound like a sine and render
-   the same twice after a warm-up, as a take renders;
+   fails the job otherwise). The voice must sound like a sine, at the pitch
+   its notes say, and render the same twice after a warm-up, as a take
+   renders;
 7. B is opened the same way, and Renoise is asked to quit.
 
 P, Q and R start with a lead-in, a bar of nothing, as every song with a
@@ -223,6 +225,9 @@ ON_LINE_S = 0.05  # a first chord that starts later than this, after the lead-in
 STEADY = 10  # ... and stays there for this many 10 ms frames: a click before it doesn't
 QUARTERS = 8  # the report gives a render's level every quarter second for its first 2 s
 ROOT_HZ = 130.81  # its root, C3
+PITCH_SLACK = 0.03  # a root this close to C3's, as a share (half a semitone), is on its note
+LOWEST_DB = 12.0  # a chord's root is its lowest peak within this much of its loudest
+LOWEST_HZ = 20.0
 SINE = 1  # Surge XT numbers its oscillator types from Classic, 0
 PATCH_NAME = "mph renoise-check"
 SAW_GAP_DB = 15.0  # a sine's second harmonic is at least this much further down than a saw's
@@ -900,12 +905,17 @@ def recipe_wrong(folder: Path, made: dict[str, dict[str, Any]], osc: str, detune
     gap, _ = harmonic_db(saw, rate)
     sound, _ = read_plugged(folder / "R recipe.wav")
     found, start = harmonic_db(sound, rate)
-    print(f"R recipe: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down")
+    root = root_hz(sound, rate)
+    print(
+        f"R recipe: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down;"
+        f" its lowest note is at {root:.1f} Hz"
+    )
     wrong += late_start("R recipe", start)
     if math.isnan(found):
         wrong.append("R recipe is silent")
     elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
         wrong.append(f"R recipe doesn't sound like a sine ({found:.1f} dB, a saw {gap:.1f})")
+    wrong += pitch_wrong("R recipe", root)
     again, _ = read_plugged(folder / "R recipe again.wav")
     apart, where = difference(sound, again), where_apart(sound, again, rate)
     print(f"R recipe, twice: the largest difference is {apart:.2g} of its peak{where}")
@@ -938,24 +948,58 @@ def quarters(flat: np.ndarray, rate: int) -> str:
     return " ".join(f"{level:.0f}" for level in found)
 
 
-def harmonic_db(data: np.ndarray, rate: int) -> tuple[float, float]:
-    """How far under the first chord's root its second harmonic is (dB):
-    about 6 for a saw, far more for a sine. Measured inside the chord, from
-    where it starts, which is given too (NaN for a silent render)."""
+def held_spectrum(data: np.ndarray, rate: int) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """The first chord's spectrum, inside the chord from where it starts: its
+    frequencies, their levels and where it starts. None for a silent render."""
     flat = mono(data)
     if not flat.size or float(np.abs(flat).max()) <= audio.SILENCE:
-        return math.nan, math.nan
+        return None
     start = onset_s(flat, rate)
     first, last = (round((start + s) * rate) for s in HELD_S)
     part = flat[first:last]
     spectrum = np.abs(np.fft.rfft(part * np.hanning(len(part))))
-    freqs = np.fft.rfftfreq(len(part), 1 / rate)
+    return np.fft.rfftfreq(len(part), 1 / rate), spectrum, start
+
+
+def harmonic_db(data: np.ndarray, rate: int) -> tuple[float, float]:
+    """How far under the first chord's root its second harmonic is (dB):
+    about 6 for a saw, far more for a sine. Measured inside the chord, from
+    where it starts, which is given too (NaN for a silent render)."""
+    held = held_spectrum(data, rate)
+    if held is None:
+        return math.nan, math.nan
+    freqs, spectrum, start = held
 
     def level(hz: float) -> float:
         near = (freqs > hz * 0.97) & (freqs < hz * 1.03)
         return float(20 * np.log10(spectrum[near].max() + 1e-12))
 
     return level(ROOT_HZ) - level(2 * ROOT_HZ), start
+
+
+def root_hz(data: np.ndarray, rate: int) -> float:
+    """The first chord's lowest note (Hz): the lowest peak in its spectrum,
+    inside the chord, within LOWEST_DB of its loudest (NaN for a silent render)."""
+    held = held_spectrum(data, rate)
+    if held is None:
+        return math.nan
+    freqs, spectrum, _ = held
+    heard = freqs >= LOWEST_HZ
+    loud = spectrum >= spectrum[heard].max() * 10 ** (-LOWEST_DB / 20)
+    inner = spectrum[1:-1]
+    peak = np.r_[False, (inner >= spectrum[:-2]) & (inner >= spectrum[2:]), False]
+    found = np.nonzero(heard & loud & peak)[0]
+    return float(freqs[found[0]]) if found.size else math.nan
+
+
+def pitch_wrong(name: str, found_hz: float) -> list[str]:
+    """A problem if a render's first chord doesn't sound at the notes it was
+    given, its root at C3. Until 2026-12-06 the bridge wrote a plug-in's notes
+    as a sample's, an octave under their MIDI numbers, and every Surge XT
+    voice played an octave low (REQ-REN-13)."""
+    if math.isnan(found_hz) or abs(found_hz / ROOT_HZ - 1) <= PITCH_SLACK:
+        return []
+    return [f"{name} plays its first chord's root at {found_hz:.1f} Hz, not at C3's {ROOT_HZ} Hz"]
 
 
 def heard(data: np.ndarray, rate: int) -> str:
@@ -1095,8 +1139,8 @@ def sines_wrong(made: dict[str, dict[str, Any]], osc: str) -> list[str]:
 
 def sounds_wrong(folder: Path, made: dict[str, dict[str, Any]]) -> list[str]:
     """What Q's renders say: each starts on its line (after the lead-in), each
-    sine is a sine, and the patch renders the same twice. P's VST3 is
-    compared with itself too, for the record."""
+    sine is a sine at the pitch its notes say, and the patch renders the same
+    twice. P's VST3 is compared with itself too, for the record."""
     for path in sorted(folder.glob("[PQ] *.wav")):
         data, rate = read_plugged(path)
         print(
@@ -1111,12 +1155,17 @@ def sounds_wrong(folder: Path, made: dict[str, dict[str, Any]]) -> list[str]:
             continue
         sound, _ = read_plugged(folder / f"Q {track}.wav")
         found, start = harmonic_db(sound, rate)
-        print(f"Q {track}: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down")
+        root = root_hz(sound, rate)
+        print(
+            f"Q {track}: from {start:.2f} s, its root's second harmonic is {found:.1f} dB down;"
+            f" its lowest note is at {root:.1f} Hz"
+        )
         wrong += late_start(f"Q {track}", start)
         if math.isnan(found):
             wrong.append(f"Q {track} is silent")
         elif not math.isnan(gap) and found < gap + SAW_GAP_DB:
             wrong.append(f"Q {track} doesn't sound like a sine ({found:.1f} dB, a saw {gap:.1f})")
+        wrong += pitch_wrong(f"Q {track}", root)
     return wrong + twice_wrong(folder)
 
 
@@ -1237,7 +1286,7 @@ class Check:
             raise CheckFailed(
                 f"{SURGE} didn't play its patches as planned:\n  " + "\n  ".join(wrong)
             )
-        print(f"{SURGE} took its patches, and plays them the same way twice")
+        print(f"{SURGE} took its patches and plays them at their notes' pitch, the same way twice")
         self.recipe(folder, found, described)
 
     def recipe(
@@ -1255,7 +1304,9 @@ class Check:
         wrong = recipe_wrong(folder, made, osc, detune)
         if wrong:
             raise CheckFailed(f"{SURGE} didn't play the recipe:\n  " + "\n  ".join(wrong))
-        print(f"{SURGE} played the recipe: the type first, the knob after it kept")
+        print(
+            f"{SURGE} played the recipe at its notes' pitch: the type first, the knob after it kept"
+        )
 
     def quit(self) -> None:
         self.asked_to_quit = True

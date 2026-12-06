@@ -89,7 +89,9 @@ class Renoise:
     its stab, rendered with its sends, is the dry stab (unless ``muted``)
     plus the thrown note's echo, ``echo_s`` later; muted, it is silent unless
     its sends ``leak``. Its Surge XT tracks lose the notes that start in a
-    render's first ``lost_s``, as Surge XT in Renoise does (REQ-REN-13)."""
+    render's first ``lost_s``, as Surge XT in Renoise does (REQ-REN-13), and
+    play their notes ``shift`` semitones off (an octave down, -12, as every
+    Surge XT voice played until 2026-12-06)."""
 
     def __init__(
         self,
@@ -105,11 +107,12 @@ class Renoise:
         leak: bool = False,
         patches_ignored: bool = False,
         lost_s: float = 0.4,
+        shift: int = 0,
     ) -> None:
         self.cfg, self.keeps, self.quits = cfg, keeps, quits
         self.duck_db, self.duck_late_s, self.lag = duck_db, duck_late_s, lag
         self.echo_s, self.muted, self.patches_ignored = echo_s, muted, patches_ignored
-        self.leak, self.lost_s = leak, lost_s
+        self.leak, self.lost_s, self.shift = leak, lost_s, shift
         self.open = False
         self.opened: list[str] = []
         self.waited = 0.0
@@ -185,9 +188,9 @@ class Renoise:
 
     def plugged(self, job: Path) -> dict[str, Any]:
         """A song of Surge XT tracks, built by the tool with the fake Surge XT.
-        Each track renders a chord: a sine's where its state holds a sine with
-        the sine's own settings, else a saw's. With ``patches_ignored``,
-        Renoise drops every patch."""
+        Each track renders its first chord: a sine's where its state holds a
+        sine with the sine's own settings, else a saw's. With
+        ``patches_ignored``, Renoise drops every patch."""
         (song,) = lua.run("data", str(job))["songs"]
         for track in song["tracks"]:
             if self.patches_ignored:
@@ -200,7 +203,9 @@ class Renoise:
         plugins = built["shown"]["plugins"]
         lead_in_s = song_plan.lead_in_s(song)
         for n, render in enumerate(song["renders"]):
-            sound = chord(sine_held(plugins[render["solo"] - 1]["preset"]), lead_in_s, self.lost_s)
+            solo = render["solo"] - 1
+            notes = first_chord_hz(song["tracks"][solo], self.shift)
+            sound = chord(sine_held(plugins[solo]["preset"]), lead_in_s, self.lost_s, notes)
             if n == 0:  # a fresh song's first render starts ~30 samples late (REQ-REN-03)
                 sound = np.concatenate([np.zeros((30, 1)), sound])[: len(sound)]
             audio.write_float(Path(render["file"]), sound, 48000)
@@ -218,20 +223,27 @@ def sine_held(preset: str) -> bool:
     return surge.value(patch, "a_osc1_type") == "1" and float(feedback or 0) == 0
 
 
-def chord(sine: bool, lead_in_s: float, lost_s: float) -> np.ndarray:
+def first_chord_hz(track: dict[str, Any], shift: int) -> list[float]:
+    """The pitches the fake Surge XT plays for a track's first chord: each
+    note's value as its MIDI note number, as Renoise sends a plug-in its
+    notes, moved ``shift`` semitones."""
+    played = [n for n in track["notes"] if not n.get("off")]
+    first = min(n["line"] for n in played)
+    return [440 * 2 ** ((n["note"] + shift - 69) / 12) for n in played if n["line"] == first]
+
+
+def chord(sine: bool, lead_in_s: float, lost_s: float, notes: Sequence[float]) -> np.ndarray:
     """A render of a song of Surge XT tracks: a loud click at the very start,
     as some of Surge XT's renders have (renoise-check, 2026-11-29), and then
-    C3, E3 and G3 as sines or as saws (ten harmonics) from the music's first
-    line, after the song's lead-in, to the end of two bars and the tail. A
-    chord that starts in the render's first ``lost_s`` is lost until the
+    the ``notes`` (Hz) as sines or as saws (ten harmonics) from the music's
+    first line, after the song's lead-in, to the end of two bars and the tail.
+    A chord that starts in the render's first ``lost_s`` is lost until the
     next one, a second into the music (Dean's Mac, 2026-11-29 to 2026-12-05)."""
     rate = 48000
     first = 1.0 if lead_in_s < lost_s else 0.0
     t = np.arange(round((3 - first) * rate)) / rate
     harmonics = range(1, 2) if sine else range(1, 11)
-    found = sum(
-        np.sin(2 * np.pi * hz * k * t) / k for hz in (130.81, 164.81, 196.0) for k in harmonics
-    )
+    found = sum(np.sin(2 * np.pi * hz * k * t) / k for hz in notes for k in harmonics)
     before = np.zeros(round((lead_in_s + first) * rate))
     before[:200] = 0.8  # 4 ms, louder than the chord
     return np.concatenate([before, 0.1 * np.asarray(found)])[:, None]
@@ -334,9 +346,14 @@ def test_the_check_passes_when_renoise_never_asks(
     ) in out
     assert "    its XML: <patch revision=\"21\">, named 'mph renoise-check'" in out
     assert "P au, as it comes: from 0.00 s, its root's second harmonic is 5.3 dB down" in out
-    assert "Q vstpatch: from 0.00 s, its root's second harmonic is 110.8 dB down" in out
     assert "Q patch, twice: the largest difference is 0 of its peak" in out
-    assert "Surge XT took its patches, and plays them the same way twice" in out
+    assert (
+        "Q vstpatch: from 0.00 s, its root's second harmonic is 111.0 dB down; "
+        "its lowest note is at 130.0 Hz"
+    ) in out  # C3: Renoise sends a plug-in a note's value as its MIDI number
+    assert (
+        "Surge XT took its patches and plays them at their notes' pitch, the same way twice" in out
+    )
     # A score voice plays a lab recipe as the Renoise take does (REQ-REN-15): the
     # detune is listed first, and the type is turned first.
     assert (
@@ -349,9 +366,15 @@ def test_the_check_passes_when_renoise_never_asks(
         "B Osc 3 Retrigger to 'On', A Osc Drift to '0.000 %', B Osc Drift to '0.000 %'"
     ) in out  # Surge XT seeds its chance from the clock, so R is steadied to render the same
     assert "  recipe: A Osc 1 Type shows 'Sine', A Osc 1 Unison Detune shows '100.00 cents'" in out
-    assert "R recipe: from 0.00 s, its root's second harmonic is 110.8 dB down" in out
+    assert (
+        "R recipe: from 0.00 s, its root's second harmonic is 111.0 dB down; "
+        "its lowest note is at 130.0 Hz"
+    ) in out
     assert "R recipe, twice: the largest difference is 0 of its peak" in out
-    assert "Surge XT played the recipe: the type first, the knob after it kept" in out
+    assert (
+        "Surge XT played the recipe at its notes' pitch: the type first, the knob after it kept"
+        in out
+    )
     assert out.strip().endswith("PASS: Renoise never asked to save")
     assert renoise.opened == ["A.xrns", "B.xrns"] and not renoise.open
     # The tool from before is back, and the check's songs and A's copy are gone.
@@ -440,6 +463,29 @@ def test_the_check_fails_when_surge_xt_loses_the_notes_a_render_starts_with(
         "  P vst3's first chord starts 1.00 s in, not on its line: Surge XT lost it",
     ]
     assert not slow.open  # and Renoise was asked to quit
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-13")
+def test_the_check_fails_when_surge_xt_plays_off_its_notes(
+    renoise_check: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    system_root: Path,
+) -> None:  # fmt: skip
+    # Until 2026-12-06 every Surge XT voice in Renoise played an octave under its
+    # notes: the bridge wrote them as a sample's, and Renoise sends a plug-in a
+    # note's value as its MIDI number. The sines' roots show it.
+    cfg, home, _ = setup(tmp_path)
+    low = Renoise(cfg, shift=-12)
+    assert renoise_check.check(cfg, low.runner(), home, low.clock()) == 1
+    out = capsys.readouterr().out
+    failure = out[out.index("FAIL: ") :].splitlines()
+    assert failure[:4] == [
+        "FAIL: Surge XT didn't play its patches as planned:",
+        "  Q set plays its first chord's root at 66.0 Hz, not at C3's 130.81 Hz",
+        "  Q patch plays its first chord's root at 66.0 Hz, not at C3's 130.81 Hz",
+        "  Q vstpatch plays its first chord's root at 66.0 Hz, not at C3's 130.81 Hz",
+    ]
+    assert not low.open  # and Renoise was asked to quit
 
 
 @pytest.mark.req("REQ-REN-13")

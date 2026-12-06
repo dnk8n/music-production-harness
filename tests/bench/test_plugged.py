@@ -261,7 +261,7 @@ def test_a_renoise_take_plays_the_voice_on_surge_xt_at_its_own_level(
     assert plugin["types"] == 1
     # Then its first note alone, at full velocity and unit volume, sets its level.
     assert bass["volume"] == 1.0
-    assert [n.get("note", "off") for n in bass["notes"]] == [24, "off"]  # C-2, let go
+    assert [n.get("note", "off") for n in bass["notes"]] == [36, "off"]  # MIDI's C2, let go
     # After a warm-up, it is rendered twice: two renders that differ would show a
     # patch that plays by chance, and this one plays the same both times.
     assert [r.get("solo") for r in level[0]["renders"]] == [None, 1, 1]
@@ -314,7 +314,7 @@ def test_a_transposed_voice_plays_every_song_with_its_notes_moved(
     _, level, (main, templates) = (job["songs"] for job in fake.performed)
     for song in (*level, main, templates):
         bass = next(t for t in song["tracks"] if t["name"] == "bass")
-        assert {n["note"] for n in bass["notes"] if not n.get("off")} == {48}  # C-4, not C-2
+        assert {n["note"] for n in bass["notes"] if not n.get("off")} == {60}  # MIDI's C4, not C2
     # The fake Surge XT plays a sine at the note it gets, so the stem is up there too.
     stem, rate = audio.read(outcome.folder / "stems" / "bass.wav")
     part = audio.mono(stem)[: rate // 4]

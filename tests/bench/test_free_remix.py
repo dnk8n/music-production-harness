@@ -54,15 +54,20 @@ def test_it_keeps_remix_ones_form_parts_and_mix() -> None:
         assert drum.sound.synth.startswith("mph_") and not drum.sound.hash
 
 
+@pytest.mark.req("REQ-REN-14")
 @pytest.mark.req("REQ-REN-15")
-def test_its_renoise_take_plays_the_surge_xt_patches_dean_picked() -> None:
-    # Dean picked from the Surge XT lab for BM-LTFS-01 (2026-12-04): every voice that plays
-    # there has a patch of Surge XT's own, by its path in Surge XT's data folder.
+def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() -> None:
+    # Every voice that plays in BM-LTFS-01 has a patch of Surge XT's own, by its path in
+    # Surge XT's data folder: Dean's picks from the Surge XT lab (2026-12-04), moved toward
+    # BM-LTDJ-01 by the lab aimed at it (2026-12-06). A melodic voice moves by whole
+    # octaves, so its notes stay in the key; a drum may move to any note.
     block = score.load("BM-LTFS-01")
     plugged = {v.name: v.renoise for v in block.voices if v.renoise}
     assert set(plugged) == {e.voice for e in score.events(block)}
     assert {(p.plugin, p.patch.endswith(".fxp")) for p in plugged.values()} == {("Surge XT", True)}
-    assert plugged["clap"] == plugged["ride"]  # one patch's note for both, as Dean liked them
+    melodic = {v.name for v in block.voices if v.melodic and v.renoise}
+    assert melodic == {"bass", "stabs", "strings_a", "strings_b", "horn"}
+    assert all(plugged[name].transpose % 12 == 0 for name in melodic)
 
 
 @pytest.mark.req("REQ-MST-04")

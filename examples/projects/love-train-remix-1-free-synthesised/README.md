@@ -307,3 +307,45 @@ where BM-LTDJ-01's are mono, the strings heavy under 250 Hz, the shaker
 6 dB loud, and the whole mix 6 dB short under 60 Hz and 4 to 5 dB short on
 top. The lab now aims each voice at BM-LTDJ-01's own sound and plays each
 patch at the note where it comes closest (REQ-REN-14).
+
+The lab aimed at BM-LTDJ-01 ran on Dean's Mac on 2026-12-06: 118
+candidates in 82 minutes, on a page of their own. The Renoise take now
+plays each voice's closest candidate, by the lab's distance to BM-LTDJ-01's
+sound on one scale for all of a voice's candidates (lower is closer):
+
+| voice | now | before | distance now (before) |
+|---|---|---|---|
+| kick | "808s & More", fitted, 14 semitones down | "808s & More", its amp envelope shortened | 3.78 (10.30) |
+| clap | "Tofu Delivery", 16 down | "One Note IDM" | 2.91 (7.12) |
+| closed hat | "Tasty Hats", fitted, 17 down | "DR hats open VA" | 2.59 (5.34) |
+| open hat | "Hi-Hat - Phase Noise", 6 up | "DR T8 Cymbal" | 1.89 (13.39) |
+| ride | "Ride", 22 down | "One Note IDM" | 2.44 (not heard) |
+| rim | "Happy Bass 2", fitted, 14 down | "Happy Bass 2" | 4.96 (8.88) |
+| shaker | "Shaker Loop", fitted, 21 up | "Shakers" | 3.21 (13.58) |
+| bass | "Acid Bassline 1", two octaves up | "Bass N4", two octaves up | 1.98 (22.83) |
+| stabs | "Paraphrase" | "I See I Saw" | 3.76 (13.27) |
+| strings | "Cello 2021", fitted | "70s fizzy string" | 4.88 (8.71) |
+
+- Dean's own patch stays, fitted, where it came close: the kick, the
+  closest, and the rim, where a fit of "Grandfather Clock Ticking" came a
+  little closer (4.39) but Dean didn't pick that patch for the rim in the
+  first lab.
+- The horn stays "Clarinet". BM-LTDJ-01 plays the song's own horn, so the
+  horn's reference is the one it had, and in the first lab Dean picked
+  "Clarinet" over fits of "Fascinated With SK Brass" to it, which came
+  closest again.
+- The first lab played four of the new patches at middle C, and Dean didn't
+  pick them there: "Tasty Hats" (as an open hat), "Hi-Hat - Phase Noise"
+  (as a closed hat), "Ride" (as a clap: "all other claps are too harsh")
+  and "Shaker Loop". Each plays at another note now, where it came closest
+  to BM-LTDJ-01's. "Tofu Delivery", "Acid Bassline 1", "Paraphrase" and
+  "Cello 2021" are new to Dean.
+- "Acid Bassline 1" came eleven times closer than "Bass N4", with its notes
+  two octaves up, as Dean chose for "Bass N4". The lab's fits of "Bass N4"
+  played it two octaves under the written pitch, so none is used.
+- Surge XT crashed 15 times, always with knobs turned, on three patches:
+  "One Note IDM" while the clap was fitted, "DR hats open VA" and "Ride".
+  The lab left each out after five crashes, for every voice, so the ride
+  couldn't hear "One Note IDM" as the score played it, and the fits of
+  those three came back silent (with tied distances and knobs that showed
+  nothing). None of those is used.

@@ -11,7 +11,7 @@ import pytest
 
 from mph.bench import audio, checks, levels, render, sc, score
 from mph.bench.audio import Match
-from mph.bench.score import Event, Plugged, ScoreError, Turn
+from mph.bench.score import Event, Plugged, Route, ScoreError, Turn
 from mph.renoise import bridge, mixplan, surge
 from mph.renoise import plan as song_plan
 from tests.bench.fake_renoise import PLUGIN_LEVEL, FakeRenoise
@@ -41,6 +41,15 @@ plugin = "Surge XT"
 patch = "patches_factory/Basses/Acid Classic.fxp"
 turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4375]]
 """
+
+
+LFO_TO_AMP = '["Voice LFO 1", "a_vca_level", -48]'
+BUILT = PLUGGED.replace("Basses/Acid Classic", "Templates/Init Saw")
+BUILT += f'route = [{LFO_TO_AMP}, ["Filter EG", "a_pitch", 3]]\n'
+INIT = '<patch revision="21"><meta name="Init Saw" /><parameters>'
+INIT += '<a_vca_level type="2" value="0.000000" />'
+INIT += '<a_pitch type="2" value="0.000000"><modrouting source="6" depth="2.000000" '
+INIT += 'muted="0" source_index="0" /></a_pitch></parameters></patch>'
 
 
 def plugged(table: str = PLUGGED) -> score.Score:
@@ -89,6 +98,33 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = "24"'), "a whole number"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = true'), "a whole number"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\nducked = "yes"'), "true or false"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\nroute = "LFO"'), "route is a list"),
+        (
+            (
+                'plugin = "Surge XT"',
+                'plugin = "Surge XT"\nroute = [["Voice LFO 1", "a_vca_level"]]',
+            ),
+            "route lists",
+        ),
+        (
+            ('plugin = "Surge XT"', 'plugin = "Surge XT"\nroute = [["Voice LFO 1", "A VCA", 1]]'),
+            "route lists",
+        ),
+        (
+            (
+                'plugin = "Surge XT"',
+                'plugin = "Surge XT"\nroute = [["Voice LFO 1", "a_vca_level", nan]]',
+            ),
+            "route lists",
+        ),
+        (
+            ('plugin = "Surge XT"', 'plugin = "Surge XT"\nroute = [["LFO 9", "a_vca_level", 1]]'),
+            "route's sources are Velocity",
+        ),
+        (
+            ('plugin = "Surge XT"', f'plugin = "Surge XT"\nroute = [{LFO_TO_AMP}, {LFO_TO_AMP}]'),
+            "routes Voice LFO 1 to a_vca_level twice",
+        ),
     ],
 )
 def test_renoise_table_mistakes(change: tuple[str, str], message: str) -> None:
@@ -96,6 +132,36 @@ def test_renoise_table_mistakes(change: tuple[str, str], message: str) -> None:
     assert old in PLUGGED
     with pytest.raises(ScoreError, match=message):
         plugged(PLUGGED.replace(old, new, 1))
+
+
+@pytest.mark.req("REQ-REN-15")
+def test_a_voice_built_from_a_plain_patch_has_its_routings_written_in_before_it_loads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Templates" / "Init Saw.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(made := fxp(surge.Patch(INIT), b"Init Saw"))
+    monkeypatch.setattr(surge, "DATA", data)
+    bass = plugged(BUILT).voice("bass")
+    assert bass.renoise is not None
+    assert bass.renoise.route == (
+        Route("Voice LFO 1", "a_vca_level", -48.0),
+        Route("Filter EG", "a_pitch", 3.0),
+    )
+
+    xml = render.patches([bass])["bass"].xml
+
+    # Written as Surge XT writes them: inside the knob's element, after any it had.
+    routing = '<modrouting source="{}" depth="{}" muted="0" source_index="0" />'
+    held = routing.format(17, "-48.000000")
+    assert f'<a_vca_level type="2" value="0.000000">{held}</a_vca_level>' in xml
+    had, added = routing.format(6, "2.000000"), routing.format(16, "3.000000")
+    assert f'<a_pitch type="2" value="0.000000">{had}{added}</a_pitch>' in xml
+    assert patch_file.read_bytes() == made  # read where it is, never written
+    lacking = plugged(BUILT.replace('"a_pitch"', '"a_vcf_level"')).voice("bass")
+    with pytest.raises(sc.RenderError, match=r"bass: .*Init Saw.fxp: the patch has no a_vcf_level"):
+        render.patches([lacking])
 
 
 @pytest.mark.req("REQ-REN-15")

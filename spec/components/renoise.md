@@ -680,14 +680,22 @@ as the score's sidechain ducks its targets (REQ-BEN-12), where the
 SuperCollider take leaves its synth alone: a patch that rings on can hold
 under the kick where the synth it stands in for doesn't. It needs the
 score's sidechain, and a voice the sidechain already ducks or is triggered
-by can't say it. Only the Renoise take reads the table: the SuperCollider
+by can't say it. `route` lists modulation routings written into the patch
+before Surge XT loads it, for a voice built from a plain patch as mph's own
+synths are built: each as [source, knob, depth], the source as mph names
+Surge XT's (Velocity, Keytrack, Amp EG, Filter EG, Voice LFO 1 to 6, Scene
+LFO 1 to 6), the knob by its name in the patch file's XML (`a_vca_level`),
+and the depth in the knob's own units, as a patch file writes it (-48 for
+48 dB down). A source mph doesn't route, or a source and knob given twice,
+is refused, and a knob the patch hasn't stops the render before Renoise
+starts. Only the Renoise take reads the table: the SuperCollider
 take plays the voice's synth, and its hash doesn't change with the table.
 
 In the Renoise take, the voice's instrument is the plug-in (REQ-REN-13),
 not samples of its synth (REQ-REN-09), and the take needs no SuperCollider
 for it:
-- **The patch:** the file's patch goes into Surge XT's state as Renoise
-  frames it. mph learns that framing from Renoise itself first: it loads
+- **The patch:** the file's patch, with the score's routings written in,
+  goes into Surge XT's state as Renoise frames it. mph learns that framing from Renoise itself first: it loads
   the plug-in, bare, in a song of its own and reads back its preset data.
   A patch file that isn't there stops the render before Renoise starts.
 - **The knobs:** the bridge finds each knob by the name Surge XT gives it
@@ -712,8 +720,8 @@ for it:
   after its note-off, until it was 60 dB under its peak, is the voice's
   release: the room its templates get (REQ-BEN-01) and what counts as
   legato. The report lists the voice's sound as the plug-in and its patch,
-  with the knobs turned, how far its notes are moved and whether the kick
-  ducks it.
+  with the knobs turned, its routings, how far its notes are moved and
+  whether the kick ducks it.
 - **Its duck:** a voice whose table says `ducked` is one of the sidechain's
   targets in the Renoise take: its track gets the duck, renders again
   without it for the checks (REQ-BEN-12), and is measured as a target is.
@@ -737,6 +745,14 @@ for it:
   text in the score (REQ-PRJ-02). In the song Surge XT stays live, with the
   patch and the knobs in it, so Dean can open it and keep turning. The patch
   files come with Surge XT, so a score names one and never copies it.
+  Patches made for other sounds fall short: Dean heard the round-2 take's
+  clap and horn, picked from Surge XT's library, as "way off", where the
+  SuperCollider take's, built for their jobs and then fitted, sounded better
+  (2026-12-06). So a voice can be built from Surge XT's plain Init Saw, as
+  mph's synths are built (a clap's strikes are an LFO on its amp). A host
+  can turn Surge XT's knobs but can't route its modulation, so the score
+  says the routings and the bridge writes them into the patch, which is
+  still read where it is.
   Renoise frames Surge XT's state its own way, an Audio Unit's as a property
   list and a VST3's as a preset with JUCE's data (REQ-REN-13), so mph takes
   Renoise's own framing rather than writing one. Surge XT takes a turned
@@ -820,7 +836,9 @@ for it:
   of both costs nothing.
 - **Verify:** test, with the fake Renoise (a voice with `transpose` has its
   notes moved in every song that plays it, and its templates with them; a
-  voice with `ducked` dips under the kick in the Renoise take only);
+  voice with `ducked` dips under the kick in the Renoise take only; a voice
+  with `route` has its routings written into its patch, and one whose patch
+  lacks a knob it routes to stops the render first);
   inspect on the Mac with
   `scripts/renoise-check`: a voice from a factory patch, with a type turned
   and knobs after it, among them knobs that steady it (every oscillator

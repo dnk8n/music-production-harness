@@ -317,3 +317,14 @@ def test_an_oscillators_type_is_changed_with_the_new_types_own_settings() -> Non
     short = CLASSIC.replace('        <a_osc1_param6 type="0" value="1" />\n', "")
     with pytest.raises(surge.SurgeError, match="no a_osc1_param6"):
         surge.set_osc_type(surge.Patch(short), "a_osc1", 1)
+
+
+@pytest.mark.req("REQ-REN-15")
+def test_a_routing_needs_a_source_mph_knows_and_a_whole_element() -> None:
+    with pytest.raises(surge.SurgeError, match="mph routes no 'LFO 9': it routes Velocity"):
+        surge.with_routes(surge.Patch(XML), [("LFO 9", "volume", 1.0)])
+    unclosed = surge.Patch(
+        XML.replace('<volume type="2" value="-2.000000" />', '<volume type="2">')
+    )
+    with pytest.raises(surge.SurgeError, match="the patch's volume isn't closed"):
+        surge.with_routes(unclosed, [("Velocity", "volume", 1.0)])

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 import re
 import tomllib
@@ -39,6 +40,7 @@ from typing import Any, TypeGuard
 
 from mph.bench import mix, projects
 from mph.bench.mix import MixError, Send, Strip
+from mph.renoise import surge
 
 STEPS = 16  # sixteenths in a bar: the usual grid
 TRIPLETS = 12  # eighth-note triplets in a bar: a triplet grid (REQ-BEN-13)
@@ -188,10 +190,23 @@ class Turn:
 
 
 @dataclass(frozen=True, slots=True)
+class Route:
+    """A modulation routing the Renoise take writes into a voice's patch before
+    Surge XT loads it (REQ-REN-15): its source, as mph names Surge XT's, the
+    knob it moves, by its name in the patch's XML, and how far, in that knob's
+    own units."""
+
+    source: str  # e.g. "Voice LFO 1"
+    target: str  # e.g. "a_vca_level"
+    depth: float
+
+
+@dataclass(frozen=True, slots=True)
 class Plugged:
     """How the Renoise take plays a voice (REQ-REN-15): a plug-in, a patch
     file in its data folder, the knobs to turn, in order, how far its notes
-    move, and whether the kick ducks it in that take too."""
+    move, whether the kick ducks it in that take too, and the modulation
+    routings written into its patch."""
 
     plugin: str  # as Renoise lists it, e.g. "Surge XT"
     patch: str  # e.g. "patches_factory/Basses/Acid Classic.fxp"
@@ -199,6 +214,7 @@ class Plugged:
     turn: tuple[Turn, ...] = ()
     transpose: int = 0  # semitones every note the plug-in gets is moved by
     ducked: bool = False  # one of the sidechain's targets in the Renoise take
+    route: tuple[Route, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -677,7 +693,7 @@ def _tokens(text: object) -> tuple[str, ...]:
     return tuple(n for n in str(text).split() if n != BAR)
 
 
-PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "transpose", "ducked")
+PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "route", "transpose", "ducked")
 PLUGIN_KINDS = ("", "AU", "VST3")
 TRANSPOSE_LIMIT = 48  # semitones either way: four octaves
 
@@ -693,6 +709,44 @@ def _turn(where: str, entry: object) -> Turn:
         f"{where}: turn lists [knob, what it shows, raw value from 0 to 1], "
         'like [["A Osc 1 Type", "Sine", 0.0909]]'
     )
+
+
+STORAGE_NAME = re.compile(r"[a-z]\w*")  # a Surge XT knob's name in a patch's XML
+
+
+def _route(where: str, entry: object) -> Route:
+    """One modulation routing: [source, the knob's name in the patch, depth]."""
+    if isinstance(entry, list) and len(entry) == 3:  # noqa: PLR2004 - source, target, depth
+        source, target, depth = entry
+        if (
+            isinstance(source, str)
+            and isinstance(target, str)
+            and STORAGE_NAME.fullmatch(target)
+            and isinstance(depth, int | float)
+            and not isinstance(depth, bool)
+            and math.isfinite(depth)
+        ):
+            if source not in surge.SOURCES:
+                known = ", ".join(surge.SOURCES)
+                raise ScoreError(f"{where}: route's sources are {known}, not {source!r}")
+            return Route(source, target, float(depth))
+    raise ScoreError(
+        f"{where}: route lists [source, the knob's name in the patch, depth], "
+        'like [["Voice LFO 1", "a_vca_level", -48]]'
+    )
+
+
+def _routes(where: str, raw: dict[str, Any]) -> tuple[Route, ...]:
+    """A built voice's modulation routings, each source and knob once (REQ-REN-15)."""
+    entries = raw.get("route", [])
+    if not isinstance(entries, list):
+        raise ScoreError(f"{where}: route is a list of modulation routings")
+    routes = tuple(_route(where, entry) for entry in entries)
+    pairs = [(r.source, r.target) for r in routes]
+    if twice := sorted({p for p in pairs if pairs.count(p) > 1}):
+        source, target = twice[0]
+        raise ScoreError(f"{where} routes {source} to {target} twice")
+    return routes
 
 
 def _plugged(name: str, raw: object) -> Plugged:
@@ -728,6 +782,7 @@ def _plugged(name: str, raw: object) -> Plugged:
         knobs,
         _transpose(where, raw),
         _ducked(where, raw),
+        _routes(where, raw),
     )
 
 

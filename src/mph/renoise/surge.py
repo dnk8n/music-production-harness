@@ -353,6 +353,45 @@ def set_values(patch: Patch, values: Mapping[str, float]) -> Patch:
     return replace(patch, xml=xml)
 
 
+SOURCES = {  # the modulation sources a built voice routes, as mph names them, and Surge XT numbers
+    "Velocity": 1,
+    "Keytrack": 2,
+    "Amp EG": 15,
+    "Filter EG": 16,
+    **{f"Voice LFO {n}": 16 + n for n in range(1, 7)},
+    **{f"Scene LFO {n}": 22 + n for n in range(1, 7)},
+}
+
+
+def with_routes(patch: Patch, routes: Iterable[tuple[str, str, float]]) -> Patch:
+    """The patch with each modulation routing, (source, target, depth), written
+    as Surge XT writes one: inside the target's element, by its storage name
+    (``a_vca_level``), after any it has, its depth in the target's own units."""
+    xml, missing = patch.xml, []
+    for source, target, depth in routes:
+        if source not in SOURCES:
+            raise SurgeError(f"mph routes no {source!r}: it routes {', '.join(SOURCES)}")
+        routing = (
+            f'<modrouting source="{SOURCES[source]}" depth="{depth:.6f}" muted="0" '
+            'source_index="0" />'
+        )
+        found = re.search(rf"<{re.escape(target)}\b([^>]*?)\s*(/?)>", xml)
+        if found is None:
+            missing.append(target)
+            continue
+        if found.group(2):  # <a_vca_level ... /> holds nothing yet
+            held = f"<{target}{found.group(1)}>{routing}</{target}>"
+            xml = xml[: found.start()] + held + xml[found.end() :]
+            continue
+        close = xml.find(f"</{target}>", found.end())
+        if close < 0:
+            raise SurgeError(f"the patch's {target} isn't closed")
+        xml = xml[:close] + routing + xml[close:]
+    if missing:
+        raise SurgeError(f"the patch has no {', '.join(missing)}")
+    return replace(patch, xml=xml)
+
+
 def set_osc_type(patch: Patch, osc: str, kind: int) -> Patch:
     """The patch with oscillator ``osc`` (``a_osc1``) turned to type ``kind``
     (Surge XT numbers them from Classic, 0) as Surge XT turns it: its seven

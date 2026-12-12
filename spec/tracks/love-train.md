@@ -274,7 +274,8 @@ both a formant lead and a vocoder lead; it is instrumental for now (below).
 
 ### What it keeps from version 2
 120 BPM with a 16th swing of 55%, 240 bars (8:00), the same sections, the
-bass, organ bass, chord stabs and strings note for note, and the whole mix:
+organ bass and chord stabs note for note, the bass and strings on the same
+notes, syncopated (below), and the whole mix:
 the strips, the dub echo and the hall, every filter move and send, and the
 kick's duck on the bass, the organ bass and the strings (24 dB in 2 ms,
 released over 430 ms). In the Renoise take the kick ducks the stabs too:
@@ -284,7 +285,7 @@ SuperCollider stab is short (REQ-REN-15).
 ### What is new
 - **Drums**, a 909-style kit made by synths (`mph_kick909`, `mph_clap909`,
   `mph_hat909`, `mph_ride909`, `mph_rim909` and `mph_beads`), playing
-  version 2's patterns. The kick's body is down at least 12 dB 150 ms after
+  version 2's patterns, syncopated (below). The kick's body is down at least 12 dB 150 ms after
   it hits (about 19 dB in SuperCollider), so the duck is heard after every
   hit. In the Renoise take the drums are Surge XT patches fitted to
   BM-LTDJ-01's own drums (REQ-REN-14, REQ-REN-15), each hit on a note of
@@ -356,6 +357,21 @@ Each benchmark has a `supercollider` take and a `renoise` take (Renoise
 plays each synth's notes as samples SuperCollider made, REQ-REN-09); a
 SunVox take is to come. Nothing in them depends on Dean's library, so two
 fresh clones render the same audio (REQ-AUD-05).
+
+### Syncopation in every part
+Dean asked for syncopation in every instrument, each class in its own way
+(2026-12-12, REQ-BEN-22), on version 2's patterns. The kick stays four to
+the floor, but every fourth bar its last beat skips a sixteenth early and a
+push on the last eighth leads into the next phrase. The clap keeps 2 and 4,
+with a ghost clap picking up each phrase. The closed hats leave the last
+beat of every fourth bar open, so the open hat rings into it. The ride plays
+a 3-3-2 figure in even bars, and the shaker leaves the backbeat to the clap.
+The bass leaves beats 1 and 3 to the kick and pushes the change to F a
+sixteenth early, held over the bar line. The strings bow the Cmaj9 again on
+the "and" of 2 and bring the Fmaj9 in an eighth early. The open hat, rim,
+organ bass, stabs and horn keep their figures, which already syncopate. The
+pushes land in even bars, inside a section, since every section starts on
+an odd bar.
 
 ### BM-LTFS-05: Remix 1 for everyone, the whole track
 120 BPM, 16th swing 55%, 240 bars (8:00). Version 2's sections and parts

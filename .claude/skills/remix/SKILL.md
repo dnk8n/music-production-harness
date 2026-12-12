@@ -56,9 +56,17 @@ no placeholder can stand in for.
 
 Write the parts so they pull against the beat, then loosen them:
 
-- **Syncopate on purpose.** Push notes ahead of the beat (a bass note or
-  stab a sixteenth before the bar), leave strong steps empty, answer the
-  kick on the offbeats, and use 3-3-2 figures and pickups into the bar.
+- **Syncopate on purpose, each part in its own way** (REQ-BEN-22,
+  docs/research/syncopation-by-instrument.md). The kick holds the pulse and
+  syncopates only where a phrase turns; the backbeat stays on 2 and 4 with a
+  pickup into a phrase; hats and shakers leave steps open (the backbeat, a
+  beat at a phrase's end); open hats and cymbals take the offbeats or a
+  3-3-2; percussion plays clave-family counter-figures; the bass answers
+  the kick, off its strongest beats, and pushes a chord change a sixteenth
+  early, held over the bar line; stabs sit on the offbeats or the
+  Charleston figure; pads push a change an eighth early; a lead anticipates
+  a phrase's last note. Push only into a bar inside a section (the even bar
+  of a two-bar pattern), or the section's first beat goes empty.
   Every report gives each part's syncopation and the drums' sum
   (REQ-BEN-21): use it to compare takes and see what a change did.
 - **Medium, not the most.** Listeners want to move most at medium

@@ -14,6 +14,7 @@ where a page here and the spec differ, the spec wins.
 | [preferences.md](preferences.md) | Dean's standing choices, and where each one is written down |
 | [research/love-train-remix-practice.md](research/love-train-remix-practice.md) | how remixes are made, and a plan for six Love Train remixes |
 | [research/club-mastering.md](research/club-mastering.md) | how loud to master for the club and for streaming, each claim checked against its sources |
+| [research/syncopation-by-instrument.md](research/syncopation-by-instrument.md) | how to syncopate each class of instrument, from groove studies, dance-music theory and practice |
 | [images/](images/) | the screenshots these pages show |
 
 ## Where everything is

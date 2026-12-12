@@ -1,9 +1,10 @@
 """The free version of remix 1 (spec/tracks/love-train.md, issue #68).
 
 Its scores load, keep remix 1's form, parts and mix, sing nothing (Dean
-scrapped its machines' voices, 2026-11-29), cue the train's horn on even
-bars in the key, play nothing but synths (so every render is
-licence:clear), and cut its blocks from the whole track. Real renders are
+scrapped its machines' voices, 2026-11-29), syncopate every part in its own
+way (Dean, 2026-12-12), cue the train's horn on even bars in the key, play
+nothing but synths (so every render is licence:clear), and cut its blocks
+from the whole track. Real renders are
 measured on a Mac or in a cloud copy (`mph bench render BM-LTFS-05`).
 """
 
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from mph.bench import kit, render, score
+from mph.bench import kit, render, score, syncopation
 from mph.renoise import plan as song_plan
 from tests.bench.test_tracks import bar_of, own, rounded, shifted
 
@@ -45,19 +46,55 @@ def test_it_keeps_remix_ones_form_parts_and_mix() -> None:
     # Instrumental: no voice sings, and none of the machines that sang is left.
     assert not any(v.sings for v in free.voices)
     assert not {v.name for v in free.voices} & set(SINGERS)
-    # Remix 1's parts note for note; the Renoise take may play one on Surge XT (REQ-REN-15).
-    for name in ("bass", "organ", "stabs", "strings_a", "strings_b"):
+    # Remix 1's organ and stabs note for note, as they already syncopate; the Renoise
+    # take may play a part on Surge XT (REQ-REN-15). The other parts syncopate more
+    # (below).
+    for name in ("organ", "stabs"):
         assert replace(free.voice(name), renoise=None) == remix.voice(name), name
     assert (free.sends, free.master, free.sidechain) == (remix.sends, remix.master, remix.sidechain)
     # Mastered in Renoise for streaming, as Dean chose (2026-12-12): -14 LUFS, true
     # peaks under -1 dB, so the Maximizer's ceiling sits under -1 dB.
     assert free.mastering is not None and remix.mastering is None
     assert (free.mastering.loudness, free.mastering.ceiling < -1.0) == (-14.0, True)
-    # Every drum plays remix 1's pattern, on a 909-style synth.
+    # Every drum plays remix 1's part on a 909-style synth: the open hat and rim note for
+    # note, the rest from remix 1's pattern, syncopated in its own way (below).
     for name in ("kick", "clap", "chh", "ohh", "ride", "rim", "shaker"):
         drum, was = free.voice(name), remix.voice(name)
-        assert (drum.grid, drum.chokes, drum.sound.role) == (was.grid, was.chokes, was.sound.role)
+        assert (drum.chokes, drum.sound.role) == (was.chokes, was.sound.role)
         assert drum.sound.synth.startswith("mph_") and not drum.sound.hash
+        if name in ("ohh", "rim"):
+            assert drum.grid == was.grid, name
+
+
+@pytest.mark.req("REQ-BEN-22")
+@pytest.mark.req("REQ-BEN-21")
+def test_each_part_syncopates_in_its_own_way() -> None:
+    # Dean, 2026-12-12: syncopation in every instrument, each class in its own way.
+    free, remix = score.load(WHOLE), score.load("BM-LTDJ-05")
+    found = score.events(free, chance=False)
+    each = syncopation.of(free, found)["voices"]
+    was = syncopation.of(remix, score.events(remix, chance=False))["voices"]
+    assert isinstance(each, dict) and isinstance(was, dict)
+    # Every part syncopates now, none less than in remix 1.
+    assert all(value > 0 for value in each.values()), each
+    assert all(value >= was.get(name, 0.0) for name, value in each.items()), (each, was)
+    # The kick holds the pulse, the least syncopated part: four on the floor in three
+    # bars of four, a skip and a push only where a phrase turns.
+    kick = score.cells(free.voice("kick").grid)
+    assert all(kick[bar * 16 : bar * 16 + 16 : 4] == ["X"] * 4 for bar in range(3))
+    assert each["kick"] == min(each.values()) and each["kick"] < 1
+    # The clap stays on 2 and 4 in every bar.
+    clap = score.cells(free.voice("clap").grid)
+    assert all(clap[at] == "x" for at in range(len(clap)) if at % 16 in (4, 12))
+    # The bass answers the kick: never on the first or third beat, and the change to F
+    # is pushed a sixteenth early, held over the bar line.
+    bass = [e for e in found if e.voice == "bass"]
+    assert not [e for e in bass if e.step % 16 in (0, 8)]
+    pushes = [e for e in bass if e.step % 32 == 15]
+    assert pushes and all(round(e.length_s / free.step_s) == 2 for e in pushes)
+    # The strings syncopate where they change: the second chord comes in an eighth early.
+    assert {e.step % 32 for e in found if e.voice == "strings_b"} == {14}
+    assert {e.step % 32 for e in found if e.voice == "strings_a"} == {0, 6}
 
 
 @pytest.mark.req("REQ-REN-14")

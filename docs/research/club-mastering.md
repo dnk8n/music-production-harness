@@ -20,14 +20,14 @@ true peaks at or under -0.3 dBTP, and a streaming master at -14 LUFS and
 |---|---|---|
 | Club masters at -9 to -7 LUFS integrated | Holds: dance chart releases average -8.3 | club master at -8 LUFS, ±0.5 (REQ-MST-06) |
 | True peaks at -0.5 to -0.1 dBTP | Holds for club files, which are lossless; -1 dBTP is for lossy streaming | club -0.3 dBTP, streaming -1 (REQ-MST-05, 06) |
-| CDJs don't normalise playback | Mostly: rekordbox's Auto Gain is optional, and Pioneer DJ says to set trims by ear | the club master carries its own level |
+| CDJs don't normalise playback | Mostly: rekordbox's Auto Gain is optional, and Pioneer DJ says to set trims by ear | the club master carries its own level (REQ-MST-06) |
 | Past -7 LUFS costs transients; short-term -9 to -11 keeps them open | Loudness does cost punch, but -9 to -11 short-term is a quieter lane: a -8 LUFS master's loudest section sits near -6 | the report gives the loudest 3 seconds (REQ-MST-07) |
 | Protect the contrast between breakdown and drop | Holds, with no standard number | the report gives the loudness range (REQ-MST-07) |
 | Share the work before the limiter | Holds, with no numbers | a compressor or clipper before the Maximizer: issue #91 |
-| Compare with real tracks at matched loudness | Holds | take comparisons already level each part against its own mix |
+| Compare with real tracks at matched loudness | Holds | takes play at matched loudness (REQ-FBK-01), and take comparisons level each part against its own mix (REQ-MIX-05) |
 | -7 to -6 LUFS for house (Reddit) | An anecdote | not adopted |
 | A club master apart from the streaming one (Weapon Sounds) | Holds on Spotify's own terms; the page itself couldn't be read | two masters (REQ-MST-06) |
-| 24-bit WAV or AIFF at 44.1 or 48 kHz | Holds; some WAV files fail on CDJs | 48 kHz / 24-bit AIFF, as before |
+| 24-bit WAV or AIFF at 44.1 or 48 kHz | Holds; some WAV files fail on CDJs | 48 kHz / 24-bit AIFF, as before (ADR-0003) |
 | Test on loud speakers | Holds; no number replaces it | BM-MST-01's "nothing distorts on a big system" |
 
 ## The claims, one by one

@@ -46,9 +46,13 @@ sections = [
 # its run heard it; a knob its known-answer check barely heard is named, as
 # its value is a guess.
 
-# Four to the floor, with a push on the last eighth of every fourth bar.
+# Four to the floor, locked: the pulse every other part pulls against. Each
+# part syncopates in its own way (REQ-BEN-22, Dean, 2026-12-12), the kick
+# only where a phrase turns: in every fourth bar its last beat skips a
+# sixteenth early, to the end of the third beat, and a push on the last
+# eighth leads into the next phrase.
 [voices.kick]
-grid = "X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . x ."
+grid = "X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . X . . x ."
 sound = { role = "kick", synth = "mph_kick909", why = "A distorted techno kick, fitted to one from Dean's library: a body driven hard, falling from about 450 Hz to its 40 Hz over 130 ms under a burst of dark noise, with a 909's short hold and half-second fade so the duck is heard after every hit." }
 # Fitted to Deep & Raw Techno's tightest kick (matches/kick.toml, run
 # 20261130T024425Z on Dean's Mac): 1.737 against the hand-made kick's 2.467,
@@ -94,8 +98,10 @@ transpose = -15
 [voices.kick.mix]
 highpass = 28
 
+# The backbeat, on 2 and 4, locked: in every fourth bar a ghost clap on the
+# last sixteenth picks up the next phrase (REQ-BEN-22).
 [voices.clap]
-grid = ". . . . x . . . . . . . x . . ."
+grid = ". . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . g"
 sound = { role = "clap", synth = "mph_clap909", why = "A techno clap, fitted to one from Dean's library: wide, dark noise around 540 Hz struck four times 6.6 ms apart, driven hard, with a short room after it." }
 # Fitted to the clap (matches/clap.toml, run 20261129T230738Z on Dean's Mac):
 # 3.215 against the hand-made clap's 5.188, 38% closer. Its check found every
@@ -172,8 +178,10 @@ send = { hall = -16 }
 # Closed hats on the sixteenths around the open hats, which they choke.
 # Played, not programmed (REQ-BEN-20, Dean, 2026-12-12): now and then a hit
 # missed or tapped twice, a few milliseconds loose, as a drummer's would be.
+# In every fourth bar they leave the last beat open (REQ-BEN-22), so the
+# open hat rings into it and the clap stands alone there.
 [voices.chh]
-grid = "x x . x x x . x x x . x x x . x"
+grid = "x x . x x x . x x x . x x x . x | x x . x x x . x x x . x x x . x | x x . x x x . x x x . x x x . x | x x . x x x . x x x . x . x . x"
 drop = 0.05
 double = 0.04
 nudge_ms = 3
@@ -486,9 +494,10 @@ pan = -0.15
 level = -2
 send = { hall = -22 }
 
-# The ride on the eighths, each hit fading before the next, like a 909's.
+# The ride on the eighths, each hit fading before the next, like a 909's,
+# and in even bars a 3-3-2 figure against the kick's even pulse (REQ-BEN-22).
 [voices.ride]
-grid = "x . X . x . X . x . X . x . X ."
+grid = "x . X . x . X . x . X . x . X . | x . . X . . X . x . . X . . X ."
 sound = { role = "ride", synth = "mph_ride909", why = "A ride fitted to a dance ride from Dean's library: a full wash, cut only below 760 Hz, fading in half a second, at half the rate." }
 # Fitted to the ride (matches/ride.toml, run 20261129T231745Z on Dean's Mac):
 # 3.218 against the hand-made ride's 4.123, 22% closer. Its check barely
@@ -835,9 +844,9 @@ echo = [[1, -14], [77, -14], [77, -6], [93, -6], [93, -14], [177, -14], [177, -6
 
 # The Jersey part: a garage shaker on the sixteenths, leaning on the off-beats,
 # shaken by hand (REQ-BEN-20): a few milliseconds loose, now and then a
-# shake missed or fumbled.
+# shake missed or fumbled. It leaves the backbeat to the clap (REQ-BEN-22).
 [voices.shaker]
-grid = "x x X x x x X x x x X x x x X x"
+grid = "x x X x . x X x x x X x . x X x"
 drop = 0.04
 fumble = 0.03
 nudge_ms = 5
@@ -878,11 +887,13 @@ send = { hall = -20 }
 
 # --- the synths ---
 
-# Rolling on every sixteenth, C in odd bars and F in even bars, with octave
-# jumps and a glide down to G. The kick ducks it.
+# Rolling on the sixteenths, C in odd bars and F in even bars, with octave
+# jumps and a glide down to G. The kick ducks it. It answers the kick
+# (REQ-BEN-22): it leaves the first and third beats to it, and pushes the
+# change to F a sixteenth early, held over the bar line.
 [voices.bass]
-notes  = "C2 C2 C2 C2 C2 C2 C3 C2 C2 C2 C2 C2 C2 C2 C3 C2 | F1 F1 F1 F1 F1 F1 F2 F1 F1 F1 F1 F1 F2 F2 G1 G1"
-gate   = "x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  | x  x  x  x  x  x  x  x  x  x  x  x  x  x  x  x"
+notes  = "C2 C2 C2 C2 C2 C2 C3 C2 C2 C2 C2 C2 C2 C2 C3 F1 | F1 F1 F1 F1 F1 F1 F2 F1 F1 F1 F1 F1 F2 F2 G1 G1"
+gate   = ".  x  x  x  x  x  x  x  .  x  x  x  x  x  x  x  | -  x  x  x  x  x  x  x  .  x  x  x  x  x  x  x"
 accent = ".  .  X  .  .  .  X  .  .  .  X  .  .  .  X  .  | .  .  X  .  .  .  X  .  .  .  X  .  .  .  X  ."
 slide  = ".  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  | .  .  .  .  .  .  .  .  .  .  .  .  .  S  .  ."
 sound = { synth = "mph_bass" }
@@ -966,18 +977,21 @@ echo = [[1, -8], [77, -8], [77, -2], [93, -2], [93, -8], [177, -8], [177, -3], [
 
 # Strings in two parts, so each chord rings out while the next swells in:
 # Cmaj9 (E G B D above the bass's C) on odd bars, Fmaj9 (E G A C above F) on
-# even bars, voiced above the voice.
+# even bars, voiced above the voice. Each syncopates where it changes
+# (REQ-BEN-22): the Cmaj9 is bowed again on the "and" of 2, the Charleston
+# figure, and the Fmaj9 comes in an eighth before its bar, held across the
+# bar line.
 [voices.strings_a]
-notes = "E4 -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
-gate  = "x  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  ."
+notes = "E4 -  -  -  -  -  E4 -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+gate  = "x  -  -  -  -  -  x  -  -  -  -  -  -  -  .  .  | .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  ."
 chord = [0, 3, 7, 10]
 sound = { synth = "mph_strings" }
 params = { attack = 0.6, release = 1.4, cutoff = 4500.0, vibrato = 0.1 }
 gain_db = -3
 
 [voices.strings_b]
-notes = "-  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  | E4 -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
-gate  = ".  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  | x  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+notes = "-  -  -  -  -  -  -  -  -  -  -  -  -  -  E4 -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+gate  = ".  .  .  .  .  .  .  .  .  .  .  .  .  .  x  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
 chord = [0, 3, 5, 8]
 sound = { synth = "mph_strings" }
 params = { attack = 0.6, release = 1.4, cutoff = 4500.0, vibrato = 0.1 }

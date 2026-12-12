@@ -59,6 +59,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | No harsh or jarring sounds, even where they came closest to a reference; a part may play a sound that isn't its drum when it sits well (Surge XT lab picks, 2026-12-04) | examples/projects/love-train-remix-1-free-synthesised/README.md, the `remix` skill |
 | Fitting a synth to a given sound runs on Dean's Mac, with no cloud credits | examples/projects/love-train-remix-1-free-synthesised/README.md (its own spec to come) |
 | Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
+| Syncopation in every instrument, each class in its own way, from research (2026-12-12) | REQ-BEN-22, docs/research/syncopation-by-instrument.md, the `remix` skill |
 
 ## Working with agents
 

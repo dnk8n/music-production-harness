@@ -628,6 +628,27 @@ clap and the bass stay locked for the rest to pull against, and the Bells
 keep the chance in their own patch. The `as-written` take plays every note
 as written, so Dean can hear the feel apart from the sounds.
 
+### Syncopation in every part
+
+Dean approved the block in A's balance with the played feel, with two asks
+(2026-12-12): bring in the club mastering research, and syncopate every
+instrument, with how to syncopate each class researched first, and the
+findings made the repo's method. The research is
+docs/research/syncopation-by-instrument.md and the method REQ-BEN-22: the
+kick holds the pulse and the low parts carry the timing, the others pull
+against them in their own ways, and moderate, idiomatic figures groove best.
+In this remix, the kick skips its last beat a sixteenth early every fourth
+bar, the clap adds a ghost pickup there, the closed hats leave that beat
+open for the open hat, the ride plays a 3-3-2 in even bars, the shaker
+leaves the backbeat to the clap, the bass leaves beats 1 and 3 to the kick
+and pushes the change to F a sixteenth early, and the strings bow the
+Cmaj9 again on the "and" of 2 and bring the Fmaj9 in an eighth early. The
+open hat, rim, organ bass, stabs and horn keep their figures, which already
+syncopate. As written, the drums together go from 22.5 to 30.0 a bar, and
+every part now scores above zero (REQ-BEN-21). The club mastering research
+is this thread's own (docs/research/club-mastering.md): the whole track
+renders its streaming master and its club master (the `club` take).
+
 ### The club master
 
 Dean asked for claims about mastering for CDJs and clubs to be checked and

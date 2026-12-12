@@ -233,6 +233,16 @@ first version of the free remix (PR #71).
   streaming master (-14 LUFS, -1 dBTP), and every report gives a master's
   loudest three seconds and loudness range (REQ-MST-07), so the club
   master can be heard against the streaming one before it is squashed.
+- **Each part syncopates in its own way** (REQ-BEN-22,
+  docs/research/syncopation-by-instrument.md). Dean asked for syncopation in
+  every instrument, researched class by class, as method for the repo. The
+  studies agree that low sounds carry the timing and that moderate,
+  idiomatic syncopation grooves best, so the kick holds the pulse and turns
+  only at a phrase's end, the bass answers it off the strong beats and
+  pushes chord changes early, hats and shakers leave steps open, pads push
+  their changes and a lead anticipates. The free remix of Love Train was the
+  first to get it: every part now syncopates, the drums together from 22.5
+  to 30.0 a bar.
 
 ## Outside the repo
 

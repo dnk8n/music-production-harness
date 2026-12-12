@@ -564,6 +564,75 @@ report.
   on its own.
 - **Verify:** test
 
+### REQ-BEN-22: Each part syncopates in its own way
+A score that leans into syncopation, as Dean asks of every score (2026-12-12),
+syncopates each part by its class and keeps one part steady for the rest to
+pull against (docs/research/syncopation-by-instrument.md):
+- **Kick:** the pulse. Four to the floor stays locked, with no chance on it;
+  it syncopates only where a phrase turns, with a skip or a push in the
+  phrase's last bar.
+- **Backbeat** (clap or snare): stays on 2 and 4; a ghost note or a pickup
+  leads into a new phrase.
+- **Closed hats and shakers:** the sixteenths' motor. They syncopate by the
+  steps they leave open (the backbeat for the clap, a beat at a phrase's
+  end) and by where their accents fall, and they are the first parts to play
+  by chance (REQ-BEN-20).
+- **Open hats and cymbals:** the offbeats (an open hat on each "and" is
+  house's own syncopation), or an uneven figure such as 3-3-2 against the
+  kick's even pulse.
+- **Percussion** (rim, toms, congas, cowbell): counter-figures against the
+  kick from the clave family (3-3-2, the son and rumba claves), over one or
+  two bars.
+- **Bass:** answers the kick. It leaves the kick's strongest beats to it and
+  plays the weak sixteenths between, and it pushes a chord change a
+  sixteenth early, held over the bar line.
+- **Chords and stabs:** on the offbeats around the backbeat, or the
+  Charleston figure (the beat and the "and" of 2), not on every beat with the
+  kick.
+- **Pads and strings:** syncopate where they change: a chord pushed an
+  eighth ahead of its bar and held across the bar line, or bowed again on
+  the "and" of 2.
+- **Lead, horn and melody:** anticipate: a phrase's last note, or the note of
+  a strong beat, comes an eighth or a sixteenth early, and entries fall on
+  weak beats.
+
+A push is written only into a bar inside a section, such as the second bar
+of a two-bar pattern whose sections start on odd bars: a note pushed out of
+a section that leaves the part out isn't played, and the section's first
+beat would be left empty. Each part's number (REQ-BEN-21) is read against
+its class, not against the other parts: a bass between the kicks scores high
+alone while the two together fill every sixteenth. Moderate, idiomatic
+figures, not every note moved: a part that is already syncopated by its
+class (an offbeat open hat, offbeat stabs, a clave) keeps its figure.
+- **Why:** Dean, 2026-12-12: "include syncopation to all instruments
+  (research how best to syncopate each class of instrument individually)",
+  as method for every use of the repo. Low sounds carry the timing: listeners
+  hear an early note in a low voice more clearly, and their tapping follows
+  it (Hove and colleagues, 2014), and the bass drum is electronic dance
+  music's source of metrical stability, with uneven figures such as 3+3+2
+  set over it (Butler, 2001). In house tracks with the kick held steady, a
+  bass line with notes on weak steps and rests on strong ones raised the
+  urge to move, as long as its low end was strong (Duncan and Orgs, 2024).
+  Moderate syncopation raised groove more than none or the most, and in a
+  melody, anticipating a phrase's last note worked, where moving every note
+  an eighth early did less (Sioros and colleagues, 2014); musicians making a
+  melody groove put more notes on faster levels and syncopated them, and
+  their micro-timing didn't predict groove (Madison and Sioros, 2014).
+  Moderate syncopation increases groove "only for certain syncopation
+  patterns", and pseudorandom syncopation did less than the originals
+  (Sioros and colleagues, 2022), so parts take their class's idiomatic
+  figures, not random shifts. A rock melody's syncopations are mostly
+  anticipations of the beat a note belongs to (Temperley, 1999). The
+  tresillo and claves are the maximally even patterns that dance music took
+  from Afro-Cuban music (Toussaint, 2005). In disco, the piano and bass play
+  "on the half beat either side of the drum hit", leaving the snare room
+  (Attack Magazine, 2013).
+- **Verify:** test (the free remix of Love Train: every part syncopates,
+  none less than in remix 1, the kick least, with four to the floor in three
+  bars of four, the clap on 2 and 4, the bass off beats 1 and 3 with its push
+  held over the bar line, the strings' second chord an eighth early);
+  measure (REQ-BEN-21 in every report); listen
+
 ## Drum patterns
 
 Grid notation: 16 steps per bar, `x` hit (80% velocity), `X` accent (100%),

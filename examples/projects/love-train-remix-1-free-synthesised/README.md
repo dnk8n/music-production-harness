@@ -581,3 +581,42 @@ under the closed hat, shaker and stabs:
 That take passes every check: -13.97 LUFS, true peaks at -1.22 dBTP,
 licence clear. It is on Dean's Mac at
 `~/Library/Application Support/mph/scratch/bells/takes/v3.4-quieter-32bb7392d1e0db5d/master.wav`.
+
+Dean heard v3.4's ride and open hat as hardly quieter (2026-12-12), and
+asked for the whole track to wait until the block is approved. Measured as
+stems as they sit in the mix, they are 6.6 and 7.1 dB under v3.3's (-36.8
+and -40.9 LUFS, against -30.2 and -33.8) and about 17 dB under the first
+take's. What fills the top of the mix now is the closed hat: of the energy
+above 8 kHz, it carries 59%, the clap 18%, the ride 12%, the open hat 6% and
+the shaker 3%, so the mix's highs fell only 2.2 dB from v3.3 to v3.4. Two
+blocks went to Dean to compare: the closed hat 4 dB down on its fader (A),
+or the Bells another 6 dB down (B). A took 2.4 dB off the mix's highs
+against v3.4; B only 0.5 dB, as the closed hat then carried even more of
+them (69%). They also showed the Bells' level drifting: in A, with the
+Bells' faders as in v3.4, the ride came out 8.6 dB lower and the open hat
+1.7 dB higher, because a voice that plays by chance had its level set from
+two renders of one note. mph now sets it from eight (REQ-REN-15).
+
+### Played, not programmed
+
+Dean asked for syncopation, and for missed, double-tapped and fumbled notes,
+across the board (2026-12-12), and for main's new chances to reach this
+remix (REQ-BEN-20, the `remix` skill's Feel). They start small, where a
+player's hands show, and leave remix 1's patterns as written: the closed hat
+misses 5% of its hits and taps 4% twice, the shaker misses 4% and fumbles
+3%, and the rim taps 8% twice, each a few milliseconds loose. The kick, the
+clap and the bass stay locked for the rest to pull against, and the Bells
+keep the chance in their own patch. The `as-written` take plays every note
+as written, so Dean can hear the feel apart from the sounds.
+
+### The club master
+
+Dean asked for claims about mastering for CDJs and clubs to be checked and
+applied across the project (2026-12-12): docs/research/club-mastering.md
+has each claim, its verdict and its sources. The whole track keeps its
+streaming master (-14 LUFS, true peaks at or under -1 dBTP) and gains a club
+master beside it (REQ-MST-06): the `club` take, the same parts through the
+same master strip, at -8 LUFS with true peaks at or under -0.3 dBTP, since
+it goes out lossless to DJs' players, which play it at the level it comes
+at. Its Maximizer starts at boost 12 dB and ceiling -1.2 dB, to be set from
+measurement once Dean approves the block.

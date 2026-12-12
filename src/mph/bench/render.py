@@ -126,6 +126,8 @@ SAMPLE_MARGIN_S = 0.01  # kept after each sample's release (REQ-REN-09)
 FULL_SCALE = 1.0  # Renoise clips a float sample above this when it loads it (REQ-REN-09)
 RENOISE_DEVICES = "renoise-devices.json"  # what the bridge tool found of Renoise's devices
 RING_DB = -60.0  # a plug-in's note rings until it is this far under its peak (REQ-REN-15)
+LEVEL_TAKES = ("", "-again")  # each plug-in voice's level note, rendered twice (REQ-REN-15)
+CHANCE_LEVEL_RENDERS = 8  # and a voice that plays by chance this many times in all
 
 
 @dataclass(frozen=True, slots=True)
@@ -1048,14 +1050,18 @@ def _own(setup: Setup, voice: str) -> list[Event]:
 
 
 def level_job(
-    setup: Setup, voices: Sequence[Voice], plugins: Mapping[str, song_plan.Plugin]
+    setup: Setup,
+    voices: Sequence[Voice],
+    plugins: Mapping[str, song_plan.Plugin],
+    takes: Sequence[str] = LEVEL_TAKES,
+    save: str = "levels.xrns",
 ) -> tuple[dict[str, Any], list[Event]]:
     """A song that plays each plug-in voice's first note (a drum's hit) on its
-    plug-in at unit volume, rendered voice by voice, twice each, with room for
-    its release: two renders that differ show a voice whose plug-in plays by
-    chance (REQ-REN-15). The note is hit as the take hits a plain one: at full
-    velocity, or softer in a melodic voice with accents (REQ-REN-13), as
-    SuperCollider's one-shot is an unaccented note."""
+    plug-in at unit volume, rendered voice by voice, once for each of
+    ``takes``, with room for its release: two renders that differ show a voice
+    whose plug-in plays by chance (REQ-REN-15). The note is hit as the take
+    hits a plain one: at full velocity, or softer in a melodic voice with
+    accents (REQ-REN-13), as SuperCollider's one-shot is an unaccented note."""
     score, work = setup.score, setup.folder / "work"
     hits = [
         replace(hit, velocity=hit.velocity * song_plan.plain_velocity(_own(setup, hit.voice)))
@@ -1068,13 +1074,13 @@ def level_job(
     tracks = [song_plan.Track(v.name, "", 1.0, plugin=plugins[v.name]) for v in voices]
     renders: list[dict[str, luadata.Data]] = [{"file": str(work / "level-warm-up.wav")}]
     renders += [  # after a warm-up: a fresh song's first render starts late (REQ-REN-03)
-        {"file": str(work / f"level-{v.name}{again}.wav"), "solo": n}
+        {"file": str(work / f"level-{v.name}{take}.wav"), "solo": n}
         for n, v in enumerate(voices, start=1)
-        for again in ("", "-again")
+        for take in takes
     ]
-    save = str(work / "levels.xrns")
+    saved = str(work / save)
     return {
-        "songs": [song_plan.song(solo, hits, tracks, rate=setup.rate, save=save, renders=renders)]
+        "songs": [song_plan.song(solo, hits, tracks, rate=setup.rate, save=saved, renders=renders)]
     }, hits
 
 
@@ -1088,14 +1094,15 @@ def _rang_s(data: audio.Audio, rate: int, held_s: float) -> float:
     return max(0.0, (last + 1) / rate - held_s)
 
 
-def plugged_loudness(data: audio.Audio, again: audio.Audio, by_chance: bool, rate: int) -> float:
+def plugged_loudness(renders: Sequence[audio.Audio], by_chance: bool, rate: int) -> float:
     """A plug-in voice's loudness from its level renders (REQ-REN-15): its
-    note as rendered, or, for a voice that plays by chance, both renders of
-    it at their mean power, since each render plays the note its own way."""
-    first = levels.hit_loudness(_trim(data, rate), rate)
+    note as first rendered, or, for a voice that plays by chance, every
+    render of it at their mean power, since each plays the note its own way."""
+    first = levels.hit_loudness(_trim(renders[0], rate), rate)
     if not by_chance:
         return first
-    return levels.mean_loudness((first, levels.hit_loudness(_trim(again, rate), rate)))
+    more = (levels.hit_loudness(_trim(r, rate), rate) for r in renders[1:])
+    return levels.mean_loudness([first, *more])
 
 
 def _plugged_why(table: PluggedTable, apart: float) -> str:
@@ -1105,7 +1112,7 @@ def _plugged_why(table: PluggedTable, apart: float) -> str:
         why += (
             f"; it plays by chance (its note rendered twice came out {apart:g} dBFS apart),"
             " so the checks that hold one render of it to another leave it out, and its"
-            " level is both renders' mean (REQ-REN-15)"
+            f" level is the mean of {CHANCE_LEVEL_RENDERS} renders of its note (REQ-REN-15)"
         )
     if table.transpose:
         why += f"; its notes are moved {table.transpose:+d} semitones, as the score says"
@@ -1151,20 +1158,25 @@ def _plug_in(
     plugins = plugin_instruments(voices, read, framed)
     job, hits = level_job(setup, voices, plugins)
     run(job, "levels")
-    (work / "level-warm-up.wav").unlink(missing_ok=True)
-    leads = _lead_ins(job)
+    heard = _level_renders(work, setup.rate, job, voices, LEVEL_TAKES)
+    apart_of = {v.name: checks.null_db(*heard[v.name]) for v in voices}
+    if chancy := [v for v in voices if apart_of[v.name] > RENOISE_NULL_DB]:
+        # Each render plays such a voice's note its own way: two left the
+        # Bells' level up to 9 dB adrift from take to take (2026-12-12).
+        more = tuple(f"-{n}" for n in range(len(LEVEL_TAKES), CHANCE_LEVEL_RENDERS))
+        job, _ = level_job(setup, chancy, plugins, more, save="levels-chance.xrns")
+        run(job, "levels-chance")
+        for name, renders in _level_renders(work, setup.rate, job, chancy, more).items():
+            heard[name] += renders
     gains, rang, sounds, chance = {}, {}, {}, []
     for voice, hit in zip(voices, hits, strict=True):
-        data = _read_render(work / f"level-{voice.name}.wav", setup.rate, leads)
-        again = _read_render(work / f"level-{voice.name}-again.wav", setup.rate, leads)
-        again = _fit(again, len(data))
-        apart = checks.null_db(data, again)
+        data, apart = heard[voice.name][0], apart_of[voice.name]
         by_chance = apart > RENOISE_NULL_DB
         trimmed = _trim(data, setup.rate)
         audio.write_float(setup.folder / "sounds" / f"{voice.name}.wav", trimmed, setup.rate)
         table = voice.renoise
         assert table is not None  # noqa: S101 - only plug-in voices
-        matched = levels.gain_db(voice, plugged_loudness(data, again, by_chance, setup.rate))
+        matched = levels.gain_db(voice, plugged_loudness(heard[voice.name], by_chance, setup.rate))
         gains[voice.name] = round(matched + table.gain_db, 2)  # then its fader (REQ-REN-15)
         rang[voice.name] = _rang_s(data, setup.rate, hit.length_s or song_plan.hit_held_s(score))
         if by_chance:
@@ -1185,6 +1197,20 @@ def _plug_in(
     gain_of |= {voice: levels.linear(db) for voice, db in gains.items()}
     plan = replace(setup.plan, gains=tuple(gain_of[v.name] for v in score.voices))
     return Plugged(replace(setup, plan=plan), plugins, rang, sounds, tuple(chance))
+
+
+def _level_renders(
+    work: Path, rate: int, job: Mapping[str, Any], voices: Sequence[Voice], takes: Sequence[str]
+) -> dict[str, list[audio.Audio]]:
+    """Each voice's renders of its level note, as long as its first, once the
+    level job has run; the warm-up's render is thrown away."""
+    (work / "level-warm-up.wav").unlink(missing_ok=True)
+    leads = _lead_ins(job)
+    heard: dict[str, list[audio.Audio]] = {}
+    for voice in voices:
+        renders = [_read_render(work / f"level-{voice.name}{t}.wav", rate, leads) for t in takes]
+        heard[voice.name] = [renders[0], *(_fit(r, len(renders[0])) for r in renders[1:])]
+    return heard
 
 
 def _render_renoise(
@@ -1430,9 +1456,12 @@ def _arrangement(score: Score) -> dict[str, object]:
     return found
 
 
-def _ceiling_gain(master: audio.Audio, rate: int) -> float:
-    peak = audio.levels(master, rate)["true_peak_dbtp"]
-    return min(0.0, DELIVERY_CEILING_DBTP - peak)
+def _ceiling_gain(master: audio.Audio, rate: int, to_rate: int, ceiling: float) -> float:
+    """The trim that keeps the delivered file's true peaks at or under
+    ``ceiling``, measured at the rate it is delivered at, since changing the
+    rate can move them (REQ-MST-05)."""
+    delivered = audio.resample(master, rate, to_rate)
+    return min(0.0, ceiling - audio.true_peak_dbtp(delivered, to_rate))
 
 
 def production_rate(cfg: Config, score: Score) -> int:
@@ -1552,12 +1581,14 @@ def run(
     )
     measured = audio.levels(rendered.master, rate)
     found_checks.append(checks.lead_in(measured))
-    gain_db = _ceiling_gain(rendered.master, rate)
-    mastering = score.mastering if chosen == "renoise" else None  # REQ-MST-01
-    if mastering is not None and mastering.loudness is not None:
-        target = mastering.loudness
-        found_checks.append(checks.loudness(measured, gain_db, target, DELIVERY_CEILING_DBTP))
     a = cfg.audio
+    mastering = score.mastering if chosen == "renoise" else None  # REQ-MST-01
+    ceiling = DELIVERY_CEILING_DBTP
+    if mastering is not None and mastering.true_peak is not None:
+        ceiling = mastering.true_peak  # a club master's, say (REQ-MST-06)
+    gain_db = _ceiling_gain(rendered.master, rate, a.delivery_sample_rate, ceiling)
+    if mastering is not None and mastering.loudness is not None:
+        found_checks.append(checks.loudness(measured, gain_db, mastering.loudness, ceiling))
     delivered = deliver(
         rendered.master * (10 ** (gain_db / 20)),
         rate,

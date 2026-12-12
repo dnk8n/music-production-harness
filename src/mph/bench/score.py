@@ -77,10 +77,12 @@ CUE = ":"  # in a section's play list, "source:train" cues the clip "train" (REQ
 EXCERPT_KEYS = frozenset({"id", "title", "hear", "project", "excerpt"})  # REQ-TRK-03
 BAR = "|"  # between the bars of a row that holds several (REQ-BEN-17)
 MAX_CHORD = 8  # notes in one chord shape (REQ-BEN-18)
-MASTERING_KEYS = ("maximizer", "loudness")  # in [master], besides its strip (REQ-MST-01, 05)
+MASTERING_KEYS = ("maximizer", "loudness", "true_peak")  # in [master], besides its strip
+# (REQ-MST-01, 05, 06)
 BOOST_DB = (0.0, 18.0)  # what Renoise 3.5.4's Maximizer shows (renoise-check, 2026-12-12)
 CEILING_DB = (-6.0, 0.0)  # it goes to +3 dB, which would clip
 LOUDNESS_LUFS = (-40.0, 0.0)
+TRUE_PEAK_DBTP = (-6.0, 0.0)  # a master's true-peak limit (REQ-MST-05)
 CHORD_RANGE = (-24, 36)  # semitones from the note
 RATES = (44100, 48000, 88200, 96000, 176400, 192000)  # a track's own rate (REQ-TRK-06)
 ONSETS = ("", "h", "y", "w", "l", "m", "n", "d", "b")  # a syllable's consonant (REQ-BEN-19)
@@ -336,6 +338,7 @@ class Mastering:
     boost: float  # dB into the Maximizer, set from measurement
     ceiling: float  # dB it holds sample peaks under
     loudness: float | None = None  # LUFS; None: unchecked, as in an excerpt
+    true_peak: float | None = None  # dBTP the delivery holds; None: -1 (REQ-MST-05)
 
 
 @dataclass(frozen=True, slots=True)
@@ -355,6 +358,7 @@ class Variant:
     chances: tuple[tuple[str, Params], ...] = ()  # voice -> its chances changed (REQ-BEN-20)
     seed: int | None = None  # the score's seed replaced: another roll
     chance: bool | None = None  # False plays every note as written, in its place
+    mastering: Mastering | None = None  # the score's master replaced: a club one (REQ-MST-06)
 
     @property
     def as_scored(self) -> bool:
@@ -453,6 +457,8 @@ class Score:
         shape.pop("variants")  # other variants don't shape this render
         shape.pop("project")  # nor does the group it is listed in
         shape["voices"] = [_voice_shape(v) for v in self.voices]
+        if self.mastering is not None and self.mastering.true_peak is None:
+            shape["mastering"].pop("true_peak")  # masters from before it keep their hashes
         unused = {
             "sidechain": self.sidechain is None,
             "feel": self.feel == EVEN,
@@ -668,6 +674,7 @@ def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Varian
     feel = _feel(raw["feel"], f"variant {name}") if "feel" in raw else ()
     seed = int(raw["seed"]) if "seed" in raw else None
     chance = _flag(raw["chance"], "chance", f"variant {name}") if "chance" in raw else None
+    mastering = _variant_master(name, engine, raw["master"]) if "master" in raw else None
     return Variant(
         name,
         str(raw.get("title", name)),
@@ -681,7 +688,31 @@ def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Varian
         chances=_variant_chances(name, changes, voices),
         seed=seed,
         chance=chance,
+        mastering=mastering,
     )
+
+
+def _variant_master(name: str, engine: str, raw: object) -> Mastering:
+    """A variant's own master (REQ-MST-06): the Maximizer, loudness and
+    true-peak limit, with the score's master strip kept."""
+    where = f"variant {name}"
+    if not isinstance(raw, Mapping) or "maximizer" not in raw:
+        raise ScoreError(
+            f"{where}: its master is {{ maximizer = {{ boost = dB, ceiling = dB }}, "
+            f"loudness = LUFS, true_peak = dBTP }}, not {raw!r}"
+        )
+    if unknown := sorted(set(raw) - set(MASTERING_KEYS)):
+        raise ScoreError(
+            f"{where}: its master takes {', '.join(MASTERING_KEYS)}; the strip stays the "
+            f"score's, so not {', '.join(unknown)}"
+        )
+    if engine != "renoise":
+        raise ScoreError(
+            f'{where}: a master is made in Renoise (REQ-MST-01): add engine = "renoise"'
+        )
+    found = _mastering(where, raw)
+    assert found is not None  # noqa: S101 - it has a maximizer
+    return found
 
 
 def _variant_chances(
@@ -1320,6 +1351,11 @@ def parse(raw: dict[str, Any]) -> Score:
         score = _mixed(score, raw)
     except (KeyError, TypeError) as exc:
         raise ScoreError(f"score is missing or mistypes {exc}") from exc
+    if score.mastering is None and (own := [v.name for v in declared if v.mastering]):
+        raise ScoreError(
+            f"{score.id}: variant {own[0]} replaces the master's Maximizer, and the score's "
+            "[master] has none: give it the streaming master first (REQ-MST-06)"
+        )
     if not STRAIGHT <= score.swing < 1:
         raise ScoreError(f"{score.id}: swing must be from 0.5 (straight) to under 1")
     for voice in voices:
@@ -1370,10 +1406,13 @@ def _mixed(score: Score, raw: dict[str, Any]) -> Score:
 
 
 def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
-    """The master's Maximizer and loudness target (REQ-MST-01, REQ-MST-05)."""
+    """The master's Maximizer, the loudness it reaches and the true peaks the
+    delivery holds (REQ-MST-01, REQ-MST-05)."""
     if "maximizer" not in table:
         if "loudness" in table:
             raise ScoreError(f"{score_id}: the master's loudness needs a maximizer to reach it")
+        if "true_peak" in table:
+            raise ScoreError(f"{score_id}: the master's true_peak needs a maximizer to hold it")
         return None
     raw = table["maximizer"]
     where = f"{score_id}: the master's maximizer"
@@ -1385,16 +1424,24 @@ def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
         if not (_number(value) and low <= value <= high):
             raise ScoreError(f"{where}'s {key} goes from {low:g} to {high:g} dB, not {value!r}")
         found[key] = float(value)
-    loudness = table.get("loudness")
-    if loudness is not None:
-        low, high = LOUDNESS_LUFS
-        if not (_number(loudness) and low < loudness < high):
-            raise ScoreError(
-                f"{score_id}: the master's loudness is integrated LUFS, between {low:g} and "
-                f"{high:g}, not {loudness!r}"
-            )
-        loudness = float(loudness)
-    return Mastering(found["boost"], found["ceiling"], loudness)
+    loudness = _target(table, "loudness", "integrated LUFS", LOUDNESS_LUFS, score_id)
+    true_peak = _target(table, "true_peak", "dBTP", TRUE_PEAK_DBTP, score_id)
+    return Mastering(found["boost"], found["ceiling"], loudness, true_peak)
+
+
+def _target(
+    table: Mapping[str, Any], key: str, what: str, bounds: tuple[float, float], score_id: str
+) -> float | None:
+    """A master's loudness or true-peak limit, if it sets one."""
+    value = table.get(key)
+    if value is None:
+        return None
+    low, high = bounds
+    loudness = key == "loudness"  # it stops short of its bounds; a true-peak limit may sit on them
+    if not _number(value) or not (low < value < high if loudness else low <= value <= high):
+        joined = f"between {low:g} and {high:g}" if loudness else f"from {low:g} to {high:g}"
+        raise ScoreError(f"{score_id}: the master's {key} is {what}, {joined}, not {value!r}")
+    return float(value)
 
 
 def _number(value: object) -> TypeGuard[int | float]:
@@ -2069,6 +2116,11 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
         )
     sidechain = _changed_sidechain(score.sidechain, found)
     feel = found.feel or score.feel
+    mastering = score.mastering
+    if found.mastering is not None:  # its own master, the club one, say (REQ-MST-06)
+        # An excerpt's loudness is the whole track's to reach (REQ-MST-05).
+        whole = score.excerpt is None
+        mastering = found.mastering if whole else replace(found.mastering, loudness=None)
     changed_score = replace(
         score,
         voices=tuple(voices),
@@ -2077,5 +2129,6 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
         feel=feel,
         seed=score.seed if found.seed is None else found.seed,
         chance=score.chance if found.chance is None else found.chance,
+        mastering=mastering,
     )
     return changed_score, found

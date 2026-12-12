@@ -25,7 +25,11 @@ def test_user_file_overrides_defaults_and_merges_tables(tmp_path: Path) -> None:
     user = write(tmp_path / "c.toml", "[master]\ntarget_lufs_integrated = -9.0\n")
     cfg = config.load(user)
     assert cfg.master.target_lufs_integrated == -9.0
-    assert cfg.master.max_true_peak_dbtp == -1.0  # untouched sibling key survives
+    assert cfg.master.max_true_peak_dbtp == -0.3  # untouched sibling key survives
+    assert (cfg.master.streaming_lufs_integrated, cfg.master.streaming_true_peak_dbtp) == (
+        -14.0,
+        -1.0,
+    )  # REQ-MST-06
     assert cfg.loaded_from == (user,)
 
 

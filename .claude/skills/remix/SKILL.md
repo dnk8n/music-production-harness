@@ -109,6 +109,15 @@ Write the parts so they pull against the beat, then loosen them:
 7. Dean rates each take on the listening page. Read the unresolved ratings
    and ideas with the `feedback` MCP tool, and list the rating ids a PR
    answers (CLAUDE.md rule 2).
+8. Master the whole track twice once Dean has approved a block (REQ-MST-06,
+   docs/research/club-mastering.md): the score's `[master]` is the
+   streaming master (-14 LUFS, true peaks at or under -1 dBTP), and a
+   `club` variant with `engine = "renoise"` and its own `master` table is
+   the club master (-8 LUFS, `true_peak = -0.3`). Set each Maximizer's
+   boost from measurement, its ceiling about a dB under the true-peak
+   limit (it holds sample peaks), and compare the two reports' loudest
+   three seconds and loudness range (REQ-MST-07): a club master much past
+   -6 LUFS short-term, or with a much narrower range, is being squashed.
 
 ## What went wrong before
 
@@ -324,6 +333,13 @@ builds taught (Dean's Mac, 2026-12-12):
   voices summed, with its strip level added back: Renoise renders stems
   before the strip) and set the Renoise take's own `gain_db`, its fader
   (the Bells: the ride 13.5 dB down, the open hat 12.5, in two steps by ear).
+- Judge a level change by measuring the stems, not by the fader: with two
+  renders of its level note, a chance voice's matched level drifted up to
+  9 dB from take to take, so the Bells' 6.5 dB step didn't sound like one.
+  mph now renders such a note eight times (REQ-REN-15). And look at who
+  fills a band before turning a part down: once the Bells were down, the
+  closed hat carried 59% of the energy above 8 kHz, so turning the Bells
+  down further took only 0.5 dB off the mix's highs.
 
 The builders are still scripts in the Mac's scratch (`surge-build`), not
 part of the lab: bring them in before building more voices (issue #87).

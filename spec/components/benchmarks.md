@@ -1133,18 +1133,23 @@ when it pauses, and the echo carries the last word into the next bar.
 A 2-minute mini-arrangement of BM-DRUM-02, BM-BASS-01, BM-SC-01 and BM-VOX-01,
 mastered and delivered. BM-SC-01's part ducks as its `exaggerated` take
 does (24 dB, 430 ms release), Dean's pick for the production sound.
-Measurements:
-- integrated loudness within ±0.5 LU of `master.target_lufs_integrated` (default -8 LUFS),
-- true peak at or below `master.max_true_peak_dbtp` (default -1.0 dBTP, 4x oversampled),
+Measurements, for its club master and its streaming master (REQ-MST-06):
+- integrated loudness within ±0.5 LU of `master.target_lufs_integrated`
+  (default -8 LUFS), or of `master.streaming_lufs_integrated` (-14 LUFS),
+- true peak at or below `master.max_true_peak_dbtp` (default -0.3 dBTP), or
+  `master.streaming_true_peak_dbtp` (-1 dBTP), 4x oversampled at the delivery rate,
 - no clipped samples, DC offset under -60 dBFS,
 - low end mono: inter-channel correlation above 0.9 below 120 Hz,
 - file is 48 kHz / 24-bit AIFF and lead-in is 10 ms or less (REQ-AUD-06),
-- loudness range (LRA) reported, not gated.
+- loudness range (LRA) and the loudest short-term loudness reported, not
+  gated (REQ-MST-07).
 Hear: loud and punchy but not squashed. The kick still has transient snap,
 and nothing distorts on a big system.
 - **Why:** club systems punish phasey sub and clipped masters. These are the
   numbers mastering engineers check. Dean chose the exaggerated duck for
-  production on 2026-11-11.
+  production on 2026-11-11. The two masters and their targets come from
+  the club mastering claims checked on 2026-12-12
+  (docs/research/club-mastering.md).
 - **Verify:** measure, listen
 
 ### BM-MST-02: Render determinism

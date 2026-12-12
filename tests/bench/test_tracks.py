@@ -88,14 +88,19 @@ def own(found: list[score.Event], voice: str) -> list[score.Event]:
 
 
 def shifted(found: list[score.Event], bars: int, steps: int, bar_s: float) -> list[score.Event]:
-    return [
-        replace(e, step=e.step - bars * steps, time_s=round(e.time_s - bars * bar_s, 9))
-        for e in found
-    ]
+    """The track's notes as a block that starts ``bars`` bars in plays them: a
+    note nudged early can't start before the block's bar 1 (REQ-BEN-20)."""
+    out: list[score.Event] = []
+    for e in found:
+        on_step = e.time_s - e.offset_s - bars * bar_s
+        at = max(on_step + e.offset_s, 0.0)
+        moved = replace(e, step=e.step - bars * steps, time_s=at, offset_s=at - on_step)
+        out.append(*rounded([moved]))
+    return out
 
 
 def rounded(found: list[score.Event]) -> list[score.Event]:
-    return [replace(e, time_s=round(e.time_s, 9)) for e in found]
+    return [replace(e, time_s=round(e.time_s, 9), offset_s=round(e.offset_s, 9)) for e in found]
 
 
 # --- sections (REQ-TRK-01) -----------------------------------------------------------------

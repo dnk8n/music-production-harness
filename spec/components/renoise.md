@@ -762,8 +762,9 @@ for it:
   aren't timed against their templates either (REQ-BEN-01), nor their
   accents held to their plain notes' templates, and one the sidechain ducks
   has its dips measured in the whole mix only (REQ-BEN-12). Its level is
-  the mean power of both renders of its note, since each plays it its own
-  way. The report says so.
+  the mean power of eight renders of its note (the two that found it out,
+  then six more in a job of their own), since each plays it its own way.
+  The report says so.
 - Its templates come from the plug-in too, in the templates song
   (REQ-BEN-10).
 - **Why:** Dean (2026-11-29) asked to explore Surge XT freely, each engine
@@ -872,7 +873,12 @@ for it:
   take before had +4.54: a voice that plays by chance plays its level note
   differently each time, so one render of it is one draw, and the pump
   moved with it. The level job already renders the note twice, so the mean
-  of both costs nothing.
+  of both costs nothing. Two weren't enough for the Bells: with the same
+  faders, their ride came out 8.6 dB lower in one take than in the next,
+  and the open hat 1.7 dB higher, so a fader move of 6.5 dB didn't sound
+  like one (Dean's Mac, 2026-12-12). Eight renders of the note keep a
+  chance voice's level steady at the cost of a short job, run only when a
+  voice plays by chance.
 - **Verify:** test, with the fake Renoise (a voice with `transpose` has its
   notes moved in every song that plays it, and its templates with them; a
   voice with `ducked` dips under the kick in the Renoise take only; a voice

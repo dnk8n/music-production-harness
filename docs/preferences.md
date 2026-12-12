@@ -25,6 +25,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Convert once: samples at their own rate, one conversion to 48 kHz / 24-bit AIFF at delivery | ADR-0003, spec/components/audio-policy.md |
 | Keep only fresh renders; make old ones again when needed, but keep the delivered file of a render that played by chance | ADR-0010, REQ-RET-08, spec/components/retention.md |
 | Repeatability is welcome, never at the cost of options: renders repeat by default, and a sound that plays by chance is still used when it is the better sound (2026-12-12) | ADR-0016, REQ-AUD-05 |
+| A track that's played out gets a club master (-8 LUFS, true peaks at or under -0.3 dBTP) beside its streaming master (-14 LUFS, -1 dBTP), from club mastering claims Dean asked to have checked and applied (2026-12-12) | REQ-MST-06, docs/research/club-mastering.md |
 | Hats and cymbals hiss: tonal ones are passed over | REQ-BEN-05 |
 | Passwords and keys live in the Keychain, and setup asks for every field and says where it is | ADR-0005, REQ-SEC-05 |
 
@@ -51,7 +52,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | The first track's palette: spoken word, Detroit techno, a Jersey garage twist, West African drums | spec/components/benchmarks.md (North star) |
 | Synth vocals own being machines, with soul and high energy (talk box, vocoder, gospel shouts), rather than imitate a singer | spec/tracks/love-train.md, examples/projects/love-train-remix-1-free-synthesised/README.md |
 | No synthesised voices until they convince Dean: the free remix is instrumental, and a session on making convincing ones comes later (2026-11-29) | spec/tracks/love-train.md, issue #78 |
-| Get one block right in every engine before the rest of a track | examples/projects/love-train-remix-1-free-synthesised/README.md |
+| Get one block right in every engine before the rest of a track; the whole track renders only once Dean approves the block (2026-12-12) | examples/projects/love-train-remix-1-free-synthesised/README.md, the `remix` skill |
 | A Renoise take is built as a Renoise programmer would (chosen plug-ins, Renoise's own devices) and doesn't rely on SuperCollider | examples/projects/love-train-remix-1-free-synthesised/README.md, issue #30 |
 | Each engine is approached on its own terms: don't hold one back to match another's take; explore Surge XT freely (2026-11-29) | REQ-REN-14, examples/projects/love-train-remix-1-free-synthesised/README.md |
 | Surge XT's chance stays as picked (random start phases, drift, noise): a take leaves such a voice out of its renders-match check rather than steady it (2026-11-30) | REQ-REN-15, REQ-AUD-05, examples/projects/love-train-remix-1-free-synthesised/README.md |

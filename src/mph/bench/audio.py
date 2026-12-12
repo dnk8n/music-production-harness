@@ -35,6 +35,11 @@ SEARCH_S = 0.005
 QUIET = 1e-12  # of the template's energy: below this, the stem counts as silent
 SILENCE = 10 ** (-60 / 20)  # -60 dBFS
 TRUE_PEAK_OVERSAMPLING = 4
+SHORT_TERM_S = 3.0  # EBU Tech 3341's short-term window
+SHORT_TERM_HOP_S = 0.1  # and ten of them a second, as a loudness meter updates
+LRA_ABSOLUTE_GATE_LUFS = -70.0  # EBU Tech 3342: windows this quiet don't count
+LRA_RELATIVE_GATE_LU = 20.0  # nor those this far under the rest's mean
+LRA_PERCENTILES = (10, 95)  # the range runs between these
 SLICES_PER_BAR = 8
 ONSET_SNAP_S = 0.03
 WAVE_FLOAT = 3  # WAVE_FORMAT_IEEE_FLOAT
@@ -559,14 +564,57 @@ def db(value: float) -> float:
     return float(20 * np.log10(value)) if value > 0 else float("-inf")
 
 
+def resample(data: Audio, rate: int, to_rate: int) -> Audio:
+    """``data`` at ``to_rate``, changed as the delivery changes it (REQ-AUD-03)."""
+    return data if rate == to_rate else np.asarray(soxr.resample(data, rate, to_rate, "VHQ"))
+
+
+def true_peak_dbtp(data: Audio, rate: int) -> float:
+    """The highest level between samples as well as on them, 4x oversampled
+    (ITU-R BS.1770-4)."""
+    upsampled = soxr.resample(data, rate, rate * TRUE_PEAK_OVERSAMPLING, quality="VHQ")
+    return db(float(np.abs(upsampled).max())) if upsampled.size else float("-inf")
+
+
+def short_term(data: Audio, rate: int) -> np.ndarray:
+    """Short-term loudness (LUFS): each 3-second window's, ten a second (EBU
+    Tech 3341). Audio shorter than a window counts as one."""
+    weighted = k_weighted(data, rate)
+    power = np.concatenate(([0.0], np.cumsum((weighted**2).sum(axis=1))))  # each channel 1
+    window = min(round(SHORT_TERM_S * rate), len(power) - 1)
+    if window < 1:
+        return np.array([])
+    starts = np.arange(0, len(power) - window, max(1, round(SHORT_TERM_HOP_S * rate)))
+    mean = (power[starts + window] - power[starts]) / window
+    with np.errstate(divide="ignore"):
+        return np.asarray(-0.691 + 10 * np.log10(mean), dtype=np.float64)
+
+
+def loudness_range(short: np.ndarray) -> float:
+    """EBU Tech 3342's loudness range (LU): how far the 95th percentile of the
+    short-term loudness lies above its 10th, once the windows under -70 LUFS
+    and then those 20 LU under the rest's mean are left out."""
+    gated = short[short > LRA_ABSOLUTE_GATE_LUFS]
+    if gated.size == 0:
+        return 0.0
+    mean = 10 * np.log10(np.mean(10 ** (gated / 10)))
+    gated = gated[gated > mean - LRA_RELATIVE_GATE_LU]
+    low, high = np.percentile(gated, LRA_PERCENTILES)
+    return float(high - low)
+
+
 def levels(data: Audio, rate: int) -> dict[str, float]:
     meter = pyloudnorm.Meter(rate)
-    upsampled = soxr.resample(data, rate, rate * TRUE_PEAK_OVERSAMPLING, quality="VHQ")
     audible = np.nonzero(np.abs(data).max(axis=1) > SILENCE)[0]
+    short = short_term(data, rate)
     return {
         "integrated_lufs": round(float(meter.integrated_loudness(data)), 2),
+        # The loudest three seconds and the spread between quiet and loud
+        # passages: how much shape a master kept (REQ-MST-07).
+        "max_short_term_lufs": round(float(short.max()), 2) if short.size else float("-inf"),
+        "loudness_range_lu": round(loudness_range(short), 2),
         "sample_peak_dbfs": round(db(float(np.abs(data).max())), 2),
-        "true_peak_dbtp": round(db(float(np.abs(upsampled).max())), 2),
+        "true_peak_dbtp": round(true_peak_dbtp(data, rate), 2),
         "dc_offset_dbfs": round(db(float(np.abs(data.mean(axis=0)).max())), 1),
         "lead_in_ms": round(1000 * int(audible[0]) / rate, 2) if audible.size else 0.0,
         "seconds": round(len(data) / rate, 3),

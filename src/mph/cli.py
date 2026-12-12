@@ -382,9 +382,10 @@ def cmd_status(cfg: config.Config, ctx: Context, store: secrets.SecretStore | No
         f"delivery     {a.delivery_sample_rate} Hz, {a.delivery_bit_depth}-bit "
         f"{a.delivery_format.upper()}  (single SRC + dither point)"
     )
+    m = cfg.master
     print(
-        f"master       {cfg.master.target_lufs_integrated} LUFS, "
-        f"<= {cfg.master.max_true_peak_dbtp} dBTP"
+        f"master       club {m.target_lufs_integrated} LUFS, <= {m.max_true_peak_dbtp} dBTP; "
+        f"streaming {m.streaming_lufs_integrated} LUFS, <= {m.streaming_true_peak_dbtp} dBTP"
     )
     tidy = retention.plan(cfg.data_dir, cfg.retention)
     print(

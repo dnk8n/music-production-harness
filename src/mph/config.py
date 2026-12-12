@@ -51,8 +51,12 @@ class AudioPolicy:
 
 @dataclass(frozen=True, slots=True)
 class MasterTargets:
+    """A club master's targets, then a streaming master's (REQ-MST-06)."""
+
     target_lufs_integrated: float
     max_true_peak_dbtp: float
+    streaming_lufs_integrated: float = -14.0
+    streaming_true_peak_dbtp: float = -1.0
 
 
 @dataclass(frozen=True, slots=True)

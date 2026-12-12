@@ -363,16 +363,20 @@ def test_a_voice_the_renoise_take_ducks_is_one_the_sidechain_leaves_alone(
 
 
 @pytest.mark.req("REQ-REN-15")
-def test_a_voice_that_plays_by_chance_gets_its_level_from_both_renders_of_its_note() -> None:
+def test_a_voice_that_plays_by_chance_gets_its_level_from_every_render_of_its_note() -> None:
     # Each render plays its note its own way: Bass N4's gain came out +4.54 dB
-    # in one take and +3.37 in the next (Dean's Mac, 2026-12-05).
+    # in one take and +3.37 in the next (Dean's Mac, 2026-12-05), and two
+    # renders left the Bells' level up to 9 dB adrift (2026-12-12).
     rate = 48000
     tone = np.sin(2 * np.pi * 220 * np.arange(rate // 2) / rate)[:, None] * np.ones((1, 2))
     loud, soft = 0.5 * tone, 0.25 * tone  # 6 dB apart
     first = levels.hit_loudness(loud, rate)
-    assert render.plugged_loudness(loud, soft, False, rate) == first
-    both = render.plugged_loudness(loud, soft, True, rate)
+    assert render.plugged_loudness([loud, soft], False, rate) == first
+    both = render.plugged_loudness([loud, soft], True, rate)
     assert both == pytest.approx(first + 10 * np.log10((1 + 0.25) / 2), abs=0.01)
+    eight = render.plugged_loudness([loud] * 2 + [soft] * 6, True, rate)
+    assert eight == pytest.approx(first + 10 * np.log10((2 + 6 * 0.25) / 8), abs=0.01)
+    assert render.CHANCE_LEVEL_RENDERS == 8
     assert levels.mean_loudness([first, float("-inf")]) == pytest.approx(first - 3.01, abs=0.01)
     assert levels.mean_loudness([float("-inf")] * 2) == float("-inf")
 
@@ -599,7 +603,13 @@ def test_a_voice_that_plays_by_chance_is_left_out_of_the_null_test(
 
     outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
 
-    _, _, (main, _) = (job["songs"] for job in fake.performed)
+    _, _, more, (main, _) = (job["songs"] for job in fake.performed)
+    # Its note plays differently each time, so it is rendered six times more
+    # for its level: eight renders in all.
+    assert [Path(r["file"]).name for r in more[0]["renders"]] == [
+        "level-warm-up.wav",
+        *(f"level-bass-{n}.wav" for n in range(2, 8)),
+    ]
     bass = 1 + [t["name"] for t in main["tracks"]].index("bass")
     assert [(Path(r["file"]).name, r.get("mute")) for r in main["renders"][:4]] == [
         ("warm-up.wav", None),
@@ -619,6 +629,7 @@ def test_a_voice_that_plays_by_chance_is_left_out_of_the_null_test(
     entry = next(k for k in report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
     assert entry["chance"] is True
     assert "it plays by chance (its note rendered twice came out " in entry["why"]
+    assert "its level is the mean of 8 renders of its note" in entry["why"]
 
 
 DUCK = """
@@ -721,7 +732,9 @@ def test_a_voice_with_accents_gets_its_level_from_a_plain_note(
 
     outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
 
-    _, level, (main, _) = (job["songs"] for job in fake.performed)
+    jobs = [job["songs"] for job in fake.performed]
+    assert len(jobs) == (4 if by_chance else 3)  # by chance: more renders of its level note
+    level, (main, _) = jobs[1], jobs[-1]
     (bass,) = level[0]["tracks"]
     assert [n["volume"] for n in bass["notes"] if not n.get("off")] == [0x60]  # as a plain note
     take = next(t for t in main["tracks"] if t["name"] == "bass")

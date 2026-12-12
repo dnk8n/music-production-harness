@@ -222,6 +222,17 @@ first version of the free remix (PR #71).
   each part is (REQ-BEN-21), so agents can lean into syncopation as Dean
   asked, aiming for medium rather than the most. Dean merged it (PR #89),
   rendered every benchmark with it the same day and rated them all 5 stars.
+- **Two masters** (REQ-MST-06, docs/research/club-mastering.md). Dean
+  collected claims about mastering for CDJs and clubs and asked for them to
+  be checked and applied. Most held: dance releases measure about -8.3 LUFS,
+  DJs' players don't even out loudness, and club files go out lossless, so
+  their true peaks may come close to full scale. Two needed correcting: the
+  -1 dBTP rule is streaming's, for lossy codecs, and the -9 to -11 LUFS
+  short-term figure belongs to a quieter master than -8 integrated. A track
+  that's played out now gets a club master (-8 LUFS, -0.3 dBTP) beside its
+  streaming master (-14 LUFS, -1 dBTP), and every report gives a master's
+  loudest three seconds and loudness range (REQ-MST-07), so the club
+  master can be heard against the streaming one before it is squashed.
 
 ## Outside the repo
 

@@ -170,8 +170,13 @@ level = -1
 send = { hall = -16 }
 
 # Closed hats on the sixteenths around the open hats, which they choke.
+# Played, not programmed (REQ-BEN-20, Dean, 2026-12-12): now and then a hit
+# missed or tapped twice, a few milliseconds loose, as a drummer's would be.
 [voices.chh]
 grid = "x x . x x x . x x x . x x x . x"
+drop = 0.05
+double = 0.04
+nudge_ms = 3
 sound = { role = "hat", synth = "mph_hat909", why = "A closed hat fitted to an analogue one from Dean's library: bright, cut below 4.2 kHz, ringing for about a tenth of a second, at half the rate for a little grit." }
 chokes = ["ohh"]
 # Fitted to the closed hat (matches/chh.toml, run 20261129T231126Z on Dean's
@@ -774,9 +779,12 @@ pan = 0.3
 level = -3
 send = { hall = -18 }
 
-# A syncopated two-bar figure, echoing deeper in the dubs.
+# A syncopated two-bar figure, echoing deeper in the dubs. Played (REQ-BEN-20):
+# remix 1's figure as written, a rim shot now and then tapped twice.
 [voices.rim]
 grid = ". . . x . . x . . . . x . . x . | . x . . . . x . . . x . . . . ."
+double = 0.08
+nudge_ms = 3
 sound = { role = "rim", synth = "mph_rim909", why = "A hard house rim shot, fitted to one from Dean's library: resonators near 360 Hz and 1.1 kHz ringing for a quarter of a second, a loud click, driven almost square." }
 # Fitted to the rim shot (matches/rim.toml, run 20261129T232141Z on Dean's
 # Mac): 2.711 against the hand-made rim's 5.356, 49% closer. Its check found
@@ -820,9 +828,14 @@ send = { echo = -14 }
 [voices.rim.automate]
 echo = [[1, -14], [77, -14], [77, -6], [93, -6], [93, -14], [177, -14], [177, -6], [193, -6], [193, -14]]
 
-# The Jersey part: a garage shaker on the sixteenths, leaning on the off-beats.
+# The Jersey part: a garage shaker on the sixteenths, leaning on the off-beats,
+# shaken by hand (REQ-BEN-20): a few milliseconds loose, now and then a
+# shake missed or fumbled.
 [voices.shaker]
 grid = "x x X x x x X x x x X x x x X x"
+drop = 0.04
+fumble = 0.03
+nudge_ms = 5
 sound = { role = "shaker", synth = "mph_beads", why = "A garage shaker: seeded beads that swell and thin out through a high resonance." }
 
 # The Renoise take plays Surge XT's "Shaker Loop", fitted to BM-LTDJ-01's
@@ -1276,3 +1289,24 @@ targets = ["bass", "organ", "strings_a", "strings_b"]
 depth_db = 24.0
 attack_ms = 2.0
 release_ms = 430.0
+
+# The played parts against every note as written (REQ-BEN-20): the closed
+# hat, rim and shaker without their chances, so Dean can hear the feel apart
+# from the sounds. The Bells keep the chance in their own patch.
+[variants.as-written]
+title = "in Renoise, every note as written"
+engine = "renoise"
+chance = false
+
+# The club master (REQ-MST-06): the same parts through the same master strip,
+# mastered for DJs' players, which play a track at the level it comes at. Dean
+# asked for club mastering claims to be checked and applied (2026-12-12,
+# docs/research/club-mastering.md): -8 LUFS, true peaks at or under -0.3 dBTP,
+# as it goes out lossless. The streaming master above needed a ceiling a dB
+# under its true-peak limit, so this one starts at -1.2 dB, with the boost
+# about 6.8 dB over the streaming master's for the 6 LU it lacks; both are set
+# from measurement, as the streaming master's were.
+[variants.club]
+title = "in Renoise, mastered for the club"
+engine = "renoise"
+master = { maximizer = { boost = 12.0, ceiling = -1.2 }, loudness = -8, true_peak = -0.3 }

@@ -4,8 +4,9 @@
 ``settings.lua`` naming the job folder. ``run_job`` writes a job, starts
 Renoise in the background if needed, and waits for the tool's result file.
 Every job also says where scratch songs go, so the tool never leaves Renoise
-with anything to ask about saving (REQ-REN-08). Processes are spawned only
-through ``mph.proc.Runner``.
+with anything to ask about saving (REQ-REN-08), and ``finish`` asks the
+Renoise a command started to quit once its renders are done. Processes are
+spawned only through ``mph.proc.Runner``.
 """
 
 from __future__ import annotations
@@ -33,6 +34,12 @@ JOBS = Path("renoise") / "jobs"
 SCRATCH = Path("renoise") / "scratch"
 SCRATCH_SONG = "mph-scratch.xrns"  # the song mph leaves open in Renoise (REQ-REN-08)
 POLL_S = 0.25
+QUIT = ("osascript", "-e", f'tell application "{PROCESS}" to quit')
+QUIT_S = 30.0  # time for Renoise to quit once asked
+# Keeps the Renoise mph starts out of App Nap, for that run only: started in
+# the background with nobody at the Mac, it rendered about five times slower
+# than real time at 39% of one core (2026-12-12, REQ-REN-03).
+AWAKE = ("--args", "-NSAppSleepDisabled", "YES")
 # Where Renoise keeps its per-version preferences: macOS first, then Linux.
 PREFERENCE_ROOTS = ("Library/Preferences/Renoise", ".renoise")
 
@@ -138,10 +145,36 @@ def running(runner: Runner) -> bool:
 
 
 def launch(runner: Runner) -> None:
-    """Start Renoise in the background (-g: don't bring it to the front)."""
-    result = runner.run(["open", "-g", "-a", APP])
+    """Start Renoise in the background (-g: don't bring it to the front), out
+    of App Nap."""
+    result = runner.run(["open", "-g", "-a", APP, *AWAKE])
     if not result.ok:
         raise BridgeError(f"couldn't start Renoise: {(result.stderr or result.stdout).strip()}")
+
+
+def finish(runner: Runner, session: Session, clock: Clock | None = None) -> str:
+    """Asks the Renoise this session started to quit, now that its renders are
+    done, so none is left open (REQ-REN-03). A Renoise mph didn't start is
+    never touched. Returns what to tell the user if it is still open, else ""."""
+    if not session.launched:
+        return ""
+    session.launched = False
+    if not running(runner):
+        return ""
+    asked = runner.run(QUIT)
+    if not asked.ok:
+        problem = (asked.stderr or asked.stdout).strip()
+        return f"couldn't ask Renoise to quit ({problem}): quit it by hand"
+    clock = clock or Clock()
+    deadline = clock.now() + QUIT_S
+    while running(runner):
+        if clock.now() > deadline:
+            return (
+                f"Renoise is still open {QUIT_S:g} s after mph asked it to quit, so it is "
+                "probably asking something: answer it, then quit Renoise"
+            )
+        clock.sleep(1.0)
+    return ""
 
 
 def scratch_paths(cfg: Config) -> dict[str, luadata.Data]:
@@ -204,8 +237,9 @@ class Session:
     """One mph command's use of Renoise: remembers whether mph started it (REQ-REN-03).
 
     mph only renders in a Renoise it started itself, so a song someone is
-    working on is never touched. Later jobs in the same command reuse it.
-    ``kept`` lists the songs the tool saved out of the way first (REQ-REN-08).
+    working on is never touched. Later jobs in the same command reuse it, and
+    ``finish`` asks it to quit once they're done. ``kept`` lists the songs the
+    tool saved out of the way first (REQ-REN-08).
     """
 
     launched: bool = False

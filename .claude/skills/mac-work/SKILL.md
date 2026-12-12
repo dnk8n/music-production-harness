@@ -37,9 +37,11 @@ Mac, started from the thread".
 ## Running a branch without touching the checkout
 
 - A temporary worktree: `git -C <checkout> worktree add --detach /tmp/mph-<name>
-  origin/<branch>`, then `uv sync` in it. To move it on: `git fetch origin
-  <branch>`, then `git checkout --detach FETCH_HEAD`. A restart empties `/tmp`,
-  so recreate it when it's gone.
+  origin/<branch>`, then `uv sync` in it. To move it on, inside the worktree:
+  `git fetch origin <branch>`, then `git checkout --detach origin/<branch>`
+  (a fetch run with `-C <checkout>` writes FETCH_HEAD in the checkout, where
+  the worktree can't see it). A restart empties `/tmp`, so recreate it when
+  it's gone.
 - The scripts take a ref and make their own temporary worktree:
   - `scripts/mac-check [REF]`: doctor, every pre-commit hook, then every test,
     those marked `tools` and `macos` too. Any skip fails it (REQ-ENG-08). It
@@ -73,13 +75,29 @@ Mac, started from the thread".
   renoise install` from the worktree, render, then put back the tool Dean's
   checkout uses (run `uv run mph renoise install` from that checkout), as
   `scripts/renoise-check` does. mph refuses to render while a Renoise it didn't
-  start is open. It's fine to leave mph's own Renoise open after a render,
-  but the next command can't tell it from Dean's and refuses until it's
-  quit (REQ-REN-03), so render several takes in one command:
+  start is open, and quits the one it started once a command's renders are
+  done (REQ-REN-03, Dean 2026-11-29). Render several takes in one command,
+  so Renoise starts once for them all:
   `uv run mph bench render BM-A BM-B ... --engine renoise --variant renoise`.
-- **Disk.** The Mac's disk is nearly full (about 98% in November 2026, with
-  around 8 GiB free). Check `df -h ~` before any long render or mac-check, and
-  stop and tell Dean the numbers if a job won't fit. Sizes at 96 kHz float:
+  If a Renoise is open before you start, ask Dean before quitting it: the
+  check and renders can't tell it from Dean's own.
+- A Renoise that had to be killed (a take stopped mid-render doesn't answer
+  the quit) opens next time on its crash-recovery prompt, which blocks every
+  later take: the job times out after 600 s and the quit reports "User
+  cancelled (-128)". Before the next take, move
+  `~/Library/Preferences/Renoise/V3.5.4/CrashBackup.log` into mph's scratch
+  folder (2026-12-12). A whole-track take that crawls (each full-length
+  render over 10 minutes) means Renoise is napping: `ps -o pri` shows 4, not
+  97; mph's launch flag prevents it since 9577ef3.
+- `uv run mph match analyse|check|run FILE` fits a synth to a recording
+  (the `remix` skill says how). Run it from a worktree, like a render. A run
+  keeps its sounds in `data_dir/matches/PROJECT/MATCH/TIME/` (two to five
+  short WAVs) and, once a newer run finishes, only its `report.json`. A
+  reference may be private: never copy `reference.wav` anywhere.
+- **Disk.** The Mac's disk is nearly full (98 to 100% in November 2026, with
+  3.8 GiB free on 2026-11-22). Check `df -h ~` before any long render or
+  mac-check, and stop and tell Dean the numbers if a job won't fit. Sizes at
+  96 kHz float:
   - a block of about a minute peaks under 1.1 GB;
   - a whole 8-minute track keeps about 0.37 GB per stem plus the master, and
     a SuperCollider take peaks near twice that, with three 10-channel work

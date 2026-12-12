@@ -137,3 +137,42 @@ with a mix renders in SuperCollider until its Renoise take is built (#50).
   SuperCollider's default 8 MB: most notes never started, the render still
   "succeeded", and only the timing check noticed.
 - **Verify:** test, measure
+
+### REQ-MIX-05: A take's sound against a target's
+`scripts/take_compare.py BENCHMARK TARGET` compares the newest render of a
+benchmark's take with the newest render of another benchmark's take
+(`--take` and `--target-take`, each the Renoise take unless given), from
+their dry stems (REQ-MIX-04): each voice both of them play, by name, and
+the sum of those voices. For each it gives:
+- its level against that sum, in dB: its energy over the sum's;
+- its spectral centroid;
+- its share of energy in five bands, in dB: sub 20 to 60 Hz, low 60 to 250,
+  mid 250 to 2,000, high 2,000 to 8,000 and air 8,000 to 20,000;
+- its width: its side's energy against its mid's, in dB;
+- its strongest partial and its note, read between FFT bins, or none for
+  a noise: a partial that stands under 15 dB over the spectrum within a
+  third of an octave of it isn't a pitch.
+
+A voice only one of them plays is named and left out of both sums. Then it
+lists the widest gaps, the take's minus the target's, each against what's
+plain to hear in a mix: 2 dB of level, half an octave of centroid, 6 dB of
+a band's share or of width. A band under -40 dB of its sound's energy
+counts as -40, and a side 30 dB or more under its mid (channels 0.998
+alike) counts as 30 under, since neither is heard beside the rest. A take
+with no render, or one whose stems aren't on disk, is named. It prints
+only numbers and copies nothing, so a private stem's sound stays where it
+is.
+- **Why:** Dean (2026-12-05) wants BM-LTFS-01's Renoise take brought to the
+  sound of BM-LTDJ-01, remix 1 itself without its vocals, in rounds, with
+  "mathematics and music theory principles". BM-LTFS-05 kept BM-LTDJ-05's
+  strips, sends and master, so the two blocks' dry stems differ only in
+  their sounds, and matching those matches the mixes. The first
+  comparison was a one-off script on the Mac (2026-12-05): it found the
+  free take's kick tuned above the target's (its body near 65 Hz against
+  57), its clap, ride and rim pitched patches around 120 to 320 Hz where
+  the target's are bright, its hats wide where the target's are mono, and
+  its shaker 6 dB loud. Each round needs the same numbers, measured the
+  same way, to show what moved. A voice's level is against its own take's
+  sum, so one voice too loud makes the rest read quiet: the widest gap
+  goes first.
+- **Verify:** test

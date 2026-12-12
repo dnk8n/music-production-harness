@@ -1,0 +1,158 @@
+"""The free version of remix 1 (spec/tracks/love-train.md, issue #68).
+
+Its scores load, keep remix 1's form, parts and mix, sing nothing (Dean
+scrapped its machines' voices, 2026-11-29), cue the train's horn on even
+bars in the key, play nothing but synths (so every render is
+licence:clear), and cut its blocks from the whole track. Real renders are
+measured on a Mac or in a cloud copy (`mph bench render BM-LTFS-05`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from mph.bench import kit, score
+from tests.bench.test_tracks import bar_of, own, rounded, shifted
+
+WHOLE = "BM-LTFS-05"
+BLOCKS = {  # the same bars as remix 1's blocks (BM-LTDJ-01 to 04)
+    "BM-LTFS-01": (25, 52),
+    "BM-LTFS-02": (53, 80),
+    "BM-LTFS-03": (97, 128),
+    "BM-LTFS-04": (173, 204),
+}
+SINGERS = ("lead", "robot", "choir", "shouts")  # the voices it had until 2026-11-29
+C_MAJOR = {0, 2, 4, 5, 7, 9, 11}  # pitch classes of C major and A minor
+
+
+@pytest.mark.req("REQ-TRK-01")
+@pytest.mark.req("REQ-MIX-03")
+@pytest.mark.req("REQ-MST-05")
+def test_it_keeps_remix_ones_form_parts_and_mix() -> None:
+    free, remix = score.load(WHOLE), score.load("BM-LTDJ-05")
+    assert (free.bars, free.bpm, free.swing, free.rate) == (
+        remix.bars,
+        remix.bpm,
+        remix.swing,
+        48000,
+    )
+    assert free.length_s == remix.length_s
+    assert [(s.name, s.first) for s in free.sections] == [(s.name, s.first) for s in remix.sections]
+    # Instrumental: no voice sings, and none of the machines that sang is left.
+    assert not any(v.sings for v in free.voices)
+    assert not {v.name for v in free.voices} & set(SINGERS)
+    # Remix 1's parts note for note; the Renoise take may play one on Surge XT (REQ-REN-15).
+    for name in ("bass", "organ", "stabs", "strings_a", "strings_b"):
+        assert replace(free.voice(name), renoise=None) == remix.voice(name), name
+    assert (free.sends, free.master, free.sidechain) == (remix.sends, remix.master, remix.sidechain)
+    # Mastered in Renoise for streaming, as Dean chose (2026-12-12): -14 LUFS, true
+    # peaks under -1 dB, so the Maximizer's ceiling sits under -1 dB.
+    assert free.mastering is not None and remix.mastering is None
+    assert (free.mastering.loudness, free.mastering.ceiling < -1.0) == (-14.0, True)
+    # Every drum plays remix 1's pattern, on a 909-style synth.
+    for name in ("kick", "clap", "chh", "ohh", "ride", "rim", "shaker"):
+        drum, was = free.voice(name), remix.voice(name)
+        assert (drum.grid, drum.chokes, drum.sound.role) == (was.grid, was.chokes, was.sound.role)
+        assert drum.sound.synth.startswith("mph_") and not drum.sound.hash
+
+
+@pytest.mark.req("REQ-REN-14")
+@pytest.mark.req("REQ-REN-15")
+def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() -> None:
+    # Every voice that plays in BM-LTFS-01 has a patch of Surge XT's own, by its path in
+    # Surge XT's data folder: Dean's picks from the Surge XT lab (2026-12-04), moved toward
+    # BM-LTDJ-01 by the lab aimed at it (2026-12-06). A melodic voice moves by whole
+    # octaves, so its notes stay in the key. A drum's hit, middle C moved by its
+    # transpose, is a note of the key too (round 2, 2026-12-06): the kick at A1 sits a
+    # minor third under the bass's C2 and a major third over its F1, and the rim on E, a
+    # note of both bars' chords. The clap and horn are built from Surge XT's plain Init
+    # Saw, with routings, and fitted where they play (round 3, 2026-12-12): the clap at
+    # middle C, the horn at its written notes. So are the ride and open hat (round 5,
+    # 2026-12-12), at middle C.
+    block = score.load("BM-LTFS-01")
+    plugged = {v.name: v.renoise for v in block.voices if v.renoise}
+    assert set(plugged) == {e.voice for e in score.events(block)}
+    assert {(p.plugin, p.patch.endswith(".fxp")) for p in plugged.values()} == {("Surge XT", True)}
+    melodic = {v.name for v in block.voices if v.melodic and v.renoise}
+    assert melodic == {"bass", "stabs", "strings_a", "strings_b", "horn"}
+    assert all(plugged[name].transpose % 12 == 0 for name in melodic)
+    hits = {name: (60 + p.transpose) % 12 for name, p in plugged.items() if name not in melodic}
+    assert set(hits.values()) <= C_MAJOR, hits
+    assert (hits["kick"], hits["clap"], hits["rim"]) == (9, 0, 4)  # A, C and E
+    built = {name: p for name, p in plugged.items() if p.route}
+    assert set(built) == {"clap", "horn", "ride", "ohh"}
+    init_saw = "patches_factory/Templates/Init Saw.fxp"
+    assert {(p.patch, p.kind, p.transpose) for p in built.values()} == {(init_saw, "VST3", 0)}
+    # The horn passes like a train (round 4): LFO 3 of each scene runs one formula,
+    # whose four outputs move its pitch, level, filters and pan.
+    horn = built["horn"]
+    assert [lfo for lfo, _ in horn.formula] == ["a_lfo2", "b_lfo2"]
+    assert len({code for _, code in horn.formula}) == 1
+    assert {r.output for r in horn.route if r.source == "Voice LFO 3"} == {1, 2, 3, 4}
+    # The ride and open hat after Jeff Mills' "The Bells" (round 5): LFO 1 of each scene
+    # runs one formula on the song's clock, whose eight outputs sway their pitch, metal,
+    # filters, hiss and pan and draw each hit's fate, and this take's faders set them
+    # beneath the other parts: matched on one hit, their washes dominated the mix.
+    bells = [built["ride"], built["ohh"]]
+    assert {lfo for p in bells for lfo, _ in p.formula} == {"a_lfo0", "b_lfo0"}
+    assert len({code for p in bells for _, code in p.formula}) == 1
+    assert "state.songpos" in bells[0].formula[0][1]
+    for p in bells:
+        assert {r.output for r in p.route if r.source == "Voice LFO 1"} == set(range(1, 9))
+    assert [p.gain_db for p in bells] == [-13.5, -12.5]
+    assert all(p.gain_db == 0 for name, p in plugged.items() if name not in ("ride", "ohh"))
+
+
+@pytest.mark.req("REQ-MST-04")
+@pytest.mark.req("REQ-BEN-05")
+@pytest.mark.parametrize("benchmark", [WHOLE, *BLOCKS])
+def test_every_sound_is_a_synth_so_every_render_is_clear(benchmark: str, tmp_path: Path) -> None:
+    loaded = score.load(benchmark)
+    choices = kit.choose(loaded, None, tmp_path)
+    assert all(not c.is_sample and c.licence == kit.OWN for c in choices)
+    assert not any(v.clips for v in loaded.voices)  # no recordings
+    assert kit.licence_marker(choices) == "licence:clear"
+
+
+@pytest.mark.req("REQ-TRK-08")
+def test_its_horn_is_cued_on_even_bars_and_stays_in_the_key() -> None:
+    free = score.load(WHOLE)
+    horn = free.voice("horn")
+    assert horn.phrases and horn.sound.synth
+    assert all(bar % 2 == 0 for bar, _ in horn.cues)  # on its own chords
+    found = score.events(free)
+    played = {(e.pitch + k) % 12 for e in own(found, "horn") for k in horn.chord}
+    assert played <= C_MAJOR, played - C_MAJOR
+    # The horn's five chimes are a real horn's voicing moved into the key, a C
+    # major sixth over E (Dean heard its E major chord as dissonant, rating
+    # 246), and its fall of a fourth lands on a G major sixth, also in the key.
+    assert [(e.pitch, round(e.length_s, 3)) for e in own(found, "horn")] == [(52, 7.5)] * 3
+    assert horn.chord == (0, 3, 5, 8, 12)
+    bend = round(dict(horn.params)["bend"])
+    assert {(52 + bend + k) % 12 for k in horn.chord} <= C_MAJOR
+    assert [bar for bar, _ in horn.cues] == [34, 110, 194]
+
+
+@pytest.mark.req("REQ-TRK-03")
+@pytest.mark.req("REQ-TRK-08")
+@pytest.mark.parametrize("block", sorted(BLOCKS))
+def test_its_blocks_are_cut_from_the_whole_track(block: str) -> None:
+    whole, part = score.load(WHOLE), score.load(block)
+    first, last = BLOCKS[block]
+    assert part.excerpt == score.Excerpt(WHOLE, first, last)
+    assert (part.bars, part.lead_bars, part.project) == (
+        last - first + 1,
+        first - 1,
+        "Love Train remix 1, free: synthesised",
+    )
+    # Every voice, the horn's phrase too, plays what the track plays in those
+    # bars: no note of theirs is held over a block's first bar.
+    found, cut = score.events(whole), score.events(part)
+    for voice in whole.voices:
+        inside = [e for e in own(found, voice.name) if first <= bar_of(e, voice) <= last]
+        assert rounded(own(cut, voice.name)) == shifted(inside, first - 1, 16, whole.bar_s), (
+            voice.name
+        )

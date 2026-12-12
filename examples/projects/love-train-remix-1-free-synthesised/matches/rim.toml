@@ -1,0 +1,37 @@
+# spec/components/matching.md: fit the free remix's rim shot (mph_rim909, the rim
+# voice of BM-LTFS-05) to a house rim shot, for the Detroit pass:
+# Dean asked for "far more Detroit underground techno" and called the voices
+# lame (ratings 247 to 256, 2026-11-22), and chose to fit the free synths to
+# reference sounds from Dean's own library (2026-11-29). Dean's library has
+# no 909 at all (searched 2026-11-29), so the references are the nearest:
+# Loopmasters' Deep & Raw Techno packs, which have no rim or ride, so those
+# two come from a house pack and a dance pack. The reference is named by its
+# hash and stays on Dean's Mac.
+#
+# The fit is for the rim's sound: its resonators' pitch and ring, its
+# click's noise and its drive.
+synth = "mph_rim909"
+score = "BM-LTFS-05"
+voice = "rim"
+why = "Dean asked for Detroit voices (ratings 247 to 256): the rim fitted to a real rim shot"
+budget = 3000
+seed = 1
+tail_s = 0.3
+
+[reference]
+hash = "73338a9ed6b945fe413eaef1493608095f15acc499572a31b73e8d82415bd2d4"
+start_s = 0.0
+end_s = 0.48
+what = "DSR_Rimshot_01, from Loopmasters' Darius Syrossian Pure House Collection, in Dean's library"
+licence = "commercial-pack"
+
+[play]
+notes = ["B4"]
+at_s = 0.0
+length_s = 0.1
+
+[knobs]
+decay = [0.01, 0.5, "log"]
+tune = [0.5, 2, "log"]
+snap = [0, 1]
+drive = [0.5, 40, "log"]

@@ -1,0 +1,64 @@
+# spec/components/matching.md: fit the free remix's kick (mph_kick909, the kick
+# voice of BM-LTFS-05) to a techno kick, for the Detroit pass:
+# Dean asked for "far more Detroit underground techno" and called the voices
+# lame (ratings 247 to 256, 2026-11-22), and chose to fit the free synths to
+# reference sounds from Dean's own library (2026-11-29). Dean's library has
+# no 909 at all (searched 2026-11-29), so the references are the nearest:
+# Loopmasters' Deep & Raw Techno packs, which have no rim or ride, so those
+# two come from a house pack and a dance pack. The reference is named by its
+# hash and stays on Dean's Mac.
+#
+# The fit is for the kick's sound: its tune and how far and fast its pitch
+# falls, its body's shape and drive, how long it holds and decays, and its
+# click. The score keeps the kick's pattern.
+#
+# The reference is the pack's tightest kick, a distorted one: 12 dB under its
+# peak 100 ms after it, 22 dB by 150 ms and 48 dB by 300 ms (20 dB by 150 ms,
+# 40 by 255 and 60 by 370), with its body at about 44 Hz, near the bass's F1
+# (Dean's Mac, 2026-11-30). The pack has six kicks in all. The first
+# reference, DRT_Kick_Drum_20, held full for a third of a second and fell
+# 20 dB only by 375 ms: fitted to it, the kick filled each beat, so the
+# score's pump was no longer heard in the whole mix (0.68 dB down after each
+# kick, where REQ-BEN-12 asks for 2) and the soft kick pushed onto the last
+# eighth of every fourth bar was lost in the one before it. A drive this hard
+# needs punch to reach 12.
+#
+# Fitted freely to this one too, the kick held full for 178 ms (run
+# 20261130T023310Z on Dean's Mac, 55% closer than the hand-made kick), and
+# the pump was still only 0.83 dB in the whole mix. So the score decides how
+# long the body lasts, as a 909's decay knob would: it holds at most 30 ms
+# and fades in at most 0.45 s, so it is down at least 12 dB 150 ms after it
+# hits, as spec/tracks/love-train.md asks, and the fit turns the rest to the
+# reference's tone. With that fit's other knobs, those two let the pump
+# through at 2.7 dB (in a cloud copy, 2026-11-30).
+synth = "mph_kick909"
+score = "BM-LTFS-05"
+voice = "kick"
+why = "Dean asked for Detroit voices (ratings 247 to 256): the kick fitted to a techno kick"
+budget = 6000
+seed = 1
+tail_s = 0.5
+
+[reference]
+hash = "bb037f7d82482d9244581ffb186383cf627e36fbc57c95baa4394d58e8207929"
+start_s = 0.0
+end_s = 0.6
+what = "DRT_Distorted_Kicks_16, from Loopmasters' Deep & Raw Techno (2016), in Dean's library"
+licence = "commercial-pack"
+
+[play]
+notes = ["C2"]
+at_s = 0.0
+length_s = 0.1
+
+[knobs]
+tune = [35, 80, "log"]
+decay = [0.05, 0.45, "log"]
+punch = [0.5, 12, "log"]
+click = [0, 1.5]
+sweep = [1.5, 12, "log"]
+drop = [0.01, 0.2, "log"]
+hold = [0.001, 0.03, "log"]
+shape = [0, 1]
+bright = [1500, 16000, "log"]
+snap = [0.001, 0.03, "log"]

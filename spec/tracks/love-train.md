@@ -1,10 +1,12 @@
 # Love Train remixes
 
-**Status:** draft (remix 1 started 2026-11-14; version 2 the same day)
+**Status:** draft (remix 1 started 2026-11-14; version 2 the same day; its free
+version 2026-11-21)
 
 Remixes of "Love Train" by PillowTalk x Soul Clap, featuring Greg Paulus and
 Crew Love, for Dean's own listening and never to be released (2026-11-13).
-Every render carries `licence:private` (REQ-MST-04). Dean's guide to the
+Every render carries `licence:private` (REQ-MST-04), except those of remix
+1's free version, which uses nothing of the song. Dean's guide to the
 styles, in order: Detroit techno with Jersey garage, Afro with acid techno,
 jungle with djembe, clean Detroit, dub techno and acid tech. Each remix is
 about 8 minutes, one Renoise song with short blocks rated first (REQ-TRK-03),
@@ -253,6 +255,192 @@ lines.
 Hear: the end of the ad-libs, then the dub-out: kick, rim and ride with the
 bass closing down, stabs and the tag line deep in the echo. The last horn
 bends into the outro, where the first hook line returns as an echo.
+- **Why:** the ending has to wind the track down without losing it. It
+  tests the bass's long filter move and the horn's third drop.
+- **Verify:** measure, listen
+
+## Love Train remix 1, free: synthesised
+
+Remix 1 for everyone (issue #68): version 2's form, parts and mix, with
+every recording and sample made anew, so anyone can render it from a fresh
+clone of the repo with no samples, no recordings and no keys. Every sound
+is a synth (REQ-BEN-05), so every render carries `licence:clear`
+(REQ-MST-04), the one exception to this file's `licence:private`. Dean's
+answers on the issue (2026-11-15): CC-BY sounds are fine, everything done
+"to the book and as inclusive as possible", and two variants: one with no
+third-party API (this one), and one with cleared vocal samples from APIs
+such as Freesound (to come, as a project of its own). This one was to have
+both a formant lead and a vocoder lead; it is instrumental for now (below).
+
+### What it keeps from version 2
+120 BPM with a 16th swing of 55%, 240 bars (8:00), the same sections, the
+bass, organ bass, chord stabs and strings note for note, and the whole mix:
+the strips, the dub echo and the hall, every filter move and send, and the
+kick's duck on the bass, the organ bass and the strings (24 dB in 2 ms,
+released over 430 ms). In the Renoise take the kick ducks the stabs too:
+Dean's Surge XT stab (I See I Saw) rings on through the kick, where the
+SuperCollider stab is short (REQ-REN-15).
+
+### What is new
+- **Drums**, a 909-style kit made by synths (`mph_kick909`, `mph_clap909`,
+  `mph_hat909`, `mph_ride909`, `mph_rim909` and `mph_beads`), playing
+  version 2's patterns. The kick's body is down at least 12 dB 150 ms after
+  it hits (about 19 dB in SuperCollider), so the duck is heard after every
+  hit. In the Renoise take the drums are Surge XT patches fitted to
+  BM-LTDJ-01's own drums (REQ-REN-14, REQ-REN-15), each hit on a note of
+  the key: Dean's kick (808s & More), its amp envelope turned short by its
+  fit (a 286 ms decay to 7%, released over 57 ms), sounds at A1, a minor
+  third under the bass's C2 and a major third over its F1; the rim sounds
+  on E, a note of both bars' chords. The clap and horn are built in Surge XT
+  from its plain Init Saw and fitted, the clap to BM-LTDJ-01's where the
+  take hits it (middle C), the horn to the song's own. The hats, ride and shaker hiss rather than ring: their spectral
+  flatness is more than twice the tonal limit (REQ-BEN-05). The ride's hits
+  fade before the next one, like a 909's. For the Detroit pass (Dean's
+  note, ratings 247 to 256, and Dean's choice of 2026-11-29 to fit the free
+  synths to reference sounds from Dean's library), each drum synth has more
+  to fit than its tune and decay: the kick its pitch's sweep and fall, its
+  hold, a triangle body and its click; the clap its strikes' spacing, its
+  band, a room and drive; the hats and ride their metal's tuning, their
+  band and cut, and a 909's 6-bit grit; the rim its resonators' pitch, its
+  click and drive. At their defaults they sound exactly as before. Dean's
+  library has no 909 (2026-11-29), so each is fitted to the nearest
+  (`matches/kick.toml` and on): Loopmasters' Deep & Raw Techno for the kick,
+  clap and hats, and house and dance packs for the rim and ride. Each fit is
+  pinned whole (REQ-MAT-07, 2026-11-30): the clap 38% closer to its
+  reference than the hand-made clap, the closed hat 44%, the open hat 39%,
+  the ride 22% and the rim 49%. The kick is fitted to the pack's tightest
+  kick, a distorted one, 30% closer, with its hold and fade kept as short as
+  a 909's: fitted freely, Deep & Raw Techno's kicks held full for up to a
+  third of a second, and the pump was under 1 dB in the whole mix.
+- **No vocals.** It had new wordless soul lines (REQ-BEN-19), each a
+  phrase (REQ-TRK-08) cued on an even bar, sung by machines with soul,
+  Dean's choice (2026-11-22): a talk box lead, a vocoder lead, a group and
+  the group's shouts. Dean heard them as robotic and scrapped them
+  (2026-11-29): "scrap the current robotic/choir synthesised voices,
+  instrumental is better than them. We can later on have a session learning
+  how to produce convincing ones." So the track is instrumental until
+  synthesised voices convince Dean (issue #78). The synths that sang stay
+  in the repo, and the lines are in the score's history.
+- **The train's horn**, a synth (`mph_horn`) built from what a real air
+  horn does: five chimes, each two reeds a few cents apart through a bell
+  (a high-pass under the note and two brassy resonances) with a breath of
+  air, each chime tuned a few cents off the others so the chord beats. A
+  note settles in, a quarter of a semitone flat with a rough growl, both
+  gone in 0.3 seconds, and as the train nears, the ground's reflection
+  sweeps a comb through it. The chord is a real five-chime horn's voicing
+  (the [Nathan K5LA](https://en.wikipedia.org/wiki/Nathan_Manufacturing)'s
+  D#4 F#4 G#4 B4 D#5, a B major sixth) a semitone up and an octave down:
+  E3 G3 A3 C4 E4, a C major sixth over E, in the key. It shares every note
+  with the strings' chord on the even bars, and over their E minor 7 on the
+  odd bars it adds the A and C of a C major 13th. From the second beat of
+  an even bar it swells for 5.4 seconds, to just before the drop, then on
+  the drop falls a fourth over 2.2 seconds (to a G major sixth, also in the
+  key) and fades away there, darker: the fit to the song's horn below set
+  both lengths (they were 4.5 and 1.2 seconds by hand). Cued at
+  bars 34, 110 and 194, as version 2's horns are, each fall lands a
+  section. Dean heard the first version, an E major chord set against the
+  harmony as the source's is, as dissonant and "too video game like"
+  (rating 246, 2026-11-22): its G# rubbed against the song's G and A, and
+  two plain reeds through two filters had no air, bell or distance. Dean
+  heard the horn fitted to the song's as better, needing "way more
+  dimensions to get an immersive fit" (2026-11-29), so it also has a place:
+  it can travel across the stereo field as it passes, the surroundings can
+  diffuse it, more when it is far, and a far wall can echo it from the other
+  side. Its fit to the song's horn decides how much of each
+  (`matches/horn.toml`, pinned 2026-11-30, 25% closer than its first fit):
+  it nears from the right, wide, as a far sound is in a room, crosses the
+  stereo field as it passes and falls away to the left, with a far wall
+  sending it back 170 ms later.
+
+Each benchmark has a `supercollider` take and a `renoise` take (Renoise
+plays each synth's notes as samples SuperCollider made, REQ-REN-09); a
+SunVox take is to come. Nothing in them depends on Dean's library, so two
+fresh clones render the same audio (REQ-AUD-05).
+
+### BM-LTFS-05: Remix 1 for everyone, the whole track
+120 BPM, 16th swing 55%, 240 bars (8:00). Version 2's sections and parts
+(BM-LTDJ-05), with the new kit and horn, and no vocals.
+
+| Bars | Section | What plays |
+|---|---|---|
+| 1-8 | Intro | kick, closed hats, rim |
+| 9-16 | Intro | the ride joins |
+| 17-24 | Build | open hats and the bass join, the bass's filter opening |
+| 25-32 | Build | the clap and dark stabs join |
+| 33-36 | Departure | the drums and bass stop; the strings swell and the shaker chugs; the horn swells from 34 and falls across the drop |
+| 37-52 | Groove A | the whole kit, the bass, the stabs opening up |
+| 53-60 | Pre-chorus | the strings join; the rim stops |
+| 61-76 | Hook | the shaker and the organ bass take over from the ride, rim and bass |
+| 77-92 | Dub | kick, rim, ride, closed hats, bass, stabs deep in the echo |
+| 93-96 | Break | the stabs and the ride |
+| 97-108 | Breakdown | strings, stabs, shaker |
+| 109-112 | Departure II | strings, the closed hats rising; the horn swells from 110 and falls across the drop |
+| 113-128 | Peak | the whole kit, the bass, stabs wide open, strings |
+| 129-144 | Groove B | the kit, the bass, the stabs |
+| 145-152 | Pre-chorus 2 | the strings join; the rim stops |
+| 153-168 | Hook 2 | shaker and organ bass again |
+| 169-176 | Ad-libs | kick, clap, hats, shaker, organ, stabs |
+| 177-192 | Dub-out | kick, rim, ride, the bass closing down, stabs in the echo, strings |
+| 193-196 | Last train | strings and the shaker's chug; the horn swells from 194 and falls across the drop |
+| 197-208 | Outro | the kit, the bass, the stabs |
+| 209-224 | Outro | kick, hats, ride, rim, bass |
+| 225-240 | DJ outro | kick, closed hats, rim |
+
+Hear: a Detroit techno track with nothing recorded and no voices. A dry
+909 groove builds with a rolling bass and dark, echoing stabs. Everything
+drops away for the train's horn, whose fall lands the groove, and the stabs
+answer the bass through the verse. In the hooks the organ bass, the shaker
+and the swelling strings lift it into Jersey. The dub strips it back to the
+drums, the bass and the echoing stabs, the breakdown swells on the strings,
+and the horn drops the peak and, at the end, the outro.
+- **Why:** issue #68: a version of remix 1 anyone can render, learn from
+  and share, with the same characteristics as Dean's: the form, the parts,
+  the mix and the train's horn at the drops. Synths make every sound, so
+  the render is the same anywhere and its licence is clear. Its voices
+  wait until synthesised ones convince Dean (issue #78).
+- **Verify:** measure, listen
+
+### BM-LTFS-01: Remix 1 for everyone, bars 25-52: build, departure and groove A
+120 BPM, 16th swing 55%. Bars 25-52 of BM-LTFS-05.
+
+Hear: eight bars of 909 groove with dark, echoing stabs. Then the drums and
+bass stop, the strings swell and the train's horn rises over a chugging
+shaker. Its fall drops the groove on bar 13 of the block: the whole kit,
+the rolling bass and the stabs opening up.
+- **Why:** the first thing to judge: does the synthesised kit carry the
+  groove, and does the synthesised horn land the drop?
+- **Verify:** measure, listen
+
+### BM-LTFS-02: Remix 1 for everyone, bars 53-80: pre-chorus and hook
+120 BPM, 16th swing 55%. Bars 53-80 of BM-LTFS-05.
+
+Hear: the pre-chorus over the groove as the strings swell in, then the hook
+with the Jersey splash: the organ bass and the shaker take over from the
+ride, rim and bass, the strings hold Cmaj9 and Fmaj9, and the stabs answer
+across it. For the block's last four bars the dub strips it back to the
+drums, the bass and the stabs deep in the echo.
+- **Why:** where the vocal was strongest. Without one, it tests whether the
+  Jersey parts lift the track on their own.
+- **Verify:** measure, listen
+
+### BM-LTFS-03: Remix 1 for everyone, bars 97-128: breakdown, the horn again and the peak
+120 BPM, 16th swing 55%. Bars 97-128 of BM-LTFS-05.
+
+Hear: the breakdown, floating strings, stabs and the shaker, with no kick.
+The second horn rises over rising hats and falls into the peak on bar 17
+of the block, where the whole kit, the bass, the stabs wide open and the
+strings play at once.
+- **Why:** the breakdown has to hold without drums, and the peak has to hit
+  hardest with nothing sung on top.
+- **Verify:** measure, listen
+
+### BM-LTFS-04: Remix 1 for everyone, bars 173-204: dub-out, the last train and the outro
+120 BPM, 16th swing 55%. Bars 173-204 of BM-LTFS-05.
+
+Hear: the end of the ad-libs section, the kit with the shaker, the organ
+bass and the stabs. Then the dub-out: kick, rim and ride with the bass
+closing down, the stabs deep in the echo and the strings. The last horn
+falls into the outro, where the kit, the bass and the stabs play on.
 - **Why:** the ending has to wind the track down without losing it. It
   tests the bass's long filter move and the horn's third drop.
 - **Verify:** measure, listen

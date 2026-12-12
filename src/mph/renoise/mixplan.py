@@ -1,12 +1,15 @@
-"""A score's mix as a Renoise mixer (spec/components/renoise.md, REQ-REN-10, REQ-REN-11).
+"""A score's mix as a Renoise mixer (spec/components/renoise.md, REQ-REN-10,
+REQ-REN-11, REQ-REN-13).
 
-Each voice's track gets, after Renoise's own mixer device: a Gainer named Duck
+Each voice's track gets, after Renoise's own mixer device: a Gainer named
+Choke when it plays a plug-in that another voice chokes, a Gainer named Duck
 when the sidechain ducks it, a Digital Filter for each strip filter it uses, a
 Gainer for its level and pan, and a #Send for each of its sends. A voice whose
 strip filters nothing keeps REQ-REN-06's bypassed filter, before its strip's
 devices. Each send is a send track after the master: its effect (a Multitap's
 first tap for a delay, mpReverb 2 for a reverb), then its return strip. The
-master's strip sits on the master track.
+master's strip sits on the master track, then Renoise's Maximizer when the
+score masters the take (REQ-MST-01).
 
 Values are written as Renoise shows them (Hz, dB, ms, %), and the bridge tool
 finds the parameter value that shows each one. The names are those Renoise
@@ -24,11 +27,15 @@ and never reached its depth. So the Duck's smoothing is off, set in its
 preset data, and it steps to each value at the tick that reads it. The curve
 is drawn one tick early, so its first step down lands on the hit's own tick,
 and the song has enough lines a beat (plan.lpb) that the release steps at
-most DUCK_TICK_STEP_DB a tick.
+most DUCK_TICK_STEP_DB a tick. The Choke is a Gainer like the Duck: silent
+from the first hit that chokes its voice after each note until the voice's
+next note, drawn one tick early too, since a note-off only sends a plug-in's
+note into its release.
 
 Every device has a role, which the renders switch on and off: a stem is
 rendered with the strips, sends, effects and master devices off and the duck
-on, and a sidechain target once more with its duck off too (REQ-REN-03).
+on, and a sidechain target once more with its duck off too (REQ-REN-03). A
+Choke is on in every render.
 """
 
 from __future__ import annotations
@@ -36,12 +43,12 @@ from __future__ import annotations
 import bisect
 import itertools
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 
 from mph.bench import mix
 from mph.bench.mix import Lane, Send, Strip
-from mph.bench.score import Event, Score, Sidechain
+from mph.bench.score import Event, Mastering, Score, Sidechain
 from mph.renoise.luadata import Data
 
 FILTER = "Audio/Effects/Native/Digital Filter"
@@ -49,13 +56,15 @@ GAINER = "Audio/Effects/Native/Gainer"
 SEND = "Audio/Effects/Native/#Send"
 MULTITAP = "Audio/Effects/Native/Multitap"
 REVERB = "Audio/Effects/Native/mpReverb 2"
+MAXIMIZER = "Audio/Effects/Native/Maximizer"
 
 # What each device does, which the renders switch on and off (REQ-REN-03).
 DUCK, STRIP, SENDS, EFFECT, MASTER, SPARE = "duck", "strip", "send", "effect", "master", "spare"
+CHOKE = "choke"  # part of how a plug-in voice plays, so on in every render (REQ-REN-13)
 MODES = {  # the roles left on in each kind of render
-    "mix": (DUCK, STRIP, SENDS, EFFECT, MASTER),
-    "stem": (DUCK,),
-    "dry": (),
+    "mix": (CHOKE, DUCK, STRIP, SENDS, EFFECT, MASTER),
+    "stem": (CHOKE, DUCK),
+    "dry": (CHOKE,),
 }
 
 # Parameter names as Renoise shows them; the first one a device has is used.
@@ -76,6 +85,8 @@ PREDELAY = ("Predelay", "Pre-Delay", "Pre Delay", "PreDelay")
 DRY = ("Dry Mix", "Dry")
 WET = ("Wet Mix", "Wet")
 DAMPING = ("High Cut", "Damping", "Damp", "HF Damp")  # mpReverb 2 has none in 3.5.4
+BOOST = ("Boost",)  # the Maximizer's: 0 to 18 dB (renoise-check, 2026-12-12)
+CEILING = ("Ceiling",)  # -6 to +3 dB; it limits sample peaks, not true peaks
 
 STEP = 1 / 256  # Renoise places automation points to 1/256 of a line
 SILENT_DB = mix.SILENT_DB  # silence; the tool sets the parameter's lowest value
@@ -168,13 +179,13 @@ def _gainer(name: str, db: float, pan: float, role: str) -> Device:
     return {"path": GAINER, "name": name, "role": role, "params": params}
 
 
-def _duck(db: float) -> Device:
-    """The Duck: a Gainer with Renoise's smoothing off, so it steps to each
-    new gain at the tick that reads it (REQ-REN-11)."""
+def _stepping(name: str, role: str, db: float) -> Device:
+    """A Gainer with Renoise's smoothing off, so it steps to each new gain at
+    the tick that reads it: the Duck (REQ-REN-11) or the Choke (REQ-REN-13)."""
     return {
         "path": GAINER,
-        "name": "Duck",
-        "role": DUCK,
+        "name": name,
+        "role": role,
         "params": [param(SMOOTHING, "false", "preset"), param(GAIN, _decibels(db), "dB")],
     }
 
@@ -284,11 +295,11 @@ def lane_curve(lane: Lane, timeline: Timeline) -> Curve:
 
 
 def duck_curve(
-    hits: Sequence[float], chain: Sidechain, timeline: Timeline, lead_s: float = 0.0
+    hits: Sequence[float], chain: Sidechain, timeline: Timeline, early_s: float = 0.0
 ) -> Curve:
     """The Duck's gain in dB (REQ-REN-11): down to the depth over the attack at
     every hit, held, then back along a half cosine over the release, all drawn
-    ``lead_s`` early. Where dips overlap, the deeper one wins, so each release
+    ``early_s`` early. Where dips overlap, the deeper one wins, so each release
     keeps its own shape."""
     depth = 1 - 10 ** (-chain.depth_db / 20)
     attack, hold, release = (ms / 1000 for ms in (chain.attack_ms, chain.hold_ms, chain.release_ms))
@@ -305,15 +316,47 @@ def duck_curve(
         return _released(depth, release, dt - attack - hold)
 
     def gain_db(t: float) -> float:
-        now = t * timeline.line_s + lead_s
+        now = t * timeline.line_s + early_s
         lo, hi = bisect.bisect_left(starts, now - span), bisect.bisect_right(starts, now)
         taken = max((dip(now - h) for h in starts[lo:hi]), default=0.0)
         return 20 * math.log10(max(1 - taken, 1e-9))
 
     marks = [0.0, attack, attack + hold]
     marks += [attack + hold + release * k / RELEASE_POINTS for k in range(1, RELEASE_POINTS + 1)]
-    times = sorted({(h + m - lead_s) / timeline.line_s for h in starts for m in marks})
+    times = sorted({(h + m - early_s) / timeline.line_s for h in starts for m in marks})
     return Curve(value=gain_db, before=gain_db, times=tuple(t for t in times if t >= 0))
+
+
+def choke_curve(
+    own: Sequence[float], cuts: Sequence[float], timeline: Timeline, early_s: float = 0.0
+) -> Curve:
+    """The Choke's gain in dB (REQ-REN-13): 0 dB, but silent from the first of
+    ``cuts`` (the hits that choke the voice) after each of the voice's notes
+    (``own``) until its next note, all drawn ``early_s`` early."""
+    starts = sorted(set(own))
+    choking = sorted(cuts)
+    spans: list[tuple[float, float]] = []  # silent from, until (lines)
+    for start, after in zip(starts, [*starts[1:], math.inf], strict=True):
+        first = bisect.bisect_right(choking, start)
+        if first < len(choking) and choking[first] < after:
+            cut = max((choking[first] - early_s) / timeline.line_s, 0.0)
+            spans.append((cut, (after - early_s) / timeline.line_s))
+    froms = [a for a, _ in spans]
+
+    def gain_db(t: float, closing: bool) -> float:
+        """At ``t``, or (``closing``) just before it."""
+        n = (bisect.bisect_left if closing else bisect.bisect_right)(froms, t) - 1
+        if n < 0:
+            return 0.0
+        until = spans[n][1]
+        return SILENT_DB if (t <= until if closing else t < until) else 0.0
+
+    times = sorted({t for span in spans for t in span if t < math.inf})
+    return Curve(
+        value=lambda t: gain_db(t, False),
+        before=lambda t: gain_db(t, True),
+        times=tuple(times),
+    )
 
 
 def _released(depth: float, release_s: float, t: float) -> float:
@@ -368,15 +411,22 @@ def _strip(
     return devices, lanes
 
 
-def voice_track(score: Score, name: str, timeline: Timeline, duck: Curve | None) -> dict[str, Data]:
-    """A voice's devices and automation: its duck, its strip, or REQ-REN-06's
-    bypassed filter. The Duck starts where its automation does, so a hit on
-    the song's first line doesn't step there."""
+def voice_track(
+    score: Score,
+    name: str,
+    timeline: Timeline,
+    duck: Curve | None,
+    choke: Curve | None = None,
+) -> dict[str, Data]:
+    """A voice's devices and automation: its choke, its duck, its strip, or
+    REQ-REN-06's bypassed filter. The Choke and the Duck start where their
+    automation does, so a hit on the song's first line doesn't step there."""
     devices: list[Device] = []
     lanes: list[dict[str, Data]] = []
-    if duck is not None:
-        devices.append(_duck(first_point(duck, timeline)))
-        lanes.append(automation(1, GAIN, "dB", duck, timeline))
+    for curve, device, role in ((choke, "Choke", CHOKE), (duck, "Duck", DUCK)):
+        if curve is not None:
+            devices.append(_stepping(device, role, first_point(curve, timeline)))
+            lanes.append(automation(len(devices), GAIN, "dB", curve, timeline))
     own = score.voice(name).strip
     if own is None or not (own.uses("highpass") or own.uses("lowpass")):
         devices.append({"path": FILTER, "name": "Filter", "role": SPARE, "params": []})
@@ -430,8 +480,18 @@ def send_track(score: Score, send: Send, timeline: Timeline) -> dict[str, Data]:
     return {"name": send.name, "devices": [_effect(send, timeline), *strip], "automation": lanes}
 
 
+def _maximizer(mastering: Mastering) -> Device:
+    """Renoise's Maximizer: the boost into it and the ceiling it holds peaks
+    under. Its threshold and releases keep Renoise's defaults."""
+    params = [param(BOOST, mastering.boost, "dB"), param(CEILING, mastering.ceiling, "dB")]
+    return {"path": MAXIMIZER, "name": "Maximizer", "role": MASTER, "params": params}
+
+
 def master_track(score: Score, timeline: Timeline) -> dict[str, Data]:
+    """The master's strip, then the Maximizer last (REQ-MST-01)."""
     strip, lanes = _strip(score.master, [], timeline, MASTER, 0)
+    if score.mastering is not None:
+        strip.append(_maximizer(score.mastering))
     return {"devices": strip, "automation": lanes}
 
 
@@ -444,20 +504,35 @@ def plan(
     lpb: int,
     bar_lines: int,
     tpl: int,
+    plugged: Collection[str] = (),
 ) -> dict[str, Data] | None:
-    """The song's mixer, or None for a score with no mix and no sidechain.
+    """The song's mixer, or None for a score with no mix, no sidechain and no
+    choked voice among the ``plugged`` ones, which play plug-ins (REQ-REN-13).
     ``lengths`` are the song's patterns, in lines, of ``tpl`` ticks each."""
     chain = score.sidechain if score.sidechain is not None and score.sidechain.active else None
-    if not score.mixed and chain is None:
+    choked = {target for v in score.voices for target in v.chokes if target in plugged}
+    if not score.mixed and chain is None and not choked:
         return None
     timeline = Timeline(tuple(lengths), line_s, lpb, bar_lines)
+    tick_s = line_s / tpl
     duck, targets = None, set()
     if chain is not None:
         hits = [e.time_s for e in events if e.voice == chain.trigger]
-        duck, targets = duck_curve(hits, chain, timeline, line_s / tpl), set(chain.targets)
+        duck, targets = duck_curve(hits, chain, timeline, tick_s), set(chain.targets)
+    chokes = {
+        name: choke_curve(
+            [e.time_s for e in events if e.voice == name],
+            [e.time_s for e in events if name in score.voice(e.voice).chokes],
+            timeline,
+            tick_s,
+        )
+        for name in choked
+    }
     return {
         "tracks": [
-            voice_track(score, v.name, timeline, duck if v.name in targets else None)
+            voice_track(
+                score, v.name, timeline, duck if v.name in targets else None, chokes.get(v.name)
+            )
             for v in score.voices
         ],
         "sends": [send_track(score, s, timeline) for s in score.sends],

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 
 from mph.bench import audio
@@ -40,6 +40,7 @@ MIX_AFTER_KICK_S = (0.1, 0.2)  # and after it, where the pump is heard
 MIX_AUDIBLE_DB = 2.0  # quieter than bypass after the kick: twice a just-noticeable change
 CLIP_OFFSET_LIMIT_MS = 1.0  # REQ-TRK-02
 CLIP_LEFT_LIMIT_DB = -20.0  # what may be left of a clip after cancelling the recording from it
+LOUDNESS_TOLERANCE_LU = 0.5  # how far a mastered take may land from its loudness (REQ-MST-05)
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,17 +79,43 @@ def levelled(found: Sequence[Match]) -> list[Match]:
     return [m for m in found if not m.event.strike]
 
 
-def velocity(matches: Mapping[str, Sequence[Match]]) -> Check:
-    errors = [(abs(m.level - m.event.velocity), m) for f in matches.values() for m in levelled(f)]
+def velocity(matches: Mapping[str, Sequence[Match]], plugged: Collection[str] = ()) -> Check:
+    """Each hit's level against its velocity, but for a second strike
+    (``levelled``). A ``plugged`` voice plays a plug-in, whose patch decides how
+    loud each velocity plays (REQ-REN-13): its hit is held to the level its
+    other hits at the same velocity, plain or accented, come out at."""
+    errors = []
+    for name, found in matches.items():
+        hits = levelled(found)
+        expected = _own_levels(hits) if name in plugged else {}
+        for m in hits:
+            wanted = expected.get(_heard_as(m.event), m.event.velocity)
+            errors.append((abs(m.level - wanted), m))
     worst, where = max(errors, key=lambda pair: pair[0], default=(0.0, None))
-    note = f"{where.event.voice} step {where.event.step}" if where else ""
+    notes = [f"{where.event.voice} step {where.event.step}" if where else ""]
+    own = sorted(name for name in matches if name in plugged and matches[name])
+    if own:
+        notes.append(f"{', '.join(own)} against {'its' if len(own) == 1 else 'their'} own hits")
     return Check(
         "velocity: worst level error",
         round(worst, 3),
         f"<= {VELOCITY_LIMIT}",
         worst <= VELOCITY_LIMIT,
-        note,
+        "; ".join(filter(None, notes)),
     )
+
+
+def _heard_as(event: Event) -> tuple[float, bool]:
+    """The velocity a plug-in hears a hit at: its own, plain or accented."""
+    return round(event.velocity, 3), event.accent
+
+
+def _own_levels(found: Sequence[Match]) -> dict[tuple[float, bool], float]:
+    """A voice's level at each velocity it plays: the median of its hits there."""
+    by: dict[tuple[float, bool], list[float]] = {}
+    for m in found:
+        by.setdefault(_heard_as(m.event), []).append(m.level)
+    return {key: statistics.median(levels) for key, levels in by.items()}
 
 
 def swing(score: Score, matches: Mapping[str, Sequence[Match]]) -> list[Check]:
@@ -232,11 +259,51 @@ def lead_in(levels: Mapping[str, float]) -> Check:
     )
 
 
-def determinism(first: Audio, second: Audio, *, null_limit_db: float | None = None) -> Check:
+def loudness(levels: Mapping[str, float], gain_db: float, target: float, ceiling: float) -> Check:
+    """A mastered take's integrated loudness as delivered: after the trim, if
+    any, that keeps its true peaks under ``ceiling`` (REQ-MST-05). The note
+    says which way to move the Maximizer."""
+    value = levels["integrated_lufs"] + gain_db
+    off = value - target
+    passed = abs(off) <= LOUDNESS_TOLERANCE_LU
+    notes = []
+    if gain_db < 0:
+        notes.append(
+            f"the delivery turned it down {-gain_db:.2f} dB to keep true peaks under "
+            f"{ceiling:g} dBTP: lower the Maximizer's ceiling"
+        )
+    if not passed:
+        way = "raise" if off < 0 else "lower"
+        notes.append(f"{way} the Maximizer's boost by about {abs(off):.1f} dB")
+    return Check(
+        "integrated loudness as delivered (LUFS)",
+        value,
+        f"{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
+        passed,
+        "; ".join(notes),
+    )
+
+
+def null_db(first: Audio, second: Audio) -> float:
+    """How far two renders of the same length are apart: the peak of their
+    difference in dBFS, -200 when they are the same."""
+    peak = float(abs(first - second).max()) if first.size else 0.0
+    return max(round(audio.db(peak), 1), -200.0) if peak else -200.0
+
+
+def determinism(
+    first: Audio,
+    second: Audio,
+    *,
+    null_limit_db: float | None = None,
+    left_out: Sequence[str] = (),
+) -> Check:
     """REQ-AUD-05: the same score rendered twice gives the same samples.
 
     SuperCollider must be bit-identical. Renoise passes a null test instead:
-    the two renders may differ only below ``null_limit_db`` (-120 dBFS)."""
+    the two renders may differ only below ``null_limit_db`` (-120 dBFS).
+    ``left_out`` names the voices muted in both, because their plug-in plays
+    by chance (REQ-REN-15)."""
     if null_limit_db is None:
         same_shape = first.shape == second.shape
         differing = int((first != second).sum()) if same_shape else -1
@@ -250,14 +317,17 @@ def determinism(first: Audio, second: Audio, *, null_limit_db: float | None = No
     if first.shape != second.shape:
         return Check("determinism: null test of a second render (dBFS)", 0.0, "same length", False)
     differing = int((first != second).sum())
-    peak = float(abs(first - second).max()) if first.size else 0.0
-    level = max(round(audio.db(peak), 1), -200.0) if peak else -200.0
+    level = null_db(first, second)
+    note = f"{differing} samples differ" if differing else "bit-identical"
+    if left_out:
+        plays = "plays" if len(left_out) == 1 else "play"
+        note += f"; without {', '.join(left_out)}, which {plays} by chance (REQ-REN-15)"
     return Check(
         "determinism: null test of a second render (dBFS)",
         level,
         f"<= {null_limit_db:g}",
         level <= null_limit_db,
-        f"{differing} samples differ" if differing else "bit-identical",
+        note,
     )
 
 

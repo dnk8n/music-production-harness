@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sqlite3
@@ -323,6 +324,29 @@ def test_a_template_holds_a_long_note_only_briefly() -> None:
     assert [e.length_s for e in render.spaced_templates(held, found)] == [render.TEMPLATE_HOLD_S]
 
 
+@pytest.mark.req("REQ-BEN-01")
+def test_a_long_release_dies_away_before_the_next_template() -> None:
+    # Strings released over 1.4 s, held 0.75 s, would still sound 2 s on.
+    half = "x" + " -" * 7
+    chords = score.load_text(
+        'id = "X"\nbpm = 120\nbars = 1\n[voices.pad]\n'
+        f'notes = "{" ".join(["C4"] * 8 + ["D4"] * 8)}"\ngate = "{half} {half}"\n'
+        'sound = { synth = "mph_strings" }\nparams = { release = 1.4 }\n'
+        f'[voices.hat]\ngrid = "x{" ." * 15}"\nsound = {{ synth = "mph_hat909" }}\n'
+    )
+    found = score.events(chords)
+    releases = {"pad": 1.4}
+    slot = render.TEMPLATE_HOLD_S + 1.4 + render.SAMPLE_MARGIN_S
+    plain = render.template_events(chords, found, releases)
+    assert [e.time_s for e in plain if e.voice == "pad"] == [0.0, pytest.approx(slot)]
+    assert [e.time_s for e in plain if e.voice == "hat"] == [0.0]  # a hit gets the usual 2 s
+    one_song = render.spaced_templates(chords, found, releases)
+    starts = [(e.voice, e.time_s) for e in one_song]
+    whole = math.ceil(slot / chords.step_s) * chords.step_s  # on whole steps, for Renoise
+    assert starts == [("pad", 0.0), ("pad", whole), ("hat", 2 * whole)]
+    assert [e.time_s for e in render.spaced_templates(chords, found)] == [0.0, 2.0, 4.0]
+
+
 # --- commands -------------------------------------------------------------------------
 
 
@@ -418,12 +442,30 @@ def test_tests_never_see_the_real_home(monkeypatch: pytest.MonkeyPatch, tmp_path
 @pytest.mark.lua
 @pytest.mark.req("REQ-BEN-10")
 @pytest.mark.req("REQ-REN-02")
-def test_renoise_render_builds_a_song_and_measures_it(tmp_path: Path) -> None:
+def test_renoise_render_builds_a_song_and_measures_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
     fake = FakeRenoise(bridge.jobs_dir(cfg))
+    measured: dict[str, Any] = {}
+    real_measure = render.measure
+
+    def measure(*args: Any, **kwargs: Any) -> list[checks.Check]:
+        measured.update(kwargs)
+        return real_measure(*args, **kwargs)
+
+    monkeypatch.setattr(render, "measure", measure)
     outcome = render.run("BM-DRUM-02", cfg, runner(), None, home=home, clock=fake.clock())
     report = outcome.report
+    # No voice is heard where another voice's template plays (REQ-BEN-10).
+    rate, heard = measured["rate"], measured["reference"]
+    assert sorted(heard) == ["chh", "clap", "kick", "ohh"]
+    for template in measured["templates"]:
+        at = template.sample(rate)
+        quiet = [v for v in heard if v != template.voice]
+        assert all(not np.abs(heard[v][at : at + rate // 4]).any() for v in quiet)
+        assert np.abs(heard[template.voice][at : at + rate // 4]).any()
     failures = [m for m in report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
     assert failures == []
     assert report["engine"] == "renoise"
@@ -434,10 +476,12 @@ def test_renoise_render_builds_a_song_and_measures_it(tmp_path: Path) -> None:
     assert [t["name"] for t in main["tracks"]] == ["kick", "clap", "chh", "ohh"]
     assert [r.get("solo") for r in main["renders"]] == [None, None, None, 1, 2, 3, 4]
     assert main["renders"][0]["file"].endswith("work/warm-up.wav")  # never measured
+    # Each voice's templates are rendered with the others muted, as its stem is.
     assert [r["file"].rsplit("/", 1)[1] for r in templates["renders"]] == [
         "warm-up.wav",
-        "templates.wav",
+        *(f"templates-{v}.wav" for v in ("kick", "clap", "chh", "ohh")),
     ]
+    assert [r.get("solo") for r in templates["renders"]] == [None, 1, 2, 3, 4]
     # Synth voices were rendered once by SuperCollider and load as samples.
     assert main["tracks"][0]["sample"] == str(outcome.folder / "sounds" / "kick.wav")
     assert (outcome.folder / "sounds" / "kick.wav").is_file()

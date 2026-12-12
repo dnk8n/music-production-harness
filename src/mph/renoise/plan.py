@@ -23,19 +23,34 @@ note; a clip stopped before its last bar gets a note-off (REQ-TRK-02).
 
 A melodic voice plays a sampled synth (REQ-REN-09): one sample per pitch,
 each on its own key with the keys between them sharing the nearest, and a
-second instrument for its accented notes. A note-off ends each note's gate,
+second instrument for its accented notes. A voice that sings (REQ-BEN-19) has
+an instrument for each syllable, plain and accented. A note-off ends each note's gate,
 and a note tied into the next makes that one glide (0Gxx) instead of
 starting again. Every song sets the track headroom to 0 dB (REQ-REN-12) and
 16 ticks a line, Renoise's most, so automation is read as often as Renoise
 can (REQ-REN-11); the glide speeds count in them.
+
+A voice can play a plug-in instead (REQ-REN-13): its track's instrument
+loads the plug-in by name, then its patch (the plug-in's own saved state, as
+Renoise keeps it) and any parameters by the value they show. Its notes go in
+at their MIDI numbers, which Renoise sends the plug-in as they are (middle C
+is C-5, an octave above the key a sample plays its own pitch on), a hit at
+middle C, with a note-off where each note's gate ends; a
+chord's notes play side by side in note columns of their own, and a tied
+note overlaps the next, in the other columns, so the plug-in plays legato.
+A choked plug-in voice also gets a Choke in the mixer (mixplan). A song with
+a plug-in starts with a lead-in, an empty pattern of whole bars, at least
+LEAD_IN_S long, because Surge XT loses the notes that start just after a
+render starts; whoever reads a render cuts the lead-in off (``lead_in_s``).
 """
 
 from __future__ import annotations
 
 import functools
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from mph.bench.score import Event, Score, events
 from mph.renoise import mixplan
@@ -53,11 +68,16 @@ FINE_TUNE_STEPS = 128  # per semitone
 FINE_TUNE_LIMIT = 127
 CLIP_KEYS = 120 - 48  # clips sit on keys from C-4 (48) to B-9 (119)
 TOP_NOTE = 119  # B-9
-MIDI_OFFSET = 12  # Renoise's C-4 (48) is MIDI's middle C (60)
+MIDI_OFFSET = 12  # a sample made at MIDI's middle C (60) plays its own pitch on C-4 (48)
+HIT_PITCH = 60  # a plug-in voice's hit plays middle C, MIDI's 60: C-5 (REQ-REN-13)
 TPL = 16  # ticks per line: Renoise's most (REQ-REN-11); glide speeds count in them
 GLIDE_STEPS = 16  # 0Gxx glides in sixteenths of a semitone a tick
 FASTEST_GLIDE = 0xFF
 HEADROOM_DB = 0.0  # REQ-REN-12
+MAX_COLUMNS = 12  # note columns in a Renoise track
+PLAIN_VELOCITY = 0.75  # a plug-in voice's plain notes beside its accents (REQ-REN-13)
+LEAD_IN_S = 2.0  # a song with a plug-in starts with at least this long, in whole bars (REQ-REN-13)
+LEAD_IN_NAME = "lead-in"
 CHANCE_LPB = 16  # the most chance asks for: a 64th note, a voice's closest strikes, a line
 CHANCE_TRIPLET_LPB = 24  # with triplets (REQ-REN-06)
 OFF_SLACK_S = 0.008  # an off this close before a note on its line gives way: the note cuts in time
@@ -73,13 +93,62 @@ class Zone:
 
 
 @dataclass(frozen=True, slots=True)
-class Synth:
-    """A melodic voice's sampled synth (REQ-REN-09)."""
+class Family:
+    """One instrument of a sampled synth (REQ-REN-09): its plain or accented
+    notes, sung on one syllable or on none (REQ-BEN-19)."""
 
-    zones: tuple[Zone, ...]  # plain notes
-    accents: tuple[Zone, ...] = ()  # accented notes, a second instrument
+    zones: tuple[Zone, ...]
+    accent: bool = False
+    syllable: str = ""
+
+    def name(self, voice: str) -> str:
+        """The instrument's name: the voice's, then its syllable, then "accent"."""
+        return " ".join(p for p in (voice, self.syllable, "accent" if self.accent else "") if p)
+
+
+@dataclass(frozen=True, slots=True)
+class Synth:
+    """A melodic voice's sampled synth (REQ-REN-09): its first family is its
+    track's instrument, and each of the others an instrument of its own."""
+
+    families: tuple[Family, ...]
     release_s: float = 0.0  # the synth's release after a note-off
     glide_s: float = 0.0  # how long a slide takes; 0 is at once
+    # Renoise clips a float sample above full scale when it loads it, so samples
+    # that peak above 1.0 are lowered by this to peak at 1.0, and it goes back on
+    # their volume.
+    boost: float = 1.0
+
+    def family(self, event: Event) -> int:
+        """The instrument a note plays: the one for its syllable and accent, or
+        for its syllable plain when the synth has no accented samples."""
+        found = {(f.syllable, f.accent): n for n, f in enumerate(self.families)}
+        return found.get((event.syllable, event.accent), found.get((event.syllable, False), 0))
+
+
+@dataclass(frozen=True, slots=True)
+class Setting:
+    """One parameter of a plug-in, set to the value it shows (REQ-REN-13), in
+    the units a mixer device's settings use (REQ-REN-10): "Hz", "ms", "dB",
+    "%", "number", "choice" (its text), "fraction" of its range or "raw"."""
+
+    name: str
+    value: float | str
+    unit: str = "choice"
+    shows: str = ""  # what it must show once set, as a lab recipe's knob did (REQ-REN-15)
+
+
+@dataclass(frozen=True, slots=True)
+class Plugin:
+    """A voice's plug-in instrument (REQ-REN-13, REQ-REN-15)."""
+
+    name: str  # as Renoise lists it, e.g. "Surge XT"
+    kind: str = ""  # "AU" or "VST3" when it matters which; "" takes the first found
+    chunk: str = ""  # its patch, as Renoise keeps the plug-in's state (base64); "" keeps its own
+    settings: tuple[Setting, ...] = ()  # set after the patch, in order
+    describe: bool = False  # report what every parameter shows across its range (first)
+    types: int = 0  # how many of the first settings pick a type: a block is played after them
+    transpose: int = 0  # semitones every note it gets is moved by (REQ-REN-15)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,12 +157,13 @@ class Track:
 
     name: str
     sample: str  # the sound file Renoise loads (read in place, never written)
-    gain: float  # linear, on the sample's volume (REQ-BEN-09)
+    gain: float  # linear, on the sample's volume (REQ-BEN-09), or the plug-in's
     semitones: float = 0.0  # pitch change, e.g. to fit a break to the tempo
     slices: tuple[int, ...] = ()  # slice start frames in the sample
     # A clip voice's (file, name), one sample each; None for any other voice.
     clips: tuple[tuple[str, str], ...] | None = None
     synth: Synth | None = None  # a melodic voice's sampled synth
+    plugin: Plugin | None = None  # a voice that plays a plug-in (REQ-REN-13)
 
 
 def lpb(score: Score) -> int:
@@ -153,6 +223,22 @@ def seconds_per_line(score: Score) -> float:
     return score.beat_s / lpb(score)
 
 
+def lead_in_bars(score: Score) -> int:
+    """How many empty bars a song with a plug-in starts with (REQ-REN-13): Surge
+    XT loses the notes that start in a render's first moments, up to 0.39 s
+    on Dean's Mac (2026-12-05), so the music starts at least LEAD_IN_S in."""
+    return max(1, math.ceil(round(LEAD_IN_S / score.bar_s, 6)))
+
+
+def lead_in_s(song: Mapping[str, Any]) -> float:
+    """How long a planned song's lead-in lasts, which every render of it
+    starts with and its reader cuts off; 0 for a song with none."""
+    lead = song.get("lead")
+    if not lead:
+        return 0.0
+    return float(lead["lines"]) * 60.0 / float(song["bpm"]) / float(song["lpb"])
+
+
 def pattern_lines(score: Score) -> int:
     return BARS_A_PATTERN * BEATS_A_BAR * lpb(score)
 
@@ -175,8 +261,17 @@ def volume(velocity: float) -> int:
 
 
 def renoise_note(pitch: int) -> int:
-    """A MIDI note as Renoise numbers it (C-4 is 48), kept on the keyboard."""
+    """The key a sample made at MIDI note ``pitch`` sits on and plays its own
+    pitch from, as Renoise numbers keys (C-4, 48, for middle C), kept on the
+    keyboard. A plug-in's notes are their MIDI numbers instead (``plugin_note``)."""
     return min(max(pitch - MIDI_OFFSET, 0), TOP_NOTE)
+
+
+def plugin_note(pitch: int) -> int:
+    """The note that reaches a plug-in as MIDI note ``pitch``: Renoise sends a
+    note's value as its MIDI number, so middle C (60) is C-5 (REQ-REN-13).
+    Kept on the keyboard."""
+    return min(max(pitch, 0), TOP_NOTE)
 
 
 def glide_speed(interval: int, glide_s: float, line_s: float) -> int:
@@ -258,8 +353,9 @@ def _gate_offs(own: Sequence[Event]) -> list[float]:
 
 
 def melodic_notes(score: Score, events: Sequence[Event], track: Track) -> list[dict[str, Data]]:
-    """A melodic voice's notes: each pitch, its velocity and whether it's
-    accented; a tied note's successor glides; note-offs end the gates."""
+    """A melodic voice's notes: each pitch, its velocity and which instrument
+    it plays (accented, or for its syllable); a tied note's successor glides;
+    note-offs end the gates."""
     synth = track.synth
     assert synth is not None  # noqa: S101 - only melodic tracks come here
     line_s = seconds_per_line(score)
@@ -274,7 +370,8 @@ def melodic_notes(score: Score, events: Sequence[Event], track: Track) -> list[d
             note["glide"] = glide_speed(interval, synth.glide_s, line_s)
         else:
             note["volume"] = volume(event.velocity)
-            note["accent"] = event.accent and bool(synth.accents)
+            if family := synth.family(event):
+                note["sound"] = family  # into the track's other instruments, from 1
         placed.append((line, delay, note))
         taken.add(line)
     for time_s in _gate_offs(own):
@@ -285,11 +382,22 @@ def melodic_notes(score: Score, events: Sequence[Event], track: Track) -> list[d
     return [note for _, _, note in sorted(placed, key=lambda p: (p[0], p[1]))]
 
 
-def notes(score: Score, events: Sequence[Event], name: str) -> list[dict[str, Data]]:
+def hit_held_s(score: Score) -> float:
+    """How long a plug-in holds a hit before its note-off: a sixteenth note, as
+    the Surge XT lab plays one (REQ-REN-13)."""
+    return score.beat_s / 4
+
+
+def notes(
+    score: Score, events: Sequence[Event], name: str, *, held_s: float = 0.0
+) -> list[dict[str, Data]]:
+    """A voice's hits, slices or clips, each cut where it must stop and, with
+    ``held_s``, let go that long after it starts unless the next comes first."""
     line_s = seconds_per_line(score)
     placed: list[tuple[int, int, dict[str, Data]]] = []
     taken: set[int] = set()
-    for event in (e for e in events if e.voice == name):
+    own = [e for e in events if e.voice == name]
+    for event in own:
         line, delay = place(event.time_s, line_s)
         note: dict[str, Data] = {"line": line, "delay": delay, "volume": volume(event.velocity)}
         if event.slice:
@@ -298,13 +406,133 @@ def notes(score: Score, events: Sequence[Event], name: str) -> list[dict[str, Da
             note["clip"] = event.clip
         placed.append((line, delay, note))
         taken.add(line)
-    for time_s in _offs(score, events, name):
+    offs = _offs(score, events, name)
+    if held_s:
+        starts = sorted(e.time_s for e in own)
+        nexts = [*starts[1:], math.inf][: len(starts)]
+        offs += [t + held_s for t, after in zip(starts, nexts, strict=True) if after > t + held_s]
+    for time_s in sorted(offs):
         line, delay = place(time_s, line_s)
         if line not in taken:  # a new note on that line cuts the old one anyway
             off: dict[str, Data] = {"line": line, "delay": delay, "volume": 0, "off": True}
             placed.append((line, delay, off))
             taken.add(line)
     return [note for _, _, note in sorted(placed, key=lambda p: (p[0], p[1]))]
+
+
+def note_columns(score: Score, events: Sequence[Event], name: str) -> int:
+    """How many note columns a plug-in voice plays in (REQ-REN-13): one for
+    each note of its chord, and as many again if it ties notes (legato)."""
+    if not any(e.pitch for e in events if e.voice == name):
+        return 1
+    width = len(score.voice(name).chord) or 1
+    ties = any(e.tie for e in events if e.voice == name)
+    count = width * 2 if ties else width
+    if count > MAX_COLUMNS:
+        raise ValueError(
+            f"{name}: a tied {width}-note chord needs {count} note columns; a track has "
+            f"{MAX_COLUMNS}"
+        )
+    return count
+
+
+def _just_after(time_s: float, line_s: float) -> tuple[int, int]:
+    """The delay step after the one ``time_s`` falls on."""
+    line, delay = place(time_s, line_s)
+    return (line + 1, 0) if delay + 1 == DELAY_STEPS else (line, delay + 1)
+
+
+def _banks(own: Sequence[Event], width: int) -> list[range]:
+    """Each note's note columns, from 1: a tie moves the next note to the other set."""
+    found: list[range] = []
+    bank = 0
+    for n in range(len(own)):
+        if n and own[n - 1].tie:
+            bank = 1 - bank
+        found.append(range(bank * width + 1, (bank + 1) * width + 1))
+    return found
+
+
+def _plugin_off(own: Sequence[Event], n: int, line_s: float) -> tuple[int, int] | None:
+    """Where note ``n``'s note-off goes; None when the next note ends it."""
+    event = own[n]
+    later = own[n + 1].time_s if n + 1 < len(own) else math.inf
+    end = event.time_s + event.length_s
+    if event.tie and later < math.inf:
+        return _just_after(later, line_s)  # held until the next has started
+    if later > end + 1e-9:
+        return place(end, line_s)
+    return None  # the next note starts first, in the same columns
+
+
+def plain_velocity(own: Sequence[Event]) -> float:
+    """How hard a melodic plug-in voice's plain notes are hit (REQ-REN-13):
+    softer than its accents, if it has any, since velocity is how a plug-in
+    hears an accent."""
+    return PLAIN_VELOCITY if any(e.accent for e in own) else 1.0
+
+
+def plugin_notes(
+    score: Score, events: Sequence[Event], name: str, transpose: int = 0
+) -> list[dict[str, Data]]:
+    """A plug-in voice's notes (REQ-REN-13): MIDI notes at their pitch and
+    velocity, a chord's notes side by side in note columns of their own, and a
+    note-off in each where its gate ends. A note tied into the next is held
+    until just after that one starts in the other columns, so the plug-in
+    hears them overlap and plays them legato (gliding, if it's set to). A new
+    note in the same columns ends the one before. In a voice with accents, a
+    plain note is hit softer than an accented one: velocity is how a plug-in
+    hears an accent. A hit plays middle C (C-5) for a sixteenth note. Every note is
+    moved by ``transpose`` semitones, for a patch made to sound away from the
+    keys it's played on (REQ-REN-15)."""
+    own = sorted((e for e in events if e.voice == name), key=lambda e: e.time_s)
+    if not any(e.pitch for e in own):
+        key = plugin_note(HIT_PITCH + transpose)
+        hits = notes(score, events, name, held_s=hit_held_s(score))
+        return [hit if hit.get("off") else {**hit, "note": key} for hit in hits]
+    shape = score.voice(name).chord or (0,)
+    line_s = seconds_per_line(score)
+    banks = _banks(own, len(shape))
+    plain = plain_velocity(own)
+    placed: dict[tuple[int, int], tuple[int, dict[str, Data]]] = {}  # a column's one note a line
+    for event, columns in zip(own, banks, strict=True):
+        line, delay = place(event.time_s, line_s)
+        hit = volume(event.velocity * (1.0 if event.accent else plain))
+        for column, above in zip(columns, shape, strict=True):
+            pitch = event.pitch + above + transpose
+            entry: dict[str, Data] = {"note": plugin_note(pitch), "volume": hit}
+            placed.setdefault((line, column), (delay, entry))
+    for n, columns in enumerate(banks):
+        if (off := _plugin_off(own, n, line_s)) is not None:
+            for column in columns:
+                placed.setdefault((off[0], column), (off[1], {"volume": 0, "off": True}))
+    ordered = sorted(placed.items(), key=lambda p: (p[0][0], p[1][0], p[0][1]))
+    return [
+        {"line": line, "delay": delay, "column": column, **entry}
+        for (line, column), (delay, entry) in ordered
+    ]
+
+
+def _plugin(plugin: Plugin) -> dict[str, Data]:
+    """A plug-in as the tool loads it (REQ-REN-13)."""
+    found: dict[str, Data] = {"name": plugin.name}
+    if plugin.kind:
+        found["kind"] = plugin.kind
+    if plugin.chunk:
+        found["chunk"] = plugin.chunk
+    settings: list[Data] = []
+    for setting in plugin.settings:
+        entry: dict[str, Data] = {"name": setting.name, "value": setting.value}
+        entry["unit"] = setting.unit
+        if setting.shows:
+            entry["shows"] = setting.shows
+        settings.append(entry)
+    found["settings"] = settings
+    if plugin.types:
+        found["types"] = plugin.types
+    if plugin.describe:
+        found["describe"] = True
+    return found
 
 
 def lines_for(seconds: float, line_s: float) -> int:
@@ -348,33 +576,45 @@ def _track_plan(score: Score, events: Sequence[Event], track: Track) -> dict[str
     found: dict[str, Data] = {
         "name": track.name,
         "sample": track.sample,
-        "volume": round(track.gain, 6),
+        "volume": round(track.gain * (track.synth.boost if track.synth else 1.0), 6),
         "transpose": transpose,
         "fine_tune": fine_tune,
         "slices": list(track.slices),
     }
     if track.clips is not None:
         found["clips"] = [{"file": file, "name": name} for file, name in track.clips]
+    if track.plugin is not None:
+        found["plugin"] = _plugin(track.plugin)
+        found["columns"] = note_columns(score, events, track.name)
+        found["notes"] = plugin_notes(score, events, track.name, track.plugin.transpose)
+        return found
     if track.synth is None:
         found["notes"] = notes(score, events, track.name)
         return found
-    found["zones"] = _zones(track.synth.zones)
-    if track.synth.accents:
-        found["accents"] = _zones(track.synth.accents)
+    own = track.synth.families[0]
+    found["label"] = own.name(track.name)
+    found["zones"] = _zones(own.zones)
     found["release"] = round(track.synth.release_s, 6)
     found["notes"] = melodic_notes(score, events, track)
     return found
 
 
-def _instruments(plans: Sequence[dict[str, Data]]) -> int:
-    """Gives each track its instrument, after them each accent instrument in
-    track order, and returns how many there are."""
+def _instruments(plans: Sequence[dict[str, Data]], tracks: Sequence[Track]) -> int:
+    """Gives each track its instrument, after them each of a sampled synth's
+    other instruments (accented, or for a syllable) in track order, and
+    returns how many there are."""
     count = len(plans)
-    for index, found in enumerate(plans, start=1):
+    for index, (found, track) in enumerate(zip(plans, tracks, strict=True), start=1):
         found["instrument"] = index
-        if "accents" in found:
+        more: list[Data] = []
+        for family in track.synth.families[1:] if track.synth else ():
             count += 1
-            found["accent_instrument"] = count
+            entry: dict[str, Data] = {"name": family.name(track.name)}
+            entry["zones"] = _zones(family.zones)
+            entry["instrument"] = count
+            more.append(entry)
+        if more:
+            found["more"] = more
     return count
 
 
@@ -389,11 +629,14 @@ def song(
     seconds: float | None = None,
 ) -> dict[str, Data]:
     """One song for the bridge tool: the plan, its mixer if the score mixes or
-    ducks (REQ-REN-10, REQ-REN-11), where to save it, and what to render."""
+    ducks (REQ-REN-10, REQ-REN-11), where to save it, and what to render. A
+    song with a plug-in starts with its lead-in (REQ-REN-13): ``lead_in_s`` says
+    how much of each render to cut."""
     line_s = seconds_per_line(score)
     lines = lines_for(score.length_s if seconds is None else seconds, line_s)
     plans = [_track_plan(score, events, track) for track in tracks]
     lengths = [length for length, _ in pattern_lengths(score, lines)]
+    bar_lines = BEATS_A_BAR * lpb(score)
     found: dict[str, Data] = {
         "bpm": score.bpm,
         "lpb": lpb(score),
@@ -403,13 +646,22 @@ def song(
         "lines": lines,
         "rate": rate,
         "save": save,
-        "instruments": _instruments(plans),
+        "instruments": _instruments(plans, tracks),
         "tracks": plans,
         "renders": list(renders),
     }
-    bar_lines = BEATS_A_BAR * lpb(score)
+    plugged = {track.name for track in tracks if track.plugin is not None}
+    if plugged:
+        found["lead"] = {"lines": lead_in_bars(score) * bar_lines, "name": LEAD_IN_NAME}
     mixer = mixplan.plan(
-        score, events, lengths, line_s=line_s, lpb=lpb(score), bar_lines=bar_lines, tpl=TPL
+        score,
+        events,
+        lengths,
+        line_s=line_s,
+        lpb=lpb(score),
+        bar_lines=bar_lines,
+        tpl=TPL,
+        plugged=plugged,
     )
     if mixer is not None:
         found["mix"] = mixer

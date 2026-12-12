@@ -12,13 +12,16 @@ import sys
 from collections.abc import Sequence
 from contextlib import closing, nullcontext
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from mph.bench import feedback, jit, rerender, score
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import db
 from mph.config import Config
 from mph.proc import Runner
+
+if TYPE_CHECKING:
+    from mph.renoise.bridge import Session
 
 RENDERS = "renders"
 
@@ -61,9 +64,15 @@ def render_on_demand(cfg: Config, runner: Runner, home: Path) -> jit.RenderOne:
 
         before = len(session.kept)
         catalogue = cfg.data_dir / db.FILENAME
-        with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
-            render.run(benchmark_id, cfg, runner, conn, home=home, variant=variant, session=session)
-        return " ".join(kept.note() for kept in session.kept[before:])
+        try:
+            with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
+                render.run(
+                    benchmark_id, cfg, runner, conn, home=home, variant=variant, session=session
+                )
+        finally:
+            still_open = bridge.finish(runner, session)  # leave no Renoise open (REQ-REN-03)
+        notes = [kept.note() for kept in session.kept[before:]]
+        return " ".join([*notes, still_open] if still_open else notes)
 
     return render_one
 
@@ -140,18 +149,51 @@ def cmd_render(
     variants: Sequence[str] = (),
     force: bool = False,
 ) -> int:
-    from mph.bench import kit, render, sc  # noqa: PLC0415 - heavy audio imports, on demand
     from mph.renoise import bridge  # noqa: PLC0415
 
     chosen = score.available() if render_all else ids
     if not chosen:
         print("name a benchmark (see `mph bench list`) or use --all", file=sys.stderr)
         return 2
+    session = bridge.Session()  # one Renoise, started by mph, for every job (REQ-REN-03)
+    try:
+        failed, skipped = _render_jobs(
+            cfg, runner, _jobs(chosen, variants), engine=engine, home=home, force=force,
+            session=session,
+        )  # fmt: skip
+    finally:
+        if still_open := bridge.finish(runner, session):  # leave no Renoise open (REQ-REN-03)
+            print(f"\n{still_open}", file=sys.stderr)
+    for kept in session.kept:  # songs someone had open in Renoise (REQ-REN-08)
+        print(f"\n{kept.note()}")
+    if skipped:
+        print(
+            f"\n{skipped} skipped: resolved, or nothing changed since their newest render. "
+            "--force-rerender renders them anyway."
+        )
+    print("\nlisten and rate them: mph bench serve")
+    return 1 if failed else 0
+
+
+def _render_jobs(
+    cfg: Config,
+    runner: Runner,
+    jobs: Sequence[tuple[str, str, bool]],
+    *,
+    engine: str,
+    home: Path | None,
+    force: bool,
+    session: Session,
+) -> tuple[int, int]:
+    """Renders each job that needs it, in one Renoise session; returns how
+    many failed and how many were skipped."""
+    from mph.bench import kit, render, sc  # noqa: PLC0415 - heavy audio imports, on demand
+    from mph.renoise import bridge  # noqa: PLC0415
+
     catalogue = cfg.data_dir / db.FILENAME
     failed = skipped = 0
-    session = bridge.Session()  # one Renoise, started by mph, for every job (REQ-REN-03)
     with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
-        for benchmark_id, variant, named in _jobs(chosen, variants):
+        for benchmark_id, variant, named in jobs:
             if not named and (why := _cannot(benchmark_id, variant, home)):
                 print(f"{benchmark_id} [{variant}]: skipped, {why}")
                 continue
@@ -181,15 +223,7 @@ def cmd_render(
             print_report(outcome.report)
             print(f"  files  {outcome.folder}   (made in {outcome.report['engine']})")
             failed += not outcome.passed
-    for kept in session.kept:  # songs someone had open in Renoise (REQ-REN-08)
-        print(f"\n{kept.note()}")
-    if skipped:
-        print(
-            f"\n{skipped} skipped: resolved, or nothing changed since their newest render. "
-            "--force-rerender renders them anyway."
-        )
-    print("\nlisten and rate them: mph bench serve")
-    return 1 if failed else 0
+    return failed, skipped
 
 
 def _decide(

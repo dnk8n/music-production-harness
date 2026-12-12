@@ -16,12 +16,14 @@ one catalogue sound pinned by its hash with the reason it was picked
 A track (spec/components/tracks.md) adds sections that say which voices play
 in which bars (REQ-TRK-01), clip voices that play whole bars of a recording,
 cued by the sections or by the voice's own ``cues`` (REQ-TRK-02, REQ-TRK-07),
+phrase voices whose written lines are cued the same way (REQ-TRK-08),
 excerpts: a block of a track's bars as a score of its own (REQ-TRK-03), and a
 sample rate of its own (REQ-TRK-06).
 
-Rows can hold several bars, split by ``|`` (REQ-BEN-17), and a melodic voice
-can play a chord shape on every note (REQ-BEN-18). A score can mix its voices
-through strips, sends and automation (spec/components/mix.md, ``mix.py``).
+Rows can hold several bars, split by ``|`` (REQ-BEN-17), a melodic voice can
+play a chord shape on every note (REQ-BEN-18), and a ``syllables`` row makes
+it sing (REQ-BEN-19). A score can mix its voices through strips, sends and
+automation (spec/components/mix.md, ``mix.py``).
 
 A voice can play like a person (REQ-BEN-20): ghost, maybe, double-tapped and
 fumbled notes in its grid, and chances to miss, double or fumble any note and
@@ -38,12 +40,13 @@ import math
 import random
 import re
 import tomllib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import Any, TypeGuard
 
 from mph.bench import mix, projects
 from mph.bench.mix import MixError, Send, Strip
+from mph.renoise import surge
 
 STEPS = 16  # sixteenths in a bar: the usual grid
 TRIPLETS = 12  # eighth-note triplets in a bar: a triplet grid (REQ-BEN-13)
@@ -74,8 +77,17 @@ CUE = ":"  # in a section's play list, "source:train" cues the clip "train" (REQ
 EXCERPT_KEYS = frozenset({"id", "title", "hear", "project", "excerpt"})  # REQ-TRK-03
 BAR = "|"  # between the bars of a row that holds several (REQ-BEN-17)
 MAX_CHORD = 8  # notes in one chord shape (REQ-BEN-18)
+MASTERING_KEYS = ("maximizer", "loudness")  # in [master], besides its strip (REQ-MST-01, 05)
+BOOST_DB = (0.0, 18.0)  # what Renoise 3.5.4's Maximizer shows (renoise-check, 2026-12-12)
+CEILING_DB = (-6.0, 0.0)  # it goes to +3 dB, which would clip
+LOUDNESS_LUFS = (-40.0, 0.0)
 CHORD_RANGE = (-24, 36)  # semitones from the note
 RATES = (44100, 48000, 88200, 96000, 176400, 192000)  # a track's own rate (REQ-TRK-06)
+ONSETS = ("", "h", "y", "w", "l", "m", "n", "d", "b")  # a syllable's consonant (REQ-BEN-19)
+VOWELS = ("a", "e", "i", "o", "u")
+HUM = "m"  # a syllable of its own: a hum
+SYLLABLE = re.compile(rf"[{''.join(ONSETS)}]?[{''.join(VOWELS)}]|{HUM}")
+PHRASE_ROWS = frozenset({"gate", "notes", "accent", "slide", "syllables"})  # REQ-TRK-08
 
 
 class ScoreError(ValueError):
@@ -131,6 +143,23 @@ class Clip:
 
 
 @dataclass(frozen=True, slots=True)
+class Phrase:
+    """A written line of a phrase voice, cued like a clip (REQ-TRK-08): a gate,
+    notes and the other melodic rows, a bar or more long."""
+
+    name: str
+    grid: str  # the gate, its bars split by "|"
+    notes: tuple[str, ...]
+    accents: str = ""
+    slides: str = ""
+    syllables: tuple[str, ...] = ()  # REQ-BEN-19
+
+    @property
+    def bars(self) -> int:
+        return len(bars_of(self.grid))
+
+
+@dataclass(frozen=True, slots=True)
 class Section:
     """Bars of an arranged score and the voices that play in them (REQ-TRK-01)."""
 
@@ -164,9 +193,51 @@ class Play:
     plays before it ends or is stopped (REQ-TRK-02)."""
 
     voice: str
-    clip: int  # into the voice's clips, from 0
+    clip: int  # into the voice's clips, or its phrases (REQ-TRK-08), from 0
     bar: int  # of the score, from 1
     bars: int
+
+
+@dataclass(frozen=True, slots=True)
+class Turn:
+    """A knob the Renoise take turns (REQ-REN-15), one a Surge XT lab recipe
+    turned or one the track needs turned: its name, what it shows, and its raw
+    value, from 0 to 1."""
+
+    name: str
+    shows: str
+    raw: float
+
+
+@dataclass(frozen=True, slots=True)
+class Route:
+    """A modulation routing the Renoise take writes into a voice's patch before
+    Surge XT loads it (REQ-REN-15): its source, as mph names Surge XT's, the
+    knob it moves, by its name in the patch's XML, and how far, in that knob's
+    own units."""
+
+    source: str  # e.g. "Voice LFO 1"
+    target: str  # e.g. "a_vca_level"
+    depth: float
+    output: int = 1  # which of a Formula modulator's outputs, from 1
+
+
+@dataclass(frozen=True, slots=True)
+class Plugged:
+    """How the Renoise take plays a voice (REQ-REN-15): a plug-in, a patch
+    file in its data folder, the knobs to turn, in order, how far its notes
+    move, whether the kick ducks it in that take too, the modulation
+    routings written into its patch, and that take's own gain on it."""
+
+    plugin: str  # as Renoise lists it, e.g. "Surge XT"
+    patch: str  # e.g. "patches_factory/Basses/Acid Classic.fxp"
+    kind: str = ""  # "AU" or "VST3" when it matters which
+    turn: tuple[Turn, ...] = ()
+    transpose: int = 0  # semitones every note the plug-in gets is moved by
+    ducked: bool = False  # one of the sidechain's targets in the Renoise take
+    route: tuple[Route, ...] = ()
+    formula: tuple[tuple[str, str], ...] = ()  # (an LFO's name in the patch, its Lua)
+    gain_db: float = 0.0  # the Renoise take's fader on it, after its level is matched
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,8 +260,11 @@ class Voice:
     clips: tuple[Clip, ...] = ()  # bars of the voice's recording, cued by sections (REQ-TRK-02)
     bar_one_s: float = 0.0  # where the recording's bar 1 starts
     chord: tuple[int, ...] = ()  # semitones above each note, one synth each (REQ-BEN-18)
-    cues: tuple[tuple[int, str], ...] = ()  # (bar, clip) cued inside sections (REQ-TRK-07)
+    cues: tuple[tuple[int, str], ...] = ()  # (bar, clip or phrase) cued in sections (REQ-TRK-07)
     strip: Strip | None = None  # its channel strip in a mix (REQ-MIX-01)
+    syllables: tuple[str, ...] = ()  # one per step: a syllable where a note starts, else "-"
+    phrases: tuple[Phrase, ...] = ()  # lines cued like clips (REQ-TRK-08)
+    renoise: Plugged | None = None  # what the Renoise take plays it on (REQ-REN-15)
     drop: float = 0.0  # the chance a note is missed (REQ-BEN-20)
     double: float = 0.0  # the chance a note is double-tapped
     fumble: float = 0.0  # the chance a note is fumbled: late and soft
@@ -199,7 +273,12 @@ class Voice:
 
     @property
     def melodic(self) -> bool:
-        return bool(self.notes)
+        return bool(self.notes or self.phrases)
+
+    @property
+    def sings(self) -> bool:
+        """True when its notes carry syllables (REQ-BEN-19): it's a vocal line."""
+        return bool(self.syllables) or any(p.syllables for p in self.phrases)
 
     @property
     def by_chance(self) -> bool:
@@ -247,6 +326,16 @@ class Sidechain:
     @property
     def active(self) -> bool:
         return self.depth_db > 0
+
+
+@dataclass(frozen=True, slots=True)
+class Mastering:
+    """Renoise's Maximizer, last on the master track (REQ-MST-01), and the
+    integrated loudness it is set to reach (REQ-MST-05)."""
+
+    boost: float  # dB into the Maximizer, set from measurement
+    ceiling: float  # dB it holds sample peaks under
+    loudness: float | None = None  # LUFS; None: unchecked, as in an excerpt
 
 
 @dataclass(frozen=True, slots=True)
@@ -299,6 +388,7 @@ class Score:
     rate: int = 0  # a track's own sample rate (REQ-TRK-06); 0 = the production rate
     sends: tuple[Send, ...] = ()  # shared effects (REQ-MIX-02)
     master: Strip | None = None  # the master strip (REQ-MIX-01)
+    mastering: Mastering | None = None  # Renoise's Maximizer (REQ-MST-01, REQ-MST-05)
     chance: bool = True  # False plays every note as written, in its place (REQ-BEN-20)
 
     @property
@@ -372,6 +462,7 @@ class Score:
             "rate": not self.rate,
             "sends": not self.sends,
             "master": self.master is None,
+            "mastering": self.mastering is None,
             "chance": self.chance,
         }
         for key in (k for k, empty in unused.items() if empty):
@@ -388,6 +479,9 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
         "chord": not voice.chord,
         "cues": not voice.cues,
         "strip": voice.strip is None,
+        "syllables": not voice.syllables,
+        "phrases": not voice.phrases,
+        "renoise": voice.renoise is None,
         "drop": not voice.drop,
         "double": not voice.double,
         "fumble": not voice.fumble,
@@ -396,12 +490,20 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
     }
     for key in (k for k, empty in unused.items() if empty):
         shape.pop(key)
+    if voice.renoise is not None:  # tables from before these keep their hashes
+        r = voice.renoise
+        for key, used in (("transpose", r.transpose), ("ducked", r.ducked), ("gain_db", r.gain_db)):
+            if not used:
+                shape["renoise"].pop(key)
     return shape
 
 
 def clip_start_s(score: Score, voice: Voice, clip: Clip) -> float:
     """Where a clip starts in its recording, in seconds (REQ-TRK-02)."""
     return voice.bar_one_s + (clip.first - 1) * score.bar_s
+
+
+Kind = tuple[int, int, bool, str]  # slice, pitch, accent, syllable
 
 
 @dataclass(frozen=True, slots=True)
@@ -416,14 +518,15 @@ class Event:
     tie: bool = False  # held into the next note, which glides instead of retriggering
     length_s: float = 0.0  # how long a melodic note or a clip plays (0 for hits)
     clip: int = 0  # a clip voice's cue: its clip, from 1 (REQ-TRK-02)
+    syllable: str = ""  # what a sung note sings (REQ-BEN-19)
     offset_s: float = 0.0  # how far chance moved it from its step (REQ-BEN-20)
     strike: int = 0  # 1 for a double tap's second strike
     fumbled: bool = False
 
     @property
-    def kind(self) -> tuple[int, int, bool]:
+    def kind(self) -> Kind:
         """What makes two hits of a voice sound alike, for templates."""
-        return self.slice, self.pitch, self.accent
+        return self.slice, self.pitch, self.accent, self.syllable
 
     def sample(self, rate: int) -> int:
         return round(self.time_s * rate)
@@ -671,6 +774,204 @@ def _strip(name: str, raw: dict[str, Any]) -> Strip | None:
         raise ScoreError(str(exc)) from exc
 
 
+def _tokens(text: object) -> tuple[str, ...]:
+    """A row's entries, bar lines left out: notes or syllables."""
+    return tuple(n for n in str(text).split() if n != BAR)
+
+
+PLUGGED_KEYS = (
+    "plugin",
+    "patch",
+    "kind",
+    "turn",
+    "route",
+    "formula",
+    "transpose",
+    "ducked",
+    "gain_db",
+)
+PLUGIN_KINDS = ("", "AU", "VST3")
+TRANSPOSE_LIMIT = 48  # semitones either way: four octaves
+PLUGGED_GAIN_DB = (-30.0, 12.0)  # as far as a level-matching gain goes (REQ-BEN-09)
+
+
+def _turn(where: str, entry: object) -> Turn:
+    """One knob of a recipe: [name, what it shows, raw value from 0 to 1]."""
+    if isinstance(entry, list) and len(entry) == 3:  # noqa: PLR2004 - name, shows, raw
+        name, shows, raw = entry
+        number = isinstance(raw, int | float) and not isinstance(raw, bool) and 0 <= raw <= 1
+        if isinstance(name, str) and name.strip() and isinstance(shows, str) and number:
+            return Turn(name.strip(), shows, float(raw))
+    raise ScoreError(
+        f"{where}: turn lists [knob, what it shows, raw value from 0 to 1], "
+        'like [["A Osc 1 Type", "Sine", 0.0909]]'
+    )
+
+
+STORAGE_NAME = re.compile(r"[a-z]\w*")  # a Surge XT knob's name in a patch's XML
+
+
+FORMULA_OUTPUTS = 8  # a Formula modulator's outputs
+
+
+def _route(where: str, entry: object) -> Route:
+    """One modulation routing: [source, the knob's name in the patch, depth],
+    and the output of a Formula modulator it takes, from 1, when not the first."""
+    if isinstance(entry, list) and len(entry) in (3, 4):
+        source, target, depth, *rest = entry
+        output = rest[0] if rest else 1
+        if (
+            isinstance(source, str)
+            and isinstance(target, str)
+            and STORAGE_NAME.fullmatch(target)
+            and isinstance(depth, int | float)
+            and not isinstance(depth, bool)
+            and math.isfinite(depth)
+            and isinstance(output, int)
+            and not isinstance(output, bool)
+            and 1 <= output <= FORMULA_OUTPUTS
+        ):
+            if source not in surge.SOURCES:
+                known = ", ".join(surge.SOURCES)
+                raise ScoreError(f"{where}: route's sources are {known}, not {source!r}")
+            return Route(source, target, float(depth), output)
+    raise ScoreError(
+        f"{where}: route lists [source, the knob's name in the patch, depth], and a "
+        f"formula's output from 1 to {FORMULA_OUTPUTS} after it when not the first, "
+        'like [["Voice LFO 1", "a_vca_level", -48], ["Scene LFO 1", "a_pan", 1, 4]]'
+    )
+
+
+def _formulas(where: str, raw: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """A built voice's Formula modulators: each LFO, by its name in the patch, and its Lua."""
+    entries = raw.get("formula", {})
+    if isinstance(entries, dict) and all(
+        surge.LFO.fullmatch(name) and isinstance(code, str) and code.strip()
+        for name, code in entries.items()
+    ):
+        return tuple(entries.items())
+    raise ScoreError(
+        f"{where}: formula gives an LFO, by its name in the patch (a_lfo0 to a_lfo5 are "
+        "scene A's voice LFOs, a_lfo6 to a_lfo11 its scene LFOs, b_ for scene B), "
+        'its Lua, like formula = { a_lfo6 = "function process(state) ... end" }'
+    )
+
+
+def _routes(where: str, raw: dict[str, Any]) -> tuple[Route, ...]:
+    """A built voice's modulation routings, each source and knob once (REQ-REN-15)."""
+    entries = raw.get("route", [])
+    if not isinstance(entries, list):
+        raise ScoreError(f"{where}: route is a list of modulation routings")
+    routes = tuple(_route(where, entry) for entry in entries)
+    pairs = [(r.source, r.output, r.target) for r in routes]
+    if twice := sorted({p for p in pairs if pairs.count(p) > 1}):
+        source, output, target = twice[0]
+        which = f"{source}'s output {output}" if output > 1 else source
+        raise ScoreError(f"{where} routes {which} to {target} twice")
+    return routes
+
+
+def _plugged(name: str, raw: object) -> Plugged:
+    """A voice's renoise table (REQ-REN-15)."""
+    where = f"voice {name}: renoise"
+    if not isinstance(raw, dict):
+        raise ScoreError(f"{where} is a table of its own, [voices.{name}.renoise]")
+    unknown = sorted(set(raw) - set(PLUGGED_KEYS))
+    if unknown:
+        raise ScoreError(f"{where} has no {', '.join(unknown)}: it takes {', '.join(PLUGGED_KEYS)}")
+    plugin, patch, kind = raw.get("plugin"), raw.get("patch"), raw.get("kind", "")
+    if not isinstance(plugin, str) or not plugin.strip():
+        raise ScoreError(f'{where} names the plug-in, as Renoise lists it: plugin = "Surge XT"')
+    parts = patch.replace("\\", "/").split("/") if isinstance(patch, str) else []
+    if not parts or not parts[-1].endswith(".fxp") or parts[0] == "" or ".." in parts:
+        raise ScoreError(
+            f"{where} names a patch file inside the plug-in's data folder, like "
+            'patch = "patches_factory/Basses/Acid Classic.fxp"'
+        )
+    if kind not in PLUGIN_KINDS:
+        raise ScoreError(f'{where}: kind is "AU" or "VST3", or left out')
+    turns = raw.get("turn", [])
+    if not isinstance(turns, list):
+        raise ScoreError(f"{where}: turn is a list of knobs")
+    knobs = tuple(_turn(where, t) for t in turns)
+    names = [k.name for k in knobs]
+    if twice := sorted({n for n in names if names.count(n) > 1}):
+        raise ScoreError(f"{where} turns {', '.join(twice)} twice: a recipe turns each knob once")
+    return Plugged(
+        plugin.strip(),
+        "/".join(parts),
+        str(kind),
+        knobs,
+        _transpose(where, raw),
+        _ducked(where, raw),
+        _routes(where, raw),
+        _formulas(where, raw),
+        _plugged_gain(where, raw),
+    )
+
+
+def _transpose(where: str, raw: dict[str, Any]) -> int:
+    """How far a plug-in voice's notes are moved, in whole semitones (REQ-REN-15)."""
+    transpose = raw.get("transpose", 0)
+    whole = isinstance(transpose, int) and not isinstance(transpose, bool)
+    if whole and abs(transpose) <= TRANSPOSE_LIMIT:
+        return int(transpose)
+    raise ScoreError(
+        f"{where}: transpose is a whole number of semitones from -{TRANSPOSE_LIMIT} to "
+        f"{TRANSPOSE_LIMIT}, like transpose = 24 for two octaves up"
+    )
+
+
+def _ducked(where: str, raw: dict[str, Any]) -> bool:
+    """Whether the kick ducks a plug-in voice in the Renoise take (REQ-REN-15)."""
+    ducked = raw.get("ducked", False)
+    if isinstance(ducked, bool):
+        return ducked
+    raise ScoreError(f"{where}: ducked is true or false, like ducked = true")
+
+
+def _plugged_gain(where: str, raw: dict[str, Any]) -> float:
+    """The Renoise take's own gain on a plug-in voice, in dB (REQ-REN-15)."""
+    gain, (low, high) = raw.get("gain_db", 0.0), PLUGGED_GAIN_DB
+    if _number(gain) and low <= gain <= high:
+        return float(gain)
+    raise ScoreError(f"{where}: gain_db is dB from {low:g} to {high:g}, like gain_db = -6")
+
+
+def _check_ducked(score: Score) -> None:
+    """A voice the Renoise take ducks needs the score's sidechain, and one
+    the sidechain doesn't duck or trigger already (REQ-REN-15)."""
+    chain = score.sidechain
+    for voice in (v for v in score.voices if v.renoise is not None and v.renoise.ducked):
+        where = f"voice {voice.name}: renoise: ducked"
+        if chain is None:
+            raise ScoreError(f"{where} needs the score's [sidechain], which does the ducking")
+        role = {chain.trigger: "trigger", **dict.fromkeys(chain.targets, "target")}
+        if voice.name in role:
+            raise ScoreError(
+                f"{where} is for a voice the sidechain leaves alone, not its {role[voice.name]}"
+            )
+
+
+def renoise_take(score: Score) -> Score:
+    """The score as the Renoise take plays it (REQ-REN-15): its sidechain
+    ducks every voice whose renoise table says ducked, as well as its targets."""
+    chain = score.sidechain
+    more = tuple(v.name for v in score.voices if v.renoise is not None and v.renoise.ducked)
+    if chain is None or not more:
+        return score
+    return replace(score, sidechain=replace(chain, targets=chain.targets + more))
+
+
+def _plays_plugin(voice: Voice) -> None:
+    """Only a synth voice plays a plug-in in the Renoise take (REQ-REN-15)."""
+    if voice.renoise is not None and (voice.clips or voice.slices or voice.sings):
+        raise ScoreError(
+            f"voice {voice.name}: only a synth voice plays a plug-in in the Renoise take, "
+            "not a recording's clips, a break's slices or a voice that sings (REQ-REN-15)"
+        )
+
+
 def _voice(name: str, raw: dict[str, Any]) -> Voice:
     ramp = raw.get("ramp")
     voice = Voice(
@@ -685,7 +986,7 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
         chokes=tuple(str(v) for v in raw.get("chokes", ())),
         seconds=float(raw.get("seconds", 0.0)),
         gain_db=float(raw.get("gain_db", 0.0)),
-        notes=tuple(n for n in str(raw.get("notes", "")).split() if n != BAR),
+        notes=_tokens(raw.get("notes", "")),
         accents=_row(str(raw.get("accent", "")), "X.", name),
         slides=_row(str(raw.get("slide", "")), "S.", name),
         params=_params(raw.get("params", {})),
@@ -694,21 +995,45 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
         chord=_chord(name, raw["chord"]) if "chord" in raw else (),
         cues=_voice_cues(name, raw["cues"]) if "cues" in raw else (),
         strip=_strip(name, raw),
+        syllables=_tokens(raw.get("syllables", "")),
+        phrases=_phrases(name, raw["phrases"]) if "phrases" in raw else (),
+        renoise=_plugged(name, raw["renoise"]) if "renoise" in raw else None,
         **_chances(raw, f"voice {name}"),
     )
-    if voice.notes:
-        voice = _melodic_voice(voice, str(raw.get("gate", "")), str(raw["notes"]))
-    elif voice.accents or voice.slides or voice.chord:
-        raise ScoreError(f"voice {name}: accent and slide rows need notes, as chords do")
-    if voice.cues and not voice.clips:
-        raise ScoreError(f"voice {name}: cues cue clips, so the voice needs clips")
-    if sum(bool(x) for x in (voice.grid, voice.pulse, voice.slices, voice.clips)) != 1:
-        raise ScoreError(f"voice {name}: give exactly one of grid, pulse, slices or clips")
+    _plays_plugin(voice)
+    voice = _with_rows(voice, raw)
+    if voice.cues and not cueable(voice):
+        raise ScoreError(f"voice {name}: cues cue clips or phrases, so the voice needs some")
+    if sum(bool(x) for x in (voice.grid, voice.pulse, voice.slices, cueable(voice))) != 1:
+        raise ScoreError(f"voice {name}: give exactly one of grid, pulse, slices, clips or phrases")
     if voice.grid:
         cells(voice.grid, hold=voice.melodic)
     if voice.slices and (voice.performed or _chances_set(voice)):
         raise ScoreError(f"voice {name}: a break plays its slices as chopped, with no chances")
     return _clip_voice(voice) if voice.clips else voice
+
+
+def _with_rows(voice: Voice, raw: dict[str, Any]) -> Voice:
+    """A melodic voice with its gate as its grid, its rows checked; a phrase
+    voice writes its rows in its phrases (REQ-TRK-08)."""
+    name = voice.name
+    if voice.phrases:
+        if voice.notes or "gate" in raw or voice.accents or voice.slides or voice.syllables:
+            raise ScoreError(
+                f"voice {name}: a phrase voice writes its gate, notes, accent, slide and "
+                "syllables rows in each of its phrases"
+            )
+    elif voice.notes:
+        rows = _rows(f"voice {name}", str(raw.get("gate", "")), str(raw["notes"]), voice)
+        return replace(voice, grid=rows)
+    elif voice.accents or voice.slides or voice.chord or voice.syllables:
+        raise ScoreError(f"voice {name}: accent, slide and syllables rows need notes, as chords do")
+    return voice
+
+
+def cueable(voice: Voice) -> tuple[Clip | Phrase, ...]:
+    """What a voice's cues name: its clips (REQ-TRK-02) or its phrases (REQ-TRK-08)."""
+    return voice.clips or voice.phrases
 
 
 def _chances(raw: dict[str, Any], where: str) -> dict[str, float]:
@@ -730,37 +1055,96 @@ def _chances_set(voice: Voice) -> bool:
     return any(getattr(voice, key) != getattr(plain, key) for key in CHANCES)
 
 
-def _melodic_voice(voice: Voice, gate: str, notes: str) -> Voice:
-    """A melodic voice's rows: 16 steps a bar, every row as many bars long
-    (REQ-BEN-17)."""
+def _rows(where: str, gate: str, notes: str, voice: Voice) -> str:
+    """A melodic voice's or phrase's rows, checked: 16 steps a bar, every row as
+    many bars long (REQ-BEN-17), a syllable for every note that starts
+    (REQ-BEN-19). Returns the gate."""
     if not gate:
-        raise ScoreError(f"voice {voice.name}: a melodic voice needs a gate row")
+        raise ScoreError(f"{where}: a melodic voice needs a gate row")
     bars = bars_of(gate)
     if any(len(bar) != STEPS for bar in bars):
-        raise ScoreError(f"voice {voice.name}: a melodic gate row needs {STEPS} steps a bar")
+        raise ScoreError(f"{where}: a melodic gate row needs {STEPS} steps a bar")
     if [len(bar) for bar in bars_of(notes)] != [STEPS] * len(bars):
         raise ScoreError(
-            f"voice {voice.name}: notes needs {STEPS} entries a bar, over as many bars as the gate"
+            f"{where}: notes needs {STEPS} entries a bar, over as many bars as the gate"
         )
-    for row in (voice.accents, voice.slides):
+    for row in (" ".join(voice.syllables), voice.accents, voice.slides):
         if row and len(row.split()) != STEPS * len(bars):
-            raise ScoreError(f"voice {voice.name}: accent and slide rows span the gate's bars")
-    _named(voice, cells(gate, hold=True))
+            raise ScoreError(f"{where}: accent, slide and syllables rows span the gate's bars")
+    symbols = cells(gate, hold=True)
+    _named(where, voice.notes, symbols)
     if GHOST in gate.split():
         raise ScoreError(
-            f"voice {voice.name}: a melodic gate has no ghost notes ({GHOST!r}); its "
-            "level comes from the accent row"
+            f"{where}: a melodic gate has no ghost notes ({GHOST!r}); its level comes from "
+            "the accent row"
         )
-    return replace(voice, grid=gate)
+    _sung(where, symbols, voice.slides.split() or ["."] * len(symbols), voice.syllables)
+    return gate
 
 
-def _named(voice: Voice, symbols: list[str]) -> None:
+def _named(where: str, notes: tuple[str, ...], symbols: list[str]) -> None:
     """The gate plays at least one note, and every note it plays is a real one."""
     if not any(symbol in VELOCITY for symbol in symbols):
-        raise ScoreError(f"voice {voice.name}: a melodic gate row needs at least one note")
-    for note, symbol in zip(voice.notes, symbols, strict=True):
+        raise ScoreError(f"{where}: a melodic gate row needs at least one note")
+    for note, symbol in zip(notes, symbols, strict=True):
         if note != HOLD or symbol in VELOCITY:  # a held or silent step needn't name a note
             midi(note)
+
+
+def slid_into(gate: list[str], slides: list[str], step: int) -> bool:
+    """True when the note on ``step`` is a tie from the note before it, which
+    glides into it instead of a new note starting (BM-BASS-01)."""
+    return (
+        step > 0
+        and gate[step] in VELOCITY
+        and gate[step - 1] in VELOCITY
+        and slides[step - 1] == "S"
+    )
+
+
+def _sung(where: str, gate: list[str], slides: list[str], syllables: tuple[str, ...]) -> None:
+    """Every note that starts has a syllable, and every other step "-" (REQ-BEN-19)."""
+    for step, syllable in enumerate(syllables):
+        starts = gate[step] in VELOCITY and not slid_into(gate, slides, step)
+        place = f"bar {step // STEPS + 1}, step {step % STEPS + 1}"
+        if starts and not SYLLABLE.fullmatch(syllable):
+            raise ScoreError(
+                f"{where}: the note at {place} sings {syllable!r}; a syllable is a vowel "
+                f"({' '.join(VOWELS)}) after a consonant ({' '.join(ONSETS[1:])}) or "
+                f"none, or {HUM} for a hum"
+            )
+        if not starts and syllable != HOLD:
+            raise ScoreError(
+                f"{where}: no note starts at {place}, so its syllable is {HOLD!r}, not {syllable!r}"
+            )
+
+
+def _phrases(name: str, raw: object) -> tuple[Phrase, ...]:
+    """A phrase voice's lines, each a table of melodic rows (REQ-TRK-08)."""
+    if not isinstance(raw, dict) or not raw:
+        raise ScoreError(f"voice {name}: phrases names lines, like [voices.{name}.phrases.hook]")
+    return tuple(_phrase(name, str(key), table) for key, table in raw.items())
+
+
+def _phrase(name: str, key: str, raw: object) -> Phrase:
+    where = f"voice {name}, phrase {key}"
+    if CUE in key:
+        raise ScoreError(f"{where}: a phrase's name can't hold {CUE!r}")
+    if not isinstance(raw, dict) or "notes" not in raw:
+        raise ScoreError(f"{where} needs gate and notes rows")
+    if unknown := set(raw) - PHRASE_ROWS:
+        rows = ", ".join(sorted(PHRASE_ROWS))
+        raise ScoreError(f"{where} takes the rows {rows}, not {', '.join(sorted(unknown))}")
+    line = Voice(
+        name=name,
+        sound=Sound(),
+        notes=_tokens(raw["notes"]),
+        accents=_row(str(raw.get("accent", "")), "X.", f"{name}, phrase {key}"),
+        slides=_row(str(raw.get("slide", "")), "S.", f"{name}, phrase {key}"),
+        syllables=_tokens(raw.get("syllables", "")),
+    )
+    gate = _rows(where, str(raw.get("gate", "")), str(raw["notes"]), line)
+    return Phrase(key, gate, line.notes, line.accents, line.slides, line.syllables)
 
 
 def _sidechain(raw: dict[str, Any], voices: dict[str, Voice]) -> Sidechain:
@@ -822,11 +1206,15 @@ def _entry_problem(entry: str, voices: dict[str, Voice]) -> str:
     voice = voices.get(name)
     if voice is None:
         return f"names an unknown voice {name!r}"
-    if cued and not voice.clips:
-        return f"cues {clip!r} on {name}, which plays no clips"
-    if cued and clip not in {c.name for c in voice.clips}:
-        return f"cues {clip!r}, which isn't one of {name}'s clips"
+    if cued and not cueable(voice):
+        return f"cues {clip!r} on {name}, which plays no clips or phrases"
+    if cued and clip not in {c.name for c in cueable(voice)}:
+        return f"cues {clip!r}, which isn't one of {name}'s {_kind_of(voice)}"
     return ""
+
+
+def _kind_of(voice: Voice) -> str:
+    return "clips" if voice.clips else "phrases"
 
 
 def _check_section(section: Section, voices: dict[str, Voice], score_id: str) -> None:
@@ -841,10 +1229,13 @@ def _check_section(section: Section, voices: dict[str, Voice], score_id: str) ->
 
 def _arranged(score: Score) -> Score:
     """Sections must run from bar 1 to the last bar, one after another, and
-    only a score with sections can have clip voices (REQ-TRK-01, REQ-TRK-02)."""
+    only a score with sections can have clip or phrase voices (REQ-TRK-01,
+    REQ-TRK-02, REQ-TRK-08)."""
     if not score.sections:
-        if clipped := [v.name for v in score.voices if v.clips]:
-            raise ScoreError(f"{score.id}: sections cue clips, so {clipped[0]} needs sections")
+        if cued := [v for v in score.voices if cueable(v)]:
+            raise ScoreError(
+                f"{score.id}: sections cue {_kind_of(cued[0])}, so {cued[0].name} needs sections"
+            )
         return score
     voices = {v.name: v for v in score.voices}
     expected = 1
@@ -869,16 +1260,16 @@ def _section_at(score: Score, bar: int) -> Section:
 
 
 def _check_cues(score: Score, voice: Voice) -> None:
-    """A voice's own cues name its clips, fall in sections that list it, and
-    don't clash with each other or with a section's cue (REQ-TRK-07)."""
-    names = {clip.name for clip in voice.clips}
+    """A voice's own cues name its clips or phrases, fall in sections that list
+    it, and don't clash with each other or with a section's cue (REQ-TRK-07)."""
+    names = {clip.name for clip in cueable(voice)}
     bars = [bar for bar, _ in voice.cues]
     where = f"{score.id}: {voice.name}"
     if len(set(bars)) != len(bars):
-        raise ScoreError(f"{where} cues two clips in one bar")
+        raise ScoreError(f"{where} cues two {_kind_of(voice)} in one bar")
     for bar, clip in voice.cues:
         if clip not in names:
-            raise ScoreError(f"{where} cues {clip!r}, which isn't one of its clips")
+            raise ScoreError(f"{where} cues {clip!r}, which isn't one of its {_kind_of(voice)}")
         if not 1 <= bar <= score.bars:
             raise ScoreError(f"{where} cues {clip!r} at bar {bar}, outside its {score.bars} bars")
         section = _section_at(score, bar)
@@ -933,6 +1324,7 @@ def parse(raw: dict[str, Any]) -> Score:
         raise ScoreError(f"{score.id}: swing must be from 0.5 (straight) to under 1")
     for voice in voices:
         _check_chokes(score, voice)
+    _check_ducked(score)
     return _arranged(score)
 
 
@@ -960,7 +1352,9 @@ def _mixed(score: Score, raw: dict[str, Any]) -> Score:
         master = None
         if table is not None:
             settings = {k: v for k, v in dict(table).items() if k != "automate"}
-            master = mix.strip(settings, table.get("automate"), "the master") or mix.Strip()
+            extra = {k: settings[k] for k in MASTERING_KEYS if k in settings}
+            where = "the master"
+            master = mix.strip(settings, table.get("automate"), where, extra=extra) or mix.Strip()
         strips = {v.name: v.strip for v in score.voices if v.strip is not None}
         mix.check(strips, sends, master, score.id)
     except MixError as exc:
@@ -971,7 +1365,40 @@ def _mixed(score: Score, raw: dict[str, Any]) -> Score:
                 f"{score.id}: send {send.name}'s echo comes after {send.setting('beats'):g} "
                 f"beats, longer than the {mix.MAX_DELAY_S:g} seconds a delay holds"
             )
-    return replace(score, sends=sends, master=master)
+    mastering = _mastering(score.id, raw.get("master") or {})
+    return replace(score, sends=sends, master=master, mastering=mastering)
+
+
+def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
+    """The master's Maximizer and loudness target (REQ-MST-01, REQ-MST-05)."""
+    if "maximizer" not in table:
+        if "loudness" in table:
+            raise ScoreError(f"{score_id}: the master's loudness needs a maximizer to reach it")
+        return None
+    raw = table["maximizer"]
+    where = f"{score_id}: the master's maximizer"
+    if not isinstance(raw, Mapping) or set(raw) != {"boost", "ceiling"}:
+        raise ScoreError(f"{where} is {{ boost = dB, ceiling = dB }}, not {raw!r}")
+    found = {}
+    for key, (low, high) in (("boost", BOOST_DB), ("ceiling", CEILING_DB)):
+        value = raw[key]
+        if not (_number(value) and low <= value <= high):
+            raise ScoreError(f"{where}'s {key} goes from {low:g} to {high:g} dB, not {value!r}")
+        found[key] = float(value)
+    loudness = table.get("loudness")
+    if loudness is not None:
+        low, high = LOUDNESS_LUFS
+        if not (_number(loudness) and low < loudness < high):
+            raise ScoreError(
+                f"{score_id}: the master's loudness is integrated LUFS, between {low:g} and "
+                f"{high:g}, not {loudness!r}"
+            )
+        loudness = float(loudness)
+    return Mastering(found["boost"], found["ceiling"], loudness)
+
+
+def _number(value: object) -> TypeGuard[int | float]:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def unmixed(score: Score) -> Score:
@@ -980,7 +1407,7 @@ def unmixed(score: Score) -> Score:
     if not score.mixed:
         return score
     voices = tuple(replace(v, strip=None) for v in score.voices)
-    return replace(score, voices=voices, sends=(), master=None)
+    return replace(score, voices=voices, sends=(), master=None, mastering=None)
 
 
 def _check_chokes(score: Score, voice: Voice) -> None:
@@ -1045,11 +1472,17 @@ def excerpt(
     voices = {v.name: _within(v, first, last) for v in track.voices}
     for play in (p for p in plays(track) if p.bar < first < p.bar + p.bars):
         voice = voices[play.voice]
-        clip = voice.clips[play.clip]
-        reached = clip.first + first - play.bar
-        carried = Clip(f"{clip.name} from bar {reached}", reached, clip.last)
-        voices[play.voice] = replace(voice, clips=(*voice.clips, carried))
-        sections = (_recue(sections[0], play.voice, carried.name), *sections[1:])
+        if voice.clips:
+            clip = voice.clips[play.clip]
+            reached = clip.first + first - play.bar
+            carried = Clip(f"{clip.name} from bar {reached}", reached, clip.last)
+            voices[play.voice] = replace(voice, clips=(*voice.clips, carried))
+            name = carried.name
+        else:
+            line = _phrase_from(voice.phrases[play.clip], first - play.bar + 1)
+            voices[play.voice] = replace(voice, phrases=(*voice.phrases, line))
+            name = line.name
+        sections = (_recue(sections[0], play.voice, name), *sections[1:])
     return replace(
         track,
         id=id,
@@ -1063,6 +1496,9 @@ def excerpt(
         excerpt=Excerpt(track.id, first, last),
         sends=tuple(_send_within(s, first, last) for s in track.sends),
         master=mix.cut(track.master, first, last),
+        # An excerpt sounds as it does in the master, but the loudness is the
+        # whole track's to reach (REQ-MST-05).
+        mastering=track.mastering and replace(track.mastering, loudness=None),
     )
 
 
@@ -1084,16 +1520,45 @@ def _recue(section: Section, voice: str, clip: str) -> Section:
     return replace(section, play=play)
 
 
+def _phrase_from(phrase: Phrase, bar: int) -> Phrase:
+    """A phrase from its ``bar``-th bar on: where an excerpt picks it up
+    (REQ-TRK-08). A note slid into on that bar's first step starts afresh
+    there, on the syllable it was gliding on (REQ-BEN-19)."""
+    skip = (bar - 1) * STEPS
+
+    def cut(row: str) -> str:
+        return " ".join(row.split()[skip:])
+
+    syllables = phrase.syllables[skip:]
+    if syllables and syllables[0] == HOLD and cells(phrase.grid, hold=True)[skip] in VELOCITY:
+        before = [s for s in phrase.syllables[:skip] if s != HOLD]
+        syllables = (before[-1] if before else HOLD, *syllables[1:])
+    return Phrase(
+        f"{phrase.name} from bar {bar}",
+        _bars_text(bars_of(phrase.grid)[bar - 1 :]),
+        phrase.notes[skip:],
+        cut(phrase.accents),
+        cut(phrase.slides),
+        syllables,
+    )
+
+
 def _cued_only(voice: Voice, sections: tuple[Section, ...]) -> Voice:
     """A clip voice with only the clips its sections cue, in the order they are
     first cued, so clips the excerpt doesn't play are neither cut nor hashed.
-    One that cues none keeps its first clip: it stays a clip voice, and rests."""
-    if not voice.clips:
+    One that cues none keeps its first clip: it stays a clip voice, and rests.
+    A phrase voice keeps its first phrase, which its level is measured on,
+    and then the phrases it cues (REQ-TRK-08)."""
+    if not cueable(voice):
         return voice
-    by_name = {clip.name: clip for clip in voice.clips}
     marks = [(s.first, name) for s in sections if (name := s.cue(voice.name))]
     cued = dict.fromkeys(name for _, name in sorted([*marks, *voice.cues]))
-    return replace(voice, clips=tuple(by_name[name] for name in cued) or voice.clips[:1])
+    if voice.phrases:
+        lines = {line.name: line for line in voice.phrases}
+        kept = dict.fromkeys([voice.phrases[0].name, *cued])
+        return replace(voice, phrases=tuple(lines[name] for name in kept))
+    clips = {clip.name: clip for clip in voice.clips}
+    return replace(voice, clips=tuple(clips[name] for name in cued) or voice.clips[:1])
 
 
 def load_text(text: str) -> Score:
@@ -1198,13 +1663,16 @@ def _melodic(score: Score, voice: Voice) -> list[Event]:
     """303 rules: a slid note holds for the whole step and, if the next step
     plays, ties into it so that note glides instead of retriggering. A note
     followed by "-" steps is held through them (a pad, BM-SC-01). Steps count
-    from the start of an excerpt's lead (REQ-TRK-03)."""
+    from the start of an excerpt's lead (REQ-TRK-03). A sung note takes its
+    syllable, and a note slid into keeps the one it glides from (REQ-BEN-19)."""
     gate = cells(voice.grid, hold=True)
     length = len(gate)  # one bar or several (REQ-BEN-17)
     accents = voice.accents.split() or ["."] * length
     slides = voice.slides.split() or ["."] * length
+    syllables = voice.syllables or (HOLD,) * length
     total = (score.lead_bars + score.bars) * STEPS
     found = []
+    sung = ""
     for step in range(total):
         at = step % length
         if gate[at] in (".", HOLD):
@@ -1215,6 +1683,7 @@ def _melodic(score: Score, voice: Voice) -> list[Event]:
         slide = slides[at] == "S" and not held
         following = step + 1 < total and gate[(at + 1) % length] not in (".", HOLD)
         steps = held + 1 if held else (1.0 if slide else NOTE_LENGTH)
+        sung = sung if syllables[at] == HOLD else syllables[at]
         found.append(
             Event(
                 voice.name,
@@ -1225,17 +1694,49 @@ def _melodic(score: Score, voice: Voice) -> list[Event]:
                 accent=accents[at] == "X",
                 tie=slide and following,
                 length_s=steps * score.step_s,
+                syllable=sung,
             )
         )
     return found
 
 
+def sung_line(voice: Voice, phrase: Phrase) -> Voice:
+    """A phrase voice singing one phrase, as a melodic voice (REQ-TRK-08)."""
+    return replace(
+        voice,
+        grid=phrase.grid,
+        notes=phrase.notes,
+        accents=phrase.accents,
+        slides=phrase.slides,
+        syllables=phrase.syllables,
+        phrases=(),
+        cues=(),
+    )
+
+
+def _phrase_events(score: Score, voice: Voice) -> list[Event]:
+    """A phrase voice's notes: each phrase from the bar it is cued on, for the
+    bars it plays (REQ-TRK-08)."""
+    found = []
+    for play in (p for p in plays(score) if p.voice == voice.name):
+        line = sung_line(voice, voice.phrases[play.clip])
+        pattern = replace(score, bars=play.bars, lead_bars=0, sections=())
+        offset = (play.bar - 1) * STEPS
+        found += [
+            replace(e, step=e.step + offset, time_s=step_time(score, line, e.step + offset))
+            for e in _melodic(pattern, line)
+        ]
+    return found
+
+
 def first_note(score: Score, voice: Voice) -> Event:
     """The first note of a melodic voice's pattern, as the pattern plays it from
-    bar 1: its level is measured on it (REQ-BEN-09), so a track and its
-    excerpts match their voices' levels on the same note."""
-    pattern = replace(score, bars=voice.length // STEPS, lead_bars=0, sections=())
-    return _melodic(pattern, voice)[0]
+    bar 1, or of a phrase voice's first phrase (REQ-TRK-08): its level is
+    measured on it (REQ-BEN-09), so a track and its excerpts match their
+    voices' levels on the same note."""
+    line = sung_line(voice, voice.phrases[0]) if voice.phrases else voice
+    pattern = replace(score, bars=line.length // STEPS, lead_bars=0, sections=())
+    return _melodic(pattern, line)[0]
 
 
 def _beats(score: Score, index: int, voice: Voice) -> list[Event]:
@@ -1397,21 +1898,22 @@ def _listed(score: Score, voice: Voice, bar: int) -> bool:
 
 
 def plays(score: Score) -> list[Play]:
-    """Every cue of every clip voice, in order (REQ-TRK-02)."""
-    return [play for voice in score.voices if voice.clips for play in _cues(score, voice)]
+    """Every cue of every clip or phrase voice, in order (REQ-TRK-02, REQ-TRK-08)."""
+    return [play for voice in score.voices if cueable(voice) for play in _cues(score, voice)]
 
 
 def _starts(score: Score, voice: Voice) -> dict[int, int]:
-    """Bar -> the clip cued there: by a section, or by the voice itself (REQ-TRK-07)."""
-    index = {clip.name: n for n, clip in enumerate(voice.clips)}
+    """Bar -> the clip or phrase cued there: by a section, or by the voice
+    itself (REQ-TRK-07)."""
+    index = {clip.name: n for n, clip in enumerate(cueable(voice))}
     found = {s.first: index[cue] for s in score.sections if (cue := s.cue(voice.name))}
     found.update((bar, index[clip]) for bar, clip in voice.cues)
     return found
 
 
 def _cues(score: Score, voice: Voice) -> list[Play]:
-    """A clip plays from its cue until its last bar, another cue, a section
-    that leaves the voice out, or the end of the score."""
+    """A clip or phrase plays from its cue until its last bar, another cue, a
+    section that leaves the voice out, or the end of the score."""
     starts = _starts(score, voice)
     found: list[Play] = []
     playing: Play | None = None
@@ -1422,12 +1924,12 @@ def _cues(score: Score, voice: Voice) -> list[Play]:
             found.append(replace(playing, bars=min(playing.bars, bar - playing.bar)))
             playing = None
         if bar in starts:
-            playing = Play(voice.name, starts[bar], bar, voice.clips[starts[bar]].bars)
+            playing = Play(voice.name, starts[bar], bar, cueable(voice)[starts[bar]].bars)
         elif listed == "" and playing is None and not _cued_in(voice, section):
-            example = f"{voice.name}{CUE}{voice.clips[0].name}"
+            example = f"{voice.name}{CUE}{cueable(voice)[0].name}"
             raise ScoreError(
                 f"{score.id}: section {section.name!r} lets {voice.name} carry on, but none "
-                f"of its clips is playing there; cue one, like {example}"
+                f"of its {_kind_of(voice)} is playing there; cue one, like {example}"
             )
     if playing:
         found.append(replace(playing, bars=min(playing.bars, score.bars + 1 - playing.bar)))
@@ -1440,6 +1942,7 @@ def _cued_in(voice: Voice, section: Section) -> bool:
 
 
 def _clip_events(score: Score) -> list[Event]:
+    clipped = {v.name for v in score.voices if v.clips}
     return [
         Event(
             p.voice,
@@ -1450,6 +1953,7 @@ def _clip_events(score: Score) -> list[Event]:
             clip=p.clip + 1,
         )
         for p in plays(score)
+        if p.voice in clipped
     ]
 
 
@@ -1460,6 +1964,9 @@ def events(score: Score, *, chance: bool = True) -> list[Event]:
     found: list[Event] = []
     for index, voice in enumerate(score.voices):
         if voice.clips:
+            continue
+        if voice.phrases:
+            found += _phrase_events(score, voice)
             continue
         own = _melodic(score, voice) if voice.melodic else _beats(score, index, voice)
         found += _in_place(score, voice, _rolled(played, voice, own))

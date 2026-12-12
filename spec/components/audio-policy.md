@@ -46,7 +46,7 @@ renders is below -120 dBFS. A score's own chance (REQ-BEN-20) and its
 humanised velocities are drawn from its seed, so they repeat too.
 
 A voice whose sound plays by chance that can't be seeded (a plug-in that
-seeds its randomness from the clock, say) may still be used when it is the
+seeds its randomness from the clock, say, REQ-REN-15) may still be used when it is the
 better sound, and nothing is steadied to pass this check: the comparison
 leaves that voice out (muted in both renders), its entry in the report's kit
 says `chance`, and the check names it. A render with such a voice keeps its

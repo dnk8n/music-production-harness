@@ -15,13 +15,15 @@ delivery_bit_depth = 24
 delivery_format = "aiff"
 
 [master]
-# The two masters a track can have (REQ-MST-06). The club master: DJs' players
-# don't even out loudness, so it carries its own, and it goes out lossless, so
-# its true peaks may come close to full scale.
+# A track's masters (REQ-MST-06). The club master is its main one, made for a
+# competent DJ playing it out on club gear: players don't even out loudness, so
+# it carries its own, and it goes out lossless, so its true peaks may come close
+# to full scale.
 target_lufs_integrated = -8.0
 max_true_peak_dbtp = -0.3
-# The streaming master: services turn louder masters down to about -14 LUFS
-# anyway, and their lossy encoding needs a dB of room.
+# The streaming master, only for a track that goes to streaming services: they
+# turn louder masters down to about -14 LUFS anyway, and their lossy encoding
+# needs a dB of room.
 streaming_lufs_integrated = -14.0
 streaming_true_peak_dbtp = -1.0
 

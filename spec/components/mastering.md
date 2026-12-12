@@ -65,45 +65,72 @@ aren't the track.
   its punch. The config's -8 LUFS default is a club level, which Dean didn't
   pick for this track. The trim moved to the delivery rate with the club
   master's -0.3 dBTP limit (REQ-MST-06), which leaves too little room for
-  a rate change to move peaks unseen (2026-12-12).
+  a rate change to move peaks unseen (2026-12-12). Dean then made the club
+  master a track's main master for the tracks after this one (REQ-MST-06).
 - **Verify:** test
 
-### REQ-MST-06: A club master beside the streaming one
-A track that will be played out has two masters, made from the same score:
-- the **streaming master**, the score's own `[master]`: -14 LUFS, true
-  peaks at or under -1 dBTP;
-- the **club master**, a variant with `engine = "renoise"` whose `master`
-  table replaces the Maximizer, the loudness and the true-peak limit, like
-  `master = { maximizer = { boost = 11, ceiling = -1.2 }, loudness = -8,
-  true_peak = -0.3 }`: -8 LUFS, true peaks at or under -0.3 dBTP.
+### REQ-MST-06: A track is mastered for the club
+A track's main master is its club master, made for a competent DJ who plays
+it out on club gear: players like Pioneer DJ's CDJ-2000 and later ones, into
+an analogue mixer like Allen & Heath's Xone:92. It is the score's own
+`[master]`, at the config's club targets: `loudness = -8` and no louder,
+`true_peak = -0.3` (dBTP). It reaches that loudness without pressing the
+track's dynamics together: when its loudest three seconds go much past
+-6 LUFS short-term at -8 (REQ-MST-07), it settles at -9 instead, which a
+DJ's trim makes up. It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
+AIFF, which every CDJ from the 2000 on plays as it comes.
 
-The club master plays every part as written, through the score's own master
-strip; it needs the score's `[master]` to have a Maximizer to replace. Both
-are delivered as REQ-AUD-03 says (48 kHz / 24-bit AIFF) and checked on
-their own (REQ-MST-05). Each is a render of its own, so a voice that plays
-by chance plays a little differently in each, and REQ-RET-08 keeps both
-files. The config's `[master]` holds the two masters' targets.
-- **Why:** Dean asked for club mastering claims to be checked and applied
-  (2026-12-12); docs/research/club-mastering.md has each claim, its
-  verdict and its sources. DJs' players don't even out loudness, so a club
-  master has to arrive at its own: dance releases measure about -8.3 LUFS
-  on average (iZotope, 2024 charts), and club guides say -6 to -9.
-  Streaming services turn louder masters down to about -14 LUFS, and
-  Spotify asks a master louder than that for true peaks under -2 dBTP, so
-  one loud master would lose its punch there for nothing. Club files go
-  out lossless, with no codec to overshoot, so their true peaks may come
-  within a fraction of a dB of full scale; -0.3 dBTP is the middle of the
-  -0.5 to -0.1 dBTP that mastering engineers use.
-- **Verify:** test
+A streaming master is optional, for a track that goes to streaming
+services: a variant with `engine = "renoise"` whose `master` table replaces
+the Maximizer, the loudness and the true-peak limit, like `master = {
+maximizer = { boost = 5, ceiling = -2 }, loudness = -14, true_peak = -1 }`.
+A variant's master needs the score's `[master]` to have a Maximizer to
+replace, and it plays the score's own parts, with their chances, through
+the score's own master strip. Each master is checked on its own
+(REQ-MST-05) and is a render of its own, so a voice that plays by chance
+plays a little differently in each, and REQ-RET-08 keeps both files. The
+config's `[master]` holds the club master's targets, then the streaming
+master's.
+
+The free remix of Love Train was mastered for streaming first: its score's
+`[master]` is the streaming master (-14 LUFS, -1 dBTP), its `club` variant
+the club master, and it keeps both (Dean, 2026-12-12).
+- **Why:** Dean, 2026-12-12: "in future we should opt for syncopated and
+  whatever mastering stays true to the final dynamic range and quality
+  output when played by a knowledgable and competent DJ at club through
+  gear such as CDJ-2000 and Xone:92 MK2. De-emphasis the need for the track
+  to be optimized for streaming." A competent DJ levels tracks as streaming
+  services do: the Xone:92's guide says to set a channel's LEVEL so its
+  average lights 0 on the meter and its loudest peaks +6, and Pioneer DJ
+  says to set trims by ear. So loudness bought with limiting buys nothing
+  in the booth, and costs the punch the limiting took. Players don't even
+  out loudness themselves, though, so a club master still has to arrive
+  near a set's level: dance releases measure about -8.3 LUFS (iZotope, 2024
+  charts), and at -8 LUFS with true peaks at -0.3 dBTP a master's peaks sit
+  7.7 dB over its loudness, close to the meters' 6 dB. A much more open
+  master lights the top LEDs before it reaches the set's loudness, and a
+  DJ reading the meters turns it down, so -9 (8.7 dB) is as far as it
+  opens. The Xone:92 MK2 has 22 dB of headroom in its channels, so the
+  mixer asks for no squashed master; it is analogue, so the player's
+  converter is the only one before the mixer's output, and club files go
+  out lossless, with no codec to overshoot: -0.3 dBTP is the middle of the
+  -0.5 to -0.1 dBTP that mastering engineers use. The original CDJ-2000
+  plays WAV and AIFF up to 48 kHz / 24-bit; 96 kHz came with the
+  CDJ-2000NXS2. Streaming services turn louder masters down to about
+  -14 LUFS, and Spotify asks a master louder than that for true peaks under
+  -2 dBTP, so a track that goes there gets a master of its own
+  (docs/research/club-mastering.md).
+- **Verify:** test, listen
 
 ### REQ-MST-07: A master's shape in its report
 Every take's report gives, beside its integrated loudness and true peak,
 the loudness of its loudest three seconds (short-term, EBU Tech 3341) and
-its loudness range (LRA, EBU Tech 3342). A club master's range, held
-against its streaming master's, shows whether the Maximizer is pressing
-the breakdowns and the drops together, and its loudest three seconds much
-past -6 LUFS is where a master starts to clip. Both are for Dean's ear to
-judge, not checks that fail.
+its loudness range (LRA, EBU Tech 3342). A master's range shows whether
+the Maximizer is pressing the breakdowns and the drops together (a club
+master's held against its streaming master's, where a track has both), and
+its loudest three seconds much past -6 LUFS is where a master starts to
+clip: a club master then settles at -9 LUFS (REQ-MST-06). Both are for
+Dean's ear to judge, not checks that fail.
 - **Why:** the sources agree on keeping the contrast between a track's
   quiet and loud sections, and its transients, as a master gets louder, and
   give no line to fail on. Mastering The Mix puts a loud master's loudest

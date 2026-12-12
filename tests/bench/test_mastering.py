@@ -1,7 +1,7 @@
 """Mastering: Renoise's Maximizer on the master track, the loudness and true
-peaks a mastered take must keep to, and a track's club master beside its
-streaming one (spec/components/mastering.md, REQ-MST-01, REQ-MST-05,
-REQ-MST-06).
+peaks a mastered take must keep to, and a track's two masters, the club one
+first and a streaming one beside it (spec/components/mastering.md,
+REQ-MST-01, REQ-MST-05, REQ-MST-06).
 
 The Maximizer's place on the master track, and what the bridge tool sets on
 it, are in ``tests/renoise/test_mixer.py``.
@@ -33,6 +33,17 @@ CLUB_MASTER = (
     "master = { maximizer = { boost = 11, ceiling = -1.2 }, loudness = -8, true_peak = -0.3 }"
 )
 CLUB = f'\n[variants.club]\ntitle = "mastered for the club"\nengine = "renoise"\n{CLUB_MASTER}\n'
+CLUB_FIRST = """
+[master]
+highpass = 25
+maximizer = { boost = 11, ceiling = -1.2 }
+loudness = -8
+true_peak = -0.3
+"""
+STREAMING = (
+    '\n[variants.streaming]\ntitle = "mastered for streaming"\nengine = "renoise"\n'
+    "master = { maximizer = { boost = 5, ceiling = -2 }, loudness = -14, true_peak = -1 }\n"
+)
 
 
 def mastered(master: str = MASTERED) -> score.Score:
@@ -126,6 +137,21 @@ def test_a_club_master_is_a_renoise_take_with_its_own_maximizer_loudness_and_pea
 
 
 @pytest.mark.req("REQ-MST-06")
+def test_a_tracks_own_master_is_for_the_club_and_streaming_is_a_variant() -> None:
+    # Dean, 2026-12-12: master for a competent DJ playing out on club gear, with
+    # streaming second, so a track's own master is its club master.
+    loaded = score.load_text(MIXED.format(master=CLUB_FIRST) + STREAMING)
+    assert loaded.mastering == score.Mastering(11.0, -1.2, -8.0, true_peak=-0.3)
+    streaming, variant = score.variant_of(loaded, "streaming")
+    assert variant.engine == "renoise" and variant.as_scored  # the same parts, played
+    assert streaming.mastering == score.Mastering(5.0, -2.0, -14.0, true_peak=-1.0)
+    assert streaming.master == loaded.master and streaming.chance == loaded.chance
+    # A block cut from it goes through the club master; the loudness is the track's.
+    part = score.excerpt(loaded, 2, 3, id="BM-MIX-X")
+    assert part.mastering == score.Mastering(11.0, -1.2, None, true_peak=-0.3)
+
+
+@pytest.mark.req("REQ-MST-06")
 @pytest.mark.parametrize(
     ("variant", "message"),
     [
@@ -153,7 +179,7 @@ def test_club_master_mistakes_are_explained(variant: str, message: str) -> None:
         "true_peak = 1" in variant
     ):  # and a score with no Maximizer of its own has no master to replace
         plain = ONLY + '[variants.club]\nengine = "renoise"\n' + CLUB_MASTER + "\n"
-        with pytest.raises(score.ScoreError, match="give it the streaming master first"):
+        with pytest.raises(score.ScoreError, match="give the score its main master first"):
             score.load_text(plain)
 
 

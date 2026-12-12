@@ -83,9 +83,11 @@ Write the parts so they pull against the beat, then loosen them:
   note's place in the track, so blocks play what the track plays and a
   render repeats. For another performance, change the seed (or add a take
   with its own `seed`), never rely on rendering again.
-- **Hear the difference.** Give a part's chance its own take
-  (`chance = false` against the played one) when it's new, so Dean can
-  rate the feel apart from the sounds.
+- **Played by default.** A track is played and syncopated by default, and
+  its masters are rendered from the played parts (REQ-BEN-22; Dean,
+  2026-12-12: "I prefer 'Played'"). A take with every note as written
+  (`chance = false` against the played one) is only a reference, made when
+  a feel is new so Dean can rate it apart from the sounds.
 
 ## Steps
 
@@ -117,15 +119,20 @@ Write the parts so they pull against the beat, then loosen them:
 7. Dean rates each take on the listening page. Read the unresolved ratings
    and ideas with the `feedback` MCP tool, and list the rating ids a PR
    answers (CLAUDE.md rule 2).
-8. Master the whole track twice once Dean has approved a block (REQ-MST-06,
-   docs/research/club-mastering.md): the score's `[master]` is the
-   streaming master (-14 LUFS, true peaks at or under -1 dBTP), and a
-   `club` variant with `engine = "renoise"` and its own `master` table is
-   the club master (-8 LUFS, `true_peak = -0.3`). Set each Maximizer's
-   boost from measurement, its ceiling about a dB under the true-peak
-   limit (it holds sample peaks), and compare the two reports' loudest
-   three seconds and loudness range (REQ-MST-07): a club master much past
-   -6 LUFS short-term, or with a much narrower range, is being squashed.
+8. Master the whole track for the club once Dean has approved a block
+   (REQ-MST-06, docs/research/club-mastering.md): a competent DJ will play
+   it out on CDJs into a club mixer such as a Xone:92, so the score's own
+   `[master]` is the club master, `loudness = -8` and no louder,
+   `true_peak = -0.3`. Set the Maximizer's boost from measurement and its
+   ceiling about a dB under the true-peak limit (it holds sample peaks).
+   Read the report's loudest three seconds and loudness range (REQ-MST-07):
+   loudest three seconds much past -6 LUFS short-term means the Maximizer
+   is squashing the drops, so settle at `loudness = -9` rather than push;
+   the DJ's trim makes up the dB. Add a `streaming` variant with its own
+   `master` table (-14 LUFS, `true_peak = -1`) only for a track that goes
+   to streaming services. The free remix of Love Train came first: its own
+   `[master]` is the streaming one and its `club` variant the club master,
+   and it keeps both.
 
 ## What went wrong before
 

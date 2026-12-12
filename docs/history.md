@@ -243,6 +243,18 @@ first version of the free remix (PR #71).
   their changes and a lead anticipates. The free remix of Love Train was the
   first to get it: every part now syncopates, the drums together from 22.5
   to 30.0 a bar.
+- **Played by default, mastered for the club** (REQ-BEN-22, REQ-MST-06).
+  Dean preferred the free remix's played block to its as-written one, and
+  asked for later tracks to be syncopated by default and mastered to stay
+  true to their dynamic range and quality when a competent DJ plays them
+  out on gear such as the CDJ-2000 and the Xone:92 MK2, with streaming
+  second. By the makers' figures, the CDJ-2000 plays 48 kHz / 24-bit AIFF
+  as it comes, and the Xone:92 is analogue, with 22 dB of headroom, and its
+  guide has the DJ set each channel by its average, as streaming services
+  level tracks. So a track's main master is now its club master, at -8 LUFS
+  and no louder, opening up to -9 rather than squashing its drops, and a
+  streaming master is made only for a track that goes to streaming. The
+  free remix keeps both masters, and its as-written take as a reference.
 
 ## Outside the repo
 

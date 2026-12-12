@@ -358,7 +358,7 @@ class Variant:
     chances: tuple[tuple[str, Params], ...] = ()  # voice -> its chances changed (REQ-BEN-20)
     seed: int | None = None  # the score's seed replaced: another roll
     chance: bool | None = None  # False plays every note as written, in its place
-    mastering: Mastering | None = None  # the score's master replaced: a club one (REQ-MST-06)
+    mastering: Mastering | None = None  # the score's master replaced (REQ-MST-06)
 
     @property
     def as_scored(self) -> bool:
@@ -1354,7 +1354,7 @@ def parse(raw: dict[str, Any]) -> Score:
     if score.mastering is None and (own := [v.name for v in declared if v.mastering]):
         raise ScoreError(
             f"{score.id}: variant {own[0]} replaces the master's Maximizer, and the score's "
-            "[master] has none: give it the streaming master first (REQ-MST-06)"
+            "[master] has none: give the score its main master first, the club one (REQ-MST-06)"
         )
     if not STRAIGHT <= score.swing < 1:
         raise ScoreError(f"{score.id}: swing must be from 0.5 (straight) to under 1")
@@ -2117,7 +2117,7 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
     sidechain = _changed_sidechain(score.sidechain, found)
     feel = found.feel or score.feel
     mastering = score.mastering
-    if found.mastering is not None:  # its own master, the club one, say (REQ-MST-06)
+    if found.mastering is not None:  # its own master: a streaming one, say (REQ-MST-06)
         # An excerpt's loudness is the whole track's to reach (REQ-MST-05).
         whole = score.excerpt is None
         mastering = found.mastering if whole else replace(found.mastering, loudness=None)

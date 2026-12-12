@@ -604,6 +604,12 @@ its class, not against the other parts: a bass between the kicks scores high
 alone while the two together fill every sixteenth. Moderate, idiomatic
 figures, not every note moved: a part that is already syncopated by its
 class (an offbeat open hat, offbeat stabs, a clave) keeps its figure.
+
+A track is played and syncopated by default: its masters (REQ-MST-06) are
+rendered from its played parts, syncopated this way and with its players'
+chances (REQ-BEN-20), and a take with every note as written
+(`chance = false`) is kept only as a reference, as the free remix of Love
+Train keeps its `as-written` take.
 - **Why:** Dean, 2026-12-12: "include syncopation to all instruments
   (research how best to syncopate each class of instrument individually)",
   as method for every use of the repo. Low sounds carry the timing: listeners
@@ -626,11 +632,14 @@ class (an offbeat open hat, offbeat stabs, a clave) keeps its figure.
   tresillo and claves are the maximally even patterns that dance music took
   from Afro-Cuban music (Toussaint, 2005). In disco, the piano and bass play
   "on the half beat either side of the drum hit", leaving the snare room
-  (Attack Magazine, 2013).
+  (Attack Magazine, 2013). Having heard the free remix's block both ways,
+  Dean: "Out of those two, I prefer 'Played' ... in future we should opt
+  for syncopated" (2026-12-12).
 - **Verify:** test (the free remix of Love Train: every part syncopates,
   none less than in remix 1, the kick least, with four to the floor in three
   bars of four, the clap on 2 and 4, the bass off beats 1 and 3 with its push
-  held over the bar line, the strings' second chord an eighth early);
+  held over the bar line, the strings' second chord an eighth early; both
+  its masters play by chance, and only its `as-written` take doesn't);
   measure (REQ-BEN-21 in every report); listen
 
 ## Drum patterns

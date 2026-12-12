@@ -25,7 +25,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Convert once: samples at their own rate, one conversion to 48 kHz / 24-bit AIFF at delivery | ADR-0003, spec/components/audio-policy.md |
 | Keep only fresh renders; make old ones again when needed, but keep the delivered file of a render that played by chance | ADR-0010, REQ-RET-08, spec/components/retention.md |
 | Repeatability is welcome, never at the cost of options: renders repeat by default, and a sound that plays by chance is still used when it is the better sound (2026-12-12) | ADR-0016, REQ-AUD-05 |
-| A track that's played out gets a club master (-8 LUFS, true peaks at or under -0.3 dBTP) beside its streaming master (-14 LUFS, -1 dBTP), from club mastering claims Dean asked to have checked and applied (2026-12-12) | REQ-MST-06, docs/research/club-mastering.md |
+| A track's main master is its club master, true to its dynamic range and quality when a competent DJ plays it out on gear such as a CDJ-2000 and a Xone:92 MK2: -8 LUFS and no louder (-9 rather than squashed), true peaks at or under -0.3 dBTP, 48 kHz / 24-bit AIFF. Streaming comes second: a streaming master (-14 LUFS, -1 dBTP) only for a track that goes to streaming services. The free remix of Love Train keeps both (2026-12-12) | REQ-MST-06, docs/research/club-mastering.md |
 | Hats and cymbals hiss: tonal ones are passed over | REQ-BEN-05 |
 | Passwords and keys live in the Keychain, and setup asks for every field and says where it is | ADR-0005, REQ-SEC-05 |
 
@@ -60,6 +60,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Fitting a synth to a given sound runs on Dean's Mac, with no cloud credits | examples/projects/love-train-remix-1-free-synthesised/README.md (its own spec to come) |
 | Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
 | Syncopation in every instrument, each class in its own way, from research (2026-12-12) | REQ-BEN-22, docs/research/syncopation-by-instrument.md, the `remix` skill |
+| Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, the `remix` skill |
 
 ## Working with agents
 

@@ -97,6 +97,21 @@ def test_each_part_syncopates_in_its_own_way() -> None:
     assert {e.step % 32 for e in found if e.voice == "strings_a"} == {0, 6}
 
 
+@pytest.mark.req("REQ-BEN-22")
+@pytest.mark.req("REQ-MST-06")
+def test_both_its_masters_are_played_and_as_written_is_a_reference() -> None:
+    # Dean, 2026-12-12: "I prefer 'Played'"; keep "as written" for reference, and keep
+    # both the streaming and club masters.
+    free = score.load(WHOLE)
+    club, _ = score.variant_of(free, "club")
+    written, _ = score.variant_of(free, "as-written")
+    assert free.chance and club.chance and not written.chance
+    assert free.mastering is not None and club.mastering is not None
+    assert (free.mastering.loudness, free.mastering.true_peak) == (-14.0, None)  # -1 dBTP
+    assert (club.mastering.loudness, club.mastering.true_peak) == (-8.0, -0.3)
+    assert written.mastering == free.mastering
+
+
 @pytest.mark.req("REQ-REN-14")
 @pytest.mark.req("REQ-REN-15")
 def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() -> None:

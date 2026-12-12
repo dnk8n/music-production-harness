@@ -660,3 +660,23 @@ same master strip, at -8 LUFS with true peaks at or under -0.3 dBTP, since
 it goes out lossless to DJs' players, which play it at the level it comes
 at. Its Maximizer starts at boost 12 dB and ceiling -1.2 dB, to be set from
 measurement once Dean approves the block.
+
+### Played, and mastered for the club
+
+Dean heard the block both ways (v3.7, 9c23a3f) and preferred the played one
+(2026-12-12). Played, it came to -13.96 LUFS with true peaks at -1.30 dBTP,
+its loudest 3 s at -12.4 LUFS and a loudness range of 3.8 LU; as written,
+-13.93 LUFS and -1.55 dBTP. Both passed every check. Both whole-track
+masters render from the played parts, and the `as-written` take stays as a
+reference. This track keeps both masters: its streaming master, the score's
+own, and the club master, the `club` take.
+
+For later tracks, Dean asked for the played, syncopated feel by default, and
+for mastering that "stays true to the final dynamic range and quality
+output when played by a knowledgable and competent DJ at club through gear
+such as CDJ-2000 and Xone:92 MK2", with streaming second. By the makers'
+figures, the CDJ-2000 plays this track's 48 kHz / 24-bit AIFF as it comes,
+and the Xone:92 is analogue with 22 dB of headroom, its guide setting each
+channel by its average. So a track's main master is now its club master
+(REQ-MST-06, docs/research/club-mastering.md), and the played feel the
+default (REQ-BEN-22).

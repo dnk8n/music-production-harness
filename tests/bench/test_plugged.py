@@ -310,7 +310,7 @@ def test_a_tables_gain_moves_the_plug_ins_fader_once_its_level_is_matched(
 ) -> None:
     # The level is matched on one hit, so a patch that washes between its hits
     # sits louder in the mix than that hit says: Dean heard the Bells ride and
-    # open hat dominate, and had them brought down 12 to 14 dB in all, by
+    # open hat dominate, and had them brought down about 13 dB in all, by
     # standard levelling practice (2026-12-12). A fader goes past the limits
     # that guard a matched gain.
     data = tmp_path / "Surge XT"

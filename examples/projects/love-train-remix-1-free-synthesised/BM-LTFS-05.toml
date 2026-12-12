@@ -211,13 +211,13 @@ params = { decay = 0.4369, metal = 0.9576, tone = 8137, ring = 1.56, band = 0.89
 
 # The open hat is the ride's engine (above), brighter: its band-pass at 11.5
 # kHz, its high-pass at 5 kHz and its hiss 2 dB up. The closed hat still
-# chokes it. Its fader sets it 12 dB under its matched level in this take,
-# for the same reason as the ride: 6 dB, then 6 more.
+# chokes it. Its fader sets it 12.5 dB under its matched level in this take,
+# for the same reason as the ride: 6 dB, then 6.5 more.
 [voices.ohh.renoise]
 plugin = "Surge XT"
 patch = "patches_factory/Templates/Init Saw.fxp"
 kind = "VST3"
-gain_db = -12
+gain_db = -12.5
 # [source, knob, depth in the knob's units, the formula's output]
 route = [
   ["Voice LFO 1", "a_pitch", 2.5, 1],
@@ -507,14 +507,14 @@ gain_db = -4
 # the filters and the width. Those and the white noise play by chance, so
 # the take leaves the voice out of the checks that need a repeat
 # (REQ-AUD-05, ADR-0016). Its level is matched on one hit, and its washes
-# and crashes then dominated the mix, so this take's fader sets it 14 dB
-# under that, just beneath the other parts, as Dean asked: 7 dB, then 7 more
-# (gain_db, REQ-REN-15).
+# and crashes then dominated the mix, so this take's fader sets it 13.5 dB
+# under that, just beneath the other parts, as Dean asked: 7 dB, then 6.5
+# more (gain_db, REQ-REN-15).
 [voices.ride.renoise]
 plugin = "Surge XT"
 patch = "patches_factory/Templates/Init Saw.fxp"
 kind = "VST3"
-gain_db = -14
+gain_db = -13.5
 # [source, knob, depth in the knob's units, the formula's output]
 route = [
   ["Voice LFO 1", "a_pitch", 2.5, 1],

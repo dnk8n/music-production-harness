@@ -102,7 +102,7 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     assert "state.songpos" in bells[0].formula[0][1]
     for p in bells:
         assert {r.output for r in p.route if r.source == "Voice LFO 1"} == set(range(1, 9))
-    assert [p.gain_db for p in bells] == [-14.0, -12.0]
+    assert [p.gain_db for p in bells] == [-13.5, -12.5]
     assert all(p.gain_db == 0 for name, p in plugged.items() if name not in ("ride", "ohh"))
 
 

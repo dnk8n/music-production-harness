@@ -566,7 +566,18 @@ at -0.98 dBTP, licence clear.
 Dean heard that take (on Dean's Mac,
 `~/Library/Application Support/mph/scratch/bells/takes/v3.3-final-940e935bd2810e5d/`)
 as still a bit dominating, though less so, and asked for a further 6 to
-7 dB, by standard levelling practice. So the faders now set the ride 14 dB
-and the open hat 12 dB under their matched levels, past the -30 dB a
-matched gain stops at, which should put the ride about 21 LU under the
-rest of the mix and the open hat about 24.
+7 dB, by standard levelling practice: each track's fader, checked by its
+loudness against the rest of the mix, with the sound left as it is. The
+faders now set the ride 13.5 dB and the open hat 12.5 dB under their
+matched levels; a fader can go past the -30 dB a matched gain stops at.
+In BM-LTFS-01's take, both now sit under every other part, 5 to 8 dB
+under the closed hat, shaker and stabs:
+
+| take | kick | clap | bass | stabs | closed hat | shaker | ride | open hat |
+|---|---|---|---|---|---|---|---|---|
+| 7 and 6 dB down | +0.7 | -4.3 | -3.7 | -15.2 | -12.7 | -13.3 | -14.1 | -17.8 |
+| 13.5 and 12.5 dB down | +1.0 | -4.1 | -3.4 | -15.0 | -12.8 | -13.1 | -20.6 | -24.7 |
+
+That take passes every check: -13.97 LUFS, true peaks at -1.22 dBTP,
+licence clear. It is on Dean's Mac at
+`~/Library/Application Support/mph/scratch/bells/takes/v3.4-quieter-32bb7392d1e0db5d/master.wav`.

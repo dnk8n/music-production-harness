@@ -103,6 +103,8 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = "24"'), "a whole number"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = true'), "a whole number"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\nducked = "yes"'), "true or false"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\ngain_db = 13'), "from -30 to 12"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\ngain_db = "-6"'), "gain_db is dB"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\nroute = "LFO"'), "route is a list"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\nformula = { lfo3 = "x" }'), "formula gives"),
         (
@@ -283,6 +285,30 @@ def test_the_renoise_take_ducks_a_voice_whose_table_says_so(
     renoise_take, _, _ = render.take("BM-PLUG", "renoise", "auto", tmp_path)
     assert renoise_take.sidechain is not None
     assert renoise_take.sidechain.targets == ("pad", "bass")
+
+
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.req("REQ-BEN-09")
+def test_a_tables_gain_moves_the_voices_level_in_the_renoise_take_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The level is matched on one hit, so a patch that washes between its hits
+    # sits louder in the mix than that hit says: Dean heard the Bells ride and
+    # open hat dominate, and wanted them just beneath the other parts (2026-12-12).
+    quieter, plain = plugged(PLUGGED + "gain_db = -6\n"), plugged()
+    table = quieter.voice("bass").renoise
+    assert table is not None and table.gain_db == -6.0
+    assert plugged(PLUGGED + "gain_db = 0\n").digest() == plain.digest()  # none keeps the hash
+    assert quieter.digest() != plain.digest()
+    monkeypatch.setattr(render, "load", {"BM-PLUG": quieter, "BM-PLAIN": plain}.__getitem__)
+    sc_take, _, _ = render.take("BM-PLUG", "supercollider", "auto", tmp_path)
+    plain_take, _, _ = render.take("BM-PLAIN", "supercollider", "auto", tmp_path)
+    assert sc_take.digest() == plain_take.digest()  # the SuperCollider take is as it was
+    monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
+    renoise_take, _, _ = render.take("BM-PLUG", "renoise", "auto", tmp_path)
+    voice, was = renoise_take.voice("bass"), plain.voice("bass")
+    assert voice.gain_db == was.gain_db - 6
+    assert levels.target_for(voice) == levels.target_for(was) - 6
 
 
 KICK_TABLE = """

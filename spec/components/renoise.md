@@ -686,7 +686,11 @@ as the score's sidechain ducks its targets (REQ-BEN-12), where the
 SuperCollider take leaves its synth alone: a patch that rings on can hold
 under the kick where the synth it stands in for doesn't. It needs the
 score's sidechain, and a voice the sidechain already ducks or is triggered
-by can't say it. `route` lists modulation routings written into the patch
+by can't say it. `gain_db` moves the voice's level in the Renoise take
+only, on top of the voice's own `gain_db` (REQ-BEN-09; from -30 to 12 dB,
+none if left out): the level is matched on one hit, so a patch that rings
+or washes between its hits sits louder in the mix than its hit says, where
+the synth in the other take may not. `route` lists modulation routings written into the patch
 before Surge XT loads it, for a voice built from a plain patch as mph's own
 synths are built: each as [source, knob, depth], the source as mph names
 Surge XT's (Velocity, Keytrack, Amp EG, Filter EG, Voice LFO 1 to 6, Scene
@@ -769,7 +773,12 @@ for it:
   listener (2026-12-12): its distance and angle, and what follows from them
   (the Doppler shift, the level falling as 1/distance, the air dulling it,
   its place), are functions of time that Surge XT's Formula modulator
-  computes exactly, where envelopes and LFOs only come near them.
+  computes exactly, where envelopes and LFOs only come near them. The
+  ride and open hat Dean then asked for, after Jeff Mills' "The Bells",
+  wash and crash between their hits, and though each hit matched its role's
+  level, Dean heard them dominate the mix and wanted them just beneath the
+  other parts (2026-12-12): a level of the Renoise take's own sets that,
+  and leaves the SuperCollider take's ride and open hat as they were.
   Renoise frames Surge XT's state its own way, an Audio Unit's as a property
   list and a VST3's as a preset with JUCE's data (REQ-REN-13), so mph takes
   Renoise's own framing rather than writing one. Surge XT takes a turned

@@ -210,8 +210,8 @@ class Route:
 class Plugged:
     """How the Renoise take plays a voice (REQ-REN-15): a plug-in, a patch
     file in its data folder, the knobs to turn, in order, how far its notes
-    move, whether the kick ducks it in that take too, and the modulation
-    routings written into its patch."""
+    move, whether the kick ducks it in that take too, the modulation
+    routings written into its patch, and that take's own gain on it."""
 
     plugin: str  # as Renoise lists it, e.g. "Surge XT"
     patch: str  # e.g. "patches_factory/Basses/Acid Classic.fxp"
@@ -221,6 +221,7 @@ class Plugged:
     ducked: bool = False  # one of the sidechain's targets in the Renoise take
     route: tuple[Route, ...] = ()
     formula: tuple[tuple[str, str], ...] = ()  # (an LFO's name in the patch, its Lua)
+    gain_db: float = 0.0  # the Renoise take's own gain on the voice, on top of its gain_db
 
 
 @dataclass(frozen=True, slots=True)
@@ -446,7 +447,8 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
     for key in (k for k, empty in unused.items() if empty):
         shape.pop(key)
     if voice.renoise is not None:  # tables from before these keep their hashes
-        for key, used in (("transpose", voice.renoise.transpose), ("ducked", voice.renoise.ducked)):
+        r = voice.renoise
+        for key, used in (("transpose", r.transpose), ("ducked", r.ducked), ("gain_db", r.gain_db)):
             if not used:
                 shape["renoise"].pop(key)
     return shape
@@ -711,9 +713,20 @@ def _tokens(text: object) -> tuple[str, ...]:
     return tuple(n for n in str(text).split() if n != BAR)
 
 
-PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "route", "formula", "transpose", "ducked")
+PLUGGED_KEYS = (
+    "plugin",
+    "patch",
+    "kind",
+    "turn",
+    "route",
+    "formula",
+    "transpose",
+    "ducked",
+    "gain_db",
+)
 PLUGIN_KINDS = ("", "AU", "VST3")
 TRANSPOSE_LIMIT = 48  # semitones either way: four octaves
+PLUGGED_GAIN_DB = (-30.0, 12.0)  # as far as a level-matching gain goes (REQ-BEN-09)
 
 
 def _turn(where: str, entry: object) -> Turn:
@@ -827,6 +840,7 @@ def _plugged(name: str, raw: object) -> Plugged:
         _ducked(where, raw),
         _routes(where, raw),
         _formulas(where, raw),
+        _plugged_gain(where, raw),
     )
 
 
@@ -850,6 +864,14 @@ def _ducked(where: str, raw: dict[str, Any]) -> bool:
     raise ScoreError(f"{where}: ducked is true or false, like ducked = true")
 
 
+def _plugged_gain(where: str, raw: dict[str, Any]) -> float:
+    """The Renoise take's own gain on a plug-in voice, in dB (REQ-REN-15)."""
+    gain, (low, high) = raw.get("gain_db", 0.0), PLUGGED_GAIN_DB
+    if _number(gain) and low <= gain <= high:
+        return float(gain)
+    raise ScoreError(f"{where}: gain_db is dB from {low:g} to {high:g}, like gain_db = -6")
+
+
 def _check_ducked(score: Score) -> None:
     """A voice the Renoise take ducks needs the score's sidechain, and one
     the sidechain doesn't duck or trigger already (REQ-REN-15)."""
@@ -866,8 +888,17 @@ def _check_ducked(score: Score) -> None:
 
 
 def renoise_take(score: Score) -> Score:
-    """The score as the Renoise take plays it (REQ-REN-15): its sidechain
-    ducks every voice whose renoise table says ducked, as well as its targets."""
+    """The score as the Renoise take plays it (REQ-REN-15): a plug-in voice
+    adds its table's gain to its own, and the sidechain ducks every voice
+    whose renoise table says ducked, as well as its targets."""
+    voices = tuple(
+        replace(v, gain_db=v.gain_db + v.renoise.gain_db)
+        if v.renoise is not None and v.renoise.gain_db
+        else v
+        for v in score.voices
+    )
+    if voices != score.voices:
+        score = replace(score, voices=voices)
     chain = score.sidechain
     more = tuple(v.name for v in score.voices if v.renoise is not None and v.renoise.ducked)
     if chain is None or not more:

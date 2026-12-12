@@ -38,6 +38,7 @@ def make_render(
     at: str = "2026-11-08T10:00:00Z",
     kit: tuple[str, ...] = (),
     work: bool = True,
+    chance: bool | None = None,
 ) -> Path:
     folder = data / "renders" / benchmark / digest
     (folder / "stems").mkdir(parents=True)
@@ -52,7 +53,8 @@ def make_render(
         "variant": variant,
         "score_hash": digest,
         "rendered_at": at,
-        "kit": [{"voice": "kick", "hash": h} for h in kit],
+        "kit": [{"voice": "kick", "hash": h} for h in kit]
+        + ([] if chance is None else [{"voice": "bells", "hash": "", "chance": chance}]),
         "files": {"delivery": f"{benchmark}.aiff", "stems": ["stems/kick.wav"]},
     }
     (folder / "report.json").write_text(json.dumps(report))
@@ -347,6 +349,8 @@ def test_status_shows_disk_use(
     [
         ("keep_renders = -1", "keep_renders must be a whole number"),
         ("keep_renders = true", "keep_renders must be a whole number"),
+        ("keep_chance = -2", "keep_chance must be a whole number"),
+        ('keep_chance = "all"', "keep_chance must be a whole number"),
         ('keep_work = "no"', "keep_work must be true or false"),
         ("prune_after_render = 1", "prune_after_render must be true or false"),
         ("keep_forever = true", "keep_forever"),
@@ -391,3 +395,64 @@ def test_renders_from_before_takes_were_equal_are_superseded(
     assert kinds(planned) == {old: retention.SUPERSEDED, main: retention.SUPERSEDED}
     assert take not in kinds(planned)
     assert any("from before takes were equal" in i.why for i in planned.items)
+
+
+@pytest.mark.req("REQ-RET-08")
+def test_a_render_that_played_by_chance_keeps_its_delivered_file(tmp_path: Path) -> None:
+    """A superseded render with a voice that played by chance keeps its delivered
+    file, for the newest keep_chance of its take; older ones keep only their report."""
+    oldest = make_render(tmp_path, "a" * 16, at="2026-12-01T00:00:00Z", chance=True)
+    older = make_render(tmp_path, "b" * 16, at="2026-12-02T00:00:00Z", chance=True)
+    steady = make_render(tmp_path, "c" * 16, at="2026-12-03T00:00:00Z", chance=False)
+    newest = make_render(tmp_path, "d" * 16, at="2026-12-04T00:00:00Z", chance=True)
+    policy = replace(POLICY, keep_chance=2)
+    found = retention.plan(tmp_path, policy)
+    items = {i.path: i for i in found.items}
+    assert set(items) == {oldest, older, steady, newest / "work"}
+    assert items[older].keep == {"BM-DRUM-01.aiff"} and "played by chance" in items[older].why
+    assert items[oldest].keep == frozenset() and items[steady].keep == frozenset()
+    assert found.kept_chance == 1  # the newest is fresh anyway
+    assert items[older].size == 1000 + 2000 + 4000  # stems, master and work go
+    retention.apply(tmp_path, found)
+    assert sorted(p.name for p in older.iterdir()) == ["BM-DRUM-01.aiff", "report.json"]
+    assert [p.name for p in oldest.iterdir()] == ["report.json"]
+    assert [p.name for p in steady.iterdir()] == ["report.json"]
+    # --keep 0 prunes even the newest render, but it keeps what it played.
+    age(newest)
+    zero = retention.plan(tmp_path, policy, keep=0)
+    assert {i.path: i.keep for i in zero.items} == {newest: {"BM-DRUM-01.aiff"}}
+    retention.apply(tmp_path, zero)
+    assert (newest / "BM-DRUM-01.aiff").is_file() and not (newest / "master.wav").exists()
+    assert retention.plan(tmp_path, policy, keep=0).items == []  # nothing more to take
+    # With keep_chance = 0, a render that played by chance goes like any other.
+    age(older)
+    age(newest)
+    plain = retention.plan(tmp_path, replace(policy, keep_chance=0), keep=0)
+    assert {i.path for i in plain.items} == {older, newest}
+
+
+@pytest.mark.req("REQ-RET-08")
+def test_prune_says_what_it_kept_because_it_played_by_chance(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = cfg_for(tmp_path)
+    old = make_render(cfg.data_dir, "a" * 16, at="2026-12-01T00:00:00Z", chance=True)
+    make_render(cfg.data_dir, "b" * 16, at="2026-12-02T00:00:00Z")
+    assert cli.cmd_prune(cfg, keep=None, delete=True, show_all=True) == 0
+    out = capsys.readouterr().out
+    assert "1 pruned render(s) played by chance" in out and "so BM-DRUM-01.aiff stays" in out
+    assert (old / "BM-DRUM-01.aiff").is_file() and not (old / "master.wav").exists()
+
+
+@pytest.mark.req("REQ-RET-08")
+def test_a_score_whose_own_chance_repeats_keeps_nothing_extra(tmp_path: Path) -> None:
+    """A score's seeded chance (REQ-BEN-20) repeats, so its render isn't one that
+    played by chance: only a kit entry that says so counts."""
+    old = make_render(tmp_path, "a" * 16, at="2026-12-01T00:00:00Z")
+    report = json.loads((old / "report.json").read_text())
+    report["rolled"] = {"chh": {"notes": 96, "missed": 12}}
+    (old / "report.json").write_text(json.dumps(report))
+    age(old)
+    make_render(tmp_path, "b" * 16, at="2026-12-02T00:00:00Z")
+    items = {i.path: i for i in retention.plan(tmp_path, POLICY).items}
+    assert items[old].keep == frozenset()

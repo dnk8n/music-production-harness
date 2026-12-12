@@ -42,8 +42,8 @@ delivery rate, delivery bit depth must be 16 or 24, and the format must be
 - **Verify:** test
 
 ### REQ-CFG-07: Retention is validated
-`[retention]` holds `keep_renders` (a whole number, 0 or more), `keep_work`
-and `prune_after_render` (true or false). See [retention.md](retention.md).
+`[retention]` holds `keep_renders` and `keep_chance` (whole numbers, 0 or
+more), `keep_work` and `prune_after_render` (true or false). See [retention.md](retention.md).
 - **Why:** a typo here decides what gets deleted, so it must fail at load.
 - **Verify:** test
 

@@ -24,9 +24,11 @@ def bm(area: str, number: int) -> str:
 
 
 TOMS, SUB = bm("TRIBA", 1), bm("BASS", 10)
-DRUM_11, DRUM_12, AFRO_05, AFRO_06, FX_05 = (
-    bm("DRUM", 11),
-    bm("DRUM", 12),
+# The drum patterns go up to 12, so a new one's idea is 13 (eleven is kept for issue #49
+# in the spec's numbering, but no spec item holds it, and the highest number counts).
+DRUM_NEXT, DRUM_AFTER, AFRO_05, AFRO_06, FX_05 = (
+    bm("DRUM", 13),
+    bm("DRUM", 14),
     bm("AFRO", 5),
     bm("AFRO", 6),
     bm("FX", 5),
@@ -88,7 +90,7 @@ def test_filled_in_ids_follow_the_spec(app: browse.App) -> None:
     # in that area, counting the spec too (BM-AFRO-03 and 04 are specced, not scored).
     assert added(app, kind="benchmark", parent="north-star", title="Shekere")["ref"] == AFRO_05
     assert added(app, kind="benchmark", parent="north-star", title="Bell")["ref"] == AFRO_06
-    assert added(app, kind="benchmark", parent="drum-patterns", title="Shuffle")["ref"] == DRUM_11
+    assert added(app, kind="benchmark", parent="drum-patterns", title="Shuffle")["ref"] == DRUM_NEXT
     assert added(app, kind="benchmark", parent="effects", title="Tape stop")["ref"] == FX_05
     # A project with no benchmarks yet: the first word of its id, cut to five letters.
     tribal = added(app, kind="benchmark", parent="tribal-percussion", title="Toms")
@@ -107,7 +109,7 @@ def test_a_dropped_ideas_id_is_never_filled_in_again(app: browse.App) -> None:
     first = added(app, kind="benchmark", parent="drum-patterns", title="Shuffle")
     assert drop(app, first["id"]).status == HTTPStatus.OK
     second = added(app, kind="benchmark", parent="drum-patterns", title="Shuffle")
-    assert (first["ref"], second["ref"]) == (DRUM_11, DRUM_12)
+    assert (first["ref"], second["ref"]) == (DRUM_NEXT, DRUM_AFTER)
     hats = added(app, kind="variant", parent="BM-DRUM-02", title="Hats")
     assert drop(app, hats["id"]).status == HTTPStatus.OK
     assert added(app, kind="variant", parent="BM-DRUM-02", title="Hats")["ref"] == "hats-2"

@@ -71,8 +71,15 @@ def timing(matches: Mapping[str, Sequence[Match]]) -> Check:
     )
 
 
+def levelled(found: Sequence[Match]) -> list[Match]:
+    """The hits whose level can be measured: all but a double tap's second
+    strike (REQ-BEN-20), which starts while the first still rings. The measure
+    can't take the two apart, so a second strike is timed but not levelled."""
+    return [m for m in found if not m.event.strike]
+
+
 def velocity(matches: Mapping[str, Sequence[Match]]) -> Check:
-    errors = [(abs(m.level - m.event.velocity), m) for found in matches.values() for m in found]
+    errors = [(abs(m.level - m.event.velocity), m) for f in matches.values() for m in levelled(f)]
     worst, where = max(errors, key=lambda pair: pair[0], default=(0.0, None))
     note = f"{where.event.voice} step {where.event.step}" if where else ""
     return Check(
@@ -180,17 +187,17 @@ def humanise(score: Score, matches: Mapping[str, Sequence[Match]]) -> list[Check
     scored. Each hit is compared with its velocity before humanising, so a part
     with accents (BM-AFRO-02's shaker) is judged on the humanising alone."""
     plain_score = replace(score, voices=tuple(replace(v, humanise=0.0) for v in score.voices))
-    plain = {(e.voice, e.step): e.velocity for e in events(plain_score)}
+    plain = {(e.voice, e.step, e.strike): e.velocity for e in events(plain_score)}
     found = []
     for voice in score.voices:
-        own = matches.get(voice.name, [])
+        own = levelled(matches.get(voice.name, []))
         if not voice.humanise or not own:  # an excerpt may rest a voice (REQ-TRK-03)
             continue
         ratios = [m.level / m.event.velocity for m in own if m.event.velocity]
         factors = [
-            m.event.velocity / plain[voice.name, m.event.step]
+            m.event.velocity / plain[voice.name, m.event.step, m.event.strike]
             for m in own
-            if plain.get((voice.name, m.event.step))
+            if plain.get((voice.name, m.event.step, m.event.strike))
         ]
         spread = (max(factors) - min(factors)) / max(factors) if factors else 0.0
         measured = (max(ratios) - min(ratios)) if ratios else 0.0

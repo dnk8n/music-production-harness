@@ -1,8 +1,9 @@
 """Rendering on demand from the listening page (REQ-RET-06).
 
-Renders are deterministic, so mph doesn't keep old ones (REQ-RET-01). When
-the page needs a render whose audio is gone, or one that was never made, it
-asks for it here. One render runs at a time, in the background, and the page
+Renders repeat, so mph doesn't keep old ones (REQ-RET-01), except the
+delivered files of renders that played by chance (REQ-RET-08). When the page
+needs a render whose audio is gone, or one that was never made, it asks for
+it here. One render runs at a time, in the background, and the page
 polls ``status`` until it is done.
 """
 

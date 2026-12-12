@@ -39,7 +39,7 @@
 | doctor + installers | Diagnose state, guide installs | [doctor.md](components/doctor.md) | 1 |
 | cli | `mph` entry point | [cli.md](components/cli.md) | 1 |
 | catalogue | Index sources, analyse, search, track provenance | [catalogue.md](components/catalogue.md) | 2 |
-| audio policy | Formats, rates, dither, determinism | [audio-policy.md](components/audio-policy.md) | 1 (rules), 3 (enforcement) |
+| audio policy | Formats, rates, dither, repeatable renders | [audio-policy.md](components/audio-policy.md) | 1 (rules), 3 (enforcement) |
 | benchmarks | Listening tests and measurements | [benchmarks.md](components/benchmarks.md) | 3 |
 | projects | Folders of scores: Dean's examples and the user's own, turned on or off, copied, given placeholder sounds | [projects.md](components/projects.md) | 3 |
 | tracks | Long arranged scores: sections, clips of a recording, blocks rated on their own | [tracks.md](components/tracks.md) | 3 |
@@ -56,7 +56,7 @@
 - **Python** (`src/mph`) orchestrates: config, catalogue, analysis, score
   data, file generation, QA. It never synthesises sound itself.
 - **SuperCollider** synthesises in non-realtime (NRT) mode from score data,
-  which makes renders deterministic and faster than realtime (ADR-0002).
+  which makes renders repeatable and faster than realtime (ADR-0002).
 - **Renoise** is the last creative tool: arrangement, mixing, live control,
   and the render of the master. Python generates `.xrns` files (zipped XML)
   and drives a running Renoise through its Lua scripting API and OSC.
@@ -79,7 +79,7 @@
 | Downloads | catalogue | `data_dir/downloads/` | yes, from URLs (while online) |
 | Cache | any stage | `data_dir/cache/<hash>` | yes, from recipes |
 | Stashes | Dean | `data_dir/stashes/` | yes, from recipes |
-| Renders + QA reports | benchmarks, tracks | `data_dir/renders/` | yes |
+| Renders + QA reports | benchmarks, tracks | `data_dir/renders/` | yes, as the same audio unless a voice plays by chance (REQ-RET-08) |
 | Renoise jobs and scratch songs | renoise bridge | `data_dir/renoise/` | yes, throwaway (REQ-REN-08) |
 | Spec, code, tests | repo | git | spec is the root |
 | Example projects (scores, notes) | repo | `examples/projects/` | text in git (REQ-PRJ-02) |
@@ -88,8 +88,10 @@
 
 ## Quality attributes
 
-- **Determinism:** fixed seeds, pinned tool versions in the recipe hash, NRT
-  rendering. See REQ-AUD-05.
+- **Repeatable by default:** fixed seeds (a score's own chance included),
+  pinned tool versions in the recipe hash, NRT rendering. A voice may play by
+  chance when that is the better sound; the render names it, and its fresh
+  render is kept (REQ-AUD-05, REQ-RET-08, ADR-0016).
 - **Bounded resources:** each render declares its maximum duration, voices and
   stems up front, and fails fast if exceeded. This fits a 16 GB M1 Pro.
 - **Observability:** `mph status` and `mph doctor` explain current state, and

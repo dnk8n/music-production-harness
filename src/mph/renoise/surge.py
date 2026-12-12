@@ -363,17 +363,18 @@ SOURCES = {  # the modulation sources a built voice routes, as mph names them, a
 }
 
 
-def with_routes(patch: Patch, routes: Iterable[tuple[str, str, float]]) -> Patch:
-    """The patch with each modulation routing, (source, target, depth), written
-    as Surge XT writes one: inside the target's element, by its storage name
-    (``a_vca_level``), after any it has, its depth in the target's own units."""
+def with_routes(patch: Patch, routes: Iterable[tuple[str, str, float, int]]) -> Patch:
+    """The patch with each modulation routing, (source, target, depth, output),
+    written as Surge XT writes one: inside the target's element, by its storage
+    name (``a_vca_level``), after any it has, its depth in the target's own
+    units, from the source's output (a Formula modulator's, from 1)."""
     xml, missing = patch.xml, []
-    for source, target, depth in routes:
+    for source, target, depth, output in routes:
         if source not in SOURCES:
             raise SurgeError(f"mph routes no {source!r}: it routes {', '.join(SOURCES)}")
         routing = (
             f'<modrouting source="{SOURCES[source]}" depth="{depth:.6f}" muted="0" '
-            'source_index="0" />'
+            f'source_index="{output - 1}" />'
         )
         found = re.search(rf"<{re.escape(target)}\b([^>]*?)\s*(/?)>", xml)
         if found is None:
@@ -389,6 +390,36 @@ def with_routes(patch: Patch, routes: Iterable[tuple[str, str, float]]) -> Patch
         xml = xml[:close] + routing + xml[close:]
     if missing:
         raise SurgeError(f"the patch has no {', '.join(missing)}")
+    return replace(patch, xml=xml)
+
+
+LFO = re.compile(r"([ab])_lfo([0-9]|1[01])")  # a scene's LFO in a patch: 0-5 voice, 6-11 scene
+FORMULA_SHAPE = 9  # the LFO shape that runs its formula (Surge XT 1.3.4)
+INTERPRETER = "1001"  # the Lua Surge XT 1.3.4 writes formulas for
+
+
+def with_formulas(patch: Patch, formulas: Mapping[str, str]) -> Patch:
+    """The patch with each LFO, by its name in the patch (``a_lfo6``), turned to
+    Formula and running ``formulas[name]``, Lua, stored as Surge XT stores it:
+    in base64, under ``<formulae>``, by scene and index, in place of any it had."""
+    found = {name: LFO.fullmatch(name) for name in formulas}
+    if unknown := [name for name, lfo in found.items() if lfo is None]:
+        raise SurgeError(f"the patch has no LFO {', '.join(unknown)}: they're a_lfo0 to b_lfo11")
+    xml = set_values(patch, {f"{name}_shape": FORMULA_SHAPE for name in formulas}).xml
+    for name, lfo in found.items():
+        assert lfo is not None  # noqa: S101 - refused above
+        at = f'scene="{"ab".index(lfo.group(1))}" i="{lfo.group(2)}"'
+        coded = base64.b64encode(formulas[name].encode("utf-8")).decode("ascii")
+        element = f'<formula {at} formula="{coded}" interpreter="{INTERPRETER}" />'
+        had = re.search(rf"<formula\s+{at}[^>]*/>", xml)
+        if had:
+            xml = xml[: had.start()] + element + xml[had.end() :]
+            continue
+        xml = re.sub(r"<formulae\s*/>", "<formulae></formulae>", xml, count=1)
+        if "</formulae>" in xml:
+            xml = xml.replace("</formulae>", element + "</formulae>", 1)
+        else:
+            xml = xml.replace("</patch>", f"<formulae>{element}</formulae></patch>", 1)
     return replace(patch, xml=xml)
 
 

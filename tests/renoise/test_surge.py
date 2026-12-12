@@ -322,9 +322,30 @@ def test_an_oscillators_type_is_changed_with_the_new_types_own_settings() -> Non
 @pytest.mark.req("REQ-REN-15")
 def test_a_routing_needs_a_source_mph_knows_and_a_whole_element() -> None:
     with pytest.raises(surge.SurgeError, match="mph routes no 'LFO 9': it routes Velocity"):
-        surge.with_routes(surge.Patch(XML), [("LFO 9", "volume", 1.0)])
+        surge.with_routes(surge.Patch(XML), [("LFO 9", "volume", 1.0, 1)])
     unclosed = surge.Patch(
         XML.replace('<volume type="2" value="-2.000000" />', '<volume type="2">')
     )
     with pytest.raises(surge.SurgeError, match="the patch's volume isn't closed"):
-        surge.with_routes(unclosed, [("Velocity", "volume", 1.0)])
+        surge.with_routes(unclosed, [("Velocity", "volume", 1.0, 1)])
+
+
+@pytest.mark.req("REQ-REN-15")
+def test_a_formula_is_stored_in_base64_by_scene_and_lfo_in_place_of_any_it_had() -> None:
+    lfos = '<a_lfo0_shape type="0" value="0" /><b_lfo6_shape type="0" value="3" />'
+    xml = XML.replace("</parameters>", lfos + "</parameters>")
+    old = '<formula scene="1" i="6" formula="b2xk" interpreter="1001" />'
+    had = xml.replace("</patch>", f"<formulae>{old}</formulae>\n</patch>")
+
+    patch = surge.with_formulas(surge.Patch(had), {"b_lfo6": "new", "a_lfo0": "first"})
+
+    assert (surge.value(patch, "a_lfo0_shape"), surge.value(patch, "b_lfo6_shape")) == ("9", "9")
+    new, first = (base64.b64encode(text.encode()).decode() for text in ("new", "first"))
+    stored = '<formula scene="{}" i="{}" formula="{}" interpreter="1001" />'
+    both = stored.format(1, 6, new) + stored.format(0, 0, first)
+    assert f"<formulae>{both}</formulae>" in patch.xml and "b2xk" not in patch.xml
+    empty = surge.Patch(xml.replace("</patch>", "<formulae />\n</patch>"))
+    once = surge.with_formulas(empty, {"a_lfo0": "first"}).xml
+    assert f"<formulae>{stored.format(0, 0, first)}</formulae>" in once
+    with pytest.raises(surge.SurgeError, match="the patch has no LFO c_lfo1, a_lfo12"):
+        surge.with_formulas(surge.Patch(xml), {"c_lfo1": "x", "a_lfo12": "x"})

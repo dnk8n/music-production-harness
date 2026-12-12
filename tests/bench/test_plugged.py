@@ -3,6 +3,7 @@ REQ-REN-13, REQ-REN-15)."""
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 from typing import Any
 
@@ -45,9 +46,13 @@ turn = [["A Osc 1 Type", "Sine", 0.0909], ["A Filter 1 Cutoff", "233.08 Hz", 0.4
 
 LFO_TO_AMP = '["Voice LFO 1", "a_vca_level", -48]'
 BUILT = PLUGGED.replace("Basses/Acid Classic", "Templates/Init Saw")
-BUILT += f'route = [{LFO_TO_AMP}, ["Filter EG", "a_pitch", 3]]\n'
+BUILT += f'route = [{LFO_TO_AMP}, ["Filter EG", "a_pitch", 3], ["Voice LFO 3", "a_pan", 1, 2]]\n'
+TRAIN = "function process(state) state.output = {0, 1} return state end"
+PAN_2 = '["Voice LFO 1", "a_pan", 1, 2]'
+BUILT += f'formula = {{ a_lfo2 = "{TRAIN}" }}\n'
 INIT = '<patch revision="21"><meta name="Init Saw" /><parameters>'
-INIT += '<a_vca_level type="2" value="0.000000" />'
+INIT += '<a_vca_level type="2" value="0.000000" /><a_pan type="2" value="0.000000" />'
+INIT += '<a_lfo2_shape type="0" value="0" />'
 INIT += '<a_pitch type="2" value="0.000000"><modrouting source="6" depth="2.000000" '
 INIT += 'muted="0" source_index="0" /></a_pitch></parameters></patch>'
 
@@ -99,6 +104,34 @@ def test_a_voice_names_a_patch_and_the_knobs_its_recipe_turned() -> None:
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\ntranspose = true'), "a whole number"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\nducked = "yes"'), "true or false"),
         (('plugin = "Surge XT"', 'plugin = "Surge XT"\nroute = "LFO"'), "route is a list"),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\nformula = { lfo3 = "x" }'), "formula gives"),
+        (
+            ('plugin = "Surge XT"', 'plugin = "Surge XT"\nformula = { a_lfo12 = "x" }'),
+            "formula gives",
+        ),
+        (
+            ('plugin = "Surge XT"', 'plugin = "Surge XT"\nformula = { a_lfo2 = " " }'),
+            "formula gives",
+        ),
+        (('plugin = "Surge XT"', 'plugin = "Surge XT"\nformula = "x"'), "formula gives"),
+        (
+            (
+                'plugin = "Surge XT"',
+                'plugin = "Surge XT"\nroute = [["Voice LFO 1", "a_pan", 1, 9]]',
+            ),
+            "route lists",
+        ),
+        (
+            (
+                'plugin = "Surge XT"',
+                'plugin = "Surge XT"\nroute = [["Voice LFO 1", "a_pan", 1, 0]]',
+            ),
+            "route lists",
+        ),
+        (
+            ('plugin = "Surge XT"', f'plugin = "Surge XT"\nroute = [{PAN_2}, {PAN_2}]'),
+            "routes Voice LFO 1's output 2 to a_pan twice",
+        ),
         (
             (
                 'plugin = "Surge XT"',
@@ -148,7 +181,9 @@ def test_a_voice_built_from_a_plain_patch_has_its_routings_written_in_before_it_
     assert bass.renoise.route == (
         Route("Voice LFO 1", "a_vca_level", -48.0),
         Route("Filter EG", "a_pitch", 3.0),
+        Route("Voice LFO 3", "a_pan", 1.0, output=2),
     )
+    assert bass.renoise.formula == (("a_lfo2", TRAIN),)
 
     xml = render.patches([bass])["bass"].xml
 
@@ -158,6 +193,12 @@ def test_a_voice_built_from_a_plain_patch_has_its_routings_written_in_before_it_
     assert f'<a_vca_level type="2" value="0.000000">{held}</a_vca_level>' in xml
     had, added = routing.format(6, "2.000000"), routing.format(16, "3.000000")
     assert f'<a_pitch type="2" value="0.000000">{had}{added}</a_pitch>' in xml
+    # A formula's second output, from Voice LFO 3, turned to Formula and running its code.
+    second = routing.format(19, "1.000000").replace('index="0"', 'index="1"')
+    assert f'<a_pan type="2" value="0.000000">{second}</a_pan>' in xml
+    assert '<a_lfo2_shape type="0" value="9" />' in xml
+    code = base64.b64encode(TRAIN.encode()).decode()
+    assert f'<formulae><formula scene="0" i="2" formula="{code}" interpreter="1001" />' in xml
     assert patch_file.read_bytes() == made  # read where it is, never written
     lacking = plugged(BUILT.replace('"a_pitch"', '"a_vcf_level"')).voice("bass")
     with pytest.raises(sc.RenderError, match=r"bass: .*Init Saw.fxp: the patch has no a_vcf_level"):

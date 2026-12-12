@@ -199,6 +199,7 @@ class Route:
     source: str  # e.g. "Voice LFO 1"
     target: str  # e.g. "a_vca_level"
     depth: float
+    output: int = 1  # which of a Formula modulator's outputs, from 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +216,7 @@ class Plugged:
     transpose: int = 0  # semitones every note the plug-in gets is moved by
     ducked: bool = False  # one of the sidechain's targets in the Renoise take
     route: tuple[Route, ...] = ()
+    formula: tuple[tuple[str, str], ...] = ()  # (an LFO's name in the patch, its Lua)
 
 
 @dataclass(frozen=True, slots=True)
@@ -693,7 +695,7 @@ def _tokens(text: object) -> tuple[str, ...]:
     return tuple(n for n in str(text).split() if n != BAR)
 
 
-PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "route", "transpose", "ducked")
+PLUGGED_KEYS = ("plugin", "patch", "kind", "turn", "route", "formula", "transpose", "ducked")
 PLUGIN_KINDS = ("", "AU", "VST3")
 TRANSPOSE_LIMIT = 48  # semitones either way: four octaves
 
@@ -714,10 +716,15 @@ def _turn(where: str, entry: object) -> Turn:
 STORAGE_NAME = re.compile(r"[a-z]\w*")  # a Surge XT knob's name in a patch's XML
 
 
+FORMULA_OUTPUTS = 8  # a Formula modulator's outputs
+
+
 def _route(where: str, entry: object) -> Route:
-    """One modulation routing: [source, the knob's name in the patch, depth]."""
-    if isinstance(entry, list) and len(entry) == 3:  # noqa: PLR2004 - source, target, depth
-        source, target, depth = entry
+    """One modulation routing: [source, the knob's name in the patch, depth],
+    and the output of a Formula modulator it takes, from 1, when not the first."""
+    if isinstance(entry, list) and len(entry) in (3, 4):
+        source, target, depth, *rest = entry
+        output = rest[0] if rest else 1
         if (
             isinstance(source, str)
             and isinstance(target, str)
@@ -725,14 +732,33 @@ def _route(where: str, entry: object) -> Route:
             and isinstance(depth, int | float)
             and not isinstance(depth, bool)
             and math.isfinite(depth)
+            and isinstance(output, int)
+            and not isinstance(output, bool)
+            and 1 <= output <= FORMULA_OUTPUTS
         ):
             if source not in surge.SOURCES:
                 known = ", ".join(surge.SOURCES)
                 raise ScoreError(f"{where}: route's sources are {known}, not {source!r}")
-            return Route(source, target, float(depth))
+            return Route(source, target, float(depth), output)
     raise ScoreError(
-        f"{where}: route lists [source, the knob's name in the patch, depth], "
-        'like [["Voice LFO 1", "a_vca_level", -48]]'
+        f"{where}: route lists [source, the knob's name in the patch, depth], and a "
+        f"formula's output from 1 to {FORMULA_OUTPUTS} after it when not the first, "
+        'like [["Voice LFO 1", "a_vca_level", -48], ["Scene LFO 1", "a_pan", 1, 4]]'
+    )
+
+
+def _formulas(where: str, raw: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """A built voice's Formula modulators: each LFO, by its name in the patch, and its Lua."""
+    entries = raw.get("formula", {})
+    if isinstance(entries, dict) and all(
+        surge.LFO.fullmatch(name) and isinstance(code, str) and code.strip()
+        for name, code in entries.items()
+    ):
+        return tuple(entries.items())
+    raise ScoreError(
+        f"{where}: formula gives an LFO, by its name in the patch (a_lfo0 to a_lfo5 are "
+        "scene A's voice LFOs, a_lfo6 to a_lfo11 its scene LFOs, b_ for scene B), "
+        'its Lua, like formula = { a_lfo6 = "function process(state) ... end" }'
     )
 
 
@@ -742,10 +768,11 @@ def _routes(where: str, raw: dict[str, Any]) -> tuple[Route, ...]:
     if not isinstance(entries, list):
         raise ScoreError(f"{where}: route is a list of modulation routings")
     routes = tuple(_route(where, entry) for entry in entries)
-    pairs = [(r.source, r.target) for r in routes]
+    pairs = [(r.source, r.output, r.target) for r in routes]
     if twice := sorted({p for p in pairs if pairs.count(p) > 1}):
-        source, target = twice[0]
-        raise ScoreError(f"{where} routes {source} to {target} twice")
+        source, output, target = twice[0]
+        which = f"{source}'s output {output}" if output > 1 else source
+        raise ScoreError(f"{where} routes {which} to {target} twice")
     return routes
 
 
@@ -783,6 +810,7 @@ def _plugged(name: str, raw: object) -> Plugged:
         _transpose(where, raw),
         _ducked(where, raw),
         _routes(where, raw),
+        _formulas(where, raw),
     )
 
 

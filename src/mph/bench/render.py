@@ -990,7 +990,7 @@ def framings(outcome: Mapping[str, Any], voices: Sequence[Voice]) -> dict[tuple[
 
 def patches(voices: Sequence[Voice]) -> dict[str, surge.Patch]:
     """Each plug-in voice's patch, read from its file in Surge XT's data folder,
-    with the modulation routings its score writes into it (REQ-REN-15)."""
+    with the formulas and modulation routings its score writes into it (REQ-REN-15)."""
     found = {}
     for voice in voices:
         table = voice.renoise
@@ -1002,8 +1002,9 @@ def patches(voices: Sequence[Voice]) -> dict[str, surge.Patch]:
         path = surge.DATA / table.patch
         try:
             _, patch = surge.read_fxp(path.read_bytes())
-            routes = ((r.source, r.target, r.depth) for r in table.route)
-            found[voice.name] = surge.with_routes(patch, routes)
+            routes = ((r.source, r.target, r.depth, r.output) for r in table.route)
+            built = surge.with_formulas(patch, dict(table.formula))
+            found[voice.name] = surge.with_routes(built, routes)
         except OSError:
             raise sc.RenderError(f"{voice.name}: Surge XT has no patch {path}") from None
         except surge.SurgeError as bad:
@@ -1168,7 +1169,8 @@ def _plug_in(
         sounds[voice.name] = {
             "sound": f"{table.plugin}: {table.patch}",
             "turned": [[t.name, t.shows] for t in table.turn],
-            "routed": [[r.source, r.target, r.depth] for r in table.route],
+            "routed": [[r.source, r.target, r.depth, r.output] for r in table.route],
+            "formulae": [name for name, _ in table.formula],
             "transpose": table.transpose,
             "ducked": table.ducked,
             "hash": hashlib.sha256(plugins[voice.name].chunk.encode()).hexdigest()[:16],

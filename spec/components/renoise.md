@@ -688,7 +688,13 @@ LFO 1 to 6), the knob by its name in the patch file's XML (`a_vca_level`),
 and the depth in the knob's own units, as a patch file writes it (-48 for
 48 dB down). A source mph doesn't route, or a source and knob given twice,
 is refused, and a knob the patch hasn't stops the render before Renoise
-starts. Only the Renoise take reads the table: the SuperCollider
+starts. `formula` gives LFOs Lua to run as Surge XT's Formula modulator, by
+the LFO's name in the patch (`a_lfo0` to `a_lfo5` are scene A's voice LFOs,
+`a_lfo6` to `a_lfo11` its scene LFOs, `b_` scene B's): each LFO is turned
+to Formula and its code written in, as Surge XT stores it, before Surge XT
+loads the patch, so a voice can follow a physical model, such as a horn on
+a passing train. A routing takes one of a formula's outputs by a fourth
+item, its number from 1 (the first if left out). Only the Renoise take reads the table: the SuperCollider
 take plays the voice's synth, and its hash doesn't change with the table.
 
 In the Renoise take, the voice's instrument is the plug-in (REQ-REN-13),
@@ -752,7 +758,12 @@ for it:
   mph's synths are built (a clap's strikes are an LFO on its amp). A host
   can turn Surge XT's knobs but can't route its modulation, so the score
   says the routings and the bridge writes them into the patch, which is
-  still read where it is.
+  still read where it is. Dean heard the built horn as "almost like a real
+  stationary train horn" and asked for the physics of one passing a
+  listener (2026-12-12): its distance and angle, and what follows from them
+  (the Doppler shift, the level falling as 1/distance, the air dulling it,
+  its place), are functions of time that Surge XT's Formula modulator
+  computes exactly, where envelopes and LFOs only come near them.
   Renoise frames Surge XT's state its own way, an Audio Unit's as a property
   list and a VST3's as a preset with JUCE's data (REQ-REN-13), so mph takes
   Renoise's own framing rather than writing one. Surge XT takes a turned
@@ -838,7 +849,9 @@ for it:
   notes moved in every song that plays it, and its templates with them; a
   voice with `ducked` dips under the kick in the Renoise take only; a voice
   with `route` has its routings written into its patch, and one whose patch
-  lacks a knob it routes to stops the render first);
+  lacks a knob it routes to stops the render first; a voice with `formula`
+  has each LFO turned to Formula and its code stored in the patch, in place
+  of any it had);
   inspect on the Mac with
   `scripts/renoise-check`: a voice from a factory patch, with a type turned
   and knobs after it, among them knobs that steady it (every oscillator

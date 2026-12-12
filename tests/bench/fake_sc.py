@@ -39,6 +39,7 @@ from mph.bench import audio, mix, osc, scmix
 from mph.proc import Result
 
 HIT_S = 0.08
+CHIRP = 0.4  # a hit falls by this share of its pitch over HIT_S
 CHOKE_RELEASE_S = 0.005
 NOTE_HARMONICS = 6  # 12 when accented: brighter
 ACCENT_GAIN = 1.6
@@ -127,9 +128,11 @@ def _hit(name: str, args: dict[str, float], rate: int) -> np.ndarray:
     freq = 300 + zlib.crc32(key.encode()) % 3000
     seconds = args.get("dur") or HIT_S
     t = np.arange(round(min(seconds, HIT_S) * rate)) / rate
-    return (args.get("amp", 1.0) * np.sin(2 * np.pi * freq * t) * np.exp(-t * 40)).astype(
-        np.float32
-    )
+    # Falling in pitch as it fades, as a struck drum does, so no two moments of
+    # a hit look alike: a match can't slip by a cycle when another hit's tail
+    # rings under it, as a steady sine's would (REQ-BEN-20's double taps).
+    phase = 2 * np.pi * freq * (t - CHIRP * t * t / (2 * HIT_S))
+    return (args.get("amp", 1.0) * np.sin(phase) * np.exp(-t * 40)).astype(np.float32)
 
 
 def _clip(path: str, args: dict[str, float], rate: int) -> np.ndarray:

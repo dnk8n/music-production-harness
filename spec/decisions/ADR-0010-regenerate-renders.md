@@ -29,3 +29,6 @@ rendered again on demand.
 - Rendering on demand costs time (about a minute, more when Renoise starts).
 - If renders ever stop being deterministic, this decision has to be revisited,
   because "the same again" would no longer hold. BM-MST-02 guards that.
+- Revisited on 2026-12-12 (ADR-0016): renders are repeatable by default, and
+  one with a voice that plays by chance keeps its delivered file when it is
+  pruned (REQ-RET-08). Everything else here stands.

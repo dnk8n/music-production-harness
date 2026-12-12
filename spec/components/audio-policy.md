@@ -39,12 +39,24 @@ oversampled or uses band-limited oscillators, whatever the production rate.
   tones, and it's the main quality gap between cheap and pro synth renders.
 - **Verify:** measure
 
-### REQ-AUD-05: Deterministic renders
+### REQ-AUD-05: Repeatable renders, unless a voice plays by chance
 Rendering the same score, config and sources twice gives bit-identical
 stems from SuperCollider NRT. For Renoise renders, the null test of two
-renders is below -120 dBFS.
-- **Why:** reproducibility is what makes the system debuggable and the spec
-  meaningful.
+renders is below -120 dBFS. A score's own chance (REQ-BEN-20) and its
+humanised velocities are drawn from its seed, so they repeat too.
+
+A voice whose sound plays by chance that can't be seeded (a plug-in that
+seeds its randomness from the clock, say) may still be used when it is the
+better sound, and nothing is steadied to pass this check: the comparison
+leaves that voice out (muted in both renders), its entry in the report's kit
+says `chance`, and the check names it. A render with such a voice keeps its
+fresh audio (REQ-RET-08).
+- **Why:** repeatable renders make the system debuggable and an A/B
+  meaningful: a difference between two versions is the change, not chance.
+  But repeatability is welcome only as long as it costs no options (Dean,
+  2026-12-12, ADR-0016): Surge XT seeds its chance from the clock, so a
+  patch with any in it never renders a note the same way twice, and the
+  rest of the take can still be held to the null test.
 - **Verify:** measure
 
 ### REQ-AUD-06: No empty bytes

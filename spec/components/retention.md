@@ -2,9 +2,10 @@
 
 **Status:** built
 
-Renders are deterministic (REQ-AUD-05, BM-MST-02), so a render on disk is a
+Renders repeat (REQ-AUD-05, BM-MST-02), so a render on disk is a
 convenience, not a record. mph keeps what is fresh and makes the rest again
-when it is needed (ADR-0010). The record is the report, the score and the
+when it is needed (ADR-0010). A render with a voice that plays by chance
+can't be made again, so it keeps its delivered file (REQ-RET-08, ADR-0016). The record is the report, the score and the
 ratings, which are small and always kept.
 Implementation: `src/mph/retention.py`, `src/mph/bench/jit.py`.
 
@@ -29,7 +30,8 @@ is superseded too, because no take plays it.
 - **Verify:** test
 
 ### REQ-RET-02: A pruned render keeps its report
-Pruning a render deletes everything in its folder except `report.json`. The
+Pruning a render deletes everything in its folder except `report.json`
+(and, for a render that played by chance, its delivered file, REQ-RET-08). The
 report keeps its measurements, kit, levels and rating link, and the page
 marks it as "audio pruned" (`on_disk` false).
 - **Why:** ratings point at a score hash (REQ-FBK-02), and what was measured
@@ -59,7 +61,7 @@ Stashes are never pruned.
 total, and deletes nothing. `--list` names every item and why it can go.
 `--yes` deletes exactly what the list shows. `--keep N` overrides
 `retention.keep_renders` for this run; `--keep 0` prunes every render's audio
-and relies on REQ-RET-06. It also deletes renders that never finished (no
+and relies on REQ-RET-06, but for the delivered files REQ-RET-08 keeps. It also deletes renders that never finished (no
 `report.json`), leftover Renoise job files, and Renoise scratch songs: copies
 of songs Renoise had open, saved so it could close them without asking
 (REQ-REN-08). A render keeps its own song in its folder. It leaves alone anything
@@ -77,12 +79,32 @@ time in the background, and the page shows its progress and any error. The
 render is the current score's, so a take pruned because its score changed
 comes back as the current version.
 - **Why:** with only fresh renders on disk, revisiting something must not need
-  the terminal. Deterministic rendering makes the new audio the same as the
-  old whenever the score is the same.
+  the terminal. Repeatable rendering makes the new audio the same as the
+  old whenever the score is the same. A render that played by chance keeps
+  its audio instead (REQ-RET-08), so the page has it to play.
 - **Verify:** test
 
 ### REQ-RET-07: Status shows disk use
 `mph status` shows how much space renders use and how much `mph prune`
 would free.
 - **Why:** Dean sees the cost of keeping renders without hunting for it.
+- **Verify:** test
+
+### REQ-RET-08: A render that played by chance keeps its audio
+A render plays by chance when an entry of its report's kit says so
+(`chance`, REQ-AUD-05). Rendering it again would give another performance,
+so pruning it keeps its delivered file as well as its report, for the newest
+`retention.keep_chance` (default 3) such renders of each take; older ones
+keep only their report, like any other. This holds whatever
+`retention.keep_renders` or `--keep` say, and `mph prune` lists the files it
+kept this way. Stems, the master and work files go as usual. A forced render
+of the same score is another performance, and it replaces the one in its
+folder (REQ-BEN-14). A score's own chance repeats (REQ-BEN-20), so it
+doesn't count.
+- **Why:** on 2026-12-12 the free remix's first Bells take, whose Surge XT
+  patch plays by chance, was pruned within the hour, when the next take
+  rendered, and Dean had liked it ("I like the first attempt"). Rendering it
+  again would not give back what Dean heard. A delivered file is about 17 MB
+  a minute, a small part of a render: the stems and master, at the
+  production rate in 32-bit float, are what make one big, and they still go.
 - **Verify:** test

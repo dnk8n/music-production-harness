@@ -35,6 +35,8 @@ none.
 - **The render rule asks whether a render could differ:** `inputs`, or for
   a take that chooses its sounds afresh, the sounds it would choose now.
   Feedback alone doesn't render again, because renders are deterministic.
+  (Repeatable by default since ADR-0016: a take that plays by chance doesn't
+  render again on feedback alone either, REQ-BEN-14.)
 - **Verdicts carry over once,** in the catalogue migration, and the
   `verdict` table stays as it was.
 - **Ideas are rows too,** in the catalogue DB, with typed or filled-in ids.

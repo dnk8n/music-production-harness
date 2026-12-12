@@ -6,7 +6,9 @@ so ``mph prune`` can show it first. ``apply`` deletes exactly what a plan
 lists, and only inside the kinds of folder this module owns:
 
 - ``renders/<id>/<hash>/``: a superseded render keeps only ``report.json``
-  (REQ-RET-02); a fresh one loses only its ``work/`` folder (REQ-RET-03).
+  (REQ-RET-02), and its delivered file too if it played by chance, for the
+  newest few of its take (REQ-RET-08); a fresh one loses only its ``work/``
+  folder (REQ-RET-03).
 - ``renders/<id>/<anything else>``: a render that never finished.
 - ``cache/<hh>/<hash>.wav``: a derivative no fresh render uses (REQ-RET-04).
 - ``renoise/jobs/*``: job files the bridge left behind.
@@ -49,12 +51,14 @@ KINDS = (SUPERSEDED, WORK_FILES, UNFINISHED, CACHED, JOB_FILES, SCRATCH_SONGS)
 @dataclass(frozen=True, slots=True)
 class Item:
     """One thing to delete. For a superseded render, ``path`` is the render
-    folder and everything in it but ``report.json`` goes."""
+    folder and everything in it but ``report.json`` goes, and but ``keep``:
+    the delivered file of a render that played by chance (REQ-RET-08)."""
 
     path: Path
     kind: str
     size: int
     why: str
+    keep: frozenset[str] = frozenset()
 
 
 @dataclass(slots=True)
@@ -62,6 +66,7 @@ class Plan:
     items: list[Item] = field(default_factory=list)
     kept_renders: int = 0
     renders_size: int = 0  # everything under renders/ now
+    kept_chance: int = 0  # superseded renders that keep their delivered file (REQ-RET-08)
 
     @property
     def size(self) -> int:
@@ -84,6 +89,8 @@ class Render:
     variant: str
     rendered_at: str
     kit: frozenset[str]
+    chance: bool = False  # a voice in it played by chance (REQ-AUD-05, REQ-RET-08)
+    delivery: str = ""  # its delivered file's name
 
 
 # --- measuring ----------------------------------------------------------------------
@@ -137,7 +144,10 @@ def renders(data_dir: Path) -> tuple[list[Render], list[Path]]:
             if report is None:
                 unfinished.append(folder)
                 continue
-            kit = frozenset(str(k["hash"]) for k in report.get("kit", []) if k.get("hash"))
+            entries = [k for k in report.get("kit", []) if isinstance(k, dict)]
+            kit = frozenset(str(k["hash"]) for k in entries if k.get("hash"))
+            files = report.get("files")
+            delivery = files.get("delivery") if isinstance(files, dict) else None
             found.append(
                 Render(
                     folder,
@@ -145,6 +155,8 @@ def renders(data_dir: Path) -> tuple[list[Render], list[Path]]:
                     str(report.get("variant") or MAIN),
                     str(report.get("rendered_at", "")),
                     kit,
+                    chance=any(k.get("chance") is True for k in entries),
+                    delivery=delivery if isinstance(delivery, str) else "",
                 )
             )
     return found, unfinished
@@ -168,9 +180,22 @@ def split_fresh(found: Iterable[Render], keep: int) -> tuple[list[Render], list[
     return fresh, stale
 
 
-def _audio(folder: Path) -> Iterator[Path]:
-    """Everything in a render folder except its report."""
-    return (p for p in folder.iterdir() if p.name != REPORT)
+def kept_by_chance(found: Iterable[Render], keep: int) -> set[Path]:
+    """REQ-RET-08: the newest ``keep`` renders of each take that played by
+    chance, whose delivered files stay when they are pruned."""
+    groups: dict[tuple[str, str], list[Render]] = {}
+    for render in (r for r in found if r.chance and r.delivery and r.variant != MAIN):
+        groups.setdefault((render.benchmark, render.variant), []).append(render)
+    kept: set[Path] = set()
+    for group in groups.values():
+        group.sort(key=lambda r: (r.rendered_at, r.folder.name), reverse=True)
+        kept |= {r.folder for r in group[:keep]}
+    return kept
+
+
+def _audio(folder: Path, keep: frozenset[str] = frozenset()) -> Iterator[Path]:
+    """Everything in a render folder except its report, and except ``keep``."""
+    return (p for p in folder.iterdir() if p.name != REPORT and p.name not in keep)
 
 
 # --- the plan -----------------------------------------------------------------------
@@ -198,7 +223,9 @@ def plan(
         unfinished = []
     fresh, stale = split_fresh(found, keep)
     result = Plan(kept_renders=len(fresh), renders_size=size_of(data_dir / RENDERS))
-    result.items += _superseded_items(stale, old)
+    chance = kept_by_chance(found, policy.keep_chance)
+    result.items += _superseded_items(stale, old, chance)
+    result.kept_chance = sum(1 for r in stale if r.folder in chance)
     if not policy.keep_work:
         result.items += _work_items(fresh, old)
     result.items += [
@@ -214,15 +241,20 @@ def plan(
     return result
 
 
-def _superseded_items(stale: Iterable[Render], old: Callable[[Path], bool]) -> list[Item]:
+def _superseded_items(
+    stale: Iterable[Render], old: Callable[[Path], bool], chance: set[Path]
+) -> list[Item]:
     items = []
     for render in stale:
-        size = sum(size_of(p) for p in _audio(render.folder))
+        keep = frozenset({render.delivery}) if render.folder in chance else frozenset()
+        size = sum(size_of(p) for p in _audio(render.folder, keep))
         if size and old(render.folder):
             why = f"{render.benchmark} {render.variant}: a newer render replaces it"
             if render.variant == MAIN:
                 why = f"{render.benchmark} main: from before takes were equal"
-            items.append(Item(render.folder, SUPERSEDED, size, why))
+            if keep:
+                why += f"; it played by chance, so {render.delivery} stays"
+            items.append(Item(render.folder, SUPERSEDED, size, why, keep))
     return items
 
 
@@ -295,7 +327,7 @@ def apply(data_dir: Path, chosen: Plan) -> int:
         if not _owned(data_dir, item.path):
             raise PruneError(f"refusing to delete {item.path}: it isn't mph's to delete")
         if item.kind == SUPERSEDED:
-            for part in _audio(item.path):
+            for part in _audio(item.path, item.keep):
                 _remove(part)
         else:
             _remove(item.path)

@@ -57,8 +57,11 @@ on someone else's Mac, read "Dean" as the person whose Mac and ear it is.
     render at a higher rate, and the single conversion happens at final
     export to 48 kHz / 24-bit AIFF. No round trips between formats.
 11. **Keep only fresh renders** (ADR-0010, `spec/components/retention.md`).
-    Renders are deterministic and can be made again. New outputs go inside
-    the render folder (intermediates in `work/`) so `mph prune` covers them.
+    Renders repeat by default and can be made again; a render with a voice
+    that plays by chance keeps its delivered file instead (ADR-0016,
+    REQ-RET-08). Repeatability is welcome, never at the cost of options.
+    New outputs go inside the render folder (intermediates in `work/`) so
+    `mph prune` covers them.
 12. **Secrets live in the macOS Keychain only** (ADR-0005), through
     `mph secrets`. Credential setup asks for every field a service needs and
     says where to find each one.

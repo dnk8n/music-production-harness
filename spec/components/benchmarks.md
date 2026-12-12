@@ -17,8 +17,9 @@ REQ-AUD-03.
 ## Shared measurements
 
 ### REQ-BEN-01: Timing accuracy
-Detected onsets fall within ±1 ms of their scored position (after swing),
-for every drum hit in the benchmark.
+Detected onsets fall within ±1 ms of their scored position (after swing,
+and after any nudge or fumble chance gave them, REQ-BEN-20), for every drum
+hit in the benchmark, the second strike of a double tap included.
 A hit is found by matching the voice's own sound, rendered alone, within
 ±5 ms of where the hit belongs. The match uses the sound from its start
 through its loudest point (at least 20 ms, at most 250 ms, and never into
@@ -55,7 +56,8 @@ checkout: the commit, the branch, and whether it had uncommitted changes.
 Each benchmark's score is a TOML file in its project's folder, named by
 its id (spec/components/projects.md; the benchmarks in this file are in
 `examples/projects/`): tempo, swing and feel (REQ-BEN-13), bars, voices with
-their grids, velocity rules and a humanisation seed.
+their grids, velocity rules and chances (REQ-BEN-20), and the seed that
+humanising and chance are drawn from.
 A test checks every score's tempo, swing and bar-1 grid against the grid
 written here, so the score can't drift from the description.
 - **Why:** this file stays the source of truth (ADR-0001), and the renderer
@@ -118,9 +120,12 @@ A score can add its own under `[variants.<name>]`: a title, an engine,
 and per-voice changes to `sound` (role, words, `synth`, `pick`, the Nth
 best catalogue match, or `hash`, one exact catalogue sound, with `why` it
 was picked: REQ-BEN-16), `gain_db`, synth `params` (such as a filter
-cutoff) and a drum voice's `grid`. A score with a sidechain can also change
-its `depth_db`, `attack_ms`, `hold_ms` and `release_ms` (REQ-BEN-12), and
-any score its `feel` (REQ-BEN-13). A declared variant with no engine uses
+cutoff), a drum voice's `grid`, and a voice's chances: `drop`, `double`,
+`fumble`, `nudge_ms` and `maybe` (REQ-BEN-20). A score with a sidechain can
+also change its `depth_db`, `attack_ms`, `hold_ms` and `release_ms`
+(REQ-BEN-12), and any score its `feel` (REQ-BEN-13), its `seed` (another
+roll of its chance and humanising), or `chance = false`, which plays every
+note as written, in its place (REQ-BEN-20). A declared variant with no engine uses
 the engine REQ-BEN-10 picks.
 `mph bench render BM-...` renders every variant that has something new
 (REQ-BEN-14); one whose engine isn't installed here is skipped with a note,
@@ -253,7 +258,7 @@ compare against it:
   people notice, so it's heard as pumping. The window under the kick is
   reported alongside it.
 - **Why:** pumping is a musical choice, so it should land exactly where the
-  pattern says, every time, and stay deterministic (REQ-AUD-05). Measuring
+  pattern says, every time, and repeat (REQ-AUD-05). Measuring
   against the same target without the ducking shows the envelope itself,
   whatever the pad or bass is playing. The envelope can pass while nothing
   is heard, so the mix is measured too, and as loudness: unweighted, the
@@ -325,13 +330,16 @@ feedback doesn't render a take again on its own, because the render would
 come out the same. `--force-rerender` renders the takes asked for anyway. A
 report written before `inputs` existed has none, so its take renders once
 more unless it is resolved. A take whose audio was pruned is still skipped,
-and the page renders it again on demand (REQ-RET-06).
+and the page renders it again on demand (REQ-RET-06). Chance isn't a change:
+a take with a voice that plays by chance (REQ-AUD-05) follows the same rule,
+and `--force-rerender` is how to hear another performance of it.
 - **Why:** Dean, 2026-11-12: "A pass is a pass". A benchmark he has passed
   is stable, and `mph bench render --all` must leave it alone. Dean,
   2026-11-13: a resolved take renders again only when forced, and an
   unresolved one when something changed; otherwise it "just NOPs out".
-  Renders are deterministic (REQ-AUD-05), so rendering with nothing changed
-  only spends minutes making the same file. Kit choice isn't in `inputs`,
+  Renders repeat (REQ-AUD-05), so rendering with nothing changed only
+  spends minutes making the same file, or for a take that plays by chance,
+  another performance nobody asked for (ADR-0016). Kit choice isn't in `inputs`,
   so for a take that chooses afresh mph compares the sounds it would pick
   now with the ones it used: a new sample or a better search still reaches
   a failed take.
@@ -379,7 +387,7 @@ the fresh take asks for it, with why.
   make choices". A passed take keeps its sounds (REQ-BEN-15), so a better
   search never reaches the takes he has heard, and a fresh search alone
   changes little (no take would pick other sounds on his catalogue). Pinning
-  by hash keeps renders deterministic (REQ-AUD-05): the choice is made once,
+  by hash keeps renders repeatable (REQ-AUD-05): the choice is made once,
   saved in the score with its reason, and Dean hears it next to the takes he
   has rated. Issue #31 automates the picking later.
 - **Verify:** test, listen
@@ -412,10 +420,94 @@ whole chord, and the aliasing probe (BM-BASS-01) plays its first note alone.
   users play chords, and it keeps each note's oscillators band-limited.
 - **Verify:** test
 
+### REQ-BEN-20: Played, not programmed
+A voice can play like a person rather than a machine: some notes missed,
+some struck twice or fumbled, and every note a little early or late. A drum
+grid takes four more symbols:
+
+| symbol | what it plays |
+|---|---|
+| `g` | a ghost note: a hit at 45%, felt more than heard |
+| `?` | a maybe note (80%): it plays in a share of its bars, `maybe`, which is half unless the voice says otherwise |
+| `d` | a double tap (80%): the hit, then a second strike at 60% of it, half a step later |
+| `f` | a fumble (80%): a hit at 70%, 10 to 30 ms late |
+
+A voice can also give every note it plays a chance of being missed
+(`drop`), double-tapped (`double`) or fumbled (`fumble`), each from 0 to 1,
+and move every note up to `nudge_ms` early or late (10 at most). A melodic
+voice's gate takes `?`, `d` (the note struck again and held on) and `f`, and
+the same chances. A break and a clip take none.
+
+Each roll is drawn from the score's seed, the voice's name and the note's
+place in its track, never from the order the notes come in. So a take
+repeats (REQ-AUD-05), an excerpt plays what its track plays in those bars
+(REQ-TRK-03), and raising a chance only adds to what it already gave. A
+voice's strikes keep their order, at least a 64th note or 25 ms apart,
+whichever is longer: a nudge or a fumble stops short of the voice's next
+note, and a second strike that wouldn't fit isn't played. A score's
+`chance = false` leaves nothing to chance: every written note plays in its
+place, the voices' chances do nothing, and a fumble is always 20 ms late.
+
+The checks expect what chance gave. A missed note isn't looked for, a
+second strike is timed like any hit (REQ-BEN-01) but its level isn't
+checked, every strike of a voice that chokes another cuts it short
+(BM-DRUM-06), and swing and feel
+(REQ-BEN-13) are measured where the notes were written, before a nudge or a
+fumble moved them. The report says, for each voice that plays by chance,
+how many notes it played, missed, doubled and fumbled, and the furthest it
+nudged one.
+- **Why:** Dean, 2026-12-12: "lets lean into syncopation in music theory and
+  even missing certain notes, double tapping or fumbling certain notes for
+  musical effect", after hearing that the free remix's Bells take was still
+  "too regular". Players miss, double and drag notes, and people who program
+  patterns add them on purpose: Renoise has a command that plays a line by
+  chance (`Yxx`) and one that strikes a note again (`Rxy`). Drawing each
+  roll from the note's place is what lets an excerpt and its track play the
+  same performance, and a roll that repeats keeps Dean's rating on what Dean
+  heard (ADR-0016). Measuring swing where the notes were written keeps that
+  check about the groove, not the dice. A second strike starts while the
+  first still rings, and the level measure can't take the two apart: in real
+  SuperCollider renders, a kick's second strike read 0.14 louder than scored
+  and an acid note's 0.11 (a hit may be 0.1 off). A 64th note is one line at
+  16 lines per beat, so the gap gives every strike a line of its own in
+  Renoise (REQ-REN-06).
+- **Verify:** test, listen
+
+### REQ-BEN-21: How syncopated each part is
+Each report gives the syncopation of every voice that plays notes on a
+grid, and of the drums together, per bar on average over the bars each
+plays in. It is Longuet-Higgins and Lee's measure. Every step of a bar has
+a weight: the downbeat 0, the third beat -1, the second and fourth beats -2,
+the eighth notes between them -3 and the sixteenths between those -4 (on a
+triplet grid, the two triplets inside each beat are -3). A note syncopates
+when no note starts on a heavier step before the voice's next note, by how
+much heavier the heaviest such step is. A missed note is silence, and a
+double tap's second strike and a note slid into aren't new notes. A pattern
+wraps round from the take's last bar to its first. The drums together are
+the sum of their parts' numbers. The number is reported, not judged: no take
+passes or fails on it, and the query channel shows it with the rest of the
+report.
+- **Why:** Dean, 2026-12-12: "lets lean into syncopation in music theory".
+  An agent can only lean into what it can see. Longuet-Higgins and Lee's
+  measure (1984) is a standard one in rhythm research: Fitch and Rosenfeld
+  (2007) graded rhythms with it, and listeners tended to lose the beat on
+  the most syncopated. More isn't simply better: in Witek and colleagues' study
+  (2014, PLOS ONE), medium syncopation made people want to move most, and
+  pleased them most, and both low and high scored lower. So the number is
+  for comparing takes and parts, and Dean's ear decides. A backbeat alone
+  scores 3 a bar (each clap is followed by a silent beat that is heavier),
+  so the number means most next to another take's. The drums heard as one
+  rhythm would hardly ever score, because a steady kick and hats fill every
+  strong step, so their parts are added instead: each pulls against the beat
+  on its own.
+- **Verify:** test
+
 ## Drum patterns
 
 Grid notation: 16 steps per bar, `x` hit (80% velocity), `X` accent (100%),
-`.` rest, `o` open hat (80%). Swing delays every second 16th: at 58%, it lands
+`.` rest, `o` open hat (80%), and the notes a player adds (REQ-BEN-20): `g`
+ghost (45%), `?` maybe, `d` double tap and `f` fumble. Swing delays every
+second 16th: at 58%, it lands
 58% of the way through its 8th note instead of 50%. Kits come from the catalogue (909/808-style hits from the
 Loopmasters techno packs, Photek hits) unless a pattern says "synth".
 
@@ -535,7 +627,7 @@ Hear: the clave's 3-2 call-and-response sits over a steady kick. Congas
 answer between the clave hits, and the shaker gives constant motion with
 natural, uneven velocity (±10% humanisation, seeded).
 - **Why:** organic recorded percussion over electronic kick is the heart of
-  the track 1 brief. Seeded humanisation tests determinism with variation.
+  the track 1 brief. Seeded humanisation tests variation that still repeats.
 - **Verify:** measure, listen
 
 ### BM-DRUM-09: Breakbeat chop
@@ -574,6 +666,40 @@ The snare is a garage one from the catalogue (words `garage`), as in BM-DRUM-03.
   the open hat as in 02 and 06, all of which he passed. Both patterns are
   garage, so the snare comes from a garage pack, like the kick and hats:
   its layered snare-clap has 1.6% of its energy below 400 Hz.
+- **Verify:** measure, listen
+
+### BM-DRUM-12: Played, not programmed
+124 BPM, 16th swing 56%.
+```
+kick  X . . . X . . . X . . . X . . .
+clap  . . . . X . . . . . . . X . . g
+rim   x . . x . . x . x . g x . . d .
+chh   x x . x x d . ? x x . ? x f . x
+ohh   . . o . . . ? . . . o . . . ? .
+```
+The closed hat chokes the open hat. The hats play by chance (REQ-BEN-20):
+each closed hat may be missed (10%), double-tapped (5%) or fumbled (5%),
+and moves up to 3 ms either way; the rim moves up to 4 ms and fumbles 8% of
+its notes. The kick and clap are locked to the grid. Two takes of its own
+make the difference heard: `tight` plays it as programmed (`chance =
+false`), and `wild` as a looser player (closed hats missed 25%, doubled 15%,
+fumbled 12%, moved up to 6 ms; the rim fumbles 20% and doubles 10%).
+Hear: a locked kick and a backbeat clap hold the floor while the hats and
+rim play like a person: now and then a hat is missed, struck twice or
+dragged late and soft, and none sits exactly on the grid. The rim's 3-3-2
+leans against the kick, a ghost clap leads into each bar, and a missed
+closed hat lets the open hat ring on. No two bars play quite alike, yet
+every render of a take plays the same bars.
+Measured: timing (REQ-BEN-01) on every strike where chance put it, the
+second strike of each double tap included; levels on every hit but the
+second strikes; swing on the notes where they were written; the open hat's
+chokes; and each voice's syncopation in the report (REQ-BEN-21).
+- **Why:** Dean asked for syncopation, and missing, double-tapped and
+  fumbled notes, across the board (2026-12-12). This pattern is where they
+  are heard and measured on their own, with the same notes played tight,
+  played and wild for an A/B. The rim's 3-3-2 (the tresillo) is a
+  syncopation dance music took from Afro-Cuban music. A drummer keeps the
+  kick steady and loosens the hands, so chance goes to the hats and rim.
 - **Verify:** measure, listen
 
 ## Bass
@@ -961,8 +1087,12 @@ and nothing distorts on a big system.
 
 ### BM-MST-02: Render determinism
 BM-MST-01 rendered twice gives bit-identical SuperCollider stems, and the
-Renoise master null-tests below -120 dBFS (REQ-AUD-05).
-- **Why:** without determinism, A/B feedback is meaningless.
+Renoise master null-tests below -120 dBFS (REQ-AUD-05), with any voice that
+plays by chance left out of the comparison and named.
+- **Why:** an A/B compares two versions of a score, and if renders didn't
+  repeat, a difference could be chance rather than the change. Where a voice
+  plays by chance on purpose (ADR-0016), leaving it out keeps the rest
+  comparable without steadying the sound.
 - **Verify:** measure
 
 ### BM-MST-03: Delivery path comparison

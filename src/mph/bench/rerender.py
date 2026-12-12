@@ -4,10 +4,12 @@ spec/components/feedback.md: REQ-FBK-06).
 A take renders again only when a render could come out different and its
 rating doesn't hold it. A resolved take waits for ``--force-rerender``. Any
 other renders once something that shapes it changed since its newest render,
-and otherwise is skipped: renders are deterministic, so the same inputs make
-the same file. When a take rated a pass does render again, its voices keep
-the sounds Dean heard (``kit.Kept``), so a better catalogue search can't swap
-them out from under his rating.
+and otherwise is skipped: renders repeat (REQ-AUD-05), so the same inputs
+make the same file, and for a take with a voice that plays by chance only
+another performance, which ``--force-rerender`` asks for (ADR-0016). When a
+take rated a pass does render again, its voices keep the sounds Dean heard
+(``kit.Kept``), so a better catalogue search can't swap them out from under
+his rating.
 
 What shapes a take is one digest, ``inputs``, written into every report: its
 score, the engine, the audio settings and the code that renders and measures

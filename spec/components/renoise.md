@@ -94,9 +94,18 @@ volume, so every track's own volume starts at 0 dB, free for mixing by hand.
 Every track also has a filter device that starts bypassed, unless its
 voice's strip already filters it (REQ-REN-10). Notes
 use the volume and delay columns, so velocity and swing are visible and
-editable in the pattern. Choked voices get a note-off.
+editable in the pattern. Choked voices get a note-off. Every note keeps a
+line of its own: where chance (REQ-BEN-20) would put two notes of a track
+on one line, or a note-off 8 ms or more before a note on its line, the song
+doubles its lines per beat until none do, up to 16 (24 with triplets), or
+as far as Renoise's 512-line patterns allow.
 - **Why:** Dean should be able to tame a sound, or move a note, without
-  adding anything first.
+  adding anything first. A line holds one note in a column, so a second
+  note there would replace the first, and an off that has to give way to a
+  note lets a choked hat ring on. Notes chance moved are at least a 64th
+  note apart, one line at 16 lines per beat; a choke can fall anywhere, but
+  one less than 8 ms before the next note is cut by that note in time
+  (BM-DRUM-06).
 - **Verify:** test
 
 ### REQ-REN-07: Open a render's song in Renoise

@@ -25,7 +25,8 @@ follow each other from bar 1 to the score's last bar, with no gaps and no
 overlaps, and a section may play nothing. A drum or melodic voice plays its
 pattern in the bars of the sections that list it and rests in the others.
 Its pattern runs on underneath, so when the voice comes back it plays what
-it would have played there, with the same velocities and humanising. A score
+it would have played there, with the same velocities, humanising and chance
+(REQ-BEN-20). A score
 with no sections plays every voice in every bar, as before, and keeps its
 hash.
 - **Why:** an 8-minute remix is built from sections (Dean, 2026-11-13: "a
@@ -96,7 +97,8 @@ bars = [25, 48] }`, with its own id, title, project and "Hear:" text. It plays
 exactly those bars of the track, with the same voices, sounds and takes. Its
 sections are the track's, cut to its bars. Each pattern plays what the track
 plays there. A clip already playing at its first bar is cued again from the
-bar it has reached. It keeps only the clips it plays, so its Renoise song
+bar it has reached, and the notes chance gives are the track's
+(REQ-BEN-20). It keeps only the clips it plays, so its Renoise song
 holds just those. It renders, is measured and is rated like any benchmark,
 as a song of its own. The track's sections and clips outside its bars don't
 shape its hash, so changing them doesn't make it render again.

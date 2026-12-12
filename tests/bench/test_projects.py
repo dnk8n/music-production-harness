@@ -234,7 +234,7 @@ def test_list_shows_every_project_on_or_off(
     assert run(cfg, "list") == 1  # "gone" isn't an example
     out = capsys.readouterr().out
     assert re.search(r"on\s+bass\s+1 benchmark\s+Bass\s+\(example\)", out)
-    assert re.search(r"off\s+drum-patterns\s+10 benchmarks", out)
+    assert re.search(r"off\s+drum-patterns\s+11 benchmarks", out)
     assert "! [projects].examples names 'gone'" in out
     assert "1 benchmark on." in out
     assert run(cfg_with(tmp_path, {}), "list", "--json") == 0

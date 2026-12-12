@@ -58,8 +58,9 @@ long enough for Renoise to ask whether the script has stopped responding.
 Every file the tool needs is installed with it. Renoise's Lua is LuaJIT,
 which won't load a function that holds more than 65,536 constants, so a big
 job is written as functions that each hold fewer.
-mph starts Renoise in the background and waits for the result. If Renoise is
-already open when a render command starts, mph refuses and asks the user to
+mph starts Renoise in the background, kept out of App Nap for that run only
+(`-NSAppSleepDisabled YES` as a launch argument, so Renoise's own settings
+stay as they are), and waits for the result. If Renoise is already open when a render command starts, mph refuses and asks the user to
 save their work and quit Renoise: it only renders in a Renoise it started
 itself, from a fresh song, so a song someone is working on is never touched
 and an open session can't change the render. Later renders in the same
@@ -84,7 +85,12 @@ into Renoise's Tools folder, and doctor checks that it's there.
   Dean, 2026-11-29: don't leave Renoise open after a render. A Renoise a
   render left open made the next render and renoise-check refuse to run,
   since neither can tell mph's Renoise from Dean's. A bug in renoise-check
-  left its Renoise open the same way (2026-11-29).
+  left its Renoise open the same way (2026-11-29). Started in the background
+  with nobody at the Mac, Renoise rendered the whole free remix, Surge XT
+  voices and all, about five times slower than real time while using 39% of
+  one core (2026-12-12): App Nap, which macOS applies to apps nobody can
+  see, slows exactly that, and a take of a whole track renders it some 23
+  times.
 - **Verify:** test
 
 ### REQ-REN-04: Laptop keyboard performance

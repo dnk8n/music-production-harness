@@ -112,7 +112,7 @@ def test_run_job_writes_the_job_starts_renoise_and_waits(tmp_path: Path) -> None
         }
     )
     assert scratch.is_dir()  # Renoise saves into it, so it has to be there
-    assert ("open", "-g", "-a", bridge.APP) in [call for call, _ in runner.calls]
+    assert ("open", "-g", "-a", bridge.APP, *bridge.AWAKE) in [call for call, _ in runner.calls]
     assert not tool.target.exists()  # the result is consumed
 
 

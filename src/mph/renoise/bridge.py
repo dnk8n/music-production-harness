@@ -36,6 +36,10 @@ SCRATCH_SONG = "mph-scratch.xrns"  # the song mph leaves open in Renoise (REQ-RE
 POLL_S = 0.25
 QUIT = ("osascript", "-e", f'tell application "{PROCESS}" to quit')
 QUIT_S = 30.0  # time for Renoise to quit once asked
+# Keeps the Renoise mph starts out of App Nap, for that run only: started in
+# the background with nobody at the Mac, it rendered about five times slower
+# than real time at 39% of one core (2026-12-12, REQ-REN-03).
+AWAKE = ("--args", "-NSAppSleepDisabled", "YES")
 # Where Renoise keeps its per-version preferences: macOS first, then Linux.
 PREFERENCE_ROOTS = ("Library/Preferences/Renoise", ".renoise")
 
@@ -141,8 +145,9 @@ def running(runner: Runner) -> bool:
 
 
 def launch(runner: Runner) -> None:
-    """Start Renoise in the background (-g: don't bring it to the front)."""
-    result = runner.run(["open", "-g", "-a", APP])
+    """Start Renoise in the background (-g: don't bring it to the front), out
+    of App Nap."""
+    result = runner.run(["open", "-g", "-a", APP, *AWAKE])
     if not result.ok:
         raise BridgeError(f"couldn't start Renoise: {(result.stderr or result.stdout).strip()}")
 

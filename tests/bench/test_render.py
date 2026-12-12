@@ -158,6 +158,35 @@ def test_a_choke_may_fade_but_not_ring(fade_s: float, passes: bool) -> None:
     assert check.passed is passes
 
 
+@pytest.mark.req("REQ-BEN-20")
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.parametrize(("early_s", "passes"), [(0.0, True), (0.002, True), (0.012, False)])
+def test_a_choke_is_heard_until_just_before_the_choked_voice_plays_again(
+    early_s: float, passes: bool
+) -> None:
+    """A double tap's second strike can land 48 ms before the open hat's next
+    note, and Renoise lets that note in a tick early, as its Choke lifts then
+    (BM-DRUM-06). On Dean's Mac the next open hat's first 1.6 ms read as an
+    open hat left ringing, -9.6 dB under its peak (BM-LTFS-01, 2026-12-12)."""
+    loaded, rate = score.load("BM-DRUM-06"), 48000
+    written = score.events(loaded)
+    second = [e for e in written if e.voice == "ohh"][1]
+    tap = next(e for e in written if e.voice == "chh" and e.time_s < second.time_s)
+    found = sorted(
+        [*written, replace(tap, time_s=second.time_s - 0.048, strike=1)], key=lambda e: e.time_s
+    )
+    ohh = np.zeros(round(loaded.length_s * rate))
+    ring = np.exp(-np.arange(round(0.3 * rate)) / rate / 0.2)
+    for hit in (e for e in found if e.voice == "ohh"):
+        start = round((hit.time_s - early_s) * rate)  # it may sound a little before its note
+        cut = next(e.time_s for e in found if e.voice == "chh" and e.time_s > hit.time_s)
+        piece = ring[: round((cut - hit.time_s + early_s) * rate)]
+        ohh[start : start + len(piece)] = piece
+    stems = {"ohh": ohh[:, None]}
+    (check,) = checks.chokes(loaded, found, stems, {"ohh": float(np.abs(ohh).max())}, rate)
+    assert check.passed is passes
+
+
 def test_tools_are_found_or_reported_missing() -> None:
     assert sc.find_tools(runner()) == sc.Tools(TOOLS["scsynth"], TOOLS["sclang"])
     assert sc.find_tools(FakeRunner()) is None

@@ -597,6 +597,25 @@ Bells' faders as in v3.4, the ride came out 8.6 dB lower and the open hat
 1.7 dB higher, because a voice that plays by chance had its level set from
 two renders of one note. mph now sets it from eight (REQ-REN-15).
 
+Dean picked A (2026-12-12). With eight renders setting the Bells' level,
+their faders as pinned put the ride's stem at -37.8 LUFS, near v3.4's
+-36.8, so A's ride had come from a render that drifted low. Its fader now
+sits 21.1 dB under its matched level, where Dean heard it in A, and the
+closed hat's sits 4 dB under. The block with that balance and the played
+feel (v3.6a2) comes to -14.10 LUFS, true peaks at -1.64 dBTP, its loudest
+3 s at -12.4 LUFS and a loudness range of 4.4 LU. The ride, open hat and
+closed hat stems sit at -44.8, -40.1 and -33.2 LUFS, each within 1 dB of
+A's. Above 8 kHz the closed hat carries 42% of the energy, the clap 32%,
+the open hat 13%, the shaker 5% and the ride 4%. Chance missed 13 of the
+closed hat's 288 hits and tapped 10 twice, tapped 6 of the rim's 84 twice,
+and missed 3 of the shaker's 64 and fumbled 3. It passed every check but
+the choke: a double tap's second strike landed 48 ms before an open hat,
+and the check's window ran up to that note, which Renoise lets in a tick
+early as its Choke lifts. The open hat cut before it was silent, so the
+window now stops a 64th of a beat short (BM-DRUM-06). It is on Dean's Mac
+at
+`~/Library/Application Support/mph/scratch/bells/takes/v3.6a2-89719dd-19ebfc5e3794fbeb/master.wav`.
+
 ### Played, not programmed
 
 Dean asked for syncopation, and for missed, double-tapped and fumbled notes,

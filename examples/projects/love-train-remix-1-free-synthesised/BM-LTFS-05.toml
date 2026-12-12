@@ -189,12 +189,16 @@ params = { decay = 0.1419, metal = 0.9677, tone = 13160, ring = 1.171, band = 0.
 # BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14). Played as Renoise plays
 # it, it came closest to BM-LTDJ-01's closed hat (0.64, where chh 11, the
 # same patch with 17 knobs turned, which round 1 played, came to 1.27). It is
-# mono, as BM-LTDJ-01's hats are.
+# mono, as BM-LTDJ-01's hats are. Its fader sets it 4 dB under its matched
+# level: above 8 kHz it carried 59% of the mix's energy, so the Bells sounded
+# no quieter when they went down, and Dean picked this balance (block A,
+# 2026-12-12), which took 2.4 dB off the mix's highs.
 [voices.chh.renoise]
 plugin = "Surge XT"
 patch = "patches_3rdparty/Kinsey Dulcet/Percussion/Tasty Hats.fxp"
 turn = [["A Filter 1 Type", "HP 12 dB", 0.12121212482452393]]
 transpose = -17
+gain_db = -4.0
 
 [voices.chh.mix]
 highpass = 350
@@ -511,15 +515,16 @@ gain_db = -4
 # hit its own pitch, filters, metal and pan, and scene LFO 1's noise wanders
 # the filters and the width. Those and the white noise play by chance, so
 # the take leaves the voice out of the checks that need a repeat
-# (REQ-AUD-05, ADR-0016). Its level is matched on one hit, and its washes
-# and crashes then dominated the mix, so this take's fader sets it 13.5 dB
-# under that, just beneath the other parts, as Dean asked: 7 dB, then 6.5
-# more (gain_db, REQ-REN-15).
+# (REQ-AUD-05, ADR-0016). Its level is matched on one hit, as the mean of
+# eight renders of it (REQ-REN-15), and its washes and crashes then
+# dominated the mix, so this take's fader sets it 21.1 dB under that, just
+# beneath the other parts, as Dean asked: 7 dB, then 6.5, then 7.6 more, to
+# where Dean heard it in block A (2026-12-12; gain_db, REQ-REN-15).
 [voices.ride.renoise]
 plugin = "Surge XT"
 patch = "patches_factory/Templates/Init Saw.fxp"
 kind = "VST3"
-gain_db = -13.5
+gain_db = -21.1
 # [source, knob, depth in the knob's units, the formula's output]
 route = [
   ["Voice LFO 1", "a_pitch", 2.5, 1],

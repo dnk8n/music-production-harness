@@ -96,15 +96,18 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     # The ride and open hat after Jeff Mills' "The Bells" (round 5): LFO 1 of each scene
     # runs one formula on the song's clock, whose eight outputs sway their pitch, metal,
     # filters, hiss and pan and draw each hit's fate, and this take's faders set them
-    # beneath the other parts: matched on one hit, their washes dominated the mix.
+    # beneath the other parts: matched on one hit, their washes dominated the mix. The
+    # closed hat, which filled the top of the mix, sits 4 dB down: Dean's block A.
     bells = [built["ride"], built["ohh"]]
     assert {lfo for p in bells for lfo, _ in p.formula} == {"a_lfo0", "b_lfo0"}
     assert len({code for p in bells for _, code in p.formula}) == 1
     assert "state.songpos" in bells[0].formula[0][1]
     for p in bells:
         assert {r.output for r in p.route if r.source == "Voice LFO 1"} == set(range(1, 9))
-    assert [p.gain_db for p in bells] == [-13.5, -12.5]
-    assert all(p.gain_db == 0 for name, p in plugged.items() if name not in ("ride", "ohh"))
+    assert [p.gain_db for p in bells] == [-21.1, -12.5]
+    assert plugged["chh"].gain_db == -4.0
+    faded = ("ride", "ohh", "chh")
+    assert all(p.gain_db == 0 for name, p in plugged.items() if name not in faded)
 
 
 @pytest.mark.req("REQ-MST-04")

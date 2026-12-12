@@ -21,6 +21,7 @@ SWING_LIMIT = 0.005
 FEEL_LIMIT = 0.005  # of a beat (REQ-BEN-13)
 CHOKE_LIMIT_DB = -60.0
 CHOKE_SETTLE_S = 0.008  # a choke fades: 5 ms in SuperCollider, about 7 ms in Renoise
+CHOKE_LIFT_BEATS = 1 / 64  # Renoise lifts a Choke a tick early: 16 ticks a line, 4+ lines a beat
 EDGE_LIMIT = 3.0  # a hard cut is many times bigger than the jumps around it
 LEAD_IN_LIMIT_MS = 10.0  # REQ-AUD-06
 HUMANISE_SLACK = 0.02
@@ -172,13 +173,16 @@ def chokes(
     peaks: Mapping[str, float],
     rate: int,
 ) -> list[Check]:
-    """After a choke, the choked voice must be silent until it plays again. A
-    pair with no choke to hear, as in an excerpt where they rest (REQ-TRK-03),
-    has nothing to check."""
+    """After a choke, the choked voice must be silent until just before it
+    plays again: Renoise lifts the Choke a tick before the voice's next note
+    (REQ-REN-13), and a tick is at most a 64th of a beat. A pair with no
+    choke to hear, as in an excerpt where they rest (REQ-TRK-03), has nothing
+    to check."""
     found = []
+    lift_s = score.beat_s * CHOKE_LIFT_BEATS
     for voice in score.voices:
         for target in voice.chokes:
-            worst = _choke_residue(events, voice.name, target, stems[target], rate)
+            worst = _choke_residue(events, voice.name, target, stems[target], rate, lift_s=lift_s)
             if worst is None:
                 continue
             level = audio.db(worst / peaks[target]) if peaks.get(target) else float("-inf")
@@ -194,15 +198,16 @@ def chokes(
 
 
 def _choke_residue(
-    events: Sequence[Event], voice: str, target: str, stem: Audio, rate: int
+    events: Sequence[Event], voice: str, target: str, stem: Audio, rate: int, *, lift_s: float
 ) -> float | None:
-    """The loudest the target is just after the voice cuts it; None if it never does."""
+    """The loudest the target is just after the voice cuts it, until ``lift_s``
+    before it plays again; None if it never does."""
     worst: float | None = None
     target_times = [e.time_s for e in events if e.voice == target]
     for event in (e for e in events if e.voice == voice):
         if not any(t < event.time_s for t in target_times):
             continue
-        later = [t for t in target_times if t >= event.time_s]
+        later = [t - lift_s for t in target_times if t >= event.time_s]
         end = min([*later, event.time_s + 0.05])
         residue = audio.residue_after(stem, event.time_s + CHOKE_SETTLE_S, end, rate)
         worst = max(worst or 0.0, residue)

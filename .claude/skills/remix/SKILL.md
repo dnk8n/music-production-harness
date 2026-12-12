@@ -332,7 +332,8 @@ builds taught (Dean's Mac, 2026-12-12):
   Measure each stem against the rest of the mix (LU against all the other
   voices summed, with its strip level added back: Renoise renders stems
   before the strip) and set the Renoise take's own `gain_db`, its fader
-  (the Bells: the ride 13.5 dB down, the open hat 12.5, in two steps by ear).
+  (the Bells: the ride 21.1 dB down, the open hat 12.5, in steps by ear,
+  the last to match the stems of the block Dean picked).
 - Judge a level change by measuring the stems, not by the fader: with two
   renders of its level note, a chance voice's matched level drifted up to
   9 dB from take to take, so the Bells' 6.5 dB step didn't sound like one.
@@ -340,6 +341,12 @@ builds taught (Dean's Mac, 2026-12-12):
   fills a band before turning a part down: once the Bells were down, the
   closed hat carried 59% of the energy above 8 kHz, so turning the Bells
   down further took only 0.5 dB off the mix's highs.
+- When a check fails after a change of feel, find where its worst value
+  falls before touching the check or the score: the played closed hat's
+  first take failed the choke check at -9.6 dB, and the worst residue was
+  the next open hat's first 1.6 ms after a double tap's second strike, not
+  an open hat ringing on (BM-DRUM-06's window now stops short of the next
+  note).
 
 The builders are still scripts in the Mac's scratch (`surge-build`), not
 part of the lab: bring them in before building more voices (issue #87).

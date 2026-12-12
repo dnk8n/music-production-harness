@@ -322,8 +322,8 @@ builds taught (Dean's Mac, 2026-12-12):
   or crashes between its hits sits louder in the mix than its role says.
   Measure each stem against the rest of the mix (LU against all the other
   voices summed, with its strip level added back: Renoise renders stems
-  before the strip) and set the Renoise take's own `gain_db` (the Bells:
-  the ride 7 dB down, the open hat 6).
+  before the strip) and set the Renoise take's own `gain_db`, its fader
+  (the Bells: the ride 14 dB down, the open hat 12, in two steps by ear).
 
 The builders are still scripts in the Mac's scratch (`surge-build`), not
 part of the lab: bring them in before building more voices (issue #87).

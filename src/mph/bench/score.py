@@ -237,7 +237,7 @@ class Plugged:
     ducked: bool = False  # one of the sidechain's targets in the Renoise take
     route: tuple[Route, ...] = ()
     formula: tuple[tuple[str, str], ...] = ()  # (an LFO's name in the patch, its Lua)
-    gain_db: float = 0.0  # the Renoise take's own gain on the voice, on top of its gain_db
+    gain_db: float = 0.0  # the Renoise take's fader on it, after its level is matched
 
 
 @dataclass(frozen=True, slots=True)
@@ -954,17 +954,8 @@ def _check_ducked(score: Score) -> None:
 
 
 def renoise_take(score: Score) -> Score:
-    """The score as the Renoise take plays it (REQ-REN-15): a plug-in voice
-    adds its table's gain to its own, and the sidechain ducks every voice
-    whose renoise table says ducked, as well as its targets."""
-    voices = tuple(
-        replace(v, gain_db=v.gain_db + v.renoise.gain_db)
-        if v.renoise is not None and v.renoise.gain_db
-        else v
-        for v in score.voices
-    )
-    if voices != score.voices:
-        score = replace(score, voices=voices)
+    """The score as the Renoise take plays it (REQ-REN-15): its sidechain
+    ducks every voice whose renoise table says ducked, as well as its targets."""
     chain = score.sidechain
     more = tuple(v.name for v in score.voices if v.renoise is not None and v.renoise.ducked)
     if chain is None or not more:

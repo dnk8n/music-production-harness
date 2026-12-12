@@ -551,9 +551,10 @@ the other voices summed):
 | round 4, bars 25 to 52 | +0.9 | -4.1 | -4.0 | -14.3 | -13.7 | -27.4 |
 | with the ride 7 dB and the open hat 6 dB down | +0.7 | -4.3 | -3.7 | -15.2 | -14.1 | -17.8 |
 
-So the score sets the ride 7 dB and the open hat 6 dB under their matched
-levels, in the Renoise take only (`gain_db` in their renoise tables,
-REQ-REN-15): the SuperCollider take's ride and open hat stay as they were.
+So the Renoise take's faders brought the ride 7 dB and the open hat 6 dB
+under their matched levels (`gain_db` in their renoise tables,
+REQ-REN-15), leaving the SuperCollider take's ride and open hat as they
+were.
 A crash had also jumped 5 to 7 dB over the normal hits; it now blooms in
 length, width, filter and drive, with a little more hiss, and sits 1 to
 2 dB over the normal hits on average. The ride now sits under the kick, clap and bass, and the open
@@ -562,6 +563,10 @@ playing by chance, a take's balance moves by about 1.5 dB from one take
 to the next. The block's take passes every check: -13.84 LUFS, true peaks
 at -0.98 dBTP, licence clear.
 
-The take, for Dean to hear: on Dean's Mac,
-`~/Library/Application Support/mph/scratch/bells/takes/v3.3-final-940e935bd2810e5d/master.wav`,
-with the ride and open hat alone in `stems/` beside it.
+Dean heard that take (on Dean's Mac,
+`~/Library/Application Support/mph/scratch/bells/takes/v3.3-final-940e935bd2810e5d/`)
+as still a bit dominating, though less so, and asked for a further 6 to
+7 dB, by standard levelling practice. So the faders now set the ride 14 dB
+and the open hat 12 dB under their matched levels, past the -30 dB a
+matched gain stops at, which should put the ride about 21 LU under the
+rest of the mix and the open hat about 24.

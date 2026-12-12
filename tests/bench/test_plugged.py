@@ -288,13 +288,9 @@ def test_the_renoise_take_ducks_a_voice_whose_table_says_so(
 
 
 @pytest.mark.req("REQ-REN-15")
-@pytest.mark.req("REQ-BEN-09")
-def test_a_tables_gain_moves_the_voices_level_in_the_renoise_take_only(
+def test_a_tables_gain_belongs_to_the_renoise_take_only(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # The level is matched on one hit, so a patch that washes between its hits
-    # sits louder in the mix than that hit says: Dean heard the Bells ride and
-    # open hat dominate, and wanted them just beneath the other parts (2026-12-12).
     quieter, plain = plugged(PLUGGED + "gain_db = -6\n"), plugged()
     table = quieter.voice("bass").renoise
     assert table is not None and table.gain_db == -6.0
@@ -304,11 +300,42 @@ def test_a_tables_gain_moves_the_voices_level_in_the_renoise_take_only(
     sc_take, _, _ = render.take("BM-PLUG", "supercollider", "auto", tmp_path)
     plain_take, _, _ = render.take("BM-PLAIN", "supercollider", "auto", tmp_path)
     assert sc_take.digest() == plain_take.digest()  # the SuperCollider take is as it was
-    monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
-    renoise_take, _, _ = render.take("BM-PLUG", "renoise", "auto", tmp_path)
-    voice, was = renoise_take.voice("bass"), plain.voice("bass")
-    assert voice.gain_db == was.gain_db - 6
-    assert levels.target_for(voice) == levels.target_for(was) - 6
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-15")
+@pytest.mark.req("REQ-BEN-09")
+def test_a_tables_gain_moves_the_plug_ins_fader_once_its_level_is_matched(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The level is matched on one hit, so a patch that washes between its hits
+    # sits louder in the mix than that hit says: Dean heard the Bells ride and
+    # open hat dominate, and had them brought down 12 to 14 dB in all, by
+    # standard levelling practice (2026-12-12). A fader goes past the limits
+    # that guard a matched gain.
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    quieter = plugged(PLUGGED + "gain_db = -30\n")
+    monkeypatch.setattr(render, "load", {"BM-PLUG": quieter}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+
+    one_shot, rate = audio.read(outcome.folder / "sounds" / "bass.wav")
+    matched = levels.gain_db(quieter.voice("bass"), levels.hit_loudness(one_shot, rate))
+    faded = round(matched - 30, 2)
+    assert faded < levels.GAIN_RANGE_DB[0]
+    main = fake.performed[2]["songs"][0]
+    assert {t["name"]: t for t in main["tracks"]}["bass"]["volume"] == round(
+        levels.linear(faded), 6
+    )
+    entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    assert entry["gain_db"] == faded
 
 
 KICK_TABLE = """

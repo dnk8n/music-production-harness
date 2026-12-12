@@ -1162,12 +1162,11 @@ def _plug_in(
         by_chance = apart > RENOISE_NULL_DB
         trimmed = _trim(data, setup.rate)
         audio.write_float(setup.folder / "sounds" / f"{voice.name}.wav", trimmed, setup.rate)
-        gains[voice.name] = levels.gain_db(
-            voice, plugged_loudness(data, again, by_chance, setup.rate)
-        )
-        rang[voice.name] = _rang_s(data, setup.rate, hit.length_s or song_plan.hit_held_s(score))
         table = voice.renoise
         assert table is not None  # noqa: S101 - only plug-in voices
+        matched = levels.gain_db(voice, plugged_loudness(data, again, by_chance, setup.rate))
+        gains[voice.name] = round(matched + table.gain_db, 2)  # then its fader (REQ-REN-15)
+        rang[voice.name] = _rang_s(data, setup.rate, hit.length_s or song_plan.hit_held_s(score))
         if by_chance:
             chance.append(voice.name)
         sounds[voice.name] = {

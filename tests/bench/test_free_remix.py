@@ -94,15 +94,15 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     assert {r.output for r in horn.route if r.source == "Voice LFO 3"} == {1, 2, 3, 4}
     # The ride and open hat after Jeff Mills' "The Bells" (round 5): LFO 1 of each scene
     # runs one formula on the song's clock, whose eight outputs sway their pitch, metal,
-    # filters, hiss and pan and draw each hit's fate, and they sit beneath the other
-    # parts in this take only: matched on one hit, their washes dominated the mix.
+    # filters, hiss and pan and draw each hit's fate, and this take's faders set them
+    # beneath the other parts: matched on one hit, their washes dominated the mix.
     bells = [built["ride"], built["ohh"]]
     assert {lfo for p in bells for lfo, _ in p.formula} == {"a_lfo0", "b_lfo0"}
     assert len({code for p in bells for _, code in p.formula}) == 1
     assert "state.songpos" in bells[0].formula[0][1]
     for p in bells:
         assert {r.output for r in p.route if r.source == "Voice LFO 1"} == set(range(1, 9))
-    assert [p.gain_db for p in bells] == [-7.0, -6.0]
+    assert [p.gain_db for p in bells] == [-14.0, -12.0]
     assert all(p.gain_db == 0 for name, p in plugged.items() if name not in ("ride", "ohh"))
 
 

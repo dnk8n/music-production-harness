@@ -79,6 +79,11 @@ Renoise shows them.
   pattern command's target that always reads -1. Only T1 is loud by default.
 - **mpReverb 2**: Duration and Predelay (ms), Wet Mix and Dry Mix (%). It
   has no damping.
+- **Maximizer** (the master's limiter, REQ-MST-01): Boost 0 to 18 dB
+  (default 0), Threshold -60 to 0 dB (default -0.02), "Peak Rel." 1 to
+  160 ms (default 1), "Slow Rel." 60 to 400 ms (default 80), Ceiling -6 to
+  +3 dB (default 0); the dots are part of the names. It holds sample peaks,
+  not true peaks, so its ceiling sits under the true-peak limit.
 - **AHDSR** (an instrument's volume modulation): Attack, Hold, Decay and
   Release from 0 ms to 60 s, Sustain 0 to 1.
 - **Automation timing**: Renoise reads automation once a tick (16 ticks a

@@ -11,7 +11,8 @@ tool, then, in one Renoise that mph starts:
    job must keep it as a copy in mph's scratch folder before it builds C;
 3. a third job builds M, a song with a mix and sampled synths (REQ-REN-09 to
    REQ-REN-11), one of them sung, with an instrument for each syllable
-   (REQ-BEN-19): every planned parameter must show what the plan asks for,
+   (REQ-BEN-19), its master ending in Renoise's Maximizer (REQ-MST-01):
+   every planned parameter must show what the plan asks for,
    the duck (the remix's own: 24 dB in 2 ms, back over 430 ms) must pass
    REQ-BEN-12's own checks at every kick on a steady tone and on the bass,
    rendered in a take's order and measured as a render's report measures it,
@@ -193,6 +194,7 @@ level = -3
 
 [master]
 highpass = 25
+maximizer = { boost = 1.5, ceiling = -1.5 }
 
 [master.automate]
 level = [[2, 0], [3, -6]]

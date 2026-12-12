@@ -40,6 +40,7 @@ MIX_AFTER_KICK_S = (0.1, 0.2)  # and after it, where the pump is heard
 MIX_AUDIBLE_DB = 2.0  # quieter than bypass after the kick: twice a just-noticeable change
 CLIP_OFFSET_LIMIT_MS = 1.0  # REQ-TRK-02
 CLIP_LEFT_LIMIT_DB = -20.0  # what may be left of a clip after cancelling the recording from it
+LOUDNESS_TOLERANCE_LU = 0.5  # how far a mastered take may land from its loudness (REQ-MST-05)
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,6 +248,31 @@ def lead_in(levels: Mapping[str, float]) -> Check:
         value,
         f"<= {LEAD_IN_LIMIT_MS}",
         value <= LEAD_IN_LIMIT_MS,
+    )
+
+
+def loudness(levels: Mapping[str, float], gain_db: float, target: float, ceiling: float) -> Check:
+    """A mastered take's integrated loudness as delivered: after the trim, if
+    any, that keeps its true peaks under ``ceiling`` (REQ-MST-05). The note
+    says which way to move the Maximizer."""
+    value = levels["integrated_lufs"] + gain_db
+    off = value - target
+    passed = abs(off) <= LOUDNESS_TOLERANCE_LU
+    notes = []
+    if gain_db < 0:
+        notes.append(
+            f"the delivery turned it down {-gain_db:.2f} dB to keep true peaks under "
+            f"{ceiling:g} dBTP: lower the Maximizer's ceiling"
+        )
+    if not passed:
+        way = "raise" if off < 0 else "lower"
+        notes.append(f"{way} the Maximizer's boost by about {abs(off):.1f} dB")
+    return Check(
+        "integrated loudness as delivered (LUFS)",
+        value,
+        f"{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
+        passed,
+        "; ".join(notes),
     )
 
 

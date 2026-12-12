@@ -8,7 +8,8 @@ Gainer for its level and pan, and a #Send for each of its sends. A voice whose
 strip filters nothing keeps REQ-REN-06's bypassed filter, before its strip's
 devices. Each send is a send track after the master: its effect (a Multitap's
 first tap for a delay, mpReverb 2 for a reverb), then its return strip. The
-master's strip sits on the master track.
+master's strip sits on the master track, then Renoise's Maximizer when the
+score masters the take (REQ-MST-01).
 
 Values are written as Renoise shows them (Hz, dB, ms, %), and the bridge tool
 finds the parameter value that shows each one. The names are those Renoise
@@ -47,7 +48,7 @@ from dataclasses import dataclass
 
 from mph.bench import mix
 from mph.bench.mix import Lane, Send, Strip
-from mph.bench.score import Event, Score, Sidechain
+from mph.bench.score import Event, Mastering, Score, Sidechain
 from mph.renoise.luadata import Data
 
 FILTER = "Audio/Effects/Native/Digital Filter"
@@ -55,6 +56,7 @@ GAINER = "Audio/Effects/Native/Gainer"
 SEND = "Audio/Effects/Native/#Send"
 MULTITAP = "Audio/Effects/Native/Multitap"
 REVERB = "Audio/Effects/Native/mpReverb 2"
+MAXIMIZER = "Audio/Effects/Native/Maximizer"
 
 # What each device does, which the renders switch on and off (REQ-REN-03).
 DUCK, STRIP, SENDS, EFFECT, MASTER, SPARE = "duck", "strip", "send", "effect", "master", "spare"
@@ -83,6 +85,8 @@ PREDELAY = ("Predelay", "Pre-Delay", "Pre Delay", "PreDelay")
 DRY = ("Dry Mix", "Dry")
 WET = ("Wet Mix", "Wet")
 DAMPING = ("High Cut", "Damping", "Damp", "HF Damp")  # mpReverb 2 has none in 3.5.4
+BOOST = ("Boost",)  # the Maximizer's: 0 to 18 dB (renoise-check, 2026-12-12)
+CEILING = ("Ceiling",)  # -6 to +3 dB; it limits sample peaks, not true peaks
 
 STEP = 1 / 256  # Renoise places automation points to 1/256 of a line
 SILENT_DB = mix.SILENT_DB  # silence; the tool sets the parameter's lowest value
@@ -476,8 +480,18 @@ def send_track(score: Score, send: Send, timeline: Timeline) -> dict[str, Data]:
     return {"name": send.name, "devices": [_effect(send, timeline), *strip], "automation": lanes}
 
 
+def _maximizer(mastering: Mastering) -> Device:
+    """Renoise's Maximizer: the boost into it and the ceiling it holds peaks
+    under. Its threshold and releases keep Renoise's defaults."""
+    params = [param(BOOST, mastering.boost, "dB"), param(CEILING, mastering.ceiling, "dB")]
+    return {"path": MAXIMIZER, "name": "Maximizer", "role": MASTER, "params": params}
+
+
 def master_track(score: Score, timeline: Timeline) -> dict[str, Data]:
+    """The master's strip, then the Maximizer last (REQ-MST-01)."""
     strip, lanes = _strip(score.master, [], timeline, MASTER, 0)
+    if score.mastering is not None:
+        strip.append(_maximizer(score.mastering))
     return {"devices": strip, "automation": lanes}
 
 

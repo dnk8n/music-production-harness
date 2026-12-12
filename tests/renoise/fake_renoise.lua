@@ -60,6 +60,14 @@ local function db(value) -- a linear gain
   return string.format("%.3f dB", 20 * math.log10(value))
 end
 
+local function decibels(value) -- already in dB, as the Maximizer's are
+  return string.format("%.3f dB", value)
+end
+
+local function plain_ms(value) -- already in ms
+  return string.format("%.3f ms", value)
+end
+
 local function ms(value) -- 0 to 1: 1 ms to 10 s, evenly in decades
   local t = 10 ^ (value * 4)
   if t < 1000 then
@@ -185,6 +193,16 @@ local DEVICES = {
       found[#found + 1] = { t .. "R Sync Time", 0, 255, 3, 1, whole }
     end
     return found
+  end,
+  -- As Renoise 3.5.4 lists it (renoise-check, 2026-12-12).
+  ["Audio/Effects/Native/Maximizer"] = function()
+    return {
+      { "Boost", 0, 18, 0, 0, decibels },
+      { "Threshold", -60, 0, -0.02, 0, decibels },
+      { "Peak Rel.", 1, 160, 1, 0, plain_ms },
+      { "Slow Rel.", 60, 400, 80, 0, plain_ms },
+      { "Ceiling", -6, 3, 0, 0, decibels },
+    }
   end,
   ["Audio/Effects/Native/mpReverb 2"] = function()
     return {

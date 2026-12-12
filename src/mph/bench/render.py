@@ -1550,6 +1550,10 @@ def run(
     measured = audio.levels(rendered.master, rate)
     found_checks.append(checks.lead_in(measured))
     gain_db = _ceiling_gain(rendered.master, rate)
+    mastering = score.mastering if chosen == "renoise" else None  # REQ-MST-01
+    if mastering is not None and mastering.loudness is not None:
+        target = mastering.loudness
+        found_checks.append(checks.loudness(measured, gain_db, target, DELIVERY_CEILING_DBTP))
     a = cfg.audio
     delivered = deliver(
         rendered.master * (10 ** (gain_db / 20)),

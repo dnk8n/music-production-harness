@@ -84,6 +84,7 @@ level = -3
 
 [master]
 highpass = 25
+maximizer = { boost = 4.5, ceiling = -1.5 }
 
 [sidechain]
 trigger = "kick"
@@ -97,6 +98,7 @@ GAINER = "Audio/Effects/Native/Gainer"
 SEND = "Audio/Effects/Native/#Send"
 MULTITAP = "Audio/Effects/Native/Multitap"
 REVERB = "Audio/Effects/Native/mpReverb 2"
+MAXIMIZER = "Audio/Effects/Native/Maximizer"
 AHDSR = "Modulation/AHDSR"
 
 
@@ -192,6 +194,7 @@ def lanes(built: dict[str, Any], track: int, parameter: str) -> list[dict[str, A
 
 @pytest.mark.req("REQ-REN-10")
 @pytest.mark.req("REQ-REN-12")
+@pytest.mark.req("REQ-MST-01")
 def test_the_tool_builds_the_mixer(tmp_path: Path) -> None:
     built = build(tmp_path, planned(tmp_path))
     assert built.get("error") is None
@@ -211,7 +214,7 @@ def test_the_tool_builds_the_mixer(tmp_path: Path) -> None:
         ("Send to echo", SEND, True),
         ("Send to hall", SEND, True),
     ]
-    assert devices(built, 4) == [("Highpass", FILTER, True)]
+    assert devices(built, 4) == [("Highpass", FILTER, True), ("Maximizer", MAXIMIZER, True)]
     assert devices(built, 5) == [("echo", MULTITAP, True), ("Send to hall", SEND, True)]
     assert devices(built, 6) == [("hall", REVERB, True), ("Level", GAINER, True)]
     # Each parameter shows what the score asks for.
@@ -237,6 +240,9 @@ def test_the_tool_builds_the_mixer(tmp_path: Path) -> None:
     assert preset(built, 3, "Send to hall")["MuteSource"] == "false"
     assert preset(built, 5, "Send to hall")["MuteSource"] == "false"
     assert number(shows(built, 4, "Highpass")["Cutoff"]) == pytest.approx(25.0, abs=KHZ_STEP / 2)
+    maximizer = shows(built, 4, "Maximizer")  # last on the master, its own threshold kept
+    assert (maximizer["Boost"], maximizer["Ceiling"]) == ("4.500 dB", "-1.500 dB")
+    assert maximizer["Threshold"] == "-0.020 dB"
     tap = shows(built, 5, "echo")
     assert (tap["Mute Dry"], tap["T1 Line Sync"], tap["T1 Ping Pong"]) == ("On", "On", "On")
     assert (tap["T1 L Sync Time"], tap["T1 R Sync Time"]) == ("6", "6")  # 3/4 beat, in lines
@@ -268,7 +274,7 @@ def test_the_result_says_what_renoise_has(tmp_path: Path) -> None:
         ("Gain", ["-INF dB", "0.000 dB", "12.041 dB"]),
         ("Panning", ["50 L", "Center", "50 R"]),
     ]
-    assert set(built["described"]) == {FILTER, GAINER, SEND, MULTITAP, REVERB, AHDSR}
+    assert set(built["described"]) == {FILTER, GAINER, SEND, MULTITAP, REVERB, MAXIMIZER, AHDSR}
     # And what each planned device shows, by track, for the result file: with
     # the optional settings Renoise doesn't have, and the device's other
     # preset settings, where such a setting might be found instead.
@@ -437,6 +443,7 @@ def test_melodic_voices_play_sampled_synths(tmp_path: Path) -> None:
                 "Send to hall",
                 "echo",
                 "hall",
+                "Maximizer",
             },
         ),
         ("stem", {"Duck"}),
@@ -537,5 +544,6 @@ def test_a_build_names_everything_renoise_lacks(tmp_path: Path) -> None:
         " (it has Audio/Effects/Native/Multitap)",
         "send hall, hall: Wet Mix never shows -6",
     ]
-    assert set(built["described"]) == {FILTER, GAINER, SEND, REVERB, AHDSR}  # no Multitap
+    # No Multitap: its path was wrong.
+    assert set(built["described"]) == {FILTER, GAINER, SEND, REVERB, MAXIMIZER, AHDSR}
     assert built["automation"] == []  # nothing automated once a device is wrong

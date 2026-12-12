@@ -34,7 +34,7 @@ import math
 import random
 import re
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
 from typing import Any, TypeGuard
 
@@ -61,6 +61,10 @@ CUE = ":"  # in a section's play list, "source:train" cues the clip "train" (REQ
 EXCERPT_KEYS = frozenset({"id", "title", "hear", "project", "excerpt"})  # REQ-TRK-03
 BAR = "|"  # between the bars of a row that holds several (REQ-BEN-17)
 MAX_CHORD = 8  # notes in one chord shape (REQ-BEN-18)
+MASTERING_KEYS = ("maximizer", "loudness")  # in [master], besides its strip (REQ-MST-01, 05)
+BOOST_DB = (0.0, 18.0)  # what Renoise 3.5.4's Maximizer shows (renoise-check, 2026-12-12)
+CEILING_DB = (-6.0, 0.0)  # it goes to +3 dB, which would clip
+LOUDNESS_LUFS = (-40.0, 0.0)
 CHORD_RANGE = (-24, 36)  # semitones from the note
 RATES = (44100, 48000, 88200, 96000, 176400, 192000)  # a track's own rate (REQ-TRK-06)
 ONSETS = ("", "h", "y", "w", "l", "m", "n", "d", "b")  # a syllable's consonant (REQ-BEN-19)
@@ -291,6 +295,16 @@ class Sidechain:
 
 
 @dataclass(frozen=True, slots=True)
+class Mastering:
+    """Renoise's Maximizer, last on the master track (REQ-MST-01), and the
+    integrated loudness it is set to reach (REQ-MST-05)."""
+
+    boost: float  # dB into the Maximizer, set from measurement
+    ceiling: float  # dB it holds sample peaks under
+    loudness: float | None = None  # LUFS; None: unchecked, as in an excerpt
+
+
+@dataclass(frozen=True, slots=True)
 class Variant:
     """Another way of making the same benchmark (REQ-BEN-07)."""
 
@@ -336,6 +350,7 @@ class Score:
     rate: int = 0  # a track's own sample rate (REQ-TRK-06); 0 = the production rate
     sends: tuple[Send, ...] = ()  # shared effects (REQ-MIX-02)
     master: Strip | None = None  # the master strip (REQ-MIX-01)
+    mastering: Mastering | None = None  # Renoise's Maximizer (REQ-MST-01, REQ-MST-05)
 
     @property
     def step_s(self) -> float:
@@ -408,6 +423,7 @@ class Score:
             "rate": not self.rate,
             "sends": not self.sends,
             "master": self.master is None,
+            "mastering": self.mastering is None,
         }
         for key in (k for k, empty in unused.items() if empty):
             shape.pop(key)
@@ -1206,7 +1222,9 @@ def _mixed(score: Score, raw: dict[str, Any]) -> Score:
         master = None
         if table is not None:
             settings = {k: v for k, v in dict(table).items() if k != "automate"}
-            master = mix.strip(settings, table.get("automate"), "the master") or mix.Strip()
+            extra = {k: settings[k] for k in MASTERING_KEYS if k in settings}
+            where = "the master"
+            master = mix.strip(settings, table.get("automate"), where, extra=extra) or mix.Strip()
         strips = {v.name: v.strip for v in score.voices if v.strip is not None}
         mix.check(strips, sends, master, score.id)
     except MixError as exc:
@@ -1217,7 +1235,40 @@ def _mixed(score: Score, raw: dict[str, Any]) -> Score:
                 f"{score.id}: send {send.name}'s echo comes after {send.setting('beats'):g} "
                 f"beats, longer than the {mix.MAX_DELAY_S:g} seconds a delay holds"
             )
-    return replace(score, sends=sends, master=master)
+    mastering = _mastering(score.id, raw.get("master") or {})
+    return replace(score, sends=sends, master=master, mastering=mastering)
+
+
+def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
+    """The master's Maximizer and loudness target (REQ-MST-01, REQ-MST-05)."""
+    if "maximizer" not in table:
+        if "loudness" in table:
+            raise ScoreError(f"{score_id}: the master's loudness needs a maximizer to reach it")
+        return None
+    raw = table["maximizer"]
+    where = f"{score_id}: the master's maximizer"
+    if not isinstance(raw, Mapping) or set(raw) != {"boost", "ceiling"}:
+        raise ScoreError(f"{where} is {{ boost = dB, ceiling = dB }}, not {raw!r}")
+    found = {}
+    for key, (low, high) in (("boost", BOOST_DB), ("ceiling", CEILING_DB)):
+        value = raw[key]
+        if not (_number(value) and low <= value <= high):
+            raise ScoreError(f"{where}'s {key} goes from {low:g} to {high:g} dB, not {value!r}")
+        found[key] = float(value)
+    loudness = table.get("loudness")
+    if loudness is not None:
+        low, high = LOUDNESS_LUFS
+        if not (_number(loudness) and low < loudness < high):
+            raise ScoreError(
+                f"{score_id}: the master's loudness is integrated LUFS, between {low:g} and "
+                f"{high:g}, not {loudness!r}"
+            )
+        loudness = float(loudness)
+    return Mastering(found["boost"], found["ceiling"], loudness)
+
+
+def _number(value: object) -> TypeGuard[int | float]:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def unmixed(score: Score) -> Score:
@@ -1226,7 +1277,7 @@ def unmixed(score: Score) -> Score:
     if not score.mixed:
         return score
     voices = tuple(replace(v, strip=None) for v in score.voices)
-    return replace(score, voices=voices, sends=(), master=None)
+    return replace(score, voices=voices, sends=(), master=None, mastering=None)
 
 
 def _check_chokes(score: Score, voice: Voice) -> None:
@@ -1315,6 +1366,9 @@ def excerpt(
         excerpt=Excerpt(track.id, first, last),
         sends=tuple(_send_within(s, first, last) for s in track.sends),
         master=mix.cut(track.master, first, last),
+        # An excerpt sounds as it does in the master, but the loudness is the
+        # whole track's to reach (REQ-MST-05).
+        mastering=track.mastering and replace(track.mastering, loudness=None),
     )
 
 

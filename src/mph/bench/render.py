@@ -24,6 +24,9 @@ A score with a mix (spec/components/mix.md) renders in SuperCollider in two
 passes (REQ-MIX-04): the first writes each voice as it enters its strip (the
 stems every check measures), the sidechain's targets before their dip, and
 the master; the second writes the master alone, for the determinism check.
+
+The report also says what chance did to each voice that plays by chance
+(REQ-BEN-20) and how syncopated each part is (REQ-BEN-21).
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ from typing import Any
 import numpy as np
 
 from mph import __version__, checkout, retention
-from mph.bench import audio, checks, feedback, kit, levels, rerender, sampling, sc
+from mph.bench import audio, checks, feedback, kit, levels, rerender, sampling, sc, syncopation
 from mph.bench.score import (
     Event,
     Kind,
@@ -57,6 +60,7 @@ from mph.bench.score import (
     load,
     plays,
     renoise_take,
+    rolled,
     unmixed,
     variant_of,
 )
@@ -1579,6 +1583,8 @@ def run(
         "bars": score.bars,
         **_arrangement(score),
         "swing": score.swing,
+        "rolled": rolled(score, setup.found),  # what chance did (REQ-BEN-20)
+        "syncopation": syncopation.of(score, setup.found),  # REQ-BEN-21
         "kit": [
             {
                 "voice": c.voice,

@@ -327,7 +327,7 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
     index = {voice.name: n for n, voice in enumerate(plan.score.voices)}
     setup, moves = _setup(plan)
     bundles = [Bundle(0.0, tuple(setup)), *moves]
-    latest: dict[str, int] = {}  # voice -> its most recent node, for chokes
+    latest: dict[str, list[int]] = {}  # voice -> its latest note's strikes, for chokes
     held: dict[str, tuple[int, ...]] = {}  # melodic voice -> the notes sliding into the next
     generators = Generators()
     for node, event in enumerate(events, start=FIRST_NODE):
@@ -339,16 +339,18 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
             bundles += [Bundle(at, tuple(now)), *later]
             continue
         messages = [
-            Message("/n_set", (latest[target], "gate", 0))
+            Message("/n_set", (struck, "gate", 0))
             for target in voice.chokes
-            if target in latest
+            for struck in latest.get(target, ())
         ]
         name = plan.choices[n].synthdef
         args = _hit_args(plan, n, voice, event, node)
         messages.append(Message("/s_new", (name, node, TAIL, VOICES_GROUP, *args)))
         messages += _duck(plan, event)
         bundles.append(Bundle(at, tuple(messages)))
-        latest[event.voice] = node
+        # A double tap's second strike is the same note again (REQ-BEN-20), so a
+        # choke cuts both strikes.
+        latest[event.voice] = [*latest.get(event.voice, []), node] if event.strike else [node]
     end = round(plan.score.length_s * plan.rate) / plan.rate
     bundles.append(Bundle(end, (Message("/c_set", (0, 0)),)))
     return bundles

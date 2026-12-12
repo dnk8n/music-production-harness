@@ -62,6 +62,7 @@ class Retention:
     keep_renders: int
     keep_work: bool
     prune_after_render: bool
+    keep_chance: int = 3  # renders that played by chance keeping their delivered file (REQ-RET-08)
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,9 +244,10 @@ def _validate_audio(audio: AudioPolicy) -> list[str]:
 
 def _validate_retention(retention: Retention) -> list[str]:
     problems = []
-    keep = retention.keep_renders
-    if isinstance(keep, bool) or not isinstance(keep, int) or keep < 0:
-        problems.append("retention.keep_renders must be a whole number, 0 or more")
+    for name in ("keep_renders", "keep_chance"):
+        keep = getattr(retention, name)
+        if isinstance(keep, bool) or not isinstance(keep, int) or keep < 0:
+            problems.append(f"retention.{name} must be a whole number, 0 or more")
     for name in ("keep_work", "prune_after_render"):
         if not isinstance(getattr(retention, name), bool):
             problems.append(f"retention.{name} must be true or false")

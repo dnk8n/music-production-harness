@@ -399,6 +399,20 @@ def cmd_status(cfg: config.Config, ctx: Context, store: secrets.SecretStore | No
     return 0 if report.healthy else 1
 
 
+def _show_prune(cfg: config.Config, chosen: retention.Plan, *, show_all: bool) -> None:
+    for kind, count, size in chosen.by_kind():
+        print(f"{retention.human(size):>10}  {count:>5} x {kind}")
+    if show_all:
+        for item in chosen.items:
+            print(f"  {retention.human(item.size):>10}  {item.path}  ({item.why})")
+    print(f"{retention.human(chosen.size):>10}  in total, from {cfg.data_dir}")
+    if chosen.kept_chance:
+        print(
+            f"{chosen.kept_chance} pruned render(s) played by chance, so each keeps its "
+            "delivered file: rendering again would give another performance (REQ-RET-08)."
+        )
+
+
 def cmd_prune(cfg: config.Config, *, keep: int | None, delete: bool, show_all: bool) -> int:
     """REQ-RET-05: show what can go; delete it only with --yes."""
     if keep is not None and keep < 0:
@@ -408,12 +422,7 @@ def cmd_prune(cfg: config.Config, *, keep: int | None, delete: bool, show_all: b
     if not chosen.items:
         print(f"nothing to prune in {cfg.data_dir}")
         return 0
-    for kind, count, size in chosen.by_kind():
-        print(f"{retention.human(size):>10}  {count:>5} x {kind}")
-    if show_all:
-        for item in chosen.items:
-            print(f"  {retention.human(item.size):>10}  {item.path}  ({item.why})")
-    print(f"{retention.human(chosen.size):>10}  in total, from {cfg.data_dir}")
+    _show_prune(cfg, chosen, show_all=show_all)
     if not delete:
         print("Nothing deleted. Run `mph prune --yes` to delete this (--list names every item).")
         return 0

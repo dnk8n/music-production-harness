@@ -6,16 +6,19 @@
 
 Dean wants to make club-ready electronic music with a system that is easy to read,
 tweak and rebuild. The system should not hand over a finished artefact from
-a black box. The value is in the specification and the deterministic
-toolchain, where every sound traces back to a sample, a synth patch or a
-pattern that a human could have programmed by hand.
+a black box. The value is in the specification and a toolchain of classic
+tools, where every sound traces back to a sample, a synth patch or a
+pattern that a human could have programmed by hand, chance included.
 
 ## Goals
 
 1. **Spec as source of truth.** A senior engineer can regenerate the whole
    codebase from `spec/` in one pass, and judge alignment by reading both.
-2. **Deterministic rendering.** The same spec, config and sources render to
-   the same audio, bit for bit where the tools allow it.
+2. **Repeatable by default, never at the cost of options.** The same spec,
+   config and sources render to the same audio, bit for bit where the tools
+   allow it, and a score's own chance is seeded so it repeats too. A sound
+   that plays by chance is still used when it is the better sound, and the
+   render says so (ADR-0016).
 3. **Judge by ear, not by code.** Every capability ships with a listening
    benchmark plus objective measurements, so Dean can give feedback without
    reading Python.

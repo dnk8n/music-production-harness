@@ -77,6 +77,15 @@ unless Dean reorders.
 - **#52** Search ranking when no tempo is given, and one-shots tagged as
   loops. Dean hasn't decided; don't build it unasked.
 - **#63** A bug: the derivatives page on the site doesn't open.
+- **Feel, after #88** (Dean, 2026-12-12: lean into syncopation, and into
+  missed, double-tapped and fumbled notes, across the board). #88 gave
+  scores seeded chance (REQ-BEN-20) and every report a syncopation number
+  (REQ-BEN-21), heard first in BM-DRUM-12. Still to do: loosen the remixes'
+  own parts the same way, each with a `chance = false` take to compare;
+  write the feel into #79's briefs when their schema is written (how
+  syncopated and how loose each part plays, leaning into syncopation by
+  default); and Renoise's own maybe-trigger (`Yxx`), so a song stays alive
+  when Dean plays it live, on ADR-0016's terms.
 
 ## Remixes
 

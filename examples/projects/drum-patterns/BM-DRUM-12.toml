@@ -1,0 +1,54 @@
+# spec/components/benchmarks.md#bm-drum-12: hats and rim played by chance (REQ-BEN-20), seeded
+id = "BM-DRUM-12"
+title = "Played, not programmed"
+hear = "a locked kick and a backbeat clap hold the floor while the hats and rim play like a person: now and then a hat is missed, struck twice or dragged late and soft, and none sits exactly on the grid. The rim's 3-3-2 leans against the kick, a ghost clap leads into each bar, and a missed closed hat lets the open hat ring on. No two bars play quite alike, yet every render of a take plays the same bars."
+bpm = 124
+swing = 0.56
+project = "Drum patterns"
+bars = 8
+seed = 28
+
+[voices.kick]
+grid = "X . . . X . . . X . . . X . . ."
+sound = { role = "kick" }
+
+[voices.clap]
+grid = ". . . . X . . . . . . . X . . g"
+sound = { role = "clap" }
+
+[voices.rim]
+grid = "x . . x . . x . x . g x . . d ."
+sound = { role = "rim" }
+nudge_ms = 4
+fumble = 0.08
+
+[voices.chh]
+grid = "x x . x x d . ? x x . ? x f . x"
+sound = { role = "hat" }
+chokes = ["ohh"]
+seconds = 0.25
+drop = 0.1
+double = 0.05
+fumble = 0.05
+nudge_ms = 3
+
+[voices.ohh]
+grid = ". . o . . . ? . . . o . . . ? ."
+sound = { role = "hat_open" }
+
+[variants.tight]
+title = "as programmed: every written note in its place, nothing left to chance"
+chance = false
+
+[variants.wild]
+title = "a looser player: more hats missed, doubled and fumbled"
+
+[variants.wild.voices.chh]
+drop = 0.25
+double = 0.15
+fumble = 0.12
+nudge_ms = 6
+
+[variants.wild.voices.rim]
+fumble = 0.2
+double = 0.1

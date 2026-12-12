@@ -24,6 +24,12 @@ Rows can hold several bars, split by ``|`` (REQ-BEN-17), a melodic voice can
 play a chord shape on every note (REQ-BEN-18), and a ``syllables`` row makes
 it sing (REQ-BEN-19). A score can mix its voices through strips, sends and
 automation (spec/components/mix.md, ``mix.py``).
+
+A voice can play like a person (REQ-BEN-20): ghost, maybe, double-tapped and
+fumbled notes in its grid, and chances to miss, double or fumble any note and
+to nudge every one. Each roll is drawn from the score's seed, the voice's name
+and the note's place in its track, so a take repeats (REQ-AUD-05) and an
+excerpt plays what its track plays.
 """
 
 from __future__ import annotations
@@ -34,7 +40,7 @@ import math
 import random
 import re
 import tomllib
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import Any, TypeGuard
 
@@ -46,7 +52,17 @@ STEPS = 16  # sixteenths in a bar: the usual grid
 TRIPLETS = 12  # eighth-note triplets in a bar: a triplet grid (REQ-BEN-13)
 BEATS = 4  # beats in a bar
 PULSES = TRIPLETS // BEATS  # triplet pulses in a beat
-VELOCITY = {"X": 1.0, "x": 0.8, "o": 0.8}
+GHOST, MAYBE, TWICE, FUMBLED = "g", "?", "d", "f"  # notes a player adds (REQ-BEN-20)
+VELOCITY = {"X": 1.0, "x": 0.8, "o": 0.8, GHOST: 0.45, MAYBE: 0.8, TWICE: 0.8, FUMBLED: 0.8}
+SECOND_STRIKE = 0.6  # a double tap's second strike, against the first (REQ-BEN-20)
+FUMBLE_VELOCITY = 0.7  # a fumbled note, against the note as written
+FUMBLE_MS = (10.0, 30.0)  # how late a fumble lands
+SURE_FUMBLE_MS = 20.0  # with chance off, a fumble lands in the middle of FUMBLE_MS
+MAX_NUDGE_MS = 10.0
+SURE_MAYBE = 0.5  # the share of its bars a maybe note plays in, unless the voice says
+GAP_S = 0.025  # a voice's strikes are this far apart at least, or a 64th note if longer
+SIXTY_FOURTHS = 16  # 64th notes in a beat
+CHANCES = ("drop", "double", "fumble", "nudge_ms", "maybe")  # a voice's chances (REQ-BEN-20)
 STRAIGHT = 0.5
 EVEN: tuple[float, ...] = (1.0, 1.0, 1.0)  # a feel with equal thirds
 NOTE_LENGTH = 0.5  # of a step, for notes that don't slide
@@ -249,6 +265,11 @@ class Voice:
     syllables: tuple[str, ...] = ()  # one per step: a syllable where a note starts, else "-"
     phrases: tuple[Phrase, ...] = ()  # lines cued like clips (REQ-TRK-08)
     renoise: Plugged | None = None  # what the Renoise take plays it on (REQ-REN-15)
+    drop: float = 0.0  # the chance a note is missed (REQ-BEN-20)
+    double: float = 0.0  # the chance a note is double-tapped
+    fumble: float = 0.0  # the chance a note is fumbled: late and soft
+    nudge_ms: float = 0.0  # every note moves up to this early or late
+    maybe: float = SURE_MAYBE  # the share of its bars a maybe note plays in
 
     @property
     def melodic(self) -> bool:
@@ -258,6 +279,18 @@ class Voice:
     def sings(self) -> bool:
         """True when its notes carry syllables (REQ-BEN-19): it's a vocal line."""
         return bool(self.syllables) or any(p.syllables for p in self.phrases)
+
+    @property
+    def by_chance(self) -> bool:
+        """True when chance decides some of its notes (REQ-BEN-20): a chance of
+        its own, or maybe or fumbled notes in its grid."""
+        rolled = {MAYBE, FUMBLED} & set(self.grid.split())
+        return bool(self.drop or self.double or self.fumble or self.nudge_ms or rolled)
+
+    @property
+    def performed(self) -> bool:
+        """True when its notes aren't simply the grid's: chance, or double taps."""
+        return self.by_chance or TWICE in self.grid.split()
 
     @property
     def steps(self) -> int:
@@ -319,6 +352,9 @@ class Variant:
     sidechain: tuple[tuple[str, float], ...] = ()  # SIDECHAIN_CHANGES field -> its new value
     grids: tuple[tuple[str, str], ...] = ()  # voice -> its replacement grid (REQ-BEN-13)
     feel: tuple[float, ...] = ()  # the score's feel replaced; () keeps it
+    chances: tuple[tuple[str, Params], ...] = ()  # voice -> its chances changed (REQ-BEN-20)
+    seed: int | None = None  # the score's seed replaced: another roll
+    chance: bool | None = None  # False plays every note as written, in its place
 
     @property
     def as_scored(self) -> bool:
@@ -326,7 +362,8 @@ class Variant:
         and timing. A sidechain change doesn't count: it changes what happens
         to the voices afterwards, not what they play."""
         changed = self.sounds or self.gains or self.params or self.every_voice_synth
-        return not (changed or self.grids or self.feel)
+        rolled = self.chances or self.seed is not None or self.chance is not None
+        return not (changed or self.grids or self.feel or rolled)
 
 
 @dataclass(frozen=True, slots=True)
@@ -352,6 +389,7 @@ class Score:
     sends: tuple[Send, ...] = ()  # shared effects (REQ-MIX-02)
     master: Strip | None = None  # the master strip (REQ-MIX-01)
     mastering: Mastering | None = None  # Renoise's Maximizer (REQ-MST-01, REQ-MST-05)
+    chance: bool = True  # False plays every note as written, in its place (REQ-BEN-20)
 
     @property
     def step_s(self) -> float:
@@ -409,8 +447,8 @@ class Score:
         """Hash of the score and anything else that shapes the render. Whatever
         a score doesn't use is left out, so scores from before it existed keep
         the hashes they had: a sidechain, a feel (REQ-BEN-13), sections, clips
-        and excerpts (REQ-TRK-01 to 03), a rate (REQ-TRK-06), chords, cues
-        and a mix."""
+        and excerpts (REQ-TRK-01 to 03), a rate (REQ-TRK-06), chords, cues,
+        a mix, and chance (REQ-BEN-20)."""
         shape = asdict(self)
         shape.pop("variants")  # other variants don't shape this render
         shape.pop("project")  # nor does the group it is listed in
@@ -425,6 +463,7 @@ class Score:
             "sends": not self.sends,
             "master": self.master is None,
             "mastering": self.mastering is None,
+            "chance": self.chance,
         }
         for key in (k for k, empty in unused.items() if empty):
             shape.pop(key)
@@ -443,6 +482,11 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
         "syllables": not voice.syllables,
         "phrases": not voice.phrases,
         "renoise": voice.renoise is None,
+        "drop": not voice.drop,
+        "double": not voice.double,
+        "fumble": not voice.fumble,
+        "nudge_ms": not voice.nudge_ms,
+        "maybe": voice.maybe == SURE_MAYBE,
     }
     for key in (k for k, empty in unused.items() if empty):
         shape.pop(key)
@@ -475,6 +519,9 @@ class Event:
     length_s: float = 0.0  # how long a melodic note or a clip plays (0 for hits)
     clip: int = 0  # a clip voice's cue: its clip, from 1 (REQ-TRK-02)
     syllable: str = ""  # what a sung note sings (REQ-BEN-19)
+    offset_s: float = 0.0  # how far chance moved it from its step (REQ-BEN-20)
+    strike: int = 0  # 1 for a double tap's second strike
+    fumbled: bool = False
 
     @property
     def kind(self) -> Kind:
@@ -619,6 +666,8 @@ def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Varian
             f"it can change {', '.join(SIDECHAIN_CHANGES)}"
         )
     feel = _feel(raw["feel"], f"variant {name}") if "feel" in raw else ()
+    seed = int(raw["seed"]) if "seed" in raw else None
+    chance = _flag(raw["chance"], "chance", f"variant {name}") if "chance" in raw else None
     return Variant(
         name,
         str(raw.get("title", name)),
@@ -629,7 +678,24 @@ def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Varian
         sidechain=tuple((k, float(sidechain[k])) for k in SIDECHAIN_CHANGES if k in sidechain),
         grids=_grids(name, changes, voices),
         feel=feel,
+        chances=_variant_chances(name, changes, voices),
+        seed=seed,
+        chance=chance,
     )
+
+
+def _variant_chances(
+    name: str, changes: dict[str, Any], voices: dict[str, Voice]
+) -> tuple[tuple[str, Params], ...]:
+    """The chances a variant gives its voices (REQ-BEN-20): none for a voice
+    that plays as recorded."""
+    found = []
+    for voice, change in changes.items():
+        if changed := _chances(change, f"variant {name}, voice {voice}"):
+            if voices[voice].slices or voices[voice].clips:
+                raise ScoreError(f"variant {name}: {voice} plays as recorded, with no chances")
+            found.append((voice, tuple(sorted(changed.items()))))
+    return tuple(found)
 
 
 def _bar_pair(raw: object, where: str) -> tuple[int, int]:
@@ -660,10 +726,10 @@ def _clip_voice(voice: Voice) -> Voice:
     if voice.bar_one_s < 0:
         raise ScoreError(f"voice {voice.name}: bar_one_s can't be before the recording starts")
     rules = (voice.velocities, voice.ramp, voice.humanise, voice.chokes, voice.seconds)
-    if any(rules) or voice.melodic:
+    if any(rules) or voice.melodic or _chances_set(voice):
         raise ScoreError(
             f"voice {voice.name}: a clip voice plays its clips as they are, so it takes "
-            "no notes, velocities, ramp, humanise, chokes or seconds"
+            "no notes, velocities, ramp, humanise, chokes, seconds or chances"
         )
     return voice
 
@@ -941,8 +1007,25 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
         syllables=_tokens(raw.get("syllables", "")),
         phrases=_phrases(name, raw["phrases"]) if "phrases" in raw else (),
         renoise=_plugged(name, raw["renoise"]) if "renoise" in raw else None,
+        **_chances(raw, f"voice {name}"),
     )
     _plays_plugin(voice)
+    voice = _with_rows(voice, raw)
+    if voice.cues and not cueable(voice):
+        raise ScoreError(f"voice {name}: cues cue clips or phrases, so the voice needs some")
+    if sum(bool(x) for x in (voice.grid, voice.pulse, voice.slices, cueable(voice))) != 1:
+        raise ScoreError(f"voice {name}: give exactly one of grid, pulse, slices, clips or phrases")
+    if voice.grid:
+        cells(voice.grid, hold=voice.melodic)
+    if voice.slices and (voice.performed or _chances_set(voice)):
+        raise ScoreError(f"voice {name}: a break plays its slices as chopped, with no chances")
+    return _clip_voice(voice) if voice.clips else voice
+
+
+def _with_rows(voice: Voice, raw: dict[str, Any]) -> Voice:
+    """A melodic voice with its gate as its grid, its rows checked; a phrase
+    voice writes its rows in its phrases (REQ-TRK-08)."""
+    name = voice.name
     if voice.phrases:
         if voice.notes or "gate" in raw or voice.accents or voice.slides or voice.syllables:
             raise ScoreError(
@@ -951,21 +1034,34 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
             )
     elif voice.notes:
         rows = _rows(f"voice {name}", str(raw.get("gate", "")), str(raw["notes"]), voice)
-        voice = replace(voice, grid=rows)
+        return replace(voice, grid=rows)
     elif voice.accents or voice.slides or voice.chord or voice.syllables:
         raise ScoreError(f"voice {name}: accent, slide and syllables rows need notes, as chords do")
-    if voice.cues and not cueable(voice):
-        raise ScoreError(f"voice {name}: cues cue clips or phrases, so the voice needs some")
-    if sum(bool(x) for x in (voice.grid, voice.pulse, voice.slices, cueable(voice))) != 1:
-        raise ScoreError(f"voice {name}: give exactly one of grid, pulse, slices, clips or phrases")
-    if voice.grid:
-        cells(voice.grid, hold=voice.melodic)
-    return _clip_voice(voice) if voice.clips else voice
+    return voice
 
 
 def cueable(voice: Voice) -> tuple[Clip | Phrase, ...]:
     """What a voice's cues name: its clips (REQ-TRK-02) or its phrases (REQ-TRK-08)."""
     return voice.clips or voice.phrases
+
+
+def _chances(raw: dict[str, Any], where: str) -> dict[str, float]:
+    """A voice's chances (REQ-BEN-20): drop, double, fumble and maybe from 0 to
+    1, and a nudge of 0 to MAX_NUDGE_MS."""
+    found = {}
+    for key in (k for k in CHANCES if k in raw):
+        value = raw[key]
+        top = MAX_NUDGE_MS if key == "nudge_ms" else 1.0
+        if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= top:
+            raise ScoreError(f"{where}: {key} is a number from 0 to {top:g}, not {value!r}")
+        found[key] = float(value)
+    return found
+
+
+def _chances_set(voice: Voice) -> bool:
+    """True when the voice sets a chance of its own (REQ-BEN-20)."""
+    plain = Voice(voice.name, voice.sound)
+    return any(getattr(voice, key) != getattr(plain, key) for key in CHANCES)
 
 
 def _rows(where: str, gate: str, notes: str, voice: Voice) -> str:
@@ -986,6 +1082,11 @@ def _rows(where: str, gate: str, notes: str, voice: Voice) -> str:
             raise ScoreError(f"{where}: accent, slide and syllables rows span the gate's bars")
     symbols = cells(gate, hold=True)
     _named(where, voice.notes, symbols)
+    if GHOST in gate.split():
+        raise ScoreError(
+            f"{where}: a melodic gate has no ghost notes ({GHOST!r}); its level comes from "
+            "the accent row"
+        )
     _sung(where, symbols, voice.slides.split() or ["."] * len(symbols), voice.syllables)
     return gate
 
@@ -1208,6 +1309,7 @@ def parse(raw: dict[str, Any]) -> Score:
             hear=str(raw.get("hear", "")),
             project=str(raw.get("project", "")),
             feel=_feel(raw["feel"], str(raw["id"])) if "feel" in raw else EVEN,
+            chance=_flag(raw.get("chance", True), "chance", str(raw["id"])),
         )
         by_name = {v.name: v for v in voices}
         declared = tuple(
@@ -1233,6 +1335,12 @@ def parse(raw: dict[str, Any]) -> Score:
         _check_chokes(score, voice)
     _check_ducked(score)
     return _arranged(score)
+
+
+def _flag(raw: object, key: str, score_id: str) -> bool:
+    if not isinstance(raw, bool):
+        raise ScoreError(f"{score_id}: {key} is true or false, not {raw!r}")
+    return raw
 
 
 def _rate(raw: object, score_id: str) -> int:
@@ -1651,6 +1759,124 @@ def _beats(score: Score, index: int, voice: Voice) -> list[Event]:
     return found
 
 
+def roll(score: Score, voice: str, step: int, what: str) -> float:
+    """A number from 0 to 1 for one decision about one note (REQ-BEN-20), drawn
+    from the score's seed, the voice's name and the note's step from the
+    track's bar 1, so it is the same however the notes are cut or counted."""
+    key = f"{score.seed}|{voice}|{step}|{what}".encode()
+    return int.from_bytes(hashlib.blake2b(key, digest_size=8).digest(), "big") / 2**64
+
+
+@dataclass(frozen=True, slots=True)
+class _Take:
+    """What chance made of one written note."""
+
+    event: Event
+    plays: bool
+    offset_s: float = 0.0  # its nudge and any fumble
+    fumbled: bool = False
+    doubled: bool = False
+    slid_into: bool = False  # a melodic note the one before glides into
+
+
+def gap_s(score: Score) -> float:
+    """How close two strikes of a voice may come (REQ-BEN-20): a 64th note or
+    GAP_S, whichever is longer."""
+    return max(score.beat_s / SIXTY_FOURTHS, GAP_S)
+
+
+def _decided(score: Score, voice: Voice, own: list[Event]) -> list[_Take]:
+    """Which notes play, and how: each decision a roll of its own."""
+    symbols = cells(voice.grid, hold=voice.melodic) if voice.grid else []
+    rolls = score.chance
+
+    def happens(step: int, what: str, share: float) -> bool:
+        return rolls and share > 0 and roll(score, voice.name, step, what) < share
+
+    found = []
+    for n, event in enumerate(own):
+        symbol = symbols[event.step % len(symbols)] if symbols else "x"
+        slid_into = voice.melodic and n > 0 and own[n - 1].tie
+        plays = not (symbol == MAYBE and rolls and not happens(event.step, "maybe", voice.maybe))
+        plays = plays and not happens(event.step, "drop", voice.drop)
+        if slid_into:  # it glides in from the note before: no strike of its own to move
+            found.append(_Take(event, plays, slid_into=True))
+            continue
+        fumbled = symbol == FUMBLED or happens(event.step, "fumble", voice.fumble)
+        late_ms = 0.0
+        if fumbled and rolls:
+            low, high = FUMBLE_MS
+            late_ms = low + (high - low) * roll(score, voice.name, event.step, "late")
+        elif fumbled:
+            late_ms = SURE_FUMBLE_MS
+        nudge_ms = 0.0
+        if rolls and voice.nudge_ms:
+            nudge_ms = (2 * roll(score, voice.name, event.step, "nudge") - 1) * voice.nudge_ms
+        doubled = symbol == TWICE or happens(event.step, "double", voice.double)
+        found.append(_Take(event, plays, (late_ms + nudge_ms) / 1000, fumbled, doubled))
+    return found
+
+
+def _rolled(score: Score, voice: Voice, own: list[Event]) -> list[Event]:
+    """A voice's notes as a player plays them (REQ-BEN-20): some missed, some
+    double-tapped or fumbled, every one nudged. Strikes keep their order, at
+    least ``gap_s`` apart: a moved note stops short of the next one, and a
+    second strike that wouldn't fit isn't played. A melodic note keeps its
+    end, and a note slid into keeps its place."""
+    if not voice.performed or voice.slices or not own:
+        return own
+    taken = [t for t in _decided(score, voice, own) if t.plays]
+    gap = gap_s(score)
+    half = score.beat_s / (2 * PULSES) if voice.triplets else score.step_s / 2
+    out: list[Event] = []
+    last = -math.inf
+    for n, take in enumerate(taken):
+        event = take.event
+        after = taken[n + 1] if n + 1 < len(taken) else None
+        next_at = after.event.time_s + min(after.offset_s, 0.0) if after else math.inf
+        tie = event.tie and after is not None and after.event.step == event.step + 1
+        end = event.time_s + event.length_s
+        high = min(next_at, end if voice.melodic else math.inf) - gap
+        low = max(last + gap, 0.0)
+        at = min(max(event.time_s + take.offset_s, low), max(high, low))
+        if take.slid_into:
+            at = event.time_s
+        velocity = round(event.velocity * (FUMBLE_VELOCITY if take.fumbled else 1.0), 4)
+        first = replace(
+            event,
+            time_s=at,
+            velocity=velocity,
+            offset_s=at - event.time_s,
+            fumbled=take.fumbled,
+            tie=tie,
+            length_s=end - at if voice.melodic else event.length_s,
+        )
+        second = _second_strike(first, at + half, end, next_at, gap) if take.doubled else None
+        if second is None:
+            out.append(first)
+            last = at
+            continue
+        cut = replace(first, tie=False, length_s=half) if voice.melodic else first
+        out += [cut, second]
+        last = second.time_s
+    return out
+
+
+def _second_strike(first: Event, at: float, end: float, next_at: float, gap: float) -> Event | None:
+    """A double tap's second strike, half a step after the first, or None when
+    it wouldn't keep ``gap`` from the next note (or, for a melodic note, from
+    its own end, which it takes over with the note's tie)."""
+    if at > next_at - gap:
+        return None
+    velocity = round(first.velocity * SECOND_STRIKE, 4)
+    moved = at - first.time_s + first.offset_s
+    second = replace(first, time_s=at, velocity=velocity, offset_s=moved, strike=1, fumbled=False)
+    if not first.pitch:
+        return second
+    until = min(max(end, at + (at - first.time_s)), next_at)
+    return replace(second, length_s=until - at) if until - at >= gap else None
+
+
 def _in_place(score: Score, voice: Voice, found: list[Event]) -> list[Event]:
     """A voice's events from the score's own bar 1 on (REQ-TRK-03), in the bars
     of the sections that list it (REQ-TRK-01)."""
@@ -1661,7 +1887,9 @@ def _in_place(score: Score, voice: Voice, found: list[Event]) -> list[Event]:
     for event in found:
         step = event.step - lead
         if step >= 0 and _listed(score, voice, step // voice.steps + 1):
-            out.append(replace(event, step=step, time_s=step_time(score, voice, step)))
+            on_step = step_time(score, voice, step)
+            at = max(on_step + event.offset_s, 0.0)  # a nudge can't start before bar 1
+            out.append(replace(event, step=step, time_s=at, offset_s=at - on_step))
     return _untied(out)
 
 
@@ -1738,7 +1966,10 @@ def _clip_events(score: Score) -> list[Event]:
     ]
 
 
-def events(score: Score) -> list[Event]:
+def events(score: Score, *, chance: bool = True) -> list[Event]:
+    """Every note and cue of the score, in time order. ``chance=False`` plays
+    every note as written, in its place, whatever the score says (REQ-BEN-20)."""
+    played = score if chance else replace(score, chance=False)
     found: list[Event] = []
     for index, voice in enumerate(score.voices):
         if voice.clips:
@@ -1747,15 +1978,39 @@ def events(score: Score) -> list[Event]:
             found += _phrase_events(score, voice)
             continue
         own = _melodic(score, voice) if voice.melodic else _beats(score, index, voice)
-        found += _in_place(score, voice, own)
+        found += _in_place(score, voice, _rolled(played, voice, own))
     found += _clip_events(score)
-    found.sort(key=lambda e: (e.time_s, e.voice))
+    found.sort(key=lambda e: (e.time_s, e.voice, e.strike))
     return found
+
+
+def rolled(score: Score, found: Sequence[Event]) -> dict[str, dict[str, float]]:
+    """What chance did to each voice that plays by chance (REQ-BEN-20), for the
+    report: how many notes it was written to play, and of them how many it
+    missed, doubled and fumbled, and the furthest it nudged one, in ms."""
+    if not score.chance:
+        return {}
+    written = events(score, chance=False)
+    found_by: dict[str, dict[str, float]] = {}
+    for voice in (v for v in score.voices if v.by_chance and not (v.slices or v.clips)):
+        mine = [e for e in found if e.voice == voice.name]
+        firsts = [e for e in mine if not e.strike]
+        notes = sum(1 for e in written if e.voice == voice.name and not e.strike)
+        nudged = max((abs(e.offset_s) for e in firsts if not e.fumbled), default=0.0)
+        found_by[voice.name] = {
+            "notes": notes,
+            "missed": notes - len(firsts),
+            "doubled": sum(1 for e in mine if e.strike),
+            "fumbled": sum(1 for e in firsts if e.fumbled),
+            "nudged_ms": round(nudged * 1000, 1),
+        }
+    return found_by
 
 
 def bar_one(score: Score, voice: Voice) -> str:
     """Bar 1 of a voice in grid notation, for checking against the spec."""
-    hits = {e.step: e for e in events(score) if e.voice == voice.name and e.step < voice.steps}
+    played = events(score, chance=False)
+    hits = {e.step: e for e in played if e.voice == voice.name and e.step < voice.steps}
     symbols = []
     for step in range(voice.steps):
         hit = hits.get(step)
@@ -1803,13 +2058,14 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
         names = ", ".join(v.name for v in all_variants(score))
         raise ScoreError(f"{score.id} has no variant {name!r} (have: {names})")
     sounds, gains, params = dict(found.sounds), dict(found.gains), dict(found.params)
-    grids = dict(found.grids)
+    grids, chances = dict(found.grids), dict(found.chances)
     voices = []
     for voice in score.voices:
         sound = sounds.get(voice.name, voice.sound)
         if found.every_voice_synth and not sound.synth:  # a pinned sound gives way too
             sound = replace(sound, synth="auto", hash="", why="")
         changed = _params({**dict(voice.params), **dict(params.get(voice.name, ()))})
+        played: dict[str, Any] = dict(chances.get(voice.name, ()))
         voices.append(
             replace(
                 voice,
@@ -1817,11 +2073,18 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
                 grid=grids.get(voice.name, voice.grid),
                 gain_db=gains.get(voice.name, voice.gain_db),
                 params=changed,
+                **played,
             )
         )
     sidechain = _changed_sidechain(score.sidechain, found)
     feel = found.feel or score.feel
     changed_score = replace(
-        score, voices=tuple(voices), variant=found.name, sidechain=sidechain, feel=feel
+        score,
+        voices=tuple(voices),
+        variant=found.name,
+        sidechain=sidechain,
+        feel=feel,
+        seed=score.seed if found.seed is None else found.seed,
+        chance=score.chance if found.chance is None else found.chance,
     )
     return changed_score, found

@@ -99,6 +99,14 @@ Renoise shows them.
   each part's first 2 ms. Read the shape before changing the curve. A note
   that starts from silence with the song can read strangely in its first
   half-millisecond: check the dry level there before blaming the duck.
+- **Notes chance moved** (REQ-BEN-20): every note of a track needs a line
+  of its own (build.lua writes one note column, so a second note on a line
+  replaces the first), and a choke's note-off that falls 8 ms or more
+  before a note on its line would be dropped, letting the hat ring on. A
+  song whose score has chance or double taps doubles its lines per beat,
+  up to 16 (24 with triplets), until neither happens (`plan._apart`,
+  REQ-REN-06); BM-DRUM-12's takes run at 8 or 16. Scores without chance
+  keep the lines per beat they had.
 - **Overlapping dips**: where a kick comes before the last dip has come
   back (the remix's kick pushed onto the last eighth), the deeper dip wins
   in Renoise. Added up, as SuperCollider does, the two held the depth for

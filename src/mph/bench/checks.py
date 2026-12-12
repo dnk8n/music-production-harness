@@ -72,15 +72,23 @@ def timing(matches: Mapping[str, Sequence[Match]]) -> Check:
     )
 
 
+def levelled(found: Sequence[Match]) -> list[Match]:
+    """The hits whose level can be measured: all but a double tap's second
+    strike (REQ-BEN-20), which starts while the first still rings. The measure
+    can't take the two apart, so a second strike is timed but not levelled."""
+    return [m for m in found if not m.event.strike]
+
+
 def velocity(matches: Mapping[str, Sequence[Match]], plugged: Collection[str] = ()) -> Check:
-    """Each hit's level against its velocity. A ``plugged`` voice plays a
-    plug-in, whose patch decides how loud each velocity plays (REQ-REN-13):
-    its hit is held to the level its other hits at the same velocity, plain or
-    accented, come out at."""
+    """Each hit's level against its velocity, but for a second strike
+    (``levelled``). A ``plugged`` voice plays a plug-in, whose patch decides how
+    loud each velocity plays (REQ-REN-13): its hit is held to the level its
+    other hits at the same velocity, plain or accented, come out at."""
     errors = []
     for name, found in matches.items():
-        expected = _own_levels(found) if name in plugged else {}
-        for m in found:
+        hits = levelled(found)
+        expected = _own_levels(hits) if name in plugged else {}
+        for m in hits:
             wanted = expected.get(_heard_as(m.event), m.event.velocity)
             errors.append((abs(m.level - wanted), m))
     worst, where = max(errors, key=lambda pair: pair[0], default=(0.0, None))
@@ -206,17 +214,17 @@ def humanise(score: Score, matches: Mapping[str, Sequence[Match]]) -> list[Check
     scored. Each hit is compared with its velocity before humanising, so a part
     with accents (BM-AFRO-02's shaker) is judged on the humanising alone."""
     plain_score = replace(score, voices=tuple(replace(v, humanise=0.0) for v in score.voices))
-    plain = {(e.voice, e.step): e.velocity for e in events(plain_score)}
+    plain = {(e.voice, e.step, e.strike): e.velocity for e in events(plain_score)}
     found = []
     for voice in score.voices:
-        own = matches.get(voice.name, [])
+        own = levelled(matches.get(voice.name, []))
         if not voice.humanise or not own:  # an excerpt may rest a voice (REQ-TRK-03)
             continue
         ratios = [m.level / m.event.velocity for m in own if m.event.velocity]
         factors = [
-            m.event.velocity / plain[voice.name, m.event.step]
+            m.event.velocity / plain[voice.name, m.event.step, m.event.strike]
             for m in own
-            if plain.get((voice.name, m.event.step))
+            if plain.get((voice.name, m.event.step, m.event.strike))
         ]
         spread = (max(factors) - min(factors)) / max(factors) if factors else 0.0
         measured = (max(ratios) - min(ratios)) if ratios else 0.0

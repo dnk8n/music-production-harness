@@ -46,6 +46,38 @@ no placeholder can stand in for.
   messages. Name a line by where it sits and how long it lasts. A free
   version that uses nothing of the source is the exception: it is
   `licence:clear` (below).
+- Lean into syncopation, and let parts play like people (Dean, 2026-12-12,
+  "across the board"). See "Feel" below.
+- Repeatability is welcome, never at the cost of options (ADR-0016): a
+  sound that plays by chance is fine when it is the better sound; the
+  report names it, and its delivered file is kept (REQ-RET-08).
+
+## Feel
+
+Write the parts so they pull against the beat, then loosen them:
+
+- **Syncopate on purpose.** Push notes ahead of the beat (a bass note or
+  stab a sixteenth before the bar), leave strong steps empty, answer the
+  kick on the offbeats, and use 3-3-2 figures and pickups into the bar.
+  Every report gives each part's syncopation and the drums' sum
+  (REQ-BEN-21): use it to compare takes and see what a change did.
+- **Medium, not the most.** Listeners want to move most at medium
+  syncopation and less at low or high (Witek and colleagues, 2014). Keep
+  something steady (the kick, or a hat) for the rest to pull against, and
+  judge by ear: the number only compares.
+- **Played, not programmed** (REQ-BEN-20). Ghost notes (`g`), maybe notes
+  (`?`), double taps (`d`) and fumbles (`f`) in the grids, and on a voice
+  `drop`, `double`, `fumble` (0 to 1) and `nudge_ms` (up to 10). Start
+  small: a 5 to 10% chance on hats and percussion and a few milliseconds of
+  nudge reads as a player; the kick and the main backbeat usually stay
+  locked. BM-DRUM-12 is the worked example, with `tight` and `wild` takes.
+- **Chance repeats.** Every roll comes from the score's `seed` and the
+  note's place in the track, so blocks play what the track plays and a
+  render repeats. For another performance, change the seed (or add a take
+  with its own `seed`), never rely on rendering again.
+- **Hear the difference.** Give a part's chance its own take
+  (`chance = false` against the played one) when it's new, so Dean can
+  rate the feel apart from the sounds.
 
 ## Steps
 

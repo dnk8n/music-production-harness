@@ -168,8 +168,8 @@ uv run mph bench serve               # the listening page
 ```
 
 Each render is measured (timing to the millisecond, swing, chokes, loudness,
-a second render that must match bit for bit) and delivered as a 48 kHz /
-24-bit AIFF. Renoise takes are Renoise songs you can open from the page and
+a second render that must match bit for bit, leaving out any sound that plays
+by chance) and delivered as a 48 kHz / 24-bit AIFF. Renoise takes are Renoise songs you can open from the page and
 change by hand. mph refuses to render while a Renoise it didn't start is
 open, so save and quit yours first.
 

@@ -189,8 +189,10 @@ def _apart(score: Score, lines: int) -> int:
     """Lines per beat for a score whose notes chance moved or doubled
     (REQ-BEN-20): doubled until no line of a track is crowded, up to
     CHANCE_LPB (CHANCE_TRIPLET_LPB with triplets), where a voice's strikes,
-    at least a 64th note apart, can't share a line (REQ-REN-06)."""
-    if not any(v.performed for v in score.voices):
+    at least a 64th note apart, can't share a line (REQ-REN-06). A template,
+    level or framing song has no bars of its own: it plays the notes it is
+    given, as given, and its voices' cues name sections it doesn't have."""
+    if not score.bars or not any(v.performed for v in score.voices):
         return lines
     found = events(score)
     most = CHANCE_TRIPLET_LPB if score.triplets else CHANCE_LPB

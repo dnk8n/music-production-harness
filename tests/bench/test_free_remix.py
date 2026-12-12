@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from mph.bench import kit, score
+from mph.bench import kit, render, score
+from mph.renoise import plan as song_plan
 from tests.bench.test_tracks import bar_of, own, rounded, shifted
 
 WHOLE = "BM-LTFS-05"
@@ -156,3 +157,20 @@ def test_its_blocks_are_cut_from_the_whole_track(block: str) -> None:
         assert rounded(own(cut, voice.name)) == shifted(inside, first - 1, 16, whole.bar_s), (
             voice.name
         )
+
+
+@pytest.mark.req("REQ-BEN-20")
+@pytest.mark.req("REQ-REN-06")
+def test_its_played_parts_leave_the_renoise_takes_small_songs_as_they_were() -> None:
+    # The closed hat, rim and shaker are played (2026-12-12), so the take's song
+    # finds its lines per beat from where chance put their notes. The songs that
+    # frame, level and template its plug-ins play only the notes they are given,
+    # with no sections for the horn's cue to name: on Dean's Mac the framing
+    # job's song stopped at the horn's cue (6391846).
+    for block in ("BM-LTFS-01", WHOLE):
+        played = score.load(block)
+        assert any(v.performed for v in played.voices)
+        bare = render.template_score(played, [])
+        plain = song_plan.MELODIC_LPB if bare.melodic else song_plan.LPB
+        assert song_plan.lpb(bare) == (song_plan.TRIPLET_LPB if bare.triplets else plain)
+        assert song_plan.lpb(played) >= song_plan.lpb(bare)

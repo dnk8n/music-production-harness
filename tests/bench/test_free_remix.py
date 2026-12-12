@@ -30,6 +30,7 @@ C_MAJOR = {0, 2, 4, 5, 7, 9, 11}  # pitch classes of C major and A minor
 
 @pytest.mark.req("REQ-TRK-01")
 @pytest.mark.req("REQ-MIX-03")
+@pytest.mark.req("REQ-MST-05")
 def test_it_keeps_remix_ones_form_parts_and_mix() -> None:
     free, remix = score.load(WHOLE), score.load("BM-LTDJ-05")
     assert (free.bars, free.bpm, free.swing, free.rate) == (
@@ -47,6 +48,10 @@ def test_it_keeps_remix_ones_form_parts_and_mix() -> None:
     for name in ("bass", "organ", "stabs", "strings_a", "strings_b"):
         assert replace(free.voice(name), renoise=None) == remix.voice(name), name
     assert (free.sends, free.master, free.sidechain) == (remix.sends, remix.master, remix.sidechain)
+    # Mastered in Renoise for streaming, as Dean chose (2026-12-12): -14 LUFS, true
+    # peaks under -1 dB, so the Maximizer's ceiling sits under -1 dB.
+    assert free.mastering is not None and remix.mastering is None
+    assert (free.mastering.loudness, free.mastering.ceiling < -1.0) == (-14.0, True)
     # Every drum plays remix 1's pattern, on a 909-style synth.
     for name in ("kick", "clap", "chh", "ohh", "ride", "rim", "shaker"):
         drum, was = free.voice(name), remix.voice(name)

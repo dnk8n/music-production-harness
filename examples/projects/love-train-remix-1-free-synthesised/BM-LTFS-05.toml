@@ -735,8 +735,15 @@ predelay_ms = 25
 highpass = 250
 level = -4
 
+# Mastered in Renoise for streaming, as Dean chose (2026-12-12): -14 LUFS,
+# true peaks under -1 dB (REQ-MST-01, REQ-MST-05). Renoise's Maximizer at
+# boost 4.5 dB and ceiling -1.5 dB put the whole track at -14.05 LUFS with
+# true peaks at -0.66 dBTP (Dean's Mac), so the ceiling sits a dB under the
+# limit and the boost makes up the half LU that costs.
 [master]
 highpass = 25
+maximizer = { boost = 5.2, ceiling = -2.0 }
+loudness = -14
 
 # The kick ducks the parts that hold under it: the bass, the organ bass and
 # the strings. The stabs sit on the off-beats and need none, but in the

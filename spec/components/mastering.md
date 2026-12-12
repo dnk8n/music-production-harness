@@ -12,9 +12,9 @@ table sets `maximizer = { boost = dB, ceiling = dB }`: the boost from 0 to
 18 dB, the ceiling from -6 to 0 dB, its threshold and releases left at
 Renoise's defaults. The boost is set from measurement: render, read the
 integrated loudness, move the boost by about the difference, render again
-(REQ-MST-05's check says by how much). The ceiling sits about half a dB
-under the true-peak limit (-1.5 dB for -1 dBTP), since the Maximizer holds
-sample peaks, not true peaks. Stems are rendered without it, as without the
+(REQ-MST-05's check says by how much). The ceiling sits about a dB under
+the true-peak limit (-2 dB for -1 dBTP), since the Maximizer holds sample
+peaks, not true peaks. Stems are rendered without it, as without the
 master strip (REQ-REN-03). An excerpt keeps its track's Maximizer, so it
 sounds as it does in the master. SuperCollider takes leave it out.
 - **Why:** Dean wants Renoise as the last creative tool, and an external
@@ -22,7 +22,9 @@ sounds as it does in the master. SuperCollider takes leave it out.
   finished with "some final mastering", ready to post (2026-12-12). Renoise
   3.5.4's Maximizer shows Boost 0 to 18 dB and Ceiling -6 to +3 dB, as
   renoise-check read it on Dean's Mac (2026-12-12); a ceiling over 0 dB
-  would clip.
+  would clip. At ceiling -1.5 dB the free remix's true peaks reached
+  -0.66 dBTP, 0.84 dB over it, and the delivery had to turn it down
+  (2026-12-12).
 - **Verify:** test (the tool sets the Maximizer as the score says; renoise-check
   in real Renoise)
 

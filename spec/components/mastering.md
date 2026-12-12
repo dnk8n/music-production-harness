@@ -80,7 +80,12 @@ track's dynamics together: when its loudest three seconds go much past
 -6 LUFS short-term at -8 (REQ-MST-07), or the Maximizer's true peaks
 overshoot its ceiling by more than the dB REQ-MST-01 allows on the way, it
 settles at `loudness = -9` instead, with the ceiling lowered to hold its
-true peaks, and a DJ's trim makes up the dB. It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
+true peaks, and a DJ's trim makes up the dB. If the Maximizer saturates
+before that, so that a dB more boost adds a third of a LU or less and
+only true peaks, the master stays at the boost where it began to, its
+ceiling lowered to hold its true peaks, and takes the loudness it reaches
+there; more loudness needs a compressor or clipper before the Maximizer
+(issue #91). It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
 AIFF, which every CDJ from the 2000 on plays as it comes.
 
 A streaming master is optional, for a track that goes to streaming
@@ -97,10 +102,11 @@ master's.
 
 The free remix of Love Train was mastered for streaming first: its score's
 `[master]` is the streaming master (-14 LUFS, -1 dBTP), its `club` variant
-the club master, and it keeps both (Dean, 2026-12-12). Its club master
-settled at -9: at boost 12 dB the master came to -9.9 LUFS and the
-Maximizer's true peaks overshot its ceiling by 1.64 dB (Dean's Mac,
-2026-12-12).
+the club master, and it keeps both (Dean, 2026-12-12). Its Maximizer
+saturated: at boost 12 dB and ceiling -1.2 dB the master came to -9.90 LUFS
+with true peaks 1.64 dB over the ceiling, and at 14.8 dB and -2.1 dB to
+-9.87 LUFS with 2.26 dB (Dean's Mac, 2026-12-12). So its club master stays
+at boost 12 with the ceiling at -2.1 dB, about -11 LUFS.
 - **Why:** Dean, 2026-12-12: "in future we should opt for syncopated and
   whatever mastering stays true to the final dynamic range and quality
   output when played by a knowledgable and competent DJ at club through

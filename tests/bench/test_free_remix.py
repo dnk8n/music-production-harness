@@ -108,7 +108,9 @@ def test_both_its_masters_are_played_and_as_written_is_a_reference() -> None:
     assert free.chance and club.chance and not written.chance
     assert free.mastering is not None and club.mastering is not None
     assert (free.mastering.loudness, free.mastering.true_peak) == (-14.0, None)  # -1 dBTP
-    assert (club.mastering.loudness, club.mastering.true_peak) == (-8.0, -0.3)
+    # The club master's Maximizer saturated short of -9, so it stays where it began to.
+    assert (club.mastering.loudness, club.mastering.true_peak) == (-11.0, -0.3)
+    assert (club.mastering.boost, club.mastering.ceiling) == (12.0, -2.1)
     assert written.mastering == free.mastering
 
 

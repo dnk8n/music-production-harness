@@ -1311,21 +1311,24 @@ release_ms = 430.0
 
 # The played parts against every note as written (REQ-BEN-20): the closed
 # hat, rim and shaker without their chances, so Dean can hear the feel apart
-# from the sounds. The Bells keep the chance in their own patch.
+# from the sounds. The Bells keep the chance in their own patch. Dean
+# preferred the played parts (2026-12-12): both masters play them, and this
+# take stays as a reference (REQ-BEN-22).
 [variants.as-written]
 title = "in Renoise, every note as written"
 engine = "renoise"
 chance = false
 
-# The club master (REQ-MST-06): the same parts through the same master strip,
-# mastered for DJs' players, which play a track at the level it comes at. Dean
-# asked for club mastering claims to be checked and applied (2026-12-12,
-# docs/research/club-mastering.md): -8 LUFS, true peaks at or under -0.3 dBTP,
-# as it goes out lossless. The streaming master above needed a ceiling a dB
-# under its true-peak limit, so this one starts at -1.2 dB, with the boost
-# about 6.8 dB over the streaming master's for the 6 LU it lacks; both are set
-# from measurement, as the streaming master's were.
+# The club master (REQ-MST-06): the same played parts through the same master
+# strip, mastered for a competent DJ playing it out on club gear, true peaks
+# at or under -0.3 dBTP, as it goes out lossless (docs/research/club-mastering.md).
+# The Maximizer alone saturates short of -8 and -9 (Dean's Mac, 2026-12-12):
+# boost 12 / ceiling -1.2 made -9.90 LUFS with true peaks 1.64 dB over the
+# ceiling, and boost 14.8 / ceiling -2.1 made -9.87 with 2.26 dB, so more boost
+# adds only distortion. It stays at boost 12, with the ceiling lowered 0.9 dB
+# to hold its true peaks, which puts it at about -10.8 LUFS: a DJ's trim makes
+# up the rest. More loudness needs a compressor before the Maximizer (#91).
 [variants.club]
 title = "in Renoise, mastered for the club"
 engine = "renoise"
-master = { maximizer = { boost = 12.0, ceiling = -1.2 }, loudness = -8, true_peak = -0.3 }
+master = { maximizer = { boost = 12.0, ceiling = -2.1 }, loudness = -11, true_peak = -0.3 }

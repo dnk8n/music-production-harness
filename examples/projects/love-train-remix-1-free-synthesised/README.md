@@ -680,3 +680,17 @@ and the Xone:92 is analogue with 22 dB of headroom, its guide setting each
 channel by its average. So a track's main master is now its club master
 (REQ-MST-06, docs/research/club-mastering.md), and the played feel the
 default (REQ-BEN-22).
+
+The whole track's streaming master, from the played parts (9c23a3f),
+passed every check: -14.17 LUFS, true peaks at -1.36 dBTP, its loudest 3 s
+at -12.16 LUFS and a loudness range of 4.4 LU. It is on Dean's Mac at
+`~/Library/Application Support/mph/renders/BM-LTFS-05/7000235fad066070/BM-LTFS-05.aiff`.
+Pushed for -8, the club master showed Renoise's Maximizer saturating: at
+boost 12 dB the master came to -9.90 LUFS, its true peaks 1.64 dB over the
+ceiling, and at 14.8 dB to -9.87 LUFS with 2.26 dB. So it stays at boost
+12 with the ceiling at -2.1 dB, about -11 LUFS (REQ-MST-06), and a
+compressor before the Maximizer is issue #91. Both passes also failed the
+null test, at -60.4 and -63.4 dBFS, where the streaming master's passed at
+-130.5 with the same parts: the Maximizer, working hard, magnified the
+renders' tiny differences. The null test now takes its two renders before
+the Maximizer (REQ-AUD-05).

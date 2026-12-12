@@ -209,8 +209,11 @@ its loudest three seconds go much past -6 LUFS short-term at -8
 (REQ-MST-07), or when the Maximizer's true peaks overshoot its ceiling by
 more than a dB on the way; a streaming master is a variant, made only for
 a track that goes to streaming services. The free remix of Love Train
-keeps both, as Dean asked, and its club master settled at -9: at a 12 dB
-boost its Maximizer's true peaks overshot the ceiling by 1.64 dB.
+keeps both, as Dean asked. Its Maximizer saturated short of -9 (at a 12 dB
+boost the master came to -9.90 LUFS with true peaks 1.64 dB over the
+ceiling, at 14.8 dB to -9.87 with 2.26 dB), so its club master stays at a
+12 dB boost, about -11 LUFS, inside the measured spread of dance releases
+(-6.2 to -11.3 [1]); a compressor before the Maximizer is issue #91.
 
 ## Also checked
 

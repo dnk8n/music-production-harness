@@ -130,7 +130,11 @@ Write the parts so they pull against the beat, then loosen them:
    than a dB over the Maximizer's ceiling, means it is squashing the
    drops, so settle at `loudness = -9` with the ceiling lowered to hold the
    true peaks, rather than push; the DJ's trim makes up the dB. Under heavy
-   limiting the loudness rises less than a dB for each dB of boost. Add a `streaming` variant with its own
+   limiting the loudness rises less than a dB for each dB of boost; once a
+   dB of boost adds a third of a LU or less, the Maximizer has saturated:
+   stay at the boost where it began to and take the loudness it reaches
+   (the free remix's club master: about -11 LUFS at boost 12), since more
+   needs a compressor before it (issue #91). Add a `streaming` variant with its own
    `master` table (-14 LUFS, `true_peak = -1`) only for a track that goes
    to streaming services. The free remix of Love Train came first: its own
    `[master]` is the streaming one and its `club` variant the club master,

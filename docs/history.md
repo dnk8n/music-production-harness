@@ -220,7 +220,8 @@ first version of the free remix (PR #71).
   maybe, double-tapped and fumbled notes, chances for any voice, and
   nudges, all seeded so a take repeats. Every report says how syncopated
   each part is (REQ-BEN-21), so agents can lean into syncopation as Dean
-  asked, aiming for medium rather than the most.
+  asked, aiming for medium rather than the most. Dean merged it (PR #89),
+  rendered every benchmark with it the same day and rated them all 5 stars.
 
 ## Outside the repo
 

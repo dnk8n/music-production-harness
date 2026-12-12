@@ -1,8 +1,8 @@
 # Drum patterns
 
 Eleven drum patterns, each a benchmark: BM-DRUM-01 to BM-DRUM-10, and
-BM-DRUM-12 (the eleventh pattern, oldskool tech house, keeps its number for
-issue #49). What each should sound like, and how it is measured, is in
+BM-DRUM-12 (number 11 is kept for issue #49's oldskool tech house
+pattern). What each should sound like, and how it is measured, is in
 [spec/components/benchmarks.md](../../../spec/components/benchmarks.md)
 (section "Drum patterns"). Every pattern has a Renoise take, a SuperCollider
 take, a synth-kit take where it has sampled voices, and a fresh take with
@@ -39,4 +39,6 @@ search the catalogue instead and say so in the report.
 - 2026-12-12: Dean asked to lean into syncopation, and into missed,
   double-tapped and fumbled notes, across the board, and to let
   repeatability give way when it costs options (#88). BM-DRUM-12 is where
-  that is heard first; it hasn't been rated yet.
+  that is heard first. Once PR #89 was merged, Dean rendered every
+  benchmark, listened and rated them all 5 stars, BM-DRUM-12's played,
+  tight and wild takes included. The Mac checks passed on main.

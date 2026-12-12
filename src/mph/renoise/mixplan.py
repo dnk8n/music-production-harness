@@ -35,7 +35,8 @@ note into its release.
 Every device has a role, which the renders switch on and off: a stem is
 rendered with the strips, sends, effects and master devices off and the duck
 on, and a sidechain target once more with its duck off too (REQ-REN-03). A
-Choke is on in every render.
+Choke is on in every render. The null test's two renders leave only the
+Maximizer off (REQ-AUD-05).
 """
 
 from __future__ import annotations
@@ -61,8 +62,10 @@ MAXIMIZER = "Audio/Effects/Native/Maximizer"
 # What each device does, which the renders switch on and off (REQ-REN-03).
 DUCK, STRIP, SENDS, EFFECT, MASTER, SPARE = "duck", "strip", "send", "effect", "master", "spare"
 CHOKE = "choke"  # part of how a plug-in voice plays, so on in every render (REQ-REN-13)
+LIMIT = "limit"  # the Maximizer (REQ-MST-01)
 MODES = {  # the roles left on in each kind of render
-    "mix": (CHOKE, DUCK, STRIP, SENDS, EFFECT, MASTER),
+    "mix": (CHOKE, DUCK, STRIP, SENDS, EFFECT, MASTER, LIMIT),
+    "null": (CHOKE, DUCK, STRIP, SENDS, EFFECT, MASTER),  # the mix before the Maximizer
     "stem": (CHOKE, DUCK),
     "dry": (CHOKE,),
 }
@@ -484,7 +487,7 @@ def _maximizer(mastering: Mastering) -> Device:
     """Renoise's Maximizer: the boost into it and the ceiling it holds peaks
     under. Its threshold and releases keep Renoise's defaults."""
     params = [param(BOOST, mastering.boost, "dB"), param(CEILING, mastering.ceiling, "dB")]
-    return {"path": MAXIMIZER, "name": "Maximizer", "role": MASTER, "params": params}
+    return {"path": MAXIMIZER, "name": "Maximizer", "role": LIMIT, "params": params}
 
 
 def master_track(score: Score, timeline: Timeline) -> dict[str, Data]:

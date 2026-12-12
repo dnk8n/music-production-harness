@@ -20,6 +20,7 @@ from tests.renoise.test_mixer import ARRANGED
 @pytest.mark.req("REQ-REN-09")
 @pytest.mark.req("REQ-REN-10")
 @pytest.mark.req("REQ-REN-11")
+@pytest.mark.req("REQ-AUD-05")
 def test_renoise_takes_an_arranged_mixed_track(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -45,15 +46,23 @@ def test_renoise_takes_an_arranged_mixed_track(
     renders = [(r["file"].rsplit("/", 1)[1], r.get("solo"), r.get("mode")) for r in main["renders"]]
     assert renders == [
         ("warm-up.wav", None, None),
-        ("render.wav", None, None),
-        ("again.wav", None, None),
+        ("render.wav", None, None),  # the master, through the Maximizer, delivered
+        ("steady.wav", None, "null"),  # and twice more before it, for the null test
+        ("again.wav", None, "null"),
         ("stem-kick.wav", 1, "stem"),
         ("stem-bass.wav", 2, "stem"),
         ("stem-stab.wav", 3, "stem"),
         ("dry-bass.wav", 2, "dry"),
     ]
     assert (main["lpb"], main["tpl"], main["headroom_db"]) == (8, 16, 0.0)
-    assert set(main["modes"]) == {"mix", "stem", "dry"}
+    assert set(main["modes"]) == {"mix", "null", "stem", "dry"}
+    # The null renders leave only the Maximizer off: a limiter working hard turns
+    # differences far under the test's limit into larger ones (REQ-AUD-05).
+    maximizer = main["mix"]["master"]["devices"][-1]
+    assert (maximizer["name"], maximizer["role"]) == ("Maximizer", "limit")
+    assert set(main["modes"]["mix"]) - set(main["modes"]["null"]) == {"limit"}
+    null = measured["determinism: null test of a second render (dBFS)"]
+    assert null["passed"] and "before the Maximizer (REQ-AUD-05)" in null["note"]
     # The synths' samples stay with the render, beside what Renoise showed of its
     # devices; the WAVs Renoise rendered are gone once read.
     files = {p.relative_to(outcome.folder).as_posix() for p in outcome.folder.rglob("*")}

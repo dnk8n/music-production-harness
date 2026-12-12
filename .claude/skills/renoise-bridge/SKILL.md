@@ -83,7 +83,11 @@ Renoise shows them.
   (default 0), Threshold -60 to 0 dB (default -0.02), "Peak Rel." 1 to
   160 ms (default 1), "Slow Rel." 60 to 400 ms (default 80), Ceiling -6 to
   +3 dB (default 0); the dots are part of the names. It holds sample peaks,
-  not true peaks, so its ceiling sits under the true-peak limit.
+  not true peaks, so its ceiling sits under the true-peak limit. Its role
+  is `limit`, and the null test's two renders (mode `null`) leave it off:
+  working hard, it turns the tiny differences between two renders into
+  large ones (the free remix's club master nulled at -60.4 dBFS at boost
+  12 dB, where the streaming master's 5.2 dB gave -130.5, REQ-AUD-05).
 - **AHDSR** (an instrument's volume modulation): Attack, Hold, Decay and
   Release from 0 ms to 60 s, Sustain 0 to 1.
 - **Automation timing**: Renoise reads automation once a tick (16 ticks a

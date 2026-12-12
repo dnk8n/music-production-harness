@@ -255,6 +255,11 @@ first version of the free remix (PR #71).
   and no louder, opening up to -9 rather than squashing its drops, and a
   streaming master is made only for a track that goes to streaming. The
   free remix keeps both masters, and its as-written take as a reference.
+  Its club master settled at -9: pushed for -8, the Maximizer's true peaks
+  overshot its ceiling by 1.6 dB, and the null test failed at -60 dBFS
+  where the streaming master's passed at -130 with the same parts, since a
+  limiter working hard magnifies the tiny differences between two renders.
+  The null test now renders its pair before the Maximizer (REQ-AUD-05).
 
 ## Outside the repo
 

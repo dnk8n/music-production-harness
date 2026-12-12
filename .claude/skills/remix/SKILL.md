@@ -126,9 +126,11 @@ Write the parts so they pull against the beat, then loosen them:
    `true_peak = -0.3`. Set the Maximizer's boost from measurement and its
    ceiling about a dB under the true-peak limit (it holds sample peaks).
    Read the report's loudest three seconds and loudness range (REQ-MST-07):
-   loudest three seconds much past -6 LUFS short-term means the Maximizer
-   is squashing the drops, so settle at `loudness = -9` rather than push;
-   the DJ's trim makes up the dB. Add a `streaming` variant with its own
+   loudest three seconds much past -6 LUFS short-term, or true peaks more
+   than a dB over the Maximizer's ceiling, means it is squashing the
+   drops, so settle at `loudness = -9` with the ceiling lowered to hold the
+   true peaks, rather than push; the DJ's trim makes up the dB. Under heavy
+   limiting the loudness rises less than a dB for each dB of boost. Add a `streaming` variant with its own
    `master` table (-14 LUFS, `true_peak = -1`) only for a track that goes
    to streaming services. The free remix of Love Train came first: its own
    `[master]` is the streaming one and its `club` variant the club master,

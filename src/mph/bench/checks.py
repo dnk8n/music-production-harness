@@ -302,13 +302,15 @@ def determinism(
     *,
     null_limit_db: float | None = None,
     left_out: Sequence[str] = (),
+    unlimited: bool = False,
 ) -> Check:
     """REQ-AUD-05: the same score rendered twice gives the same samples.
 
     SuperCollider must be bit-identical. Renoise passes a null test instead:
     the two renders may differ only below ``null_limit_db`` (-120 dBFS).
     ``left_out`` names the voices muted in both, because their plug-in plays
-    by chance (REQ-REN-15)."""
+    by chance (REQ-REN-15); ``unlimited`` says both were rendered before the
+    master's Maximizer."""
     if null_limit_db is None:
         same_shape = first.shape == second.shape
         differing = int((first != second).sum()) if same_shape else -1
@@ -324,6 +326,8 @@ def determinism(
     differing = int((first != second).sum())
     level = null_db(first, second)
     note = f"{differing} samples differ" if differing else "bit-identical"
+    if unlimited:
+        note += "; before the Maximizer (REQ-AUD-05)"
     if left_out:
         plays = "plays" if len(left_out) == 1 else "play"
         note += f"; without {', '.join(left_out)}, which {plays} by chance (REQ-REN-15)"

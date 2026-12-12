@@ -833,6 +833,14 @@ def _ducked(score: Score) -> tuple[str, ...]:
     return chain.targets if chain is not None and chain.active else ()
 
 
+def null_apart(score: Score, chance: Sequence[str]) -> bool:
+    """Whether the null test takes two renders of its own (REQ-AUD-05): without
+    the voices that play by chance (REQ-REN-15), and before the Maximizer, which
+    turns differences far under the test's limit into larger ones when it works
+    hard. Otherwise the delivered render is compared with one more."""
+    return bool(chance) or score.mastering is not None
+
+
 def renoise_job(
     setup: Setup,
     clips: dict[str, list[Path]] | None = None,
@@ -847,16 +855,19 @@ def renoise_job(
     templates, each voice's alone (REQ-BEN-10). ``rang`` has how long each
     plug-in voice's note rang after its note-off, and ``chance`` the voices
     whose plug-in plays by chance: the master is rendered twice more without
-    them, for the null test (REQ-REN-15)."""
+    them, for the null test (REQ-REN-15), and before the Maximizer if it has one
+    (REQ-AUD-05)."""
     score, folder, work = setup.score, setup.folder, setup.folder / "work"
     tracks = renoise_tracks(setup, clips, synths, plugins)
     # The first render of a freshly built song starts ~30 samples late, so warm up first.
     warm_up: dict[str, Any] = {"file": str(work / "warm-up.wav")}
     renders: list[Any] = [warm_up, {"file": str(work / "render.wav")}]
-    if chance:
-        muted = [n for n, v in enumerate(score.voices, start=1) if v.name in chance]
-        renders.append({"file": str(work / "steady.wav"), "mute": muted})
-        renders.append({"file": str(work / "again.wav"), "mute": muted})
+    if null_apart(score, chance):
+        null: dict[str, Any] = {"mode": "null"} if score.mastering is not None else {}
+        if chance:
+            null["mute"] = [n for n, v in enumerate(score.voices, start=1) if v.name in chance]
+        renders.append({"file": str(work / "steady.wav"), **null})
+        renders.append({"file": str(work / "again.wav"), **null})
     else:
         renders.append({"file": str(work / "again.wav")})
     renders += [
@@ -1274,7 +1285,7 @@ def _render_renoise(
         dry=dry,
         releases=plugged.rang,
         sounds=plugged.sounds,
-        steady=take("steady.wav", frames) if plugged.chance else None,
+        steady=take("steady.wav", frames) if null_apart(score, plugged.chance) else None,
         chance=plugged.chance,
     )
 
@@ -1576,7 +1587,11 @@ def run(
     first = rendered.master if rendered.steady is None else rendered.steady
     found_checks.append(
         checks.determinism(
-            first, rendered.again, null_limit_db=null_limit, left_out=rendered.chance
+            first,
+            rendered.again,
+            null_limit_db=null_limit,
+            left_out=rendered.chance,
+            unlimited=chosen == "renoise" and score.mastering is not None,
         )
     )
     measured = audio.levels(rendered.master, rate)

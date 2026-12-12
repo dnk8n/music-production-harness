@@ -206,9 +206,11 @@ What follows for a master:
 In mph (REQ-MST-06): a track's main master is its club master, at -8 LUFS
 and no louder, with true peaks at or under -0.3 dBTP, settling at -9 when
 its loudest three seconds go much past -6 LUFS short-term at -8
-(REQ-MST-07); a streaming master is a variant, made only for a track that
-goes to streaming services. The free remix of Love Train keeps both, as
-Dean asked.
+(REQ-MST-07), or when the Maximizer's true peaks overshoot its ceiling by
+more than a dB on the way; a streaming master is a variant, made only for
+a track that goes to streaming services. The free remix of Love Train
+keeps both, as Dean asked, and its club master settled at -9: at a 12 dB
+boost its Maximizer's true peaks overshot the ceiling by 1.64 dB.
 
 ## Also checked
 

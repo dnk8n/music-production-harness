@@ -15,7 +15,8 @@ integrated loudness, move the boost by about the difference, render again
 (REQ-MST-05's check says by how much). The ceiling sits about a dB under
 the true-peak limit (-2 dB for -1 dBTP), since the Maximizer holds sample
 peaks, not true peaks. Stems are rendered without it, as without the
-master strip (REQ-REN-03). An excerpt keeps its track's Maximizer, so it
+master strip (REQ-REN-03), and so are the null test's two renders, which
+keep the strip (REQ-AUD-05). An excerpt keeps its track's Maximizer, so it
 sounds as it does in the master. SuperCollider takes leave it out. A loud
 master shouldn't ask the Maximizer for all of its loudness: the mix and the
 strip's EQ clean the low end first, and a gentle bus compressor or clipper
@@ -76,8 +77,10 @@ an analogue mixer like Allen & Heath's Xone:92. It is the score's own
 `[master]`, at the config's club targets: `loudness = -8` and no louder,
 `true_peak = -0.3` (dBTP). It reaches that loudness without pressing the
 track's dynamics together: when its loudest three seconds go much past
--6 LUFS short-term at -8 (REQ-MST-07), it settles at -9 instead, which a
-DJ's trim makes up. It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
+-6 LUFS short-term at -8 (REQ-MST-07), or the Maximizer's true peaks
+overshoot its ceiling by more than the dB REQ-MST-01 allows on the way, it
+settles at `loudness = -9` instead, with the ceiling lowered to hold its
+true peaks, and a DJ's trim makes up the dB. It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
 AIFF, which every CDJ from the 2000 on plays as it comes.
 
 A streaming master is optional, for a track that goes to streaming
@@ -94,7 +97,10 @@ master's.
 
 The free remix of Love Train was mastered for streaming first: its score's
 `[master]` is the streaming master (-14 LUFS, -1 dBTP), its `club` variant
-the club master, and it keeps both (Dean, 2026-12-12).
+the club master, and it keeps both (Dean, 2026-12-12). Its club master
+settled at -9: at boost 12 dB the master came to -9.9 LUFS and the
+Maximizer's true peaks overshot its ceiling by 1.64 dB (Dean's Mac,
+2026-12-12).
 - **Why:** Dean, 2026-12-12: "in future we should opt for syncopated and
   whatever mastering stays true to the final dynamic range and quality
   output when played by a knowledgable and competent DJ at club through

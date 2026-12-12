@@ -36,7 +36,9 @@ throwaway warm-up render first and measures only the renders after it. A
 song with a mix (REQ-REN-10) renders its stems dry: each stem with the
 strip devices, the sends and the master's devices switched off and its duck
 on, and each sidechain target once more with its duck off too (REQ-REN-11).
-A plug-in voice's Choke stays on in every render (REQ-REN-13).
+A plug-in voice's Choke stays on in every render (REQ-REN-13). A song
+with a Maximizer renders its null test's two renders with only the
+Maximizer off (REQ-AUD-05).
 A take renders its mix, then every voice's stem in the score's order, then
 its dry renders, and renoise-check renders in the same order, because the
 first render after a switch from the mix can start quieter on a track whose

@@ -42,8 +42,10 @@ oversampled or uses band-limited oscillators, whatever the production rate.
 ### REQ-AUD-05: Repeatable renders, unless a voice plays by chance
 Rendering the same score, config and sources twice gives bit-identical
 stems from SuperCollider NRT. For Renoise renders, the null test of two
-renders is below -120 dBFS. A score's own chance (REQ-BEN-20) and its
-humanised velocities are drawn from its seed, so they repeat too.
+renders is below -120 dBFS. A mastered take's two renders for it leave the
+Maximizer off (REQ-MST-01), so the test holds the mix before the limiter,
+and its note says so. A score's own chance (REQ-BEN-20) and its humanised
+velocities are drawn from its seed, so they repeat too.
 
 A voice whose sound plays by chance that can't be seeded (a plug-in that
 seeds its randomness from the clock, say, REQ-REN-15) may still be used when it is the
@@ -56,8 +58,16 @@ fresh audio (REQ-RET-08).
   But repeatability is welcome only as long as it costs no options (Dean,
   2026-12-12, ADR-0016): Surge XT seeds its chance from the clock, so a
   patch with any in it never renders a note the same way twice, and the
-  rest of the take can still be held to the null test.
-- **Verify:** measure
+  rest of the take can still be held to the null test. A limiter working
+  hard turns differences far under the test's limit into larger ones: with
+  the same parts, the free remix's whole track nulled at -130.5 dBFS
+  through the streaming master's Maximizer (boost 5.2 dB), with 906,406
+  samples differing, and at -60.4 dBFS through the club master's (boost
+  12 dB), with 1,196,495 (Dean's Mac, 2026-12-12). What the test is for,
+  that a difference between two versions is the change, is the mix's to
+  keep; Renoise's Maximizer is the same device in every take.
+- **Verify:** measure (and a test that a mastered take's null renders leave
+  the Maximizer off)
 
 ### REQ-AUD-06: No empty bytes
 Deliverables carry no padding beyond the spec. A render starts at the first

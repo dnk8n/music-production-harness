@@ -118,7 +118,8 @@ def test_a_mix_becomes_devices_send_tracks_and_a_master() -> None:
         ("Level", "master"),
     ]
     assert mixplan.MODES == {
-        "mix": ("choke", "duck", "strip", "send", "effect", "master"),
+        "mix": ("choke", "duck", "strip", "send", "effect", "master", "limit"),
+        "null": ("choke", "duck", "strip", "send", "effect", "master"),  # REQ-AUD-05
         "stem": ("choke", "duck"),
         "dry": ("choke",),  # a choke is part of how a plug-in voice plays (REQ-REN-13)
     }

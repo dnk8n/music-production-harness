@@ -83,6 +83,12 @@ What the labels can be trusted for:
 | The 8-minute remix in Renoise | 26.5 minutes | peaks near 3.9 GB, keeps about 3 GB; needs about 6 GB free |
 | The 8-minute remix in SuperCollider | | peaks near 7.7 GB, keeps about 2.2 GB |
 | The 8-minute free remix in Renoise (16 voices) | 12.75 minutes | keeps about 3.1 GB; took 3.2 GiB of free space |
+| The 8-minute free remix in Renoise, Surge XT voices, mastered | 39.6 minutes (2026-12-12) | |
+
+Renoise renders this fast only when it's awake: started in the background
+with nobody at the Mac, macOS put it in App Nap, and each full-length
+render of the free remix took about 70 minutes instead of about 2. mph now
+starts it with `-NSAppSleepDisabled YES` (REQ-REN-03).
 
 The free remix's time came after the choke check was made faster
 (2026-11-21), which cut about 17 minutes from measuring a whole track in

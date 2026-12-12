@@ -57,7 +57,8 @@ benchmark renders in SuperCollider; with Renoise set up (`mph renoise
 install`), the `renoise` take renders too, as a song you can open and
 change. In a Linux cloud copy each block took 70 to 115 seconds to render
 in SuperCollider, and the whole track about 5 minutes; on Dean's Mac the
-whole track's Renoise take took under 13 minutes (2026-11-21). On Dean's
+whole track's Renoise take took under 13 minutes (2026-11-21), and 40
+minutes once it played Surge XT voices through the master (2026-12-12). On Dean's
 Mac, BM-LTFS-01's takes of 2026-11-29 pass every measurement. Every take
 so far was made with the voices, which are gone now, so each renders again
 without them.
@@ -428,3 +429,57 @@ is closer):
 - The score writes each as Init Saw, its modulation routings and the knobs
   turned (REQ-REN-15). Played back the way the Renoise take plays them, each
   nulls against its build at -114 dBFS.
+
+### Round 4: the horn passes like a train, and the master
+
+Dean heard round 3's horn as "almost like a real stationary train horn",
+and everything else as good enough for the demo (2026-12-12). Dean asked
+for the physics of a train passing someone who stands beside the track, and
+a final master, so the project is complete to post online. Dean chose
+-14 LUFS for streaming, with true peaks under -1 dB.
+
+The horn keeps round 3's reeds, air and effects. What it gains is one
+function of time, in a Surge XT Formula modulator on each scene's LFO 3
+(Lua, written into the patch, REQ-REN-15). For each moment heard, it works
+out where the train was when it sent that sound, since sound takes time to
+arrive, and from that:
+
+- the Doppler pitch, f / (1 - (v/c) cos(angle)): high while it comes,
+  falling through the pass, low as it goes;
+- the level, falling as 1/distance;
+- the air's dulling with distance;
+- the pan, from right to left.
+
+The speed is fixed so the chord falls a fourth (v/c = 0.1434, about
+177 km/h; the song's own horn falls about a minor third). The fit on
+Dean's Mac put the closest point 26 m from the listener, heard 5.5 s after
+the note, on the drop, and wanted no extra air absorption. It measured a
+little closer to the song's horn than round 3's (on one scale; lower is
+closer):
+
+| horn | against the song's |
+|---|---|
+| round 4, passing | 6.49 |
+| round 3 | 6.68 |
+| SuperCollider | 6.96 |
+
+In BM-LTFS-01's Renoise take the horn's root holds 164 Hz as it comes,
+falls through the pass and settles at 122 to 125 Hz: 5.0 semitones, a
+fourth. It swells 24 dB to the closest point. Its pan barely moves, as
+round 3's didn't: the reverb that makes it sound real washes the crossing
+out, and it would take a drier horn to hear it cross.
+
+The master is Renoise's Maximizer, last on the master track
+(REQ-MST-01). The first whole-track take, at boost 4.5 dB and ceiling
+-1.5 dB, came to -14.05 LUFS, but its true peaks reached -0.66 dBTP, so
+the score now sets boost 5.2 dB and ceiling -2 dB. Delivered, the whole
+track measures -14.16 LUFS with true peaks at -1.07 dBTP, with no trim
+(REQ-MST-05). Both takes pass every measurement, and every sound is
+synthesised, so their licence marker is clear. That marker covers the
+sounds, not the song: the remix plays Love Train's own parts, which belong
+to its writers and publisher, so posting it needs their permission or a
+service that licenses covers and remixes.
+
+The whole track's Renoise take, mastered: on Dean's Mac,
+`~/Library/Application Support/mph/renders/BM-LTFS-05/c542f7a978f5c105/BM-LTFS-05.aiff`
+(48 kHz, 24-bit, 8 minutes).

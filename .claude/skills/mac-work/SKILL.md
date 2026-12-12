@@ -81,6 +81,14 @@ Mac, started from the thread".
   `uv run mph bench render BM-A BM-B ... --engine renoise --variant renoise`.
   If a Renoise is open before you start, ask Dean before quitting it: the
   check and renders can't tell it from Dean's own.
+- A Renoise that had to be killed (a take stopped mid-render doesn't answer
+  the quit) opens next time on its crash-recovery prompt, which blocks every
+  later take: the job times out after 600 s and the quit reports "User
+  cancelled (-128)". Before the next take, move
+  `~/Library/Preferences/Renoise/V3.5.4/CrashBackup.log` into mph's scratch
+  folder (2026-12-12). A whole-track take that crawls (each full-length
+  render over 10 minutes) means Renoise is napping: `ps -o pri` shows 4, not
+  97; mph's launch flag prevents it since 9577ef3.
 - `uv run mph match analyse|check|run FILE` fits a synth to a recording
   (the `remix` skill says how). Run it from a worktree, like a render. A run
   keeps its sounds in `data_dir/matches/PROJECT/MATCH/TIME/` (two to five

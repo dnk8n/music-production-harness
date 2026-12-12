@@ -134,6 +134,22 @@ sounds from free sources, and all the context that had lived only in the
 agents' memory and chats. That is this page, the rest of `docs/`, and
 `examples/` (spec/components/projects.md).
 
+## 2026-12-12: repeatable by default, and played, not programmed
+
+- **Repeatability gives way to options** (#88, ADR-0016). The free remix's
+  Surge XT voices play by chance (Surge seeds its randomness from the
+  clock), and Dean found its Bells take "too regular". Dean: repeatability
+  is great, "but not at the cost of options". Renders still repeat by
+  default. A sound that plays by chance is used when it is the better
+  sound, named in the report and left out of the checks that need a
+  repeat, and its delivered file is kept when it is pruned, because a Bells
+  take Dean liked was pruned within the hour (REQ-RET-08).
+- **Played, not programmed** (REQ-BEN-20, BM-DRUM-12). Scores gained ghost,
+  maybe, double-tapped and fumbled notes, chances for any voice, and
+  nudges, all seeded so a take repeats. Every report says how syncopated
+  each part is (REQ-BEN-21), so agents can lean into syncopation as Dean
+  asked, aiming for medium rather than the most.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

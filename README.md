@@ -1,9 +1,10 @@
 # Music Production Harness
 
-A spec-driven, deterministic music production system. You describe the music
-and the system in `spec/`. The code builds a sample catalogue, synthesises
-parts with SuperCollider, assembles an editable Renoise song you can perform
-live, and delivers a mastered 48 kHz / 24-bit AIFF. There are no neural
+A spec-driven music production system whose renders repeat by default. You
+describe the music and the system in `spec/`. The code builds a sample
+catalogue, synthesises parts with SuperCollider, assembles an editable
+Renoise song you can perform live, and delivers a mastered 48 kHz / 24-bit
+AIFF. There are no neural
 music generators: every sound traces back to a sample, a synth patch or a
 pattern.
 
@@ -78,8 +79,11 @@ uv run mph bench render BM-DRUM-01 --force-rerender      # even resolved takes
 uv run mph bench serve     # listen, compare, rate, add ideas, open in Renoise
 ```
 
-Renders are deterministic, so mph keeps only the newest of each benchmark
-variant and makes older ones again when needed (spec/components/retention.md).
+Renders repeat, so mph keeps only the newest of each benchmark variant and
+makes older ones again when needed (spec/components/retention.md). A score's
+own chance (missed, double-tapped and fumbled notes, REQ-BEN-20) is seeded,
+so it repeats too; a render with a sound that plays by chance of its own
+keeps its delivered file instead (REQ-RET-08).
 You rate each take 0 to 5 stars on the listening page (3 or more is a pass),
 and mark it resolved or unresolved, with feedback (REQ-FBK-02, REQ-FBK-06).
 A resolved take renders again only with `--force-rerender`. An unresolved

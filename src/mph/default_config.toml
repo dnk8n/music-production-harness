@@ -19,10 +19,13 @@ target_lufs_integrated = -8.0
 max_true_peak_dbtp = -1.0
 
 [retention]
-# Renders are deterministic, so mph keeps only fresh ones and makes the rest
-# again when asked (spec/components/retention.md). `mph prune` shows what goes.
+# Renders repeat, so mph keeps only fresh ones and makes the rest again when
+# asked (spec/components/retention.md). `mph prune` shows what goes.
 # Newest renders kept whole per benchmark variant. Older ones keep report.json only.
 keep_renders = 1
+# A render with a voice that played by chance can't be made again: the newest
+# this many of each take keep their delivered file when pruned (REQ-RET-08).
+keep_chance = 3
 # Keep a render's intermediate files (work/) after it finishes. Only for debugging.
 keep_work = false
 # After a render, prune older renders of the same benchmark variant straight away.

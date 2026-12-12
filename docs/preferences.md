@@ -23,7 +23,8 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 |---|---|
 | Sample folders are read-only; everything derived can be made again | REQ-CAT-01, spec/architecture.md |
 | Convert once: samples at their own rate, one conversion to 48 kHz / 24-bit AIFF at delivery | ADR-0003, spec/components/audio-policy.md |
-| Keep only fresh renders; make old ones again when needed | ADR-0010, spec/components/retention.md |
+| Keep only fresh renders; make old ones again when needed, but keep the delivered file of a render that played by chance | ADR-0010, REQ-RET-08, spec/components/retention.md |
+| Repeatability is welcome, never at the cost of options: renders repeat by default, and a sound that plays by chance is still used when it is the better sound (2026-12-12) | ADR-0016, REQ-AUD-05 |
 | Hats and cymbals hiss: tonal ones are passed over | REQ-BEN-05 |
 | Passwords and keys live in the Keychain, and setup asks for every field and says where it is | ADR-0005, REQ-SEC-05 |
 
@@ -48,6 +49,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | A remix keeps only the vocals and a signature sound, and builds the rest new, with real sound design | spec/tracks/love-train.md, the `remix` skill |
 | A remix runs at the source's tempo, so the vocals are never stretched; nobody quotes the lyrics | the `remix` skill |
 | The first track's palette: spoken word, Detroit techno, a Jersey garage twist, West African drums | spec/components/benchmarks.md (North star) |
+| Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
 
 ## Working with agents
 

@@ -221,14 +221,20 @@ def _best_fit(segment: Audio, tpl: Audio, energy: float) -> int:
     return int(np.argmax(scores / np.sqrt(np.maximum(power, energy * QUIET))))
 
 
+def written_onset(match: Match) -> float:
+    """Where a matched note was heard, less what chance moved it by (REQ-BEN-20),
+    so swing and feel are measured where the notes were written."""
+    return match.event.time_s - match.event.offset_s + match.error_ms / 1000
+
+
 def swing_of(matches: Sequence[Match], step_s: float) -> float | None:
-    """Mean measured position of off-beat sixteenths within their 8th (0.5 = straight)."""
+    """Mean measured position of off-beat sixteenths within their 8th (0.5 = straight).
+    A double tap's second strike falls between steps, so it isn't counted."""
     ratios = []
-    for match in matches:
+    for match in (m for m in matches if not m.event.strike):
         pair, offbeat = divmod(match.event.step, 2)
         if offbeat:
-            onset = match.event.time_s + match.error_ms / 1000
-            ratios.append((onset - pair * 2 * step_s) / (2 * step_s))
+            ratios.append((written_onset(match) - pair * 2 * step_s) / (2 * step_s))
     return float(np.mean(ratios)) if ratios else None
 
 
@@ -236,11 +242,10 @@ def feel_of(matches: Sequence[Match], beat_s: float) -> dict[int, float]:
     """Mean measured start of each triplet pulse within its beat, as a share of
     the beat, for the pulses a voice plays after the first (REQ-BEN-13)."""
     found: dict[int, list[float]] = {}
-    for match in matches:
+    for match in (m for m in matches if not m.event.strike):
         beat, pulse = divmod(match.event.step, PULSES)
         if pulse:
-            onset = match.event.time_s + match.error_ms / 1000
-            found.setdefault(pulse, []).append(onset / beat_s - beat)
+            found.setdefault(pulse, []).append(written_onset(match) / beat_s - beat)
     return {pulse: float(np.mean(found[pulse])) for pulse in sorted(found)}
 
 

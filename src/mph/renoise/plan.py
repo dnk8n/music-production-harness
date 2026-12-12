@@ -10,7 +10,11 @@ mixplan.DUCK_TICK_STEP_DB in a tick, as long as a pattern still fits in
 Renoise's 512 lines (REQ-REN-11). A note's time becomes its line plus a delay in
 1/256 of a line, so swing and an uneven feel live in the delay column where
 Dean can see and change them. Velocity goes in the volume column (0x80 is
-full). Chokes, and one-shots with a length limit, become note-offs.
+full). Chokes, and one-shots with a length limit, become note-offs. A song
+whose notes chance moved or doubled (REQ-BEN-20) doubles its lines per beat,
+up to 16 (24 with triplets), until every note of a track has a line of its
+own and no note-off has to give way to a note 8 ms or more after it on its
+line (REQ-REN-06).
 
 A track's sections each start a pattern of their own, named in the pattern
 sequence (spec/components/tracks.md, REQ-TRK-04). A clip voice's instrument
@@ -28,11 +32,12 @@ can (REQ-REN-11); the glide speeds count in them.
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from mph.bench.score import Event, Score
+from mph.bench.score import Event, Score, events
 from mph.renoise import mixplan
 from mph.renoise.luadata import Data
 
@@ -53,6 +58,9 @@ TPL = 16  # ticks per line: Renoise's most (REQ-REN-11); glide speeds count in t
 GLIDE_STEPS = 16  # 0Gxx glides in sixteenths of a semitone a tick
 FASTEST_GLIDE = 0xFF
 HEADROOM_DB = 0.0  # REQ-REN-12
+CHANCE_LPB = 16  # the most chance asks for: a 64th note, a voice's closest strikes, a line
+CHANCE_TRIPLET_LPB = 24  # with triplets (REQ-REN-06)
+OFF_SLACK_S = 0.008  # an off this close before a note on its line gives way: the note cuts in time
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,10 +97,12 @@ class Track:
 
 
 def lpb(score: Score) -> int:
-    """Lines per beat for a score's song (REQ-BEN-13, REQ-REN-09), doubled while
-    its duck's release would move more than mixplan.DUCK_TICK_STEP_DB in a tick
-    and a pattern still fits (REQ-REN-11)."""
+    """Lines per beat for a score's song (REQ-BEN-13, REQ-REN-09): raised so
+    every note chance moved keeps a line of its own (REQ-REN-06), then doubled
+    while its duck's release would move more than mixplan.DUCK_TICK_STEP_DB in
+    a tick and a pattern still fits (REQ-REN-11)."""
     lines = TRIPLET_LPB if score.triplets else MELODIC_LPB if score.melodic else LPB
+    lines = _apart(score, lines)
     chain = score.sidechain
     if chain is None or not chain.active:
         return lines
@@ -102,6 +112,41 @@ def lpb(score: Score) -> int:
     ):
         lines *= 2
     return lines
+
+
+@functools.lru_cache(maxsize=16)
+def _apart(score: Score, lines: int) -> int:
+    """Lines per beat for a score whose notes chance moved or doubled
+    (REQ-BEN-20): doubled until no line of a track is crowded, up to
+    CHANCE_LPB (CHANCE_TRIPLET_LPB with triplets), where a voice's strikes,
+    at least a 64th note apart, can't share a line (REQ-REN-06)."""
+    if not any(v.performed for v in score.voices):
+        return lines
+    found = events(score)
+    most = CHANCE_TRIPLET_LPB if score.triplets else CHANCE_LPB
+    while lines < most and _crowded(score, found, score.beat_s / lines):
+        lines *= 2
+    return lines
+
+
+def _crowded(score: Score, found: Sequence[Event], line_s: float) -> bool:
+    """True when two notes of a track would share a line, so the second would
+    replace the first, or a note-off would have to give way to a note at least
+    OFF_SLACK_S after it on its line, so a choked sound would ring on."""
+    for voice in (v for v in score.voices if not v.clips):
+        own = sorted((e for e in found if e.voice == voice.name), key=lambda e: e.time_s)
+        starts: dict[int, int] = {}
+        for event in own:
+            line, delay = place(event.time_s, line_s)
+            if line in starts:
+                return True
+            starts[line] = delay
+        offs = _gate_offs(own) if voice.melodic else _offs(score, found, voice.name)
+        for time_s in offs:
+            line, delay = place(time_s, line_s)
+            if line in starts and (starts[line] - delay) / DELAY_STEPS * line_s >= OFF_SLACK_S:
+                return True
+    return False
 
 
 def seconds_per_line(score: Score) -> float:

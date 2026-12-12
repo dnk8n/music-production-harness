@@ -6,7 +6,9 @@ CI skips these: unit tests never touch real apps (REQ-ENG-03, REQ-ENG-06).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -308,6 +310,57 @@ def test_the_new_synths_pass_in_a_mix_with_real_supercollider(
     # sidechain's dip on its targets and on the whole mix, and determinism.
     master = _master(real, tmp_path, monkeypatch, NEW_SYNTHS)
     assert np.isfinite(master).all() and 0 < np.abs(master).max() < 1
+
+
+# --- played, not programmed (REQ-BEN-20) -----------------------------------------------------
+
+
+@pytest.mark.req("REQ-BEN-20")
+@pytest.mark.req("REQ-BEN-01")
+@pytest.mark.parametrize("take", ["supercollider", "tight", "wild"])
+def test_a_played_pattern_passes_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, take: str
+) -> None:
+    # Missed, double-tapped, fumbled and nudged hats and rim: every strike is
+    # found where chance put it, the swing where the notes were written, and
+    # every closed hat still chokes the open one.
+    outcome = render.run(
+        "BM-DRUM-12",
+        cfg_for(tmp_path, rate=96000),
+        real,
+        None,
+        engine="supercollider",
+        variant=take,
+    )
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []
+
+
+@pytest.mark.req("REQ-BEN-20")
+@pytest.mark.req("REQ-BEN-01")
+def test_a_ducked_groove_played_by_chance_passes_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Restruck, fumbled, nudged and missed acid notes (with slides and accents),
+    # a kick that rings into its second strikes and ducks the rest on each, and
+    # a restruck pad. A second strike is timed but not levelled: the kick's read
+    # 0.14 too loud, in the first strike's ring.
+    loose: dict[str, dict[str, Any]] = {
+        "acid": {"double": 0.4, "fumble": 0.2, "nudge_ms": 6.0, "drop": 0.1},
+        "kick": {"double": 0.3},
+        "pad": {"double": 0.6},
+    }
+    ducked = score.load("BM-SC-01")
+    voices = tuple(replace(v, **loose.get(v.name, {})) for v in ducked.voices)
+    loaded = replace(ducked, voices=voices)
+    struck = {e.voice for e in score.events(loaded) if e.strike}
+    assert struck == set(loose)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run(
+        "BM-SC-01", cfg_for(tmp_path, rate=96000), real, None, engine="supercollider"
+    )
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []
 
 
 # --- clips (REQ-TRK-02) --------------------------------------------------------------------

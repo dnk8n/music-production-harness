@@ -37,6 +37,13 @@
 | **Chord memory** | One chord shape moved in parallel with a line, as Detroit stabs are (REQ-BEN-18, BM-KEYS-01). |
 | **Triplet grid** | A 12-step grid: eighth-note triplets, three to a beat, playing alongside 16-step grids (REQ-BEN-13). |
 | **Feel** | Where a beat's three triplet pulses fall, as shares of the beat: even, or uneven like the long-short-short of jembe drumming (REQ-BEN-13). |
+| **Ghost note** | A note played very softly, felt more than heard: `g` in a grid, at 45% (REQ-BEN-20). |
+| **Maybe note** | A note that plays in only a share of its bars, by chance: `?` in a grid (REQ-BEN-20). |
+| **Double tap** | A note struck twice in quick succession, the second strike softer, half a step later: `d` in a grid (REQ-BEN-20). |
+| **Fumble** | A note played late and soft, as if the player nearly missed it: `f` in a grid (REQ-BEN-20). |
+| **Nudge** | A note moved a few milliseconds early or late by chance, so the part doesn't sit exactly on the grid (REQ-BEN-20). |
+| **Plays by chance** | A voice whose notes come out differently from one render to the next: a plug-in that seeds its randomness from the clock, say. A score's own chance is seeded and repeats, so it doesn't count (REQ-AUD-05, ADR-0016). |
+| **Syncopation** | Notes that land on weak steps with the stronger step after them left silent, measured per bar as Longuet-Higgins and Lee did (REQ-BEN-21). |
 | **Timeline** | The repeating bell pattern that organises an African drum ensemble, such as the standard bell pattern in BM-AFRO-01. |
 | **Gate** | A check a change must pass: deterministic, advisory AI, human. |
 | **Licence marker** | `licence:clear` when every ingredient of a render has a publishable licence, otherwise `licence:private`. |

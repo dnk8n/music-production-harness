@@ -62,8 +62,10 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     # BM-LTDJ-01 by the lab aimed at it (2026-12-06). A melodic voice moves by whole
     # octaves, so its notes stay in the key. A drum's hit, middle C moved by its
     # transpose, is a note of the key too (round 2, 2026-12-06): the kick at A1 sits a
-    # minor third under the bass's C2 and a major third over its F1, and the clap and
-    # rim on E, a note of both bars' chords.
+    # minor third under the bass's C2 and a major third over its F1, and the rim on E, a
+    # note of both bars' chords. The clap and horn are built from Surge XT's plain Init
+    # Saw, with routings, and fitted where they play (round 3, 2026-12-12): the clap at
+    # middle C, the horn at its written notes.
     block = score.load("BM-LTFS-01")
     plugged = {v.name: v.renoise for v in block.voices if v.renoise}
     assert set(plugged) == {e.voice for e in score.events(block)}
@@ -73,7 +75,11 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     assert all(plugged[name].transpose % 12 == 0 for name in melodic)
     hits = {name: (60 + p.transpose) % 12 for name, p in plugged.items() if name not in melodic}
     assert set(hits.values()) <= C_MAJOR, hits
-    assert (hits["kick"], hits["clap"], hits["rim"]) == (9, 4, 4)  # A, E and E
+    assert (hits["kick"], hits["clap"], hits["rim"]) == (9, 0, 4)  # A, C and E
+    built = {name: p for name, p in plugged.items() if p.route}
+    assert set(built) == {"clap", "horn"}
+    init_saw = "patches_factory/Templates/Init Saw.fxp"
+    assert {(p.patch, p.kind, p.transpose) for p in built.values()} == {(init_saw, "VST3", 0)}
 
 
 @pytest.mark.req("REQ-MST-04")

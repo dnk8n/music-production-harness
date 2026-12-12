@@ -102,17 +102,67 @@ sound = { role = "clap", synth = "mph_clap909", why = "A techno clap, fitted to 
 # knob.
 params = { decay = 0.1039, tone = 537.5, gap = 0.006585, band = 2.926, room = 0.1617, room_s = 0.4789, drive = 13.34 }
 
-# The Renoise take plays Surge XT's "Tofu Delivery" as it comes, 16 semitones
-# up, where it sounds at E5, a note of both bars' chords: clap 3 of the Surge
-# XT lab aimed at BM-LTDJ-01 (Dean's Mac, 2026-12-06, REQ-REN-14). Played as
-# Renoise plays it, it came closest to BM-LTDJ-01's clap there (1.3 by
-# take_compare's measures: centroid, five bands and width; lower is closer).
-# Round 1 played it 16 down, where the lab's distance put it: G#1, with most
-# of its energy under 250 Hz, where BM-LTDJ-01's clap has almost none (8.7).
+# The Renoise take plays a clap built in Surge XT from its plain Init Saw, as
+# mph's synths are built, and fitted to BM-LTDJ-01's clap where the take hits
+# it, at middle C (round 3, Dean's Mac, 2026-12-12, REQ-REN-15; Dean chose to
+# build the clap and horn on 2026-12-06): FM of three sines (3 > 2 > 1) for a
+# noise that plays the same every time, a high-pass and a low-pass, Voice LFO
+# 1 on the amp for strikes 24 ms apart, a soft waveshaper driven hard, a 12 ms
+# delay for width and a short room. The matcher put it 2.01 from BM-LTDJ-01's
+# clap, round 2's "Tofu Delivery" (16 up) 3.14 and the SuperCollider clap,
+# fitted to another clap, 7.37 (one scale; lower is closer). Effect knobs
+# meant to be 0 sit at a raw 0.0001: a host skips a turn to the raw value it
+# already holds, which would leave the effect type's own setting.
 [voices.clap.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/Luna/Leads/Tofu Delivery.fxp"
-transpose = 16
+patch = "patches_factory/Templates/Init Saw.fxp"
+kind = "VST3"
+route = [["Voice LFO 1", "a_vca_level", -48]]
+turn = [
+  ["A Filter 1 Type", "HP 12 dB", 0.125],
+  ["FX A2 FX Type", "Delay", 0.025],
+  ["FX A1 FX Type", "Reverb 1", 0.07500000000000001],
+  ["A Waveshaper Type", "Soft", 0.025],
+  ["A LFO 1 Type", "Sawtooth", 0.30000000000000004],
+  ["A Osc 2 Type", "Sine", 0.05],
+  ["A Filter 2 Type", "LP 12 dB", 0.025],
+  ["A Osc 1 Type", "Sine", 0.05],
+  ["A Osc 3 Type", "Sine", 0.05],
+  ["A Osc 2 Keytrack", "Off", 0.0],
+  ["A Amp EG Sustain", "0.00 %", 0.0],
+  ["A LFO 1 Decay", "0.0 ms", 0.0],
+  ["A Osc 3 Keytrack", "Off", 0.0],
+  ["A FM Routing", "3 > 2 > 1", 0.5],
+  ["FX A2 Param 3", "0.00 %", 0.00010000000000284217],
+  ["FX A2 Param 10", "-", 0.0001],
+  ["A Osc 2 Width 1", "100.00 %", 1.0],
+  ["A Osc 3 Retrigger", "On", 0.525],
+  ["A FM Depth", "9.60 dB", 0.8],
+  ["FX A1 Param 1", "3.91 ms", 0.00010001192092895509],
+  ["A Osc 1 Octave", "2", 0.75],
+  ["A Osc 3 Pitch", "5.74 semitones", 0.9100000381469724],
+  ["A LFO 1 Sustain", "0.00 %", 0.0],
+  ["A Osc 3 Width 1", "100.00 %", 1.0],
+  ["A LFO 1 Unipolar", "On", 0.525],
+  ["A Osc 2 Retrigger", "On", 0.525],
+  ["A Osc 2 Pitch", "4.62 semitones", 0.8299999713897703],
+  ["A Osc 1 Retrigger", "On", 0.525],
+  ["FX A2 Param 1", "3.91 ms", 0.00010001192092895509],
+  ["FX A2 Param 2", "12.00 ms", 0.12455217838287352],
+  ["A Amp EG Decay", "151.8 ms", 0.40617620944976807],
+  ["A Amp EG Release", "151.8 ms", 0.40617620944976807],
+  ["A Filter 1 Cutoff", "373.40 Hz", 0.43968214988708504],
+  ["A Filter 2 Cutoff", "3529.52 Hz", 0.738821315765381],
+  ["A LFO 1 Rate", "41.776 Hz", 0.7740375995635986],
+  ["A LFO 1 Hold", "71.9 ms", 0.3232161521911622],
+  ["FX A1 Param 10", "19.05 %", 0.19054863452911375],
+  ["FX A1 Param 4", "0.07 s", 0.015203309059143065],
+  ["A Waveshaper Drive", "23.88 dB", 0.9974382400512694],
+  ["A LFO 1 Amplitude", "14.36 %", 0.14362635612487795],
+  ["FX A2 Param 11", "34.78 %", 0.3478435277938843],
+  ["FX A1 Param 11", "9.94 dB", 0.7070453643798829],
+  ["A VCA Gain", "23.19 dB", 0.7415697097778322],
+]
 
 [voices.clap.mix]
 highpass = 180
@@ -456,11 +506,101 @@ chord = [0, 3, 5, 8, 12]
 params = { bend = -5, bend_s = 2.241, brass = 1094, detune = 4.393, fade = -5.222, far = 0.07663, gone = 0.1003, ground = 0.09409, growl = 0.8763, release = 1.884, rise = 3.33, shine = 2345, swell = 5.383, air = 0.2991, width = 0.9121, travel = -0.4809, space = 0.09695, echo = 0.3389, echo_s = 0.1691 }
 cues = [[34, "horn"], [110, "horn"], [194, "horn"]]
 
-# The Renoise take plays Surge XT's "Clarinet" as it comes: Dean's pick
-# horn 2 in the Surge XT lab for BM-LTFS-01 (2026-12-04, REQ-REN-15).
+# The Renoise take plays a horn built in Surge XT from Init Saw and fitted to
+# the song's horn (matches/horn.toml's reference and note; round 3, Dean's
+# Mac, 2026-12-12, REQ-REN-15). Scene A is its reeds: two oscillators of two
+# voices 21 cents apart, through a low-pass, a soft waveshaper and a second
+# low-pass, both opened by the Amp EG as it swells over 4.85 s. Scene B is its
+# air: the clap's FM noise through a band-pass. The Filter EG holds each note
+# at its written pitch and lets it fall 1.75 semitones over 2.3 s after the
+# note-off. A flanger, a reverb and an echo follow. The matcher put it 4.35
+# from the song's horn, the SuperCollider horn 4.94 and round 2's "Clarinet"
+# (Dean's pick, 2026-12-04) 15.47. Its LFO barely moves it across the stereo
+# field (1.3%), where the SuperCollider horn travels.
 [voices.horn.renoise]
 plugin = "Surge XT"
-patch = "patches_3rdparty/John Valentine/Winds/Clarinet.fxp"
+patch = "patches_factory/Templates/Init Saw.fxp"
+kind = "VST3"
+route = [
+  ["Filter EG", "a_pitch", 7],
+  ["Amp EG", "a_filter1_cutoff", 12],
+  ["Amp EG", "a_filter2_cutoff", 24],
+  ["Voice LFO 3", "a_pan", 1],
+  ["Voice LFO 3", "b_pan", 1],
+]
+turn = [
+  ["A Filter 2 Type", "LP 12 dB", 0.025],
+  ["B Osc 2 Type", "Sine", 0.05],
+  ["FX A1 FX Type", "Flanger", 0.4],
+  ["B LFO 3 Type", "Triangle", 0.07500000000000001],
+  ["B Osc 3 Type", "Sine", 0.05],
+  ["A Filter 1 Type", "LP 12 dB", 0.025],
+  ["A LFO 3 Type", "Triangle", 0.07500000000000001],
+  ["FX G2 FX Type", "Delay", 0.025],
+  ["B Filter 1 Type", "BP 12 dB", 0.17500000000000002],
+  ["B Osc 1 Type", "Sine", 0.05],
+  ["FX G1 FX Type", "Reverb 1", 0.07500000000000001],
+  ["A Waveshaper Type", "Soft", 0.025],
+  ["A Osc 2 Volume", "-1.33 dB", 0.9500000000000001],
+  ["B LFO 3 Rate", "0.062 Hz", 0.1875],
+  ["A Osc 1 Pitch", "-0.19 semitones", 0.48631417751312256],
+  ["B Osc 3 Width 1", "100.00 %", 1.0],
+  ["FX A1 Param 4", "30.00 %", 0.30000000000000004],
+  ["Scene Mode", "Dual", 0.5],
+  ["B Osc 3 Pitch", "5.74 semitones", 0.9100000381469724],
+  ["A Osc 2 Pitch", "-0.19 semitones", 0.48631417751312256],
+  ["A Osc 2 Retrigger", "On", 0.525],
+  ["A Osc 2 Mute", "Off", 0.0],
+  ["B FM Depth", "9.60 dB", 0.8],
+  ["A Osc 1 Retrigger", "On", 0.525],
+  ["B LFO 3 Phase", "75.00 %", 0.75],
+  ["B Osc 1 Octave", "2", 0.75],
+  ["A LFO 3 Phase", "75.00 %", 0.75],
+  ["A Osc 1 Unison Voices", "2 voices", 0.05],
+  ["B Osc 2 Keytrack", "Off", 0.0],
+  ["FX G2 Param 10", "-", 0.0001],
+  ["B Osc 3 Retrigger", "On", 0.525],
+  ["A Osc 2 Unison Voices", "2 voices", 0.05],
+  ["B Osc 1 Retrigger", "On", 0.525],
+  ["A Filter EG Decay", "0.0 ms", 0.0],
+  ["B Osc 3 Keytrack", "Off", 0.0],
+  ["A Osc 2 Shape", "100.00 %", 1.0],
+  ["FX A1 Param 3", "0.218 Hz", 0.30000000000000004],
+  ["B FM Routing", "3 > 2 > 1", 0.5],
+  ["B Osc 2 Pitch", "4.62 semitones", 0.8299999713897703],
+  ["B Osc 2 Retrigger", "On", 0.525],
+  ["A LFO 3 Rate", "0.062 Hz", 0.1875],
+  ["B Osc 2 Width 1", "100.00 %", 1.0],
+  ["A Amp EG Attack", "4.85 s", 0.7906821250915529],
+  ["B Amp EG Attack", "4.85 s", 0.7906821250915529],
+  ["A Pitch", "-1.75 semitones", 0.37508115768432626],
+  ["A Filter EG Sustain", "24.98 %", 0.24983775615692141],
+  ["A Filter EG Release", "2.30 s", 0.7075798511505129],
+  ["A Amp EG Release", "291.5 ms", 0.478597378730774],
+  ["B Amp EG Release", "291.5 ms", 0.478597378730774],
+  ["A Osc 1 Unison Detune", "21.48 cents", 0.21475050449371338],
+  ["A Osc 2 Unison Detune", "21.48 cents", 0.21475050449371338],
+  ["A Filter 1 Cutoff", "300.14 Hz", 0.41059608459472663],
+  ["B Filter 1 Cutoff", "476.30 Hz", 0.4720960617065429],
+  ["B Volume", "-24.95 dB", 0.3825364112854004],
+  ["A Waveshaper Drive", "1.38 dB", 0.5288418769836425],
+  ["FX A1 Param 11", "7.20 %", 0.5360225677490235],
+  ["A Amp EG Attack Shape", "Linear", 0.275],
+  ["B Amp EG Attack Shape", "Linear", 0.275],
+  ["A Amp EG Release Shape", "Quadratic", 0.275],
+  ["B Amp EG Release Shape", "Quadratic", 0.275],
+  ["A Filter 2 Cutoff", "4742.35 Hz", 0.778156328201294],
+  ["A Width", "94.93 %", 0.9746523857116701],
+  ["A LFO 3 Amplitude", "1.27 %", 0.012664279341697695],
+  ["B LFO 3 Amplitude", "1.27 %", 0.012664279341697695],
+  ["FX G1 Param 10", "53.69 %", 0.5368534088134768],
+  ["FX G1 Param 4", "1.62 s", 0.4691676139831543],
+  ["FX G2 Param 11", "13.81 %", 0.1380815982818604],
+  ["FX G2 Param 1", "58.15 ms", 0.2996920108795167],
+  ["FX G2 Param 2", "58.15 ms", 0.2996920108795167],
+  ["A VCA Gain", "13.12 dB", 0.6366565704345704],
+  ["B VCA Gain", "13.12 dB", 0.6366565704345704],
+]
 
 [voices.horn.mix]
 highpass = 90

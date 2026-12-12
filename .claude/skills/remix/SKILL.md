@@ -232,6 +232,36 @@ knobs, at the level Surge XT itself plays it. Many patches play by chance
 picked, its kit entry says so, and its null test and note timing leave them
 out (REQ-REN-15).
 
+A voice no library patch gets close to can be built in Surge XT, as mph's
+own synths are built, and fitted with mph's matcher (`mph.match.search` and
+`views`) on a few knobs that each mean something: Dean chose this for the
+clap and horn (2026-12-06, round 3 of BM-LTFS-01). Start from
+`patches_factory/Templates/Init Saw.fxp`; the score lists its modulation
+routings as `route` and the knobs as `turn` (REQ-REN-15). What the first two
+builds taught (Dean's Mac, 2026-12-12):
+
+- Make it play the same every time, or the fit chases chance: oscillators
+  retriggered, no drift, LFOs key-triggered. Surge XT's noise differs on
+  every render; FM of three sines (3 > 2 > 1, 9.6 dB) is as flat and
+  steady. Fed whole 32-sample blocks, two renders null at -175 dBFS.
+- Fit the VST3 in pedalboard (the Audio Unit crashed there on its second
+  state and on reading knob values) and write `kind = "VST3"`.
+- The matcher hears every try at the reference's level, so set the level
+  apart, with a VCA gain after the drive: the first clap fit came out 30 dB
+  quiet. Width came from a 12 ms delay; chorus and the scene's width barely
+  moved it.
+- A host skips a turn to the raw value it already holds, so after a type
+  turn a knob meant to be 0 keeps the type's default: write 0.0001. The
+  same skip hid a choice knob from the horn's fit whenever a try repeated
+  it.
+- Before pinning, play the score form back as the take does: Init Saw with
+  the routings written in (`surge.with_routes`), the types, a block, the
+  rest, a block, nulled against the build (both came to -114 dBFS, and the
+  routings survived the type turns).
+
+The builders are still scripts in the Mac's scratch (`surge-build`), not
+part of the lab: bring them in before building more voices (issue #87).
+
 ## Fitting a synth to a recorded sound
 
 A synth made by hand can be fitted to a recording, such as the song's own

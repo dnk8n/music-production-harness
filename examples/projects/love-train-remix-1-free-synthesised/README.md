@@ -396,3 +396,35 @@ Dean's own stabs, strings and bass back at their written pitch:
 - "Acid Bassline 1" still measures closer than "Bass N4" at the same pitch,
   but both are brighter than BM-LTDJ-01's bass, and Dean hasn't yet heard
   "Bass N4" where its notes say, so Dean's pick is back for this round.
+
+### Round 3: a clap and a horn built in Surge XT
+
+Dean heard round 2's clap and horn as "way off", and the SuperCollider take
+as better (2026-12-06). The SuperCollider voices are mph's own synths, built
+for their jobs and then fitted on a few knobs that each mean something; the
+Surge XT ones were patches made for other sounds, nudged. Dean chose to build
+the clap and horn in Surge XT the same way, from its plain Init Saw, and fit
+them with mph's matcher (2026-12-06). Built on Dean's Mac (2026-12-12), each
+plays the same every time, and both measure closer to their targets than the
+SuperCollider voices (the matcher's views, on one scale for each voice; lower
+is closer):
+
+| voice | built in Surge XT | SuperCollider | round 2's pick |
+|---|---|---|---|
+| clap, against BM-LTDJ-01's | 2.01 | 7.37 (fitted to another clap) | 3.14 ("Tofu Delivery", 16 up) |
+| horn, against the song's | 4.35 | 4.94 | 15.47 ("Clarinet") |
+
+- The clap: FM of three sines for its noise (Surge XT's own noise differs on
+  every play), a high-pass at 373 Hz and a low-pass at 3.5 kHz, strikes
+  24 ms apart from an LFO on its amp, a soft waveshaper, a 12 ms delay that
+  gives it BM-LTDJ-01's width, and a 70 ms room. Its bands sit within 3 dB
+  of BM-LTDJ-01's clap, but the very top is 5.7 dB short.
+- The horn: two reedy oscillators of two voices each, 21 cents apart,
+  through a low-pass, a soft waveshaper and a second low-pass that open as
+  it swells for 4.85 s, FM noise for its air, and a fall of 1.75 semitones
+  over 2.3 s after each note ends; then a flanger, a reverb and an echo. Its
+  pan barely moves (1.3%), where the SuperCollider horn travels across the
+  field, and its pitch follows the song's horn less closely.
+- The score writes each as Init Saw, its modulation routings and the knobs
+  turned (REQ-REN-15). Played back the way the Renoise take plays them, each
+  nulls against its build at -114 dBFS.

@@ -361,7 +361,12 @@ effect type brings its own settings on the next block, undoing that unit's
 knobs turned with it. So turn only the knobs that move, the types first, and
 let Surge XT play a block before turning the rest (`Pedalboard.turn` and
 `turns` in the lab do; a replay must too). The first horn fit missed this
-and never heard the patch it started from.
+and never heard the patch it started from. The other way round, a host
+skips a turn to the raw value it already holds: after a type turn, a knob
+turned to 0 where the host last saw 0 keeps the new type's default (a
+delay's 4 to 62 ms, in pedalboard, 2026-12-12). A built voice writes such a
+knob as 0.0001; in Renoise, the check that each knob shows its recipe's
+value would catch the skip.
 
 A fit's distances are scaled by each view's median over the patch and its
 nudges, so when most nudges don't change a drum's sound, the patch as it

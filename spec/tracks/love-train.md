@@ -290,8 +290,10 @@ SuperCollider stab is short (REQ-REN-15).
   BM-LTDJ-01's own drums (REQ-REN-14, REQ-REN-15), each hit on a note of
   the key: Dean's kick (808s & More), its amp envelope turned short by its
   fit (a 286 ms decay to 7%, released over 57 ms), sounds at A1, a minor
-  third under the bass's C2 and a major third over its F1; the clap and rim
-  sound on E, a note of both bars' chords. The hats, ride and shaker hiss rather than ring: their spectral
+  third under the bass's C2 and a major third over its F1; the rim sounds
+  on E, a note of both bars' chords. The clap and horn are built in Surge XT
+  from its plain Init Saw and fitted, the clap to BM-LTDJ-01's where the
+  take hits it (middle C), the horn to the song's own. The hats, ride and shaker hiss rather than ring: their spectral
   flatness is more than twice the tonal limit (REQ-BEN-05). The ride's hits
   fade before the next one, like a 909's. For the Detroit pass (Dean's
   note, ratings 247 to 256, and Dean's choice of 2026-11-29 to fit the free

@@ -10,7 +10,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Preference | Where |
 |---|---|
 | The spec is the product; code can be made again from it | ADR-0001, spec/README.md |
-| The spec codifies the user experience too, and end-to-end tests match it; backend and frontend also get unit and functional tests (2026-12-05) | issue #31 (spec to come) |
+| The spec codifies the user experience too, and end-to-end tests match it; backend and frontend also get unit and functional tests (2026-12-05) | REQ-APP-22 in spec/components/companion-app.md |
 | No neural model makes music; neural tools only analyse or separate | spec/vision.md |
 | Free tools first; paid services plug in through config, with local fallbacks | spec/vision.md |
 | A fresh clone renders a finished track out of the box, in SuperCollider; Renoise is optional, since not everyone has its licence, and other free engines are set up beyond the box later (2026-12-13) | REQ-PRJ-07, REQ-MST-08, issue #92 |
@@ -47,7 +47,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | A pass is a pass: a passed take renders again only when something it depends on changed, and keeps its sounds | REQ-BEN-14, REQ-BEN-15 |
 | Unresolved takes are the agents' work queue | REQ-QRY-12, CLAUDE.md rule 2 |
 | Every benchmark gets a take per piece of software, built the way that software's users would | spec/components/benchmarks.md (North star), issue #30 |
-| The site is mph's local companion app: easy to navigate, with a robust architecture and standard UI practice; briefs come in through a form on it (2026-12-05) | issues #31 and #79 (spec to come) |
+| The site is mph's local companion app: easy to navigate, with a robust architecture and standard UI practice; briefs come in through a form on it (2026-12-05) | ADR-0015, spec/components/companion-app.md (REQ-UX-16 for briefs) |
 
 ## Music
 

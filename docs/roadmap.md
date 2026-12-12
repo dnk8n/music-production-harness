@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2026-12-05. GitHub issues
+Where the work stands and what comes next, as of 2026-12-12. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -30,15 +30,18 @@ reorders. On 2026-12-05 Dean put a first version of the free remix (item 5:
    architecture and standard UI practice. The spec codifies its user
    experience and end-to-end tests match it, with unit and functional tests
    in the backend and frontend (Dean, 2026-12-05). It keeps its API for
-   exploring samples with an LLM, as an optional extra. An ADR comes first,
-   and Dean picks the name.
+   exploring samples with an LLM, as an optional extra. Its spec
+   (spec/components/companion-app.md) and ADR-0015 are in, and Dean named
+   it Booth.
    Then **#79**: projects built from a brief at one of three levels (Dean,
    2026-12-05): with no LLM (established patterns and templates, plus local
    statistics, machine learning and optimisation), with local LLMs, or with
    Claude, whose findings become reuse for the first two. Its parts are data
    files in the repo, `mph assemble` builds the project, a runner on Dean's
-   Mac renders it, and the new site has its knobs and intake form. It uses
-   what the remix work taught.
+   Mac renders it, and Booth has its knobs and intake form. It uses what
+   the remix work taught, and explores decision models such as Jev for
+   Surge XT sound design, with every parameter in the search and most left
+   at neutral (Dean, 2026-12-12).
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet

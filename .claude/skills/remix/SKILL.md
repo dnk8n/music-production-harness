@@ -300,6 +300,30 @@ builds taught (Dean's Mac, 2026-12-12):
   1/200 and the score turns it to a step's centre. What a macro shows lags
   its raw value, so its turn's shown text is "" (not checked). Surge XT
   names the macros to a host "M1: -" to "M8: -", their labels included.
+- A formula can move a voice on the song's own clock: `state.songpos` is
+  the song's position in beats (Surge XT 1.3.4), and every Renoise render
+  starts from the song's position, so the motion repeats exactly (round
+  5's first Bells take nulled at -132.5 dBFS). The song's position runs a
+  bar ahead of a take's first beat, for its lead-in. In the lab each Surge
+  XT instance counts its own position, so a lab null of such a voice
+  doesn't hold. Voice LFO n is `a_lfo(n-1)` in the patch, and scene LFO 1
+  is `a_lfo6`.
+- A choice per hit drawn in a formula from a hash of where the hit falls
+  in the song (its sixteenth) repeats from take to take, as the Bells'
+  missing, doubled, fumbled and crashing hits do. Surge XT's
+  sample-and-hold and noise LFOs and its noise oscillator don't, so a
+  voice with them plays by chance (ADR-0016).
+- A voice whose sound changes from hit to hit on purpose but repeats
+  exactly fails the timing and velocity checks, which match each hit to a
+  template hit: the first Bells take read 4.9 ms and 0.72, though its
+  onsets sat within 0.15 ms of the grid by their envelopes. A voice that
+  plays by chance is left out of those checks.
+- A plug-in voice's level is matched on one hit, so a patch that washes
+  or crashes between its hits sits louder in the mix than its role says.
+  Measure each stem against the rest of the mix (LU against all the other
+  voices summed, with its strip level added back: Renoise renders stems
+  before the strip) and set the Renoise take's own `gain_db` (the Bells:
+  the ride 7 dB down, the open hat 6).
 
 The builders are still scripts in the Mac's scratch (`surge-build`), not
 part of the lab: bring them in before building more voices (issue #87).

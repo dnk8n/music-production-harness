@@ -70,7 +70,8 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     # minor third under the bass's C2 and a major third over its F1, and the rim on E, a
     # note of both bars' chords. The clap and horn are built from Surge XT's plain Init
     # Saw, with routings, and fitted where they play (round 3, 2026-12-12): the clap at
-    # middle C, the horn at its written notes.
+    # middle C, the horn at its written notes. So are the ride and open hat (round 5,
+    # 2026-12-12), at middle C.
     block = score.load("BM-LTFS-01")
     plugged = {v.name: v.renoise for v in block.voices if v.renoise}
     assert set(plugged) == {e.voice for e in score.events(block)}
@@ -82,7 +83,7 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     assert set(hits.values()) <= C_MAJOR, hits
     assert (hits["kick"], hits["clap"], hits["rim"]) == (9, 0, 4)  # A, C and E
     built = {name: p for name, p in plugged.items() if p.route}
-    assert set(built) == {"clap", "horn"}
+    assert set(built) == {"clap", "horn", "ride", "ohh"}
     init_saw = "patches_factory/Templates/Init Saw.fxp"
     assert {(p.patch, p.kind, p.transpose) for p in built.values()} == {(init_saw, "VST3", 0)}
     # The horn passes like a train (round 4): LFO 3 of each scene runs one formula,
@@ -91,6 +92,18 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     assert [lfo for lfo, _ in horn.formula] == ["a_lfo2", "b_lfo2"]
     assert len({code for _, code in horn.formula}) == 1
     assert {r.output for r in horn.route if r.source == "Voice LFO 3"} == {1, 2, 3, 4}
+    # The ride and open hat after Jeff Mills' "The Bells" (round 5): LFO 1 of each scene
+    # runs one formula on the song's clock, whose eight outputs sway their pitch, metal,
+    # filters, hiss and pan and draw each hit's fate, and they sit beneath the other
+    # parts in this take only: matched on one hit, their washes dominated the mix.
+    bells = [built["ride"], built["ohh"]]
+    assert {lfo for p in bells for lfo, _ in p.formula} == {"a_lfo0", "b_lfo0"}
+    assert len({code for p in bells for _, code in p.formula}) == 1
+    assert "state.songpos" in bells[0].formula[0][1]
+    for p in bells:
+        assert {r.output for r in p.route if r.source == "Voice LFO 1"} == set(range(1, 9))
+    assert [p.gain_db for p in bells] == [-7.0, -6.0]
+    assert all(p.gain_db == 0 for name, p in plugged.items() if name not in ("ride", "ohh"))
 
 
 @pytest.mark.req("REQ-MST-04")

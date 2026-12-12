@@ -483,3 +483,85 @@ service that licenses covers and remixes.
 The whole track's Renoise take, mastered: on Dean's Mac,
 `~/Library/Application Support/mph/renders/BM-LTFS-05/c542f7a978f5c105/BM-LTFS-05.aiff`
 (48 kHz, 24-bit, 8 minutes).
+
+### Round 5: a ride and open hat after "The Bells"
+
+Dean liked the final master with the passing horn (2026-12-12), and asked
+for one last piece: the ride and open hat as a hypnotic Detroit techno
+texture, after Jeff Mills' "The Bells". Raw 909-style metal, rich in
+inharmonic, FM-like overtones, driven into warm saturation with a dense
+hiss and aggressive highs. No hands on the controls: slow, evolving,
+polyrhythmic movement of the pitch, the metal and resonant band-pass and
+high-pass filters, so the body stretches over several bars between a
+tight, piercing zing and a deeper, thicker whoosh, while every hit stays
+sharp and on the beat, and a swirl of stereo width over it.
+
+Both are built in Surge XT from Init Saw, as the clap and horn are. Scene
+A is the metal: three squares at the inharmonic ratios of mph's 909 hats
+(1, 1.483 and 2.546), FM'd and ring-modulated, through a soft waveshaper,
+a resonant band-pass and a high-pass. Scene B is the hiss: the clap's FM
+noise through a high-pass. The movement is a Formula modulator on each
+scene's LFO 1, a function of the song's position in beats: one sway, over
+8 bars bent by 5, carries every knob between the zing and the whoosh; on
+top, each knob has a cycle of its own, 3, 5, 7, 11 or 13 bars; and a turn
+every 3 beats, against the 4-beat bar, swirls the pan.
+
+The first take moved only on the song's clock, so two renders nulled at
+-132.5 dBFS, its hits were sharp (0.46 ms attacks) and on the grid. Dean
+liked it but found it "too regular": it wanted more crashes, more chaos
+and "true brain sizzling highs". Dean also said that repeatability is
+great, "but not at the cost of options", and asked, across the board, to
+lean into syncopation and into missed, double-tapped and fumbled notes.
+Those two became project-wide changes of their own (ADR-0016, REQ-BEN-20,
+REQ-BEN-21, PR #89). For the ride and open hat, the next take added:
+
+- each hit's fate, drawn in the formula from where it falls in the song,
+  so it repeats from take to take: about 6% go missing, 8% are struck
+  twice (15 to 60 ms apart), 9% are fumbled (3 to 20 ms late), and 12%
+  crash into a longer, wider, brighter ring with more drive and hiss;
+- a sample-and-hold LFO that gives every hit its own pitch (up to 0.7
+  semitones), filters, metal and pan, and a slow noise LFO that wanders
+  the filters and the width;
+- Surge XT's white noise in the metal, and an Exciter for the sizzle.
+
+The sample-and-hold, the noise LFO and the white noise play by chance, so
+the take leaves both voices out of the checks that need a repeat
+(REQ-AUD-05). In BM-LTFS-01's take, from the stems:
+
+| | ride | open hat |
+|---|---|---|
+| crashes | 17 of 191 hits | 10 of 96 |
+| missing, doubled, fumbled | 6, 14, 12 | 2, 5, 4 |
+| attack, 10 to 90% (median) | 1.6 ms | 1.5 ms |
+| share of 8 to 16 kHz (BM-LTDJ-01's) | -4.6 dB (-2.2) | -4.0 dB (-3.9) |
+| share of 16 to 20 kHz (BM-LTDJ-01's) | -7.4 dB (-15.0) | -6.2 dB (-16.6) |
+
+Dean heard it as "exactly what I asked", but put together with the rest,
+the ride and open hat dominated throughout, and Dean wanted them just
+beneath the other elements, giving energy rather than taking over. Their
+level is matched on one hit (REQ-BEN-09), and their washes and crashes
+carry far more between hits than a ride's did. Measured against the rest
+of the mix (each stem with its strip level added back, in LU against all
+the other voices summed):
+
+| take | kick | clap | bass | stabs | ride | open hat |
+|---|---|---|---|---|---|---|
+| the take Dean heard as dominating | -1.9 | -6.1 | -5.9 | -17.1 | -4.1 | -9.5 |
+| BM-LTDJ-01, remix 1 | +0.7 | -6.8 | -7.1 | -13.2 | -13.3 | -16.2 |
+| round 4, bars 25 to 52 | +0.9 | -4.1 | -4.0 | -14.3 | -13.7 | -27.4 |
+| with the ride 7 dB and the open hat 6 dB down | +0.7 | -4.3 | -3.7 | -15.2 | -14.1 | -17.8 |
+
+So the score sets the ride 7 dB and the open hat 6 dB under their matched
+levels, in the Renoise take only (`gain_db` in their renoise tables,
+REQ-REN-15): the SuperCollider take's ride and open hat stay as they were.
+A crash had also jumped 5 to 7 dB over the normal hits; it now blooms in
+length, width, filter and drive, with a little more hiss, and sits 1 to
+2 dB over the normal hits on average. The ride now sits under the kick, clap and bass, and the open
+hat under everything but the closed hat and shaker. With the sounds
+playing by chance, a take's balance moves by about 1.5 dB from one take
+to the next. The block's take passes every check: -13.84 LUFS, true peaks
+at -0.98 dBTP, licence clear.
+
+The take, for Dean to hear: on Dean's Mac,
+`~/Library/Application Support/mph/scratch/bells/takes/v3.3-final-940e935bd2810e5d/master.wav`,
+with the ride and open hat alone in `stems/` beside it.

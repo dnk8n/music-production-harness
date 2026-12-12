@@ -255,9 +255,19 @@ builds taught (Dean's Mac, 2026-12-12):
   same skip hid a choice knob from the horn's fit whenever a try repeated
   it.
 - Before pinning, play the score form back as the take does: Init Saw with
-  the routings written in (`surge.with_routes`), the types, a block, the
-  rest, a block, nulled against the build (both came to -114 dBFS, and the
-  routings survived the type turns).
+  its formulas and routings written in (`surge.with_formulas`, then
+  `surge.with_routes`), the types, a block, the rest, a block, nulled
+  against the build (round 3's both came to -114 dBFS, round 4's horn to
+  -111, and the routings survived the type turns).
+- A Formula modulator (Lua, `formula` in the renoise table) can model what
+  a patch alone can't, such as round 4's passing train: Doppler pitch, 1/r
+  level, air and pan from one function of time, with the fitted quantities
+  (distance, when it passes) on macros. A turned macro glides to its value
+  and can stop about 0.0016 short, by how far it came, which drifts the
+  phase and spoils the null, so a formula reads each macro in steps of
+  1/200 and the score turns it to a step's centre. What a macro shows lags
+  its raw value, so its turn's shown text is "" (not checked). Surge XT
+  names the macros to a host "M1: -" to "M8: -", their labels included.
 
 The builders are still scripts in the Mac's scratch (`surge-build`), not
 part of the lab: bring them in before building more voices (issue #87).

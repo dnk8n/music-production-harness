@@ -80,6 +80,12 @@ def test_its_renoise_take_plays_surge_xt_patches_at_notes_that_keep_the_key() ->
     assert set(built) == {"clap", "horn"}
     init_saw = "patches_factory/Templates/Init Saw.fxp"
     assert {(p.patch, p.kind, p.transpose) for p in built.values()} == {(init_saw, "VST3", 0)}
+    # The horn passes like a train (round 4): LFO 3 of each scene runs one formula,
+    # whose four outputs move its pitch, level, filters and pan.
+    horn = built["horn"]
+    assert [lfo for lfo, _ in horn.formula] == ["a_lfo2", "b_lfo2"]
+    assert len({code for _, code in horn.formula}) == 1
+    assert {r.output for r in horn.route if r.source == "Voice LFO 3"} == {1, 2, 3, 4}
 
 
 @pytest.mark.req("REQ-MST-04")

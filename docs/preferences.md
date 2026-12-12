@@ -66,6 +66,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Project memory is only an index; each task reads the context it needs from its issue, PRs and the repo | REQ-PRC-07, CLAUDE.md rule 15 |
 | Plain words, and no gendered pronouns for people whose pronouns aren't stated | CLAUDE.md rule 14 |
 | One branch per PR from the latest main, no stacking; Dean merges | CLAUDE.md rule 4, REQ-PRC-05 |
+| A thread stays open until Dean has approved its results, its PR is merged and nothing is left outstanding | here (Dean, 2026-12-12) |
 | Changes to Dean's checkout need Dean's own go-ahead, typed in the thread and naming the action; mph's data folder may be managed with judgement | the `mac-work` skill |
 | Don't offer to clear caches outside mph's data folder | the `mac-work` skill |
 | mph quits the Renoise it started once its renders are done | REQ-REN-03, the `mac-work` skill |

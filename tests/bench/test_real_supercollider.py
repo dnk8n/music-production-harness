@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mph.bench import audio, kit, levels, render, sc, score
+from mph.bench import audio, kit, levels, limiter, render, sc, score
 from mph.catalogue import db
 from mph.proc import SubprocessRunner
 from tests.bench import test_phrases as phrases
@@ -495,6 +495,45 @@ def test_a_mixed_takes_code_renders_its_master_sample_for_sample(
     master, _ = audio.read(outcome.folder / "master.wav")
     assert rate == RATE
     assert np.array_equal(mix, master)
+
+
+MASTERED = """[master]
+highpass = 25
+maximizer = { boost = 12.0, ceiling = -2.1 }
+loudness = -11
+true_peak = -0.3
+"""
+
+
+@pytest.mark.req("REQ-BEN-23")
+@pytest.mark.req("REQ-MST-08")
+def test_a_mastered_takes_code_and_mphs_limiter_give_its_master_bit_for_bit(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The code renders the master as it was before mph's limiter. The limiter at the
+    # score's settings turns that into the take's master.wav, written as mph writes it:
+    # in 32-bit floats (the limiter works in 64, so compared unrounded it differs by up
+    # to half a 32-bit step, 3e-8 on the loudest samples, as first seen on Dean's Mac).
+    loaded = score.load_text(NEW_SYNTHS.replace("[master]\nhighpass = 25\n", MASTERED))
+    mastering = loaded.mastering
+    assert mastering is not None and mastering.loudness is not None
+    assert mastering.true_peak is not None
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    cfg = cfg_for(tmp_path, rate=RATE)
+    outcome = render.run(loaded.id, cfg, real, None, engine="supercollider")
+    code = _run_code(real, outcome.folder, loaded.id)
+    mix, rate = audio.read(code / "mix.wav")
+    made = limiter.to_loudness(
+        mix,
+        rate,
+        target=mastering.loudness,
+        ceiling_db=mastering.ceiling,
+        true_peak=mastering.true_peak,
+        to_rate=cfg.audio.delivery_sample_rate,
+    )
+    master, _ = audio.read(outcome.folder / "master.wav")
+    assert not np.array_equal(mix, master)  # the limiter did master the take
+    assert np.array_equal(np.asarray(made.audio, dtype=np.float32), master)
 
 
 @pytest.mark.req("REQ-BEN-23")

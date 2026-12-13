@@ -34,7 +34,13 @@ mkdir -p "$XDG_RUNTIME_DIR"
 
 The same settings run a take's own code (REQ-BEN-23): `sclang <id>.scd` in
 a SuperCollider render's `supercollider/` folder renders it without mph,
-which the `tools` tests check against the take's master.
+which the `tools` tests check against the take's master. For a take mph's
+limiter mastered, compare `limiter.to_loudness(mix, ...)` with `master.wav`
+after rounding it to 32-bit floats, as `audio.write_float` does: the limiter
+works in 64, and unrounded it misses by up to half a 32-bit step (3e-8),
+which once looked like a difference between the code and mph (2026-12-13).
+It prints harmless `FAILURE IN SERVER /n_set ... not found` lines, as the
+bundle's README says.
 
 ## While you work
 

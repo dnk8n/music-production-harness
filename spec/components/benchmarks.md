@@ -689,12 +689,13 @@ written in the score.
   are code a SuperCollider user can read, change and run. One bundle a line
   keeps a whole track's score readable and quick to load: sclang compiles
   each line on its own.
-- **Verify:** test (the score read back is mph's score, path for path);
-  measure (with the real SuperCollider, `sclang <id>.scd` renders a mixed
-  take's `mix.wav` equal to its `master.wav`, sample for sample, and an
-  unmixed take's voices equal to its stems; for a take mph's limiter
-  mastered, the limiter at the take's settings turns `mix.wav` into its
-  `master.wav`)
+- **Verify:** test (the score read back is mph's score, path for path;
+  with the real SuperCollider, `sclang <id>.scd` renders a mixed take's
+  `mix.wav` equal to its `master.wav`, sample for sample, and an unmixed
+  take's voices equal to its stems; for a take mph's limiter mastered, the
+  limiter at the take's settings turns `mix.wav` into its `master.wav` bit
+  for bit, once rounded to 32-bit floats as mph writes it); measure (the
+  free remix's code on Dean's Mac, 2026-12-13)
 
 ## Drum patterns
 

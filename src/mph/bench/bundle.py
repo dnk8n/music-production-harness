@@ -300,6 +300,15 @@ def limited(report: Mapping[str, Any]) -> str:
     return ""
 
 
+# What scsynth prints as it renders, which looks worse than it is (seen on Dean's Mac, 2026-12-13).
+NOISE = (
+    " SuperCollider prints a line for each bundle it plays, and `FAILURE IN SERVER /n_set"
+    " Node … not found` where the score stops a sound that has already stopped, such as a"
+    " closed hat choking an open hat that has died away: such a message changes nothing,"
+    " and mph's own render sent the same ones."
+)
+
+
 def _supercollider(report: Mapping[str, Any]) -> str:
     runner = PurePosixPath(str(report["files"]["supercollider"])).name
     mastered = limited(report)
@@ -316,7 +325,7 @@ def _supercollider(report: Mapping[str, Any]) -> str:
         f" `{code.SYNTHDEFS}`, reads `{code.SCORE}` (a bundle of OSC messages a line: every"
         " note, hit and move of the take) and renders it with SuperCollider's own"
         f" non-realtime mode into `{code.FOLDER}/{code.MIX}`: {made} Change a synth in"
-        f" `{code.SYNTHDEFS}` or a note in `{code.SCORE}` and run it again."
+        f" `{code.SYNTHDEFS}` or a note in `{code.SCORE}` and run it again.{NOISE}"
     )
 
 

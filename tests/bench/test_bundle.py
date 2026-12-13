@@ -67,6 +67,7 @@ def test_a_supercollider_takes_bundle_holds_its_code_sounds_and_project(
     readme = made.entries[0].data.decode()
     assert "## Run it in SuperCollider" in readme and "sclang BM-DRUM-01.scd" in readme
     assert "the take's `master.wav`, sample for sample" in readme
+    assert "`FAILURE IN SERVER /n_set Node … not found`" in readme  # harmless, and said so
     assert f"`{hat}`: chh, Loud Hat.wav" in readme
     assert "uv run mph bench render BM-DRUM-01 --variant supercollider" in readme
     assert "## Open it in Renoise" not in readme

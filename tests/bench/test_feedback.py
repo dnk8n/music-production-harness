@@ -5,9 +5,11 @@ from contextlib import closing
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 
+from mph import config
 from mph.bench import commands, feedback, ratings, score
 from mph.catalogue import browse, db
 from mph.catalogue import commands as catalogue_commands
@@ -444,3 +446,87 @@ def test_the_page_rates_with_stars_and_status_and_takes_ideas() -> None:
     assert "saving clears this take's own rating" in page
     assert 'fetch("/api/ideas")' in page
     assert "/api/verdict" not in page
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_a_take_is_saved_as_it_was_made_and_named_for_it(app: browse.App) -> None:
+    name = "BM-DRUM-02 (renoise).aiff"  # no title in this report, so the id and take
+    assert takes_of(app)["renoise"]["saved_as"] == name
+    saved = app.handle(f"/bench/BM-DRUM-02/{HASH}/BM-DRUM-02.aiff?save=1", LOCAL)
+    assert saved.status == HTTPStatus.OK and saved.body == b"FORM....aiff"  # not decoded
+    assert saved.headers["Content-Disposition"] == (
+        f"attachment; filename=\"{name}\"; filename*=UTF-8''{quote(name)}"
+    )
+    for path in (
+        f"/bench/BM-DRUM-02/{HASH}/stems/kick.wav?save=1",  # only the delivered file
+        f"/bench/BM-DRUM-02/{HASH}/report.json?save=1",
+        "/bench/BM-DRUM-02/nothex/BM-DRUM-02.aiff?save=1",
+        f"/bench/BM-NOPE/{HASH}/BM-NOPE.aiff?save=1",
+        "/bench/BM-DRUM-02?save=1",
+    ):
+        assert app.handle(path, LOCAL).status == HTTPStatus.NOT_FOUND, path
+    page = (Path(browse.__file__).parent / "browse.html").read_text("utf-8")
+    assert "showSaveFilePicker({ suggestedName: name })" in page  # Dean picks the folder
+    assert "download: t.saved_as" in page  # elsewhere the link downloads it
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_a_saved_name_holds_the_title_and_take_as_a_file_name_can() -> None:
+    report = {"id": "BM-X-01", "title": 'A "mix": dub/vocal?', "variant_title": "in Renoise"}
+    assert feedback.saved_name(report, ".aiff") == "BM-X-01 A -mix- dub-vocal- (in Renoise).aiff"
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_export_copies_each_takes_newest_delivered_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = tmp_path / "data"
+    fake_render(data)
+    fake_render(data, variant="supercollider", render_hash="fedcba9876543210")
+    to = tmp_path / "Documents"
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(to)) == 0
+    renoise, sc = to / "BM-DRUM-02 (renoise).aiff", to / "BM-DRUM-02 (supercollider).aiff"
+    assert sorted(to.iterdir()) == [renoise, sc]
+    assert renoise.read_bytes() == b"FORM....aiff"
+    assert capsys.readouterr().out.splitlines() == [str(renoise), str(sc)]
+    one = tmp_path / "one"
+    assert (
+        run_cli(tmp_path, "export", "BM-DRUM-02", "--variant", "supercollider", "--to", str(one))
+        == 0
+    )
+    assert [p.name for p in one.iterdir()] == [sc.name]
+    # A copy kept before is never overwritten; the same take isn't copied twice.
+    (data / "renders" / "BM-DRUM-02" / HASH / "BM-DRUM-02.aiff").write_bytes(b"FORM....new")
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(to)) == 0
+    assert renoise.read_bytes() == b"FORM....aiff"
+    assert (to / "BM-DRUM-02 (renoise) 2.aiff").read_bytes() == b"FORM....new"
+    assert len(list(to.iterdir())) == 3
+
+
+@pytest.mark.req("REQ-FBK-09")
+@pytest.mark.req("REQ-CAT-01")
+def test_export_says_what_to_render_and_never_writes_into_a_source(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(out)) == 1
+    assert "nothing rendered yet: run `mph bench render BM-DRUM-02`" in capsys.readouterr().out
+    folder = fake_render(tmp_path / "data")
+    (folder / "BM-DRUM-02.aiff").unlink()  # pruned (REQ-RET-01)
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(out)) == 1
+    assert "pruned: run `mph bench render BM-DRUM-02 --variant renoise`" in capsys.readouterr().out
+    assert not out.exists()
+    assert run_cli(tmp_path, "export", "BM-NOPE", "--to", str(out)) == 2
+    library = tmp_path / "library"
+    library.mkdir()
+    raw = config.deep_merge(
+        config._defaults(),
+        {
+            "paths": {"data_dir": str(tmp_path / "data")},
+            "sources": [{"id": "lib", "kind": "local", "path": str(library)}],
+        },
+    )
+    into = library / "mixes"
+    assert commands.cmd_export(config.parse(raw), ["BM-DRUM-02"], to=into) == 2
+    assert "in the source lib, which mph never writes to" in capsys.readouterr().err
+    assert not into.exists()

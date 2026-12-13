@@ -221,6 +221,25 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     )
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--no-open", action="store_true", help="just print the address")
+    export = bench_sub.add_parser(
+        "export",
+        help="copy a benchmark's rendered tracks to a folder of yours (REQ-FBK-09)",
+        description="Copies the newest delivered file of each take, named for its "
+        "benchmark and take. It renders nothing: run `mph bench render` first.",
+    )
+    export.add_argument("ids", nargs="+", metavar="BM-ID")
+    export.add_argument(
+        "--variant",
+        action="append",
+        default=[],
+        help="just this take (repeatable); default: every take rendered",
+    )
+    export.add_argument(
+        "--to",
+        type=Path,
+        default=Path("~/Documents"),
+        help="the folder to copy into, made if it isn't there (default: ~/Documents)",
+    )
 
 
 def _add_match(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:

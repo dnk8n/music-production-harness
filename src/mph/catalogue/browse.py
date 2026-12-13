@@ -19,6 +19,7 @@ so tests drive it without opening a socket.
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
 import sqlite3
 from collections import OrderedDict
@@ -29,7 +30,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from mph.bench import feedback, jit
 from mph.catalogue import db, provenance, search
@@ -237,6 +238,22 @@ class App:
             return partial(body, "audio/wav", range_header)
         return partial(found.read_bytes(), mime, range_header)
 
+    def _save_copy(self, path: str) -> Response:
+        """A take's delivered file as it was made, named for the take, to keep
+        wherever Dean likes (REQ-FBK-09). Nothing is decoded or converted."""
+        parts = path.removeprefix("/bench/").split("/", 2)
+        whole = len(parts) == 3  # noqa: PLR2004 - id / render hash / file
+        found = feedback.save_copy(self._renders, parts[0], parts[1]) if whole else None
+        if found is None or found[0].name != parts[2]:
+            return text(HTTPStatus.NOT_FOUND, "no such take, or its audio was pruned")
+        file, name = found
+        plain = re.sub(r"[^ -~]", "-", name)  # for browsers that skip filename*
+        saved_as = f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
+        headers = {"Content-Disposition": saved_as, "Cache-Control": "no-store"}
+        mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        with file.open("rb") as fh:  # read-only
+            return Response(HTTPStatus.OK, fh.read(), mime, headers)
+
     def _route(
         self,
         conn: sqlite3.Connection,
@@ -254,6 +271,8 @@ class App:
         if path in exact:
             return exact[path]()
         if path.startswith("/bench/"):
+            if params.get("save"):
+                return self._save_copy(path)
             return self._bench_audio(path, headers.get("Range"))
         if path.startswith(("/audio/", "/api/lineage/")):
             return self._sound(conn, path, headers)

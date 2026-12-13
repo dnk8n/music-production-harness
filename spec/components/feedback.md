@@ -34,7 +34,7 @@ rating as stars, whether it is resolved, and whether it was rendered again
 since it was rated (REQ-FBK-06). The benchmark's own rating form rates every
 take at once (REQ-FBK-02).
 A take whose audio was pruned, or that was never rendered, can be rendered
-from the page (REQ-RET-06).
+from the page (REQ-RET-06), and a rendered one saved (REQ-FBK-09).
 Benchmarks are grouped under their project (REQ-BEN-11), projects sorted
 by name. Each project can be collapsed to its heading, which still shows how
 many of its takes are resolved, unresolved and still to rate. Each benchmark
@@ -166,4 +166,27 @@ query channel (REQ-QRY-12) and build it as a spec and score change.
   listening, and the page is where he is then. Agents turn them into spec
   and scores, which stay the source of truth (ADR-0001). Filling ids in
   keeps them unique and in the spec's form, without Dean looking them up.
+- **Verify:** test
+
+### REQ-FBK-09: Save a copy of a take
+A take's delivered file can be copied out of `data_dir` to keep, named for
+its benchmark, title and take, like `BM-LTFS-05 Remix 1 for everyone, the
+whole track (in SuperCollider).aiff`, with any character a file name can't
+hold made a hyphen. On the listening page each rendered take in the list,
+and the take that's playing, has a "Save a copy" link. Where the browser can
+ask where to save (Chrome, Edge), Dean picks the folder; elsewhere the
+browser downloads it. The page sends the file as it was made, not the copy
+decoded for playing. `mph bench export BM-ID ... [--variant NAME] [--to
+FOLDER]` copies the newest delivered file of each take, or of each take
+named, into `--to` (`~/Documents` if it isn't given), making the folder if
+it isn't there. It never writes inside a source (REQ-CAT-01) and never
+overwrites a file: the same take already there isn't copied again, and a
+different file with the name gets the copy beside it as "name 2". It
+renders nothing: a take that isn't rendered, or whose audio was pruned
+(REQ-RET-01), is named with the command that renders it, and it exits 1.
+- **Why:** Dean, 2026-12-13: a new user should "Explore using the front
+  end, and easily download a copy to their documents / folder of choice".
+  Renders live in `data_dir`, and a new render of a take prunes the one
+  before (REQ-RET-01), so a take worth keeping is one to copy out, and a
+  copy kept before stays.
 - **Verify:** test

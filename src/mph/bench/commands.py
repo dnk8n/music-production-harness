@@ -7,6 +7,8 @@ first use, so ``mph bench list`` stays instant.
 from __future__ import annotations
 
 import argparse
+import filecmp
+import shutil
 import sqlite3
 import sys
 from collections.abc import Sequence
@@ -31,6 +33,8 @@ def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner, home: Path) 
         return cmd_list(cfg)
     if args.action == "report":
         return cmd_report(cfg, args.id)
+    if args.action == "export":
+        return cmd_export(cfg, args.ids, variants=args.variant, to=args.to)
     if args.action == "serve":
         return catalogue_commands.cmd_browse(
             cfg,
@@ -119,6 +123,64 @@ def _jobs(ids: Sequence[str], variants: Sequence[str]) -> list[tuple[str, str, b
         takes = score.all_variants(score.load(benchmark_id))
         jobs += [(benchmark_id, v.name, False) for v in takes]
     return jobs
+
+
+def cmd_export(cfg: Config, ids: Sequence[str], *, variants: Sequence[str] = (), to: Path) -> int:
+    """Copies the newest delivered file of each take asked for into ``to``,
+    named for its benchmark and take (REQ-FBK-09). It renders nothing, and
+    never writes into a source folder (REQ-CAT-01)."""
+    folder = to.expanduser()
+    held = [s.id for s in cfg.sources if s.local_path and _inside(folder, s.local_path)]
+    if held:
+        print(f"{folder} is in the source {held[0]}, which mph never writes to", file=sys.stderr)
+        return 2
+    unknown = [b for b in ids if b not in score.available()]
+    if unknown:
+        print(f"no such benchmark: {', '.join(unknown)} (see `mph bench list`)", file=sys.stderr)
+        return 2
+    done = [_export(cfg, benchmark_id, variants, folder) for benchmark_id in ids]
+    return 0 if all(done) else 1
+
+
+def _inside(folder: Path, source: Path) -> bool:
+    return folder.resolve().is_relative_to(source.expanduser().resolve())
+
+
+def _export(cfg: Config, benchmark_id: str, variants: Sequence[str], folder: Path) -> bool:
+    """Copies one benchmark's takes; False when a take asked for can't be."""
+    found = [
+        r for r in latest_reports(cfg, benchmark_id)
+        if not variants or feedback.variant_of_report(r) in variants
+    ]  # fmt: skip
+    if not found:
+        asked = "".join(f" --variant {v}" for v in variants)
+        print(f"{benchmark_id}: nothing rendered yet: run `mph bench render {benchmark_id}{asked}`")
+        return False
+    whole = True
+    for report in found:
+        take = feedback.variant_of_report(report)
+        path = feedback.delivered(cfg.data_dir / RENDERS, report)
+        if path is None:
+            again = f"mph bench render {benchmark_id} --variant {take}"
+            print(f"{benchmark_id} [{take}]: its audio was pruned: run `{again}`")
+            whole = False
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        print(_copy_to(path, folder / feedback.saved_name(report, path.suffix)))
+    return whole
+
+
+def _copy_to(path: Path, target: Path) -> Path:
+    """Copies ``path`` to ``target``, or beside it as "name 2" and so on when
+    another file has that name: a copy kept before is never overwritten."""
+    named, count = target, 1
+    while named.exists():
+        if filecmp.cmp(path, named, shallow=False):
+            return named  # this very take is there already
+        count += 1
+        named = target.with_name(f"{target.stem} {count}{target.suffix}")
+    shutil.copyfile(path, named)
+    return named
 
 
 def print_report(report: dict[str, Any]) -> None:

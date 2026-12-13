@@ -31,6 +31,8 @@
            border-radius: 6px; padding: 6px 10px; cursor: pointer; }
   button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   button:disabled { opacity: .45; cursor: default; }
+  a.button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+             border-radius: 6px; padding: 6px 10px; text-decoration: none; white-space: nowrap; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px;
          padding-bottom: 96px; }
   @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
@@ -190,6 +192,8 @@
 <footer>
   <span id="now">Nothing playing</span>
   <audio id="player" controls preload="none"></audio>
+  <a id="save" class="button" hidden title="save the take that's playing where you like">Save a copy</a>
+  <span id="saved" class="why"></span>
 </footer>
 <script>
 "use strict";
@@ -225,12 +229,12 @@ function play(item) {
   player.volume = 1;
   player.loop = $("q-loop").checked && sequence === null;
   player.play().catch(() => {});
-  $("now").textContent = `▶ ${item.label || item.path}`;
+  nowPlaying(`▶ ${item.label || item.path}`);
   markPlaying(item.hash);
 }
 function stopAll() {
   sequence = null; stopLayer(); player.pause(); player.removeAttribute("src"); player.load();
-  $("now").textContent = "Nothing playing"; markPlaying(null);
+  nowPlaying("Nothing playing"); markPlaying(null);
 }
 function markPlaying(hash) {
   document.querySelectorAll(".row").forEach((r) => r.classList.toggle("playing", r.dataset.hash === hash));
@@ -459,7 +463,7 @@ function playTake(b, take, buttons) {
   player.volume = volume();
   player.play().catch(() => {});
   playingTake = { id: b.id, key: take.key, volume };
-  $("now").textContent = `▶ ${b.id} ${b.title} · ${take.label}`;
+  nowPlaying(`▶ ${b.id} ${b.title} · ${take.label}`, b, take);
   buttons.forEach((button) => button.classList.toggle("on", button.dataset.key === take.key));
 }
 function playStem(b, r, voice) {
@@ -471,8 +475,43 @@ function playStem(b, r, voice) {
   player.volume = Math.min(1, matchedVolume(r) * 10 ** (trimOf(r) / 20));
   player.play().catch(() => {});
   playingTake = null;
-  $("now").textContent = `▶ ${b.id} · ${voice} part only (${r.variant})`;
+  nowPlaying(`▶ ${b.id} · ${voice} part only (${r.variant})`);
 }
+// --- saving a copy (REQ-FBK-09) -------------------------------------------------------
+// A take's delivered file as it was made. Where the browser can ask (Chrome, Edge),
+// Dean picks the folder; elsewhere the link downloads it, named for the take.
+function saveUrl(b, r) { return `/bench/${b.id}/${r.score_hash}/${r.files.delivery}?save=1`; }
+function savedAs(b, key) { return (b.takes.find((t) => t.name === key) || {}).saved_as || ""; }
+async function saveCopy(event, url, name, said) {
+  if (!window.showSaveFilePicker) return;  // the link downloads it instead
+  event.preventDefault();
+  let file;
+  try { file = await window.showSaveFilePicker({ suggestedName: name }); } catch { return; }  // closed
+  said.textContent = "Saving…";
+  try {
+    const response = await fetch(url);
+    if (!response.ok) { said.textContent = await response.text(); return; }
+    await response.body.pipeTo(await file.createWritable());
+    said.textContent = `Saved ${file.name}`;
+  } catch (error) { said.textContent = `Not saved: ${error.message}`; }
+}
+function saveButton(b, t) {
+  if (t.report.on_disk === false) return [];
+  const url = saveUrl(b, t.report);
+  const said = el("span", { class: "why" });
+  return [el("a", { class: "button", href: url, download: t.saved_as, title: "save this take's file where you like",
+                    onclick: (event) => saveCopy(event, url, t.saved_as, said) }, "Save a copy"), said];
+}
+// What's playing, with a link to save it when it's a take.
+function nowPlaying(words, b = null, take = null) {
+  $("now").textContent = words;
+  $("saved").textContent = "";
+  $("save").hidden = !take;
+  if (!take) return;
+  $("save").href = saveUrl(b, take.report);
+  $("save").download = savedAs(b, take.key);
+}
+$("save").addEventListener("click", (event) => saveCopy(event, $("save").href, $("save").download, $("saved")));
 function prunedBadge(b, r, variant) {
   if (r.on_disk !== false) return [];
   return [badge("none", "audio pruned"), renderButton(b, variant, "Render again")];
@@ -583,8 +622,7 @@ function takeItem(b, t) {
   }
   const r = t.report;
   head.append(measuredBadge(r), ...ratingBadges(t), ...prunedBadge(b, r, t.name));
-  const opener = openButton(b, r);
-  if (opener.length) item.append(el("div", { class: "takes" }, ...opener));
+  item.append(el("div", { class: "takes" }, ...saveButton(b, t), ...openButton(b, r)));
   item.append(...renderDetails(b, r), ratingForm(b, t));
   return item;
 }
@@ -791,7 +829,7 @@ function renderQueue() {
 async function playTogether() {
   if (!queue.length) return;
   stopAll();
-  $("now").textContent = `Loading ${queue.length} sounds…`;
+  nowPlaying(`Loading ${queue.length} sounds…`);
   const ctx = new AudioContext();
   const buffers = await Promise.all(queue.map(async (q) =>
     ctx.decodeAudioData(await (await fetch(`/audio/${q.hash}`)).arrayBuffer())));
@@ -804,7 +842,7 @@ async function playTogether() {
     gains.push(gain); sources.push(source);
   });
   layer = { ctx, gains, sources };
-  $("now").textContent = `▶ ${queue.length} sounds together${$("q-loop").checked ? ", looping" : ""}`;
+  nowPlaying(`▶ ${queue.length} sounds together${$("q-loop").checked ? ", looping" : ""}`);
 }
 function stopLayer() { if (layer) { layer.ctx.close(); layer = null; } }
 

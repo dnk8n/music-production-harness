@@ -59,9 +59,11 @@ Surge XT installed, the Renoise takes render too, as songs you can open and
 change: `renoise`, the club master; `streaming`, mastered for streaming;
 and `as-written`, the parts without their played feel, kept as a reference.
 In a Linux cloud copy, each block took 70 to 115 seconds to render in
-SuperCollider, and the whole track about 4 minutes; on Dean's Mac, the
-whole track's Renoise take took 40 minutes once it played Surge XT voices
-through the master (2026-12-12).
+SuperCollider, and the whole track about 4 minutes. On Dean's Mac, a
+fresh clone gave the whole track's SuperCollider take in about 3 minutes,
+Python's packages included (2026-12-13), and the whole track's Renoise take
+took 40 minutes once it played Surge XT voices through the master
+(2026-12-12).
 
 ## What Dean thought
 
@@ -745,4 +747,9 @@ Dean's ear is to say by how much it's heard.
 `mph bench export BM-LTFS-05` copies it to `~/Documents`, and the listening
 page's "Save a copy" saves any take where you choose (REQ-FBK-09). The
 README now holds just the six commands from nothing to that file
-(REQ-PRJ-07), and docs/lessons-free-remix.md what this project taught.
+(REQ-PRJ-07), and docs/lessons-free-remix.md what this project taught. On
+Dean's Mac those commands, run as written from a clone with an empty home
+folder, gave the file in Documents in about 3 minutes (the render 172 s,
+Python's packages included), with the same score hash, -10.95 LUFS as
+delivered and every check passed, and the doctor showed nothing missing
+that a render needs.

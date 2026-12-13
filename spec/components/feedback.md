@@ -176,7 +176,8 @@ hold made a hyphen. On the listening page each rendered take in the list,
 and the take that's playing, has a "Save a copy" link. Where the browser can
 ask where to save (Chrome, Edge), Dean picks the folder; elsewhere the
 browser downloads it. The page sends the file as it was made, not the copy
-decoded for playing. `mph bench export BM-ID ... [--variant NAME] [--to
+decoded for playing, and answers a HEAD request for it, as for any of its
+links, with the headers alone. `mph bench export BM-ID ... [--variant NAME] [--to
 FOLDER]` copies the newest delivered file of each take, or of each take
 named, into `--to` (`~/Documents` if it isn't given), making the folder if
 it isn't there. It never writes inside a source (REQ-CAT-01) and never
@@ -188,5 +189,7 @@ renders nothing: a take that isn't rendered, or whose audio was pruned
   end, and easily download a copy to their documents / folder of choice".
   Renders live in `data_dir`, and a new render of a take prunes the one
   before (REQ-RET-01), so a take worth keeping is one to copy out, and a
-  copy kept before stays.
+  copy kept before stays. On Dean's Mac a HEAD request for the link got
+  "501 Unsupported method" (2026-12-13), and a download manager asks that
+  way before it downloads.
 - **Verify:** test

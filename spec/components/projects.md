@@ -110,6 +110,9 @@ are to be set up the same way, outside the box (issue #92).
   "will today render Supercollider version out of the box unless they
   configure renoise (not everyone needs to as they might not have the
   license)". A clone with no config rendered it, mastered, in 4 minutes in
-  a cloud copy, every check passing (2026-12-13).
+  a cloud copy, every check passing (2026-12-13). On Dean's Mac, the
+  README's commands as written, from a clone with an empty home folder,
+  gave the file in Documents in about 3 minutes, Python's packages
+  included, with the same score hash and loudness.
 - **Verify:** measure (the README's commands, as written, on a fresh clone),
   test (the doctor warns about a missing Renoise)

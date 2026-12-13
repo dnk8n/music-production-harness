@@ -371,29 +371,35 @@ def derivatives(conn: sqlite3.Connection) -> list[dict[str, object]]:
 # --- serving ----------------------------------------------------------------------
 
 
+def send(handler: BaseHTTPRequestHandler, response: Response, *, body: bool = True) -> None:
+    """Write a response; a HEAD request gets the same headers and no body."""
+    handler.send_response(response.status)
+    handler.send_header("Content-Type", response.content_type)
+    handler.send_header("Content-Length", str(len(response.body)))
+    for name, value in response.headers.items():
+        handler.send_header(name, value)
+    handler.end_headers()
+    if body:
+        handler.wfile.write(response.body)
+
+
 def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "mph-browse"
 
         def do_GET(self) -> None:  # the method name http.server looks for
-            self._send(app.handle(self.path, dict(self.headers.items())))
+            send(self, app.handle(self.path, dict(self.headers.items())))
+
+        def do_HEAD(self) -> None:  # GET's headers alone, as a download manager asks first
+            send(self, app.handle(self.path, dict(self.headers.items())), body=False)
 
         def do_POST(self) -> None:  # the method name http.server looks for
             length = int(self.headers.get("Content-Length") or 0)
             if length > MAX_BODY:
-                self._send(text(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too big"))
+                send(self, text(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too big"))
                 return
             body = self.rfile.read(length)
-            self._send(app.handle_post(self.path, dict(self.headers.items()), body))
-
-        def _send(self, response: Response) -> None:
-            self.send_response(response.status)
-            self.send_header("Content-Type", response.content_type)
-            self.send_header("Content-Length", str(len(response.body)))
-            for name, value in response.headers.items():
-                self.send_header(name, value)
-            self.end_headers()
-            self.wfile.write(response.body)
+            send(self, app.handle_post(self.path, dict(self.headers.items()), body))
 
         def log_message(self, format: str, *args: object) -> None:
             return  # quiet: the terminal shows the URL and nothing else

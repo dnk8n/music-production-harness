@@ -278,9 +278,11 @@ master. So mph masters a SuperCollider take with a limiter of its own, to
 the score's loudness (REQ-MST-08), the doctor warns rather than fails
 without Renoise, `mph bench export` and the listening page's "Save a copy"
 copy a take to a folder of the user's (REQ-FBK-09), and the README shrank
-to six commands (REQ-PRJ-07). What the free remix taught is in
-[lessons-free-remix.md](lessons-free-remix.md); other free engines are
-issue #92.
+to six commands (REQ-PRJ-07). On Dean's Mac those commands, run as written
+from a clone with an empty home folder, gave the mastered file in Documents
+in about 3 minutes, Python's packages included. What the free remix taught
+is in [lessons-free-remix.md](lessons-free-remix.md); other free engines
+are issue #92.
 
 ## Outside the repo
 

@@ -64,6 +64,13 @@ Mac, started from the thread".
     sounds would change role, tempo, key or form. Run it before merging any
     change to naming rules, search or kit choice, because changed picks void
     Dean's verdicts.
+- To test the README as a new user would (REQ-PRJ-07): `git clone -b <branch>`
+  into `/tmp/mph-quickstart`, set `HOME=/tmp/mph-quickstart/home` on every
+  command so Dean's config, data folder and uv cache stay out of it, install
+  nothing, run the README's commands as written, check the listening page
+  with curl (GET and HEAD), then delete `/tmp/mph-quickstart`. On
+  2026-12-13 the free remix took about 3 minutes from the clone to the file
+  in Documents, Python's packages included.
 - The Lua tests need `luajit` (`brew install luajit`).
 
 ## Rendering

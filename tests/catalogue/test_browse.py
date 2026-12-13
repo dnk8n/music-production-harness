@@ -214,6 +214,7 @@ def test_cmd_browse_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert "Try --port" in capsys.readouterr().err
 
 
+@pytest.mark.req("REQ-FBK-09")
 def test_real_server_answers(setup: tuple[App, FakeRunner, Path]) -> None:
     import http.client  # noqa: PLC0415
     import threading  # noqa: PLC0415
@@ -231,6 +232,12 @@ def test_real_server_answers(setup: tuple[App, FakeRunner, Path]) -> None:
         response = client.getresponse()
         assert (response.status, response.read()) == (206, b"RIFF")
         assert response.getheader("Accept-Ranges") == "bytes"
+        client.request("GET", f"/audio/{WAV}")
+        whole = client.getresponse().read()
+        client.request("HEAD", f"/audio/{WAV}")  # as a download manager asks first
+        head = client.getresponse()
+        assert (head.status, head.read()) == (200, b"")
+        assert head.getheader("Content-Length") == str(len(whole))
         origin = {"Origin": f"http://127.0.0.1:{port}", "Content-Type": "application/json"}
         client.request("POST", "/api/rating", body=b"{}", headers=origin)
         refused = client.getresponse()

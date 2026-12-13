@@ -116,8 +116,18 @@ each round and what Dean heard, and the spec holds each rule with its Why.
 - **A clone renders a finished track out of the box.** With uv and
   SuperCollider, and no config, samples or Renoise, `mph bench render
   BM-LTFS-05` renders the free remix in SuperCollider, mastered by mph's
-  limiter, in a few minutes (REQ-PRJ-07). Renoise is optional, as it needs
-  a licence; other free engines are issue #92.
+  limiter: about 3 minutes on Dean's Mac, Python's packages included
+  (REQ-PRJ-07). Renoise is optional, as it needs a licence; other free
+  engines are issue #92.
+- **Test the README as a stranger would.** Run its commands as written, from
+  a clone in a folder of its own with `HOME` set to an empty one, so nothing
+  of Dean's (config, data folder, uv's cache) helps it along. Testing it
+  that way, on Dean's Mac and in a cloud copy, found two things the unit
+  tests hadn't: the listening page answered a HEAD request with 501, and
+  mph's limiter, Surge XT's patches and the SuperCollider mix weren't part
+  of a take's `inputs`, so a change to them alone wouldn't have rendered a
+  take again (REQ-BEN-14, now checked by a test that walks every module a
+  render runs).
 - **The sounds are clear, not the song.** Every sound is synthesised, so
   its renders are `licence:clear`, but Love Train belongs to its writers
   and publisher: posting a remix of it needs their permission, or a service

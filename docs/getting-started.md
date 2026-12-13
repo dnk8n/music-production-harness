@@ -164,8 +164,10 @@ playing it out on club gear, at about -11 LUFS with true peaks under
 streaming one.
 
 Without Renoise you get its `supercollider` take, which mph's own limiter
-masters to the same loudness (REQ-MST-08): 4 minutes in a cloud copy, where
-it came to -10.95 LUFS with true peaks at -0.3 dBTP, and passed every check. With Renoise
+masters to the same loudness (REQ-MST-08). On Dean's Mac, the README's
+commands took about 3 minutes from the clone to the file in Documents,
+Python's packages included; the take came to -10.95 LUFS with true peaks at
+-0.3 dBTP, and passed every check, as in a cloud copy. With Renoise
 and Surge XT you also get its Renoise takes: `renoise` (the club master,
 with Dean's Surge XT voices), `streaming` (-14 LUFS) and `as-written` (the
 parts as written, for reference). A Renoise take of the whole track takes

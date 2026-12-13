@@ -350,8 +350,9 @@ render could come out different and its rating (REQ-FBK-06) doesn't hold it:
 - it has never been rendered;
 - or it isn't resolved, and since its newest render something that shapes
   it has changed: the take's score, the engine, the audio settings, or the
-  code that renders and measures it (the render and measurement modules,
-  the SuperCollider synth definitions and the Renoise bridge), which each
+  code that renders and measures it (every module a render runs but those
+  that choose its sounds, rate it or decide whether it renders, with the
+  SuperCollider synth definitions and the Renoise bridge), which each
   report records as one digest, `inputs`; or, for a take that chooses its
   sounds afresh (REQ-BEN-15), the sounds it would choose now. Comments,
   docstrings and formatting don't count as changes.
@@ -375,7 +376,10 @@ and `--force-rerender` is how to hear another performance of it.
   another performance nobody asked for (ADR-0016). Kit choice isn't in `inputs`,
   so for a take that chooses afresh mph compares the sounds it would pick
   now with the ones it used: a new sample or a better search still reaches
-  a failed take.
+  a failed take. mph's own limiter (REQ-MST-08), Surge XT's patches and the
+  SuperCollider mix were left out of `inputs` until 2026-12-13, so a change
+  to them alone wouldn't have rendered a take again: a test now walks every
+  module a render runs.
 - **Verify:** test
 
 ### REQ-BEN-15: A passed take keeps its sounds

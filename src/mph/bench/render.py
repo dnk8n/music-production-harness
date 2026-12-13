@@ -57,6 +57,7 @@ from mph.bench import (
     rerender,
     sampling,
     sc,
+    scd,
     syncopation,
 )
 from mph.bench.score import (
@@ -563,6 +564,7 @@ def _passes(
 def _render_supercollider(runner: Runner, tools: sc.Tools, setup: Setup) -> Rendered:
     score, plan, found, work = setup.score, setup.plan, setup.found, setup.folder / "work"
     stems, dry, master, again = _passes(runner, tools, setup)
+    code = scd.write(setup.folder, *_master_pass(setup), f"{score.id} {score.title}")
     templates = template_events(score, found, releases(score, plan))
     ref_plan = replace(plan, score=template_score(score, templates))
     ref_file = sc.render(runner, tools, ref_plan, templates, work / "templates.wav")
@@ -574,9 +576,20 @@ def _render_supercollider(runner: Runner, tools: sc.Tools, setup: Setup) -> Rend
         reference=audio.split(audio.read(ref_file)[0], names),
         templates=templates,
         tools={"scsynth": sc.version(runner, tools)},
+        files={"supercollider": code},  # REQ-BEN-23
         extra_checks=probe(runner, tools, setup.plan, work) + _ducking(setup, stems, dry),
         dry=dry,
     )
+
+
+def _master_pass(setup: Setup) -> tuple[Path, sc.Plan]:
+    """The OSC score of the pass that makes the master, and its plan (as
+    ``_passes`` renders it): a mix's second pass, which renders the master
+    alone; otherwise the one pass, with each voice on its own channels."""
+    work = setup.folder / "work"
+    if setup.score.mixed:
+        return work / "again.osc", replace(setup.plan, master_only=True)
+    return work / "render.osc", setup.plan
 
 
 def _bypassed(runner: Runner, tools: sc.Tools, setup: Setup) -> dict[str, audio.Audio]:
@@ -1692,6 +1705,7 @@ def run(
                 "why": c.reason,
                 "request": kit.request_of(score.voice(c.voice)),
                 "gain_db": gains.get(c.voice, 0.0),
+                **({"file": scd.sample_file(c.voice, c.path)} if c.is_sample else {}),
                 **rendered.sounds.get(c.voice, {}),  # a plug-in's patch (REQ-REN-15)
             }
             for c in choices

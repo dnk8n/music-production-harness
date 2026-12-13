@@ -284,6 +284,22 @@ in about 3 minutes, Python's packages included. What the free remix taught
 is in [lessons-free-remix.md](lessons-free-remix.md); other free engines
 are issue #92.
 
+Later that day Dean asked for more from an export: by default, a bundle of
+the take with its project, stems and the samples it played, so that whoever
+has it can open the take in the software that made it and change it there.
+A take saved from the page or `mph bench export` is now that bundle
+(REQ-FBK-09), and a SuperCollider render writes the take as SuperCollider
+code (REQ-BEN-23): its score as sclang, a bundle of OSC messages a line, and
+a file that renders it with scsynth as mph does. Run with the real
+SuperCollider, that code gave a mixed take's master sample for sample. Two
+things needed care: sclang truncates a time to its OSC time tag where mph
+rounds it, and mph's own `synthdefs.scd` couldn't change, since its text
+names the compiled synths' folder and so every SuperCollider take's score
+hash. Dean also asked that someone could go from one prompt to their agent,
+such as "Install <fork> and use default settings to create a forest
+psytrance track", to a track of their own; the `new-track` skill is that
+route (REQ-PRJ-08), with Dean's example projects off until they're wanted.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

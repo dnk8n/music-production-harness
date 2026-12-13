@@ -753,3 +753,14 @@ folder, gave the file in Documents in about 3 minutes (the render 172 s,
 Python's packages included), with the same score hash, -10.95 LUFS as
 delivered and every check passed, and the doctor showed nothing missing
 that a render needs.
+
+### Saved as bundles
+
+Then Dean asked for every export to be a bundle by default, from the page
+or the command line: the take with its project, its stems and, where it
+played them, its samples and what they were made from, so whoever has it
+can run it in the software that made it and change it there, "In Renoise
+its a UI, in Supercollider its code referencing samples where applicable"
+(2026-12-13). Dean asked for the take approved the day before to be saved
+that way, both its Renoise and its SuperCollider variant (REQ-FBK-09,
+REQ-BEN-23).

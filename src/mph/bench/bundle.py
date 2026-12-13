@@ -1,0 +1,364 @@
+"""A take's bundle (spec/components/feedback.md, REQ-FBK-09).
+
+A bundle holds what it takes to hear a take, open it in the software that made
+it, change it there and render it again: the take's render folder as it was
+made, without work files (a Renoise take's song is in it, and a SuperCollider
+take's code, REQ-BEN-23); the sound files it played and the files mph made
+them from; its project as it was rendered; and a README that says what each
+is. ``mph bench export`` writes it as a folder, and the listening page sends it
+as one zip, written as it is sent (``storedzip``).
+
+Sources are only read (REQ-CAT-01). Git runs through the ``Runner`` seam.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import sqlite3
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from mph import checkout
+from mph.bench import feedback, projects, storedzip
+from mph.bench import scd as code
+from mph.bench.storedzip import Member as Entry  # one file: copied from a path, or data
+from mph.catalogue import provenance
+from mph.proc import Runner
+
+README = "README.md"
+PROJECT = "project"
+WORK = "work"
+PARTIAL = ".mph-partial"  # a bundle being written, renamed when it is whole
+ASSET_HASH = re.compile(r"[0-9a-f]{64}\Z")  # a catalogue sound's hash (BLAKE2b-256)
+REPO = "https://github.com/dnk8n/music-production-harness"
+SURGE = "https://surge-synthesizer.github.io"
+LOUDNESS = "integrated loudness as delivered"  # a mastered take's check (REQ-MST-05)
+LIMITER = "mph's limiter"
+BOOST = re.compile(r"(\d+(?:\.\d+)?) dB of boost")
+
+
+@dataclass(frozen=True, slots=True)
+class Bundle:
+    name: str  # the folder it unpacks to: the take's saved name
+    entries: tuple[Entry, ...]  # named by their paths in the bundle
+    made: datetime  # when the take was rendered, which its zip's files say
+
+
+@dataclass(frozen=True, slots=True)
+class Notes:
+    """What the README says about the parts found while gathering them."""
+
+    sounds: tuple[str, ...] = ()
+    project: str = ""
+
+
+def make(
+    report: Mapping[str, Any],
+    folder: Path,
+    *,
+    runner: Runner,
+    conn: sqlite3.Connection | None,
+    data_dir: Path,
+) -> Bundle:
+    """The bundle of the take rendered into ``folder``."""
+    sounds, said = _sounds(report, conn, data_dir)
+    project, about = _project(report, runner)
+    entries = [*_rendered(folder), *sounds, *project]
+    text = readme(report, entries, Notes(tuple(said), about))
+    name = feedback.saved_name(dict(report), "")
+    return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report))
+
+
+def _made(report: Mapping[str, Any]) -> datetime:
+    try:
+        return datetime.fromisoformat(str(report.get("rendered_at")))
+    except ValueError:
+        return datetime.now(UTC)
+
+
+def _rendered(folder: Path) -> list[Entry]:
+    """The render folder as it was made, without its work files (REQ-RET-03)."""
+    found = (p for p in sorted(folder.rglob("*")) if p.is_file())
+    return [
+        Entry(p.relative_to(folder).as_posix(), p)
+        for p in found
+        if p.relative_to(folder).parts[0] != WORK
+    ]
+
+
+def plays_a_file(entry: Mapping[str, Any]) -> bool:
+    """A kit entry for a sound file: it names the file in the bundle, or, in a
+    report from before that, its hash is a catalogue sound's. A plug-in's patch
+    has a hash of its own, and a synth none."""
+    return "file" in entry or bool(ASSET_HASH.match(str(entry.get("hash") or "")))
+
+
+def _sounds(
+    report: Mapping[str, Any], conn: sqlite3.Connection | None, data_dir: Path
+) -> tuple[list[Entry], list[str]]:
+    """Each sound file the take played, and the files mph made it from."""
+    entries: list[Entry] = []
+    said: list[str] = []
+    for kit in (k for k in report.get("kit", []) if plays_a_file(k)):
+        voice, digest = str(kit["voice"]), str(kit["hash"])
+        found = provenance.locate(conn, data_dir, digest) if conn else None
+        if found is None or not found.is_file():
+            said.append(f"- {voice}: {kit['sound']} ({digest[:12]}) isn't on this computer")
+            continue
+        name = str(kit.get("file") or code.sample_file(voice, str(found)))
+        entries.append(Entry(name, found))
+        said.append(f"- `{name}`: {voice}, {kit['sound']} (licence: {kit.get('licence', '?')})")
+        if conn is not None:
+            made_from, notes = _made_from(conn, data_dir, voice, digest)
+            entries += made_from
+            said += notes
+    return entries, said
+
+
+def _made_from(
+    conn: sqlite3.Connection, data_dir: Path, voice: str, digest: str
+) -> tuple[list[Entry], list[str]]:
+    """The files mph made a sound from, however many steps back, in
+    ``samples/<voice>/from/``."""
+    entries: list[Entry] = []
+    said: list[str] = []
+    for node in _ancestors(conn, digest):
+        path = provenance.locate(conn, data_dir, node.digest)
+        if path is None or not path.is_file():
+            said.append(f"  - made from {node.label} ({node.digest[:12]}), not on this computer")
+            continue
+        name = f"samples/{voice}/from/{path.name}"
+        if any(e.name == name for e in entries):  # two files of that name
+            name = f"samples/{voice}/from/{path.stem} {node.digest[:8]}{path.suffix}"
+        entries.append(Entry(name, path))
+        said.append(f"  - made from `{name}`: {node.label}")
+    return entries, said
+
+
+def _ancestors(conn: sqlite3.Connection, digest: str) -> Iterator[provenance.Node]:
+    seen: set[str] = set()
+    todo = list(provenance.lineage_tree(conn, digest).inputs)
+    while todo:
+        node = todo.pop(0)
+        if node.digest not in seen:
+            seen.add(node.digest)
+            yield node
+            todo += node.inputs
+
+
+def _project(report: Mapping[str, Any], runner: Runner) -> tuple[list[Entry], str]:
+    """The take's project: one in mph's repo as at the commit the take was
+    rendered from, if the checkout has that commit; otherwise as it is now."""
+    try:
+        project = projects.current().owner(str(report["id"]))
+    except projects.ProjectError as missing:
+        return [], f"isn't here ({missing}), so it isn't in the bundle"
+    state = report.get("checkout") or {}
+    commit = str(state.get("commit") or "")
+    folder = project.folder.resolve()
+    if not folder.is_relative_to(checkout.ROOT):
+        return _now(folder), "a project of your own, as it is now"
+    then = _at_commit(runner, folder.relative_to(checkout.ROOT).as_posix(), commit)
+    if then is not None:
+        changed = " (with changes not committed then)" if state.get("uncommitted") else ""
+        return then, f"as it was at commit {commit[:7]}{changed}, which the take was rendered from"
+    if not commit:
+        return _now(folder), "as it is now: the take's report doesn't name a commit"
+    return _now(
+        folder
+    ), "as it is now: this checkout doesn't have the commit the take was rendered from"
+
+
+def _now(folder: Path) -> list[Entry]:
+    files = [p for p in sorted(folder.rglob("*")) if p.is_file()]
+    return [Entry(f"{PROJECT}/{p.relative_to(folder).as_posix()}", p) for p in files]
+
+
+def _at_commit(runner: Runner, inside: str, commit: str) -> list[Entry] | None:
+    """The files of the project at ``inside`` (in the repo) at ``commit``."""
+    if not commit:
+        return None
+    git = ["git", "-C", str(checkout.ROOT)]
+    listed = runner.run([*git, "ls-tree", "-r", "-z", "--name-only", commit, "--", inside])
+    names = [n for n in listed.stdout.split("\0") if n] if listed.ok else []
+    entries = []
+    for name in names:
+        shown = runner.capture([*git, "show", f"{commit}:{name}"])  # bytes, as committed
+        if not shown.ok:
+            return None
+        relative = PurePosixPath(name).relative_to(inside)
+        entries.append(Entry(f"{PROJECT}/{relative}", data=shown.data))
+    return entries or None
+
+
+# --- the README -----------------------------------------------------------------------
+
+
+def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) -> str:
+    take = report.get("variant_title") or feedback.variant_of_report(dict(report))
+    named = " ".join(str(part) for part in (report["id"], report.get("title")) if part)
+    title = f"{named} ({take})"
+    files = report.get("files", {})
+    parts = [
+        f"# {title}\n\n{_summary(report)}\n\n## What's here\n\n{_table(report, entries)}",
+        _renoise(report) if files.get("project") else "",
+        _supercollider(report) if files.get("supercollider") else "",
+        "## Sound files\n\n" + "\n".join(notes.sounds) if notes.sounds else "",
+        _again(report, notes.project),
+    ]
+    return "\n\n".join(p for p in parts if p) + "\n"
+
+
+def _summary(report: Mapping[str, Any]) -> str:
+    state = report.get("checkout") or {}
+    commit = str(state.get("commit") or "")[:7]
+    made = f"from mph at commit {commit}" if commit else "from mph"
+    checks = report.get("measurements", [])
+    failed = sum(not c["passed"] for c in checks)
+    verdict = "every check passed" if not failed else f"{failed} of {len(checks)} checks failed"
+    levels = report.get("levels", {})
+    trim = float(report.get("delivery_gain_db") or 0.0)
+    after = f", then {trim:+g} dB on the way out" if trim else ""
+    when = _made(report).astimezone(UTC).strftime("%Y-%m-%d at %H:%M UTC")
+    return (
+        f"mph rendered this take on {when} {made}: score "
+        f"{report['score_hash']}, {len(checks)} checks, {verdict}. The master measured "
+        f"{levels.get('integrated_lufs', '?')} LUFS, true peak "
+        f"{levels.get('true_peak_dbtp', '?')} dBTP{after}, and it was delivered as a "
+        f"48 kHz / 24-bit AIFF. Its sounds: {report.get('licence_marker', '?')}."
+    )
+
+
+def _table(report: Mapping[str, Any], entries: Sequence[Entry]) -> str:
+    files = report.get("files", {})
+    have = {e.name.split("/")[0] for e in entries}
+    rate = report.get("production_rate", "?")
+    rows = [
+        (files.get("delivery", ""), "the take as delivered"),
+        ("master.wav", f"the master before delivery: 32-bit float, {rate} Hz"),
+        ("stems/", "each voice alone"),
+        ("sounds/", "each sound alone, as the listening page plays it"),
+        ("report.json", "every check and measurement, and each sound the take used"),
+        (files.get("project", ""), "the Renoise song (below)"),
+        (files.get("renoise_devices", ""), "what each Renoise device was set to"),
+        (code.FOLDER + "/", "the take as SuperCollider code (below)"),
+        ("samples/", "the sound files the take played (below)"),
+        (PROJECT + "/", "its mph project, to render it again (below)"),
+    ]
+    shown = [(n, what) for n, what in rows if n and n.rstrip("/") in have]
+    return "| File | What it is |\n|---|---|\n" + "\n".join(f"| `{n}` | {w} |" for n, w in shown)
+
+
+def _renoise(report: Mapping[str, Any]) -> str:
+    song = report["files"]["project"]
+    kit = report.get("kit", [])
+    plugged = sorted({str(k["sound"]).split(":")[0] for k in kit if "turned" in k})
+    needs = (
+        f" Voices that play a plug-in need it installed: {', '.join(plugged)}"
+        + (f" (free: {SURGE})" if "Surge XT" in plugged else "")
+        + ". Their patches and knob settings are saved in the song."
+        if plugged
+        else ""
+    )
+    chancy = sorted(str(k["voice"]) for k in kit if k.get("chance"))
+    chance = (
+        f" {', '.join(chancy)} play by chance, so each render of the song plays them a"
+        " little differently; the delivered file is the performance this take kept."
+        if chancy
+        else ""
+    )
+    return (
+        f"## Open it in Renoise\n\nOpen `{song}` in Renoise 3.5 or later to play it, change "
+        f"it by hand and render it. Its samples are inside the song.{needs}{chance}"
+    )
+
+
+def _delivered(report: Mapping[str, Any]) -> str:
+    """What mph did to the master on its way out, as the take's report says."""
+    trim = float(report.get("delivery_gain_db") or 0.0)
+    turned = f", turned {trim:+g} dB to keep its true peaks under the ceiling" if trim else ""
+    return f"mph delivered it as a 48 kHz / 24-bit AIFF{turned}"
+
+
+def limited(report: Mapping[str, Any]) -> str:
+    """What mph's own limiter did to a SuperCollider take's master (REQ-MST-08),
+    from the take's loudness check, or "" when it didn't master the take."""
+    for check in report.get("measurements", []):
+        note = str(check.get("note") or "")
+        boost = BOOST.search(note)
+        if str(check["name"]).startswith(LOUDNESS) and LIMITER in note and boost:
+            trim = float(report.get("delivery_gain_db") or 0.0)
+            turned = f", turned {trim:+g} dB on the way out," if trim else ""
+            return (
+                f"mph's own limiter then mastered it into `master.wav` with {boost[1]} dB of"
+                f" boost{turned} to {check['value']} LUFS as delivered"
+            )
+    return ""
+
+
+def _supercollider(report: Mapping[str, Any]) -> str:
+    runner = PurePosixPath(str(report["files"]["supercollider"])).name
+    mastered = limited(report)
+    made = (
+        f"the master as it was before mph's limiter. {mastered}, a 48 kHz / 24-bit AIFF."
+        if mastered
+        else f"the take's `master.wav`, sample for sample. {_delivered(report)}."
+    )
+    return (
+        "## Run it in SuperCollider\n\n"
+        f"Open `{code.FOLDER}/{runner}` in SuperCollider 3.13 or later and run it (click"
+        " inside its parentheses and press Cmd-Return), or run"
+        f" `sclang {runner}` in `{code.FOLDER}/`. It compiles the synths in"
+        f" `{code.SYNTHDEFS}`, reads `{code.SCORE}` (a bundle of OSC messages a line: every"
+        " note, hit and move of the take) and renders it with SuperCollider's own"
+        f" non-realtime mode into `{code.FOLDER}/{code.MIX}`: {made} Change a synth in"
+        f" `{code.SYNTHDEFS}` or a note in `{code.SCORE}` and run it again."
+    )
+
+
+def _again(report: Mapping[str, Any], project: str) -> str:
+    take = feedback.variant_of_report(dict(report))
+    return (
+        f"## Render it again with mph\n\n`{PROJECT}/` holds the take's project, {project}. "
+        f"With mph ({REPO}, or a fork), put it in a folder of your projects "
+        "(`[projects].folders` in mph's config, docs/getting-started.md) and run "
+        f"`uv run mph bench render {report['id']} --variant {take}`."
+    )
+
+
+# --- writing ------------------------------------------------------------------------
+
+
+def write_folder(bundle: Bundle, target: Path) -> Path:
+    """Writes the bundle into ``target``, which must not exist yet: under a
+    temporary name first, renamed when it is whole."""
+    partial = target.with_name(target.name + PARTIAL)
+    shutil.rmtree(partial, ignore_errors=True)  # an export that stopped half way
+    for entry in bundle.entries:
+        out = partial / entry.name
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if entry.path is None:
+            out.write_bytes(entry.data)
+        else:
+            shutil.copyfile(entry.path, out)
+    partial.rename(target)
+    return target
+
+
+def _members(bundle: Bundle) -> list[Entry]:
+    return [Entry(f"{bundle.name}/{e.name}", e.path, e.data) for e in bundle.entries]
+
+
+def zip_length(bundle: Bundle) -> int:
+    """The length of the bundle's zip, before it is written."""
+    return storedzip.length(_members(bundle))
+
+
+def write_zip(bundle: Bundle, stream: storedzip.Sink) -> int:
+    """Writes the bundle to ``stream`` as one zip, as it goes: the stream
+    needn't seek, so a web page can save it as it arrives."""
+    return storedzip.write(_members(bundle), stream, bundle.made)

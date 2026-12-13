@@ -20,16 +20,32 @@ uv run mph bench export BM-LTFS-05
 ```
 
 Your Documents folder now holds `BM-LTFS-05 Remix 1 for everyone, the whole
-track (in SuperCollider).aiff`: an 8-minute Detroit techno remix of Love
-Train, every sound synthesised, mastered for the club. The render takes a
-few minutes. Without Renoise, the takes that need it are skipped, and say
-so. The sounds are free to share; the song belongs to its writers and
-publisher, so ask them before you post it. To listen, rate takes and save
-copies in your browser:
+track (in SuperCollider)`: an 8-minute Detroit techno remix of Love Train as
+a 48 kHz / 24-bit AIFF, every sound synthesised, mastered for the club, with
+its stems, the SuperCollider code that renders it, its project and a README.
+The render takes a few minutes. Without Renoise, the takes that need it are
+skipped, and say so. The sounds are free to share; the song belongs to its
+writers and publisher, so ask them before you post it. To listen, rate takes
+and save copies in your browser:
 
 ```sh
 uv run mph bench serve
 ```
+
+## Or ask your agent
+
+With an AI agent that works in a terminal, such as Claude Code, one prompt
+does it all, from installing to a track of your own, skipping the examples:
+
+> Install https://github.com/dnk8n/music-production-harness and use default
+> settings to create a forest psytrance track
+
+Use your fork's URL if you have one. The agent follows
+[.claude/skills/new-track/SKILL.md](.claude/skills/new-track/SKILL.md)
+([AGENTS.md](AGENTS.md) points other agents there): it researches the genre,
+writes the track as a project of yours from what mph has learned about
+syncopation, mixing and mastering, renders it until every check passes,
+and saves it in Documents.
 
 ## Next
 

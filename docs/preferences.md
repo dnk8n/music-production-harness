@@ -14,6 +14,8 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Free tools first; paid services plug in through config, with local fallbacks | spec/vision.md |
 | A fresh clone renders a finished track out of the box, in SuperCollider; Renoise is optional, since not everyone has its licence, and other free engines are set up beyond the box later (2026-12-13) | REQ-PRJ-07, REQ-MST-08, issue #92 |
 | The README is the shortest path to a freshly rendered track in your own folder; the rest goes in docs/getting-started.md (2026-12-13) | REQ-PRJ-07, README.md |
+| A take is exported as a bundle by default, from the page or the command line: its files as made, its stems, its Renoise song or SuperCollider code, the sound files it played and what they were made from, and its project, so it can be opened, changed and rendered again in the software that made it; the audio alone is an option (2026-12-13) | REQ-FBK-09, REQ-BEN-23 |
+| Someone can go from one prompt to their agent ("install this and create a forest psytrance track") to a track of their own, using what mph has learned and what the agent learns of the genre, with Dean's example projects off until they want them (2026-12-13) | REQ-PRJ-08, the `new-track` skill |
 | Private use; a track whose every ingredient is publishable is marked `licence:clear` | spec/vision.md, REQ-MST-04 |
 | Benchmarks pass Dean's ear before any track gets a spec | spec/vision.md, spec/components/benchmarks.md |
 | Renoise holds the patterns, as songs a person can open and change; SuperCollider makes sounds and coded parts | ADR-0009 |

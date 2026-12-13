@@ -168,28 +168,67 @@ query channel (REQ-QRY-12) and build it as a spec and score change.
   keeps them unique and in the spec's form, without Dean looking them up.
 - **Verify:** test
 
-### REQ-FBK-09: Save a copy of a take
-A take's delivered file can be copied out of `data_dir` to keep, named for
-its benchmark, title and take, like `BM-LTFS-05 Remix 1 for everyone, the
-whole track (in SuperCollider).aiff`, with any character a file name can't
-hold made a hyphen. On the listening page each rendered take in the list,
-and the take that's playing, has a "Save a copy" link. Where the browser can
-ask where to save (Chrome, Edge), Dean picks the folder; elsewhere the
-browser downloads it. The page sends the file as it was made, not the copy
-decoded for playing, and answers a HEAD request for it, as for any of its
-links, with the headers alone. `mph bench export BM-ID ... [--variant NAME] [--to
-FOLDER]` copies the newest delivered file of each take, or of each take
-named, into `--to` (`~/Documents` if it isn't given), making the folder if
-it isn't there. It never writes inside a source (REQ-CAT-01) and never
-overwrites a file: the same take already there isn't copied again, and a
-different file with the name gets the copy beside it as "name 2". It
-renders nothing: a take that isn't rendered, or whose audio was pruned
-(REQ-RET-01), is named with the command that renders it, and it exits 1.
+### REQ-FBK-09: Save a copy of a take, as a bundle
+A take can be copied out of `data_dir` to keep, and by default it goes as a
+bundle: a folder named for its benchmark, title and take, like
+`BM-LTFS-05 Remix 1 for everyone, the whole track (in SuperCollider)`, with
+any character a file name can't hold made a hyphen. A bundle holds what it
+takes to hear the take, open it in the software that made it, change it
+there and render it again:
+- the take's render folder as it was made (its delivered file, master,
+  stems, each sound alone and its report, REQ-BEN-06), without work files;
+- a Renoise take's song, `<id>.xrns`, with its samples and its plug-ins'
+  settings inside;
+- a SuperCollider take's code, `supercollider/` (REQ-BEN-23);
+- where the take played sounds from files, each one as it played
+  (`samples/<voice>/`), and, for one mph made from another file (a stem, a
+  trim), the files it was made from (`samples/<voice>/from/`), found in the
+  catalogue by their hash (REQ-CAT-06);
+- the take's project as it was rendered (`project/`): its `project.toml`,
+  scores and README, from the commit the take's report names when the
+  checkout has that commit, or else as they are now;
+- `README.md`: what the take is (benchmark, take, score hash, when and from
+  which commit it was rendered, its checks, levels and licence marker), what
+  each file is, and how to open, change and render it again in Renoise, in
+  SuperCollider or with mph, with what mph's limiter and delivery did.
+
+On the listening page each rendered take in the list, and the take that's
+playing, has a "Save a copy" link, which saves the bundle as one zip, and an
+"audio only" link for the delivered file alone. Where the browser can ask
+where to save (Chrome, Edge), Dean picks the folder; elsewhere the browser
+downloads it. The page sends the files as they were made, not the copies
+decoded for playing. The zip is written as it is sent, so a take of a few
+gigabytes starts saving at once. Its files are stored, not compressed, and
+each one's CRC and size are in its own header, read just before it is sent:
+the zip needs no data descriptors, which some unzip tools can't read after a
+stored file, its length is known before it is sent, so the page shows how
+far along a save is, and ZIP64 records hold what is too big for the plain
+ones. Every link answers a HEAD request with the headers alone.
+
+`mph bench export BM-ID ... [--variant NAME] [--render HASH] [--to FOLDER]
+[--audio-only]` exports the newest render of each take, or of each take
+named, or each render named by its score hash, which may be a take the
+score no longer makes, into `--to` (`~/Documents` if it isn't given),
+making the folder if it isn't there. `--audio-only` copies the delivered
+file alone. It never writes inside a source (REQ-CAT-01) and never
+overwrites: the same take already there (the same report) isn't copied
+again, and a different one with the name gets the copy beside it as
+"name 2". A bundle is written under a temporary name and renamed when it is
+whole. It renders nothing: a take that isn't rendered, or whose audio was
+pruned (REQ-RET-01), is named with the command that renders it, and it
+exits 1.
 - **Why:** Dean, 2026-12-13: a new user should "Explore using the front
   end, and easily download a copy to their documents / folder of choice".
-  Renders live in `data_dir`, and a new render of a take prunes the one
-  before (REQ-RET-01), so a take worth keeping is one to copy out, and a
-  copy kept before stays. On Dean's Mac a HEAD request for the link got
-  "501 Unsupported method" (2026-12-13), and a download manager asks that
-  way before it downloads.
+  Then: "With the export from web or cli, by default include bundle of
+  related project files, stems, and where applicable original samples and
+  derivitives for that take. With this bundle they could run their take in
+  respective software, and have full ability to make edits (e.g. In
+  Renoise its a UI, in Supercollider its code referencing samples where
+  applicable)." Renders live in `data_dir`, and a new render of a take
+  prunes the one before (REQ-RET-01), so a take worth keeping is one to copy
+  out, and a copy kept before stays. The take Dean approved can be one the
+  score has since moved past, as BM-LTFS-05's club master was when it
+  became the track's own master, so a render is named by its hash. On
+  Dean's Mac a HEAD request for the link got "501 Unsupported method"
+  (2026-12-13), and a download manager asks that way before it downloads.
 - **Verify:** test

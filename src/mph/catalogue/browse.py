@@ -33,6 +33,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from mph.bench import feedback, jit
+from mph.bench.storedzip import Sink
 from mph.catalogue import db, provenance, search
 from mph.proc import Runner
 from mph.renoise import bridge
@@ -54,6 +55,7 @@ POST_PATHS = frozenset(
     {"/api/rating", "/api/idea", "/api/idea-drop", "/api/open-project", "/api/render"}
 )
 DECODE_TO_WAV = ("-c:a", "pcm_f32le", "-f", "wav", "-")  # float, native rate, to a pipe
+BUNDLE = "bundle.zip"  # a take's bundle, as the page saves it (REQ-FBK-09)
 
 
 @dataclass(slots=True)
@@ -62,6 +64,8 @@ class Response:
     body: bytes = b""
     content_type: str = "text/plain; charset=utf-8"
     headers: dict[str, str] = field(default_factory=dict)
+    stream: Callable[[Sink], object] | None = None  # writes a body too big to hold
+    length: int = 0  # the streamed body's length
 
 
 def text(status: HTTPStatus, message: str) -> Response:
@@ -238,21 +242,46 @@ class App:
             return partial(body, "audio/wav", range_header)
         return partial(found.read_bytes(), mime, range_header)
 
-    def _save_copy(self, path: str) -> Response:
-        """A take's delivered file as it was made, named for the take, to keep
-        wherever Dean likes (REQ-FBK-09). Nothing is decoded or converted."""
+    def _save_copy(self, conn: sqlite3.Connection, path: str) -> Response:
+        """A take to keep wherever Dean likes (REQ-FBK-09), named for the take:
+        its bundle as one zip, or its delivered file as it was made. Nothing is
+        decoded or converted."""
         parts = path.removeprefix("/bench/").split("/", 2)
-        whole = len(parts) == 3  # noqa: PLR2004 - id / render hash / file
+        if len(parts) == 3 and parts[2] == BUNDLE:  # noqa: PLR2004 - id / render hash / file
+            return self._save_bundle(conn, parts[0], parts[1])
+        whole = len(parts) == 3  # noqa: PLR2004
         found = feedback.save_copy(self._renders, parts[0], parts[1]) if whole else None
         if found is None or found[0].name != parts[2]:
             return text(HTTPStatus.NOT_FOUND, "no such take, or its audio was pruned")
         file, name = found
-        plain = re.sub(r"[^ -~]", "-", name)  # for browsers that skip filename*
-        saved_as = f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
-        headers = {"Content-Disposition": saved_as, "Cache-Control": "no-store"}
         mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
         with file.open("rb") as fh:  # read-only
-            return Response(HTTPStatus.OK, fh.read(), mime, headers)
+            return Response(HTTPStatus.OK, fh.read(), mime, saved_as(name))
+
+    def _save_bundle(
+        self, conn: sqlite3.Connection, benchmark_id: str, render_hash: str
+    ) -> Response:
+        """The take's bundle as one zip, written as it is sent: a whole track's
+        is gigabytes."""
+        from mph.bench import bundle  # noqa: PLC0415 - only a save needs it
+
+        report = feedback.report_of(self._renders, benchmark_id, render_hash)
+        if report is None or feedback.delivered(self._renders, report) is None:
+            return text(HTTPStatus.NOT_FOUND, "no such take, or its audio was pruned")
+        made = bundle.make(
+            report,
+            self._renders / benchmark_id / render_hash,
+            runner=self._runner,
+            conn=conn,
+            data_dir=self._data_dir,
+        )
+        return Response(
+            HTTPStatus.OK,
+            content_type="application/zip",
+            headers=saved_as(f"{made.name}.zip"),
+            stream=lambda out: bundle.write_zip(made, out),
+            length=bundle.zip_length(made),
+        )
 
     def _route(
         self,
@@ -272,7 +301,7 @@ class App:
             return exact[path]()
         if path.startswith("/bench/"):
             if params.get("save"):
-                return self._save_copy(path)
+                return self._save_copy(conn, path)
             return self._bench_audio(path, headers.get("Range"))
         if path.startswith(("/audio/", "/api/lineage/")):
             return self._sound(conn, path, headers)
@@ -331,6 +360,15 @@ class App:
         return result.data
 
 
+def saved_as(name: str) -> dict[str, str]:
+    """Headers that save a response as a file named ``name``."""
+    plain = re.sub(r"[^ -~]", "-", name)  # for browsers that skip filename*
+    return {
+        "Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-store",
+    }
+
+
 def partial(body: bytes, mime: str, range_header: str | None) -> Response:
     """Whole body, or the requested slice: browsers need ranges to seek."""
     headers = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
@@ -375,12 +413,20 @@ def send(handler: BaseHTTPRequestHandler, response: Response, *, body: bool = Tr
     """Write a response; a HEAD request gets the same headers and no body."""
     handler.send_response(response.status)
     handler.send_header("Content-Type", response.content_type)
-    handler.send_header("Content-Length", str(len(response.body)))
+    length = response.length if response.stream else len(response.body)
+    handler.send_header("Content-Length", str(length))
     for name, value in response.headers.items():
         handler.send_header(name, value)
     handler.end_headers()
-    if body:
+    if not body:
+        return
+    if response.stream is None:
         handler.wfile.write(response.body)
+        return
+    try:
+        response.stream(handler.wfile)
+    except OSError:  # the browser stopped the save, or a file changed under it
+        handler.close_connection = True
 
 
 def make_handler(app: App) -> type[BaseHTTPRequestHandler]:

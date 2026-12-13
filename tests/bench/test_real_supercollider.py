@@ -465,3 +465,51 @@ def test_phrases_sing_and_pass_with_real_supercollider(
     gains = {k["voice"]: k["gain_db"] for k in outcome.report["kit"]}  # type: ignore[attr-defined]
     if synth != "mph_horn":
         assert all(low < gain < high for gain in gains.values()), gains
+
+
+# --- a take's code (REQ-BEN-23) -------------------------------------------------------------
+
+
+def _run_code(real: SubprocessRunner, folder: Path, benchmark_id: str) -> Path:
+    """Runs the take's own code with sclang, as someone without mph would."""
+    tools = sc.find_tools(real)
+    assert tools is not None
+    code = folder / "supercollider"
+    ran = real.run([tools.sclang, str(code / f"{benchmark_id}.scd")])
+    assert ran.ok, (ran.stdout + ran.stderr)[-2000:]
+    return code
+
+
+@pytest.mark.req("REQ-BEN-23")
+def test_a_mixed_takes_code_renders_its_master_sample_for_sample(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loaded = score.load_text(NEW_SYNTHS)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run(
+        loaded.id, cfg_for(tmp_path, rate=RATE), real, None, engine="supercollider"
+    )
+    assert outcome.report["files"]["supercollider"] == "supercollider/BM-SYNTHS.scd"  # type: ignore[index]
+    code = _run_code(real, outcome.folder, loaded.id)
+    mix, rate = audio.read(code / "mix.wav")
+    master, _ = audio.read(outcome.folder / "master.wav")
+    assert rate == RATE
+    assert np.array_equal(mix, master)
+
+
+@pytest.mark.req("REQ-BEN-23")
+def test_an_unmixed_takes_code_renders_each_voice_and_their_sum(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    outcome = render.run(
+        "BM-DRUM-02", cfg_for(tmp_path, rate=RATE), real, None, engine="supercollider"
+    )
+    code = _run_code(real, outcome.folder, "BM-DRUM-02")
+    voices, _ = audio.read(code / "voices.wav")
+    for n, voice in enumerate(score.load("BM-DRUM-02").voices):
+        stem, _ = audio.read(outcome.folder / "stems" / f"{voice.name}.wav")
+        assert np.array_equal(voices[:, 2 * n : 2 * n + 2], stem), voice.name
+    mix, _ = audio.read(code / "mix.wav")
+    master, _ = audio.read(outcome.folder / "master.wav")
+    assert mix.shape == master.shape
+    assert float(np.abs(mix - master).max()) < 1e-6  # summed in 32 bits, not 64

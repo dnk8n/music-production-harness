@@ -47,6 +47,7 @@ CODE = (
     "bench/render.py",
     "bench/sampling.py",
     "bench/sc.py",
+    "bench/scd.py",
     "bench/scmix.py",
     "bench/score.py",
     "bench/syncopation.py",

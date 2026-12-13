@@ -3,7 +3,11 @@
 This guide takes you from a fresh Mac to a mastered track in a folder of
 yours, then through everything else mph can use: Renoise, your own samples,
 free sounds from the web, and Claude. The [README](../README.md) is the
-short version: six commands to a rendered track.
+short version: six commands to a rendered track. With an AI agent such as
+Claude Code, one prompt can do it all instead, and make a track of your own
+in a genre you name: see the README's "Or ask your agent" and the
+[`new-track` skill](../.claude/skills/new-track/SKILL.md) it follows
+(REQ-PRJ-08).
 
 It assumes a Mac like Dean's ([reference-mac.md](reference-mac.md)): Apple
 Silicon, macOS and some free disk space. mph runs on macOS; its code checks
@@ -229,19 +233,34 @@ measurements, the sounds it used, and each sound's part on its own.
 ![The listening page](images/benchmarks-page.png)
 
 **Save a copy** sits under the player while a take plays, and beside each
-take in its list. In Chrome or Edge it asks where to save; in Safari and
-Firefox it downloads, named for the benchmark and take. The command line
-does the same:
+take in its list. It saves the take as a bundle, one zip named for the
+benchmark and take; **audio only** beside it saves just its AIFF. In Chrome
+or Edge it asks where to save, and says how far along it is; in Safari and
+Firefox it downloads. The command line does the same, as a folder:
 
 ```sh
 uv run mph bench export BM-LTFS-05                        # every take, to ~/Documents
 uv run mph bench export BM-LTFS-05 --variant supercollider --to ~/Music/mph
+uv run mph bench export BM-LTFS-05 --render c30ef53ad294e80f   # any render still kept, by its hash
+uv run mph bench export BM-LTFS-05 --audio-only           # just each take's AIFF
 ```
 
-A copy is the take's delivered AIFF, as it was made. Copy a take you want to
-keep: mph keeps only the newest render of each take, and makes it again
-when needed (spec/components/retention.md). `export` never overwrites a
-file: a different take with the same name is saved beside it as "name 2".
+A bundle holds the take as it was made (the AIFF, its master and stems,
+each sound alone, its report), what made it, and what it takes to change it
+(REQ-FBK-09):
+
+| In the bundle | What it is |
+|---|---|
+| `README.md` | what the take is, what each file is, and how to open, change and render it again |
+| `<id>.xrns` | a Renoise take's song, its samples and plug-in settings inside: open it in Renoise |
+| `supercollider/` | a SuperCollider take as code: `sclang <id>.scd` there renders it again without mph, sample for sample, before mph's limiter (REQ-BEN-23) |
+| `samples/` | the sound files the take played, and the files mph made them from |
+| `project/` | its project as it was rendered, to render it again with mph |
+
+Save a take you want to keep: mph keeps only the newest render of each take,
+and makes it again when needed (spec/components/retention.md). `export`
+never overwrites: a different take with the same name is saved beside it as
+"name 2", and the same take already there isn't saved again.
 
 On the page you rate each take 0 to 5 stars (3 or more is a pass) and mark
 it resolved or unresolved, with notes. A resolved take renders again only

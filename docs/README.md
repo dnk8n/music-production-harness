@@ -29,7 +29,7 @@ where a page here and the spec differ, the spec wins.
 | [src/mph/](../src/mph/) | the code |
 | [tests/](../tests/) | the tests, each linked to its requirement |
 | [scripts/](../scripts/) | checks that run whole: `mac-check`, `renoise-check`, `kit-diff`, `cloud-check` |
-| [.claude/skills/](../.claude/skills/) | how agents do recurring work: `cloud-checks`, `mac-work`, `renoise-bridge`, `pick-sounds`, `remix` |
+| [.claude/skills/](../.claude/skills/) | how agents do recurring work: `cloud-checks`, `mac-work`, `renoise-bridge`, `pick-sounds`, `remix`, and `new-track` (a track of someone's own, from one prompt; [AGENTS.md](../AGENTS.md) points other agents to it) |
 | [CLAUDE.md](../CLAUDE.md) | the short rules every agent follows |
 
 Nothing binary is kept in git except the images here (REQ-ENG-10). Sounds,

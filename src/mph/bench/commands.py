@@ -13,6 +13,7 @@ import sqlite3
 import sys
 from collections.abc import Sequence
 from contextlib import closing, nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -34,7 +35,12 @@ def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner, home: Path) 
     if args.action == "report":
         return cmd_report(cfg, args.id)
     if args.action == "export":
-        return cmd_export(cfg, args.ids, variants=args.variant, to=args.to)
+        return cmd_export(
+            cfg,
+            runner,
+            args.ids,
+            Export(args.variant, args.render, args.to, audio_only=args.audio_only),
+        )
     if args.action == "serve":
         return catalogue_commands.cmd_browse(
             cfg,
@@ -125,11 +131,21 @@ def _jobs(ids: Sequence[str], variants: Sequence[str]) -> list[tuple[str, str, b
     return jobs
 
 
-def cmd_export(cfg: Config, ids: Sequence[str], *, variants: Sequence[str] = (), to: Path) -> int:
-    """Copies the newest delivered file of each take asked for into ``to``,
-    named for its benchmark and take (REQ-FBK-09). It renders nothing, and
-    never writes into a source folder (REQ-CAT-01)."""
-    folder = to.expanduser()
+@dataclass(frozen=True, slots=True)
+class Export:
+    """What ``mph bench export`` was asked for (REQ-FBK-09)."""
+
+    variants: Sequence[str] = ()  # just these takes
+    renders: Sequence[str] = ()  # just these renders, by score hash
+    to: Path = Path("~/Documents")
+    audio_only: bool = False  # the delivered file alone, not the bundle
+
+
+def cmd_export(cfg: Config, runner: Runner, ids: Sequence[str], asked: Export) -> int:
+    """Exports the newest render of each take asked for, or the renders named,
+    into ``asked.to``: as a bundle (REQ-FBK-09), or the delivered file alone.
+    It renders nothing, and never writes into a source folder (REQ-CAT-01)."""
+    folder = asked.to.expanduser()
     held = [s.id for s in cfg.sources if s.local_path and _inside(folder, s.local_path)]
     if held:
         print(f"{folder} is in the source {held[0]}, which mph never writes to", file=sys.stderr)
@@ -138,7 +154,9 @@ def cmd_export(cfg: Config, ids: Sequence[str], *, variants: Sequence[str] = (),
     if unknown:
         print(f"no such benchmark: {', '.join(unknown)} (see `mph bench list`)", file=sys.stderr)
         return 2
-    done = [_export(cfg, benchmark_id, variants, folder) for benchmark_id in ids]
+    catalogue = cfg.data_dir / db.FILENAME
+    with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
+        done = [_export(cfg, runner, conn, benchmark_id, asked) for benchmark_id in ids]
     return 0 if all(done) else 1
 
 
@@ -146,16 +164,32 @@ def _inside(folder: Path, source: Path) -> bool:
     return folder.resolve().is_relative_to(source.expanduser().resolve())
 
 
-def _export(cfg: Config, benchmark_id: str, variants: Sequence[str], folder: Path) -> bool:
-    """Copies one benchmark's takes; False when a take asked for can't be."""
-    found = [
+def _chosen(cfg: Config, benchmark_id: str, asked: Export) -> list[dict[str, Any]]:
+    """The reports asked for: the renders named by hash, or the newest of each take."""
+    renders = cfg.data_dir / RENDERS
+    if asked.renders:
+        found = (feedback.report_of(renders, benchmark_id, h) for h in asked.renders)
+        return [r for r in found if r is not None]
+    return [
         r for r in latest_reports(cfg, benchmark_id)
-        if not variants or feedback.variant_of_report(r) in variants
+        if not asked.variants or feedback.variant_of_report(r) in asked.variants
     ]  # fmt: skip
-    if not found:
-        asked = "".join(f" --variant {v}" for v in variants)
-        print(f"{benchmark_id}: nothing rendered yet: run `mph bench render {benchmark_id}{asked}`")
+
+
+def _export(
+    cfg: Config,
+    runner: Runner,
+    conn: sqlite3.Connection | None,
+    benchmark_id: str,
+    asked: Export,
+) -> bool:
+    """Exports one benchmark's takes; False when one asked for can't be."""
+    found = _chosen(cfg, benchmark_id, asked)
+    missing = _missing(benchmark_id, asked, found)
+    if missing:
+        print(f"{benchmark_id}: {missing}")
         return False
+    folder = asked.to.expanduser()
     whole = True
     for report in found:
         take = feedback.variant_of_report(report)
@@ -166,8 +200,54 @@ def _export(cfg: Config, benchmark_id: str, variants: Sequence[str], folder: Pat
             whole = False
             continue
         folder.mkdir(parents=True, exist_ok=True)
-        print(_copy_to(path, folder / feedback.saved_name(report, path.suffix)))
+        if asked.audio_only:
+            print(_copy_to(path, folder / feedback.saved_name(report, path.suffix)))
+        else:
+            print(_bundle_to(cfg, runner, conn, report, into=folder))
     return whole
+
+
+def _missing(benchmark_id: str, asked: Export, found: list[dict[str, Any]]) -> str:
+    """What asked for isn't there, or "" when all of it is."""
+    if asked.renders:
+        have = {str(r.get("score_hash")) for r in found}
+        lost = [h for h in asked.renders if h not in have]
+        return (
+            f"no render {', '.join(lost)} is kept (see `mph bench report {benchmark_id}`)"
+            if lost
+            else ""
+        )
+    if found:
+        return ""
+    named = "".join(f" --variant {v}" for v in asked.variants)
+    return f"nothing rendered yet: run `mph bench render {benchmark_id}{named}`"
+
+
+def _bundle_to(
+    cfg: Config,
+    runner: Runner,
+    conn: sqlite3.Connection | None,
+    report: dict[str, Any],
+    *,
+    into: Path,
+) -> Path:
+    """Writes the take's bundle into ``into``, or names the one already there."""
+    from mph.bench import bundle  # noqa: PLC0415 - only an export needs it
+
+    rendered = cfg.data_dir / RENDERS / str(report["id"]) / str(report["score_hash"])
+    made = bundle.make(report, rendered, runner=runner, conn=conn, data_dir=cfg.data_dir)
+    target, count = into / made.name, 1
+    while target.exists():
+        if _same_take(target, rendered):
+            return target  # this very take is there already
+        count += 1
+        target = into / f"{made.name} {count}"
+    return bundle.write_folder(made, target)
+
+
+def _same_take(target: Path, rendered: Path) -> bool:
+    kept = target / "report.json"
+    return kept.is_file() and filecmp.cmp(kept, rendered / "report.json", shallow=False)
 
 
 def _copy_to(path: Path, target: Path) -> Path:

@@ -32,6 +32,10 @@ export QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox \
 mkdir -p "$XDG_RUNTIME_DIR"
 ```
 
+The same settings run a take's own code (REQ-BEN-23): `sclang <id>.scd` in
+a SuperCollider render's `supercollider/` folder renders it without mph,
+which the `tools` tests check against the take's master.
+
 ## While you work
 
 - Run what you changed first, then the whole suite once:

@@ -106,7 +106,11 @@ SRC and dither, REQ-AUD-03) and `report.json`. Benchmarks aren't mastered,
 so if the master's true peak is above -1 dBTP, the delivered file is turned
 down to it, and `report.json` gives that trim as `delivery_gain_db`. A
 Renoise render (REQ-BEN-10)
-also writes the song, `<id>.xrns`, with its samples inside. Intermediate
+also writes the song, `<id>.xrns`, with its samples inside, and a
+SuperCollider render writes `supercollider/`, the take as SuperCollider
+code (REQ-BEN-23). Each sound the take played from a file is listed in its
+report's kit with the name it has in the take's bundle (REQ-FBK-09),
+`samples/<voice>/<file name>`. Intermediate
 files go in `work/`, which is deleted when the render finishes (REQ-RET-03).
 - **Why:** the feedback page and the AI reviewer find everything for one
   render in one folder, keyed by exactly what was rendered.
@@ -645,6 +649,52 @@ Train keeps its `as-written` take.
   held over the bar line, the strings' second chord an eighth early; both
   its masters play by chance, and only its `as-written` take doesn't);
   measure (REQ-BEN-21 in every report); listen
+
+### REQ-BEN-23: A SuperCollider take carries its code
+A SuperCollider take's render folder holds `supercollider/`, the code that
+renders the take in SuperCollider alone, without mph:
+- `synthdefs.scd`: every synth, as rendered: mph's own `synthdefs.scd`,
+  with two lines changed so that `<id>.scd` can load it into a running
+  sclang. With `~mph_synthdefs` set, it writes the synths to that folder and
+  leaves sclang running; run as mph runs it, it writes them to the folder
+  it is given and exits. mph's own file stays as it is, since its text names
+  the compiled synths' folder, and so every SuperCollider take's score hash.
+- `score.scd`: the take's non-realtime score, a bundle a line, each an
+  sclang array of its time in seconds and its OSC messages: every hit and
+  note as a `/s_new` of its synth with its arguments, every release, choke
+  and slide, and the mix's synths and automation. A sample file is named
+  from the take's bundle, `samples/<voice>/<file name>`, and the synths'
+  folder as `synthdefs`.
+- `<id>.scd`: run it in SuperCollider, or as `sclang <id>.scd`. It compiles
+  the synths into `supercollider/synthdefs`, reads the score, and renders it
+  with scsynth's non-realtime mode and the options mph uses into
+  `supercollider/mix.wav`. For a score with a mix that is the master before
+  mph's limiter and delivery, the take's `master.wav`. For a score without
+  one, scsynth writes each voice to its own pair of channels, into
+  `supercollider/voices.wav`, and `mix.wav` is their sum, as mph's master
+  is.
+
+The score holds the master's own pass: for a mix, the second pass, which
+renders the master alone (REQ-MIX-04). mph's limiter (REQ-MST-08) and
+delivery (REQ-AUD-03) aren't code here: the bundle's README gives what they
+did, from the take's report. sclang turns a time into an OSC time tag by
+truncating it, where mph rounds it, so `<id>.scd` adds half a tag's unit to
+each time rounded to its tag: the code's tags are mph's, for any time
+written in the score.
+- **Why:** Dean, 2026-12-13 (REQ-FBK-09): a take's bundle should let its user
+  "run their take in respective software, and have full ability to make
+  edits (e.g. In Renoise its a UI, in Supercollider its code referencing
+  samples where applicable)". mph builds a SuperCollider render as OSC
+  messages for scsynth (ADR-0002); written out as sclang, the same messages
+  are code a SuperCollider user can read, change and run. One bundle a line
+  keeps a whole track's score readable and quick to load: sclang compiles
+  each line on its own.
+- **Verify:** test (the score read back is mph's score, path for path);
+  measure (with the real SuperCollider, `sclang <id>.scd` renders a mixed
+  take's `mix.wav` equal to its `master.wav`, sample for sample, and an
+  unmixed take's voices equal to its stems; for a take mph's limiter
+  mastered, the limiter at the take's settings turns `mix.wav` into its
+  `master.wav`)
 
 ## Drum patterns
 

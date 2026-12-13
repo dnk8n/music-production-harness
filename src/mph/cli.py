@@ -223,9 +223,11 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     serve.add_argument("--no-open", action="store_true", help="just print the address")
     export = bench_sub.add_parser(
         "export",
-        help="copy a benchmark's rendered tracks to a folder of yours (REQ-FBK-09)",
-        description="Copies the newest delivered file of each take, named for its "
-        "benchmark and take. It renders nothing: run `mph bench render` first.",
+        help="save a benchmark's rendered takes to a folder of yours (REQ-FBK-09)",
+        description="Saves the newest render of each take as a bundle: a folder named "
+        "for its benchmark and take that holds the delivered file, its master and "
+        "stems, its Renoise song or SuperCollider code, the sound files it played, its "
+        "project, and a README. It renders nothing: run `mph bench render` first.",
     )
     export.add_argument("ids", nargs="+", metavar="BM-ID")
     export.add_argument(
@@ -235,10 +237,23 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         help="just this take (repeatable); default: every take rendered",
     )
     export.add_argument(
+        "--render",
+        action="append",
+        default=[],
+        metavar="HASH",
+        help="just this render, by its score hash (repeatable): any take still on disk, "
+        "an older or retired one too",
+    )
+    export.add_argument(
         "--to",
         type=Path,
         default=Path("~/Documents"),
-        help="the folder to copy into, made if it isn't there (default: ~/Documents)",
+        help="the folder to save into, made if it isn't there (default: ~/Documents)",
+    )
+    export.add_argument(
+        "--audio-only",
+        action="store_true",
+        help="save just each take's delivered file, not its bundle",
     )
 
 

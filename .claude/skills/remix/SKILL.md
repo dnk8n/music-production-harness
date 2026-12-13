@@ -148,8 +148,11 @@ Write the parts so they pull against the beat, then loosen them:
    (REQ-PRJ-07): with no config, no samples and no Renoise, `uv run mph
    bench render ID` in a cloud copy (HOME set to an empty folder) must
    pass every check, and the README's commands must still work as written.
-   Copy a take Dean wants kept with `mph bench export` (REQ-FBK-09): mph
-   keeps only the newest render of each take.
+   Save a take Dean wants kept with `mph bench export` (REQ-FBK-09): mph
+   keeps only the newest render of each take. It saves a bundle (the take,
+   its stems, its Renoise song or SuperCollider code, its samples and
+   project); `--render HASH` saves a render the score has moved past, while
+   its folder is kept.
 
 ## What went wrong before
 

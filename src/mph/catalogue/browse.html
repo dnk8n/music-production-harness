@@ -192,7 +192,8 @@
 <footer>
   <span id="now">Nothing playing</span>
   <audio id="player" controls preload="none"></audio>
-  <a id="save" class="button" hidden title="save the take that's playing where you like">Save a copy</a>
+  <a id="save" class="button" hidden title="save the take that's playing, with its stems, sounds, code or song and project, where you like">Save a copy</a>
+  <a id="save-audio" hidden title="save just the take's delivered file">audio only</a>
   <span id="saved" class="why"></span>
 </footer>
 <script>
@@ -478,10 +479,13 @@ function playStem(b, r, voice) {
   nowPlaying(`▶ ${b.id} · ${voice} part only (${r.variant})`);
 }
 // --- saving a copy (REQ-FBK-09) -------------------------------------------------------
-// A take's delivered file as it was made. Where the browser can ask (Chrome, Edge),
-// Dean picks the folder; elsewhere the link downloads it, named for the take.
-function saveUrl(b, r) { return `/bench/${b.id}/${r.score_hash}/${r.files.delivery}?save=1`; }
-function savedAs(b, key) { return (b.takes.find((t) => t.name === key) || {}).saved_as || ""; }
+// A take's bundle, as one zip: the take as it was made, with its stems, the sounds it
+// played, its Renoise song or SuperCollider code, its project and a README. Or just its
+// delivered file. Where the browser can ask (Chrome, Edge), Dean picks the folder;
+// elsewhere the link downloads it, named for the take.
+function saveUrl(b, r) { return `/bench/${b.id}/${r.score_hash}/bundle.zip?save=1`; }
+function audioUrl(b, r) { return `/bench/${b.id}/${r.score_hash}/${r.files.delivery}?save=1`; }
+function takeOf(b, key) { return b.takes.find((t) => t.name === key) || {}; }
 async function saveCopy(event, url, name, said) {
   if (!window.showSaveFilePicker) return;  // the link downloads it instead
   event.preventDefault();
@@ -491,27 +495,42 @@ async function saveCopy(event, url, name, said) {
   try {
     const response = await fetch(url);
     if (!response.ok) { said.textContent = await response.text(); return; }
-    await response.body.pipeTo(await file.createWritable());
+    const total = Number(response.headers.get("Content-Length")) || 0;
+    let sent = 0, shown = -1;
+    const counted = new TransformStream({ transform(chunk, controller) {
+      sent += chunk.byteLength;
+      const percent = total ? Math.floor((100 * sent) / total) : -1;
+      if (percent !== shown) { shown = percent; said.textContent = `Saving… ${percent}%`; }
+      controller.enqueue(chunk);
+    } });
+    await response.body.pipeThrough(counted).pipeTo(await file.createWritable());
     said.textContent = `Saved ${file.name}`;
   } catch (error) { said.textContent = `Not saved: ${error.message}`; }
 }
 function saveButton(b, t) {
   if (t.report.on_disk === false) return [];
-  const url = saveUrl(b, t.report);
+  const url = saveUrl(b, t.report), audio = audioUrl(b, t.report);
   const said = el("span", { class: "why" });
-  return [el("a", { class: "button", href: url, download: t.saved_as, title: "save this take's file where you like",
-                    onclick: (event) => saveCopy(event, url, t.saved_as, said) }, "Save a copy"), said];
+  return [el("a", { class: "button", href: url, download: t.saved_as,
+                    title: "save this take with its stems, sounds, code or song and project, where you like",
+                    onclick: (event) => saveCopy(event, url, t.saved_as, said) }, "Save a copy"),
+          el("a", { href: audio, download: t.audio_as, title: "save just this take's delivered file",
+                    onclick: (event) => saveCopy(event, audio, t.audio_as, said) }, "audio only"), said];
 }
 // What's playing, with a link to save it when it's a take.
 function nowPlaying(words, b = null, take = null) {
   $("now").textContent = words;
   $("saved").textContent = "";
-  $("save").hidden = !take;
+  $("save").hidden = $("save-audio").hidden = !take;
   if (!take) return;
   $("save").href = saveUrl(b, take.report);
-  $("save").download = savedAs(b, take.key);
+  $("save").download = takeOf(b, take.key).saved_as || "";
+  $("save-audio").href = audioUrl(b, take.report);
+  $("save-audio").download = takeOf(b, take.key).audio_as || "";
 }
-$("save").addEventListener("click", (event) => saveCopy(event, $("save").href, $("save").download, $("saved")));
+for (const id of ["save", "save-audio"]) {
+  $(id).addEventListener("click", (event) => saveCopy(event, $(id).href, $(id).download, $("saved")));
+}
 function prunedBadge(b, r, variant) {
   if (r.on_disk !== false) return [];
   return [badge("none", "audio pruned"), renderButton(b, variant, "Render again")];

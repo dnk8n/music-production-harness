@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from contextlib import closing
 from http import HTTPStatus
 from pathlib import Path
@@ -451,7 +453,8 @@ def test_the_page_rates_with_stars_and_status_and_takes_ideas() -> None:
 @pytest.mark.req("REQ-FBK-09")
 def test_a_take_is_saved_as_it_was_made_and_named_for_it(app: browse.App) -> None:
     name = "BM-DRUM-02 (renoise).aiff"  # no title in this report, so the id and take
-    assert takes_of(app)["renoise"]["saved_as"] == name
+    assert takes_of(app)["renoise"]["audio_as"] == name
+    assert takes_of(app)["renoise"]["saved_as"] == "BM-DRUM-02 (renoise).zip"  # its bundle
     saved = app.handle(f"/bench/BM-DRUM-02/{HASH}/BM-DRUM-02.aiff?save=1", LOCAL)
     assert saved.status == HTTPStatus.OK and saved.body == b"FORM....aiff"  # not decoded
     assert saved.headers["Content-Disposition"] == (
@@ -468,6 +471,64 @@ def test_a_take_is_saved_as_it_was_made_and_named_for_it(app: browse.App) -> Non
     page = (Path(browse.__file__).parent / "browse.html").read_text("utf-8")
     assert "showSaveFilePicker({ suggestedName: name })" in page  # Dean picks the folder
     assert "download: t.saved_as" in page  # elsewhere the link downloads it
+    assert "/bundle.zip?save=1" in page and "download: t.audio_as" in page  # or just the audio
+    assert 'response.headers.get("Content-Length")' in page  # it says how far along it is
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_a_take_is_saved_as_its_bundle_in_one_zip(app: browse.App, tmp_path: Path) -> None:
+    saved = app.handle(f"/bench/BM-DRUM-02/{HASH}/bundle.zip?save=1", LOCAL)
+    name = "BM-DRUM-02 (renoise)"
+    assert (saved.status, saved.content_type) == (HTTPStatus.OK, "application/zip")
+    assert saved.headers["Content-Disposition"] == (
+        f"attachment; filename=\"{name}.zip\"; filename*=UTF-8''{quote(name)}.zip"
+    )
+    assert saved.stream is not None and saved.body == b""  # written as it is sent
+    out = io.BytesIO()
+    saved.stream(out)
+    assert len(out.getvalue()) == saved.length
+    with zipfile.ZipFile(out) as zipped:
+        inside = {n.removeprefix(f"{name}/") for n in zipped.namelist()}
+        assert {"README.md", "report.json", "BM-DRUM-02.aiff", "stems/kick.wav"} <= inside
+        assert "project/BM-DRUM-02.toml" in inside
+        assert zipped.read(f"{name}/BM-DRUM-02.aiff") == b"FORM....aiff"
+    (tmp_path / "data" / "renders" / "BM-DRUM-02" / HASH / "BM-DRUM-02.aiff").unlink()
+    for path in (
+        f"/bench/BM-DRUM-02/{HASH}/bundle.zip?save=1",  # pruned: nothing to hear
+        "/bench/BM-DRUM-02/fedcba9876543210/bundle.zip?save=1",
+        f"/bench/BM-NOPE/{HASH}/bundle.zip?save=1",
+    ):
+        assert app.handle(path, LOCAL).status == HTTPStatus.NOT_FOUND, path
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_the_page_sends_a_bundle_as_it_writes_it(tmp_path: Path) -> None:
+    import http.client  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+
+    data = tmp_path / "data"
+    fake_render(data)
+    server = browse.serve(browse.App(data / db.FILENAME, data, FakeRunner(), PORT), 0)
+    port = server.server_address[1]
+    real = browse.App(data / db.FILENAME, data, FakeRunner(), port)
+    server.RequestHandlerClass = browse.make_handler(real)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        client.request("HEAD", f"/bench/BM-DRUM-02/{HASH}/bundle.zip?save=1")
+        head = client.getresponse()
+        assert (head.status, head.read()) == (200, b"")
+        client.request("GET", f"/bench/BM-DRUM-02/{HASH}/bundle.zip?save=1")
+        got = client.getresponse()
+        body = got.read()
+        assert got.getheader("Content-Length") == head.getheader("Content-Length") == str(len(body))
+        with zipfile.ZipFile(io.BytesIO(body)) as zipped:
+            assert zipped.testzip() is None
+        client.close()
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 @pytest.mark.req("REQ-FBK-09")
@@ -477,7 +538,7 @@ def test_a_saved_name_holds_the_title_and_take_as_a_file_name_can() -> None:
 
 
 @pytest.mark.req("REQ-FBK-09")
-def test_export_copies_each_takes_newest_delivered_file(
+def test_export_saves_each_takes_newest_bundle(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     data = tmp_path / "data"
@@ -485,9 +546,12 @@ def test_export_copies_each_takes_newest_delivered_file(
     fake_render(data, variant="supercollider", render_hash="fedcba9876543210")
     to = tmp_path / "Documents"
     assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(to)) == 0
-    renoise, sc = to / "BM-DRUM-02 (renoise).aiff", to / "BM-DRUM-02 (supercollider).aiff"
+    renoise, sc = to / "BM-DRUM-02 (renoise)", to / "BM-DRUM-02 (supercollider)"
     assert sorted(to.iterdir()) == [renoise, sc]
-    assert renoise.read_bytes() == b"FORM....aiff"
+    assert (renoise / "BM-DRUM-02.aiff").read_bytes() == b"FORM....aiff"
+    assert (renoise / "stems" / "kick.wav").read_bytes() == b"RIFF....stem"
+    assert (renoise / "project" / "BM-DRUM-02.toml").is_file()
+    assert (renoise / "README.md").read_text().startswith("# BM-DRUM-02 (renoise)\n")
     assert capsys.readouterr().out.splitlines() == [str(renoise), str(sc)]
     one = tmp_path / "one"
     assert (
@@ -495,12 +559,55 @@ def test_export_copies_each_takes_newest_delivered_file(
         == 0
     )
     assert [p.name for p in one.iterdir()] == [sc.name]
-    # A copy kept before is never overwritten; the same take isn't copied twice.
-    (data / "renders" / "BM-DRUM-02" / HASH / "BM-DRUM-02.aiff").write_bytes(b"FORM....new")
+    # A bundle kept before is never overwritten; the same take isn't saved twice.
+    report = data / "renders" / "BM-DRUM-02" / HASH / "report.json"
     assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(to)) == 0
+    assert len(list(to.iterdir())) == 2
+    report.write_text(report.read_text().replace("21:00:00", "22:00:00"))  # rendered again
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(to)) == 0
+    assert (to / "BM-DRUM-02 (renoise) 2" / "report.json").read_text() == report.read_text()
+    assert len(list(to.iterdir())) == 3
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_export_saves_just_the_audio_when_asked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = tmp_path / "data"
+    fake_render(data)
+    to = tmp_path / "Documents"
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--audio-only", "--to", str(to)) == 0
+    renoise = to / "BM-DRUM-02 (renoise).aiff"
+    assert [p.name for p in to.iterdir()] == [renoise.name]
+    assert renoise.read_bytes() == b"FORM....aiff"
+    (data / "renders" / "BM-DRUM-02" / HASH / "BM-DRUM-02.aiff").write_bytes(b"FORM....new")
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--audio-only", "--to", str(to)) == 0
     assert renoise.read_bytes() == b"FORM....aiff"
     assert (to / "BM-DRUM-02 (renoise) 2.aiff").read_bytes() == b"FORM....new"
-    assert len(list(to.iterdir())) == 3
+    assert capsys.readouterr().out.splitlines() == [
+        str(renoise),
+        str(to / "BM-DRUM-02 (renoise) 2.aiff"),
+    ]
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_export_saves_any_render_still_kept_by_its_hash(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = tmp_path / "data"
+    fake_render(data)
+    fake_render(data, variant="club", render_hash="fa83e074c4069c8b")  # a retired take's
+    to = tmp_path / "Downloads"
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(to)) == 0
+    assert [p.name for p in to.iterdir()] == ["BM-DRUM-02 (renoise)"]  # only the takes it has
+    assert (
+        run_cli(tmp_path, "export", "BM-DRUM-02", "--render", "fa83e074c4069c8b", "--to", str(to))
+        == 0
+    )
+    assert (to / "BM-DRUM-02 (club)" / "BM-DRUM-02.aiff").is_file()
+    capsys.readouterr()
+    assert run_cli(tmp_path, "export", "BM-DRUM-02", "--render", "0000000000000000") == 1
+    assert "no render 0000000000000000 is kept" in capsys.readouterr().out
 
 
 @pytest.mark.req("REQ-FBK-09")
@@ -527,6 +634,7 @@ def test_export_says_what_to_render_and_never_writes_into_a_source(
         },
     )
     into = library / "mixes"
-    assert commands.cmd_export(config.parse(raw), ["BM-DRUM-02"], to=into) == 2
+    asked = commands.Export(to=into)
+    assert commands.cmd_export(config.parse(raw), FakeRunner(), ["BM-DRUM-02"], asked) == 2
     assert "in the source lib, which mph never writes to" in capsys.readouterr().err
     assert not into.exists()

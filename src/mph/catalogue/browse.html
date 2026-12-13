@@ -33,6 +33,7 @@
   button:disabled { opacity: .45; cursor: default; }
   a.button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
              border-radius: 6px; padding: 6px 10px; text-decoration: none; white-space: nowrap; }
+  a:not(.button) { color: var(--accent); white-space: nowrap; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px;
          padding-bottom: 96px; }
   @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }

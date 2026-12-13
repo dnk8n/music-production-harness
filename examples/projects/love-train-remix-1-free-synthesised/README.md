@@ -694,3 +694,15 @@ null test, at -60.4 and -63.4 dBFS, where the streaming master's passed at
 -130.5 with the same parts: the Maximizer, working hard, magnified the
 renders' tiny differences. The null test now takes its two renders before
 the Maximizer (REQ-AUD-05).
+
+Dean chose to keep the club master where the Maximizer alone puts it,
+about -11 LUFS, over a compressor first and -9 (2026-12-12; the compressor
+is issue #91). Its first take (29fcb13) came to -10.86 LUFS as delivered,
+with true peaks at -0.27 dBTP, its loudest 3 s at -8.62 LUFS and a loudness
+range of 5.0 LU, and its null test passed at -132.5 dBFS. Two checks failed
+on the kick's own part, whose first hit came out 13 dB quiet. The Mac had
+slept twice with its lid closed, and that part was rendered in the minute it
+woke. The master was rendered before the first sleep, and its first kick is
+level with the rest. So the club take is rendered again with the Mac awake
+(docs/reference-mac.md). At 29fcb13, `scripts/renoise-check` passed, and
+`scripts/mac-check` passed all 1,541 tests.

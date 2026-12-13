@@ -90,6 +90,16 @@ with nobody at the Mac, macOS put it in App Nap, and each full-length
 render of the free remix took about 70 minutes instead of about 2. mph now
 starts it with `-NSAppSleepDisabled YES` (REQ-REN-03).
 
+The Mac has to stay awake too, since sleep pauses a render. Dean's Mac is a
+MacBook, and closing its lid puts it to sleep whatever `caffeinate` holds:
+`caffeinate` stops only idle sleep. The one exception is closed-display
+mode, which needs the charger and an external display. On 2026-12-12 the
+club master's take ran for 2.5 hours, where about 45 minutes was expected,
+because the lid was closed while the Mac was on battery and it slept twice
+under `caffeinate -i`. So before a long render, check the power and the lid
+(the `mac-work` skill shows how), and ask Dean to leave the lid open, on the
+charger.
+
 The free remix's time came after the choke check was made faster
 (2026-11-21), which cut about 17 minutes from measuring a whole track in
 a cloud copy; remix 1's 26.5 minutes came before it.

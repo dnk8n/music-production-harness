@@ -258,7 +258,8 @@ first version of the free remix (PR #71).
   Pushed for -8, its club master's Maximizer saturated near -9.9 LUFS, its
   true peaks 1.6 to 2.3 dB over its ceiling, so the master stays at the
   boost where it saturated, about -11 LUFS, until a compressor before the
-  Maximizer (issue #91). Its null test failed at -60 dBFS where the
+  Maximizer (issue #91). Dean chose that over a compressor first and -9.
+  Its null test failed at -60 dBFS where the
   streaming master's passed at -130 with the same parts, since a limiter
   working hard magnifies the tiny differences between two renders, so the
   null test now renders its pair before the Maximizer (REQ-AUD-05).

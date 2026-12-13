@@ -89,6 +89,16 @@ Mac, started from the thread".
   folder (2026-12-12). A whole-track take that crawls (each full-length
   render over 10 minutes) means Renoise is napping: `ps -o pri` shows 4, not
   97; mph's launch flag prevents it since 9577ef3.
+- Before a long render (a whole track, a mac-check), check that the Mac will
+  stay awake:
+  - the power source, with `pmset -g batt`;
+  - the lid, with `ioreg -r -k AppleClamshellState -d 4 | grep AppleClamshellState`.
+  A closed lid puts the MacBook to sleep whatever `caffeinate` holds, unless
+  it's on the charger with an external display, and sleep pauses the render.
+  `caffeinate` stops only idle sleep. So ask Dean to leave the lid open, on
+  the charger for a long run, and run the render under `caffeinate -dims`.
+  When a take runs long, check `pmset -g log | grep -E ' (Sleep|Wake) '` to
+  see whether the Mac slept (2026-12-12).
 - `uv run mph match analyse|check|run FILE` fits a synth to a recording
   (the `remix` skill says how). Run it from a worktree, like a render. A run
   keeps its sounds in `data_dir/matches/PROJECT/MATCH/TIME/` (two to five

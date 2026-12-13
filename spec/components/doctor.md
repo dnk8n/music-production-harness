@@ -19,9 +19,13 @@ config change, or a URL.
 
 ### REQ-DOC-03: Required vs optional
 Missing required components or failed version minimums are failures (exit
-code 1). Missing optional ones are warnings (exit code 0).
+code 1). Missing optional ones are warnings (exit code 0). Renoise is
+optional: it needs a licence, and without it every take renders in
+SuperCollider (REQ-PRJ-07). So is the `sox` command, since mph's one
+conversion runs libsoxr through python-soxr, which uv installs (ADR-0003).
 - **Why:** `mph doctor` works as a pre-flight gate without nagging about
-  optional extras like UVR.
+  optional extras like UVR. Dean, 2026-12-13: not everyone needs Renoise,
+  "as they might not have the license".
 - **Verify:** test
 
 ### REQ-DOC-04: Scope by stage

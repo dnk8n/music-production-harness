@@ -43,25 +43,25 @@ remix 1's, so the two versions can be heard side by side.
 
 ## How to hear it
 
-From a fresh clone, with no config and no samples:
+From a fresh clone, with no config and no samples (the
+[README](../../../README.md) has the six commands from nothing):
 
 ```sh
-uv sync
-uv run mph doctor                         # SuperCollider is the one tool it needs
-uv run mph bench render BM-LTFS-01 BM-LTFS-02 BM-LTFS-03 BM-LTFS-04 BM-LTFS-05
-uv run mph bench serve                    # listen, and rate each take
+uv run mph bench render BM-LTFS-05        # the whole track
+uv run mph bench export BM-LTFS-05        # a copy in ~/Documents
+uv run mph bench serve                    # listen, rate each take, save copies
 ```
 
-On a Mac without Renoise, or anywhere with `--engine supercollider`, each
-benchmark renders in SuperCollider; with Renoise set up (`mph renoise
-install`), the `renoise` take renders too, as a song you can open and
-change. In a Linux cloud copy each block took 70 to 115 seconds to render
-in SuperCollider, and the whole track about 5 minutes; on Dean's Mac the
-whole track's Renoise take took under 13 minutes (2026-11-21), and 40
-minutes once it played Surge XT voices through the master (2026-12-12). On Dean's
-Mac, BM-LTFS-01's takes of 2026-11-29 pass every measurement. Every take
-so far was made with the voices, which are gone now, so each renders again
-without them.
+Without Renoise, each benchmark renders its `supercollider` take, and the
+whole track's is mastered by mph's own limiter to the club master's
+loudness (REQ-MST-08). With Renoise set up (`mph renoise install`) and
+Surge XT installed, the Renoise takes render too, as songs you can open and
+change: `renoise`, the club master; `streaming`, mastered for streaming;
+and `as-written`, the parts without their played feel, kept as a reference.
+In a Linux cloud copy, each block took 70 to 115 seconds to render in
+SuperCollider, and the whole track about 4 minutes; on Dean's Mac, the
+whole track's Renoise take took 40 minutes once it played Surge XT voices
+through the master (2026-12-12).
 
 ## What Dean thought
 
@@ -714,3 +714,35 @@ The Mac slept again during that take, after its parts were rendered
 `~/Library/Application Support/mph/renders/BM-LTFS-05/fa83e074c4069c8b/BM-LTFS-05.aiff`.
 At 29fcb13, `scripts/renoise-check` passed, and `scripts/mac-check` passed
 all 1,541 tests.
+
+### The club master by default, and a fresh clone's take
+
+Dean heard both whole-track masters and loved the track: "now everything
+is 100%, I love it, and the Club mastering sounds far superior to the
+Streaming one. That should be the default option going forward"
+(2026-12-13). So BM-LTFS-05's own `[master]` is now the club master
+(REQ-MST-06), and the streaming master is its `streaming` take. The blocks,
+excerpts of it, keep its Maximizer without a loudness to meet.
+
+Dean also asked for the shortest path from a clone to a freshly rendered
+track in a folder of the user's, with Renoise optional, since not everyone
+has its licence. A clone with no config, no samples and no Renoise rendered
+the SuperCollider take in under 4 minutes in a cloud copy, but unmastered:
+-15.9 LUFS with true peaks at +0.75 dBTP, delivered at -17.6 LUFS, 6.8 LU
+under the club master. SuperCollider has no Maximizer, so mph now masters a
+SuperCollider take with a limiter of its own, to the score's loudness
+(REQ-MST-08). From a fresh clone, the take (score c30ef53ad294e80f) passed
+every check in 4 minutes:
+
+| master | as delivered | true peak | loudest 3 s | range |
+|---|---|---|---|---|
+| SuperCollider, mph's limiter (8.38 dB of boost) | -10.95 LUFS | -0.3 dBTP | -9.67 LUFS | 2.6 LU |
+| Renoise, the Maximizer (12 dB of boost) | -10.81 LUFS | -0.37 dBTP | -8.57 LUFS | 5.0 LU |
+
+The two land within 0.14 LU of each other, but the SuperCollider take's
+range is about half the Renoise master's: flatter by the numbers, and
+Dean's ear is to say by how much it's heard.
+`mph bench export BM-LTFS-05` copies it to `~/Documents`, and the listening
+page's "Save a copy" saves any take where you choose (REQ-FBK-09). The
+README now holds just the six commands from nothing to that file
+(REQ-PRJ-07), and docs/lessons-free-remix.md what this project taught.

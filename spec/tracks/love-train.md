@@ -403,10 +403,13 @@ an odd bar.
 | 225-240 | DJ outro | kick, closed hats, rim |
 
 It plays its parts played, with their chances, and is mastered twice from
-them: the score's own master for streaming (-14 LUFS, true peaks at or under
--1 dBTP) and the `club` take for the club (-8 LUFS, -0.3 dBTP), which
-REQ-MST-06 makes the main master of the tracks after it. Dean preferred the
-played block, and its `as-written` take stays as a reference (2026-12-12).
+them: the score's own master for the club (aiming at -11 LUFS, true peaks at
+or under -0.3 dBTP, REQ-MST-06) and the `streaming` take for streaming
+(-14 LUFS, -1 dBTP). Dean preferred the played block, and its `as-written`
+take stays as a reference (2026-12-12); the club master "sounds far superior
+to the Streaming one" and is the default (2026-12-13). It is the track a
+fresh clone renders first: without Renoise, its SuperCollider take, which
+mph's limiter masters to the same loudness (REQ-MST-08, REQ-PRJ-07).
 
 Hear: a Detroit techno track with nothing recorded and no voices. A dry
 909 groove builds with a rolling bass and dark, echoing stabs. Everything

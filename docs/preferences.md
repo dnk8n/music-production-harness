@@ -12,6 +12,8 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | The spec is the product; code can be made again from it | ADR-0001, spec/README.md |
 | No neural model makes music; neural tools only analyse or separate | spec/vision.md |
 | Free tools first; paid services plug in through config, with local fallbacks | spec/vision.md |
+| A fresh clone renders a finished track out of the box, in SuperCollider; Renoise is optional, since not everyone has its licence, and other free engines are set up beyond the box later (2026-12-13) | REQ-PRJ-07, REQ-MST-08, issue #92 |
+| The README is the shortest path to a freshly rendered track in your own folder; the rest goes in docs/getting-started.md (2026-12-13) | REQ-PRJ-07, README.md |
 | Private use; a track whose every ingredient is publishable is marked `licence:clear` | spec/vision.md, REQ-MST-04 |
 | Benchmarks pass Dean's ear before any track gets a spec | spec/vision.md, spec/components/benchmarks.md |
 | Renoise holds the patterns, as songs a person can open and change; SuperCollider makes sounds and coded parts | ADR-0009 |
@@ -25,7 +27,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Convert once: samples at their own rate, one conversion to 48 kHz / 24-bit AIFF at delivery | ADR-0003, spec/components/audio-policy.md |
 | Keep only fresh renders; make old ones again when needed, but keep the delivered file of a render that played by chance | ADR-0010, REQ-RET-08, spec/components/retention.md |
 | Repeatability is welcome, never at the cost of options: renders repeat by default, and a sound that plays by chance is still used when it is the better sound (2026-12-12) | ADR-0016, REQ-AUD-05 |
-| A track's main master is its club master, true to its dynamic range and quality when a competent DJ plays it out on gear such as a CDJ-2000 and a Xone:92 MK2: -8 LUFS and no louder (-9 rather than squashed), true peaks at or under -0.3 dBTP, 48 kHz / 24-bit AIFF. Streaming comes second: a streaming master (-14 LUFS, -1 dBTP) only for a track that goes to streaming services. The free remix of Love Train keeps both (2026-12-12) | REQ-MST-06, docs/research/club-mastering.md |
+| A track's main master is its club master, true to its dynamic range and quality when a competent DJ plays it out on gear such as a CDJ-2000 and a Xone:92 MK2: -8 LUFS and no louder (-9 rather than squashed), true peaks at or under -0.3 dBTP, 48 kHz / 24-bit AIFF. Streaming comes second: a streaming master (-14 LUFS, -1 dBTP) only for a track that goes to streaming services. The free remix of Love Train keeps both (2026-12-12), and once Dean had heard both, the club master "sounds far superior": it is the default going forward (2026-12-13) | REQ-MST-06, docs/research/club-mastering.md |
 | Hats and cymbals hiss: tonal ones are passed over | REQ-BEN-05 |
 | Passwords and keys live in the Keychain, and setup asks for every field and says where it is | ADR-0005, REQ-SEC-05 |
 

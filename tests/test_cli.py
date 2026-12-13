@@ -53,8 +53,9 @@ def test_doctor_json(capsys: pytest.CaptureFixture[str], mac_host: Host) -> None
 def test_doctor_text_shows_fixes(capsys: pytest.CaptureFixture[str], mac_host: Host) -> None:
     cli.cmd_doctor(config.load(), Context(FakeRunner(), mac_host), FakeStore(), [], as_json=False)
     out = capsys.readouterr().out
-    assert "✗ component:renoise" in out
-    assert "fix: mph install renoise" in out
+    assert "✗ component:supercollider" in out
+    assert "fix: mph install supercollider" in out
+    assert "! component:renoise" in out  # optional: it needs a licence
 
 
 @pytest.mark.req("REQ-DOC-06")

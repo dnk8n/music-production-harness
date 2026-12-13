@@ -264,6 +264,24 @@ first version of the free remix (PR #71).
   working hard magnifies the tiny differences between two renders, so the
   null test now renders its pair before the Maximizer (REQ-AUD-05).
 
+## 2026-12-13: the club master by default, and a track from a fresh clone
+
+Dean heard both whole-track masters of the free remix and loved it: the
+club master "sounds far superior to the Streaming one", so it is the free
+remix's own master and the default going forward (REQ-MST-06), with the
+streaming master a take beside it. Before merging, Dean asked for the
+shortest way from a clone to a freshly rendered track in a folder of the
+user's, with Renoise optional, since not everyone has its licence. A clone
+with no config already rendered the free remix in SuperCollider, in under
+4 minutes in a cloud copy, but unmastered: 6.8 LU quieter than the club
+master. So mph masters a SuperCollider take with a limiter of its own, to
+the score's loudness (REQ-MST-08), the doctor warns rather than fails
+without Renoise, `mph bench export` and the listening page's "Save a copy"
+copy a take to a folder of the user's (REQ-FBK-09), and the README shrank
+to six commands (REQ-PRJ-07). What the free remix taught is in
+[lessons-free-remix.md](lessons-free-remix.md); other free engines are
+issue #92.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

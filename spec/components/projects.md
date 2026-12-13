@@ -93,3 +93,23 @@ score that names another project, or a benchmark id in two projects.
 - **Why:** a broken or missing project should show at a glance, not later
   as a benchmark that has gone missing.
 - **Verify:** test
+
+### REQ-PRJ-07: A fresh clone renders a finished track
+A fresh clone, with uv, SuperCollider and nothing else (no config, no
+samples, no Renoise), renders the free remix of Love Train with `mph bench
+render BM-LTFS-05`: its SuperCollider take, mastered by mph's limiter to the
+club master's loudness (REQ-MST-08), every check passing, delivered as
+48 kHz / 24-bit AIFF (REQ-AUD-03). The takes that need Renoise are skipped
+with a line that says so, and `mph doctor` warns about Renoise rather than
+failing (REQ-DOC-03). The README is the shortest path from a clone to that
+file in a folder of the user's (`mph bench export`, REQ-FBK-09), and
+docs/getting-started.md the whole guide. Other free and open-source engines
+are to be set up the same way, outside the box (issue #92).
+- **Why:** Dean, 2026-12-13: "The readme should be be the shortest set of
+  instructions to have a freshly rendered track in their filesystem", which
+  "will today render Supercollider version out of the box unless they
+  configure renoise (not everyone needs to as they might not have the
+  license)". A clone with no config rendered it, mastered, in 4 minutes in
+  a cloud copy, every check passing (2026-12-13).
+- **Verify:** measure (the README's commands, as written, on a fresh clone),
+  test (the doctor warns about a missing Renoise)

@@ -60,10 +60,13 @@ def test_every_problem_has_a_fix(tmp_path: Path, mac_host: Host) -> None:
 
 
 @pytest.mark.req("REQ-DOC-03")
+@pytest.mark.req("REQ-PRJ-07")
 def test_missing_required_fails_missing_optional_warns(tmp_path: Path, mac_host: Host) -> None:
     report = doctor.run(config.load(), Context(FakeRunner(), mac_host), FakeStore())
-    assert by_check(report, "component:renoise").status is Status.FAIL
+    assert by_check(report, "component:supercollider").status is Status.FAIL
     assert by_check(report, "component:uvr").status is Status.WARN
+    # Renoise needs a licence, so it's optional: takes render in SuperCollider without it.
+    assert by_check(report, "component:renoise").status is Status.WARN
     assert by_check(report, "secret:gemini").status is Status.WARN
     assert not report.healthy
 

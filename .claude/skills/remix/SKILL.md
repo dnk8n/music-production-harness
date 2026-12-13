@@ -136,9 +136,20 @@ Write the parts so they pull against the beat, then loosen them:
    (the free remix's club master: about -11 LUFS at boost 12), since more
    needs a compressor before it (issue #91). Add a `streaming` variant with its own
    `master` table (-14 LUFS, `true_peak = -1`) only for a track that goes
-   to streaming services. The free remix of Love Train came first: its own
-   `[master]` is the streaming one and its `club` variant the club master,
-   and it keeps both.
+   to streaming services. The free remix of Love Train came first: it was
+   mastered for streaming, then for the club, and once Dean had heard both,
+   the club master "sounds far superior" (2026-12-13), so its own
+   `[master]` is the club master and its `streaming` variant the streaming
+   one. Its SuperCollider take is mastered too, by mph's own limiter, to
+   the same loudness (REQ-MST-08): no Maximizer settings to set, but check
+   its loudness range against the Renoise take's, since it comes out
+   flatter (2.6 LU against 5.0 on the free remix).
+9. Make sure a fresh clone still renders the track, if it is meant to
+   (REQ-PRJ-07): with no config, no samples and no Renoise, `uv run mph
+   bench render ID` in a cloud copy (HOME set to an empty folder) must
+   pass every check, and the README's commands must still work as written.
+   Copy a take Dean wants kept with `mph bench export` (REQ-FBK-09): mph
+   keeps only the newest render of each take.
 
 ## What went wrong before
 

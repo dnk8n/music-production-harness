@@ -7,7 +7,8 @@ where a page here and the spec differ, the spec wins.
 
 | Page | For |
 |---|---|
-| [getting-started.md](getting-started.md) | a fresh Mac to a demo of Dean's projects, then projects of your own |
+| [getting-started.md](getting-started.md) | a fresh clone to a rendered track, then Renoise, your samples, the other example projects and projects of your own |
+| [lessons-free-remix.md](lessons-free-remix.md) | what the free remix of Love Train taught: working on a track with Dean, building sounds in Surge XT, feel, mixing, mastering and rendering on a Mac |
 | [reference-mac.md](reference-mac.md) | Dean's Mac, tools and sample library, and how long renders take |
 | [history.md](history.md) | what was built, in what order, and what Dean decided along the way |
 | [roadmap.md](roadmap.md) | the order of the next work, and why |

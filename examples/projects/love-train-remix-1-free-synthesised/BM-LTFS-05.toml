@@ -1287,15 +1287,23 @@ predelay_ms = 25
 highpass = 250
 level = -4
 
-# Mastered in Renoise for streaming, as Dean chose (2026-12-12): -14 LUFS,
-# true peaks under -1 dB (REQ-MST-01, REQ-MST-05). Renoise's Maximizer at
-# boost 4.5 dB and ceiling -1.5 dB put the whole track at -14.05 LUFS with
-# true peaks at -0.66 dBTP (Dean's Mac), so the ceiling sits a dB under the
-# limit and the boost makes up the half LU that costs.
+# Mastered for the club (REQ-MST-06): for a competent DJ playing it out on
+# club gear, true peaks at or under -0.3 dBTP, as it goes out lossless
+# (docs/research/club-mastering.md). Dean heard it beside the streaming master
+# and chose it: "the Club mastering sounds far superior to the Streaming one.
+# That should be the default option going forward" (2026-12-13). Renoise's
+# Maximizer alone saturates short of -8 and -9 (Dean's Mac, 2026-12-12):
+# boost 12 / ceiling -1.2 made -9.90 LUFS with true peaks 1.64 dB over the
+# ceiling, and boost 14.8 / ceiling -2.1 made -9.87 with 2.26 dB, so more
+# boost adds only distortion. It stays at boost 12, with the ceiling lowered
+# 0.9 dB to hold its true peaks: -10.81 LUFS, -0.37 dBTP. More loudness needs
+# a compressor before the Maximizer (#91). The SuperCollider take has no
+# Maximizer: mph's own limiter takes it to the same loudness (REQ-MST-08).
 [master]
 highpass = 25
-maximizer = { boost = 5.2, ceiling = -2.0 }
-loudness = -14
+maximizer = { boost = 12.0, ceiling = -2.1 }
+loudness = -11
+true_peak = -0.3
 
 # The kick ducks the parts that hold under it: the bass, the organ bass and
 # the strings. The stabs sit on the off-beats and need none, but in the
@@ -1319,16 +1327,14 @@ title = "in Renoise, every note as written"
 engine = "renoise"
 chance = false
 
-# The club master (REQ-MST-06): the same played parts through the same master
-# strip, mastered for a competent DJ playing it out on club gear, true peaks
-# at or under -0.3 dBTP, as it goes out lossless (docs/research/club-mastering.md).
-# The Maximizer alone saturates short of -8 and -9 (Dean's Mac, 2026-12-12):
-# boost 12 / ceiling -1.2 made -9.90 LUFS with true peaks 1.64 dB over the
-# ceiling, and boost 14.8 / ceiling -2.1 made -9.87 with 2.26 dB, so more boost
-# adds only distortion. It stays at boost 12, with the ceiling lowered 0.9 dB
-# to hold its true peaks, which puts it at about -10.8 LUFS: a DJ's trim makes
-# up the rest. More loudness needs a compressor before the Maximizer (#91).
-[variants.club]
-title = "in Renoise, mastered for the club"
+# The streaming master (REQ-MST-06), for streaming services, which turn
+# louder masters down: -14 LUFS, true peaks under -1 dB (REQ-MST-05). The free
+# remix was mastered for streaming first, as Dean chose then (2026-12-12):
+# Renoise's Maximizer at boost 4.5 dB and ceiling -1.5 dB put it at -14.05 LUFS
+# with true peaks at -0.66 dBTP (Dean's Mac), so the ceiling sits a dB under
+# the limit and the boost makes up the half LU that costs. The same played
+# parts through the same master strip: -14.17 LUFS, -1.36 dBTP.
+[variants.streaming]
+title = "in Renoise, mastered for streaming"
 engine = "renoise"
-master = { maximizer = { boost = 12.0, ceiling = -2.1 }, loudness = -11, true_peak = -0.3 }
+master = { maximizer = { boost = 5.2, ceiling = -2.0 }, loudness = -14 }

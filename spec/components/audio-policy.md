@@ -44,7 +44,8 @@ Rendering the same score, config and sources twice gives bit-identical
 stems from SuperCollider NRT. For Renoise renders, the null test of two
 renders is below -120 dBFS. A mastered take's two renders for it leave the
 Maximizer off (REQ-MST-01), so the test holds the mix before the limiter,
-and its note says so. A score's own chance (REQ-BEN-20) and its humanised
+and its note says so; a SuperCollider take mastered by mph's limiter
+(REQ-MST-08) compares its master from before the limiter, and says so too. A score's own chance (REQ-BEN-20) and its humanised
 velocities are drawn from its seed, so they repeat too.
 
 A voice whose sound plays by chance that can't be seeded (a plug-in that

@@ -52,10 +52,11 @@ def test_it_keeps_remix_ones_form_parts_and_mix() -> None:
     for name in ("organ", "stabs"):
         assert replace(free.voice(name), renoise=None) == remix.voice(name), name
     assert (free.sends, free.master, free.sidechain) == (remix.sends, remix.master, remix.sidechain)
-    # Mastered in Renoise for streaming, as Dean chose (2026-12-12): -14 LUFS, true
-    # peaks under -1 dB, so the Maximizer's ceiling sits under -1 dB.
+    # Mastered for the club, which Dean heard as far better than the streaming master
+    # (2026-12-13): -11 LUFS, true peaks at or under -0.3 dBTP, so the Maximizer's
+    # ceiling sits under that.
     assert free.mastering is not None and remix.mastering is None
-    assert (free.mastering.loudness, free.mastering.ceiling < -1.0) == (-14.0, True)
+    assert (free.mastering.loudness, free.mastering.ceiling < -0.3) == (-11.0, True)
     # Every drum plays remix 1's part on a 909-style synth: the open hat and rim note for
     # note, the rest from remix 1's pattern, syncopated in its own way (below).
     for name in ("kick", "clap", "chh", "ohh", "ride", "rim", "shaker"):
@@ -101,17 +102,22 @@ def test_each_part_syncopates_in_its_own_way() -> None:
 @pytest.mark.req("REQ-MST-06")
 def test_both_its_masters_are_played_and_as_written_is_a_reference() -> None:
     # Dean, 2026-12-12: "I prefer 'Played'"; keep "as written" for reference, and keep
-    # both the streaming and club masters.
+    # both the streaming and club masters. Dean, 2026-12-13: the club master "should
+    # be the default option going forward", so it is the score's own.
     free = score.load(WHOLE)
-    club, _ = score.variant_of(free, "club")
+    streaming, _ = score.variant_of(free, "streaming")
     written, _ = score.variant_of(free, "as-written")
-    assert free.chance and club.chance and not written.chance
-    assert free.mastering is not None and club.mastering is not None
-    assert (free.mastering.loudness, free.mastering.true_peak) == (-14.0, None)  # -1 dBTP
+    assert free.chance and streaming.chance and not written.chance
+    assert free.mastering is not None and streaming.mastering is not None
     # The club master's Maximizer saturated short of -9, so it stays where it began to.
-    assert (club.mastering.loudness, club.mastering.true_peak) == (-11.0, -0.3)
-    assert (club.mastering.boost, club.mastering.ceiling) == (12.0, -2.1)
+    assert (free.mastering.loudness, free.mastering.true_peak) == (-11.0, -0.3)
+    assert (free.mastering.boost, free.mastering.ceiling) == (12.0, -2.1)
+    assert (streaming.mastering.loudness, streaming.mastering.true_peak) == (-14.0, None)
+    assert (streaming.mastering.boost, streaming.mastering.ceiling) == (5.2, -2.0)
     assert written.mastering == free.mastering
+    # Its SuperCollider take is the club master too, through mph's limiter (REQ-MST-08).
+    played, _ = score.variant_of(free, "supercollider")
+    assert played.chance and played.mastering == free.mastering
 
 
 @pytest.mark.req("REQ-REN-14")

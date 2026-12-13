@@ -24,6 +24,8 @@ A score with a mix (spec/components/mix.md) renders in SuperCollider in two
 passes (REQ-MIX-04): the first writes each voice as it enters its strip (the
 stems every check measures), the sidechain's targets before their dip, and
 the master; the second writes the master alone, for the determinism check.
+A SuperCollider take of a mastered track is then mastered by mph's own
+limiter, to the score's loudness (REQ-MST-08).
 
 The report also says what chance did to each voice that plays by chance
 (REQ-BEN-20) and how syncopated each part is (REQ-BEN-21).
@@ -45,10 +47,22 @@ from typing import Any
 import numpy as np
 
 from mph import __version__, checkout, retention
-from mph.bench import audio, checks, feedback, kit, levels, rerender, sampling, sc, syncopation
+from mph.bench import (
+    audio,
+    checks,
+    feedback,
+    kit,
+    levels,
+    limiter,
+    rerender,
+    sampling,
+    sc,
+    syncopation,
+)
 from mph.bench.score import (
     Event,
     Kind,
+    Mastering,
     Play,
     Score,
     Variant,
@@ -68,7 +82,7 @@ from mph.bench.score import (
     Plugged as PluggedTable,
 )
 from mph.catalogue.scanner import utc_now
-from mph.config import Config
+from mph.config import AudioPolicy, Config
 from mph.deliver import deliver
 from mph.proc import Runner
 from mph.renoise import bridge, luadata, surge
@@ -1467,6 +1481,33 @@ def _arrangement(score: Score) -> dict[str, object]:
     return found
 
 
+def _limited(
+    rendered: Rendered, mastering: Mastering, rate: int, settings: AudioPolicy
+) -> tuple[Rendered, limiter.Mastered]:
+    """A SuperCollider take's master through mph's own limiter, at the boost
+    that brings it to the score's loudness as delivered (REQ-MST-08). The null
+    test keeps the master from before it, as a Renoise take's keeps the master
+    from before the Maximizer (REQ-AUD-05)."""
+    assert mastering.loudness is not None  # noqa: S101 - only a whole track is mastered here
+    made = limiter.to_loudness(
+        rendered.master,
+        rate,
+        target=mastering.loudness,
+        ceiling_db=mastering.ceiling,
+        true_peak=DELIVERY_CEILING_DBTP if mastering.true_peak is None else mastering.true_peak,
+        to_rate=settings.delivery_sample_rate,
+    )
+    steady = rendered.master if rendered.steady is None else rendered.steady
+    return replace(rendered, master=made.audio, steady=steady), made
+
+
+def _limiter_of(score: Score, engine: str, limited: limiter.Mastered | None) -> str:
+    """What the null test's renders came before, if anything (REQ-AUD-05)."""
+    if engine == "renoise" and score.mastering is not None:
+        return "the Maximizer"
+    return "mph's limiter" if limited is not None else ""
+
+
 def _ceiling_gain(master: audio.Audio, rate: int, to_rate: int, ceiling: float) -> float:
     """The trim that keeps the delivered file's true peaks at or under
     ``ceiling``, measured at the rate it is delivered at, since changing the
@@ -1561,11 +1602,14 @@ def run(
     choices = kit.choose(score, conn, cfg.data_dir, keep=rerender.kept_sounds(made, rating))
     setup, tools, gains = _prepare(cfg, runner, score, choices, chosen)
     folder, rate = setup.folder, setup.rate
+    limited: limiter.Mastered | None = None
     if chosen == "renoise":
         rendered = _render_renoise(cfg, runner, home, setup, tools, clock=clock, session=session)
     else:
         assert tools is not None  # noqa: S101 - _prepare refuses otherwise
         rendered = _render_supercollider(runner, tools, setup)
+        if score.mastering is not None and score.mastering.loudness is not None:
+            rendered, limited = _limited(rendered, score.mastering, rate, cfg.audio)
     for name, stem in rendered.stems.items():
         audio.write_float(folder / "stems" / f"{name}.wav", stem, rate)
     audio.write_float(folder / "master.wav", rendered.master, rate)
@@ -1591,19 +1635,28 @@ def run(
             rendered.again,
             null_limit_db=null_limit,
             left_out=rendered.chance,
-            unlimited=chosen == "renoise" and score.mastering is not None,
+            before=_limiter_of(score, chosen, limited),
         )
     )
     measured = audio.levels(rendered.master, rate)
     found_checks.append(checks.lead_in(measured))
     a = cfg.audio
-    mastering = score.mastering if chosen == "renoise" else None  # REQ-MST-01
+    mastered = chosen == "renoise" or limited is not None  # REQ-MST-01, REQ-MST-08
+    mastering = score.mastering if mastered else None
     ceiling = DELIVERY_CEILING_DBTP
     if mastering is not None and mastering.true_peak is not None:
         ceiling = mastering.true_peak  # a club master's, say (REQ-MST-06)
     gain_db = _ceiling_gain(rendered.master, rate, a.delivery_sample_rate, ceiling)
     if mastering is not None and mastering.loudness is not None:
-        found_checks.append(checks.loudness(measured, gain_db, mastering.loudness, ceiling))
+        found_checks.append(
+            checks.loudness(
+                measured,
+                gain_db,
+                mastering.loudness,
+                ceiling,
+                boost_db=None if limited is None else limited.boost_db,
+            )
+        )
     delivered = deliver(
         rendered.master * (10 ** (gain_db / 20)),
         rate,

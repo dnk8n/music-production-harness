@@ -264,13 +264,30 @@ def lead_in(levels: Mapping[str, float]) -> Check:
     )
 
 
-def loudness(levels: Mapping[str, float], gain_db: float, target: float, ceiling: float) -> Check:
+def loudness(
+    levels: Mapping[str, float],
+    gain_db: float,
+    target: float,
+    ceiling: float,
+    *,
+    boost_db: float | None = None,
+) -> Check:
     """A mastered take's integrated loudness as delivered: after the trim, if
     any, that keeps its true peaks under ``ceiling`` (REQ-MST-05). The note
-    says which way to move the Maximizer."""
-    value = levels["integrated_lufs"] + gain_db
+    says which way to move the Maximizer. ``boost_db`` is mph's own limiter's,
+    where it mastered a SuperCollider take (REQ-MST-08): it found its boost
+    for ``target``, so the note says what that took instead."""
+    value = round(levels["integrated_lufs"] + gain_db, 2)
     off = value - target
     passed = abs(off) <= LOUDNESS_TOLERANCE_LU
+    if boost_db is not None:
+        return Check(
+            "integrated loudness as delivered (LUFS)",
+            value,
+            f"{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
+            passed,
+            _limited_note(boost_db, gain_db, ceiling, passed),
+        )
     notes = []
     if gain_db < 0:
         notes.append(
@@ -289,6 +306,15 @@ def loudness(levels: Mapping[str, float], gain_db: float, target: float, ceiling
     )
 
 
+def _limited_note(boost_db: float, gain_db: float, ceiling: float, passed: bool) -> str:
+    notes = [f"mastered by mph's limiter, {boost_db:.2f} dB of boost (REQ-MST-08)"]
+    if gain_db < 0:
+        notes.append(f"then down {-gain_db:.2f} dB to keep true peaks under {ceiling:g} dBTP")
+    if not passed:
+        notes.append("as loud as it goes: ask the score for less loudness")
+    return "; ".join(notes)
+
+
 def null_db(first: Audio, second: Audio) -> float:
     """How far two renders of the same length are apart: the peak of their
     difference in dBFS, -200 when they are the same."""
@@ -302,15 +328,16 @@ def determinism(
     *,
     null_limit_db: float | None = None,
     left_out: Sequence[str] = (),
-    unlimited: bool = False,
+    before: str = "",
 ) -> Check:
     """REQ-AUD-05: the same score rendered twice gives the same samples.
 
     SuperCollider must be bit-identical. Renoise passes a null test instead:
     the two renders may differ only below ``null_limit_db`` (-120 dBFS).
     ``left_out`` names the voices muted in both, because their plug-in plays
-    by chance (REQ-REN-15); ``unlimited`` says both were rendered before the
-    master's Maximizer."""
+    by chance (REQ-REN-15); ``before`` names the limiter both were rendered
+    before, if any: the Maximizer, or mph's own (REQ-MST-08)."""
+    limited = f"before {before} (REQ-AUD-05)" if before else ""
     if null_limit_db is None:
         same_shape = first.shape == second.shape
         differing = int((first != second).sum()) if same_shape else -1
@@ -319,15 +346,15 @@ def determinism(
             float(differing),
             "0 (bit-identical)",
             differing == 0,
-            "" if same_shape else "the renders differ in length",
+            limited if same_shape else "the renders differ in length",
         )
     if first.shape != second.shape:
         return Check("determinism: null test of a second render (dBFS)", 0.0, "same length", False)
     differing = int((first != second).sum())
     level = null_db(first, second)
     note = f"{differing} samples differ" if differing else "bit-identical"
-    if unlimited:
-        note += "; before the Maximizer (REQ-AUD-05)"
+    if limited:
+        note += f"; {limited}"
     if left_out:
         plays = "plays" if len(left_out) == 1 else "play"
         note += f"; without {', '.join(left_out)}, which {plays} by chance (REQ-REN-15)"

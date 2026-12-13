@@ -1,0 +1,119 @@
+"""mph's own limiter, which masters a SuperCollider take to its score's
+loudness (spec/components/mastering.md, REQ-MST-08)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pyloudnorm
+import pytest
+
+from mph.bench import audio, limiter, render, score
+from tests.bench.test_mastering import CLUB_FIRST, mastered
+from tests.bench.test_render import cfg_for, runner
+
+RATE = 48000
+
+
+def beat(seconds: float = 8.0) -> audio.Audio:
+    """A kick-like thump every half second over a quiet pad: loud peaks, as a
+    dance track's kick makes them. The right channel is 0.8 of the left."""
+    t = np.arange(round(seconds * RATE)) / RATE
+    since = t % 0.5
+    mono = 0.05 * np.sin(2 * np.pi * 220 * t) + 0.9 * np.exp(-since / 0.05) * np.sin(
+        2 * np.pi * 55 * since
+    )
+    return np.stack([mono, 0.8 * mono], axis=1)
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_the_limiter_holds_sample_peaks_under_its_ceiling_in_both_channels_alike() -> None:
+    data = beat()
+    out = limiter.limit(data, RATE, 12.0, -2.1)
+    assert np.abs(out).max() <= 10 ** (-2.1 / 20) + 1e-12
+    heard = np.abs(out[:, 0]) > 1e-6  # one gain for both: the right stays 0.8 of the left
+    assert np.allclose(out[heard, 1], 0.8 * out[heard, 0])
+    quiet = data * 0.01  # under the ceiling, only the boost changes it
+    assert np.allclose(limiter.limit(quiet, RATE, 6.0, -2.1), quiet * 10 ** (6 / 20))
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_the_gain_falls_before_a_peak_and_comes_back_after() -> None:
+    data = np.full((RATE, 2), 0.1)
+    at = RATE // 2
+    data[at] = 1.0
+    gain = limiter.limit(data, RATE, 0.0, -6.0)[:, 0] / data[:, 0]
+    ahead = round(limiter.LOOKAHEAD_S * RATE)
+    assert gain[at] <= 10 ** (-6 / 20) + 1e-9  # the peak held at the ceiling
+    assert gain[at - ahead // 2] < 1  # falling before it
+    assert gain[at - 2 * ahead] == pytest.approx(1.0)  # but not long before
+    after = at + round(10 * limiter.RELEASE_S * RATE)
+    assert gain[after] == pytest.approx(1.0, abs=1e-3)  # and back ten release times after
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_the_boost_is_the_one_that_reaches_the_loudness_asked_for() -> None:
+    made = limiter.to_loudness(
+        beat(), RATE, target=-12.0, ceiling_db=-2.1, true_peak=-0.3, to_rate=RATE
+    )
+    delivered = made.audio * 10 ** (made.trim_db / 20)
+    assert made.loudness == pytest.approx(-12.0, abs=limiter.TOLERANCE_LU)
+    assert pyloudnorm.Meter(RATE).integrated_loudness(delivered) == pytest.approx(
+        made.loudness, abs=1e-6
+    )
+    assert audio.true_peak_dbtp(delivered, RATE) <= -0.3 + 1e-6
+    assert 0.0 < made.boost_db < limiter.BOOST_DB[1]
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_out_of_reach_it_keeps_the_most_boost_and_too_loud_is_turned_down() -> None:
+    def to(target: float) -> limiter.Mastered:
+        return limiter.to_loudness(
+            beat(), RATE, target=target, ceiling_db=-2.1, true_peak=-0.3, to_rate=RATE
+        )
+
+    loudest = to(0.0)
+    assert loudest.boost_db == limiter.BOOST_DB[1] and loudest.loudness < -1.0
+    turned_down = to(-30.0)
+    assert turned_down.boost_db < 0.0
+    assert turned_down.loudness == pytest.approx(-30.0, abs=limiter.TOLERANCE_LU)
+
+
+@pytest.mark.req("REQ-MST-08")
+@pytest.mark.req("REQ-AUD-05")
+def test_a_mastered_tracks_supercollider_take_is_mastered_to_its_loudness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loaded = mastered(CLUB_FIRST.replace("loudness = -8", "loudness = -12"))
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run("BM-MIX", cfg_for(tmp_path), runner(), None, engine="supercollider")
+    report = outcome.report
+    assert report["engine"] == "supercollider"
+    measured = {m["name"]: m for m in report["measurements"]}  # type: ignore[attr-defined]
+    loudness = measured["integrated loudness as delivered (LUFS)"]
+    assert (loudness["limit"], loudness["passed"]) == ("-12 +/- 0.5", True)
+    assert loudness["note"].startswith("mastered by mph's limiter, ")
+    levels = report["levels"]
+    delivered = levels["integrated_lufs"] + report["delivery_gain_db"]  # type: ignore[index]
+    assert loudness["value"] == pytest.approx(delivered, abs=0.01)
+    # The null test compares the two renders from before the limiter.
+    same = measured["determinism: samples differing in a second render"]
+    assert (same["passed"], same["note"]) == (True, "before mph's limiter (REQ-AUD-05)")
+    # The master it keeps is the limited one, its peaks at the Maximizer's ceiling.
+    master, _ = audio.read(outcome.folder / "master.wav")
+    assert audio.db(float(np.abs(master).max())) <= -1.2 + 1e-4
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_an_excerpt_and_an_unmastered_score_render_as_they_are_in_supercollider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whole = mastered(CLUB_FIRST)
+    for loaded in (score.excerpt(whole, 1, 2, id="BM-MIX-X"), mastered("")):
+        monkeypatch.setattr(render, "load", lambda _, loaded=loaded: loaded)
+        report = render.run(
+            loaded.id, cfg_for(tmp_path), runner(), None, engine="supercollider"
+        ).report
+        names = {m["name"] for m in report["measurements"]}  # type: ignore[attr-defined]
+        assert "integrated loudness as delivered (LUFS)" not in names, loaded.id

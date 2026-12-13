@@ -20,8 +20,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-import pyloudnorm
-from scipy.ndimage import minimum_filter1d
 
 from mph.bench import audio
 
@@ -53,7 +51,7 @@ def limit(data: audio.Audio, rate: int, boost_db: float, ceiling_db: float) -> a
     need = np.minimum(1.0, 10 ** (ceiling_db / 20) / np.maximum(peaks, FLOOR))
     span = 2 * (round(LOOKAHEAD_S * rate) // 2) + 1  # odd, so the window lines up
     # The least gain any sample in the coming span needs, as a reduction in dB...
-    ahead = minimum_filter1d(need, span, origin=-(span // 2), mode="nearest")
+    ahead = running_min(need, span)
     reduction = -20 * np.log10(np.maximum(ahead, FLOOR))
     # ...that fades by e every RELEASE_S once nothing asks for more: each reduction is the
     # most of those before it, each faded by its distance, which in logs is a running
@@ -70,6 +68,21 @@ def limit(data: audio.Audio, rate: int, boost_db: float, ceiling_db: float) -> a
     return np.asarray(gained * np.minimum(smooth, need)[:, None], dtype=np.float64)
 
 
+def running_min(values: np.ndarray, span: int) -> np.ndarray:
+    """Each value's minimum with the ``span - 1`` after it (the last value
+    repeating past the end), in two passes of blocks ``span`` long: within a
+    block, the minimum from its start and the minimum to its end (van Herk,
+    Gil and Werman)."""
+    count = len(values)
+    blocks = -(-(count + span - 1) // span)
+    padded = np.full(blocks * span, values[-1], dtype=np.float64)
+    padded[:count] = values
+    rows = padded.reshape(blocks, span)
+    from_start = np.minimum.accumulate(rows, axis=1).ravel()
+    to_end = np.minimum.accumulate(rows[:, ::-1], axis=1)[:, ::-1].ravel()
+    return np.minimum(to_end[:count], from_start[span - 1 : span - 1 + count])
+
+
 def to_loudness(
     data: audio.Audio,
     rate: int,
@@ -82,13 +95,12 @@ def to_loudness(
     """``data`` through the limiter at the boost that brings it within
     ``TOLERANCE_LU`` of ``target`` as delivered at ``to_rate``, or as near
     as ``BOOST_DB`` reaches."""
-    meter = pyloudnorm.Meter(rate)
 
     def made(boost: float) -> Mastered:
         limited = limit(data, rate, boost, ceiling_db)
         delivered = audio.resample(limited, rate, to_rate)
         trim = min(0.0, true_peak - audio.true_peak_dbtp(delivered, to_rate))
-        loudness = float(meter.integrated_loudness(limited)) + trim
+        loudness = audio.integrated_lufs(limited, rate) + trim
         return Mastered(limited, boost, loudness, trim)
 
     return _search(made, target)

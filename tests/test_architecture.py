@@ -42,6 +42,7 @@ JUSTIFIED = {
     | {"match/describe.py", "match/views.py"},  # ADR-0008, ADR-0014
     "numpy": AUDIO_IO
     | {"bench/render.py", "bench/levels.py", "catalogue/grid.py"}  # ADR-0008
+    | {"bench/limiter.py"}  # ADR-0008: the master's own limiter (REQ-MST-08)
     | MATCHING
     | {"match/search.py", "match/commands.py"},  # ADR-0014 (commands: only for its types)
     "pyloudnorm": {"catalogue/analysis.py", "bench/audio.py", "bench/levels.py"},  # ADR-0008

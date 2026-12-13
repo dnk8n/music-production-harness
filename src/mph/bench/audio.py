@@ -603,6 +603,12 @@ def loudness_range(short: np.ndarray) -> float:
     return float(high - low)
 
 
+def integrated_lufs(data: Audio, rate: int) -> float:
+    """Integrated loudness (ITU-R BS.1770-4), unrounded: what ``levels``
+    reports, for a search that measures many times (REQ-MST-08)."""
+    return float(pyloudnorm.Meter(rate).integrated_loudness(data))
+
+
 def levels(data: Audio, rate: int) -> dict[str, float]:
     meter = pyloudnorm.Meter(rate)
     audible = np.nonzero(np.abs(data).max(axis=1) > SILENCE)[0]

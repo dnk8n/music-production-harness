@@ -9,7 +9,7 @@ import numpy as np
 import pyloudnorm
 import pytest
 
-from mph.bench import audio, limiter, render, score
+from mph.bench import audio, checks, limiter, render, score
 from tests.bench.test_mastering import CLUB_FIRST, mastered
 from tests.bench.test_render import cfg_for, runner
 
@@ -25,6 +25,16 @@ def beat(seconds: float = 8.0) -> audio.Audio:
         2 * np.pi * 55 * since
     )
     return np.stack([mono, 0.8 * mono], axis=1)
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_the_look_ahead_is_each_samples_least_over_the_span_after_it() -> None:
+    rng = np.random.default_rng(1)
+    for count, span in ((1, 1), (5, 3), (17, 9), (100, 5), (1001, 241)):
+        values = rng.random(count)
+        padded = np.concatenate((values, np.full(span, values[-1])))  # the end repeats
+        want = np.array([padded[i : i + span].min() for i in range(count)])
+        assert np.array_equal(limiter.running_min(values, span), want), (count, span)
 
 
 @pytest.mark.req("REQ-MST-08")
@@ -117,3 +127,27 @@ def test_an_excerpt_and_an_unmastered_score_render_as_they_are_in_supercollider(
         ).report
         names = {m["name"] for m in report["measurements"]}  # type: ignore[attr-defined]
         assert "integrated loudness as delivered (LUFS)" not in names, loaded.id
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_the_check_says_what_the_limiter_did() -> None:
+    trimmed = checks.loudness({"integrated_lufs": -11.7}, -0.4, -12.0, -0.3, boost_db=9.5)
+    assert (trimmed.value, trimmed.passed) == (-12.1, True)
+    assert trimmed.note == (
+        "mastered by mph's limiter, 9.50 dB of boost (REQ-MST-08); "
+        "then down 0.40 dB to keep true peaks under -0.3 dBTP"
+    )
+    short = checks.loudness({"integrated_lufs": -14.0}, 0.0, -11.0, -0.3, boost_db=18.0)
+    assert not short.passed
+    assert short.note.endswith("as loud as it goes: ask the score for less loudness")
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_a_search_that_never_lands_keeps_the_nearest_and_silence_stays_silent() -> None:
+    def made(boost: float) -> limiter.Mastered:  # jumps over the target at 9 dB
+        loudness = -12.2 if boost < 9.0 else -11.9
+        return limiter.Mastered(np.zeros((1, 2)), boost, loudness, 0.0)
+
+    found = limiter._search(made, -12.0)
+    assert found.loudness == -11.9
+    assert limiter.limit(np.zeros((0, 2)), RATE, 6.0, -2.1).shape == (0, 2)

@@ -87,7 +87,10 @@ Why, and the genre's research overrides them only where it says otherwise:
 A genre can override any of it: a psytrance bass plays every sixteenth but
 the kick's, straight, where REQ-BEN-22's bass leaves strong beats open; a
 genre that's mastered louder can set its own `loudness`. Say so in the
-score's comments and the README, as the example does.
+score's comments and the README, as the example does. An override can
+make another rule moot: a bass that already leaves the kick's steps needs
+no `[sidechain]` on it, and the sidechain's check fails when it finds
+nothing under the kick to duck (seen in a psytrance sketch, 2026-12-13).
 
 ## 5. Write the track, a block first
 

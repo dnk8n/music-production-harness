@@ -763,4 +763,8 @@ can run it in the software that made it and change it there, "In Renoise
 its a UI, in Supercollider its code referencing samples where applicable"
 (2026-12-13). Dean asked for the take approved the day before to be saved
 that way, both its Renoise and its SuperCollider variant (REQ-FBK-09,
-REQ-BEN-23).
+REQ-BEN-23). Both were saved that day: the Renoise club master as Dean
+approved it (fa83e074c4069c8b, rendered at 29fcb13), and the SuperCollider
+take rendered again (c30ef53ad294e80f), whose code renders the whole track
+in SuperCollider alone in under a minute. Every voice of both takes is a
+synth, mph's own or Surge XT, so neither bundle holds sample files.

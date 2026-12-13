@@ -703,6 +703,14 @@ range of 5.0 LU, and its null test passed at -132.5 dBFS. Two checks failed
 on the kick's own part, whose first hit came out 13 dB quiet. The Mac had
 slept twice with its lid closed, and that part was rendered in the minute it
 woke. The master was rendered before the first sleep, and its first kick is
-level with the rest. So the club take is rendered again with the Mac awake
-(docs/reference-mac.md). At 29fcb13, `scripts/renoise-check` passed, and
-`scripts/mac-check` passed all 1,541 tests.
+level with the rest. So the club take was rendered again (29fcb13), and
+every check passed:
+- -10.81 LUFS as delivered, with true peaks at -0.37 dBTP and no trim;
+- its loudest 3 s at -8.57 LUFS and a loudness range of 5.0 LU;
+- timing within 0.67 ms, and the null test at -132.5 dBFS.
+
+The Mac slept again during that take, after its parts were rendered
+(docs/reference-mac.md). The take is on Dean's Mac at
+`~/Library/Application Support/mph/renders/BM-LTFS-05/fa83e074c4069c8b/BM-LTFS-05.aiff`.
+At 29fcb13, `scripts/renoise-check` passed, and `scripts/mac-check` passed
+all 1,541 tests.

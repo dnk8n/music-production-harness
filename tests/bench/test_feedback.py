@@ -456,7 +456,10 @@ def test_a_take_is_saved_as_it_was_made_and_named_for_it(app: browse.App) -> Non
     assert takes_of(app)["renoise"]["audio_as"] == name
     assert takes_of(app)["renoise"]["saved_as"] == "BM-DRUM-02 (renoise).zip"  # its bundle
     saved = app.handle(f"/bench/BM-DRUM-02/{HASH}/BM-DRUM-02.aiff?save=1", LOCAL)
-    assert saved.status == HTTPStatus.OK and saved.body == b"FORM....aiff"  # not decoded
+    assert saved.status == HTTPStatus.OK and saved.stream is not None  # sent as it is read
+    out = io.BytesIO()
+    saved.stream(out)
+    assert out.getvalue() == b"FORM....aiff" and saved.length == len(out.getvalue())  # as made
     assert saved.headers["Content-Disposition"] == (
         f"attachment; filename=\"{name}\"; filename*=UTF-8''{quote(name)}"
     )
@@ -473,6 +476,20 @@ def test_a_take_is_saved_as_it_was_made_and_named_for_it(app: browse.App) -> Non
     assert "download: t.saved_as" in page  # elsewhere the link downloads it
     assert "/bundle.zip?save=1" in page and "download: t.audio_as" in page  # or just the audio
     assert 'response.headers.get("Content-Length")' in page  # it says how far along it is
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_a_file_that_changes_length_while_it_is_sent_stops_the_send(tmp_path: Path) -> None:
+    path = tmp_path / "take.aiff"
+    path.write_bytes(b"FORM....aiff")
+    out = io.BytesIO()
+    browse.send_file(path, 12, out)
+    assert out.getvalue() == b"FORM....aiff"
+    for promised in (20, 8):  # the headers promised more, or less
+        cut = io.BytesIO()
+        with pytest.raises(OSError, match="changed while it was being sent"):
+            browse.send_file(path, promised, cut)
+        assert len(cut.getvalue()) < promised  # short: the save fails
 
 
 @pytest.mark.req("REQ-FBK-09")
@@ -525,6 +542,12 @@ def test_the_page_sends_a_bundle_as_it_writes_it(tmp_path: Path) -> None:
         assert got.getheader("Content-Length") == head.getheader("Content-Length") == str(len(body))
         with zipfile.ZipFile(io.BytesIO(body)) as zipped:
             assert zipped.testzip() is None
+        # Just the delivered file, sent as it is read: HEAD has its length, GET the file.
+        client.request("HEAD", f"/bench/BM-DRUM-02/{HASH}/BM-DRUM-02.aiff?save=1")
+        head = client.getresponse()
+        assert (head.status, head.read(), head.getheader("Content-Length")) == (200, b"", "12")
+        client.request("GET", f"/bench/BM-DRUM-02/{HASH}/BM-DRUM-02.aiff?save=1")
+        assert client.getresponse().read() == b"FORM....aiff"
         client.close()
     finally:
         server.shutdown()
@@ -608,6 +631,10 @@ def test_export_saves_any_render_still_kept_by_its_hash(
     capsys.readouterr()
     assert run_cli(tmp_path, "export", "BM-DRUM-02", "--render", "0000000000000000") == 1
     assert "no render 0000000000000000 is kept" in capsys.readouterr().out
+    # A render named by hash is one take already: naming a take as well is refused.
+    with pytest.raises(SystemExit):
+        run_cli(tmp_path, "export", "BM-DRUM-02", "--render", "fa83e074c4069c8b", "--variant", "x")
+    assert "not allowed with argument" in capsys.readouterr().err
 
 
 @pytest.mark.req("REQ-FBK-09")

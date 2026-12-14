@@ -230,13 +230,14 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         "project, and a README. It renders nothing: run `mph bench render` first.",
     )
     export.add_argument("ids", nargs="+", metavar="BM-ID")
-    export.add_argument(
+    which = export.add_mutually_exclusive_group()  # a render named by hash is one take already
+    which.add_argument(
         "--variant",
         action="append",
         default=[],
         help="just this take (repeatable); default: every take rendered",
     )
-    export.add_argument(
+    which.add_argument(
         "--render",
         action="append",
         default=[],

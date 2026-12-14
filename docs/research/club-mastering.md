@@ -99,7 +99,7 @@ clipping.
 ### Protect macro-dynamics (the contrast between breakdown and drop)
 
 **Holds, with no standard number.** Phil Speiser: "what matters most is the
-contrast between sections, not hitting a specific number everywhere". He
+contrast between sections, not hitting a specific number everywhere". Speiser
 suggests 10 to 14 dB between peaks and loudness in breakdowns and 6 to 10 dB
 in drops [9]. Every take's report now gives its loudness range (LRA, EBU
 Tech 3342), so a club master can be held against its streaming master

@@ -50,17 +50,37 @@ def test_a_zip_is_written_as_it_is_sent_and_reads_back(tmp_path: Path) -> None:
 
 
 @pytest.mark.req("REQ-FBK-09")
-def test_a_file_that_changes_while_it_is_sent_spoils_the_zip_loudly(tmp_path: Path) -> None:
+@pytest.mark.parametrize("now", [b"x" * 9, b"x" * 3, b"y" * 5], ids=["longer", "shorter", "same"])
+def test_a_file_that_changes_while_it_is_sent_spoils_the_zip_loudly(
+    tmp_path: Path, now: bytes
+) -> None:
+    changes = tmp_path / "changes.wav"
+    changes.write_bytes(b"x" * 5)
+
+    class Racing(Member):
+        def crc(self) -> int:  # the file changes after its CRC is read, before it is sent
+            found = super().crc()
+            changes.write_bytes(now)
+            return found
+
+    members = [Racing("a.wav", changes)]  # its size as the zip's length was given
+    out = Socket()
+    with pytest.raises(storedzip.ZipError, match=r"a\.wav changed while the zip was being sent"):
+        storedzip.write(members, out, WHEN)
+    assert len(out.sent) < storedzip.length(members)  # cut short: the download fails
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_a_member_keeps_the_size_its_file_had_when_it_was_made(tmp_path: Path) -> None:
     grows = tmp_path / "grows.wav"
-    grows.write_bytes(b"x" * 10)
-
-    class Growing(Member):
-        @property
-        def size(self) -> int:
-            return 5  # as it was when the length was given
-
-    with pytest.raises(storedzip.ZipError, match="changed while it was being sent"):
-        storedzip.write([Growing("a.wav", grows)], Socket(), WHEN)
+    grows.write_bytes(b"x" * 5)
+    member = Member("a.wav", grows)
+    given = storedzip.length([member])
+    grows.write_bytes(b"x" * 9)
+    assert member.size == 5 and storedzip.length([member]) == given
+    assert Member("b.wav", grows).size == 9 and Member("c", data=b"abc").size == 3
+    with pytest.raises(storedzip.ZipError, match="changed"):
+        storedzip.write([member], Socket(), WHEN)  # before any of it is sent
 
 
 @pytest.mark.req("REQ-FBK-09")

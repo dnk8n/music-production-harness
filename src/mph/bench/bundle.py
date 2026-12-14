@@ -38,7 +38,7 @@ REPO = "https://github.com/dnk8n/music-production-harness"
 SURGE = "https://surge-synthesizer.github.io"
 LOUDNESS = "integrated loudness as delivered"  # a mastered take's check (REQ-MST-05)
 LIMITER = "mph's limiter"
-BOOST = re.compile(r"(\d+(?:\.\d+)?) dB of boost")
+BOOST = re.compile(r"([-+]?\d+(?:\.\d+)?) dB of boost")  # a boost may be a cut
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,15 +162,16 @@ def _project(report: Mapping[str, Any], runner: Runner) -> tuple[list[Entry], st
     folder = project.folder.resolve()
     if not folder.is_relative_to(checkout.ROOT):
         return _now(folder), "a project of your own, as it is now"
-    then = _at_commit(runner, folder.relative_to(checkout.ROOT).as_posix(), commit)
-    if then is not None:
-        changed = " (with changes not committed then)" if state.get("uncommitted") else ""
-        return then, f"as it was at commit {commit[:7]}{changed}, which the take was rendered from"
     if not commit:
         return _now(folder), "as it is now: the take's report doesn't name a commit"
-    return _now(
-        folder
-    ), "as it is now: this checkout doesn't have the commit the take was rendered from"
+    then = _at_commit(runner, folder.relative_to(checkout.ROOT).as_posix(), commit)
+    rendered = f"commit {commit[:7]}, which the take was rendered from"
+    if then is None:
+        return _now(folder), f"as it is now: this checkout doesn't have {rendered}"
+    if not then:
+        return _now(folder), f"as it is now: it wasn't committed yet at {rendered}"
+    changed = " (with changes not committed then)" if state.get("uncommitted") else ""
+    return then, f"as it was at commit {commit[:7]}{changed}, which the take was rendered from"
 
 
 def _now(folder: Path) -> list[Entry]:
@@ -179,20 +180,21 @@ def _now(folder: Path) -> list[Entry]:
 
 
 def _at_commit(runner: Runner, inside: str, commit: str) -> list[Entry] | None:
-    """The files of the project at ``inside`` (in the repo) at ``commit``."""
-    if not commit:
-        return None
+    """The files of the project at ``inside`` (in the repo) at ``commit``: none
+    when the project wasn't committed then, None when this checkout doesn't
+    have the commit."""
     git = ["git", "-C", str(checkout.ROOT)]
     listed = runner.run([*git, "ls-tree", "-r", "-z", "--name-only", commit, "--", inside])
-    names = [n for n in listed.stdout.split("\0") if n] if listed.ok else []
+    if not listed.ok:
+        return None
     entries = []
-    for name in names:
+    for name in (n for n in listed.stdout.split("\0") if n):
         shown = runner.capture([*git, "show", f"{commit}:{name}"])  # bytes, as committed
         if not shown.ok:
             return None
         relative = PurePosixPath(name).relative_to(inside)
         entries.append(Entry(f"{PROJECT}/{relative}", data=shown.data))
-    return entries or None
+    return entries
 
 
 # --- the README -----------------------------------------------------------------------
@@ -359,7 +361,9 @@ def write_folder(bundle: Bundle, target: Path) -> Path:
 
 
 def _members(bundle: Bundle) -> list[Entry]:
-    return [Entry(f"{bundle.name}/{e.name}", e.path, e.data) for e in bundle.entries]
+    """The zip's members: each file at the size it had when the bundle was made,
+    so the zip's length and the zip agree."""
+    return [Entry(f"{bundle.name}/{e.name}", e.path, e.data, e.size) for e in bundle.entries]
 
 
 def zip_length(bundle: Bundle) -> int:

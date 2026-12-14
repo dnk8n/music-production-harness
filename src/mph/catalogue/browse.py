@@ -33,7 +33,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from mph.bench import feedback, jit
-from mph.bench.storedzip import Sink
+from mph.bench.storedzip import CHUNK, Sink
 from mph.catalogue import db, provenance, search
 from mph.proc import Runner
 from mph.renoise import bridge
@@ -255,8 +255,14 @@ class App:
             return text(HTTPStatus.NOT_FOUND, "no such take, or its audio was pruned")
         file, name = found
         mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-        with file.open("rb") as fh:  # read-only
-            return Response(HTTPStatus.OK, fh.read(), mime, saved_as(name))
+        length = file.stat().st_size  # sent as it is read: a whole track's is 140 MB
+        return Response(
+            HTTPStatus.OK,
+            content_type=mime,
+            headers=saved_as(name),
+            stream=lambda out: send_file(file, length, out),
+            length=length,
+        )
 
     def _save_bundle(
         self, conn: sqlite3.Connection, benchmark_id: str, render_hash: str
@@ -358,6 +364,21 @@ class App:
         while len(self._decoded) > DECODED_CACHE_ITEMS:
             self._decoded.popitem(last=False)
         return result.data
+
+
+def send_file(path: Path, length: int, out: Sink) -> None:
+    """Writes the file at ``path``, ``length`` bytes as its headers promised, a
+    piece at a time. A file that is now shorter or longer stops short of its
+    last piece, so the save fails rather than keep the wrong file."""
+    sent = 0
+    with path.open("rb") as file:  # read-only
+        while sent < length and (chunk := file.read(min(CHUNK, length - sent))):
+            if sent + len(chunk) == length and file.read(1):
+                break  # longer than promised
+            out.write(chunk)
+            sent += len(chunk)
+    if sent < length:
+        raise OSError(f"{path.name} changed while it was being sent")
 
 
 def saved_as(name: str) -> dict[str, str]:

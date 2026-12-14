@@ -37,10 +37,13 @@ def write_report(run: Path, report: dict[str, Any]) -> None:
 
 
 def prune(cfg: Config, project: str, match: str, keep: Path) -> int:
-    """The match's other runs keep only their report; returns how many things went."""
+    """The match's other finished runs keep only their report; returns how
+    many things went. A folder without a report is left as it is: a run or a
+    check (``mph match check``'s work folder) still going, whose files are
+    in use, or one that stopped, which removed its own work files."""
     gone = 0
     for run in sorted(folder_of(cfg, project, match).iterdir()):
-        if run == keep or not run.is_dir():
+        if run == keep or not (run / REPORT).is_file():
             continue
         for item in run.iterdir():
             if item.name == REPORT:

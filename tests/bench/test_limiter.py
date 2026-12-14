@@ -140,6 +140,13 @@ def test_the_check_says_what_the_limiter_did() -> None:
     short = checks.loudness({"integrated_lufs": -14.0}, 0.0, -11.0, -0.3, boost_db=18.0)
     assert not short.passed
     assert short.note.endswith("as loud as it goes: ask the score for less loudness")
+    # Too loud even turned down as far as the limiter goes: the score has to ask for more.
+    hot = checks.loudness({"integrated_lufs": -5.0}, 0.0, -14.0, -0.3, boost_db=-18.0)
+    assert not hot.passed
+    assert hot.note == (
+        "mastered by mph's limiter, -18.00 dB of boost (REQ-MST-08); "
+        "as quiet as it goes: ask the score for more loudness"
+    )
 
 
 @pytest.mark.req("REQ-MST-08")

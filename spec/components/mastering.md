@@ -61,14 +61,16 @@ since changing the rate can move true peaks. The check's note says which
 way to move the boost, by about how much, and when the trim asks for a
 lower ceiling. An excerpt doesn't check loudness: a few bars of a track
 aren't the track.
-- **Why:** Dean chose -14 LUFS with true peaks under -1 dB for the free
+- **Why:** a master is made to a loudness, and the boost that reaches it is
+  found by measuring, so the check says how far off a take is and which way
+  to go. Dean first chose -14 LUFS with true peaks under -1 dB for the free
   remix, for streaming (2026-12-12): streaming services play louder masters
   turned down to about -14 LUFS anyway, so a louder master would only lose
-  its punch. The config's -8 LUFS default is a club level, which Dean didn't
-  pick for this track. The trim moved to the delivery rate with the club
-  master's -0.3 dBTP limit (REQ-MST-06), which leaves too little room for
-  a rate change to move peaks unseen (2026-12-12). Dean then made the club
-  master a track's main master for the tracks after this one (REQ-MST-06).
+  its punch. Dean then made the club master a track's main master
+  (REQ-MST-06), and once Dean had heard both, the free remix's too
+  (2026-12-13). The trim moved to the delivery rate with the club master's
+  -0.3 dBTP limit, which leaves too little room for a rate change to move
+  peaks unseen (2026-12-12).
 - **Verify:** test
 
 ### REQ-MST-06: A track is mastered for the club

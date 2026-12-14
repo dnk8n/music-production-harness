@@ -75,6 +75,14 @@ def test_a_voice_only_on_the_beat_has_no_feel_to_check() -> None:
     assert checks.feel(loaded, shaker_matches(loaded)) == []
 
 
+@pytest.mark.req("REQ-BEN-13")
+@pytest.mark.req("REQ-REN-15")
+def test_a_triplet_voice_that_plays_by_chance_has_no_feel_to_check() -> None:
+    # Its plug-in plays by chance, so no hits of it were found (render._matched).
+    loaded = score.load_text(FEEL)
+    assert checks.feel(loaded, {"kick": []}) == []
+
+
 def test_humanising_is_judged_against_each_hits_own_accent() -> None:
     loaded = score.load_text(FEEL)
     found = checks.humanise(loaded, shaker_matches(loaded))

@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 
-from mph.bench import scmix
+from mph.bench import sampling, scmix
 from mph.bench.kit import Choice
 from mph.bench.osc import Arg, Bundle, Message, encode_score
 from mph.bench.scmix import (
@@ -57,7 +57,7 @@ MAC_SCLANG = f"{SC_APP}/Contents/MacOS/sclang"
 FIRST_NODE = 1000
 RANDOM_GENERATORS = 64  # the drums' share: concurrent noisy hits stay well under it
 GENERATORS = 1024  # scsynth's -r: the notes' generators are those above the drums'
-NOTE_ROOM_S = 4.0  # a released note keeps its generator this long, for its release
+NOTE_ROOM_S = 4.0  # a released note keeps its generator at least this long, for its release
 SLICE_FADE_S = 0.001  # click-free slice edges (BM-DRUM-09)
 CLIP_FADE_S = 0.002  # click-free clip cuts (REQ-TRK-02)
 WIRE_BUFFERS = 1024  # the acid voice's additive saw needs more than the default 64
@@ -205,8 +205,9 @@ def chord_nodes(node: int, size: int) -> tuple[int, ...]:
 
 class Generators:
     """A random generator of its own for every sounding note, above the drums'
-    (REQ-BEN-19, REQ-AUD-05): taken when the note starts, and free again
-    NOTE_ROOM_S after its gate closes, when its release has ended."""
+    (REQ-BEN-19, REQ-AUD-05): taken when the note starts, and free again once
+    its release has ended: NOTE_ROOM_S after its gate closes, or its release
+    if that is longer."""
 
     def __init__(self) -> None:
         self._free = list(range(RANDOM_GENERATORS, GENERATORS))  # a heap
@@ -224,8 +225,9 @@ class Generators:
         self._taken[node] = heapq.heappop(self._free)
         return self._taken[node]
 
-    def give_back(self, node: int, end: float) -> None:
-        heapq.heappush(self._later, (end + NOTE_ROOM_S, self._taken.pop(node)))
+    def give_back(self, node: int, end: float, release: float = 0.0) -> None:
+        """``node``'s gate closes at ``end``, and its sound ``release`` s later."""
+        heapq.heappush(self._later, (end + max(NOTE_ROOM_S, release), self._taken.pop(node)))
 
 
 def _note(
@@ -262,8 +264,10 @@ def _note(
         held[event.voice] = nodes
         return now, []
     end = round((event.time_s + event.length_s) * plan.rate) / plan.rate
+    choice = plan.choices[index]
+    release = sampling.release_s(choice.synthdef, {**choice.params, **dict(voice.params)})
     for n in nodes:
-        generators.give_back(n, end)
+        generators.give_back(n, end, release)
     return now, [Bundle(end, tuple(Message("/n_set", (n, "gate", 0)) for n in nodes))]
 
 

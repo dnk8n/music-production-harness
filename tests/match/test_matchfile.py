@@ -108,6 +108,7 @@ def test_a_patch_is_the_held_params_and_the_knobs(tmp_path: Path) -> None:
         (("end_s = 28.0", "end_s = 18.0"), "start_s before end_s"),
         (('notes = ["E3", 196.0]', "notes = []"), "needs notes"),
         (('notes = ["E3", 196.0]', 'notes = ["H9"]'), "[play]"),
+        (('notes = ["E3", 196.0]', f"notes = {['E3'] * 17}"), "at most 16 notes"),
         (("length_s = 8.5", "length_s = 0"), "length_s above 0"),
         (("length_s = 8.5", "length_s = 9.6"), "past the reference's span"),
         (("pitch = 2", "colour = 2"), "the views are"),

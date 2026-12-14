@@ -150,6 +150,10 @@ def test_generators_are_lent_one_per_sounding_note() -> None:
     generators.give_back(1000, 1.0)
     assert generators.take(1002, 1.0 + sc.NOTE_ROOM_S - 0.01) == sc.RANDOM_GENERATORS + 2
     assert generators.take(1003, 1.0 + sc.NOTE_ROOM_S) == first  # free again
+    # A release longer than NOTE_ROOM_S keeps the generator until the note falls silent.
+    generators.give_back(1001, 2.0, release=6.0)
+    assert generators.take(1004, 2.0 + sc.NOTE_ROOM_S) != second
+    assert generators.take(1005, 8.0) == second
     crowd = sc.Generators()
     for node in range(sc.GENERATORS - sc.RANDOM_GENERATORS):
         crowd.take(node, 0.0)

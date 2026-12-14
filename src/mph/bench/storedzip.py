@@ -2,11 +2,14 @@
 
 The listening page sends a take's bundle as one zip. Its files are stored, not
 compressed: audio hardly compresses, and storing costs no time. Each file's
-CRC and size go in its own header, read from the file just before it is sent,
-so the zip needs no data descriptors after its files (which some unzip tools
-can't read after a stored file) and its length is known before the first byte
-is sent: the browser can show how far along it is. ZIP64 records are written
-where a size or an offset is too big for the plain ones.
+size is taken when its member is made, and its CRC is read from the file just
+before it is sent, so both go in its own header: the zip needs no data
+descriptors after its files (which some unzip tools can't read after a stored
+file), and its length is known before the first byte is sent, so the browser
+can show how far along it is. A file that changes in the meantime (to another
+size, or to other bytes as it is sent) stops the zip short with an error: the
+download fails rather than hold a file that its header doesn't match. ZIP64
+records are written where a size or an offset is too big for the plain ones.
 """
 
 from __future__ import annotations
@@ -50,23 +53,32 @@ class Sink(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Member:
-    """One file of the zip: read from ``path``, or ``data`` itself."""
+    """One file of the zip: read from ``path``, or ``data`` itself. Its size is
+    taken when it is made, so the zip's length can be given before it is sent."""
 
     name: str
     path: Path | None = None
     data: bytes = b""
+    size: int = -1  # left out: the file's size now
 
-    @property
-    def size(self) -> int:
-        return self.path.stat().st_size if self.path is not None else len(self.data)
+    def __post_init__(self) -> None:
+        if self.size < 0:
+            now = self.path.stat().st_size if self.path is not None else len(self.data)
+            object.__setattr__(self, "size", now)  # frozen: set once, here
 
     def chunks(self) -> Iterator[bytes]:
+        """The member's bytes, a piece at a time: no more than its size, and an
+        error if the file is now longer or shorter."""
         if self.path is None:
             yield self.data
             return
+        left = self.size
         with self.path.open("rb") as file:  # read-only
-            while chunk := file.read(CHUNK):
+            while left and (chunk := file.read(min(CHUNK, left))):
+                left -= len(chunk)
                 yield chunk
+            if left or file.read(1):
+                raise ZipError(f"{self.name} changed while the zip was being sent")
 
     def crc(self) -> int:
         found = 0
@@ -137,12 +149,12 @@ def write(members: Sequence[Member], stream: Sink, when: datetime) -> int:
         name, size, crc = member.name.encode(), member.size, member.crc()
         header = _local(name, size, crc, stamp)
         stream.write(header)
-        sent = 0
+        sent, check = 0, 0
         for chunk in member.chunks():
             stream.write(chunk)
-            sent += len(chunk)
-        if sent != size:
-            raise ZipError(f"{member.name} changed while it was being sent")
+            sent, check = sent + len(chunk), zlib.crc32(chunk, check)
+        if (sent, check) != (size, crc):  # its header says otherwise: stop the zip short
+            raise ZipError(f"{member.name} changed while the zip was being sent")
         central.append(_central(name, size, crc, offset, stamp))
         offset += len(header) + size
     directory = b"".join(central)

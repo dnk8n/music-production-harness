@@ -19,11 +19,11 @@ import numpy as np
 
 from mph.bench import audio, sc
 from mph.bench.osc import Arg, Bundle, Message, encode_score
-from mph.match.matchfile import Play
+from mph.match.matchfile import MAX_NOTES, Play
 from mph.proc import Runner
 
 FIRST_NODE = 1000
-NOTES_EACH = 16  # node ids (and random generators) a candidate may use, one per note
+NOTES_EACH = MAX_NOTES  # node ids (and random generators) a candidate may use, one per note
 TAIL = 1  # /s_new add action: after the group's other nodes
 ROOT = 0  # the root group
 FIRST_GENERATOR = sc.RANDOM_GENERATORS  # the notes' random generators, as a render's

@@ -141,10 +141,12 @@ def swing(score: Score, matches: Mapping[str, Sequence[Match]]) -> list[Check]:
 
 
 def feel(score: Score, matches: Mapping[str, Sequence[Match]]) -> list[Check]:
-    """REQ-BEN-13: each triplet voice's later pulses start where the feel puts them."""
+    """REQ-BEN-13: each triplet voice's later pulses start where the feel puts them.
+    A voice with no hits found has nothing to measure, as with swing: one whose
+    plug-in plays by chance isn't timed (REQ-REN-15)."""
     scored = feel_shares(score.feel)
     found = []
-    for voice in (v for v in score.voices if v.triplets):
+    for voice in (v for v in score.voices if v.triplets and v.name in matches):
         measured = audio.feel_of(matches[voice.name], score.beat_s)
         if not measured:
             continue  # it only plays on the beat
@@ -286,7 +288,7 @@ def loudness(
             value,
             f"{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
             passed,
-            _limited_note(boost_db, gain_db, ceiling, passed),
+            _limited_note(boost_db, gain_db, ceiling, off),
         )
     notes = []
     if gain_db < 0:
@@ -306,12 +308,19 @@ def loudness(
     )
 
 
-def _limited_note(boost_db: float, gain_db: float, ceiling: float, passed: bool) -> str:
+def _limited_note(boost_db: float, gain_db: float, ceiling: float, off: float) -> str:
+    """What mph's limiter did, and, when the take missed its loudness ``off``
+    LU, which way the score's loudness has to go: the limiter's boost reached
+    the end of its range first (limiter.BOOST_DB)."""
     notes = [f"mastered by mph's limiter, {boost_db:.2f} dB of boost (REQ-MST-08)"]
     if gain_db < 0:
         notes.append(f"then down {-gain_db:.2f} dB to keep true peaks under {ceiling:g} dBTP")
-    if not passed:
-        notes.append("as loud as it goes: ask the score for less loudness")
+    if abs(off) > LOUDNESS_TOLERANCE_LU:
+        notes.append(
+            "as loud as it goes: ask the score for less loudness"
+            if off < 0
+            else "as quiet as it goes: ask the score for more loudness"
+        )
     return "; ".join(notes)
 
 

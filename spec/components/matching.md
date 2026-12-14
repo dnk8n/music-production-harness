@@ -21,8 +21,8 @@ names:
   next to the match file, the span it fits (`start_s` and `end_s`, in
   seconds), what it is (`what`) and its licence (`licence`);
 - `[play]`: what each candidate plays: `notes` (note names, or Hz, one
-  synth each), when the notes start (`at_s`, from the span's start) and
-  how long they hold (`length_s`);
+  synth each, at most 16), when the notes start (`at_s`, from the span's
+  start) and how long they hold (`length_s`);
 - `[knobs]`: each knob the search turns, with its range as `[low, high]`,
   or `[low, high, "log"]` for a range searched in ratios, such as a
   frequency's;
@@ -163,8 +163,9 @@ It prints the closest candidate's knobs, less `keep`, written as the
 voice's `params`, and says how much closer than the baseline it is. A run
 that can't beat the baseline says so, and leaves no candidate to pin. When
 a run finishes, older runs of the same match keep only their
-`report.json`. Nothing it writes goes into the repo, and the reference is
-read, never copied into a render or a project.
+`report.json`; a run or `mph match check` of it still going, which has no
+report yet, is left as it is. Nothing it writes goes into the repo, and the
+reference is read, never copied into a render or a project.
 - **Why:** Dean's ears decide, and the number only shortlists: Dean hears
   each candidate next to the reference and the hand-made patch. The
   baseline is the bar a match must clear, closer than the patch made by

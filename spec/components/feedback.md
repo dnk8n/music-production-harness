@@ -186,7 +186,8 @@ there and render it again:
   catalogue by their hash (REQ-CAT-06);
 - the take's project as it was rendered (`project/`): its `project.toml`,
   scores and README, from the commit the take's report names when the
-  checkout has that commit, or else as they are now;
+  checkout has the project at that commit, or else as they are now (the
+  README says which);
 - `README.md`: what the take is (benchmark, take, score hash, when and from
   which commit it was rendered, its checks, levels and licence marker), what
   each file is, and how to open, change and render it again in Renoise, in

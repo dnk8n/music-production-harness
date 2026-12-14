@@ -110,7 +110,19 @@ def test_the_project_is_as_it_was_at_the_commit_the_take_was_rendered_from(
         data_dir=tmp_path,
     )  # fmt: skip
     assert "project/BM-DRUM-02.toml" in names(gone)  # the commit isn't here: as it is now
-    assert "as it is now: this checkout doesn't have the commit" in gone.entries[0].data.decode()
+    assert (
+        "as it is now: this checkout doesn't have commit 29fcb13, which the take was rendered"
+        " from" in gone.entries[0].data.decode()
+    )
+    # The commit is here, but the project wasn't committed yet: as it is now, saying so.
+    new = bundle.make(
+        report_in(folder), folder, runner=git_at("29fcb13abc", {}), conn=None, data_dir=tmp_path
+    )
+    assert "project/BM-DRUM-02.toml" in names(new)
+    assert (
+        "as it is now: it wasn't committed yet at commit 29fcb13, which the take was rendered"
+        " from" in new.entries[0].data.decode()
+    )
 
 
 @pytest.mark.req("REQ-FBK-09")
@@ -191,6 +203,10 @@ def test_a_mastered_supercollider_takes_code_renders_the_master_before_the_limit
         "mph's own limiter then mastered it into `master.wav` with 9.13 dB of boost to -10.95"
         " LUFS as delivered, a 48 kHz / 24-bit AIFF." in readme
     )
+    # A master already louder than asked was turned down: the README keeps the sign.
+    cut = [{**checks[0], "note": note.replace("9.13", "-4.20")}]
+    report = report_in(folder) | {"measurements": cut}
+    assert "with -4.20 dB of boost" in bundle.limited(report)
 
 
 @pytest.mark.req("REQ-FBK-09")

@@ -44,6 +44,7 @@ KEYS = frozenset(
 )
 REFERENCE_KEYS = frozenset({"hash", "path", "start_s", "end_s", "what", "licence"})
 PLAY_KEYS = frozenset({"notes", "at_s", "length_s"})
+MAX_NOTES = 16  # a candidate's room: its node ids and random generators (candidates.py)
 LOG = "log"
 
 
@@ -266,6 +267,10 @@ def _play(raw: Mapping[str, Any], where: str) -> Play:
     notes = raw.get("notes", [])
     if not isinstance(notes, list) or not notes:
         raise MatchError(f'{where}: [play] needs notes, like notes = ["E3"] or [162.5]')
+    if len(notes) > MAX_NOTES:
+        raise MatchError(
+            f"{where}: [play] plays at most {MAX_NOTES} notes, one synth each, not {len(notes)}"
+        )
     try:
         hz = tuple(float(n) if isinstance(n, int | float) else sc.hz(midi(str(n))) for n in notes)
     except ScoreError as exc:

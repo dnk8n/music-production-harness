@@ -176,11 +176,16 @@ def test_run_leaves_the_closest_candidates_to_hear_and_what_to_pin(
     candidate = audio.read(folder / "candidate-1.wav")[0]
     assert np.sqrt(np.mean(audio.mono(candidate) ** 2)) == pytest.approx(level, rel=1e-3)
     assert "closer than the baseline's" in out and "params = { brass = 9" in out
-    # A second run leaves the first with its report alone.
+    # A second run leaves the first with its report alone, and the files of a
+    # check or another run still going (no report yet) as they are.
+    going = runs.folder_of(cfg, "proj", "horn") / "check-work"
+    going.mkdir()
+    (going / "share-0.osc").write_bytes(b"in use")
     assert mph(cfg, runner(), mac_host, "match", "run", str(path)) == 0
-    first, second = sorted(runs.folder_of(cfg, "proj", "horn").iterdir())
+    first, second, *_ = sorted(runs.folder_of(cfg, "proj", "horn").iterdir())
     assert [p.name for p in first.iterdir()] == [runs.REPORT]
     assert (second / "candidate-1.wav").is_file()
+    assert (going / "share-0.osc").read_bytes() == b"in use"
 
 
 @pytest.mark.req("REQ-MAT-03")

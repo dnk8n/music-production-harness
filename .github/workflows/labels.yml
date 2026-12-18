@@ -4,9 +4,16 @@ on:
   push:
     branches: [main]
     paths: [.github/labels.yml, .github/workflows/labels.yml]
+  # A pull request that changes either file gets a dry run: the labeler reads
+  # the labels and says what it would change, and changes nothing.
+  pull_request:
+    paths: [.github/labels.yml, .github/workflows/labels.yml]
   workflow_dispatch:
 
+# From v7 the labeler reads .github/labels.yml through the API at the run's
+# commit, so it needs leave to read the repo and no checkout.
 permissions:
+  contents: read
   issues: write
 
 jobs:
@@ -14,8 +21,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: crazy-max/ghaction-github-labeler@548a7c3603594ec17c819e1239f281a3b801ab4d # v6.0.0
+      - uses: crazy-max/ghaction-github-labeler@092cfbf23c7572d3b5d55be3d667ede3df412e52 # v7.0.0
         with:
-          yaml-file: .github/labels.yml
+          files: .github/labels.yml
           skip-delete: true
+          dry-run: ${{ github.event_name == 'pull_request' }}

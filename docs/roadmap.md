@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2026-11-21. GitHub issues
+Where the work stands and what comes next, as of 2026-12-18. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -21,12 +21,28 @@ written only once Dean has passed the benchmarks it depends on.
 
 ## Next, in order
 
-Agreed with Dean on 2026-11-13 and kept since; agents take the next item
-unless Dean reorders.
+Agreed with Dean on 2026-11-13; agents take the next item unless Dean
+reorders. On 2026-12-05 Dean put a first version of the free remix (item 5:
+#68's part 1, PR #71) ahead of the rest. Dean merged it on 2026-12-18, so
+item 1 is next.
 
-1. **#31** Harden and name the catalogue and benchmark site, with an API for
-   exploring samples with an LLM. An ADR comes first, and Dean picks the
-   name.
+1. **#31** Rebuild the catalogue and benchmark site as mph's local companion
+   app, a prerequisite for #79: much easier to navigate, with a robust
+   architecture and standard UI practice. The spec codifies its user
+   experience and end-to-end tests match it, with unit and functional tests
+   in the backend and frontend (Dean, 2026-12-05). It keeps its API for
+   exploring samples with an LLM, as an optional extra. Its spec
+   (spec/components/companion-app.md) and ADR-0015 are in, and Dean named
+   it Booth.
+   Then **#79**: projects built from a brief at one of three levels (Dean,
+   2026-12-05): with no LLM (established patterns and templates, plus local
+   statistics, machine learning and optimisation), with local LLMs, or with
+   Claude, whose findings become reuse for the first two. Its parts are data
+   files in the repo, `mph assemble` builds the project, a runner on Dean's
+   Mac renders it, and Booth has its knobs and intake form. It uses what
+   the remix work taught, and explores decision models such as Jev for
+   Surge XT sound design, with every parameter in the search and most left
+   at neutral (Dean, 2026-12-12).
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet
@@ -40,22 +56,23 @@ unless Dean reorders.
    1. the fully synthesised variant: a 909 kit and the horn, all synths
       (`love-train-remix-1-free-synthesised`, BM-LTFS-01 to 05; PR #71),
       instrumental since Dean scrapped its machines' voices (2026-11-29;
-      a vocals session is #78). Dean rated BM-LTFS-01 low (2026-11-22), so
-      that block came first in both engines. The first version (2026-12-05)
-      has the kit and the horn fitted to sounds Dean chose (`mph match`,
-      ADR-0014), Surge XT explored for every voice (`scripts/surge_lab.py`),
-      and a Renoise take that plays Dean's Surge XT picks without
-      SuperCollider; BM-LTFS-01 passes in both engines. Next for it:
-      BM-LTFS-01's Surge XT voices fitted to the sound of BM-LTDJ-01, remix
-      1 itself without its vocals, in rounds until it sounds right to Dean
-      (2026-12-05), then Renoise's own devices and automation toward the
-      Detroit note, then
-      the other blocks in Renoise (#82), the lab's three missing picks
-      (#81) and kick 3 as a lead (#83);
+      a vocals session is #78). Merged on 2026-12-18, it has the kit and
+      the horn fitted to sounds Dean chose (`mph match`, ADR-0014), Surge XT
+      explored for every voice (`scripts/surge_lab.py`), a Renoise take that
+      plays Dean's Surge XT picks without SuperCollider, and parts played
+      and syncopated rather than programmed. Dean loved it (2026-12-13): its
+      club master is its own and the default going forward, and a fresh
+      clone renders it in SuperCollider, mastered, in about 3 minutes. Its
+      follow-ups have their own issues: Renoise's own devices and automation
+      toward the Detroit note, then the other blocks in Renoise (#82); the
+      lab's three missing picks (#81); kick 3 as a lead (#83); voices built
+      from Init Saw in the lab (#87); and a compressor before the
+      Maximizer (#91);
    2. the cleared-samples variant: vocal samples from Freesound and other
       free sources, with a command that fetches them and a track-analysis
       command;
-   3. SunVox takes of both.
+   3. SunVox takes of both. Other free engines, each set up the same way
+      and optional, are #92.
 
 ## Later
 
@@ -66,6 +83,10 @@ unless Dean reorders.
   interpolation? Research, and Dean's call.
 - **#10** Mastering and delivery: one conversion and dither, loudness and
   true-peak checks.
+- **#94** Tags in final AIFF exports that club CDJs (the CDJ-2000 and
+  CDJ-900) can read, filled in by mph where it knows them, with a form in
+  Booth to change them. Not now: the issue holds the context and the
+  research to do.
 - **#41** The sermon and talking drum benchmarks (blocked on #7 and #30).
 - **#9** Renoise plug-ins with an install check, and other ways to drive
   Renoise.

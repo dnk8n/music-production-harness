@@ -270,6 +270,7 @@ def setup(tmp_path: Path) -> tuple[config.Config, Path, Path]:
     return cfg, home, installed
 
 
+@pytest.mark.lua
 @pytest.mark.req("REQ-REN-08")
 def test_the_check_passes_when_renoise_never_asks(
     renoise_check: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -384,6 +385,7 @@ def test_the_check_passes_when_renoise_never_asks(
     assert blip.stat().st_size > renoise_check.RATE // 10 * 4  # a tenth of a second, float
 
 
+@pytest.mark.lua
 @pytest.mark.req("REQ-REN-08")
 def test_the_check_fails_when_renoise_asks_or_keeps_nothing(
     renoise_check: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]

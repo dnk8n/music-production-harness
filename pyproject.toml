@@ -6,12 +6,12 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
-    "librosa>=1.0.0",
-    "numpy>=2.5.4",
+    "librosa>=1.0.1",
+    "numpy>=2.5.5",
     "pyloudnorm>=0.2.0",
     "scipy>=1.18.1",
     "soundfile>=0.14.0",
-    "soxr>=1.1.0",
+    "soxr>=1.2.0",
 ]
 
 [project.scripts]
@@ -22,7 +22,7 @@ dev = [
   "pytest>=8.3",
   "pytest-cov>=6.0",
   "mypy>=1.13",
-  "ruff>=0.8",
+  "ruff>=0.17.7",
   "pip-audit>=2.7",
   "pre-commit>=4.0",
 ]

@@ -89,6 +89,31 @@ def state_of(rating: Rating | None) -> str:
     return UNRATED if rating is None else rating.state
 
 
+CLEARS = "0 stars and neither resolved nor unresolved: saving clears this take's own rating."
+RESOLVED_THEN = "it renders again only when forced"
+UNRESOLVED_THEN = "agents work on it, and it renders again once something that shapes it changes"
+
+
+def meaning(stars: int, status: str | None, *, clears: bool = False) -> str:
+    """What saving these stars and this status would mean, said as Dean picks
+    them (REQ-FBK-02, REQ-FBK-06). ``clears``: the take has a rating of its own
+    that 0 stars with no status would clear."""
+    if stars == 0 and status is None:
+        return CLEARS if clears else f"{NO_RATING[0].upper()}{NO_RATING[1:]}."
+    passed = stars >= PASS
+    state = status or (RESOLVED if passed else UNRESOLVED)
+    then = RESOLVED_THEN if state == RESOLVED else UNRESOLVED_THEN
+    counted = f"{stars} star{'' if stars == 1 else 's'}"
+    by = "" if status else " by its stars"
+    return f"{counted}: {'a pass' if passed else 'a fail'}, {state}{by}, so {then}."
+
+
+def savable(stars: int, status: str | None, *, clears: bool = False) -> bool:
+    """Whether there is anything to save: 0 stars with no status is no rating,
+    unless it clears the take's own (REQ-FBK-02)."""
+    return stars > 0 or status is not None or clears
+
+
 @dataclass(frozen=True, slots=True)
 class Asked:
     """A rating as the page sends it, checked."""

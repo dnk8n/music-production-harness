@@ -30,10 +30,13 @@ that implements them.
 CI runs `mph spec check` on every PR and fails on structural errors. One of
 them is an ID named anywhere in the repo's text (the spec, code, tests,
 docs, example projects, skills and scripts) that the spec doesn't define;
-a made-up ID in an example or a test ends in `-00`.
+a made-up ID in an example or a test ends in `-00`. The demo library's
+made-up benchmarks (REQ-APP-25) are in areas that start with `DEMO`
+(`BM-DEMO-01`, `BM-DEMOT-05`), which need not exist either.
 - **Why:** the spec is the product, so it gets the same regression guard as
   code. Docs and examples name IDs too (2026-11-21), and a reader who follows
-  one must find it.
+  one must find it. The demo library needs many made-up benchmarks, which
+  its tests and pictures name, and `-00` can mark only one per area.
 - **Verify:** test
 
 ### REQ-PRC-02: Traceability

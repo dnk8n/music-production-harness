@@ -120,3 +120,53 @@ def test_untested_item_in_built_spec_is_an_error(tmp_path: Path) -> None:
     report = speccheck.check(make_repo(tmp_path, "**Status:** built\n\n" + GOOD_ITEM))
     assert not report.ok
     assert any("built spec but no test" in e for e in report.errors)
+
+
+UX = "REQ-" + "UX-01"
+JOURNEY = f"""**Status:** built
+
+### {UX}: Rate a take
+1. Dean does this.
+- **Why:** because.
+- **Verify:** test
+"""
+
+
+@pytest.mark.req("REQ-APP-22")
+@pytest.mark.parametrize(
+    ("test", "ok"),
+    [
+        (f'pytestmark = pytest.mark.e2e\n@pytest.mark.req("{UX}")\n', True),
+        (f'pytestmark = [pytest.mark.browser, pytest.mark.e2e]\nmark.req("{UX}")\n', True),
+        (
+            f'pytestmark = [\n    pytest.mark.browser,\n    pytest.mark.e2e,\n]\nmark.req("{UX}")',
+            True,
+        ),
+        (f'pytestmark = pytest.mark.browser\n@pytest.mark.req("{UX}")\n', False),
+        (f'@pytest.mark.req("{UX}")\n', False),
+    ],
+)
+def test_a_journey_in_a_built_spec_needs_an_end_to_end_test(
+    tmp_path: Path, test: str, ok: bool
+) -> None:
+    report = speccheck.check(make_repo(tmp_path, JOURNEY, test))
+    assert report.ok is ok, report.errors
+    if not ok:
+        assert report.errors == [f"{UX} is a journey in a built spec but no e2e test links it"]
+
+
+@pytest.mark.req("REQ-APP-22")
+def test_a_journey_in_a_draft_spec_needs_no_end_to_end_test_yet(tmp_path: Path) -> None:
+    draft = JOURNEY.replace("**Status:** built", "**Status:** draft")
+    assert speccheck.check(make_repo(tmp_path, draft, f'mark.req("{UX}")')).ok
+
+
+@pytest.mark.req("REQ-PRC-01")
+@pytest.mark.req("REQ-APP-25")
+def test_the_demo_librarys_made_up_benchmarks_need_not_exist(tmp_path: Path) -> None:
+    made_up = " ".join("BM-" + area + "-01" for area in ("DEMO", "DEMOT", "DEMOX"))
+    report = speccheck.check(make_repo(tmp_path, GOOD_ITEM + made_up + "\n", MARK))
+    assert report.ok, report.errors
+    near = "BM-" + "DEMXY-01"  # not a demo area
+    other = speccheck.check(make_repo(tmp_path / "b", GOOD_ITEM + near + "\n", MARK))
+    assert not other.ok

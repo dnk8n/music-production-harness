@@ -1,0 +1,69 @@
+"""The demo library (spec/components/companion-app.md, REQ-APP-25): made-up
+sounds, projects, takes with renders and reports, ratings and ideas, and a
+fake renderer and Renoise, written only into the folder it is given."""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from mph.app import demo, views
+from mph.bench import feedback, projects, score
+
+pytestmark = pytest.mark.req("REQ-APP-25")
+
+
+def test_it_writes_only_into_its_folder(tmp_path: Path) -> None:
+    root = tmp_path / "demo"
+    made = demo.make(root)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["demo"]
+    assert made.lib.db_file.is_relative_to(root) and made.lib.data_dir.is_relative_to(root)
+    assert demo.size_of(root) < 10 * 1024 * 1024  # small enough to make for every test run
+
+
+def test_it_holds_every_kind_of_thing_the_views_show(tmp_path: Path) -> None:
+    made = demo.make(tmp_path / "demo")
+    projects.use(made.settings)
+    assert {p.name for p in projects.current().projects} == {"Demo drums", "Demo track"}
+    assert {"BM-DEMO-01", "BM-DEMO-02", "BM-DEMO-03", "BM-DEMOT-05"} <= set(score.available())
+    renders = made.lib.renders
+    assert feedback.latest(renders, "BM-DEMO-01", "renoise") is not None
+    assert feedback.latest(renders, "BM-DEMOX-01", "renoise") is not None  # another branch's
+    assert feedback.latest(renders, "BM-DEMO-03", "renoise") is None  # not rendered yet
+    with made.lib.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM asset").fetchone()[0] >= 5
+        assert conn.execute("SELECT count(*) FROM rating").fetchone()[0] >= 3
+        assert conn.execute("SELECT count(*) FROM idea").fetchone()[0] == 3
+        assert {r[0] for r in conn.execute("SELECT DISTINCT location FROM source")} == {
+            str(tmp_path / "demo" / "sounds")
+        }
+
+
+def test_its_fake_tools_record_what_they_were_asked(tmp_path: Path) -> None:
+    runner = demo.DemoRunner()
+    assert runner.run(["open", "-a", "Renoise", "song.xrns"]).ok
+    assert runner.calls == [("open", "-a", "Renoise", "song.xrns")]
+    assert not runner.capture(["ffmpeg", "-i", "x.aif"]).ok  # it decodes nothing
+    assert runner.which("ffmpeg") is None
+
+
+def test_a_copy_plays_its_own_sounds(tmp_path: Path) -> None:
+    demo.make(tmp_path / "first")
+    shutil.copytree(tmp_path / "first", tmp_path / "copy")
+    copy = demo.opened(tmp_path / "copy")
+    with copy.lib.connect() as conn:
+        (location,) = conn.execute("SELECT location FROM source").fetchone()
+    assert location == str(tmp_path / "copy" / "sounds")
+
+
+def test_it_can_be_made_as_big_as_a_big_library(tmp_path: Path) -> None:
+    made = demo.make(tmp_path / "demo", benchmarks=3, sounds=40)
+    projects.use(made.settings)
+    assert {"BM-DEMOA-01", "BM-DEMOA-03"} <= set(score.available())
+    with made.lib.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM asset").fetchone()[0] >= 45
+    found = views.projects_view(made.lib)
+    many = next(p for p in found.projects if p.name == "Demo, many benchmarks")
+    assert many.benchmarks == 3

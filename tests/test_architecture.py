@@ -11,6 +11,20 @@ import pytest
 SRC = Path(__file__).resolve().parents[1] / "src" / "mph"
 
 
+def imported_names(path: Path) -> set[str]:
+    """Every module ``path`` imports, by its full name: ``from urllib import
+    request`` imports both ``urllib`` and ``urllib.request``."""
+    tree = ast.parse(path.read_text("utf-8"))
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return names
+
+
 def imported_modules(path: Path) -> set[str]:
     tree = ast.parse(path.read_text("utf-8"))
     names: set[str] = set()
@@ -49,6 +63,9 @@ JUSTIFIED = {
     "scipy": {"match/search.py"},  # ADR-0014: differential evolution
     "soundfile": AUDIO_IO,  # ADR-0008
     "soxr": {"bench/audio.py", "deliver.py"},  # ADR-0003: libsoxr does the one SRC
+    "starlette": {"app/server.py"},  # ADR-0015: Booth's server, its only module (REQ-APP-02)
+    "uvicorn": {"app/server.py"},  # ADR-0015
+    "jinja2": {"app/pages.py"},  # ADR-0015: Booth's pages, its only module (REQ-APP-02)
 }
 
 
@@ -61,14 +78,31 @@ def test_third_party_imports_are_justified_and_contained() -> None:
             assert rel in JUSTIFIED.get(module, set()), f"{rel} imports {module}"
 
 
+# What reaches the network. Parsing a URL (urllib.parse) or naming an HTTP
+# status (http.HTTPStatus) doesn't.
+NETWORK = ("urllib.request", "http.client", "http.server", "socket", "ssl")
+NETWORK_CLIENTS = ("requests", "httpx", "httpx2", "urllib3", "aiohttp")
+
+
+def talks_to_the_network(path: Path) -> bool:
+    return any(
+        name == net or name.startswith(f"{net}.")
+        for name in imported_names(path)
+        for net in NETWORK + NETWORK_CLIENTS
+    )
+
+
 @pytest.mark.req("REQ-ENG-03")
 def test_only_net_talks_to_the_network() -> None:
-    network = {"urllib", "http", "socket", "ssl", "requests", "httpx"}
-    allowed = {"net.py", "catalogue/browse.py"}  # browse serves localhost only (REQ-BRW-01)
+    allowed = {
+        "net.py",
+        "catalogue/browse.py",  # serves localhost only (REQ-BRW-01)
+        "app/server.py",  # Booth: serves 127.0.0.1 only (REQ-APP-16)
+    }
     offenders = [
         p.relative_to(SRC).as_posix()
         for p in SRC.rglob("*.py")
-        if p.relative_to(SRC).as_posix() not in allowed and imported_modules(p) & network
+        if p.relative_to(SRC).as_posix() not in allowed and talks_to_the_network(p)
     ]
     assert offenders == []
 

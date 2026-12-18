@@ -80,6 +80,14 @@ class Projects:
 
 
 @dataclass(frozen=True, slots=True)
+class App:
+    """Booth, the companion app (spec/components/companion-app.md, REQ-CFG-09)."""
+
+    port: int = 8765  # on 127.0.0.1 (REQ-APP-01, REQ-APP-16)
+    decode_cache_mb: int = 512  # AIFF decodes kept in memory (REQ-APP-19)
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     data_dir: Path
     audio: AudioPolicy
@@ -91,6 +99,7 @@ class Config:
     retention: Retention
     loaded_from: tuple[Path, ...]
     projects: Projects = Projects()
+    app: App = App()
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -135,7 +144,8 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
     master = _table(MasterTargets, raw, "master", problems)
     retention = _table(Retention, raw, "retention", problems)
     projects = _parse_projects(raw.get("projects", {}), problems)
-    if audio is None or master is None or retention is None or projects is None:
+    app = _table(App, raw, "app", problems)
+    if audio is None or master is None or retention is None or projects is None or app is None:
         raise ConfigError(problems)
     config = Config(
         data_dir=Path(raw["paths"]["data_dir"]).expanduser(),
@@ -148,6 +158,7 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
         retention=retention,
         loaded_from=loaded_from,
         projects=projects,
+        app=app,
     )
     problems.extend(_validate(config))
     if problems:
@@ -204,7 +215,11 @@ def _parse_sources(items: list[dict[str, Any]], problems: list[str]) -> list[Sou
 
 
 def _validate(config: Config) -> list[str]:
-    problems = _validate_audio(config.audio) + _validate_retention(config.retention)
+    problems = (
+        _validate_audio(config.audio)
+        + _validate_retention(config.retention)
+        + _validate_app(config.app)
+    )
     seen: set[str] = set()
     for source in config.sources:
         if source.id in seen:
@@ -256,6 +271,19 @@ def _validate_retention(retention: Retention) -> list[str]:
     for name in ("keep_work", "prune_after_render"):
         if not isinstance(getattr(retention, name), bool):
             problems.append(f"retention.{name} must be true or false")
+    return problems
+
+
+APP_RANGES = {"port": (1024, 65535), "decode_cache_mb": (64, 65536)}  # REQ-CFG-09
+
+
+def _validate_app(app: App) -> list[str]:
+    """REQ-CFG-09: a port Booth may listen on, and a decode cache it can use."""
+    problems = []
+    for name, (low, high) in APP_RANGES.items():
+        value = getattr(app, name)
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            problems.append(f"app.{name} must be a whole number from {low} to {high}")
     return problems
 
 

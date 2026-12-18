@@ -117,6 +117,30 @@ def listing(
     return sorted(out, key=lambda b: (not b["in_checkout"], b["project"], b["id"]))
 
 
+def benchmark(
+    renders: Path, conn: sqlite3.Connection | None, benchmark_id: str
+) -> dict[str, Any] | None:
+    """One benchmark as ``listing`` with ``elsewhere`` shows it: from its score
+    when this checkout has it, else from what another branch rendered
+    (REQ-QRY-09), else None. A score that won't load raises ScoreError."""
+    if benchmark_id in score.available():
+        return _listed(renders, conn, benchmark_id, score.load(benchmark_id), elsewhere=True)
+    if projects.current().hidden(benchmark_id) or not reports(renders, benchmark_id):
+        return None
+    return _listed(renders, conn, benchmark_id, None, elsewhere=True)
+
+
+def newest_reports(renders: Path) -> list[dict[str, Any]]:
+    """The newest render of each take of every benchmark this checkout has:
+    what "Match loudness" matches (REQ-FBK-01). Takes a score no longer
+    makes count too, while their renders are kept."""
+    return [
+        report
+        for benchmark_id in score.available()
+        for report in newest_by_variant(reports(renders, benchmark_id)).values()
+    ]
+
+
 def _listed(
     renders: Path,
     conn: sqlite3.Connection | None,

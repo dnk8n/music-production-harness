@@ -213,3 +213,33 @@ def test_deans_own_config_is_valid() -> None:
     dean = Path(__file__).resolve().parents[1] / "examples" / "config" / "dean.toml"
     cfg = config.load(dean)
     assert cfg.sources and cfg.projects.examples is True
+
+
+@pytest.mark.req("REQ-CFG-09")
+def test_the_app_listens_on_8765_with_a_512_mb_decode_cache_by_default() -> None:
+    assert config.load().app == config.App(8765, 512)
+
+
+@pytest.mark.req("REQ-CFG-09")
+def test_the_apps_port_and_cache_can_be_set(tmp_path: Path) -> None:
+    user = write(tmp_path / "c.toml", "[app]\nport = 9000\ndecode_cache_mb = 1024\n")
+    assert config.load(user).app == config.App(9000, 1024)
+
+
+@pytest.mark.req("REQ-CFG-09")
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("port = 80", "app.port must be a whole number from 1024 to 65535"),
+        ("port = 70000", "app.port must be a whole number from 1024 to 65535"),
+        ('port = "8765"', "app.port must be a whole number"),
+        ("port = true", "app.port must be a whole number"),
+        ("decode_cache_mb = 8", "app.decode_cache_mb must be a whole number from 64 to 65536"),
+        ("decode_cache_mb = 1.5", "app.decode_cache_mb must be a whole number"),
+        ('colour = "red"', r"\[app\]: .*colour"),
+    ],
+)
+def test_bad_app_settings_are_rejected(tmp_path: Path, body: str, message: str) -> None:
+    user = write(tmp_path / "c.toml", f"[app]\n{body}\n")
+    with pytest.raises(config.ConfigError, match=message):
+        config.load(user)

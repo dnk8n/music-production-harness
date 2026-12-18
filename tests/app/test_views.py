@@ -1,0 +1,218 @@
+"""Booth's view models, against the demo library: what each view shows, as
+plain data, with every fact from the domain modules (REQ-APP-02)."""
+
+from __future__ import annotations
+
+from datetime import UTC, timedelta, timezone
+
+import pytest
+
+from mph.app import demo, views
+from mph.bench import listening, ratings
+
+pytestmark = pytest.mark.req("REQ-APP-23")
+
+
+def bench(
+    library: demo.Demo, benchmark_id: str, take: str = "", **kw: object
+) -> views.BenchmarkView:
+    found = views.benchmark_view(library.lib, benchmark_id, take, **kw)  # type: ignore[arg-type]
+    assert found is not None
+    return found
+
+
+@pytest.mark.req("REQ-UX-02")
+def test_projects_lists_each_project_with_how_its_takes_stand(library: demo.Demo) -> None:
+    found = views.projects_view(library.lib)
+    assert [(p.name, p.benchmarks) for p in found.projects] == [
+        ("Demo drums", 3),
+        ("Demo track", 3),
+    ]
+    drums = found.projects[0]
+    assert drums.href == "/projects/demo-drums"
+    assert (
+        drums.standing.words == "1 resolved, 1 unresolved, 3 to rate, 1 rendered again since rated"
+    )
+    assert [b.label for b in drums.standing.badges] == [
+        "5 of 10 takes rendered",
+        drums.standing.words,
+        "1 take fail measurements",
+    ]
+    assert drums.ideas == 1  # the benchmark idea in it
+    assert found.elsewhere is not None and found.elsewhere.name == "Not in this checkout"
+    assert found.elsewhere.standing.rendered == 1
+    assert [i.title for i in found.ideas] == ["Demo breaks"]
+    assert found.frame.page_title == "Projects · Booth"
+
+
+@pytest.mark.req("REQ-UX-02")
+def test_a_tracks_blocks_are_listed_under_it_in_bar_order(library: demo.Demo) -> None:
+    found = views.project_view(library.lib, "demo-track")
+    assert found is not None
+    assert [(b.id, b.bars, b.block) for b in found.benchmarks] == [
+        ("BM-DEMOT-05", "", False),
+        ("BM-DEMOT-01", "Bars 1 to 8", True),
+        ("BM-DEMOT-02", "Bars 9 to 16", True),
+    ]
+    assert found.frame.crumbs == (views.Crumb("Projects", "/projects"),)
+    assert views.project_view(library.lib, "no-such-project") is None
+
+
+@pytest.mark.req("REQ-UX-02")
+def test_a_project_shows_its_benchmark_ideas(library: demo.Demo) -> None:
+    found = views.project_view(library.lib, "demo-drums")
+    assert found is not None
+    assert [b.id for b in found.benchmarks] == ["BM-DEMO-01", "BM-DEMO-02", "BM-DEMO-03"]
+    assert [i.title for i in found.ideas] == ["Half-time shuffle"]
+    assert found.benchmarks[2].standing.badges[0].label == "0 of 3 takes rendered"
+
+
+@pytest.mark.req("REQ-UX-03")
+def test_a_benchmark_has_a_tab_per_take_with_its_stars_and_standing(library: demo.Demo) -> None:
+    found = bench(library, "BM-DEMO-01")
+    assert found.frame.page_title == "BM-DEMO-01 Four on the floor · Booth"
+    assert [c.label for c in found.frame.crumbs] == ["Projects", "Demo drums"]
+    assert [(t.name, t.stars, t.rendered, t.chosen) for t in found.tabs] == [
+        ("renoise", 4, True, True),
+        ("supercollider", 2, True, False),
+        ("synth-kit", None, True, False),
+        ("fresh-take", None, False, False),
+    ]
+    assert found.tabs[1].href == "/benchmarks/BM-DEMO-01?take=supercollider"
+    labels = {t.name: [b.label for b in t.badges] for t in found.tabs}
+    assert labels["supercollider"] == [
+        "unresolved by its stars",
+        "rendered again since rated",
+        "measurements pass",
+    ]
+    assert labels["synth-kit"] == ["to rate", "measurements fail"]
+    assert labels["fresh-take"] == ["not rendered"]
+
+
+@pytest.mark.req("REQ-UX-03")
+def test_every_takes_measurements_are_side_by_side(library: demo.Demo) -> None:
+    table = bench(library, "BM-DEMO-01").measurements
+    assert table.takes == ("renoise", "supercollider", "synth-kit")
+    timing = next(r for r in table.rows if r.name.startswith("timing"))
+    assert timing.limit == "<= 5.0"
+    assert [c.passed for c in timing.cells if c] == [True, True, False]
+    assert timing.cells[2] is not None and timing.cells[2].value == "7.9"
+
+
+@pytest.mark.req("REQ-FBK-01")
+def test_each_take_plays_at_the_quietest_takes_loudness(library: demo.Demo) -> None:
+    found = bench(library, "BM-DEMO-01")
+    plays = [t.play for t in found.tabs if t.play]
+    assert all(0 < p.matched <= 1 and p.plain == 1 for p in plays)
+    assert {p.group for p in plays} == {"BM-DEMO-01"}
+    from mph.bench import feedback  # noqa: PLC0415
+
+    quietest = listening.quietest(feedback.newest_reports(library.lib.renders))
+    report = feedback.latest(library.lib.renders, "BM-DEMO-01", "renoise")
+    assert report is not None
+    assert plays[0].matched == listening.volume(report, quietest)
+
+
+@pytest.mark.req("REQ-UX-03")
+def test_the_chosen_take_shows_its_sounds_links_and_rating_form(library: demo.Demo) -> None:
+    panel = bench(library, "BM-DEMO-01").chosen
+    assert panel is not None and panel.name == "renoise"
+    assert panel.made_from == "from 5eed0dd on main"
+    assert panel.engine == "Renoise"
+    assert panel.renoise == "BM-DEMO-01.xrns"
+    assert [s.voice for s in panel.sounds] == ["kick", "clap", "chh", "ohh"]
+    kick = panel.sounds[0]
+    assert kick.alone is not None and kick.alone.src.startswith("/audio/sounds/")
+    assert kick.stem is not None and kick.stem.src.endswith("/stems/kick.wav")
+    assert panel.saved is not None and panel.saved.bundle.endswith("/bundle.zip")
+    assert panel.saved.bundle_as == "BM-DEMO-01 Four on the floor (in Renoise).zip"
+    form = panel.form
+    assert form is not None and (form.stars, form.status, form.clears) == (4, None, True)
+    assert form.meaning.text == ratings.meaning(4, None, clears=True)
+    assert form.meanings["0:"].text == ratings.CLEARS
+    assert [line.notes for line in panel.history] == [
+        "Tight. The open hat could be a touch quieter."
+    ]
+
+
+@pytest.mark.req("REQ-UX-06")
+def test_a_link_names_the_take_to_show(library: demo.Demo) -> None:
+    found = bench(library, "BM-DEMO-01", "synth-kit")
+    assert found.chosen is not None and found.chosen.name == "synth-kit"
+    assert found.chosen.form is not None and found.chosen.form.meaning.savable is False
+    wrong = bench(library, "BM-DEMO-01", "no-such-take")
+    assert wrong.asked_take == "no-such-take"
+    assert wrong.chosen is not None and wrong.chosen.name == "renoise"
+
+
+@pytest.mark.req("REQ-UX-06")
+def test_a_benchmark_that_doesnt_exist_says_where_to_go(library: demo.Demo) -> None:
+    assert views.benchmark_view(library.lib, "BM-DEMO-99") is None
+    missing = views.missing_benchmark("BM-DEMO-99")
+    assert "no benchmark called BM-DEMO-99" in missing.said
+    assert missing.links == (views.Crumb("Projects", "/projects"),)
+
+
+@pytest.mark.req("REQ-UX-06")
+def test_a_take_only_another_branch_rendered_shows_as_the_query_channel_lists_it(
+    library: demo.Demo,
+) -> None:
+    found = bench(library, "BM-DEMOX-01")
+    assert not found.in_checkout and found.project == "Not in this checkout"
+    assert found.whole is None  # rated only where its score is
+    assert found.tabs[0].badges[0].label == "elsewhere"
+
+
+@pytest.mark.req("REQ-RET-06")
+def test_a_pruned_take_says_how_to_render_it_again(library: demo.Demo) -> None:
+    panel = bench(library, "BM-DEMO-02", "renoise").chosen
+    assert panel is not None and panel.pruned and panel.play is None and panel.saved is None
+    assert panel.render_command == "mph bench render BM-DEMO-02 --variant renoise"
+    never = bench(library, "BM-DEMO-03").chosen
+    assert never is not None and not never.rendered
+
+
+@pytest.mark.req("REQ-UX-05")
+def test_rate_every_take_starts_empty_and_names_how_many_it_covers(library: demo.Demo) -> None:
+    whole = bench(library, "BM-DEMO-01").whole
+    assert whole is not None
+    assert (whole.scope, whole.stars, whole.status) == ("all", 0, None)
+    assert whole.label == "Save rating for every take (3)"
+    assert not whole.meaning.savable
+    track = bench(library, "BM-DEMOT-05")
+    assert [line.about for line in track.whole_history] == [("for renoise",)]
+
+
+@pytest.mark.req("REQ-APP-13")
+def test_a_failed_save_keeps_what_dean_entered_and_says_why(library: demo.Demo) -> None:
+    went = views.Outcome(error="something broke", notes="0:42 hats", stars=2, status="resolved")
+    form = bench(library, "BM-DEMO-01", "renoise", outcomes={"renoise": went}).chosen.form  # type: ignore[union-attr]
+    assert form is not None
+    assert (form.stars, form.status, form.notes, form.error) == (
+        2,
+        "resolved",
+        "0:42 hats",
+        "something broke",
+    )
+    said = views.Outcome(said="Saved.")
+    form = bench(library, "BM-DEMO-01", "renoise", outcomes={"renoise": said}).chosen.form  # type: ignore[union-attr]
+    assert form is not None and (form.said, form.stars, form.notes) == ("Saved.", 4, "")
+
+
+@pytest.mark.req("REQ-APP-07")
+def test_search_opens_an_exact_id_and_lists_the_rest_by_kind(library: demo.Demo) -> None:
+    assert views.search_view(library.lib, "bm-demo-02").exact == "/benchmarks/BM-DEMO-02"
+    assert views.search_view(library.lib, "Demo drums").exact == "/projects/demo-drums"
+    found = views.search_view(library.lib, "demo")
+    assert [kind for kind, _ in found.groups] == ["Benchmark", "Project"]
+    assert found.groups[0][1][0].label == "BM-DEMO-01 Four on the floor"
+    assert views.search_view(library.lib, "nothing like this").hits == ()
+    assert views.search_view(library.lib, "  ").frame.title == "Search"
+
+
+def test_times_are_shown_in_the_macs_time_zone() -> None:
+    assert views.when("2026-12-18T16:05:00Z", UTC) == "18 Dec 2026, 16:05"
+    berlin = timezone(timedelta(hours=1))
+    assert views.when("2026-12-18T16:05:00Z", berlin) == "18 Dec 2026, 17:05"
+    assert views.when("not a time", UTC) == "not a time"
+    assert views.number(1.2300) == "1.23" and views.number(float("nan")) == "n/a"

@@ -1,0 +1,161 @@
+{#- Every component Booth draws, each made one way (REQ-APP-11). The
+    Components view shows each in each of its states. -#}
+
+{% macro badge(b) -%}
+<span class="badge {{ b.kind }}"{% if b.title %} title="{{ b.title }}"{% endif %}>{{ b.label }}</span>
+{%- endmacro %}
+
+{% macro badges(found) -%}
+<span class="badges">{% for b in found %}{{ badge(b) }} {% endfor %}</span>
+{%- endmacro %}
+
+{#- A button that plays something in the player bar (REQ-APP-08). The
+    volumes are the view model's: the page only picks one (REQ-APP-02). -#}
+{% macro play(p, words, label="") -%}
+<button type="button" class="play" data-play
+        data-src="{{ p.src }}" data-label="{{ p.label }}" data-href="{{ p.href }}"
+        data-matched="{{ p.matched }}" data-plain="{{ p.plain }}"
+        data-group="{{ p.group }}" data-key="{{ p.key }}"
+        aria-pressed="false"{% if label %} aria-label="{{ label }}"{% endif %}>
+  <span class="icon" aria-hidden="true">▶</span> {{ words }}
+</button>
+{%- endmacro %}
+
+{% macro stars(n) -%}
+<span class="stars" role="img" aria-label="{{ n | star_words }} of 5">{{ n | stars }}</span>
+{%- endmacro %}
+
+{#- A command to run in the terminal, with a button that copies it. -#}
+{% macro command(text) -%}
+<span class="command"><code>{{ text }}</code> <button type="button" class="quiet" data-copy="{{ text }}">Copy</button></span>
+{%- endmacro %}
+
+{% macro empty(words) -%}
+<p class="empty">{{ words }}</p>
+{%- endmacro %}
+
+{% macro problem(words) -%}
+<p class="problem" role="alert">{{ words }}</p>
+{%- endmacro %}
+
+{% macro when(text, iso) -%}
+<time datetime="{{ iso }}">{{ text }}</time>
+{%- endmacro %}
+
+{#- One tab per take (REQ-UX-03). Each is a link, so the address names the
+    take (REQ-APP-05); the arrow keys move between them (REQ-APP-10). -#}
+{% macro take_tabs(tabs) -%}
+<booth-tabs class="tabs">
+  <ul role="list" class="tab-list" aria-label="Takes">
+    {% for t in tabs %}
+    <li>
+      <a class="tab{% if t.chosen %} chosen{% endif %}" href="{{ t.href }}"
+         hx-get="{{ t.href }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-push-url="true"
+         {% if t.chosen %}aria-current="page"{% endif %}
+         {% if t.play %}data-src="{{ t.play.src }}" data-label="{{ t.play.label }}" data-href="{{ t.play.href }}" data-matched="{{ t.play.matched }}" data-plain="{{ t.play.plain }}" data-group="{{ t.play.group }}" data-key="{{ t.play.key }}"{% endif %}>
+        <span class="tab-name">{{ t.name }}</span>
+        {% if t.stars is not none %}{{ stars(t.stars) }}{% elif not t.rendered %}<span class="tab-note">not rendered</span>{% elif t.pruned %}<span class="tab-note">audio pruned</span>{% else %}<span class="tab-note">to rate</span>{% endif %}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</booth-tabs>
+{%- endmacro %}
+
+{#- The measurements of every take side by side (REQ-UX-03). -#}
+{% macro measurements(m, chosen) -%}
+{% if m.rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-labelledby="measurements-heading">
+<table class="measurements">
+  <caption class="visually-hidden">Each take's measurements, with the limit each must meet</caption>
+  <thead>
+    <tr><th scope="col">Measurement</th><th scope="col">Limit</th>{% for t in m.takes %}<th scope="col"{% if t == chosen %} class="chosen"{% endif %}>{{ t }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+    {% for row in m.rows %}
+    <tr>
+      <th scope="row">{{ row.name }}</th>
+      <td class="limit">{{ row.limit or "varies" }}</td>
+      {% for cell in row.cells %}
+      <td class="{{ 'pass' if cell and cell.passed else 'fail' if cell else 'none' }}{% if m.takes[loop.index0] == chosen %} chosen{% endif %}">
+        {% if cell %}<span class="mark" aria-hidden="true">{{ '✓' if cell.passed else '✗' }}</span> {{ cell.value }} <span class="verdict">{{ 'pass' if cell.passed else 'fail' }}</span>{% if cell.limit %}<span class="small">want {{ cell.limit }}</span>{% endif %}{% if cell.note %}<span class="small">{{ cell.note }}</span>{% endif %}{% else %}<span class="small">not measured</span>{% endif %}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+{{ empty("No take has been rendered yet, so nothing has been measured.") }}
+{% endif %}
+{%- endmacro %}
+
+{#- A rating form (REQ-UX-04, REQ-UX-05): stars and status are radio
+    groups, so the arrow keys move between them (REQ-UX-07). What a choice
+    means comes from the view model (REQ-APP-02). -#}
+{% macro rating_form(f) -%}
+<form class="rating" method="post" action="{{ f.action }}" data-draft="{{ f.draft }}"
+      hx-post="{{ f.action }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop"
+      data-meanings="{{ f.meanings_json }}" aria-labelledby="rating-{{ f.key }}-heading">
+  <input type="hidden" name="scope" value="{{ f.scope }}">
+  <input type="hidden" name="take" value="{{ f.take }}">
+  <input type="hidden" name="score_hash" value="{{ f.score_hash }}">
+  <fieldset class="star-picker">
+    <legend>Stars</legend>
+    {% for n in range(0, 6) %}
+    <input type="radio" id="stars-{{ f.key }}-{{ n }}" name="stars" value="{{ n }}"{% if n == f.stars %} checked{% endif %}>
+    <label for="stars-{{ f.key }}-{{ n }}" title="{{ n | star_words }}"{% if n %} class="star"{% endif %}>{% if n == 0 %}0<span class="visually-hidden"> stars</span>{% else %}<span class="glyph" aria-hidden="true"></span><span class="visually-hidden">{{ n | star_words }}</span>{% endif %}</label>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="status-picker">
+    <legend>Status</legend>
+    {% for value, words in [("", "Stars decide"), ("resolved", "Resolved"), ("unresolved", "Unresolved")] %}
+    <input type="radio" id="status-{{ f.key }}-{{ value or 'stars' }}" name="status" value="{{ value }}"{% if (f.status or '') == value %} checked{% endif %}>
+    <label for="status-{{ f.key }}-{{ value or 'stars' }}">{{ words }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="meaning" id="meaning-{{ f.key }}" aria-live="polite">{{ f.meaning.text }}</p>
+  <div class="notes">
+    <label for="notes-{{ f.key }}">What you heard, and what you want</label>
+    <textarea id="notes-{{ f.key }}" name="notes" maxlength="4000" rows="3" aria-describedby="meaning-{{ f.key }}">{{ f.notes }}</textarea>
+    <button type="button" class="quiet" data-insert-time="notes-{{ f.key }}" title="Add the player's time to your notes">+ time</button>
+  </div>
+  {% if f.error %}{{ problem(f.error) }}{% endif %}
+  <p class="actions">
+    <button type="submit" class="primary" id="save-{{ f.key }}"{% if not f.meaning.savable %} aria-disabled="true"{% endif %}>{{ f.label }}</button>
+    <span class="htmx-indicator">Saving…</span>
+    {% if f.said %}<span class="done" data-said>{{ f.said }}</span>{% endif %}
+    <span class="small" data-unsaved hidden>Not saved yet.</span>
+    <button type="button" class="quiet" data-unsaved data-discard hidden>Discard changes</button>
+  </p>
+</form>
+{%- endmacro %}
+
+{#- Ratings so far, newest first: ``total`` counts the ones not shown too. -#}
+{% macro history(lines, total, earlier=0, title="Your ratings so far") -%}
+{% if lines %}
+<details class="history" data-section="history">
+  <summary>{{ title }} ({{ total }})</summary>
+  <ul>
+    {% for line in lines %}
+    <li>{{ stars(line.stars) }} {{ line.words }} · {{ when(line.when, line.when_iso) }}{% for bit in line.about %} · {{ bit }}{% endfor %}{% if line.notes %}<span class="said">{{ line.notes }}</span>{% endif %}</li>
+    {% endfor %}
+    {% if earlier %}<li>and {{ earlier }} earlier: agents see them all</li>{% endif %}
+  </ul>
+</details>
+{% endif %}
+{%- endmacro %}
+
+{% macro idea_list(found, heading) -%}
+{% if found %}
+<section class="ideas" aria-label="{{ heading }}">
+  <h3>{{ heading }}</h3>
+  <ul>
+    {% for i in found %}
+    <li><span class="badge idea">idea</span> <strong>{{ i.title }}</strong> <span class="id">{{ i.ref }}</span>{% if i.notes %}<span class="said">{{ i.notes }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{%- endmacro %}

@@ -1,0 +1,96 @@
+{#- One benchmark (REQ-UX-03 to REQ-UX-06): a tab per take, the chosen
+    take's sounds, links and rating form, every take's measurements side by
+    side, and the rating for every take at once. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1><span class="id">{{ view.id }}</span> {{ view.title }}</h1>
+<p class="meta">{{ view.project }}{% if view.bpm %} · {{ view.bpm }} BPM{% endif %}</p>
+{% if view.hear %}<p class="hear"><strong>Hear:</strong> {{ view.hear }}</p>{% endif %}
+{% if view.asked_take %}{{ ui.problem(view.id ~ " has no take called " ~ view.asked_take ~ (", so this shows " ~ view.chosen.name if view.chosen else "") ~ ".") }}{% endif %}
+{% if not view.in_checkout %}<p class="note">This benchmark's score isn't in this checkout: another branch rendered it (it shows here as the query channel lists it).</p>{% endif %}
+
+<section class="takes" aria-labelledby="takes-heading">
+  <h2 id="takes-heading">Takes</h2>
+  {% if view.tabs %}
+  {{ ui.take_tabs(view.tabs) }}
+  {% set t = view.chosen %}
+  <div class="panel" id="take-panel" role="region" aria-labelledby="take-heading">
+    <h3 id="take-heading">{{ t.name }} <span class="title">{{ t.title }}</span></h3>
+    {{ ui.badges(t.badges) }}
+    {% if not t.rendered %}
+    <p>Not rendered yet. Render it in the terminal: {{ ui.command(t.render_command) }}</p>
+    {% elif t.pruned %}
+    <p>Its audio was pruned to save space. Render it again in the terminal: {{ ui.command(t.render_command) }}</p>
+    {% endif %}
+    {% if t.rendered %}
+    <p class="actions">
+      {% if t.play %}{{ ui.play(t.play, "Play " ~ t.name) }}{% endif %}
+      {% if t.saved %}
+      <a class="button" href="{{ t.saved.bundle }}" download="{{ t.saved.bundle_as }}" data-save
+         title="Save this take with its stems, sounds, code or song and project, where you like">Save a copy</a>
+      <a href="{{ t.saved.audio }}" download="{{ t.saved.audio_as }}" data-save
+         title="Save just the take's delivered file">audio only</a>
+      <span class="small" data-saved></span>
+      {% endif %}
+    </p>
+    {% if t.renoise %}
+    <form class="inline" method="post" action="/benchmarks/{{ view.id }}/renoise"
+          hx-post="/benchmarks/{{ view.id }}/renoise" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+      <input type="hidden" name="take" value="{{ t.name }}">
+      <button type="submit" title="Open {{ t.renoise }} in Renoise, to change it by hand">Open {{ t.name }} in Renoise</button>
+      <span class="htmx-indicator">Opening…</span>
+      {% if t.renoise_error %}{{ ui.problem(t.renoise_error) }}{% endif %}
+    </form>
+    {% endif %}
+    <p class="meta">Rendered {{ ui.when(t.rendered_at, t.rendered_iso) }}{% if t.made_from %} {{ t.made_from }}{% endif %}{% if t.engine %} · made in {{ t.engine }}{% endif %}{% if t.licence %} · {{ t.licence }}{% endif %}{% if t.loudness %} · {{ t.loudness }}{% endif %}</p>
+    {% if t.sounds %}
+    <details class="sounds" data-section="sounds">
+      <summary>Sounds used ({{ t.sounds | length }})</summary>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Sounds used in {{ t.name }}">
+      <table>
+        <thead><tr><th scope="col">Part</th><th scope="col">Sound</th><th scope="col">Why</th><th scope="col">Level</th><th scope="col">Play</th></tr></thead>
+        <tbody>
+          {% for s in t.sounds %}
+          <tr>
+            <th scope="row">{{ s.voice }}</th>
+            <td>{{ s.sound }}</td>
+            <td>{{ s.why }}</td>
+            <td>{{ s.level }}</td>
+            <td class="plays">
+              {% if s.alone %}{{ ui.play(s.alone, "sound", "Play the " ~ s.voice ~ " sound on its own") }}{% endif %}
+              {% if s.stem %}{{ ui.play(s.stem, "part", "Play the " ~ s.voice ~ " part of " ~ t.name) }}{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% endif %}
+    {% if t.form %}
+    <h4 id="rating-{{ t.form.key }}-heading">Rate {{ t.name }}</h4>
+    {{ ui.rating_form(t.form) }}
+    {{ ui.history(t.history, t.rated, t.earlier) }}
+    {% endif %}
+    {% endif %}
+  </div>
+  {% else %}
+  {{ ui.empty("This benchmark declares no takes.") }}
+  {% endif %}
+</section>
+
+<section class="measured" aria-labelledby="measurements-heading">
+  <h2 id="measurements-heading">Measurements</h2>
+  {{ ui.measurements(view.measurements, view.chosen.name if view.chosen else "") }}
+</section>
+
+{% if view.whole %}
+<section class="whole" aria-labelledby="rating-all-heading">
+  <h2 id="rating-all-heading">Rate every take</h2>
+  <p>One rating for every take rendered now. A take you rate on its own keeps its own rating.</p>
+  {{ ui.rating_form(view.whole) }}
+  {{ ui.history(view.whole_history, view.whole_history | length, 0, "Ratings for every take") }}
+</section>
+{% endif %}
+{{ ui.idea_list(view.ideas, "Variant ideas") }}
+{% endblock %}

@@ -52,8 +52,15 @@ PRs reference the issues and spec IDs they address.
 - **Verify:** inspect
 
 ### REQ-PRC-04: Labels are code
-The label set lives in `.github/labels.yml` and is synced by a workflow.
-- **Why:** labels stay consistent and reviewable, with no drift from clicking around in the UI.
+The label set lives in `.github/labels.yml` and is synced by a workflow
+when it changes on `main`. A pull request that changes the label set or
+that workflow gets a dry run, which says what the sync would change and
+changes nothing.
+- **Why:** labels stay consistent and reviewable, with no drift from
+  clicking around in the UI. The dry run shows a broken label file, or a
+  labeler update that changes how it is set up, before it merges: v7
+  renamed the input that names the file, and reads the file through the
+  API (2026-12-18).
 - **Verify:** inspect
 
 ### REQ-PRC-05: PRs merge only when tested against the latest main

@@ -30,6 +30,10 @@ from mph.catalogue import db
 APP = "Booth"
 HISTORY_SHOWN = 5  # ratings shown per take; agents see them all
 ENGINES = {"renoise": "Renoise", "supercollider": "SuperCollider"}
+LICENCES = {  # a take's licence marker (mph.bench.kit), in words
+    "licence:clear": "every sound free to share",
+    "licence:private": "has sounds that aren't free to share",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +242,11 @@ def listed(names: Sequence[str]) -> str:
     if len(names) < 2:  # noqa: PLR2004 - one name, or none
         return "".join(names)
     return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def licence_words(marker: str) -> str:
+    """What a take's licence marker means, in words; an unknown one as it is."""
+    return LICENCES.get(marker, marker)
 
 
 def stars_text(stars: int) -> str:
@@ -863,7 +872,7 @@ def _panel(
         str(report.get("rendered_at", "")),
         made_from,
         ENGINES.get(str(report.get("engine", "")), ""),
-        str(report.get("licence_marker", "")),
+        licence_words(str(report.get("licence_marker", ""))),
         "" if lufs is None else f"{number(lufs)} LUFS",
         _take_badges(take),
         tuple(_sound_row(bench, take, kit, to) for kit in report.get("kit", [])),

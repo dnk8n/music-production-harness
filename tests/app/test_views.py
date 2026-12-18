@@ -119,6 +119,8 @@ def test_the_chosen_take_shows_its_sounds_links_and_rating_form(library: demo.De
     assert panel is not None and panel.name == "renoise"
     assert panel.made_from == "from 5eed0dd on main"
     assert panel.engine == "Renoise"
+    assert panel.licence == "every sound free to share"
+    assert views.licence_words("licence:private") == "has sounds that aren't free to share"
     assert panel.renoise == "BM-DEMO-01.xrns"
     assert [s.voice for s in panel.sounds] == ["kick", "clap", "chh", "ohh"]
     kick = panel.sounds[0]

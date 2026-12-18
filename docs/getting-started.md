@@ -230,6 +230,12 @@ Booth, the app that will replace this page, is being built (issue #31):
 and rate takes, and `uv run mph app --demo` shows it with a made-up
 library, without touching yours.
 
+![Booth's benchmark view, with the demo library](images/booth-benchmark.png)
+
+It fits a phone's width too, and follows the system's dark mode:
+
+![Booth on a phone, in dark mode](images/booth-phone-dark.png)
+
 Every rendered take of every benchmark is there, grouped by project, to
 play and switch between. The page plays each take at the loudness of the
 quietest, so a louder one doesn't win by being louder, and shows its

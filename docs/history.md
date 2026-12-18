@@ -300,6 +300,25 @@ such as "Install <fork> and use default settings to create a forest
 psytrance track", to a track of their own; the `new-track` skill is that
 route (REQ-PRJ-08), with Dean's example projects off until they're wanted.
 
+## 2026-12-18: Booth, slice 1
+
+Dean asked on 2026-12-05 for the site to be much easier to find one's way
+round, built with a sturdy architecture and standard UI practice, its user
+experience in the spec and end-to-end tests that match it. Its spec and
+ADR-0015 came first (PR #84), and Dean named the app Booth. The first slice
+of the build, `mph app`, has the frame (header, navigation, search,
+breadcrumbs and a player bar that keeps playing between views) and the
+Projects, Project and Benchmark views, where takes are heard side by side
+and rated. Every view has an address an agent can link to, and nothing a
+page shows is worked out in the browser: what a rating means and the level
+a take plays at come from mph's own Python (`mph.bench.ratings`,
+`mph.bench.listening`). `mph app --demo` serves a made-up library, which
+the tests, the Components view and the pictures for the docs use, so they
+never show Dean's own files or ratings. Each journey in the spec has an
+end-to-end test in a real browser, axe-core checks every view against WCAG
+2.2 AA in light and dark at desktop and phone widths, and the spec gate
+asks an end-to-end test of each journey once the spec is built.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

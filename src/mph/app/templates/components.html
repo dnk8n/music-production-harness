@@ -147,6 +147,17 @@
 {% endif %}
 {%- endmacro %}
 
+{#- Where a long list is, and the pages before and after (REQ-APP-15). -#}
+{% macro pager(p) -%}
+{% if p %}
+<nav class="pager" aria-label="Pages">
+  {% if p.previous %}<a href="{{ p.previous }}" rel="prev">Previous page</a>{% endif %}
+  <span>Page {{ p.number }} of {{ p.count }}: {{ p.shown }}</span>
+  {% if p.following %}<a href="{{ p.following }}" rel="next">Next page</a>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
 {% macro idea_list(found, heading) -%}
 {% if found %}
 <section class="ideas" aria-label="{{ heading }}">

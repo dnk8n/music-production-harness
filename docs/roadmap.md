@@ -33,7 +33,9 @@ item 1 is next.
    in the backend and frontend (Dean, 2026-12-05). It keeps its API for
    exploring samples with an LLM, as an optional extra. Its spec
    (spec/components/companion-app.md) and ADR-0015 are in, and Dean named
-   it Booth.
+   it Booth. It is built in six slices, one PR each; the spec's "Built so
+   far" says which are done. Slice 1 (2026-12-18): `mph app`, the frame,
+   and the Projects, Project and Benchmark views.
    Then **#79**: projects built from a brief at one of three levels (Dean,
    2026-12-05): with no LLM (established patterns and templates, plus local
    statistics, machine learning and optimisation), with local LLMs, or with

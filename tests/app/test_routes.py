@@ -701,3 +701,17 @@ def test_a_save_stops_making_the_file_when_the_browser_stops() -> None:
     assert next(pieces) == b"x" * 10
     pieces.close()  # the browser stopped the save
     assert stopped.wait(timeout=5)
+
+
+@pytest.mark.req("REQ-APP-15")
+@pytest.mark.req("REQ-APP-05")
+def test_the_page_of_a_long_list_is_in_its_address(big: demo.Demo) -> None:
+    with TestClient(server.create(server.Booth(big.lib, big.runner, PORT)), base_url=ORIGIN) as c:
+        second = c.get("/projects/demo-many-benchmarks?page=2").text
+        assert "Page 2 of 2: 51 to 51 of 51" in second
+        assert '<a href="/projects/demo-many-benchmarks" rel="prev">Previous page</a>' in second
+        first = c.get("/projects/demo-many-benchmarks?page=nonsense").text
+        assert "Page 1 of 2: 1 to 50 of 51" in first
+        assert 'href="/projects/demo-many-benchmarks?page=2" rel="next"' in first
+        found = c.get("/search?q=pattern&page=2").text
+        assert "Page 2 of 2" in found and 'href="/search?q=pattern" rel="prev"' in found

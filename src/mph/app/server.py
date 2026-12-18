@@ -123,9 +123,17 @@ async def projects_page(request: Request) -> Response:
     return page("projects.html", view)
 
 
+def _page(request: Request) -> int:
+    """Which page of a long list the address asks for (REQ-APP-15)."""
+    asked = request.query_params.get("page", "")[:6]
+    return int(asked) if asked.isdigit() else 1
+
+
 async def project_page(request: Request) -> Response:
     project_id = request.path_params["project_id"]
-    view = await run_in_threadpool(views.project_view, booth(request).lib, project_id)
+    view = await run_in_threadpool(
+        views.project_view, booth(request).lib, project_id, _page(request)
+    )
     if view is None:
         return missing(
             views.Missing(
@@ -175,7 +183,7 @@ async def _benchmark(
 
 async def search_page(request: Request) -> Response:
     query = request.query_params.get("q", "")
-    view = await run_in_threadpool(views.search_view, booth(request).lib, query)
+    view = await run_in_threadpool(views.search_view, booth(request).lib, query, _page(request))
     if view.exact:
         return RedirectResponse(view.exact, status_code=HTTPStatus.SEE_OTHER)
     return page("search.html", view, query=query)

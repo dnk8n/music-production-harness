@@ -7,7 +7,8 @@ wires dependencies, calls one module and renders the result.
 
 ### REQ-CLI-01: Commands
 `mph status`, `mph doctor`, `mph install <component>`, `mph secrets
-list|set|delete`, `mph prune` (REQ-RET-05), `mph mcp serve|install|call`
+list|set|delete`, `mph prune` (REQ-RET-05), `mph app` (Booth, REQ-APP-01),
+`mph mcp serve|install|call`
 (spec/components/query-channel.md), `mph projects list|copy|fill`
 (spec/components/projects.md), `mph spec check`, `mph catalogue ...`,
 `mph bench ...`, `mph match analyse|check|run` (spec/components/matching.md)

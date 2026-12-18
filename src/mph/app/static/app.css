@@ -106,8 +106,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; bac
 .sections ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: 0; padding: 0; }
 .sections a { display: inline-block; padding: 0.25rem 0; color: var(--fg); }
 .sections a[aria-current="page"] { font-weight: 650; text-decoration-thickness: 3px; }
-.search { display: flex; gap: 0.5rem; flex: 1 1 16rem; max-width: 28rem; margin-left: auto; }
-.search input { flex: 1; min-width: 0; }
+.search { display: flex; gap: 0.5rem; flex: 1 1 16rem; min-width: 0; max-width: 28rem; margin-left: auto; }
+.search input { flex: 1 1 8rem; width: 100%; min-width: 0; }
 
 .crumbs ol { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0.75rem 0 0; padding: 0; font-size: 0.95rem; }
 .crumbs li { display: flex; gap: 0.25rem; align-items: center; }
@@ -174,7 +174,7 @@ textarea { display: block; width: 100%; resize: vertical; }
 .command { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; max-width: 100%; }
 
 .badges { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.25rem 0; }
-.badge { display: inline-block; padding: 0.05rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.85rem; white-space: nowrap; }
+.badge { display: inline-block; max-width: 100%; padding: 0.05rem 0.55rem; border: 1px solid currentColor; border-radius: 0.8rem; font-size: 0.85rem; }
 .badge.ok { color: var(--ok); background: var(--ok-bg); }
 .badge.bad { color: var(--bad); background: var(--bad-bg); }
 .badge.mid { color: var(--mid); background: var(--mid-bg); }
@@ -184,6 +184,9 @@ textarea { display: block; width: 100%; resize: vertical; }
 .stars { color: var(--star); letter-spacing: 0.05em; white-space: nowrap; }
 
 /* --- lists ---------------------------------------------------------------------------- */
+
+.pager { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.75rem 0; }
+.pager span { color: var(--muted); }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; list-style: none; margin: 1rem 0; padding: 0; }
 .card { padding: 0.75rem 1rem 1rem; background: var(--panel); border: 1px solid var(--soft); border-radius: 8px; }
@@ -275,6 +278,7 @@ dialog h2 { margin-top: 0; }
   .tab { min-width: 0; flex: 1 1 8rem; }
   .rating legend { float: none; width: auto; }
   .panel { padding-inline: 0.75rem; }
+  .switch { font-size: 0.9rem; }  /* both switches on one line */
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,7 +12,8 @@ spec/components/feedback.md) and keeps their rules: those files say what
 searches, ratings and ideas mean, and this one says where everything is and
 how it behaves. Its stack and layers are ADR-0015's, and so is its name,
 which Dean chose on 2026-12-05. This file mostly calls it "the app".
-Implementation: `src/mph/app/` (planned).
+Implementation: `src/mph/app/`, tests in `tests/app/`; built in slices, and
+"Built so far" at the end says what is.
 
 ## Views
 
@@ -588,9 +589,9 @@ add or drop an idea. Those are saved only from the app's own pages
 ### REQ-APP-22: Each journey has its end-to-end test
 Each journey (REQ-UX) has an end-to-end test that follows its steps in
 order, in a real browser, against the app serving the demo library,
-marked `e2e` and linked by the journey's ID with `@pytest.mark.req`.
-`mph spec check` fails a journey in a built spec file that no `e2e` test
-links.
+marked `e2e` (in a file whose `pytestmark` includes it) and linked by the
+journey's ID with `@pytest.mark.req`. `mph spec check` fails a journey in a
+built spec file that no `e2e` test links.
 - **Why:** Dean, 2026-12-05: the value is in the spec, and end-to-end tests
   match the user experience it codifies. A link the spec gate checks is what
   keeps the two from drifting.
@@ -645,8 +646,35 @@ The slice that replaces the old page also:
   projects and benchmarks) and REQ-BRW-02 (tabs) to point at the views
   here, keeping their rules, and sets browser.md and feedback.md to built
   with this file;
-- adds `mph app` to REQ-CLI-01, the `[app]` settings (`port`,
-  `decode_cache_mb`, `api_writes`) to spec/components/config.md, and the
-  `browser` and `e2e` test markers to REQ-ENG-06's list of markers;
+- makes `mph catalogue browse` and `mph bench serve` open the Sounds and
+  Projects views (REQ-APP-01). Slice 1 already added `mph app` to
+  REQ-CLI-01, the `[app]` settings `port` and `decode_cache_mb` to
+  spec/components/config.md (`api_writes` comes with the API), and the
+  `browser` and `e2e` test markers to REQ-ENG-06;
 - replaces the old page's pictures in `docs/images/` with the demo
   library's, and updates the guides and skills that name the old commands.
+
+## Built so far
+
+Slice 1 of issue #31 (in order: 1 the frame with Projects, Project and
+Benchmark; 2 Sounds, Sound and Made by mph; 3 Inbox, Ideas, Health and the
+render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
+- `mph app` (REQ-APP-01), `--demo` (REQ-APP-25), and the `[app]` settings
+  `port` and `decode_cache_mb` (REQ-CFG-09). Until the Inbox comes, `/`
+  opens Projects, and the main navigation lists only Projects; `mph
+  catalogue browse` and `mph bench serve` still open the old page.
+- The frame (REQ-APP-05, REQ-APP-06, REQ-APP-08), the search box over
+  projects and benchmarks (REQ-APP-07; ideas and sounds join with their
+  views), the Components view (REQ-APP-11), and the Projects, Project and
+  Benchmark views with paging (REQ-APP-15).
+- Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
+  htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
+- Journeys REQ-UX-02 to REQ-UX-06 and REQ-UX-09, each with its end-to-end
+  test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the render queue
+  (REQ-APP-20).
+- The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the
+  browser tests.
+
+What a rating means and the level a take plays at are worked out in
+`mph.bench.ratings` and `mph.bench.listening`, which the CLI and the query
+channel can use too (REQ-APP-02).

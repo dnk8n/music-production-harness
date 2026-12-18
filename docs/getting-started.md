@@ -225,6 +225,11 @@ the benchmarks its spec section describes that have no score yet.
 uv run mph bench serve      # opens the listening page
 ```
 
+Booth, the app that will replace this page, is being built (issue #31):
+`uv run mph app` opens it at your projects, where you can hear, compare
+and rate takes, and `uv run mph app --demo` shows it with a made-up
+library, without touching yours.
+
 Every rendered take of every benchmark is there, grouped by project, to
 play and switch between. The page plays each take at the loudness of the
 quietest, so a louder one doesn't win by being louder, and shows its

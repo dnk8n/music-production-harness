@@ -65,7 +65,10 @@ python_version = "3.12"
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["pyloudnorm", "pyloudnorm.*", "scipy", "scipy.*", "soundfile", "soxr"]
+module = [
+  "pyloudnorm", "pyloudnorm.*", "scipy", "scipy.*", "soundfile", "soxr",
+  "axe_playwright_python.*",  # Booth's accessibility tests (REQ-APP-09)
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

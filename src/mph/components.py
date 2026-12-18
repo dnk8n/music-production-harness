@@ -321,6 +321,17 @@ REGISTRY: tuple[Component, ...] = (
         Binary("gh", ("--version",)),
         steps=(brew("gh"),),
     ),
+    Component(
+        "chrome",
+        "Google Chrome",
+        Stage.CORE,
+        "Booth's browser tests run in it (REQ-APP-23). Optional: Booth opens in any "
+        "browser, and without Chrome the tests use Playwright's Chromium, which "
+        "`uv run playwright install chromium` downloads",
+        Bundle(("/Applications/Google Chrome.app",)),
+        steps=(brew("google-chrome", cask=True),),
+        docs="https://www.google.com/chrome/",
+    ),
 )
 
 

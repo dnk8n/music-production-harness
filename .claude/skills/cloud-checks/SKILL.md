@@ -50,7 +50,9 @@ bundle's README says.
 - `uv run mph spec check` before every commit. Two traps:
   - every ID it sees must exist in the spec, in code, tests, docs, example
     projects, skills and scripts alike. A made-up benchmark id in a test or
-    a doc must end in `-00` (`BM-OWN-00`), which marks it as a placeholder;
+    a doc must end in `-00` (`BM-OWN-00`), which marks it as a placeholder,
+    or be in an area that starts with `DEMO`, as the demo library's are
+    (`BM-DEMO-01`, `BM-DEMOT-05`);
   - a requirement in a `built` spec file with `Verify: test` needs a test
     marked `@pytest.mark.req("REQ-...")`.
 - Unit tests use the fakes in `tests/fakes.py`: no real apps, Keychain or
@@ -58,6 +60,19 @@ bundle's README says.
 - A test that changes which projects are on gets them put back by the
   autouse fixture in `tests/conftest.py`.
 - Lua tests prefer LuaJIT, Renoise's own Lua, and skip without it.
+- Booth's tests are in `tests/app/` (spec/components/companion-app.md,
+  REQ-APP-23). The ones marked `browser` drive Google Chrome through
+  Playwright, or Playwright's Chromium where there is no Chrome
+  (`uv run playwright install chromium`), and skip with neither; CI sets
+  `MPH_BROWSER_REQUIRED=1` so that they fail instead. The push hook and CI's
+  main job leave them out, so run them before pushing a change to Booth:
+  `uv run pytest -m browser` (under a minute). They use the demo library
+  (`mph app --demo`), fail on anything the page logs to the console
+  (REQ-APP-24), and the journeys among them (`e2e`) follow the spec's steps.
+  Booth's pages allow no `eval`, so a test's `wait_for_function` takes a
+  function (`"() => ..."`), never a bare expression, which Playwright would
+  evaluate in the page and the CSP refuse. Playwright won't click a button
+  marked `aria-disabled`: click it with `force=True` to check what it says.
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under
@@ -114,9 +129,11 @@ Only for the docs, only in `docs/images/`, under 500 KB, and never with
 private details (paths, names of Dean's files, ratings text). Make them from
 demo data in the sandbox:
 
-1. Point `MPH_CONFIG` at a throwaway config whose `data_dir` is in a scratch
-   folder, and render or fake what the page should show.
-2. `uv run mph bench serve --no-open --port 8765`, then screenshot with
-   Playwright at `device_scale_factor=2`.
+1. For Booth, `uv run mph app --demo --no-open` serves a made-up library
+   with every kind of take, rating and idea (REQ-APP-25). For the old page,
+   point `MPH_CONFIG` at a throwaway config whose `data_dir` is in a scratch
+   folder, render or fake what the page should show, and run
+   `uv run mph bench serve --no-open --port 8765`.
+2. Screenshot with Playwright at `device_scale_factor=2`.
 3. Shrink: `convert in.png -resize 50% +dither -colors 128 PNG8:out.png`
    (ImageMagick; `+dither` keeps flat colours flat).

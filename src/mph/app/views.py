@@ -15,13 +15,13 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, quote_plus, urlencode
 
 from mph import retention
 from mph.bench import feedback, ideas, listening, projects, ratings, score
@@ -81,6 +81,48 @@ class NavItem:
 
 
 NAV = (NavItem("projects", "Projects", "/projects"),)  # the rest arrive with their slices
+
+
+# --- long lists (REQ-APP-15) -------------------------------------------------------------
+
+PAGE_SIZE = 50  # items on one page of a long list
+
+
+@dataclass(frozen=True, slots=True)
+class Paging:
+    """Where a long list is: page ``number`` of ``count``, each with its address."""
+
+    number: int
+    count: int
+    shown: str  # "51 to 100 of 120"
+    previous: str = ""
+    following: str = ""
+
+
+def paged[T](
+    items: Sequence[T], number: int, href: Callable[[int], str]
+) -> tuple[tuple[T, ...], Paging | None]:
+    """Page ``number`` of ``items``, or all of them when they fit on one."""
+    if len(items) <= PAGE_SIZE:
+        return tuple(items), None
+    count = -(-len(items) // PAGE_SIZE)
+    number = min(max(number, 1), count)
+    start = (number - 1) * PAGE_SIZE
+    chunk = tuple(items[start : start + PAGE_SIZE])
+    return chunk, Paging(
+        number,
+        count,
+        f"{start + 1} to {start + len(chunk)} of {len(items)}",
+        href(number - 1) if number > 1 else "",
+        href(number + 1) if number < count else "",
+    )
+
+
+def with_page(address: str, number: int) -> str:
+    """``address`` at page ``number``: the first page needs no number."""
+    if number <= 1:
+        return address
+    return f"{address}{'&' if '?' in address else '?'}page={number}"
 
 
 # --- small pieces ----------------------------------------------------------------------
@@ -342,9 +384,10 @@ class ProjectView:
     benchmarks: tuple[BenchmarkRow, ...]
     ideas: tuple[IdeaRow, ...]  # open benchmark ideas
     problem: str = ""  # a score that won't load
+    paging: Paging | None = None
 
 
-def project_view(lib: Library, project_id: str) -> ProjectView | None:
+def project_view(lib: Library, project_id: str, page: int = 1) -> ProjectView | None:
     with lib.connect() as conn:
         listed = feedback.listing(lib.renders, conn, elsewhere=True)
         found = ideas.every(conn)
@@ -353,7 +396,8 @@ def project_view(lib: Library, project_id: str) -> ProjectView | None:
     if project is None and not mine:
         return None
     name = project.name if project else str(mine[0]["project"])
-    rows = _in_bar_order(mine)
+    here = project_href(project_id)
+    rows, paging = paged(_in_bar_order(mine), page, lambda n: with_page(here, n))
     return ProjectView(
         Frame(name, "projects", (Crumb("Projects", "/projects"),)),
         project_id,
@@ -361,8 +405,9 @@ def project_view(lib: Library, project_id: str) -> ProjectView | None:
         project.about if project else "",
         project.needs if project else "",
         project.spec if project else "",
-        tuple(rows),
+        rows,
         _ideas(found, _known(listed), ideas.BENCHMARK, project_id),
+        paging=paging,
     )
 
 
@@ -1028,9 +1073,10 @@ class SearchView:
     hits: tuple[Hit, ...] = ()
     exact: str = ""  # where an exact id leads: open it straight away
     groups: tuple[tuple[str, tuple[Hit, ...]], ...] = field(default=())
+    paging: Paging | None = None
 
 
-def search_view(lib: Library, query: str) -> SearchView:
+def search_view(lib: Library, query: str, page: int = 1) -> SearchView:
     """Projects and benchmarks by id or title, best first; an exact id opens
     its page (REQ-APP-07). Sounds and ideas join with their views."""
     words = query.strip()
@@ -1055,13 +1101,15 @@ def search_view(lib: Library, query: str) -> SearchView:
             hits.append(
                 (rank, Hit("Benchmark", f"{benchmark_id} {title}", benchmark_href(benchmark_id)))
             )
-    ordered = tuple(hit for _, hit in sorted(hits, key=lambda h: (h[0], h[1].label)))
+    ranked = [hit for _, hit in sorted(hits, key=lambda h: (h[0], h[1].label))]
+    here = f"/search?q={quote_plus(words)}"
+    shown, paging = paged(ranked, page, lambda n: with_page(here, n))
     groups = tuple(
-        (kind, tuple(h for h in ordered if h.kind == kind))
+        (kind, tuple(h for h in shown if h.kind == kind))
         for kind in ("Benchmark", "Project")
-        if any(h.kind == kind for h in ordered)
+        if any(h.kind == kind for h in shown)
     )
-    return SearchView(frame, words, ordered, groups=groups)
+    return SearchView(frame, words, shown, groups=groups, paging=paging)
 
 
 def _title(benchmark_id: str) -> str:

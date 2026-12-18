@@ -216,3 +216,28 @@ def test_times_are_shown_in_the_macs_time_zone() -> None:
     assert views.when("2026-12-18T16:05:00Z", berlin) == "18 Dec 2026, 17:05"
     assert views.when("not a time", UTC) == "not a time"
     assert views.number(1.2300) == "1.23" and views.number(float("nan")) == "n/a"
+
+
+@pytest.mark.req("REQ-APP-15")
+def test_a_long_list_is_paged_with_the_page_in_the_address() -> None:
+    items = list(range(120))
+    shown, paging = views.paged(items, 2, lambda n: views.with_page("/x?q=a", n))
+    assert shown == tuple(range(50, 100))
+    assert paging == views.Paging(2, 3, "51 to 100 of 120", "/x?q=a", "/x?q=a&page=3")
+    last, paging = views.paged(items, 99, lambda n: views.with_page("/x", n))
+    assert last == tuple(range(100, 120)) and paging is not None and paging.number == 3
+    assert paging.previous == "/x?page=2" and paging.following == ""
+    assert views.paged(items[:50], 1, str) == (tuple(range(50)), None)
+
+
+@pytest.mark.req("REQ-APP-15")
+def test_a_project_with_many_benchmarks_is_paged(big: demo.Demo) -> None:
+    first = views.project_view(big.lib, "demo-many-benchmarks")
+    assert first is not None and len(first.benchmarks) == views.PAGE_SIZE
+    assert first.paging is not None and first.paging.shown == "1 to 50 of 51"
+    assert first.paging.following == "/projects/demo-many-benchmarks?page=2"
+    second = views.project_view(big.lib, "demo-many-benchmarks", page=2)
+    assert second is not None and [b.id for b in second.benchmarks] == ["BM-DEMOB-01"]
+    found = views.search_view(big.lib, "made-up pattern", page=2)
+    assert found.paging is not None and found.paging.previous == "/search?q=made-up+pattern"
+    assert len(found.hits) == 1

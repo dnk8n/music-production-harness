@@ -1,5 +1,5 @@
 """The bridge tool builds a song's mixer and sampled synths (spec/components/renoise.md,
-REQ-REN-03, REQ-REN-09 to REQ-REN-12).
+REQ-REN-03, REQ-REN-09 to REQ-REN-13).
 
 build.lua and mixer.lua run under Lua 5.1 against fake_renoise.lua, whose
 devices are named and show their values as Renoise 3.5.4's do ("2.50 kHz",
@@ -84,6 +84,7 @@ level = -3
 
 [master]
 highpass = 25
+maximizer = { boost = 4.5, ceiling = -1.5 }
 
 [sidechain]
 trigger = "kick"
@@ -97,6 +98,7 @@ GAINER = "Audio/Effects/Native/Gainer"
 SEND = "Audio/Effects/Native/#Send"
 MULTITAP = "Audio/Effects/Native/Multitap"
 REVERB = "Audio/Effects/Native/mpReverb 2"
+MAXIMIZER = "Audio/Effects/Native/Maximizer"
 AHDSR = "Modulation/AHDSR"
 
 
@@ -112,22 +114,29 @@ def _synth(folder: Path, loaded: score.Score, voice: str) -> song_plan.Synth:
         return song_plan.Zone(str(file), song_plan.renoise_note(pitch))
 
     found = sorted(sampling.sounds(own))
+    plain = song_plan.Family(tuple(zone(p, False) for p, accent, _ in found if not accent))
+    accented = tuple(zone(p, True) for p, accent, _ in found if accent)
     return song_plan.Synth(
-        zones=tuple(zone(p, False) for p, accent in found if not accent),
-        accents=tuple(zone(p, True) for p, accent in found if accent),
+        families=(plain, song_plan.Family(accented, accent=True)) if accented else (plain,),
         release_s=sampling.release_s(synthdef, {}),
         glide_s=sampling.glide_s(synthdef, {}),
     )
 
 
-def planned(tmp_path: Path) -> dict[str, Any]:
+def planned(tmp_path: Path, *, plugged: bool = False) -> dict[str, Any]:
+    """ARRANGED's song; ``plugged`` plays its stab on Surge XT (REQ-REN-13)."""
     loaded = score.load_text(ARRANGED)
     kick = tmp_path / "kick.wav"
     kick.write_bytes(b"x")
+    stab = (
+        song_plan.Track("stab", "", 0.5, plugin=song_plan.Plugin("Surge XT"))
+        if plugged
+        else song_plan.Track("stab", "", 0.5, synth=_synth(tmp_path, loaded, "stab"))
+    )
     tracks = [
         song_plan.Track("kick", str(kick), 1.0),
         song_plan.Track("bass", "", 1.0, synth=_synth(tmp_path, loaded, "bass")),
-        song_plan.Track("stab", "", 0.5, synth=_synth(tmp_path, loaded, "stab")),
+        stab,
     ]
     events = score.events(loaded)
     return song_plan.song(loaded, events, tracks, rate=48000, save="x", renders=[])
@@ -185,6 +194,7 @@ def lanes(built: dict[str, Any], track: int, parameter: str) -> list[dict[str, A
 
 @pytest.mark.req("REQ-REN-10")
 @pytest.mark.req("REQ-REN-12")
+@pytest.mark.req("REQ-MST-01")
 def test_the_tool_builds_the_mixer(tmp_path: Path) -> None:
     built = build(tmp_path, planned(tmp_path))
     assert built.get("error") is None
@@ -204,7 +214,7 @@ def test_the_tool_builds_the_mixer(tmp_path: Path) -> None:
         ("Send to echo", SEND, True),
         ("Send to hall", SEND, True),
     ]
-    assert devices(built, 4) == [("Highpass", FILTER, True)]
+    assert devices(built, 4) == [("Highpass", FILTER, True), ("Maximizer", MAXIMIZER, True)]
     assert devices(built, 5) == [("echo", MULTITAP, True), ("Send to hall", SEND, True)]
     assert devices(built, 6) == [("hall", REVERB, True), ("Level", GAINER, True)]
     # Each parameter shows what the score asks for.
@@ -230,6 +240,9 @@ def test_the_tool_builds_the_mixer(tmp_path: Path) -> None:
     assert preset(built, 3, "Send to hall")["MuteSource"] == "false"
     assert preset(built, 5, "Send to hall")["MuteSource"] == "false"
     assert number(shows(built, 4, "Highpass")["Cutoff"]) == pytest.approx(25.0, abs=KHZ_STEP / 2)
+    maximizer = shows(built, 4, "Maximizer")  # last on the master, its own threshold kept
+    assert (maximizer["Boost"], maximizer["Ceiling"]) == ("4.500 dB", "-1.500 dB")
+    assert maximizer["Threshold"] == "-0.020 dB"
     tap = shows(built, 5, "echo")
     assert (tap["Mute Dry"], tap["T1 Line Sync"], tap["T1 Ping Pong"]) == ("On", "On", "On")
     assert (tap["T1 L Sync Time"], tap["T1 R Sync Time"]) == ("6", "6")  # 3/4 beat, in lines
@@ -261,7 +274,7 @@ def test_the_result_says_what_renoise_has(tmp_path: Path) -> None:
         ("Gain", ["-INF dB", "0.000 dB", "12.041 dB"]),
         ("Panning", ["50 L", "Center", "50 R"]),
     ]
-    assert set(built["described"]) == {FILTER, GAINER, SEND, MULTITAP, REVERB, AHDSR}
+    assert set(built["described"]) == {FILTER, GAINER, SEND, MULTITAP, REVERB, MAXIMIZER, AHDSR}
     # And what each planned device shows, by track, for the result file: with
     # the optional settings Renoise doesn't have, and the device's other
     # preset settings, where such a setting might be found instead.
@@ -325,15 +338,48 @@ def test_lanes_and_the_duck_are_automated(tmp_path: Path) -> None:
     gains = {p["time"]: 20 * math.log10(4 * p["value"]) for p in duck[0]["points"]}
     assert gains[1.0] == pytest.approx(-12.0, abs=0.01)  # a tick into the first dip
     assert number(shows(built, 2, "Duck")["Gain"]) == pytest.approx(gains[1.0], abs=0.01)
-    lead_s, kick = LINE_S / 16, 8 * LINE_S  # 16 ticks a line; the next kick
-    assert gains[slot(kick - lead_s)] == pytest.approx(0.0, abs=0.01)  # 0 dB a tick before it
-    assert gains[slot(kick - lead_s + 0.002)] == pytest.approx(-12.0, abs=0.01)  # 2 ms on
+    early_s, kick = LINE_S / 16, 8 * LINE_S  # 16 ticks a line; the next kick
+    assert gains[slot(kick - early_s)] == pytest.approx(0.0, abs=0.01)  # 0 dB a tick before it
+    assert gains[slot(kick - early_s + 0.002)] == pytest.approx(-12.0, abs=0.01)  # 2 ms on
     # The stab's echo throw: silent, open for a quarter bar at bar 3.5, silent again.
     throw = lanes(built, 3, "Amount")
     drop = next(t for t in throw if t["pattern"] == 2)
     values = {p["time"]: p["value"] for p in drop["points"]}
     assert values[1 + 16 - 1 / 256] == 0 and values[1 + 16] == 1.0
     assert values[1 + 24 - 1 / 256] == 1.0 and values[1 + 24] == 0
+
+
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.req("REQ-REN-11")
+def test_after_a_lead_in_the_music_keeps_its_patterns_sections_and_automation(
+    tmp_path: Path,
+) -> None:
+    plain = build(tmp_path, planned(tmp_path))
+    plugged = build(tmp_path, planned(tmp_path, plugged=True))
+    # With its stab on Surge XT, the song starts with a bar of nothing (8 lines a beat).
+    lead = 32
+    assert (plugged["patterns"], plugged["pattern_names"][0]) == (
+        [lead, *plain["patterns"]],
+        "lead-in",
+    )
+    assert [(s["position"] - 1, s["line"] - lead, s["name"]) for s in plugged["sections"]] == [
+        (s["position"], s["line"], s["name"]) for s in plain["sections"]
+    ]
+
+    def played(built: dict[str, Any], track: int, shift: int) -> list[tuple[int, int, int]]:
+        return [
+            (n["line"] - shift, n["delay"], n["note"])
+            for n in built["notes"]
+            if n["track"] == track
+        ]
+
+    assert played(plugged, 1, lead) == played(plain, 1, 0)  # the kick, a lead-in later
+    assert played(plugged, 2, lead) == played(plain, 2, 0)  # the bass
+    # Each automation lane is in the music's patterns, a place later in the sequence.
+    for track, parameter in ((2, "Cutoff"), (2, "Gain"), (3, "Amount")):
+        assert [(a["pattern"] - 1, a["points"]) for a in lanes(plugged, track, parameter)] == [
+            (a["pattern"], a["points"]) for a in lanes(plain, track, parameter)
+        ]
 
 
 @pytest.mark.req("REQ-REN-09")
@@ -397,6 +443,7 @@ def test_melodic_voices_play_sampled_synths(tmp_path: Path) -> None:
                 "Send to hall",
                 "echo",
                 "hall",
+                "Maximizer",
             },
         ),
         ("stem", {"Duck"}),
@@ -414,6 +461,58 @@ def test_renders_switch_devices_by_role(tmp_path: Path, mode: str, on: set[str])
     del switched[("kick", "Filter")]
     assert {name for (_, name), active in switched.items() if active} == on
     assert all(active == (name in on) for (_, name), active in switched.items())
+
+
+HATS = """
+id = "BM-HATS"
+title = "An open hat on Surge XT that a closed hat chokes"
+bpm = 120
+bars = 1
+
+[voices.chh]
+grid = "x x . x x x . x x x . x x x . x"
+sound = { role = "hat" }
+chokes = ["ohh"]
+
+[voices.ohh]
+grid = ". . o . . . o . . . o . . . o ."
+sound = { role = "hat_open" }
+"""
+
+
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.req("REQ-REN-03")
+@pytest.mark.parametrize("mode", ["mix", "stem", "dry"])
+def test_a_choked_plug_in_voice_has_a_choke_on_in_every_render(tmp_path: Path, mode: str) -> None:
+    loaded = score.load_text(HATS)
+    chh = tmp_path / "chh.wav"
+    chh.write_bytes(b"x")
+    tracks = [
+        song_plan.Track("chh", str(chh), 1.0),
+        song_plan.Track("ohh", "", 1.0, plugin=song_plan.Plugin("Surge XT")),
+    ]
+    song = song_plan.song(loaded, score.events(loaded), tracks, rate=48000, save="x", renders=[])
+    built = build(tmp_path, song, mode)
+    assert built.get("error") is None
+    assert devices(built, 2) == [("Choke", GAINER, True), ("Filter", FILTER, False)]
+    assert preset(built, 2, "Choke")["SmoothParameterChanges"] == "false"
+    assert shows(built, 2, "Choke")["Gain"] == "0.000 dB"
+    switched = {
+        (track["name"], device["display_name"]): device["active"]
+        for track in built["switched"]
+        for device in track["devices"]
+    }
+    assert switched[("ohh", "Choke")] is True
+    # Its automation is in the music's patterns, after the lead-in: open (the
+    # Gainer's 0 dB is a quarter of its range), cut a tick before the closed
+    # hat at step 3, open again a tick before the open hat's next note.
+    assert built["pattern_names"][0] == "lead-in"
+    first, *_ = lanes(built, 2, "Gain")
+    assert first["pattern"] == 2
+    values = {p["time"]: p["value"] for p in first["points"]}
+    assert values[1.0] == 0.25
+    assert values[1 + 3 - 1 / 16 - 1 / 256] == 0.25 and values[1 + 3 - 1 / 16] == 0
+    assert values[1 + 6 - 1 / 16 - 1 / 256] == 0 and values[1 + 6 - 1 / 16] == 0.25
 
 
 @pytest.mark.req("REQ-REN-03")
@@ -445,5 +544,6 @@ def test_a_build_names_everything_renoise_lacks(tmp_path: Path) -> None:
         " (it has Audio/Effects/Native/Multitap)",
         "send hall, hall: Wet Mix never shows -6",
     ]
-    assert set(built["described"]) == {FILTER, GAINER, SEND, REVERB, AHDSR}  # no Multitap
+    # No Multitap: its path was wrong.
+    assert set(built["described"]) == {FILTER, GAINER, SEND, REVERB, MAXIMIZER, AHDSR}
     assert built["automation"] == []  # nothing automated once a device is wrong

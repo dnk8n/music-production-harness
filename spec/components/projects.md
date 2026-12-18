@@ -93,3 +93,70 @@ score that names another project, or a benchmark id in two projects.
 - **Why:** a broken or missing project should show at a glance, not later
   as a benchmark that has gone missing.
 - **Verify:** test
+
+### REQ-PRJ-07: A fresh clone renders a finished track
+A fresh clone, with uv, SuperCollider and nothing else (no config, no
+samples, no Renoise), renders the free remix of Love Train with `mph bench
+render BM-LTFS-05`: its SuperCollider take, mastered by mph's limiter to the
+club master's loudness (REQ-MST-08), every check passing, delivered as
+48 kHz / 24-bit AIFF (REQ-AUD-03). The takes that need Renoise are skipped
+with a line that says so, and `mph doctor` warns about Renoise rather than
+failing (REQ-DOC-03). The README is the shortest path from a clone to that
+file in a folder of the user's (`mph bench export`, REQ-FBK-09), and
+docs/getting-started.md the whole guide. Other free and open-source engines
+are to be set up the same way, outside the box (issue #92).
+- **Why:** Dean, 2026-12-13: "The readme should be be the shortest set of
+  instructions to have a freshly rendered track in their filesystem", which
+  "will today render Supercollider version out of the box unless they
+  configure renoise (not everyone needs to as they might not have the
+  license)". A clone with no config rendered it, mastered, in 4 minutes in
+  a cloud copy, every check passing (2026-12-13). On Dean's Mac, the
+  README's commands as written, from a clone with an empty home folder,
+  gave the file in Documents in about 3 minutes, Python's packages
+  included, with the same score hash and loudness.
+- **Verify:** measure (the README's commands, as written, on a fresh clone),
+  test (the doctor warns about a missing Renoise)
+
+### REQ-PRJ-08: One prompt to a track of your own
+Someone with a Mac and an AI agent that works in a terminal (Claude Code,
+or another that reads a repo's instructions) can ask it in one prompt to
+install mph from a URL, this repo or a fork of it, and make a track in a
+genre, such as "Install https://github.com/you/music-production-harness and
+use default settings to create a forest psytrance track". The README and
+`AGENTS.md` send the agent to `.claude/skills/new-track/SKILL.md`, which
+takes it from nothing to a rendered track of the user's own:
+- install what a render needs (REQ-PRJ-07), clone the URL and check the
+  setup with `mph doctor`;
+- write a config with Dean's example projects off (`[projects] examples =
+  false`) and a folder for the user's projects (`~/Music/mph-projects`), so
+  the user goes straight to their own track; `examples = true`, or a list,
+  brings the examples back whenever they like (REQ-PRJ-03);
+- research the genre (tempo, form, groove, sounds, mix and loudness) and
+  write what it found, with its sources, into the project's README;
+- start from what mph knows (each part played and syncopated by its class,
+  REQ-BEN-20 and REQ-BEN-22; the club master, REQ-MST-06; the rest of the
+  spec), and where the genre asks otherwise, such as a psytrance bass's
+  straight sixteenths or a louder master, override it in the project's
+  scores and say why in its README;
+- write the track as a project (REQ-PRJ-01): a short block to get the
+  groove right, then the whole track, rendered in SuperCollider, or in
+  Renoise too if the user has it, until every check passes; then export
+  it as a bundle (REQ-FBK-09) to the user's Documents and ask them to
+  listen, rate and say what to change.
+
+"Default settings" mean mph's defaults: no samples (every sound
+synthesised), SuperCollider, the club master, 48 kHz / 24-bit AIFF.
+- **Why:** Dean, 2026-12-13: "users might also quickstart in a different
+  way. They should be able to get the complete project up locally on their
+  side with a simple prompt on their Claude, e.g. 'Install
+  http/ssh://path/to/fork/of/mph and use default settings to create a
+  forest psytrance track'. This should be enough to setup fresh from their
+  laptop, making use of all we have learned wrt syncopation, mastering.
+  Their Claude or other agent is free to e.g. learn some forest psytrancs
+  information and apply/override existing knowledge. With this route they
+  skip the free remix and out of the box projects and go straight into
+  their track project, they have an option to later include starting
+  projects."
+- **Verify:** inspect (the skill covers every step above); measure (its
+  steps, followed from a fresh clone with an empty home folder, give a
+  project of the user's own whose takes render and pass every check)

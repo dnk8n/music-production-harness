@@ -25,14 +25,29 @@ A hit is found by matching the voice's own sound, rendered alone, within
 through its loudest point (at least 20 ms, at most 250 ms, and never into
 the voice's next note), and it compares shape, not loudness. So a sound that
 swells in is found where it starts, not pulled late toward its louder part.
-Each sound is rendered alone held as scored, but for at most 0.75 s, so a
-long pad's release has died away before the next sound of that voice
-starts, 2 s later. The check names the hit that is furthest off.
+Each sound is rendered alone, held as scored but for at most 0.75 s, and
+the voice's next sound starts once its release has died away: 2 s later,
+or later for a synth whose release is longer than 1.25 s. The check names
+the hit that is furthest off.
+A note that starts while the voice's note before it still sounds, held
+into it or in its release (a legato line, or a pad's next chord), isn't
+matched: the note before covers its start, and a steady pitch looks the
+same one period later. A line's first note, and every note after a rest,
+is. A plug-in voice that plays by chance (REQ-REN-15) isn't matched either:
+each of its notes starts at a point in its cycle that no other render
+shares, so its sound rendered alone can't fit it to the sample. The check
+names the voices it leaves out.
 - **Why:** a quantised groove that drifts sounds sloppy. We need to know the
   pipeline is sample-accurate before blaming the music. On 2026-11-13,
   BM-DRUM-02's fresh take failed at 5 ms with every hit on time. Its kick
   takes 101 ms to reach its loudest. A match on the first 20 ms that
   favoured louder audio slid all 31 later hits to the edge of the search.
+  On 2026-11-21, a legato vocoder line for the free version of remix 1
+  matched one note 3.4 ms late, exactly one period of its D4, and 18% too
+  loud, with every note on time, whatever its attack, release or scoop.
+  On 2026-11-30 the free remix's strings (a 1.4 s release) and its horn
+  (1.9 s) outlasted the 2 s: a strings chord held 0.75 s was still fading
+  as the next began.
 - **Verify:** measure, test
 
 ### REQ-BEN-02: Every benchmark has a written expectation
@@ -91,7 +106,11 @@ SRC and dither, REQ-AUD-03) and `report.json`. Benchmarks aren't mastered,
 so if the master's true peak is above -1 dBTP, the delivered file is turned
 down to it, and `report.json` gives that trim as `delivery_gain_db`. A
 Renoise render (REQ-BEN-10)
-also writes the song, `<id>.xrns`, with its samples inside. Intermediate
+also writes the song, `<id>.xrns`, with its samples inside, and a
+SuperCollider render writes `supercollider/`, the take as SuperCollider
+code (REQ-BEN-23). Each sound the take played from a file is listed in its
+report's kit with the name it has in the take's bundle (REQ-FBK-09),
+`samples/<voice>/<file name>`. Intermediate
 files go in `work/`, which is deleted when the render finishes (REQ-RET-03).
 - **Why:** the feedback page and the AI reviewer find everything for one
   render in one folder, keyed by exactly what was rendered.
@@ -173,11 +192,15 @@ templates get the same gain.
 | hat | -22 |
 | shaker | -24 |
 
-Roles not in the table aim for -18 dB.
+Roles not in the table aim for -18 dB. A synth of mph's own sounds loud
+enough that its gain stays inside that range.
 - **Why:** catalogue sounds arrive at whatever level their pack chose, so a
   hat can jump out of the kit (Dean, on BHG2_Analogue_Hat_17 in
   BM-DRUM-01). Matching by role gives a balanced starting mix, and the
-  table is the one place to change it.
+  table is the one place to change it. A synth that needs more than +12 dB
+  is held there and sits under its target in every mix: on 2026-11-21 the
+  first singing synths needed 24 to 29 dB, and their lines sat 12 to 17 dB
+  too quiet in the free remix's first block.
 - **Verify:** test
 
 ### REQ-BEN-10: Renoise is the render engine
@@ -186,16 +209,23 @@ through Renoise (ADR-0009). The song has one track per voice. Synth voices
 are first rendered once by SuperCollider into one-shot samples, and break
 slices become Renoise slice markers. mph renders the song, again for
 determinism, then each track alone for its stem. The templates for matching
-come from a second small song with each voice's sounds spaced apart. Without
-Renoise, or with `--engine supercollider`, the render runs in SuperCollider
-alone as before. A benchmark with a melodic voice (glides, per-note filter
+come from a second small song with each voice's sounds spaced apart,
+rendered once for each voice with the others muted, as its stem is, so no
+other voice's sound reaches into its templates. Without Renoise, or with
+`--engine supercollider`, the render runs in SuperCollider alone as
+before. A benchmark with a melodic voice (glides, per-note filter
 envelopes) renders in SuperCollider either way, and asking for Renoise is
 refused with a plain reason. So does one with a sidechain (REQ-BEN-12) or a
 mix. An arranged track's `renoise` take renders all of them in Renoise
 (REQ-REN-09 to REQ-REN-11), and its `supercollider` take in SuperCollider.
 The report names the engine and its version.
-- **Why:** what Dean hears is the song he can open and change, while CI and
-  machines without Renoise can still render and test every benchmark.
+- **Why:** the song Dean hears is the one Dean can open and change, while
+  CI and machines without Renoise can still render and test every
+  benchmark. The templates were once cut from one render of them all. On
+  2026-11-30 the free remix's Renoise take measured its horn's one chord
+  0.64 off its velocity, with the chord on time: the strings' last
+  template was still fading into the horn's, and the fitted horn starts
+  far off and very quiet, so the strings drowned its start.
 - **Verify:** test
 
 ### REQ-BEN-11: Benchmarks belong to a project
@@ -245,15 +275,19 @@ compare against it:
   like one after a kick pushed onto the last eighth of a bar, is followed
   only up to that hit, so its recovery isn't checked. A target with no
   note held under any hit in the render is skipped: an excerpt can leave
-  a target out, and a pad may only play where the kick rests.
+  a target out, and a pad may only play where the kick rests. So is a
+  target whose plug-in plays by chance (REQ-REN-15): its dry render parts
+  from its stem at every note, so only the whole mix measures its dips,
+  and that check says so.
 - **The whole mix.** The ducked mix is compared with the same mix holding
   the dry targets, which is exactly what bypass sounds like. Both are
   K-weighted, as loudness is measured (ITU-R BS.1770). The comparison
   looks at two windows after every hit where a target sounds: under the
   kick (5 to 35 ms) and after it (100 to 200 ms). A whole track's intro,
-  with no targets yet, has nothing to pump. Recordings that aren't
-  targets, like a remix's vocals, are left out of both mixes: they ride on
-  top of the pump, so it's measured in the music under them. After the kick, the median over the hits must
+  with no targets yet, has nothing to pump. Vocals that aren't targets
+  are left out of both mixes: recordings, like a remix's vocals, and
+  voices that sing (REQ-BEN-19), like the free remix's. They ride on top
+  of the pump, so it's measured in the music under them. After the kick, the median over the hits must
   be at least 2 dB down. That's about twice the smallest change in level
   people notice, so it's heard as pumping. The window under the kick is
   reported alongside it.
@@ -273,7 +307,10 @@ compare against it:
   faded in on the kick read 8 ms, with the dip in place from the hit. In
   remix 1's second version the vocals are close to half the mix's
   loudness, so the same pump in the music under them would measure about
-  half as much with them in. The kick has to die away for the pump to be
+  half as much with them in. The free remix's vocals are synths that sing,
+  and they ride the same way: with its talk box lead counted as music
+  (2026-11-22), the verse measured 0.6 to 1.9 dB, while the build, the same
+  pump with no vocals, measured 2.5 to 3.6 dB. The kick has to die away for the pump to be
   heard: a kick that stays within 3 dB of its peak for 150 ms fills the
   window after the hit with its own body. Remix 1's first kick did that,
   and silencing every target outright would still only have measured -1.1
@@ -317,8 +354,9 @@ render could come out different and its rating (REQ-FBK-06) doesn't hold it:
 - it has never been rendered;
 - or it isn't resolved, and since its newest render something that shapes
   it has changed: the take's score, the engine, the audio settings, or the
-  code that renders and measures it (the render and measurement modules,
-  the SuperCollider synth definitions and the Renoise bridge), which each
+  code that renders and measures it (every module a render runs but those
+  that choose its sounds, rate it or decide whether it renders, with the
+  SuperCollider synth definitions and the Renoise bridge), which each
   report records as one digest, `inputs`; or, for a take that chooses its
   sounds afresh (REQ-BEN-15), the sounds it would choose now. Comments,
   docstrings and formatting don't count as changes.
@@ -342,7 +380,10 @@ and `--force-rerender` is how to hear another performance of it.
   another performance nobody asked for (ADR-0016). Kit choice isn't in `inputs`,
   so for a take that chooses afresh mph compares the sounds it would pick
   now with the ones it used: a new sample or a better search still reaches
-  a failed take.
+  a failed take. mph's own limiter (REQ-MST-08), Surge XT's patches and the
+  SuperCollider mix were left out of `inputs` until 2026-12-13, so a change
+  to them alone wouldn't have rendered a take again: a test now walks every
+  module a render runs.
 - **Verify:** test
 
 ### REQ-BEN-15: A passed take keeps its sounds
@@ -419,6 +460,35 @@ whole chord, and the aliasing probe (BM-BASS-01) plays its first note alone.
   Love Train's two chords that way. One synth per note is how SuperCollider
   users play chords, and it keeps each note's oscillators band-limited.
 - **Verify:** test
+
+### REQ-BEN-19: Sung syllables
+A melodic voice can sing. A `syllables` row gives every note that starts
+its syllable: a vowel (`a`, `e`, `i`, `o` or `u`), after a consonant (`h`,
+`y`, `w`, `l`, `m`, `n`, `d` or `b`) or none, or `m` alone for a hum, with
+`-` on every other step: `syllables = "- - - - o - ye - a - - - la - - -"`.
+A note slid into keeps the syllable it glides from, so its step holds `-`.
+The singing synths (`mph_singer`, a formant voice; `mph_vocoder`, a
+vocoder whose modulator is that voice; and `mph_talkbox`, a talk box: a
+synth through the same formants, a mouth opening into each vowel) shape
+each note's vowel and consonant from it, and any other synth ignores it. A note on the same pitch
+and accent with another syllable is another sound: it gets a template of
+its own (REQ-BEN-01), and a sample and instrument of its own in Renoise
+(REQ-REN-09).
+
+A note's noise (its breath, a consonant's burst, a waver in its pitch) is
+seeded as a drum hit's is, and every sounding note has a random generator
+of its own, so every note of the same sound is the same and renders stay
+bit-identical (REQ-AUD-05). The probes of BM-BASS-01 turn a singing voice's
+breath, waver, hiss and vibrato off: the aliasing probe measures what is
+between its harmonics, and the glide probe the pitch a slide lands on.
+- **Why:** the free version of remix 1 (issue #68) needs a soulful lead
+  and group answers with no recording, and Dean asked for a formant lead
+  and a vocoder lead (2026-11-15). Vowels are what make a synth line sound
+  sung: a formant synth moves its formants from one to the next, and a
+  consonant marks where a syllable starts. A wordless soul line (oh, yeah,
+  la, ooh, a hum) uses only sounds these synths make clearly, and its
+  vowels carry the soul phrasing without words that a synth would slur.
+- **Verify:** test, measure
 
 ### REQ-BEN-20: Played, not programmed
 A voice can play like a person rather than a machine: some notes missed,
@@ -501,6 +571,131 @@ report.
   strong step, so their parts are added instead: each pulls against the beat
   on its own.
 - **Verify:** test
+
+### REQ-BEN-22: Each part syncopates in its own way
+A score that leans into syncopation, as Dean asks of every score (2026-12-12),
+syncopates each part by its class and keeps one part steady for the rest to
+pull against (docs/research/syncopation-by-instrument.md):
+- **Kick:** the pulse. Four to the floor stays locked, with no chance on it;
+  it syncopates only where a phrase turns, with a skip or a push in the
+  phrase's last bar.
+- **Backbeat** (clap or snare): stays on 2 and 4; a ghost note or a pickup
+  leads into a new phrase.
+- **Closed hats and shakers:** the sixteenths' motor. They syncopate by the
+  steps they leave open (the backbeat for the clap, a beat at a phrase's
+  end) and by where their accents fall, and they are the first parts to play
+  by chance (REQ-BEN-20).
+- **Open hats and cymbals:** the offbeats (an open hat on each "and" is
+  house's own syncopation), or an uneven figure such as 3-3-2 against the
+  kick's even pulse.
+- **Percussion** (rim, toms, congas, cowbell): counter-figures against the
+  kick from the clave family (3-3-2, the son and rumba claves), over one or
+  two bars.
+- **Bass:** answers the kick. It leaves the kick's strongest beats to it and
+  plays the weak sixteenths between, and it pushes a chord change a
+  sixteenth early, held over the bar line.
+- **Chords and stabs:** on the offbeats around the backbeat, or the
+  Charleston figure (the beat and the "and" of 2), not on every beat with the
+  kick.
+- **Pads and strings:** syncopate where they change: a chord pushed an
+  eighth ahead of its bar and held across the bar line, or bowed again on
+  the "and" of 2.
+- **Lead, horn and melody:** anticipate: a phrase's last note, or the note of
+  a strong beat, comes an eighth or a sixteenth early, and entries fall on
+  weak beats.
+
+A push is written only into a bar inside a section, such as the second bar
+of a two-bar pattern whose sections start on odd bars: a note pushed out of
+a section that leaves the part out isn't played, and the section's first
+beat would be left empty. Each part's number (REQ-BEN-21) is read against
+its class, not against the other parts: a bass between the kicks scores high
+alone while the two together fill every sixteenth. Moderate, idiomatic
+figures, not every note moved: a part that is already syncopated by its
+class (an offbeat open hat, offbeat stabs, a clave) keeps its figure.
+
+A track is played and syncopated by default: its masters (REQ-MST-06) are
+rendered from its played parts, syncopated this way and with its players'
+chances (REQ-BEN-20), and a take with every note as written
+(`chance = false`) is kept only as a reference, as the free remix of Love
+Train keeps its `as-written` take.
+- **Why:** Dean, 2026-12-12: "include syncopation to all instruments
+  (research how best to syncopate each class of instrument individually)",
+  as method for every use of the repo. Low sounds carry the timing: listeners
+  hear an early note in a low voice more clearly, and their tapping follows
+  it (Hove and colleagues, 2014), and the bass drum is electronic dance
+  music's source of metrical stability, with uneven figures such as 3+3+2
+  set over it (Butler, 2001). In house tracks with the kick held steady, a
+  bass line with notes on weak steps and rests on strong ones raised the
+  urge to move, as long as its low end was strong (Duncan and Orgs, 2024).
+  Moderate syncopation raised groove more than none or the most, and in a
+  melody, anticipating a phrase's last note worked, where moving every note
+  an eighth early did less (Sioros and colleagues, 2014); musicians making a
+  melody groove put more notes on faster levels and syncopated them, and
+  their micro-timing didn't predict groove (Madison and Sioros, 2014).
+  Moderate syncopation increases groove "only for certain syncopation
+  patterns", and pseudorandom syncopation did less than the originals
+  (Sioros and colleagues, 2022), so parts take their class's idiomatic
+  figures, not random shifts. A rock melody's syncopations are mostly
+  anticipations of the beat a note belongs to (Temperley, 1999). The
+  tresillo and claves are the maximally even patterns that dance music took
+  from Afro-Cuban music (Toussaint, 2005). In disco, the piano and bass play
+  "on the half beat either side of the drum hit", leaving the snare room
+  (Attack Magazine, 2013). Having heard the free remix's block both ways,
+  Dean: "Out of those two, I prefer 'Played' ... in future we should opt
+  for syncopated" (2026-12-12).
+- **Verify:** test (the free remix of Love Train: every part syncopates,
+  none less than in remix 1, the kick least, with four to the floor in three
+  bars of four, the clap on 2 and 4, the bass off beats 1 and 3 with its push
+  held over the bar line, the strings' second chord an eighth early; both
+  its masters play by chance, and only its `as-written` take doesn't);
+  measure (REQ-BEN-21 in every report); listen
+
+### REQ-BEN-23: A SuperCollider take carries its code
+A SuperCollider take's render folder holds `supercollider/`, the code that
+renders the take in SuperCollider alone, without mph:
+- `synthdefs.scd`: every synth, as rendered: mph's own `synthdefs.scd`,
+  with two lines changed so that `<id>.scd` can load it into a running
+  sclang. With `~mph_synthdefs` set, it writes the synths to that folder and
+  leaves sclang running; run as mph runs it, it writes them to the folder
+  it is given and exits. mph's own file stays as it is, since its text names
+  the compiled synths' folder, and so every SuperCollider take's score hash.
+- `score.scd`: the take's non-realtime score, a bundle a line, each an
+  sclang array of its time in seconds and its OSC messages: every hit and
+  note as a `/s_new` of its synth with its arguments, every release, choke
+  and slide, and the mix's synths and automation. A sample file is named
+  from the take's bundle, `samples/<voice>/<file name>`, and the synths'
+  folder as `synthdefs`.
+- `<id>.scd`: run it in SuperCollider, or as `sclang <id>.scd`. It compiles
+  the synths into `supercollider/synthdefs`, reads the score, and renders it
+  with scsynth's non-realtime mode and the options mph uses into
+  `supercollider/mix.wav`. For a score with a mix that is the master before
+  mph's limiter and delivery, the take's `master.wav`. For a score without
+  one, scsynth writes each voice to its own pair of channels, into
+  `supercollider/voices.wav`, and `mix.wav` is their sum, as mph's master
+  is.
+
+The score holds the master's own pass: for a mix, the second pass, which
+renders the master alone (REQ-MIX-04). mph's limiter (REQ-MST-08) and
+delivery (REQ-AUD-03) aren't code here: the bundle's README gives what they
+did, from the take's report. sclang turns a time into an OSC time tag by
+truncating it, where mph rounds it, so `<id>.scd` adds half a tag's unit to
+each time rounded to its tag: the code's tags are mph's, for any time
+written in the score.
+- **Why:** Dean, 2026-12-13 (REQ-FBK-09): a take's bundle should let its user
+  "run their take in respective software, and have full ability to make
+  edits (e.g. In Renoise its a UI, in Supercollider its code referencing
+  samples where applicable)". mph builds a SuperCollider render as OSC
+  messages for scsynth (ADR-0002); written out as sclang, the same messages
+  are code a SuperCollider user can read, change and run. One bundle a line
+  keeps a whole track's score readable and quick to load: sclang compiles
+  each line on its own.
+- **Verify:** test (the score read back is mph's score, path for path;
+  with the real SuperCollider, `sclang <id>.scd` renders a mixed take's
+  `mix.wav` equal to its `master.wav`, sample for sample, and an unmixed
+  take's voices equal to its stems; for a take mph's limiter mastered, the
+  limiter at the take's settings turns `mix.wav` into its `master.wav` bit
+  for bit, once rounded to 32-bit floats as mph writes it); measure (the
+  free remix's code on Dean's Mac, 2026-12-13)
 
 ## Drum patterns
 
@@ -590,16 +785,24 @@ ohh   . . o . . . o . . . o . . . o .
 ```
 Hear: busy, jacking 909 hats with an open hat cutting through on each offbeat.
 The open hat is choked (cut short) by the next closed hat.
-Measured: from 8 ms after each closed hat that chokes it, until the open hat
-plays again (50 ms at most), the open hat stays at least 60 dB below its
-peak. The same check runs wherever a score chokes a voice (BM-DRUM-02, 10).
+Measured: from 8 ms after each closed hat that chokes it, until a 64th of a
+beat before the open hat plays again (50 ms at most), the open hat stays at
+least 60 dB below its peak. The same check runs wherever a score chokes a
+voice (BM-DRUM-02, 10).
 - **Why:** tests hat choke groups. An open hat ringing over a closed one is a
   classic programming error. A choke fades out rather than clicking off:
   SuperCollider's release takes 5 ms, and Renoise's note-off fade measured
   6.6 to 7.2 ms in the renders of 2026-11-10. With the check starting at
   6 ms, four Renoise-made takes failed (BM-DRUM-02 and 10 synth-kit, BM-DRUM-06
   renoise and synth-kit) while Dean passed all four by ear. 8 ms covers both
-  engines. A hat that keeps ringing still fails.
+  engines. A hat that keeps ringing still fails. Renoise's Choke lifts a tick
+  before the open hat's next note, so the note sounds whole (REQ-REN-13), and
+  a tick is at most a 64th of a beat (16 ticks a line, 4 lines a beat or
+  more). A closed hat used to come no nearer an open hat than a sixteenth,
+  but a double tap's second strike can land 48 ms before one (REQ-BEN-20): in
+  BM-LTFS-01's Renoise take on 2026-12-12, a window running right up to that
+  note caught its first 1.6 ms, -9.6 dB under the open hat's peak, where the
+  open hat cut before it was silent.
 - **Verify:** measure, listen
 
 ### BM-DRUM-07: Tribal techno, 3 against 4
@@ -1071,18 +1274,23 @@ when it pauses, and the echo carries the last word into the next bar.
 A 2-minute mini-arrangement of BM-DRUM-02, BM-BASS-01, BM-SC-01 and BM-VOX-01,
 mastered and delivered. BM-SC-01's part ducks as its `exaggerated` take
 does (24 dB, 430 ms release), Dean's pick for the production sound.
-Measurements:
-- integrated loudness within ±0.5 LU of `master.target_lufs_integrated` (default -8 LUFS),
-- true peak at or below `master.max_true_peak_dbtp` (default -1.0 dBTP, 4x oversampled),
+Measurements, for its club master and its streaming master (REQ-MST-06):
+- integrated loudness within ±0.5 LU of `master.target_lufs_integrated`
+  (default -8 LUFS), or of `master.streaming_lufs_integrated` (-14 LUFS),
+- true peak at or below `master.max_true_peak_dbtp` (default -0.3 dBTP), or
+  `master.streaming_true_peak_dbtp` (-1 dBTP), 4x oversampled at the delivery rate,
 - no clipped samples, DC offset under -60 dBFS,
 - low end mono: inter-channel correlation above 0.9 below 120 Hz,
 - file is 48 kHz / 24-bit AIFF and lead-in is 10 ms or less (REQ-AUD-06),
-- loudness range (LRA) reported, not gated.
+- loudness range (LRA) and the loudest short-term loudness reported, not
+  gated (REQ-MST-07).
 Hear: loud and punchy but not squashed. The kick still has transient snap,
 and nothing distorts on a big system.
 - **Why:** club systems punish phasey sub and clipped masters. These are the
   numbers mastering engineers check. Dean chose the exaggerated duck for
-  production on 2026-11-11.
+  production on 2026-11-11. The two masters and their targets come from
+  the club mastering claims checked on 2026-12-12
+  (docs/research/club-mastering.md).
 - **Verify:** measure, listen
 
 ### BM-MST-02: Render determinism

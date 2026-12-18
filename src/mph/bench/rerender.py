@@ -34,22 +34,29 @@ from mph.bench import kit, ratings
 from mph.bench.ratings import Rating
 from mph.bench.score import Score
 
-# Inside the mph package: the code that renders a take and measures it.
+# Inside the mph package: the code that renders a take and measures it: every
+# module a render runs but those that choose its sounds, rate it or decide
+# whether it renders (tests/bench/test_rerender.py walks them).
 CODE = (
     "bench/audio.py",
     "bench/checks.py",
     "bench/levels.py",
+    "bench/limiter.py",
     "bench/mix.py",
     "bench/osc.py",
     "bench/render.py",
     "bench/sampling.py",
     "bench/sc.py",
+    "bench/scd.py",
+    "bench/scmix.py",
     "bench/score.py",
+    "bench/syncopation.py",
     "bench/synthdefs.scd",
     "deliver.py",
     "renoise/luadata.py",
     "renoise/mixplan.py",
     "renoise/plan.py",
+    "renoise/surge.py",
     "renoise/tool/com.mph.bridge.xrnx/build.lua",
     "renoise/tool/com.mph.bridge.xrnx/json.lua",
     "renoise/tool/com.mph.bridge.xrnx/main.lua",

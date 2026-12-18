@@ -5,9 +5,12 @@
 -- Job options: `refuse` (Renoise never starts a new song), `open=<path>`
 -- (someone has that song open before the first tick), `changed` (with
 -- unsaved changes) and `loading=<n>` (no song for the first n ticks, as while
--- one loads), and `slice=<s>` (a build pauses once it has run s seconds of
--- CPU time; 0 pauses at every chance). Each tick moves the clock on 1000 s,
--- so timeouts are quick.
+-- one loads), `slice=<s>` (a build pauses once it has run s seconds of
+-- CPU time; 0 pauses at every chance) and `silent` (the audio is off, so a
+-- plug-in plays no block until a render). Each tick moves the clock on
+-- 1000 s, so timeouts are quick. A build runs in a coroutine, as in
+-- Renoise, and each time it yields the plug-ins Renoise keeps playing play
+-- a block.
 
 local here = arg[0]:match("^(.*)/") or "."
 local tool_dir, mode = arg[1], arg[2]
@@ -84,7 +87,19 @@ local function instrument_state(instrument)
     end
     sets[#sets + 1] = { name = set.name, devices = devices }
   end
-  return { name = instrument.name, samples = samples, modulation_sets = sets }
+  local plugin = nil
+  local properties = instrument.plugin_properties
+  if properties and properties.plugin_loaded then
+    local device = properties.plugin_device
+    plugin = {
+      path = device.device_path,
+      volume = properties.volume,
+      auto_suspend = properties.auto_suspend,
+      chunk = device.loaded_chunk,
+      shows = device_state(device).shows,
+    }
+  end
+  return { name = instrument.name, samples = samples, modulation_sets = sets, plugin = plugin }
 end
 
 local function describe(song)
@@ -92,30 +107,32 @@ local function describe(song)
   out.tpl = song.transport.tpl
   out.headroom_db = math.floor(math.lin2db(song.transport.track_headroom) * 1000 + 0.5) / 1000
   out.patterns = {}
+  out.pattern_names = {}
   out.sections = {}
   out.automation = {}
   local offset = 0 -- lines in the patterns before this one
   for position, index in ipairs(song.sequencer.pattern_sequence) do
     local pattern = song.patterns[index]
     out.patterns[position] = pattern.number_of_lines
+    out.pattern_names[position] = pattern.name
     local section = song.sequencer.sections[position]
     if section then
       out.sections[#out.sections + 1] = { position = position, line = offset, name = section }
     end
     for track_index, track in pairs(pattern.tracks) do
       for line_index, line in pairs(track.lines) do
-        local column = line.columns[1]
-        if column then
+        for column_index, column in pairs(line.columns) do
           local note = {
             track = track_index,
             line = offset + line_index - 1,
+            column = column_index,
             note = column.note_value,
             instrument = column.instrument_value,
             volume = column.volume_value,
             delay = column.delay_value,
           }
           local effect = line.effects[1]
-          if effect then
+          if effect and column_index == 1 then
             note.effect = effect.number_string
             note.amount = effect.amount_value
           end
@@ -137,8 +154,10 @@ local function describe(song)
   table.sort(out.notes, function(a, b)
     if a.track ~= b.track then
       return a.track < b.track
+    elseif a.line ~= b.line then
+      return a.line < b.line
     end
-    return a.line < b.line
+    return a.column < b.column
   end)
   table.sort(out.automation, function(a, b)
     if a.track ~= b.track then
@@ -175,6 +194,7 @@ local function describe(song)
       zones = zones,
       name = track.name,
       devices = devices,
+      note_columns = track.visible_note_columns,
       volume_column = track.volume_column_visible,
       delay_column = track.delay_column_visible,
       effect_columns = track.visible_effect_columns,
@@ -208,7 +228,14 @@ elseif mode == "build" then
   local song = renoise.song()
   local plan = load_data(arg[3])
   local described = {}
-  local ok, problem = pcall(build.build, song, plan, described)
+  local builder = coroutine.create(function()
+    build.build(song, plan, described)
+  end)
+  local ok, problem = coroutine.resume(builder)
+  while ok and coroutine.status(builder) ~= "dead" do
+    fake.play_blocks() -- an idle step goes by
+    ok, problem = coroutine.resume(builder)
+  end
   local out = describe(song)
   out.error = (not ok) and tostring(problem) or nil
   out.described = described
@@ -228,6 +255,7 @@ elseif mode == "job" then
     options[key or arg[n]] = value or true
   end
   state.refuse_new_song = options.refuse == true
+  fake.silent = options.silent == true
   state.clock = 0
   os.time = function()
     return state.clock
@@ -246,6 +274,7 @@ elseif mode == "job" then
   end
   print(json.encode({
     saved = state.saved,
+    muted_at_save = state.muted_at_save,
     renders = fake.renders,
     prompts = state.prompts,
     unsaved = state.unsaved,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sqlite3
@@ -151,6 +152,35 @@ def test_a_choke_may_fade_but_not_ring(fade_s: float, passes: bool) -> None:
         at, length = round((cut - hit.time_s) * rate), round(fade_s * rate)
         piece[at : at + length] *= np.linspace(1.0, 0.0, length)[: len(piece[at : at + length])]
         piece[at + length :] = 0.0
+        ohh[start : start + len(piece)] = piece
+    stems = {"ohh": ohh[:, None]}
+    (check,) = checks.chokes(loaded, found, stems, {"ohh": float(np.abs(ohh).max())}, rate)
+    assert check.passed is passes
+
+
+@pytest.mark.req("REQ-BEN-20")
+@pytest.mark.req("REQ-REN-13")
+@pytest.mark.parametrize(("early_s", "passes"), [(0.0, True), (0.002, True), (0.012, False)])
+def test_a_choke_is_heard_until_just_before_the_choked_voice_plays_again(
+    early_s: float, passes: bool
+) -> None:
+    """A double tap's second strike can land 48 ms before the open hat's next
+    note, and Renoise lets that note in a tick early, as its Choke lifts then
+    (BM-DRUM-06). On Dean's Mac the next open hat's first 1.6 ms read as an
+    open hat left ringing, -9.6 dB under its peak (BM-LTFS-01, 2026-12-12)."""
+    loaded, rate = score.load("BM-DRUM-06"), 48000
+    written = score.events(loaded)
+    second = [e for e in written if e.voice == "ohh"][1]
+    tap = next(e for e in written if e.voice == "chh" and e.time_s < second.time_s)
+    found = sorted(
+        [*written, replace(tap, time_s=second.time_s - 0.048, strike=1)], key=lambda e: e.time_s
+    )
+    ohh = np.zeros(round(loaded.length_s * rate))
+    ring = np.exp(-np.arange(round(0.3 * rate)) / rate / 0.2)
+    for hit in (e for e in found if e.voice == "ohh"):
+        start = round((hit.time_s - early_s) * rate)  # it may sound a little before its note
+        cut = next(e.time_s for e in found if e.voice == "chh" and e.time_s > hit.time_s)
+        piece = ring[: round((cut - hit.time_s + early_s) * rate)]
         ohh[start : start + len(piece)] = piece
     stems = {"ohh": ohh[:, None]}
     (check,) = checks.chokes(loaded, found, stems, {"ohh": float(np.abs(ohh).max())}, rate)
@@ -323,6 +353,29 @@ def test_a_template_holds_a_long_note_only_briefly() -> None:
     assert [e.length_s for e in render.spaced_templates(held, found)] == [render.TEMPLATE_HOLD_S]
 
 
+@pytest.mark.req("REQ-BEN-01")
+def test_a_long_release_dies_away_before_the_next_template() -> None:
+    # Strings released over 1.4 s, held 0.75 s, would still sound 2 s on.
+    half = "x" + " -" * 7
+    chords = score.load_text(
+        'id = "X"\nbpm = 120\nbars = 1\n[voices.pad]\n'
+        f'notes = "{" ".join(["C4"] * 8 + ["D4"] * 8)}"\ngate = "{half} {half}"\n'
+        'sound = { synth = "mph_strings" }\nparams = { release = 1.4 }\n'
+        f'[voices.hat]\ngrid = "x{" ." * 15}"\nsound = {{ synth = "mph_hat909" }}\n'
+    )
+    found = score.events(chords)
+    releases = {"pad": 1.4}
+    slot = render.TEMPLATE_HOLD_S + 1.4 + render.SAMPLE_MARGIN_S
+    plain = render.template_events(chords, found, releases)
+    assert [e.time_s for e in plain if e.voice == "pad"] == [0.0, pytest.approx(slot)]
+    assert [e.time_s for e in plain if e.voice == "hat"] == [0.0]  # a hit gets the usual 2 s
+    one_song = render.spaced_templates(chords, found, releases)
+    starts = [(e.voice, e.time_s) for e in one_song]
+    whole = math.ceil(slot / chords.step_s) * chords.step_s  # on whole steps, for Renoise
+    assert starts == [("pad", 0.0), ("pad", whole), ("hat", 2 * whole)]
+    assert [e.time_s for e in render.spaced_templates(chords, found)] == [0.0, 2.0, 4.0]
+
+
 # --- commands -------------------------------------------------------------------------
 
 
@@ -418,12 +471,30 @@ def test_tests_never_see_the_real_home(monkeypatch: pytest.MonkeyPatch, tmp_path
 @pytest.mark.lua
 @pytest.mark.req("REQ-BEN-10")
 @pytest.mark.req("REQ-REN-02")
-def test_renoise_render_builds_a_song_and_measures_it(tmp_path: Path) -> None:
+def test_renoise_render_builds_a_song_and_measures_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
     fake = FakeRenoise(bridge.jobs_dir(cfg))
+    measured: dict[str, Any] = {}
+    real_measure = render.measure
+
+    def measure(*args: Any, **kwargs: Any) -> list[checks.Check]:
+        measured.update(kwargs)
+        return real_measure(*args, **kwargs)
+
+    monkeypatch.setattr(render, "measure", measure)
     outcome = render.run("BM-DRUM-02", cfg, runner(), None, home=home, clock=fake.clock())
     report = outcome.report
+    # No voice is heard where another voice's template plays (REQ-BEN-10).
+    rate, heard = measured["rate"], measured["reference"]
+    assert sorted(heard) == ["chh", "clap", "kick", "ohh"]
+    for template in measured["templates"]:
+        at = template.sample(rate)
+        quiet = [v for v in heard if v != template.voice]
+        assert all(not np.abs(heard[v][at : at + rate // 4]).any() for v in quiet)
+        assert np.abs(heard[template.voice][at : at + rate // 4]).any()
     failures = [m for m in report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
     assert failures == []
     assert report["engine"] == "renoise"
@@ -434,10 +505,12 @@ def test_renoise_render_builds_a_song_and_measures_it(tmp_path: Path) -> None:
     assert [t["name"] for t in main["tracks"]] == ["kick", "clap", "chh", "ohh"]
     assert [r.get("solo") for r in main["renders"]] == [None, None, None, 1, 2, 3, 4]
     assert main["renders"][0]["file"].endswith("work/warm-up.wav")  # never measured
+    # Each voice's templates are rendered with the others muted, as its stem is.
     assert [r["file"].rsplit("/", 1)[1] for r in templates["renders"]] == [
         "warm-up.wav",
-        "templates.wav",
+        *(f"templates-{v}.wav" for v in ("kick", "clap", "chh", "ohh")),
     ]
+    assert [r.get("solo") for r in templates["renders"]] == [None, 1, 2, 3, 4]
     # Synth voices were rendered once by SuperCollider and load as samples.
     assert main["tracks"][0]["sample"] == str(outcome.folder / "sounds" / "kick.wav")
     assert (outcome.folder / "sounds" / "kick.wav").is_file()

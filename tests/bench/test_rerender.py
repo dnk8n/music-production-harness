@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 from dataclasses import replace
+from importlib import resources
 from typing import Any
 
 import pytest
@@ -103,6 +105,49 @@ def test_tidying_the_code_is_not_a_change() -> None:
     assert rerender.shape("a.py", before) != rerender.shape("a.py", changed)
     assert rerender.shape("a.scd", "x; // y") == "x; // y"  # other languages: as written
     assert len(rerender.code_digest()) == 16
+
+
+# Modules a render runs that don't change what a take sounds like or measures:
+# the sounds it uses have their own rule (REQ-BEN-15), its rating, its project
+# and the decision to render it leave it as it is, and the bridge carries the
+# song to Renoise and the render back.
+NOT_SHAPING = {
+    "bench/feedback.py",
+    "bench/ideas.py",
+    "bench/kit.py",
+    "bench/projects.py",
+    "bench/ratings.py",
+    "bench/rerender.py",
+    "renoise/bridge.py",
+}
+
+
+def imported(path: str) -> set[str]:
+    """The modules under bench/ and renoise/, and deliver.py, that a module imports."""
+    root = resources.files("mph")
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(root.joinpath(path).read_text("utf-8"))):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("mph"):
+            package = (node.module or "").removeprefix("mph").lstrip(".").replace(".", "/")
+            for alias in node.names:
+                module = f"{package}/{alias.name}.py".lstrip("/")
+                found.add(module if root.joinpath(module).is_file() else f"{package}.py")
+    return {m for m in found if m.startswith(("bench/", "renoise/")) or m == "deliver.py"}
+
+
+@pytest.mark.req("REQ-BEN-14")
+def test_every_module_a_render_runs_is_in_its_inputs() -> None:
+    # The limiter, Surge XT's patches and the SuperCollider mix were left off
+    # until 2026-12-13: a change to them alone wouldn't have rendered a take again.
+    runs: set[str] = set()
+    todo = ["bench/render.py"]
+    while todo:
+        module = todo.pop()
+        if module not in runs:
+            runs.add(module)
+            todo.extend(imported(module))
+    assert runs >= NOT_SHAPING
+    assert runs - NOT_SHAPING == {name for name in rerender.CODE if name.endswith(".py")}
 
 
 @pytest.mark.req("REQ-BEN-14")

@@ -41,6 +41,15 @@ it.
   tonal (flatness under 0.05, `kit.TONAL_FLATNESS`) whistles, and kit choice
   passes it over.
 - Check the length: some one-shots in the library last only 10 to 15 ms.
+- Dean's library has no 909 (2026-11-29): no path has "909", "TR9" or
+  "TR-9". The closest to Detroit techno are Loopmasters' Deep & Raw Techno
+  packs (2015 and 2016: kicks, distorted kicks, claps and snares, 808 and
+  analogue hats, chord stabs, bass hits; no ride). Words are whole words,
+  so "analog" doesn't find the library's "Analogue". Within a role most hits
+  score the same (a filename's 0.6), so they come in path order: the
+  ranking alone doesn't pick a sound, a measurement or an ear does.
+- A sound can have two analysis rows, so a `sql` join on `analysis` can list
+  it twice; use DISTINCT.
 
 ## Pin what you pick
 

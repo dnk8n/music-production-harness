@@ -8,17 +8,31 @@ volume times the sample's gain; a later note or a note-off in the same track
 cuts it; slices play from their marker to the next one; a clip voice's note
 plays that clip's sample (REQ-TRK-02); the pitch change resamples the sound.
 A sampled synth (REQ-REN-09) plays the zone its note falls in, from the
-accent instrument for an accented note, transposed from the zone's own
-note; a glide plays on the note before it; a cut or note-off fades over the
-synth's release. A render in the "mix" or "stem" mode ducks each target
-with its Duck's automation (REQ-REN-11); the fake has no other mixer, so a
-mix's master is its ducked tracks' sum. Its result lists one device kind's
-parameters, and each mixed song (with no devices shown), as the real tool's does.
+instrument the note names (accented, or for its syllable), transposed from
+the zone's own note; a glide plays on the note before it; a cut or note-off fades over the
+synth's release. A plug-in instrument (REQ-REN-13) is a fake Surge XT,
+whatever its patch: each note a decaying sine at its pitch, faded over
+PLUGIN_RELEASE_S after its note-off. A patch whose first oscillator isn't
+retriggered starts each note at a random point in its cycle, a new one in
+every render, as Surge XT does: it seeds its chance from the clock
+(REQ-REN-15). A plug-in loses the notes that start in a render's first
+WAKE_S, as Surge XT in Renoise did on Dean's Mac (2026-12-05); a song with a
+plug-in plays its lead-in first (REQ-REN-13), an empty stretch every render
+starts with. A render applies each track's Choke and Duck automation
+(REQ-REN-13, REQ-REN-11) where the plan's modes leave them on, as the tool
+switches devices by role; the fake has no other mixer, so a mix's master is
+its tracks' sum, without the tracks a render mutes.
+Its result lists one device kind's parameters, and each mixed song (with no
+devices shown), as the real tool's does, and each plug-in's preset data: the
+patch it was given, or its own state framed as an Audio Unit's (REQ-REN-15).
 """
 
 from __future__ import annotations
 
+import base64
+import itertools
 import json
+import plistlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -27,16 +41,31 @@ import numpy as np
 import soundfile
 import soxr
 
-from mph.bench import audio
-from mph.renoise import bridge
+from mph.bench import audio, mix
+from mph.renoise import bridge, surge
 from tests.renoise import lua
 
 FULL = 0x80
+GAINER = "Audio/Effects/Native/Gainer"
+PLUGIN_LEVEL = 0.25  # the fake Surge XT's peak at full velocity and unit volume
+PLUGIN_DECAY = 3.0  # per second
+PLUGIN_RELEASE_S = 0.3
+WAKE_S = 0.4  # a plug-in loses the notes that start this soon in a render (REQ-REN-13)
+# The fake Surge XT's own state, as Renoise frames an Audio Unit's: a property
+# list holding the patch under JUCE's key.
+OWN_PATCH = '<patch revision="21"><meta name="Init Saw" /><parameters /></patch>'
+OWN_STATE = base64.b64encode(
+    plistlib.dumps({"jucePluginState": surge.Patch(OWN_PATCH).state(), "name": "Untitled"})
+).decode()
+CHANCE = itertools.count(1)  # each render's own chance, as Surge XT seeds its own from the clock
 
 
 def _played(path: str, track: dict[str, Any], rate: int) -> tuple[np.ndarray, float]:
-    """A sample as the song plays it: stereo, at the render rate, at its gain."""
+    """A sample as the song plays it: stereo, at the render rate, at its gain.
+    A float sample is clipped at full scale as it loads, as Renoise 3.5.4
+    clips one (REQ-REN-09, measured 2026-11-22)."""
     data, native = soundfile.read(path, dtype="float32", always_2d=True)
+    data = np.clip(data, -1.0, 1.0)
     if data.shape[1] == 1:
         data = np.repeat(data, 2, axis=1)
     pitch = 2 ** ((track["transpose"] + track["fine_tune"] / 128) / 12)
@@ -57,7 +86,7 @@ def _synth(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.nd
     cache: dict[tuple[str, int], np.ndarray] = {}
 
     def piece(note: dict[str, Any]) -> np.ndarray:
-        zones = track["accents"] if note.get("accent") else track["zones"]
+        zones = track["more"][note["sound"] - 1]["zones"] if "sound" in note else track["zones"]
         zone = next(z for z in zones if z["low"] <= note["note"] <= z["high"])
         shift = note["note"] - zone["note"]
         if (zone["file"], shift) not in cache:
@@ -68,9 +97,39 @@ def _synth(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.nd
     return piece
 
 
-def _player(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.ndarray]:
-    """What each note of a track plays: its clip, its slice, its synth's zone,
-    or the whole sound."""
+def by_chance(track: dict[str, Any]) -> bool:
+    """Whether a track's fake Surge XT plays by chance: its patch's first
+    oscillator isn't retriggered."""
+    chunk = track.get("plugin", {}).get("chunk")
+    return bool(chunk) and surge.value(surge.find(chunk).patch, "a_osc1_retrigger") == "0"
+
+
+def _plugin(
+    track: dict[str, Any], rate: int, chance: np.random.Generator | None = None
+) -> Callable[[dict[str, Any]], np.ndarray]:
+    """What the fake Surge XT plays for a note: a decaying sine at its pitch
+    (its value as its MIDI note number, as Renoise sends it, and C-4 where it
+    has none, as the tool writes it), at the instrument's volume, from a random
+    point in its cycle when it plays by ``chance``."""
+    seconds = np.arange(rate * 2) / rate
+
+    def piece(note: dict[str, Any]) -> np.ndarray:
+        hz = 440 * 2 ** ((note.get("note", 48) - 69) / 12)
+        phase = chance.uniform(0, 2 * np.pi) if chance is not None else 0.0
+        decay = PLUGIN_LEVEL * np.exp(-PLUGIN_DECAY * seconds)
+        tone = decay * np.sin(2 * np.pi * hz * seconds + phase)
+        return np.repeat(tone[:, None], 2, axis=1).astype(np.float32) * float(track["volume"])
+
+    return piece
+
+
+def _player(
+    track: dict[str, Any], rate: int, chance: np.random.Generator | None = None
+) -> Callable[[dict[str, Any]], np.ndarray]:
+    """What each note of a track plays: its plug-in, its clip, its slice, its
+    synth's zone, or the whole sound."""
+    if "plugin" in track:
+        return _plugin(track, rate, chance)
     if "zones" in track:
         return _synth(track, rate)
     if "clips" in track:
@@ -87,17 +146,33 @@ def _player(track: dict[str, Any], rate: int) -> Callable[[dict[str, Any]], np.n
     return piece
 
 
-def _track(song: dict[str, Any], track: dict[str, Any], frames: int) -> np.ndarray:
+def _lead_in(song: dict[str, Any]) -> int:
+    """How many frames of a render the song's lead-in takes (REQ-REN-13)."""
+    line_s = 60.0 / float(song["bpm"]) / float(song["lpb"])
+    lines = float(song.get("lead", {}).get("lines", 0))
+    return round(lines * line_s * float(song["rate"]))
+
+
+def _track(
+    song: dict[str, Any],
+    track: dict[str, Any],
+    frames: int,
+    chance: np.random.Generator | None = None,
+) -> np.ndarray:
     rate = song["rate"]
     line_s = 60.0 / song["bpm"] / song["lpb"]
-    play = _player(track, rate)
-    release = round(float(track.get("release", 0.0)) * rate)
+    play = _player(track, rate, chance)
+    release_s = PLUGIN_RELEASE_S if "plugin" in track else track.get("release", 0.0)
+    release = round(float(release_s) * rate)
     out = np.zeros((frames, 2), np.float32)
     notes = [n for n in track["notes"] if "glide" not in n]  # a glide bends the note before it
-    starts = [round((n["line"] + n["delay"] / 256) * line_s * rate) for n in notes]
+    lead = _lead_in(song)
+    starts = [lead + round((n["line"] + n["delay"] / 256) * line_s * rate) for n in notes]
     for n, note in enumerate(notes):
         if note.get("off"):
             continue
+        if "plugin" in track and starts[n] < round(WAKE_S * rate):
+            continue  # lost: the plug-in wasn't awake yet
         start = starts[n]
         end = min(starts[n + 1] if n + 1 < len(starts) else frames, frames)
         sound = play(note) * (note["volume"] / FULL)
@@ -111,47 +186,97 @@ def _track(song: dict[str, Any], track: dict[str, Any], frames: int) -> np.ndarr
     return out
 
 
-def _duck(song: dict[str, Any], index: int, frames: int) -> np.ndarray | None:
-    """The gain a track's Duck is automated to, sample by sample, or None."""
+def _automated(song: dict[str, Any], index: int, frames: int) -> dict[str, np.ndarray]:
+    """The gain each of a track's automated Gainers (its Choke, its Duck) is
+    automated to, sample by sample, by role. Silence is the Gainer's lowest
+    value, as the tool sets it."""
     mixer = song.get("mix")
     if mixer is None:
-        return None
+        return {}
     planned = mixer["tracks"][index]
-    roles = [d["role"] for d in planned["devices"]]
-    if "duck" not in roles:
-        return None
-    lane = next(a for a in planned["automation"] if a["device"] == roles.index("duck") + 1)
     line_s = 60.0 / song["bpm"] / song["lpb"]
     starts = np.cumsum([0] + [p["lines"] for p in song["patterns"]])
-    times, gains = [], []
-    for part in lane["patterns"]:
-        for time, db in part["points"]:
-            times.append((starts[part["pattern"] - 1] + time - 1) * line_s)
-            gains.append(10 ** (db / 20))
+    lead_in_s = _lead_in(song) / song["rate"]
     seconds = np.arange(frames) / song["rate"]
-    gain: np.ndarray = np.interp(seconds, times, gains).astype(np.float32)
-    return gain[:, None]
+    found = {}
+    for lane in planned["automation"]:
+        device = planned["devices"][lane["device"] - 1]
+        if device["path"] != GAINER or device["role"] not in ("choke", "duck"):
+            continue
+        times, gains = [], []
+        for part in lane["patterns"]:
+            for time, db in part["points"]:
+                times.append(lead_in_s + (starts[part["pattern"] - 1] + time - 1) * line_s)
+                gains.append(0.0 if db <= mix.SILENT_DB else 10 ** (db / 20))
+        found[device["role"]] = np.interp(seconds, times, gains).astype(np.float32)[:, None]
+    return found
+
+
+def _heard(
+    track: np.ndarray, gains: dict[str, np.ndarray], song: dict[str, Any], mode: str | None
+) -> np.ndarray:
+    """A track through its automated Gainers that the render's mode leaves on."""
+    on = song.get("modes", {}).get(mode or "mix", ())
+    for role, gain in gains.items():
+        if role in on:
+            track = track * gain
+    return track
 
 
 def perform(job: dict[str, Any]) -> list[str]:
     files = []
     for song in job["songs"]:
         line_s = 60.0 / song["bpm"] / song["lpb"]
-        frames = round(song["lines"] * line_s * song["rate"])
-        dry = [_track(song, t, frames) for t in song["tracks"]]
-        ducks = [_duck(song, n, frames) for n in range(len(dry))]
-        ducked = [t if d is None else t * d for t, d in zip(dry, ducks, strict=True)]
+        frames = _lead_in(song) + round(song["lines"] * line_s * song["rate"])
+        steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
+        automated = [_automated(song, n, frames) for n in range(len(steady))]
         Path(song["save"]).write_bytes(b"fake xrns")
         for wanted in song["renders"]:
-            tracks = dry if wanted.get("mode") == "dry" else ducked
-            solo = wanted.get("solo")
-            mix = tracks[solo - 1] if solo else np.sum(tracks, axis=0)
-            audio.write_float(Path(wanted["file"]), mix, song["rate"])
+            chance = np.random.default_rng(next(CHANCE))
+            tracks = [
+                _heard(
+                    _track(song, t, frames, chance) if s is None else s,
+                    gains,
+                    song,
+                    wanted.get("mode"),
+                )
+                for s, t, gains in zip(steady, song["tracks"], automated, strict=True)
+            ]
+            solo, muted = wanted.get("solo"), set(wanted.get("mute", ()))
+            heard = [
+                t for n, t in enumerate(tracks, start=1) if n not in muted and solo in (None, n)
+            ]
+            master = np.sum(heard, axis=0) if heard else np.zeros((frames, 2), np.float32)
+            audio.write_float(Path(wanted["file"]), master, song["rate"])
             files.append(wanted["file"])
     return files
 
 
-DESCRIBED = {"Audio/Effects/Native/Gainer": [{"name": "Gain", "shows": ["-INF dB", "0.000 dB"]}]}
+DESCRIBED = {GAINER: [{"name": "Gain", "shows": ["-INF dB", "0.000 dB"]}]}
+
+
+def _preset(plugin: dict[str, Any]) -> str:
+    """A plug-in's preset data: the patch it was given, else its own state."""
+    chunk = plugin.get("chunk") or OWN_STATE
+    return f"<ParameterChunk><![CDATA[{chunk}]]></ParameterChunk>"
+
+
+def _shown(job: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the tool reports of each song with a mixer or a plug-in."""
+    return [
+        {
+            "song": Path(song["save"]).stem,
+            "tracks": [],
+            "envelopes": [],
+            "plugins": [
+                {"track": t["name"], "preset": _preset(t["plugin"])}
+                for t in song["tracks"]
+                if "plugin" in t
+            ],
+        }
+        for song in job["songs"]
+        if "mix" in song or any("plugin" in t for t in song["tracks"])
+    ]
 
 
 class FakeRenoise:
@@ -174,12 +299,10 @@ class FakeRenoise:
             result: dict[str, Any] = {"ok": False, "error": "could not load the kick"}
             if not self.broken:
                 result = {"ok": True, "renoise": "3.5.4 (fake)", "files": perform(job)}
-                mixed = [song for song in job["songs"] if "mix" in song]
-                if mixed:
+                if any("mix" in song for song in job["songs"]):
                     result["devices"] = DESCRIBED
-                    result["shown"] = [
-                        {"song": Path(s["save"]).stem, "tracks": [], "envelopes": []} for s in mixed
-                    ]
+                if shown := _shown(job):
+                    result["shown"] = shown
                 self.performed.append(job)
             (self.jobs / job_file.name.replace(".job.lua", ".result.json")).write_text(
                 json.dumps(result), "utf-8"

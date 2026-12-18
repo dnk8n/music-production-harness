@@ -134,6 +134,78 @@ sounds from free sources, and all the context that had lived only in the
 agents' memory and chats. That is this page, the rest of `docs/`, and
 `examples/` (spec/components/projects.md).
 
+## 2026-11-21: remix 1 for everyone
+
+The first variant of issue #68: remix 1 with nothing from the song and no
+samples, so a fresh clone renders it the same anywhere and every render is
+`licence:clear`. Version 2's form, parts and mix stay; a 909 kit, a soul
+singer (formant), a machine (vocoder), a group and the train's horn are new
+synths, singing wordless lines written as phrases (REQ-TRK-08) with a
+syllable per note (REQ-BEN-19). Two things learned on the way, now in the
+spec: a legato note can't be timed against its template, because the note
+before still sounds over its start (REQ-BEN-01); and the first singing
+synths were so quiet that level matching held them at +12 dB, 17 dB under
+their target, until they were made louder at the source (REQ-BEN-09). On
+the way, measuring a whole track's hi-hat chokes went from 17 minutes to
+under a second, so the whole track renders in 5 minutes in a cloud copy.
+
+## 2026-11-22: machine soul
+
+Dean rated the free remix's first block 1 star: the horn's chord was
+dissonant and "too video game like", and the voices "lethargic and low
+energy". Dean asked to get that block right in both engines first, chose
+machine soul for the vocals (a talk box and a vocoder with gospel group
+shouts, owning that they are machines), asked for the Renoise take to be
+built as a Renoise programmer would, without SuperCollider, and for a way
+to fit a synth to a given sound, running on Dean's own Mac. The horn was
+rebuilt as an air horn sounds, in the key, and the vocals as machine soul.
+On the way, the whole-mix pump check learned to leave out synth vocals as
+it left out a remix's recorded ones (REQ-BEN-12): sung lines ride on top.
+And Renoise turned out to clip a float sample above full scale as it loads
+it, which had flattened the vocals' accents in the Renoise take: a voice's
+hot samples are now lowered to full scale together, and the gain goes back
+on the sample's volume (REQ-REN-09).
+
+## 2026-11-22: fitting synths to sounds
+
+For that fit, the matcher (`mph match`, ADR-0014) searches a synth's knobs
+by differential evolution: each candidate renders in SuperCollider as the
+track would play it, and five classic views of the sound score it against
+the reference. Reinforcement learning, a trained network, a differentiable
+synth and a local LLM turning knobs were each weighed and set aside, as
+none of them is better at one sound and each would choose the sound
+itself. Known answers come first: with the real horn, a search found six
+hidden knobs to within 0.1% in a minute. The first match fits the free
+remix's horn to the song's own, which stays on Dean's Mac; only pinned
+knobs reach the score. On 2026-11-29 it came 29% closer than the hand-made
+horn, after a known-answer check found 14 of 15 hidden knobs within 5% in
+ten minutes on Dean's Mac, and that patch is pinned for Dean to hear.
+
+## 2026-11-29 to 12-05: Surge XT for the Renoise take
+
+Dean took up the Detroit note on 2026-11-29: the free remix's sung voices
+went (instrumental is better until synthesised voices convince, #78), and
+Surge XT was to be explored freely, each engine on its own terms. The
+matcher fitted the 909 kit to the nearest drums in Dean's library and gave
+the horn a place in the stereo field, each fit pinned whole (REQ-MAT-07). A
+Surge XT lab (`scripts/surge_lab.py`, REQ-REN-14) measured every patch on
+Dean's Mac, cast and varied them for each voice of BM-LTFS-01, fitted the
+drums and the horn, and played 151 candidates. Dean picked by ear on
+2026-12-04: harsh sounds out, and a sound that isn't its drum in when it
+sits well. The Renoise take now plays those picks as Surge XT patches named
+in the score (REQ-REN-15), with no SuperCollider. Getting it to pass taught
+four things, each now in the spec. Surge XT seeds its chance from the
+clock, and Dean chose to keep such voices as picked (2026-11-30), so the
+checks that hold one render to another leave them out. A patch can sound
+away from the keys it's played on: Bass N4 sat two octaves down, and Dean
+chose to move its notes up rather than change the patch. A plug-in hears
+an accent as velocity, so a voice's level comes from a plain note. And
+whatever rings into the moment after the kick hides the pump, in Surge XT
+as with samples: the kick's envelope is turned shorter in the score, and
+the Renoise take ducks the stab, which rings on where SuperCollider's is
+short. With that, BM-LTFS-01 passed in both engines on 2026-12-05: the
+first version of the free remix (PR #71).
+
 ## 2026-12-12: repeatable by default, and played, not programmed
 
 - **Repeatability gives way to options** (#88, ADR-0016). The free remix's
@@ -150,6 +222,83 @@ agents' memory and chats. That is this page, the rest of `docs/`, and
   each part is (REQ-BEN-21), so agents can lean into syncopation as Dean
   asked, aiming for medium rather than the most. Dean merged it (PR #89),
   rendered every benchmark with it the same day and rated them all 5 stars.
+- **Two masters** (REQ-MST-06, docs/research/club-mastering.md). Dean
+  collected claims about mastering for CDJs and clubs and asked for them to
+  be checked and applied. Most held: dance releases measure about -8.3 LUFS,
+  DJs' players don't even out loudness, and club files go out lossless, so
+  their true peaks may come close to full scale. Two needed correcting: the
+  -1 dBTP rule is streaming's, for lossy codecs, and the -9 to -11 LUFS
+  short-term figure belongs to a quieter master than -8 integrated. A track
+  that's played out now gets a club master (-8 LUFS, -0.3 dBTP) beside its
+  streaming master (-14 LUFS, -1 dBTP), and every report gives a master's
+  loudest three seconds and loudness range (REQ-MST-07), so the club
+  master can be heard against the streaming one before it is squashed.
+- **Each part syncopates in its own way** (REQ-BEN-22,
+  docs/research/syncopation-by-instrument.md). Dean asked for syncopation in
+  every instrument, researched class by class, as method for the repo. The
+  studies agree that low sounds carry the timing and that moderate,
+  idiomatic syncopation grooves best, so the kick holds the pulse and turns
+  only at a phrase's end, the bass answers it off the strong beats and
+  pushes chord changes early, hats and shakers leave steps open, pads push
+  their changes and a lead anticipates. The free remix of Love Train was the
+  first to get it: every part now syncopates, the drums together from 22.5
+  to 30.0 a bar.
+- **Played by default, mastered for the club** (REQ-BEN-22, REQ-MST-06).
+  Dean preferred the free remix's played block to its as-written one, and
+  asked for later tracks to be syncopated by default and mastered to stay
+  true to their dynamic range and quality when a competent DJ plays them
+  out on gear such as the CDJ-2000 and the Xone:92 MK2, with streaming
+  second. By the makers' figures, the CDJ-2000 plays 48 kHz / 24-bit AIFF
+  as it comes, and the Xone:92 is analogue, with 22 dB of headroom, and its
+  guide has the DJ set each channel by its average, as streaming services
+  level tracks. So a track's main master is now its club master, at -8 LUFS
+  and no louder, opening up to -9 rather than squashing its drops, and a
+  streaming master is made only for a track that goes to streaming. The
+  free remix keeps both masters, and its as-written take as a reference.
+  Pushed for -8, its club master's Maximizer saturated near -9.9 LUFS, its
+  true peaks 1.6 to 2.3 dB over its ceiling, so the master stays at the
+  boost where it saturated, about -11 LUFS, until a compressor before the
+  Maximizer (issue #91). Dean chose that over a compressor first and -9.
+  Its null test failed at -60 dBFS where the
+  streaming master's passed at -130 with the same parts, since a limiter
+  working hard magnifies the tiny differences between two renders, so the
+  null test now renders its pair before the Maximizer (REQ-AUD-05).
+
+## 2026-12-13: the club master by default, and a track from a fresh clone
+
+Dean heard both whole-track masters of the free remix and loved it: the
+club master "sounds far superior to the Streaming one", so it is the free
+remix's own master and the default going forward (REQ-MST-06), with the
+streaming master a take beside it. Before merging, Dean asked for the
+shortest way from a clone to a freshly rendered track in a folder of the
+user's, with Renoise optional, since not everyone has its licence. A clone
+with no config already rendered the free remix in SuperCollider, in under
+4 minutes in a cloud copy, but unmastered: 6.8 LU quieter than the club
+master. So mph masters a SuperCollider take with a limiter of its own, to
+the score's loudness (REQ-MST-08), the doctor warns rather than fails
+without Renoise, `mph bench export` and the listening page's "Save a copy"
+copy a take to a folder of the user's (REQ-FBK-09), and the README shrank
+to six commands (REQ-PRJ-07). On Dean's Mac those commands, run as written
+from a clone with an empty home folder, gave the mastered file in Documents
+in about 3 minutes, Python's packages included. What the free remix taught
+is in [lessons-free-remix.md](lessons-free-remix.md); other free engines
+are issue #92.
+
+Later that day Dean asked for more from an export: by default, a bundle of
+the take with its project, stems and the samples it played, so that whoever
+has it can open the take in the software that made it and change it there.
+A take saved from the page or `mph bench export` is now that bundle
+(REQ-FBK-09), and a SuperCollider render writes the take as SuperCollider
+code (REQ-BEN-23): its score as sclang, a bundle of OSC messages a line, and
+a file that renders it with scsynth as mph does. Run with the real
+SuperCollider, that code gave a mixed take's master sample for sample. Two
+things needed care: sclang truncates a time to its OSC time tag where mph
+rounds it, and mph's own `synthdefs.scd` couldn't change, since its text
+names the compiled synths' folder and so every SuperCollider take's score
+hash. Dean also asked that someone could go from one prompt to their agent,
+such as "Install <fork> and use default settings to create a forest
+psytrance track", to a track of their own; the `new-track` skill is that
+route (REQ-PRJ-08), with Dean's example projects off until they're wanted.
 
 ## Outside the repo
 

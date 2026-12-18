@@ -31,6 +31,9 @@
            border-radius: 6px; padding: 6px 10px; cursor: pointer; }
   button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   button:disabled { opacity: .45; cursor: default; }
+  a.button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+             border-radius: 6px; padding: 6px 10px; text-decoration: none; white-space: nowrap; }
+  a:not(.button) { color: var(--accent); white-space: nowrap; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px;
          padding-bottom: 96px; }
   @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
@@ -190,6 +193,9 @@
 <footer>
   <span id="now">Nothing playing</span>
   <audio id="player" controls preload="none"></audio>
+  <a id="save" class="button" hidden title="save the take that's playing, with its stems, sounds, code or song and project, where you like">Save a copy</a>
+  <a id="save-audio" hidden title="save just the take's delivered file">audio only</a>
+  <span id="saved" class="why"></span>
 </footer>
 <script>
 "use strict";
@@ -225,12 +231,12 @@ function play(item) {
   player.volume = 1;
   player.loop = $("q-loop").checked && sequence === null;
   player.play().catch(() => {});
-  $("now").textContent = `▶ ${item.label || item.path}`;
+  nowPlaying(`▶ ${item.label || item.path}`);
   markPlaying(item.hash);
 }
 function stopAll() {
   sequence = null; stopLayer(); player.pause(); player.removeAttribute("src"); player.load();
-  $("now").textContent = "Nothing playing"; markPlaying(null);
+  nowPlaying("Nothing playing"); markPlaying(null);
 }
 function markPlaying(hash) {
   document.querySelectorAll(".row").forEach((r) => r.classList.toggle("playing", r.dataset.hash === hash));
@@ -459,7 +465,7 @@ function playTake(b, take, buttons) {
   player.volume = volume();
   player.play().catch(() => {});
   playingTake = { id: b.id, key: take.key, volume };
-  $("now").textContent = `▶ ${b.id} ${b.title} · ${take.label}`;
+  nowPlaying(`▶ ${b.id} ${b.title} · ${take.label}`, b, take);
   buttons.forEach((button) => button.classList.toggle("on", button.dataset.key === take.key));
 }
 function playStem(b, r, voice) {
@@ -471,7 +477,60 @@ function playStem(b, r, voice) {
   player.volume = Math.min(1, matchedVolume(r) * 10 ** (trimOf(r) / 20));
   player.play().catch(() => {});
   playingTake = null;
-  $("now").textContent = `▶ ${b.id} · ${voice} part only (${r.variant})`;
+  nowPlaying(`▶ ${b.id} · ${voice} part only (${r.variant})`);
+}
+// --- saving a copy (REQ-FBK-09) -------------------------------------------------------
+// A take's bundle, as one zip: the take as it was made, with its stems, the sounds it
+// played, its Renoise song or SuperCollider code, its project and a README. Or just its
+// delivered file. Where the browser can ask (Chrome, Edge), Dean picks the folder;
+// elsewhere the link downloads it, named for the take.
+function saveUrl(b, r) { return `/bench/${b.id}/${r.score_hash}/bundle.zip?save=1`; }
+function audioUrl(b, r) { return `/bench/${b.id}/${r.score_hash}/${r.files.delivery}?save=1`; }
+function takeOf(b, key) { return b.takes.find((t) => t.name === key) || {}; }
+async function saveCopy(event, url, name, said) {
+  if (!window.showSaveFilePicker) return;  // the link downloads it instead
+  event.preventDefault();
+  let file;
+  try { file = await window.showSaveFilePicker({ suggestedName: name }); } catch { return; }  // closed
+  said.textContent = "Saving…";
+  try {
+    const response = await fetch(url);
+    if (!response.ok) { said.textContent = await response.text(); return; }
+    const total = Number(response.headers.get("Content-Length")) || 0;
+    let sent = 0, shown = -1;
+    const counted = new TransformStream({ transform(chunk, controller) {
+      sent += chunk.byteLength;
+      const percent = total ? Math.floor((100 * sent) / total) : -1;
+      if (percent !== shown) { shown = percent; said.textContent = `Saving… ${percent}%`; }
+      controller.enqueue(chunk);
+    } });
+    await response.body.pipeThrough(counted).pipeTo(await file.createWritable());
+    said.textContent = `Saved ${file.name}`;
+  } catch (error) { said.textContent = `Not saved: ${error.message}`; }
+}
+function saveButton(b, t) {
+  if (t.report.on_disk === false) return [];
+  const url = saveUrl(b, t.report), audio = audioUrl(b, t.report);
+  const said = el("span", { class: "why" });
+  return [el("a", { class: "button", href: url, download: t.saved_as,
+                    title: "save this take with its stems, sounds, code or song and project, where you like",
+                    onclick: (event) => saveCopy(event, url, t.saved_as, said) }, "Save a copy"),
+          el("a", { href: audio, download: t.audio_as, title: "save just this take's delivered file",
+                    onclick: (event) => saveCopy(event, audio, t.audio_as, said) }, "audio only"), said];
+}
+// What's playing, with a link to save it when it's a take.
+function nowPlaying(words, b = null, take = null) {
+  $("now").textContent = words;
+  $("saved").textContent = "";
+  $("save").hidden = $("save-audio").hidden = !take;
+  if (!take) return;
+  $("save").href = saveUrl(b, take.report);
+  $("save").download = takeOf(b, take.key).saved_as || "";
+  $("save-audio").href = audioUrl(b, take.report);
+  $("save-audio").download = takeOf(b, take.key).audio_as || "";
+}
+for (const id of ["save", "save-audio"]) {
+  $(id).addEventListener("click", (event) => saveCopy(event, $(id).href, $(id).download, $("saved")));
 }
 function prunedBadge(b, r, variant) {
   if (r.on_disk !== false) return [];
@@ -583,8 +642,7 @@ function takeItem(b, t) {
   }
   const r = t.report;
   head.append(measuredBadge(r), ...ratingBadges(t), ...prunedBadge(b, r, t.name));
-  const opener = openButton(b, r);
-  if (opener.length) item.append(el("div", { class: "takes" }, ...opener));
+  item.append(el("div", { class: "takes" }, ...saveButton(b, t), ...openButton(b, r)));
   item.append(...renderDetails(b, r), ratingForm(b, t));
   return item;
 }
@@ -791,7 +849,7 @@ function renderQueue() {
 async function playTogether() {
   if (!queue.length) return;
   stopAll();
-  $("now").textContent = `Loading ${queue.length} sounds…`;
+  nowPlaying(`Loading ${queue.length} sounds…`);
   const ctx = new AudioContext();
   const buffers = await Promise.all(queue.map(async (q) =>
     ctx.decodeAudioData(await (await fetch(`/audio/${q.hash}`)).arrayBuffer())));
@@ -804,7 +862,7 @@ async function playTogether() {
     gains.push(gain); sources.push(source);
   });
   layer = { ctx, gains, sources };
-  $("now").textContent = `▶ ${queue.length} sounds together${$("q-loop").checked ? ", looping" : ""}`;
+  nowPlaying(`▶ ${queue.length} sounds together${$("q-loop").checked ? ", looping" : ""}`);
 }
 function stopLayer() { if (layer) { layer.ctx.close(); layer = null; } }
 

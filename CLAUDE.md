@@ -5,6 +5,9 @@ is the short version so every new session starts with the same rules. For
 context (getting started, the reference Mac, history, roadmap, Dean's
 preferences), start at [docs/README.md](docs/README.md). The repo is Dean's:
 on someone else's Mac, read "Dean" as the person whose Mac and ear it is.
+To make a track with mph on someone's own computer (one prompt: "install
+this and create a track"), follow the `new-track` skill
+(REQ-PRJ-08); the rules below are for changing mph itself.
 
 ## How we work
 
@@ -82,7 +85,7 @@ on someone else's Mac, read "Dean" as the person whose Mac and ear it is.
 15. **What we learn goes in the repo** (REQ-PRC-07), not only in an agent's
     memory or a chat: rules and facts in the spec, with their Why; ways of
     working as skills in `.claude/skills/` (`cloud-checks`, `mac-work`,
-    `renoise-bridge`, `remix`, `pick-sounds`); steps that can run as
+    `renoise-bridge`, `remix`, `pick-sounds`, `new-track`); steps that can run as
     scripts; context in `docs/` (history, roadmap, preferences, the
     reference Mac); what Dean thought of a project in its README. When a run
     teaches something new, update the skill, spec or doc it belongs to in

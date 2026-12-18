@@ -17,7 +17,7 @@
 -- in Renoise; this fake's #Send starts with its source muted, the harder case
 -- for the tool, because Renoise's own default isn't known yet.
 
-local fake = { renders = {}, writes = 0 }
+local fake = { renders = {}, writes = 0, plugins = {} }
 
 -- A table whose field writes count as changes to the song.
 local function watched(object)
@@ -60,6 +60,14 @@ local function db(value) -- a linear gain
   return string.format("%.3f dB", 20 * math.log10(value))
 end
 
+local function decibels(value) -- already in dB, as the Maximizer's are
+  return string.format("%.3f dB", value)
+end
+
+local function plain_ms(value) -- already in ms
+  return string.format("%.3f ms", value)
+end
+
 local function ms(value) -- 0 to 1: 1 ms to 10 s, evenly in decades
   local t = 10 ^ (value * 4)
   if t < 1000 then
@@ -84,8 +92,16 @@ end
 
 local onoff = choice({ "Off", "On" })
 
+-- Parameters Renoise has made anew, as it makes a plug-in's once the plug-in
+-- takes a patch: using one found before fails as it does in Renoise 3.5.4
+-- (renoise-check, Dean's Mac, 2026-12-04).
+local gone = setmetatable({}, { __mode = "k" })
+local GONE = "trying to access a nil object of type 'class FilterDeviceParameter'. "
+  .. "the object is not or no longer available."
+
 -- A parameter: { name, min, max, default, quantum, show }.
-local function new_parameter(spec)
+local function new_parameter(spec) -- its name, range, default, quantum, display, and
+  -- what else changes when it's set (as a Surge XT oscillator's type sets its settings)
   local state = {
     name = spec[1],
     value_min = spec[2],
@@ -96,13 +112,19 @@ local function new_parameter(spec)
   }
   local show = spec[6]
   return setmetatable({}, {
-    __index = function(_, key)
+    __index = function(parameter, key)
+      if gone[parameter] then
+        error(GONE, 2)
+      end
       if key == "value_string" then
         return show(state.value)
       end
       return state[key]
     end,
-    __newindex = function(_, key, value)
+    __newindex = function(parameter, key, value)
+      if gone[parameter] then
+        error(GONE, 2)
+      end
       assert(key == "value", "can't set a parameter's " .. key)
       assert(value >= state.value_min - 1e-9 and value <= state.value_max + 1e-9, "out of range")
       if state.value_quantum > 0 then
@@ -111,6 +133,9 @@ local function new_parameter(spec)
       end
       state.value = value
       fake.writes = fake.writes + 1
+      if spec[7] then
+        spec[7](value)
+      end
     end,
   })
 end
@@ -168,6 +193,16 @@ local DEVICES = {
       found[#found + 1] = { t .. "R Sync Time", 0, 255, 3, 1, whole }
     end
     return found
+  end,
+  -- As Renoise 3.5.4 lists it (renoise-check, 2026-12-12).
+  ["Audio/Effects/Native/Maximizer"] = function()
+    return {
+      { "Boost", 0, 18, 0, 0, decibels },
+      { "Threshold", -60, 0, -0.02, 0, decibels },
+      { "Peak Rel.", 1, 160, 1, 0, plain_ms },
+      { "Slow Rel.", 60, 400, 80, 0, plain_ms },
+      { "Ceiling", -6, 3, 0, 0, decibels },
+    }
   end,
   ["Audio/Effects/Native/mpReverb 2"] = function()
     return {
@@ -321,7 +356,7 @@ local function new_automation(parameter, pattern)
 end
 
 local function new_pattern()
-  local pattern = { number_of_lines = 64, tracks = {} }
+  local pattern = { name = "", number_of_lines = 64, tracks = {} }
   function pattern:clear()
     self.tracks = {}
   end
@@ -414,8 +449,361 @@ local function new_modulation_set()
   return set
 end
 
+-- Base64, for this fake plug-in's state (plain Lua: no bit library needed).
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+local function to_base64(text)
+  local out = {}
+  for k = 1, #text, 3 do
+    local a, b, c = text:byte(k, k + 2)
+    local n = a * 65536 + (b or 0) * 256 + (c or 0)
+    local digits = {}
+    for d = 4, 1, -1 do
+      digits[d] = n % 64
+      n = math.floor(n / 64)
+    end
+    out[#out + 1] = B64:sub(digits[1] + 1, digits[1] + 1) .. B64:sub(digits[2] + 1, digits[2] + 1)
+      .. (b and B64:sub(digits[3] + 1, digits[3] + 1) or "=")
+      .. (c and B64:sub(digits[4] + 1, digits[4] + 1) or "=")
+  end
+  return table.concat(out)
+end
+
+local function from_base64(text)
+  local out, n, bits = {}, 0, 0
+  for char in text:gmatch("[%w%+/]") do
+    n = n * 64 + (B64:find(char, 1, true) - 1)
+    bits = bits + 6
+    if bits >= 8 then
+      bits = bits - 8
+      local byte = math.floor(n / 2 ^ bits)
+      out[#out + 1] = string.char(byte)
+      n = n - byte * 2 ^ bits
+    end
+  end
+  return table.concat(out)
+end
+
+-- The plug-ins this fake's Renoise found: Surge XT as an Audio Unit and as a
+-- VST3, by the ids Renoise's plug-in cache held on Dean's Mac (2026-11-22).
+-- Their names in the list, their parameters' names and how those show are
+-- this fake's guesses until scripts/renoise-check reports Renoise's own.
+local PLUGINS = {
+  {
+    path = "Audio/Generators/AU/aumu:SgXT:VmbA",
+    name = "AU: Surge Synth Team: Surge XT",
+    short_name = "Surge XT",
+  },
+  {
+    path = "Audio/Generators/VST3/ABCDEF019182FAEB566D624153675854",
+    name = "VST3: Surge Synth Team: Surge XT",
+    short_name = "Surge XT",
+  },
+}
+
+local OSCILLATORS = { "Classic", "Sine", "Wavetable", "S&H Noise", "Audio Input", "FM3", "FM2",
+  "Window", "Modern", "String", "Twist", "Alias" }
+
+local function stepped(names) -- 0 to 1, in even steps, one for each name
+  return function(value)
+    return names[math.floor(value * (#names - 1) + 0.5) + 1]
+  end
+end
+
+local function cutoff(value) -- 0 to 1: 60 semitones under A440 to 70 over
+  return string.format("%.2f Hz", 440 * 2 ^ ((value * 130 - 60) / 12))
+end
+
+local function envelope_time(value) -- 0 to 1: 2^-8 s to 2^5 s
+  local s = 2 ^ (value * 13 - 8)
+  if s < 1 then
+    return string.format("%.1f ms", s * 1000)
+  end
+  return string.format("%.3f s", s)
+end
+
+local function semitones(value) -- 0 to 1: down 7 semitones to up 7
+  return string.format("%.2f semitones", value * 14 - 7)
+end
+
+local CHOICES = {} -- each choice's number of choices, by its name
+
+-- The first oscillator's seven settings as Surge XT writes them, for the
+-- two types renoise-check uses: Surge XT sets them to the type's own when
+-- its type is turned as a parameter, on the next block it plays, but a
+-- patch is loaded as it is written (Dean's Mac, 2026-11-29). A Classic's
+-- width 1 is a Sine's feedback.
+local OSC_SETTINGS = {
+  Classic = { 'type="2" value="0.000000"', 'type="2" value="0.500000"',
+    'type="2" value="0.500000"', 'type="2" value="0.000000"', 'type="2" value="0.000000"',
+    'type="2" value="0.100000"', 'type="0" value="1"' },
+  Sine = { 'type="0" value="0"', 'type="2" value="0.000000"', 'type="0" value="1"',
+    'type="2" value="-60.000000" deactivated="1"', 'type="2" value="70.000000" deactivated="1"',
+    'type="2" value="0.100000"', 'type="0" value="1"' },
+}
+
+local function cents(value) -- 0 to 1: up to 100 cents
+  return string.format("%.2f cents", value * 100)
+end
+
+-- Some of Surge XT's parameters for each of its two scenes, more than a
+-- build lists when one isn't there (Surge XT has 775). Turning the first
+-- oscillator's type is queued for the next block, which gives the
+-- oscillator the type's own settings, its unison detune among them.
+local function surge_parameters(settings)
+  local found = {}
+  local function add(...)
+    found[#found + 1] = new_parameter({ ... })
+  end
+  local function first_type(value)
+    settings.queued_type = stepped(OSCILLATORS)(value)
+  end
+  for _, scene in ipairs({ "A", "B" }) do
+    for osc = 1, 3 do
+      CHOICES[scene .. " Osc " .. osc .. " Type"] = #OSCILLATORS
+      local turned = (scene == "A" and osc == 1) and first_type or nil
+      add(scene .. " Osc " .. osc .. " Type", 0, 1, 0, 0, stepped(OSCILLATORS), turned)
+      add(scene .. " Osc " .. osc .. " Pitch", 0, 1, 0.5, 0, semitones)
+      CHOICES[scene .. " Osc " .. osc .. " Retrigger"] = 2
+      add(scene .. " Osc " .. osc .. " Retrigger", 0, 1, 0, 0, stepped({ "Off", "On" }))
+      add(scene .. " Osc " .. osc .. " Unison Detune", 0, 1, 0.1, 0, cents)
+      if turned then
+        settings.detune = found[#found]
+      end
+    end
+    add(scene .. " Osc Drift", 0, 1, 0, 0, percent)
+    add(scene .. " Filter 1 Cutoff", 0, 1, 0.5, 0, cutoff)
+    add(scene .. " Filter 2 Cutoff", 0, 1, 0.5, 0, cutoff)
+    for _, stage in ipairs({ "Attack", "Decay", "Release" }) do
+      add(scene .. " Amp EG " .. stage, 0, 1, 0.5, 0, envelope_time)
+    end
+    add(scene .. " Amp EG Sustain", 0, 1, 1, 0, percent)
+    add(scene .. " Volume", 0, 1, 0.8, 0, percent)
+  end
+  return found
+end
+
+-- Surge XT's name for a parameter in its patches: "A Osc 1 Type" is a_osc1_type.
+local function storage_name(name)
+  return (name:lower():gsub(" (%d)", "%1"):gsub(" ", "_"))
+end
+
+local function le32(n) -- a little-endian 32-bit number
+  return string.char(n % 256, math.floor(n / 256) % 256, math.floor(n / 65536) % 256,
+    math.floor(n / 16777216) % 256)
+end
+
+local function read_le32(text, at)
+  local a, b, c, d = text:byte(at, at + 3)
+  return a + b * 256 + c * 65536 + d * 16777216
+end
+
+-- JUCE's own data after a VST3's state: 8 zero bytes, the data, its size, a tag.
+local JUCE_DATA = string.rep("\0", 8) .. "private" .. le32(7) .. le32(0) .. "JUCEPrivateData"
+
+-- A plug-in's state is a Surge XT patch: "sub3", the size of its XML and of
+-- its six wavetables (none here), then the XML, which gives each parameter's
+-- value by its storage name (this fake's: each parameter's 0 to 1 value, or
+-- a choice's number; Surge XT's own are in each parameter's units). As an
+-- Audio Unit, JUCE keeps the patch in a property list, under the key
+-- "jucePluginState"; as a VST3, with JUCE's own data after it. Renoise keeps
+-- that state in base64, in a CDATA section, in the preset data's
+-- <ParameterChunk> (renoise-check saw the CDATA, 2026-11-29), and loading
+-- preset data loads the state. Inside, as renoise-check found on Dean's Mac
+-- (2026-11-29): the VST3's state is a VST3 preset whose "Comp" chunk holds
+-- the patch and JUCE's data, with an empty "Cont" chunk; the Audio Unit's is
+-- a binary property list, which this fake writes as XML (mph reads both).
+--
+-- Surge XT takes a new state, or a turned type, on the next block it plays
+-- (Dean's Mac, 2026-11-29), so loading preset data or turning the first
+-- oscillator's type only queues it, and `play` (a block) takes what's
+-- queued: the state first, then the type. Until then the preset data holds
+-- the state it had. Taking a state, it has its parameters made anew, as
+-- Renoise makes a plug-in's once it takes a patch, and those found before
+-- are gone (renoise-check's job 6 on Dean's Mac, 2026-12-04).
+local function new_plugin_device(info)
+  local settings = { a_osc1 = OSC_SETTINGS.Classic }
+  local parameters = surge_parameters(settings)
+  local queued_chunk = nil
+  local object = {
+    name = info.short_name,
+    device_path = info.path,
+    display_name = "",
+    is_active = true,
+    parameters = parameters,
+    presets = {},
+    active_preset = 0,
+    patch_name = "Init Saw",
+  }
+  local au = info.path:find("/AU/", 1, true) ~= nil
+  local function state()
+    local lines = {
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>',
+      '<patch revision="21">',
+      '    <meta name="' .. object.patch_name .. '" category="Templates" comment="" />',
+      "    <parameters>",
+    }
+    for _, parameter in ipairs(parameters) do
+      local storage, count = storage_name(parameter.name), CHOICES[parameter.name]
+      if count then
+        local index = math.floor(parameter.value * (count - 1) + 0.5)
+        lines[#lines + 1] = string.format('        <%s type="0" value="%d" />', storage, index)
+      else
+        lines[#lines + 1] = string.format('        <%s type="2" value="%.6f" />', storage,
+          parameter.value)
+      end
+    end
+    for n, attributes in ipairs(settings.a_osc1) do
+      lines[#lines + 1] = string.format("        <a_osc1_param%d %s />", n - 1, attributes)
+    end
+    lines[#lines + 1] = "    </parameters>"
+    lines[#lines + 1] = "</patch>\n"
+    local xml = table.concat(lines, "\n")
+    local patch = "sub3" .. le32(#xml) .. string.rep(le32(0), 6) .. xml
+    if not au then
+      local comp, header = patch .. JUCE_DATA, 48 -- "VST3", its version, the class id, the list
+      local listed = header + #comp
+      return "VST3" .. le32(1) .. info.path:match("[^/]+$") .. le32(listed) .. le32(0) .. comp
+        .. "List" .. le32(2) .. "Comp" .. le32(header) .. le32(0) .. le32(#comp) .. le32(0)
+        .. "Cont" .. le32(listed) .. le32(0) .. le32(0) .. le32(0)
+    end
+    return table.concat({
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<plist version="1.0">',
+      "<dict>",
+      "\t<key>jucePluginState</key>",
+      "\t<data>" .. to_base64(patch) .. "</data>",
+      "\t<key>name</key>",
+      "\t<string>Untitled</string>",
+      "</dict>",
+      "</plist>\n",
+    }, "\n")
+  end
+  local function load(chunk)
+    local raw = from_base64(chunk)
+    if au then
+      raw = from_base64(assert(raw:match("<key>jucePluginState</key>%s*<data>(.-)</data>"),
+        "no jucePluginState in the property list"))
+    end
+    local at = assert(raw:find("sub3", 1, true), "no Surge XT patch in the state")
+    local xml = raw:sub(at + 32, at + 31 + read_le32(raw, at + 4))
+    local loaded = {}
+    for storage, number in xml:gmatch('<([%w_]+) type="%d" value="([^"]*)"') do
+      loaded[storage] = assert(tonumber(number), "not a value: " .. number)
+    end
+    object.patch_name = xml:match('<meta name="([^"]*)"') or ""
+    for _, parameter in ipairs(parameters) do
+      gone[parameter] = true
+    end
+    parameters = surge_parameters(settings)
+    object.parameters = parameters
+    for _, parameter in ipairs(parameters) do
+      local number, count = loaded[storage_name(parameter.name)], CHOICES[parameter.name]
+      if number and count then
+        number = number / (count - 1)
+      end
+      parameter.value = number or parameter.value_default
+    end
+    local written = {} -- the first oscillator's settings, as the patch writes them
+    for n, attributes in xml:gmatch("<a_osc1_param(%d) (.-)%s*/>") do
+      written[tonumber(n) + 1] = attributes
+    end
+    if #written == #OSC_SETTINGS.Classic then
+      settings.a_osc1 = written
+    end
+    settings.queued_type = nil -- the patch is loaded as it is written
+  end
+  local function play() -- one block: what's queued takes effect
+    if queued_chunk then
+      load(queued_chunk)
+      queued_chunk = nil
+    end
+    if settings.queued_type then
+      settings.a_osc1 = OSC_SETTINGS[settings.queued_type] or settings.a_osc1
+      settings.queued_type = nil
+      settings.detune.value = settings.detune.value_default
+    end
+  end
+  return setmetatable({}, {
+    __index = function(_, key)
+      if key == "active_preset_data" then
+        return table.concat({
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<FilterDevicePreset doc_version="13">',
+          '  <DeviceSlot type="AudioPluginDevice">',
+          "    <PluginIdentifier>" .. info.path:match("[^/]+$") .. "</PluginIdentifier>",
+          "    <PluginDisplayName>" .. info.name .. "</PluginDisplayName>",
+          "    <ParameterChunkType>Chunk</ParameterChunkType>",
+          "    <ParameterChunk><![CDATA[" .. to_base64(state()) .. "]]></ParameterChunk>",
+          "  </DeviceSlot>",
+          "</FilterDevicePreset>",
+        }, "\n")
+      end
+      return object[key]
+    end,
+    __newindex = function(_, key, value)
+      if key == "active_preset_data" then
+        local held = assert(value:match("<ParameterChunk>(.-)</ParameterChunk>"), "no chunk")
+        local chunk = held:match("^<!%[CDATA%[(.-)%]%]>$") or held
+        assert(not chunk:find("[^%w%+/=]"), "a chunk that isn't base64: " .. chunk:sub(1, 40))
+        from_base64(chunk) -- a chunk that isn't a state fails here, as it would in Renoise
+        queued_chunk, object.loaded_chunk = chunk, chunk
+      else
+        object[key] = value
+      end
+      fake.writes = fake.writes + 1
+    end,
+  }), play
+end
+
+-- Loading a plug-in names its instrument after it, as Renoise 3.5.4 does
+-- ("AU: Surge XT (Init)", "VST3: Surge XT": renoise-check, 2026-11-29).
+local function new_plugin_properties(instrument)
+  local properties = { available_plugin_infos = {}, available_plugins = {}, plugin_loaded = false }
+  for _, info in ipairs(PLUGINS) do
+    properties.available_plugin_infos[#properties.available_plugin_infos + 1] = info
+    properties.available_plugins[#properties.available_plugins + 1] = info.path
+  end
+  properties.volume = 1.0
+  properties.auto_suspend = true -- suspended while silent: no blocks played (the hard case)
+  function properties:load_plugin(path)
+    for _, info in ipairs(PLUGINS) do
+      if info.path == path then
+        local device, play = new_plugin_device(info)
+        self.plugin_device = device
+        fake.plugins[#fake.plugins + 1] = { properties = self, play = play }
+        self.plugin_loaded = true
+        local au = info.path:find("/AU/", 1, true) ~= nil
+        local kind = au and "AU: " or "VST3: "
+        instrument.name = kind .. info.short_name .. (au and " (Init)" or "")
+        return true
+      end
+    end
+    return false
+  end
+  return watched(properties)
+end
+
+fake.to_base64 = to_base64
+
+-- Renoise's audio engine plays a block: each loaded plug-in that isn't
+-- suspended plays it, unless the audio is off (`silent`). A render plays
+-- every plug-in.
+function fake.play_blocks(rendering)
+  for _, plugin in ipairs(fake.plugins) do
+    if rendering or not (fake.silent or plugin.properties.auto_suspend) then
+      plugin.play()
+    end
+  end
+end
+
 local function new_instrument()
-  local instrument = { name = "", samples = {}, sample_modulation_sets = {} }
+  local instrument = {
+    name = "",
+    samples = {},
+    sample_modulation_sets = {},
+  }
+  instrument.plugin_properties = new_plugin_properties(instrument)
   function instrument:insert_sample_at(index)
     local sample = new_sample()
     function sample.insert_slice_marker(this, position)
@@ -556,6 +944,7 @@ function fake.new_song(file_name)
         end
       end
     end
+    fake.play_blocks(true)
     fake.renders[#fake.renders + 1] =
       { file = file, active = active, rate = options.sample_rate, devices_on = on }
     local handle = assert(io.open(file, "w"))
@@ -580,6 +969,7 @@ function fake.install(bundle_path)
   local state = {
     song = fake.new_song(),
     saved = {},
+    muted_at_save = {}, -- for each save, the sequencer tracks muted then
     prompts = {}, -- songs Renoise asked about saving
     unsaved = false, -- whether the open song has unsaved changes
     refuse_new_song = false,
@@ -599,6 +989,13 @@ function fake.install(bundle_path)
     handle:write("xrns")
     handle:close()
     state.saved[#state.saved + 1] = path
+    local muted = {}
+    for index = 1, state.song.sequencer_track_count do
+      if state.song.tracks[index].mute_state ~= renoise.Track.MUTE_STATE_ACTIVE then
+        muted[#muted + 1] = state.song.tracks[index].name
+      end
+    end
+    state.muted_at_save[#state.muted_at_save + 1] = muted
     state.song.file_name = path
     state.saved_this_tick = true
   end
@@ -658,9 +1055,11 @@ function fake.install(bundle_path)
     state.unsaved = changed
   end
 
-  -- Drives Renoise's event loop: new documents, finished renders, idle notifiers.
+  -- Drives Renoise's event loop: blocks played, new documents, finished
+  -- renders, idle notifiers.
   function state.tick()
     local writes = fake.writes
+    fake.play_blocks() -- what a block changes counts as a change in this step
     state.saved_this_tick = false
     if state.new_song_wanted then
       state.new_song_wanted = false

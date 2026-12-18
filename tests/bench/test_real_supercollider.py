@@ -13,9 +13,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mph.bench import audio, render, sc, score
+from mph.bench import audio, kit, levels, limiter, render, sc, score
 from mph.catalogue import db
 from mph.proc import SubprocessRunner
+from tests.bench import test_phrases as phrases
 from tests.bench.test_render import cfg_for
 from tests.bench.test_tracks import add_song, track
 
@@ -389,3 +390,165 @@ def test_clips_play_from_a_recording_at_another_rate_with_real_supercollider(
     assert failures == (
         [] if passes else ["clips: song worst match to the recording (dB left after cancelling)"]
     )
+
+
+# --- the free version of remix 1: a 909 kit, singing and a horn (issue #68) ---------------
+
+KIT_909 = """
+id = "BM-909"
+bpm = 120
+bars = 1
+[voices.kick]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "kick", synth = "mph_kick909" }
+[voices.chh]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "hat", synth = "mph_hat909" }
+[voices.ohh]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "hat_open", synth = "mph_hat909" }
+params = { decay = 0.3 }
+[voices.ride]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "ride", synth = "mph_ride909" }
+[voices.shaker]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "shaker", synth = "mph_beads" }
+"""
+
+
+def _rms_db(signal: np.ndarray, rate: int, at_s: float, span_s: float = 0.005) -> float:
+    piece = signal[round(at_s * rate) : round((at_s + span_s) * rate)]
+    return float(20 * np.log10(np.sqrt(np.mean(piece**2)) + 1e-12))
+
+
+@pytest.mark.req("REQ-BEN-05")
+def test_the_909_kit_hisses_and_its_kick_gets_out_of_the_way(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    loaded = score.load_text(KIT_909)
+    tools = sc.find_tools(real)
+    assert tools is not None
+    defs = sc.compile_synthdefs(real, tools, tmp_path)
+    plan = sc.Plan(loaded, kit.choose(loaded, None, tmp_path), 48000, defs)
+    out = sc.render(real, tools, plan, score.events(loaded), tmp_path / "kit.wav")
+    data, rate = audio.read(out)
+    stems = audio.split(data, [v.name for v in loaded.voices])
+    # The kick is down at least 12 dB 150 ms after it hits, so a duck is heard
+    # after it (spec/tracks/love-train.md, the free version).
+    kick = audio.mono(stems["kick"])
+    loudest = max(_rms_db(kick, rate, n / 1000) for n in range(50))
+    assert _rms_db(kick, rate, 0.15) <= loudest - 12
+    # The hats, ride and shaker hiss, well clear of a whistle.
+    for name in ("chh", "ohh", "ride", "shaker"):
+        assert audio.flatness(stems[name], rate) > 2 * kit.TONAL_FLATNESS, name
+
+
+@pytest.mark.req("REQ-BEN-19")
+@pytest.mark.req("REQ-TRK-08")
+@pytest.mark.req("REQ-BEN-09")
+@pytest.mark.parametrize("synth", ["mph_singer", "mph_vocoder", "mph_talkbox", "mph_horn"])
+def test_phrases_sing_and_pass_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, synth: str
+) -> None:
+    # A legato line, an accent, a slide and a hum: the aliasing, glide, accent,
+    # slide, timing and determinism checks all hold for each singing synth.
+    text = phrases.TRACK.replace('synth = "mph_singer"', f'synth = "{synth}"')
+    loaded = score.load_text(text)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run("BM-PH", cfg_for(tmp_path), real, None, engine="supercollider")
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []
+    # Each singing synth is loud enough to reach its level without the gain's
+    # limit. The horn swells for seconds, so these short notes never get loud.
+    low, high = levels.GAIN_RANGE_DB
+    gains = {k["voice"]: k["gain_db"] for k in outcome.report["kit"]}  # type: ignore[attr-defined]
+    if synth != "mph_horn":
+        assert all(low < gain < high for gain in gains.values()), gains
+
+
+# --- a take's code (REQ-BEN-23) -------------------------------------------------------------
+
+
+def _run_code(real: SubprocessRunner, folder: Path, benchmark_id: str) -> Path:
+    """Runs the take's own code with sclang, as someone without mph would."""
+    tools = sc.find_tools(real)
+    assert tools is not None
+    code = folder / "supercollider"
+    ran = real.run([tools.sclang, str(code / f"{benchmark_id}.scd")])
+    assert ran.ok, (ran.stdout + ran.stderr)[-2000:]
+    return code
+
+
+@pytest.mark.req("REQ-BEN-23")
+def test_a_mixed_takes_code_renders_its_master_sample_for_sample(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loaded = score.load_text(NEW_SYNTHS)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run(
+        loaded.id, cfg_for(tmp_path, rate=RATE), real, None, engine="supercollider"
+    )
+    assert outcome.report["files"]["supercollider"] == "supercollider/BM-SYNTHS.scd"  # type: ignore[index]
+    code = _run_code(real, outcome.folder, loaded.id)
+    mix, rate = audio.read(code / "mix.wav")
+    master, _ = audio.read(outcome.folder / "master.wav")
+    assert rate == RATE
+    assert np.array_equal(mix, master)
+
+
+MASTERED = """[master]
+highpass = 25
+maximizer = { boost = 12.0, ceiling = -2.1 }
+loudness = -11
+true_peak = -0.3
+"""
+
+
+@pytest.mark.req("REQ-BEN-23")
+@pytest.mark.req("REQ-MST-08")
+def test_a_mastered_takes_code_and_mphs_limiter_give_its_master_bit_for_bit(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The code renders the master as it was before mph's limiter. The limiter at the
+    # score's settings turns that into the take's master.wav, written as mph writes it:
+    # in 32-bit floats (the limiter works in 64, so compared unrounded it differs by up
+    # to half a 32-bit step, 3e-8 on the loudest samples, as first seen on Dean's Mac).
+    loaded = score.load_text(NEW_SYNTHS.replace("[master]\nhighpass = 25\n", MASTERED))
+    mastering = loaded.mastering
+    assert mastering is not None and mastering.loudness is not None
+    assert mastering.true_peak is not None
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    cfg = cfg_for(tmp_path, rate=RATE)
+    outcome = render.run(loaded.id, cfg, real, None, engine="supercollider")
+    code = _run_code(real, outcome.folder, loaded.id)
+    mix, rate = audio.read(code / "mix.wav")
+    made = limiter.to_loudness(
+        mix,
+        rate,
+        target=mastering.loudness,
+        ceiling_db=mastering.ceiling,
+        true_peak=mastering.true_peak,
+        to_rate=cfg.audio.delivery_sample_rate,
+    )
+    master, _ = audio.read(outcome.folder / "master.wav")
+    assert not np.array_equal(mix, master)  # the limiter did master the take
+    assert np.array_equal(np.asarray(made.audio, dtype=np.float32), master)
+
+
+@pytest.mark.req("REQ-BEN-23")
+def test_an_unmixed_takes_code_renders_each_voice_and_their_sum(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    outcome = render.run(
+        "BM-DRUM-02", cfg_for(tmp_path, rate=RATE), real, None, engine="supercollider"
+    )
+    code = _run_code(real, outcome.folder, "BM-DRUM-02")
+    voices, _ = audio.read(code / "voices.wav")
+    for n, voice in enumerate(score.load("BM-DRUM-02").voices):
+        stem, _ = audio.read(outcome.folder / "stems" / f"{voice.name}.wav")
+        assert np.array_equal(voices[:, 2 * n : 2 * n + 2], stem), voice.name
+    mix, _ = audio.read(code / "mix.wav")
+    master, _ = audio.read(outcome.folder / "master.wav")
+    assert mix.shape == master.shape
+    assert float(np.abs(mix - master).max()) < 1e-6  # summed in 32 bits, not 64

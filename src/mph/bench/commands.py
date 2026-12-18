@@ -7,18 +7,24 @@ first use, so ``mph bench list`` stays instant.
 from __future__ import annotations
 
 import argparse
+import filecmp
+import shutil
 import sqlite3
 import sys
 from collections.abc import Sequence
 from contextlib import closing, nullcontext
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from mph.bench import feedback, jit, rerender, score
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import db
 from mph.config import Config
 from mph.proc import Runner
+
+if TYPE_CHECKING:
+    from mph.renoise.bridge import Session
 
 RENDERS = "renders"
 
@@ -28,6 +34,13 @@ def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner, home: Path) 
         return cmd_list(cfg)
     if args.action == "report":
         return cmd_report(cfg, args.id)
+    if args.action == "export":
+        return cmd_export(
+            cfg,
+            runner,
+            args.ids,
+            Export(args.variant, args.render, args.to, audio_only=args.audio_only),
+        )
     if args.action == "serve":
         return catalogue_commands.cmd_browse(
             cfg,
@@ -61,9 +74,15 @@ def render_on_demand(cfg: Config, runner: Runner, home: Path) -> jit.RenderOne:
 
         before = len(session.kept)
         catalogue = cfg.data_dir / db.FILENAME
-        with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
-            render.run(benchmark_id, cfg, runner, conn, home=home, variant=variant, session=session)
-        return " ".join(kept.note() for kept in session.kept[before:])
+        try:
+            with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
+                render.run(
+                    benchmark_id, cfg, runner, conn, home=home, variant=variant, session=session
+                )
+        finally:
+            still_open = bridge.finish(runner, session)  # leave no Renoise open (REQ-REN-03)
+        notes = [kept.note() for kept in session.kept[before:]]
+        return " ".join([*notes, still_open] if still_open else notes)
 
     return render_one
 
@@ -112,6 +131,138 @@ def _jobs(ids: Sequence[str], variants: Sequence[str]) -> list[tuple[str, str, b
     return jobs
 
 
+@dataclass(frozen=True, slots=True)
+class Export:
+    """What ``mph bench export`` was asked for (REQ-FBK-09)."""
+
+    variants: Sequence[str] = ()  # just these takes
+    renders: Sequence[str] = ()  # just these renders, by score hash
+    to: Path = Path("~/Documents")
+    audio_only: bool = False  # the delivered file alone, not the bundle
+
+
+def cmd_export(cfg: Config, runner: Runner, ids: Sequence[str], asked: Export) -> int:
+    """Exports the newest render of each take asked for, or the renders named,
+    into ``asked.to``: as a bundle (REQ-FBK-09), or the delivered file alone.
+    It renders nothing, and never writes into a source folder (REQ-CAT-01)."""
+    folder = asked.to.expanduser()
+    held = [s.id for s in cfg.sources if s.local_path and _inside(folder, s.local_path)]
+    if held:
+        print(f"{folder} is in the source {held[0]}, which mph never writes to", file=sys.stderr)
+        return 2
+    unknown = [b for b in ids if b not in score.available()]
+    if unknown:
+        print(f"no such benchmark: {', '.join(unknown)} (see `mph bench list`)", file=sys.stderr)
+        return 2
+    catalogue = cfg.data_dir / db.FILENAME
+    with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
+        done = [_export(cfg, runner, conn, benchmark_id, asked) for benchmark_id in ids]
+    return 0 if all(done) else 1
+
+
+def _inside(folder: Path, source: Path) -> bool:
+    return folder.resolve().is_relative_to(source.expanduser().resolve())
+
+
+def _chosen(cfg: Config, benchmark_id: str, asked: Export) -> list[dict[str, Any]]:
+    """The reports asked for: the renders named by hash, or the newest of each take."""
+    renders = cfg.data_dir / RENDERS
+    if asked.renders:
+        found = (feedback.report_of(renders, benchmark_id, h) for h in asked.renders)
+        return [r for r in found if r is not None]
+    return [
+        r for r in latest_reports(cfg, benchmark_id)
+        if not asked.variants or feedback.variant_of_report(r) in asked.variants
+    ]  # fmt: skip
+
+
+def _export(
+    cfg: Config,
+    runner: Runner,
+    conn: sqlite3.Connection | None,
+    benchmark_id: str,
+    asked: Export,
+) -> bool:
+    """Exports one benchmark's takes; False when one asked for can't be."""
+    found = _chosen(cfg, benchmark_id, asked)
+    missing = _missing(benchmark_id, asked, found)
+    if missing:
+        print(f"{benchmark_id}: {missing}")
+        return False
+    folder = asked.to.expanduser()
+    whole = True
+    for report in found:
+        take = feedback.variant_of_report(report)
+        path = feedback.delivered(cfg.data_dir / RENDERS, report)
+        if path is None:
+            again = f"mph bench render {benchmark_id} --variant {take}"
+            print(f"{benchmark_id} [{take}]: its audio was pruned: run `{again}`")
+            whole = False
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        if asked.audio_only:
+            print(_copy_to(path, folder / feedback.saved_name(report, path.suffix)))
+        else:
+            print(_bundle_to(cfg, runner, conn, report, into=folder))
+    return whole
+
+
+def _missing(benchmark_id: str, asked: Export, found: list[dict[str, Any]]) -> str:
+    """What asked for isn't there, or "" when all of it is."""
+    if asked.renders:
+        have = {str(r.get("score_hash")) for r in found}
+        lost = [h for h in asked.renders if h not in have]
+        return (
+            f"no render {', '.join(lost)} is kept (see `mph bench report {benchmark_id}`)"
+            if lost
+            else ""
+        )
+    if found:
+        return ""
+    named = "".join(f" --variant {v}" for v in asked.variants)
+    return f"nothing rendered yet: run `mph bench render {benchmark_id}{named}`"
+
+
+def _bundle_to(
+    cfg: Config,
+    runner: Runner,
+    conn: sqlite3.Connection | None,
+    report: dict[str, Any],
+    *,
+    into: Path,
+) -> Path:
+    """Writes the take's bundle into ``into``, or names the one already there."""
+    from mph.bench import bundle  # noqa: PLC0415 - only an export needs it
+
+    rendered = cfg.data_dir / RENDERS / str(report["id"]) / str(report["score_hash"])
+    made = bundle.make(report, rendered, runner=runner, conn=conn, data_dir=cfg.data_dir)
+    target, count = into / made.name, 1
+    while target.exists():
+        if _same_take(target, rendered):
+            return target  # this very take is there already
+        count += 1
+        target = into / f"{made.name} {count}"
+    return bundle.write_folder(made, target)
+
+
+def _same_take(target: Path, rendered: Path) -> bool:
+    kept = target / "report.json"
+    return kept.is_file() and filecmp.cmp(kept, rendered / "report.json", shallow=False)
+
+
+def _copy_to(path: Path, target: Path) -> Path:
+    """Copies ``path`` to ``target``, or beside it as "name 2" and so on when
+    another file has that name: a copy kept before is never overwritten."""
+    named, count = target, 1
+    while named.exists():
+        if filecmp.cmp(path, named, shallow=False):
+            return named  # this very take is there already
+        count += 1
+        named = target.with_name(f"{target.stem} {count}{target.suffix}")
+    shutil.copyfile(path, named)
+    return named
+
+
 def print_report(report: dict[str, Any]) -> None:
     verdict = "pass" if report["passed"] else "FAIL"
     variant = feedback.variant_of_report(report)
@@ -140,18 +291,51 @@ def cmd_render(
     variants: Sequence[str] = (),
     force: bool = False,
 ) -> int:
-    from mph.bench import kit, render, sc  # noqa: PLC0415 - heavy audio imports, on demand
     from mph.renoise import bridge  # noqa: PLC0415
 
     chosen = score.available() if render_all else ids
     if not chosen:
         print("name a benchmark (see `mph bench list`) or use --all", file=sys.stderr)
         return 2
+    session = bridge.Session()  # one Renoise, started by mph, for every job (REQ-REN-03)
+    try:
+        failed, skipped = _render_jobs(
+            cfg, runner, _jobs(chosen, variants), engine=engine, home=home, force=force,
+            session=session,
+        )  # fmt: skip
+    finally:
+        if still_open := bridge.finish(runner, session):  # leave no Renoise open (REQ-REN-03)
+            print(f"\n{still_open}", file=sys.stderr)
+    for kept in session.kept:  # songs someone had open in Renoise (REQ-REN-08)
+        print(f"\n{kept.note()}")
+    if skipped:
+        print(
+            f"\n{skipped} skipped: resolved, or nothing changed since their newest render. "
+            "--force-rerender renders them anyway."
+        )
+    print("\nlisten and rate them: mph bench serve")
+    return 1 if failed else 0
+
+
+def _render_jobs(
+    cfg: Config,
+    runner: Runner,
+    jobs: Sequence[tuple[str, str, bool]],
+    *,
+    engine: str,
+    home: Path | None,
+    force: bool,
+    session: Session,
+) -> tuple[int, int]:
+    """Renders each job that needs it, in one Renoise session; returns how
+    many failed and how many were skipped."""
+    from mph.bench import kit, render, sc  # noqa: PLC0415 - heavy audio imports, on demand
+    from mph.renoise import bridge  # noqa: PLC0415
+
     catalogue = cfg.data_dir / db.FILENAME
     failed = skipped = 0
-    session = bridge.Session()  # one Renoise, started by mph, for every job (REQ-REN-03)
     with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
-        for benchmark_id, variant, named in _jobs(chosen, variants):
+        for benchmark_id, variant, named in jobs:
             if not named and (why := _cannot(benchmark_id, variant, home)):
                 print(f"{benchmark_id} [{variant}]: skipped, {why}")
                 continue
@@ -181,15 +365,7 @@ def cmd_render(
             print_report(outcome.report)
             print(f"  files  {outcome.folder}   (made in {outcome.report['engine']})")
             failed += not outcome.passed
-    for kept in session.kept:  # songs someone had open in Renoise (REQ-REN-08)
-        print(f"\n{kept.note()}")
-    if skipped:
-        print(
-            f"\n{skipped} skipped: resolved, or nothing changed since their newest render. "
-            "--force-rerender renders them anyway."
-        )
-    print("\nlisten and rate them: mph bench serve")
-    return 1 if failed else 0
+    return failed, skipped
 
 
 def _decide(

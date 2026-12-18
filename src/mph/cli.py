@@ -19,6 +19,7 @@ from mph.bench import project_commands, projects
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import provenance
 from mph.components import Context, Stage
+from mph.match import commands as match_commands
 from mph.platform_info import current_host
 from mph.proc import SubprocessRunner
 from mph.query import commands as query_commands
@@ -99,6 +100,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_search(cat_sub)
     _add_provenance(cat_sub)
     _add_bench(sub)
+    _add_match(sub)
     _add_projects(sub)
     _add_mcp(sub)
     renoise = sub.add_parser("renoise", help="the Renoise bridge tool")
@@ -219,6 +221,68 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     )
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--no-open", action="store_true", help="just print the address")
+    export = bench_sub.add_parser(
+        "export",
+        help="save a benchmark's rendered takes to a folder of yours (REQ-FBK-09)",
+        description="Saves the newest render of each take as a bundle: a folder named "
+        "for its benchmark and take that holds the delivered file, its master and "
+        "stems, its Renoise song or SuperCollider code, the sound files it played, its "
+        "project, and a README. It renders nothing: run `mph bench render` first.",
+    )
+    export.add_argument("ids", nargs="+", metavar="BM-ID")
+    which = export.add_mutually_exclusive_group()  # a render named by hash is one take already
+    which.add_argument(
+        "--variant",
+        action="append",
+        default=[],
+        help="just this take (repeatable); default: every take rendered",
+    )
+    which.add_argument(
+        "--render",
+        action="append",
+        default=[],
+        metavar="HASH",
+        help="just this render, by its score hash (repeatable): any take still on disk, "
+        "an older or retired one too",
+    )
+    export.add_argument(
+        "--to",
+        type=Path,
+        default=Path("~/Documents"),
+        help="the folder to save into, made if it isn't there (default: ~/Documents)",
+    )
+    export.add_argument(
+        "--audio-only",
+        action="store_true",
+        help="save just each take's delivered file, not its bundle",
+    )
+
+
+def _add_match(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    found = sub.add_parser(
+        "match",
+        help="fit a synth's knobs to a reference sound, such as a recorded horn",
+        description="A match is a TOML file in a project's matches/ folder "
+        "(spec/components/matching.md). Check a match before you run it.",
+    )
+    found_sub = found.add_subparsers(dest="action", required=True)
+    found_sub.add_parser(
+        "analyse",
+        help="the reference's level, width, place and pitch over time, and its strongest partials",
+    ).add_argument("file", type=Path, help="the match file")
+    for action, text in (
+        ("check", "hide a patch of the synth and search for it: is the search good enough?"),
+        ("run", "search for the patch closest to the reference, and keep 3 to listen to"),
+    ):
+        one = found_sub.add_parser(action, help=text)
+        one.add_argument("file", type=Path, help="the match file")
+        one.add_argument(
+            "--workers",
+            type=int,
+            default=0,
+            metavar="N",
+            help="SuperCollider runs at once (default: the computer's cores less one)",
+        )
 
 
 def _add_projects(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -270,7 +334,7 @@ def _add_mcp(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
 
 
 def _timeout_s(args: argparse.Namespace) -> float:
-    if args.command == "bench":
+    if args.command in ("bench", "match"):
         return RENDER_TIMEOUT_S
     if args.command == "catalogue" and args.action in ("derive", "refresh"):
         return RECIPE_TIMEOUT_S
@@ -309,7 +373,7 @@ def dispatch(
             return cmd_install(components.by_id(args.component), ctx, run=args.yes)
         case "catalogue" | "mcp" | "projects":
             return _library_commands(args, cfg, ctx, store)
-        case "bench" | "renoise" | "prune":
+        case "bench" | "match" | "renoise" | "prune":
             return _audio_commands(args, cfg, ctx)
         case _:
             return cmd_secrets(store, args.action, getattr(args, "name", None))
@@ -332,6 +396,8 @@ def _audio_commands(args: argparse.Namespace, cfg: config.Config, ctx: Context) 
         return cmd_prune(cfg, keep=args.keep, delete=args.yes, show_all=args.list)
     if args.command == "renoise":
         return renoise_commands.dispatch(args, cfg, ctx.host.home)
+    if args.command == "match":
+        return match_commands.dispatch(args, cfg, ctx.runner)
     return bench_commands.dispatch(args, cfg, ctx.runner, ctx.host.home)
 
 
@@ -351,9 +417,10 @@ def cmd_status(cfg: config.Config, ctx: Context, store: secrets.SecretStore | No
         f"delivery     {a.delivery_sample_rate} Hz, {a.delivery_bit_depth}-bit "
         f"{a.delivery_format.upper()}  (single SRC + dither point)"
     )
+    m = cfg.master
     print(
-        f"master       {cfg.master.target_lufs_integrated} LUFS, "
-        f"<= {cfg.master.max_true_peak_dbtp} dBTP"
+        f"master       club {m.target_lufs_integrated} LUFS, <= {m.max_true_peak_dbtp} dBTP; "
+        f"streaming {m.streaming_lufs_integrated} LUFS, <= {m.streaming_true_peak_dbtp} dBTP"
     )
     tidy = retention.plan(cfg.data_dir, cfg.retention)
     print(

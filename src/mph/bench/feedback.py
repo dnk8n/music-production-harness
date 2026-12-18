@@ -172,11 +172,14 @@ def _take(
     legacy: frozenset[str],
 ) -> dict[str, Any]:
     stands = ratings.standing(made, given, legacy) if made else None
+    suffix = Path(str(made["files"]["delivery"])).suffix if made else ""
     return {
         "name": name,
         "title": title,
         "in_checkout": True,
         "report": made,
+        "saved_as": saved_name(made, ".zip") if made else None,  # its bundle (REQ-FBK-09)
+        "audio_as": saved_name(made, suffix) if made else None,  # its delivered file
         "rating": _rating(stands, made),
         "state": ratings.state_of(stands) if made else NOT_RENDERED,
     }
@@ -189,7 +192,9 @@ def _rating(stands: Rating | None, made: dict[str, Any] | None) -> dict[str, Any
     return {**stands.to_dict(), "rendered_again": ratings.rendered_again(stands, made)}
 
 
-def _report(renders: Path, benchmark_id: str, render_hash: str) -> dict[str, Any] | None:
+def report_of(renders: Path, benchmark_id: str, render_hash: str) -> dict[str, Any] | None:
+    """The report of one render of a benchmark this checkout has, by its score
+    hash: any take, retired or not, while its folder is kept."""
     if benchmark_id not in score.available() or not RENDER_HASH.match(render_hash):
         return None
     try:
@@ -201,9 +206,36 @@ def _report(renders: Path, benchmark_id: str, render_hash: str) -> dict[str, Any
     return found
 
 
+UNSAFE_IN_NAMES = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
+
+
+def saved_name(report: dict[str, Any], suffix: str) -> str:
+    """The name a take is saved under outside mph, as a bundle or its delivered
+    file: its benchmark, title and take, as a file name can hold them (REQ-FBK-09)."""
+    take = report.get("variant_title") or variant_of_report(report)
+    named = " ".join(str(part) for part in (report["id"], report.get("title")) if part)
+    return UNSAFE_IN_NAMES.sub("-", f"{named} ({take})").strip(" .") + suffix
+
+
+def delivered(renders: Path, report: dict[str, Any]) -> Path | None:
+    """The take's delivered file, if it is still on disk (REQ-RET-01)."""
+    name = Path(str(report["files"]["delivery"])).name
+    path = renders / str(report["id"]) / str(report["score_hash"]) / name
+    return path if path.is_file() else None
+
+
+def save_copy(renders: Path, benchmark_id: str, render_hash: str) -> tuple[Path, str] | None:
+    """A take's delivered file and the name to save it under (REQ-FBK-09)."""
+    report = report_of(renders, benchmark_id, render_hash)
+    path = None if report is None else delivered(renders, report)
+    if report is None or path is None:
+        return None
+    return path, saved_name(report, path.suffix)
+
+
 def playable(renders: Path, benchmark_id: str, render_hash: str, name: str) -> Path | None:
     """The file to serve, if the render's own report lists it; otherwise None."""
-    report = _report(renders, benchmark_id, render_hash)
+    report = report_of(renders, benchmark_id, render_hash)
     if report is None:
         return None
     files = report["files"]
@@ -220,7 +252,7 @@ def playable(renders: Path, benchmark_id: str, render_hash: str, name: str) -> P
 
 def project(renders: Path, benchmark_id: str, render_hash: str) -> Path | None:
     """The render's Renoise song, if its report lists one (REQ-REN-07)."""
-    report = _report(renders, benchmark_id, render_hash)
+    report = report_of(renders, benchmark_id, render_hash)
     name = report["files"].get("project") if report else None
     if not name:
         return None

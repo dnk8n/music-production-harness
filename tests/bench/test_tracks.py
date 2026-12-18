@@ -88,14 +88,19 @@ def own(found: list[score.Event], voice: str) -> list[score.Event]:
 
 
 def shifted(found: list[score.Event], bars: int, steps: int, bar_s: float) -> list[score.Event]:
-    return [
-        replace(e, step=e.step - bars * steps, time_s=round(e.time_s - bars * bar_s, 9))
-        for e in found
-    ]
+    """The track's notes as a block that starts ``bars`` bars in plays them: a
+    note nudged early can't start before the block's bar 1 (REQ-BEN-20)."""
+    out: list[score.Event] = []
+    for e in found:
+        on_step = e.time_s - e.offset_s - bars * bar_s
+        at = max(on_step + e.offset_s, 0.0)
+        moved = replace(e, step=e.step - bars * steps, time_s=at, offset_s=at - on_step)
+        out.append(*rounded([moved]))
+    return out
 
 
 def rounded(found: list[score.Event]) -> list[score.Event]:
-    return [replace(e, time_s=round(e.time_s, 9)) for e in found]
+    return [replace(e, time_s=round(e.time_s, 9), offset_s=round(e.offset_s, 9)) for e in found]
 
 
 # --- sections (REQ-TRK-01) -----------------------------------------------------------------
@@ -680,9 +685,10 @@ def test_renoise_cuts_each_clip_once_and_plays_it_from_one_note(
     assert sizes == [(44100, bars * 2 * 44100, "FLOAT") for bars in (4, 2, 2)]  # a, b, c
     assert templates["tracks"][2]["clips"] == []  # nothing to load where nothing plays
     # Renoise gets time for every second it renders: the warm-up, two mixes and a
-    # stem per voice of the song, then the templates' warm-up and render.
+    # stem per voice of the song, then the templates' warm-up and a render for
+    # each voice that has templates (the kick and the hat; the clips have none).
     song_s, template_s = 136 * 0.125, templates["lines"] * 0.125
-    expected = render.RENOISE_TIMEOUT_S + 6 * song_s + 2 * template_s
+    expected = render.RENOISE_TIMEOUT_S + 6 * song_s + 3 * template_s
     assert render.renoise_timeout_s(fake.performed[0]) == pytest.approx(expected)
     # An excerpt's song holds only the clips it plays.
     part = render.run("BM-TT-X", cfg, runner(), conn, home=home, clock=fake.clock())
@@ -925,7 +931,7 @@ def test_a_cue_names_a_clip_in_a_bar_its_voice_plays(cues: str, message: str) ->
 
 @pytest.mark.req("REQ-TRK-07")
 def test_only_clip_voices_take_cues() -> None:
-    with pytest.raises(score.ScoreError, match="cues cue clips, so the voice needs clips"):
+    with pytest.raises(score.ScoreError, match="cue clips or phrases, so the voice needs some"):
         changed("[voices.kick]\n", '[voices.kick]\ncues = [[1, "a"]]\n')
 
 

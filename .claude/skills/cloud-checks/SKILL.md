@@ -32,6 +32,16 @@ export QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox \
 mkdir -p "$XDG_RUNTIME_DIR"
 ```
 
+The same settings run a take's own code (REQ-BEN-23): `sclang <id>.scd` in
+a SuperCollider render's `supercollider/` folder renders it without mph,
+which the `tools` tests check against the take's master. For a take mph's
+limiter mastered, compare `limiter.to_loudness(mix, ...)` with `master.wav`
+after rounding it to 32-bit floats, as `audio.write_float` does: the limiter
+works in 64, and unrounded it misses by up to half a 32-bit step (3e-8),
+which once looked like a difference between the code and mph (2026-12-13).
+It prints harmless `FAILURE IN SERVER /n_set ... not found` lines, as the
+bundle's README says.
+
 ## While you work
 
 - Run what you changed first, then the whole suite once:
@@ -48,6 +58,15 @@ mkdir -p "$XDG_RUNTIME_DIR"
 - A test that changes which projects are on gets them put back by the
   autouse fixture in `tests/conftest.py`.
 - Lua tests prefer LuaJIT, Renoise's own Lua, and skip without it.
+- A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
+  here for real: `uv run mph bench render BM-ID --engine supercollider`.
+  With no config it uses built-in defaults and a data folder under
+  `$HOME/Library/Application Support/mph`; point `HOME` at your scratchpad to
+  keep it there. A block takes 1 to 2 minutes and the 8-minute whole track
+  about 5. If one takes far longer, `uv run --with py-spy py-spy dump --pid
+  PID` shows where: per-hit work on a whole stem is the usual cause (the
+  choke check took 17 minutes of a whole track until it cut before mixing
+  to mono).
 
 ## Before pushing
 
@@ -62,6 +81,13 @@ mkdir -p "$XDG_RUNTIME_DIR"
 - Then the Mac: `scripts/mac-check origin/<branch>` for anything that touches
   renders, the Renoise bridge or the Keychain, and `scripts/renoise-check`
   for the bridge (the `mac-work` skill).
+- Don't change the checkout while a push runs: the pre-push hook's tests
+  take about 4 minutes, pre-commit fails a hook when files change under it
+  ("files were modified by this hook"), and a retry stashes the changes
+  away until it ends. To keep working, push from a clean worktree of the
+  commit instead: `git worktree add --detach <scratch>/push-wt HEAD`, then
+  `git push origin HEAD:<branch>` from there (2026-11-30). Never skip the
+  hook with `--no-verify`.
 
 ## Pictures for the docs
 

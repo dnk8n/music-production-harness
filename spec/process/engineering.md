@@ -24,7 +24,11 @@ touch the real system, the home folder included.
 - **Why:** tests are fast and deterministic, and they run on Linux CI without
   macOS apps. On Dean's Mac the Renoise bridge is installed in his home
   folder, so two tests whose renders picked their engine from it waited
-  12 minutes each for Renoise (2026-11-14). Tests get a home of their own.
+  12 minutes each for Renoise (2026-11-14). Tests get a home of their own,
+  and system folders of their own: renoise-check's test of a Mac with
+  Surge XT only as an Audio Unit failed on Dean's, where its VST3 is
+  installed for everyone, in the system's plug-in folder (mac-check,
+  2026-12-04).
 - **Verify:** test
 
 ### REQ-ENG-04: Security baseline

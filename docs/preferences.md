@@ -12,6 +12,10 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | The spec is the product; code can be made again from it | ADR-0001, spec/README.md |
 | No neural model makes music; neural tools only analyse or separate | spec/vision.md |
 | Free tools first; paid services plug in through config, with local fallbacks | spec/vision.md |
+| A fresh clone renders a finished track out of the box, in SuperCollider; Renoise is optional, since not everyone has its licence, and other free engines are set up beyond the box later (2026-12-13) | REQ-PRJ-07, REQ-MST-08, issue #92 |
+| The README is the shortest path to a freshly rendered track in your own folder; the rest goes in docs/getting-started.md (2026-12-13) | REQ-PRJ-07, README.md |
+| A take is exported as a bundle by default, from the page or the command line: its files as made, its stems, its Renoise song or SuperCollider code, the sound files it played and what they were made from, and its project, so it can be opened, changed and rendered again in the software that made it; the audio alone is an option (2026-12-13) | REQ-FBK-09, REQ-BEN-23 |
+| Someone can go from one prompt to their agent ("install this and create a forest psytrance track") to a track of their own, using what mph has learned and what the agent learns of the genre, with Dean's example projects off until they want them (2026-12-13) | REQ-PRJ-08, the `new-track` skill |
 | Private use; a track whose every ingredient is publishable is marked `licence:clear` | spec/vision.md, REQ-MST-04 |
 | Benchmarks pass Dean's ear before any track gets a spec | spec/vision.md, spec/components/benchmarks.md |
 | Renoise holds the patterns, as songs a person can open and change; SuperCollider makes sounds and coded parts | ADR-0009 |
@@ -25,6 +29,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Convert once: samples at their own rate, one conversion to 48 kHz / 24-bit AIFF at delivery | ADR-0003, spec/components/audio-policy.md |
 | Keep only fresh renders; make old ones again when needed, but keep the delivered file of a render that played by chance | ADR-0010, REQ-RET-08, spec/components/retention.md |
 | Repeatability is welcome, never at the cost of options: renders repeat by default, and a sound that plays by chance is still used when it is the better sound (2026-12-12) | ADR-0016, REQ-AUD-05 |
+| A track's main master is its club master, true to its dynamic range and quality when a competent DJ plays it out on gear such as a CDJ-2000 and a Xone:92 MK2: -8 LUFS and no louder (-9 rather than squashed, and less where the limiter saturates first: the free remix's settled at about -11), true peaks at or under -0.3 dBTP, 48 kHz / 24-bit AIFF. Streaming comes second: a streaming master (-14 LUFS, -1 dBTP) only for a track that goes to streaming services. The free remix of Love Train keeps both (2026-12-12), and once Dean had heard both, the club master "sounds far superior": it is the default going forward (2026-12-13) | REQ-MST-06, docs/research/club-mastering.md |
 | Hats and cymbals hiss: tonal ones are passed over | REQ-BEN-05 |
 | Passwords and keys live in the Keychain, and setup asks for every field and says where it is | ADR-0005, REQ-SEC-05 |
 
@@ -49,7 +54,17 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | A remix keeps only the vocals and a signature sound, and builds the rest new, with real sound design | spec/tracks/love-train.md, the `remix` skill |
 | A remix runs at the source's tempo, so the vocals are never stretched; nobody quotes the lyrics | the `remix` skill |
 | The first track's palette: spoken word, Detroit techno, a Jersey garage twist, West African drums | spec/components/benchmarks.md (North star) |
+| Synth vocals own being machines, with soul and high energy (talk box, vocoder, gospel shouts), rather than imitate a singer | spec/tracks/love-train.md, examples/projects/love-train-remix-1-free-synthesised/README.md |
+| No synthesised voices until they convince Dean: the free remix is instrumental, and a session on making convincing ones comes later (2026-11-29) | spec/tracks/love-train.md, issue #78 |
+| Get one block right in every engine before the rest of a track; the whole track renders only once Dean approves the block (2026-12-12) | examples/projects/love-train-remix-1-free-synthesised/README.md, the `remix` skill |
+| A Renoise take is built as a Renoise programmer would (chosen plug-ins, Renoise's own devices) and doesn't rely on SuperCollider | examples/projects/love-train-remix-1-free-synthesised/README.md, issue #30 |
+| Each engine is approached on its own terms: don't hold one back to match another's take; explore Surge XT freely (2026-11-29) | REQ-REN-14, examples/projects/love-train-remix-1-free-synthesised/README.md |
+| Surge XT's chance stays as picked (random start phases, drift, noise): a take leaves such a voice out of its renders-match check rather than steady it (2026-11-30) | REQ-REN-15, REQ-AUD-05, examples/projects/love-train-remix-1-free-synthesised/README.md |
+| No harsh or jarring sounds, even where they came closest to a reference; a part may play a sound that isn't its drum when it sits well (Surge XT lab picks, 2026-12-04) | examples/projects/love-train-remix-1-free-synthesised/README.md, the `remix` skill |
+| Fitting a synth to a given sound runs on Dean's Mac, with no cloud credits | examples/projects/love-train-remix-1-free-synthesised/README.md (its own spec to come) |
 | Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
+| Syncopation in every instrument, each class in its own way, from research (2026-12-12) | REQ-BEN-22, docs/research/syncopation-by-instrument.md, the `remix` skill |
+| Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, the `remix` skill |
 
 ## Working with agents
 
@@ -60,6 +75,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Project memory is only an index; each task reads the context it needs from its issue, PRs and the repo | REQ-PRC-07, CLAUDE.md rule 15 |
 | Plain words, and no gendered pronouns for people whose pronouns aren't stated | CLAUDE.md rule 14 |
 | One branch per PR from the latest main, no stacking; Dean merges | CLAUDE.md rule 4, REQ-PRC-05 |
+| A thread stays open until Dean has approved its results, its PR is merged and nothing is left outstanding | here (Dean, 2026-12-12) |
 | Changes to Dean's checkout need Dean's own go-ahead, typed in the thread and naming the action; mph's data folder may be managed with judgement | the `mac-work` skill |
 | Don't offer to clear caches outside mph's data folder | the `mac-work` skill |
-| Leaving mph's Renoise open after a render is fine | the `mac-work` skill |
+| mph quits the Renoise it started once its renders are done | REQ-REN-03, the `mac-work` skill |

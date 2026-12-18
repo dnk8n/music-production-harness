@@ -19,6 +19,7 @@ so tests drive it without opening a socket.
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
 import sqlite3
 from collections import OrderedDict
@@ -29,9 +30,10 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from mph.bench import feedback, jit
+from mph.bench.storedzip import CHUNK, Sink
 from mph.catalogue import db, provenance, search
 from mph.proc import Runner
 from mph.renoise import bridge
@@ -53,6 +55,7 @@ POST_PATHS = frozenset(
     {"/api/rating", "/api/idea", "/api/idea-drop", "/api/open-project", "/api/render"}
 )
 DECODE_TO_WAV = ("-c:a", "pcm_f32le", "-f", "wav", "-")  # float, native rate, to a pipe
+BUNDLE = "bundle.zip"  # a take's bundle, as the page saves it (REQ-FBK-09)
 
 
 @dataclass(slots=True)
@@ -61,6 +64,8 @@ class Response:
     body: bytes = b""
     content_type: str = "text/plain; charset=utf-8"
     headers: dict[str, str] = field(default_factory=dict)
+    stream: Callable[[Sink], object] | None = None  # writes a body too big to hold
+    length: int = 0  # the streamed body's length
 
 
 def text(status: HTTPStatus, message: str) -> Response:
@@ -237,6 +242,53 @@ class App:
             return partial(body, "audio/wav", range_header)
         return partial(found.read_bytes(), mime, range_header)
 
+    def _save_copy(self, conn: sqlite3.Connection, path: str) -> Response:
+        """A take to keep wherever Dean likes (REQ-FBK-09), named for the take:
+        its bundle as one zip, or its delivered file as it was made. Nothing is
+        decoded or converted."""
+        parts = path.removeprefix("/bench/").split("/", 2)
+        if len(parts) == 3 and parts[2] == BUNDLE:  # noqa: PLR2004 - id / render hash / file
+            return self._save_bundle(conn, parts[0], parts[1])
+        whole = len(parts) == 3  # noqa: PLR2004
+        found = feedback.save_copy(self._renders, parts[0], parts[1]) if whole else None
+        if found is None or found[0].name != parts[2]:
+            return text(HTTPStatus.NOT_FOUND, "no such take, or its audio was pruned")
+        file, name = found
+        mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        length = file.stat().st_size  # sent as it is read: a whole track's is 140 MB
+        return Response(
+            HTTPStatus.OK,
+            content_type=mime,
+            headers=saved_as(name),
+            stream=lambda out: send_file(file, length, out),
+            length=length,
+        )
+
+    def _save_bundle(
+        self, conn: sqlite3.Connection, benchmark_id: str, render_hash: str
+    ) -> Response:
+        """The take's bundle as one zip, written as it is sent: a whole track's
+        is gigabytes."""
+        from mph.bench import bundle  # noqa: PLC0415 - only a save needs it
+
+        report = feedback.report_of(self._renders, benchmark_id, render_hash)
+        if report is None or feedback.delivered(self._renders, report) is None:
+            return text(HTTPStatus.NOT_FOUND, "no such take, or its audio was pruned")
+        made = bundle.make(
+            report,
+            self._renders / benchmark_id / render_hash,
+            runner=self._runner,
+            conn=conn,
+            data_dir=self._data_dir,
+        )
+        return Response(
+            HTTPStatus.OK,
+            content_type="application/zip",
+            headers=saved_as(f"{made.name}.zip"),
+            stream=lambda out: bundle.write_zip(made, out),
+            length=bundle.zip_length(made),
+        )
+
     def _route(
         self,
         conn: sqlite3.Connection,
@@ -254,6 +306,8 @@ class App:
         if path in exact:
             return exact[path]()
         if path.startswith("/bench/"):
+            if params.get("save"):
+                return self._save_copy(conn, path)
             return self._bench_audio(path, headers.get("Range"))
         if path.startswith(("/audio/", "/api/lineage/")):
             return self._sound(conn, path, headers)
@@ -312,6 +366,30 @@ class App:
         return result.data
 
 
+def send_file(path: Path, length: int, out: Sink) -> None:
+    """Writes the file at ``path``, ``length`` bytes as its headers promised, a
+    piece at a time. A file that is now shorter or longer stops short of its
+    last piece, so the save fails rather than keep the wrong file."""
+    sent = 0
+    with path.open("rb") as file:  # read-only
+        while sent < length and (chunk := file.read(min(CHUNK, length - sent))):
+            if sent + len(chunk) == length and file.read(1):
+                break  # longer than promised
+            out.write(chunk)
+            sent += len(chunk)
+    if sent < length:
+        raise OSError(f"{path.name} changed while it was being sent")
+
+
+def saved_as(name: str) -> dict[str, str]:
+    """Headers that save a response as a file named ``name``."""
+    plain = re.sub(r"[^ -~]", "-", name)  # for browsers that skip filename*
+    return {
+        "Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-store",
+    }
+
+
 def partial(body: bytes, mime: str, range_header: str | None) -> Response:
     """Whole body, or the requested slice: browsers need ranges to seek."""
     headers = {"Accept-Ranges": "bytes", "Cache-Control": "no-store"}
@@ -352,29 +430,43 @@ def derivatives(conn: sqlite3.Connection) -> list[dict[str, object]]:
 # --- serving ----------------------------------------------------------------------
 
 
+def send(handler: BaseHTTPRequestHandler, response: Response, *, body: bool = True) -> None:
+    """Write a response; a HEAD request gets the same headers and no body."""
+    handler.send_response(response.status)
+    handler.send_header("Content-Type", response.content_type)
+    length = response.length if response.stream else len(response.body)
+    handler.send_header("Content-Length", str(length))
+    for name, value in response.headers.items():
+        handler.send_header(name, value)
+    handler.end_headers()
+    if not body:
+        return
+    if response.stream is None:
+        handler.wfile.write(response.body)
+        return
+    try:
+        response.stream(handler.wfile)
+    except OSError:  # the browser stopped the save, or a file changed under it
+        handler.close_connection = True
+
+
 def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "mph-browse"
 
         def do_GET(self) -> None:  # the method name http.server looks for
-            self._send(app.handle(self.path, dict(self.headers.items())))
+            send(self, app.handle(self.path, dict(self.headers.items())))
+
+        def do_HEAD(self) -> None:  # GET's headers alone, as a download manager asks first
+            send(self, app.handle(self.path, dict(self.headers.items())), body=False)
 
         def do_POST(self) -> None:  # the method name http.server looks for
             length = int(self.headers.get("Content-Length") or 0)
             if length > MAX_BODY:
-                self._send(text(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too big"))
+                send(self, text(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too big"))
                 return
             body = self.rfile.read(length)
-            self._send(app.handle_post(self.path, dict(self.headers.items()), body))
-
-        def _send(self, response: Response) -> None:
-            self.send_response(response.status)
-            self.send_header("Content-Type", response.content_type)
-            self.send_header("Content-Length", str(len(response.body)))
-            for name, value in response.headers.items():
-                self.send_header(name, value)
-            self.end_headers()
-            self.wfile.write(response.body)
+            send(self, app.handle_post(self.path, dict(self.headers.items()), body))
 
         def log_message(self, format: str, *args: object) -> None:
             return  # quiet: the terminal shows the URL and nothing else

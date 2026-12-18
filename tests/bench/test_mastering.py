@@ -1,0 +1,245 @@
+"""Mastering: Renoise's Maximizer on the master track, the loudness and true
+peaks a mastered take must keep to, and a track's two masters, the club one
+first and a streaming one beside it (spec/components/mastering.md,
+REQ-MST-01, REQ-MST-05, REQ-MST-06).
+
+The Maximizer's place on the master track, and what the bridge tool sets on
+it, are in ``tests/renoise/test_mixer.py``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mph.bench import audio, checks, render, score
+from mph.bench.mix import Strip
+from mph.renoise import bridge
+from tests.bench.fake_renoise import FakeRenoise
+from tests.bench.test_mix import MIXED
+from tests.bench.test_render import cfg_for, renoise_ready, runner
+from tests.renoise.test_mixer import ARRANGED
+
+MASTERED = """
+[master]
+highpass = 25
+maximizer = { boost = 4.5, ceiling = -1.5 }
+loudness = -14
+"""
+ONLY = 'id = "X"\nbpm = 120\nbars = 4\n[voices.kick]\ngrid = "x . . . x . . . x . . . x . . ."\n'
+CLUB_MASTER = (
+    "master = { maximizer = { boost = 11, ceiling = -1.2 }, loudness = -8, true_peak = -0.3 }"
+)
+CLUB = f'\n[variants.club]\ntitle = "mastered for the club"\nengine = "renoise"\n{CLUB_MASTER}\n'
+CLUB_FIRST = """
+[master]
+highpass = 25
+maximizer = { boost = 11, ceiling = -1.2 }
+loudness = -8
+true_peak = -0.3
+"""
+STREAMING = (
+    '\n[variants.streaming]\ntitle = "mastered for streaming"\nengine = "renoise"\n'
+    "master = { maximizer = { boost = 5, ceiling = -2 }, loudness = -14, true_peak = -1 }\n"
+)
+
+
+def mastered(master: str = MASTERED) -> score.Score:
+    return score.load_text(MIXED.format(master=master))
+
+
+@pytest.mark.req("REQ-MST-01")
+@pytest.mark.req("REQ-MST-05")
+def test_the_master_carries_a_maximizer_and_the_loudness_it_reaches() -> None:
+    loaded = mastered()
+    assert loaded.mastering == score.Mastering(boost=4.5, ceiling=-1.5, loudness=-14.0)
+    assert loaded.master == Strip(highpass=25.0)
+    plain = mastered("[master]\nhighpass = 25\n")
+    assert plain.mastering is None and loaded.digest() != plain.digest()
+    # Measuring voices leaves the master out, the Maximizer too.
+    assert score.unmixed(loaded).mastering is None
+    # An excerpt goes through the same Maximizer, so it sounds as it does in
+    # the master, but the loudness is the whole track's to reach.
+    part = score.excerpt(loaded, 2, 3, id="BM-MIX-X")
+    assert part.mastering == score.Mastering(boost=4.5, ceiling=-1.5, loudness=None)
+    # A Maximizer alone makes a mixed score with a plain master strip.
+    alone = score.load_text(ONLY + "[master]\nmaximizer = { boost = 0, ceiling = -1 }\n")
+    assert alone.mixed and alone.master == Strip()
+    assert alone.mastering == score.Mastering(boost=0.0, ceiling=-1.0)
+
+
+@pytest.mark.req("REQ-MST-01")
+@pytest.mark.req("REQ-MST-05")
+@pytest.mark.parametrize(
+    ("master", "message"),
+    [
+        ("loudness = -14", "the master's loudness needs a maximizer to reach it"),
+        ("maximizer = 3", r"maximizer is \{ boost = dB, ceiling = dB \}, not 3"),
+        ("maximizer = { boost = 2 }", r"maximizer is \{ boost = dB, ceiling = dB \}"),
+        ("maximizer = { boost = 19, ceiling = -1 }", "boost goes from 0 to 18 dB, not 19"),
+        ("maximizer = { boost = true, ceiling = -1 }", "boost goes from 0 to 18 dB, not True"),
+        ("maximizer = { boost = 2, ceiling = 0.5 }", "ceiling goes from -6 to 0 dB, not 0.5"),
+        (
+            "maximizer = { boost = 2, ceiling = -1 }\nloudness = 3",
+            "loudness is integrated LUFS, between -40 and 0, not 3",
+        ),
+        ("maximiser = { boost = 2, ceiling = -1 }", "a strip takes .*, not maximiser"),
+        ("true_peak = -1", "the master's true_peak needs a maximizer to hold it"),
+        (
+            "maximizer = { boost = 2, ceiling = -1 }\ntrue_peak = 0.5",
+            "true_peak is dBTP, from -6 to 0, not 0.5",
+        ),
+        (
+            'maximizer = { boost = 2, ceiling = -1 }\ntrue_peak = "-1"',
+            "true_peak is dBTP, from -6 to 0, not '-1'",
+        ),
+    ],
+)
+def test_mastering_mistakes_are_explained(master: str, message: str) -> None:
+    with pytest.raises(score.ScoreError, match=message):
+        score.load_text(ONLY + "[master]\n" + master + "\n")
+
+
+@pytest.mark.req("REQ-MST-05")
+def test_a_master_may_set_the_true_peaks_its_delivery_holds() -> None:
+    loaded = mastered(MASTERED + "true_peak = -0.3\n")
+    assert loaded.mastering == score.Mastering(4.5, -1.5, -14.0, true_peak=-0.3)
+    assert loaded.digest() != mastered().digest()
+    # A master that doesn't set one keeps the hash it had before it could.
+    assert mastered().digest() == "6cec9d8a1a9cbb90"
+
+
+@pytest.mark.req("REQ-MST-05")
+def test_the_delivery_trim_holds_true_peaks_at_the_rate_delivered() -> None:
+    rate = 96000
+    seconds = np.arange(rate) / rate
+    tone = np.stack([np.sin(2 * np.pi * 1000 * seconds)] * 2, axis=1)  # about 0 dBTP
+    peak = audio.true_peak_dbtp(audio.resample(tone, rate, 48000), 48000)
+    trim = render._ceiling_gain(tone, rate, 48000, -0.3)
+    assert trim == pytest.approx(-0.3 - peak) and trim < 0
+    assert render._ceiling_gain(tone / 2, rate, 48000, -0.3) == 0.0  # under it: left alone
+
+
+@pytest.mark.req("REQ-MST-06")
+def test_a_club_master_is_a_renoise_take_with_its_own_maximizer_loudness_and_peaks() -> None:
+    loaded = score.load_text(MIXED.format(master=MASTERED) + CLUB)
+    club, variant = score.variant_of(loaded, "club")
+    assert variant.engine == "renoise" and variant.as_scored  # the parts play as written
+    assert club.mastering == score.Mastering(11.0, -1.2, -8.0, true_peak=-0.3)
+    assert club.master == loaded.master  # through the score's own master strip
+    assert loaded.mastering == score.Mastering(4.5, -1.5, -14.0)  # the streaming one stays
+    # An excerpt's club master sounds as the track's does; the loudness is
+    # the whole track's to reach.
+    part, _ = score.variant_of(score.excerpt(loaded, 2, 3, id="BM-MIX-X"), "club")
+    assert part.mastering == score.Mastering(11.0, -1.2, None, true_peak=-0.3)
+
+
+@pytest.mark.req("REQ-MST-06")
+def test_a_tracks_own_master_is_for_the_club_and_streaming_is_a_variant() -> None:
+    # Dean, 2026-12-12: master for a competent DJ playing out on club gear, with
+    # streaming second, so a track's own master is its club master.
+    loaded = score.load_text(MIXED.format(master=CLUB_FIRST) + STREAMING)
+    assert loaded.mastering == score.Mastering(11.0, -1.2, -8.0, true_peak=-0.3)
+    streaming, variant = score.variant_of(loaded, "streaming")
+    assert variant.engine == "renoise" and variant.as_scored  # the same parts, played
+    assert streaming.mastering == score.Mastering(5.0, -2.0, -14.0, true_peak=-1.0)
+    assert streaming.master == loaded.master and streaming.chance == loaded.chance
+    # A block cut from it goes through the club master; the loudness is the track's.
+    part = score.excerpt(loaded, 2, 3, id="BM-MIX-X")
+    assert part.mastering == score.Mastering(11.0, -1.2, None, true_peak=-0.3)
+
+
+@pytest.mark.req("REQ-MST-06")
+@pytest.mark.parametrize(
+    ("variant", "message"),
+    [
+        ('engine = "renoise"\nmaster = { loudness = -8 }', r"its master is \{ maximizer = "),
+        (
+            'engine = "renoise"\n'
+            "master = { maximizer = { boost = 9, ceiling = -1 }, highpass = 30 }",
+            "the strip stays the score's, so not highpass",
+        ),
+        (
+            "master = { maximizer = { boost = 9, ceiling = -1 } }",
+            'a master is made in Renoise .*: add engine = "renoise"',
+        ),
+        (
+            'engine = "renoise"\n'
+            "master = { maximizer = { boost = 9, ceiling = -1 }, true_peak = 1 }",
+            "variant club: the master's true_peak is dBTP, from -6 to 0, not 1",
+        ),
+    ],
+)
+def test_club_master_mistakes_are_explained(variant: str, message: str) -> None:
+    with pytest.raises(score.ScoreError, match=message):
+        score.load_text(MIXED.format(master=MASTERED) + "\n[variants.club]\n" + variant + "\n")
+    if (
+        "true_peak = 1" in variant
+    ):  # and a score with no Maximizer of its own has no master to replace
+        plain = ONLY + '[variants.club]\nengine = "renoise"\n' + CLUB_MASTER + "\n"
+        with pytest.raises(score.ScoreError, match="give the score its main master first"):
+            score.load_text(plain)
+
+
+@pytest.mark.req("REQ-MST-05")
+def test_the_loudness_check_says_which_way_to_move_the_maximizer() -> None:
+    near = checks.loudness({"integrated_lufs": -14.3}, 0.0, -14.0, -1.0)
+    assert (near.value, near.limit, near.passed, near.note) == (-14.3, "-14 +/- 0.5", True, "")
+    # A trim to keep true peaks under the ceiling counts against the loudness.
+    trimmed = checks.loudness({"integrated_lufs": -15.0}, -0.4, -14.0, -1.0)
+    assert trimmed.value == pytest.approx(-15.4) and not trimmed.passed
+    assert trimmed.note == (
+        "the delivery turned it down 0.40 dB to keep true peaks under -1 dBTP: lower the "
+        "Maximizer's ceiling; raise the Maximizer's boost by about 1.4 dB"
+    )
+    loud = checks.loudness({"integrated_lufs": -12.0}, 0.0, -14.0, -1.0)
+    assert not loud.passed and loud.note == "lower the Maximizer's boost by about 2.0 dB"
+    club = checks.loudness({"integrated_lufs": -8.2}, -0.2, -8.0, -0.3)  # REQ-MST-06
+    assert club.passed and "to keep true peaks under -0.3 dBTP" in club.note
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-MST-05")
+def test_a_mastered_renoise_take_checks_its_loudness_as_delivered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = "maximizer = { boost = 4.5, ceiling = -1.5 }"
+    assert line in ARRANGED
+    loaded = score.load_text(ARRANGED.replace(line, f"{line}\nloudness = -14"))
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+    report = render.run("BM-ARR", cfg, runner(), None, home=home, clock=fake.clock()).report
+    measured = {m["name"]: m for m in report["measurements"]}  # type: ignore[attr-defined]
+    loudness = measured["integrated loudness as delivered (LUFS)"]
+    levels = report["levels"]
+    delivered = levels["integrated_lufs"] + report["delivery_gain_db"]  # type: ignore[index]
+    assert loudness["value"] == pytest.approx(delivered, abs=0.01)
+    assert loudness["limit"] == "-14 +/- 0.5"
+    assert loudness["passed"] == (abs(loudness["value"] + 14) <= 0.5)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-MST-06")
+@pytest.mark.req("REQ-MST-07")
+def test_a_club_master_renders_to_its_own_loudness_and_reports_its_shape(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = "maximizer = { boost = 4.5, ceiling = -1.5 }"
+    loaded = score.load_text(ARRANGED.replace(line, f"{line}\nloudness = -14") + CLUB)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+    outcome = render.run(
+        "BM-ARR", cfg, runner(), None, home=home, clock=fake.clock(), variant="club"
+    )
+    report = outcome.report
+    assert report["variant"] == "club"
+    measured = {m["name"]: m for m in report["measurements"]}  # type: ignore[attr-defined]
+    assert measured["integrated loudness as delivered (LUFS)"]["limit"] == "-8 +/- 0.5"
+    levels = report["levels"]
+    assert {"max_short_term_lufs", "loudness_range_lu"} <= set(levels)  # type: ignore[call-overload]

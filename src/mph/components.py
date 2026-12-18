@@ -212,9 +212,9 @@ REGISTRY: tuple[Component, ...] = (
         "sox",
         "SoX (with libsoxr)",
         Stage.MASTERING,
-        "The single sample-rate conversion and dither step at delivery (ADR-0003)",
+        "The sox command, for looking at files by hand. Optional: mph's one conversion "
+        "at delivery runs libsoxr through python-soxr, which uv installs (ADR-0003)",
         Binary("sox", ("--version",)),
-        required=True,
         steps=(brew("sox"),),
     ),
     Component(
@@ -260,9 +260,9 @@ REGISTRY: tuple[Component, ...] = (
         "renoise",
         "Renoise",
         Stage.RENOISE,
-        "Final arrangement, live performance and render",
+        "Final arrangement, live performance and render. Optional, as it needs a licence: "
+        "without it every take renders in SuperCollider (REQ-DOC-03)",
         Bundle(("/Applications/Renoise.app",)),
-        required=True,
         min_version="3.5",
         steps=(
             manual("Licensed app: download from your account at https://backstage.renoise.com"),

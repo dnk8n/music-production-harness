@@ -159,6 +159,23 @@ def test_levels_report() -> None:
     assert audio.levels(np.zeros((RATE, 2), dtype=np.float32), RATE)["lead_in_ms"] == 0.0
 
 
+@pytest.mark.req("REQ-MST-07")
+def test_a_masters_shape_is_its_loudest_three_seconds_and_its_loudness_range() -> None:
+    seconds = np.arange(20 * RATE) / RATE
+    steady = np.stack([0.5 * np.sin(2 * np.pi * 1000 * seconds)] * 2, axis=1)
+    levels = audio.levels(steady, RATE)
+    assert levels["max_short_term_lufs"] == pytest.approx(-6.0, abs=0.1)  # -6 dBFS, both sides
+    assert levels["loudness_range_lu"] == pytest.approx(0.0, abs=0.01)
+    # Ten quiet seconds, then ten 20 dB louder: the range is the step between them.
+    stepped = audio.levels(steady * np.where(seconds < 10, 0.1, 1.0)[:, None], RATE)
+    assert stepped["loudness_range_lu"] == pytest.approx(20.0, abs=0.1)
+    assert stepped["max_short_term_lufs"] == pytest.approx(-6.0, abs=0.1)
+    # Windows under -70 LUFS don't count; nothing at all has no range.
+    assert audio.loudness_range(np.array([-80.0, -10.0, -10.0])) == 0.0
+    assert audio.loudness_range(np.array([])) == 0.0
+    assert audio.short_term(steady[: RATE // 2], RATE).size == 1  # shorter than a window
+
+
 @pytest.mark.req("REQ-AUD-02")
 def test_float_stems_are_plain_and_reproducible(tmp_path: Path) -> None:
     stem = place([(0.1, 0.7)])

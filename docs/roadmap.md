@@ -35,9 +35,27 @@ unless Dean reorders.
 4. **#50** Effects benchmarks: delay throw, filter build, reverb wash, beat
    repeat. Then **#30**: Renoise takes for the acid line and the sidechain.
 5. **#68** Remix 1 for everyone: a free version with no private sounds, so a
-   fresh install can render the remix. `mph projects fill` covers the drums
-   already; the vocals and horn need a free recording in the same key and
-   tempo. Waits on Dean's decision.
+   fresh install can render the remix. Dean's answers (2026-11-15): CC-BY is
+   fine, and two variants. Three PRs, in order:
+   1. the fully synthesised variant: a 909 kit and the horn, all synths
+      (`love-train-remix-1-free-synthesised`, BM-LTFS-01 to 05; PR #71),
+      instrumental since Dean scrapped its machines' voices (2026-11-29;
+      a vocals session is #78). Dean rated BM-LTFS-01 low (2026-11-22), so
+      that block came first in both engines. The first version (2026-12-05)
+      has the kit and the horn fitted to sounds Dean chose (`mph match`,
+      ADR-0014), Surge XT explored for every voice (`scripts/surge_lab.py`),
+      and a Renoise take that plays Dean's Surge XT picks without
+      SuperCollider; BM-LTFS-01 passes in both engines. Next for it:
+      BM-LTFS-01's Surge XT voices fitted to the sound of BM-LTDJ-01, remix
+      1 itself without its vocals, in rounds until it sounds right to Dean
+      (2026-12-05), then Renoise's own devices and automation toward the
+      Detroit note, then
+      the other blocks in Renoise (#82), the lab's three missing picks
+      (#81) and kick 3 as a lead (#83);
+   2. the cleared-samples variant: vocal samples from Freesound and other
+      free sources, with a command that fetches them and a track-analysis
+      command;
+   3. SunVox takes of both.
 
 ## Later
 

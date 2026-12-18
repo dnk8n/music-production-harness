@@ -1,6 +1,6 @@
 ---
 name: cloud-checks
-description: Change and check this repo in a cloud (Linux) copy, before anything runs on Dean's Mac. Covers setting up the sandbox, real SuperCollider without a display, which tests run where, the spec gate's traps, and making pictures for the docs.
+description: Change and check this repo in a cloud (Linux) copy, before anything runs on Dean's Mac. Covers setting up the sandbox, real SuperCollider without a display, which tests run where, the spec gate's traps, dependency bumps, and making pictures for the docs.
 ---
 
 # Check changes in a cloud copy
@@ -67,6 +67,25 @@ bundle's README says.
   PID` shows where: per-hit work on a whole stem is the usual cause (the
   choke check took 17 minutes of a whole track until it cut before mixing
   to mono).
+
+## Dependency bumps
+
+- Dependabot's PRs each change the same lines of `uv.lock`, so the second
+  one conflicts. Take its line in `pyproject.toml` and run
+  `uv lock --upgrade-package NAME==VERSION` rather than mending the lock by
+  hand, then check that each package's entry matches Dependabot's.
+- Lock with a uv at least as new as Dependabot's, or the lock's `revision`
+  goes back (a sandbox's uv 0.11 wrote 3 where Dependabot writes 5,
+  2026-12-18). If `uv self update` refuses, `pip download uv` fetches the
+  newest wheel, and the `uv` inside it runs once unzipped.
+- Read the release notes for what a bump asks of us: the labeler's v7
+  renamed an input, which no check showed until the labels workflow got a
+  dry run on pull requests (REQ-PRC-04).
+- To show that a library bump changes no sound, render a block from a
+  worktree of `main` and from the branch, each with its own `HOME`, and
+  compare every file: `mph bench render BM-LTFS-01 --engine supercollider`
+  takes under a minute, both land in a folder named by the same digest,
+  and only `report.json`'s commit and time should differ.
 
 ## Before pushing
 

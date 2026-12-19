@@ -41,10 +41,14 @@ otherwise, and opens the browser at the Inbox, or at the view named after it
 When the app is already running on that port, the command opens the view
 there instead of failing; when another program holds the port, it says so
 and suggests `--port`. `mph catalogue browse` and `mph bench serve` open
-the Sounds and Projects views. Ctrl-C stops the app.
+the Sounds and Projects views. Ctrl-C stops the app and frees its port at
+once: `mph app` starts again straight away, while the browser's connections
+to the old one are still closing.
 - **Why:** Dean opens one thing for everything mph shows. Until now two
   commands opened one page at two tabs. Opening a view by its address lets
   an agent hand Dean a link or a command that lands where the work is.
+  Dean, 2026-12-19: started again right after Ctrl-C, the app sometimes
+  said the port was in use, because those connections held it.
 - **Verify:** test
 
 ### REQ-APP-02: Layers, each with one job
@@ -167,9 +171,12 @@ stars, tabs and lists, Escape closes what opened. The old shortcuts stay
 (`/` search, Space play or pause, ↑ and ↓ move through a list, `a` adds to
 the selection, `l` shows lineage, Escape stops). They never act while a
 text box has focus, never take Space or Enter from a focused control, and
-`?` lists them.
+`?` lists them. A link has no use for Space, so Space plays and pauses on
+one too: on the take tab just chosen, say.
 - **Why:** Dean works fast from the keyboard while listening. A shortcut
-  that fired while typing would play, or worse rate, by accident.
+  that fired while typing would play, or worse rate, by accident. Choosing
+  a take with the mouse leaves its tab focused, and Space there scrolled
+  the page instead of playing the take.
 - **Verify:** test
 
 ### REQ-APP-11: One way to make each component
@@ -359,7 +366,10 @@ journey changes here first, and its test changes with it.
 2. Playing a take plays it from the top, at matched loudness (REQ-FBK-01).
 3. Choosing another take while one plays switches to it from the top, or at
    the same moment when "Keep the playhead" is on; the address names the
-   take.
+   take. With that switch on, a paused take hands on its moment too: the
+   chosen take waits in the player at that moment, and Play or Space plays
+   it from there. After a take played to its end, the next starts from the
+   top.
 4. The chosen take shows its sounds, each playable alone and as the take's
    stem; the commit and branch it was rendered from; its Render and "Open in
    Renoise" buttons where they apply; its rating form; and its ratings so
@@ -367,6 +377,9 @@ journey changes here first, and its test changes with it.
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
   keeps one take's details on screen instead of every take's at once, and a
   measurements table compares them better than lists opened one by one.
+  Comparing one spot means pausing on it and switching (Dean, 2026-12-19:
+  the switch kept the moment only while a take played, unlike the old
+  page).
 - **Verify:** test
 
 ### REQ-UX-04: Rate a take

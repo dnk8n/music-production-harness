@@ -192,6 +192,27 @@ def test_booth_listens_on_127_0_0_1_only() -> None:
         sock.close()
 
 
+def test_it_starts_again_at_once_after_it_stops() -> None:
+    """Ctrl-C and `mph app` again (Dean, 2026-12-19): the old Booth's
+    connections, closed or still closing, don't hold the port."""
+    sock = server.listen(0)
+    port = sock.getsockname()[1]
+    closed = socket.create_connection(("127.0.0.1", port))
+    still_open = socket.create_connection(("127.0.0.1", port))
+    first, _ = sock.accept()
+    second, _ = sock.accept()
+    first.close()  # Booth closes first, so its end waits out TIME_WAIT
+    assert closed.recv(1) == b""
+    closed.close()
+    sock.close()  # stopped
+    try:
+        again = server.listen(port)
+        again.close()
+    finally:
+        second.close()
+        still_open.close()
+
+
 def test_is_booth_tells_booth_from_another_program(library: demo.Demo) -> None:
     other = socket.socket()
     other.bind(("127.0.0.1", 0))

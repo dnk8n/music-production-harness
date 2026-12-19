@@ -620,9 +620,12 @@ def keep_log(data_dir: Path) -> Path:
 
 
 def listen(port: int) -> Listening:
-    """A socket on 127.0.0.1 only (REQ-APP-16); OSError if the port is taken."""
+    """A socket on 127.0.0.1 only (REQ-APP-16); OSError if a program listens
+    on the port. Connections to a Booth that was just stopped don't hold it,
+    so Booth starts again at once (REQ-APP-01), as uvicorn's own sockets do."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind((guard.HOST, port))
         sock.listen(128)
     except OSError:

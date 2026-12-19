@@ -1,11 +1,12 @@
 """Booth's components in a real browser (REQ-APP-23): the player bar, the
 keyboard, take tabs, rating forms, drafts, open sections and the status
-area, each on the Components view, through the roles and names a screen
-reader would use."""
+area, each on the Components view (or a demo benchmark, where it needs a
+benchmark's takes), through the roles and names a screen reader would use."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
@@ -30,9 +31,28 @@ def audio_state(page: Page) -> dict[str, object]:
     state: dict[str, object] = page.evaluate(
         """() => { const a = document.querySelector('[data-audio]');
                    return {paused: a.paused, src: a.getAttribute('src') || '',
-                           volume: a.volume}; }"""
+                           volume: a.volume, time: a.currentTime}; }"""
     )
     return state
+
+
+def take_tab(page: Page, take: str) -> Locator:
+    return page.get_by_role("list", name="Takes").get_by_role(
+        "link", name=re.compile(rf"^{take}\b")
+    )
+
+
+def started_at(page: Page, act: Callable[[], object]) -> float:
+    """Where in the take the player starts playing, after ``act``."""
+    page.evaluate(
+        """() => { const a = document.querySelector('[data-audio]');
+                   window.startedAt = null;
+                   a.addEventListener('playing', () => { window.startedAt = a.currentTime; },
+                                      {once: true}); }"""
+    )
+    act()
+    page.wait_for_function("() => window.startedAt !== null")
+    return float(page.evaluate("() => window.startedAt"))
 
 
 def rating_form(page: Page, heading: str) -> Locator:
@@ -90,6 +110,45 @@ def test_space_plays_and_pauses_but_not_in_a_box_or_on_a_control(page: Page) -> 
     page.get_by_role("button", name="A button", exact=True).focus()
     page.keyboard.press(" ")
     expect(player(page).get_by_role("button", name="Play")).to_be_visible()
+    page.get_by_role("link", name="A link", exact=True).focus()  # a link has no use for Space
+    page.keyboard.press(" ")
+    expect(player(page).get_by_role("button", name="Pause")).to_be_visible()
+
+
+@pytest.mark.req("REQ-FBK-01")
+@pytest.mark.req("REQ-UX-03")
+def test_keep_the_playhead_hands_on_a_paused_takes_moment(page: Page) -> None:
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    bar = player(page)
+    page.get_by_role("button", name="Play renoise").click()
+    page.wait_for_function("() => document.querySelector('[data-audio]').currentTime > 1.5")
+    bar.get_by_role("button", name="Pause").click()
+    moment = float(str(audio_state(page)["time"]))
+    # Off, choosing another take leaves the paused take in the player ...
+    take_tab(page, "supercollider").click()
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    expect(bar.get_by_role("link", name=re.compile(r"· renoise$"))).to_be_visible()
+    # ... and on, playing another take starts it at the paused take's moment.
+    bar.get_by_label("Keep the playhead").check()
+    at = started_at(page, page.get_by_role("button", name="Play supercollider").click)
+    assert at == pytest.approx(moment, abs=0.05)
+    expect(bar.get_by_role("link", name=re.compile(r"· supercollider$"))).to_be_visible()
+
+
+@pytest.mark.req("REQ-FBK-01")
+@pytest.mark.req("REQ-UX-03")
+def test_after_a_take_played_to_its_end_the_next_starts_from_the_top(page: Page) -> None:
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    bar = player(page)
+    bar.get_by_label("Keep the playhead").check()
+    page.get_by_role("button", name="Play renoise").click()
+    page.wait_for_function("() => document.querySelector('[data-audio]').duration > 0")
+    bar.get_by_role("slider", name="Position").press("End")
+    page.wait_for_function("() => document.querySelector('[data-audio]').ended")
+    take_tab(page, "supercollider").click()
+    expect(bar.get_by_role("link", name=re.compile(r"· supercollider$"))).to_be_visible()
+    expect(bar.locator("[data-time]")).to_have_text("0:00")
+    assert started_at(page, lambda: page.keyboard.press(" ")) == pytest.approx(0, abs=0.05)
 
 
 @pytest.mark.req("REQ-APP-10")

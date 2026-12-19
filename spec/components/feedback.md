@@ -18,7 +18,7 @@ A/B toggle where the benchmark defines one (e.g. sidechain bypass). It is the
 Benchmarks tab of the sample browser (REQ-BRW-01), so sounds and renders are
 in one place. Each take starts from the top when played. A "Keep the
 playhead" switch (off by default) makes switching takes keep the moment
-instead, to compare one spot. A "Match loudness" switch (on by default)
+instead, whether the take was playing or paused, to compare one spot. A "Match loudness" switch (on by default)
 plays every take at the loudness of the quietest rendered take on the page
 (integrated LUFS, ITU-R BS.1770), by turning the player down, never by
 changing the files; a part played on its own gets its render's setting.

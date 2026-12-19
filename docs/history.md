@@ -319,6 +319,12 @@ end-to-end test in a real browser, axe-core checks every view against WCAG
 2.2 AA in light and dark at desktop and phone widths, and the spec gate
 asks an end-to-end test of each journey once the spec is built.
 
+Dean's first try, on 2026-12-19, found two things, fixed before the merge.
+"Keep the playhead" kept the moment only while a take played, though
+comparing one spot means pausing on it and switching takes, as the old page
+allowed; and `mph app`, run again right after Ctrl-C, sometimes found its
+port still held by the old app's closing connections.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

@@ -35,6 +35,8 @@ export function itemOf(element) {
 }
 
 export class BoothPlayer extends HTMLElement {
+  #from = null; // where the take loading starts, when it keeps the moment
+
   connectedCallback() {
     if (this.audio) return; // moved, not new
     this.audio = this.querySelector("[data-audio]");
@@ -60,7 +62,11 @@ export class BoothPlayer extends HTMLElement {
     this.stopButton.addEventListener("click", () => this.stop());
     this.seek.addEventListener("input", () => { this.audio.currentTime = Number(this.seek.value); });
     this.audio.addEventListener("timeupdate", () => this.#tick());
-    this.audio.addEventListener("loadedmetadata", () => this.#tick());
+    this.audio.addEventListener("loadedmetadata", () => {
+      if (this.#from !== null) this.audio.currentTime = this.#from;
+      this.#from = null;
+      this.#tick();
+    });
     this.audio.addEventListener("play", () => this.#state());
     this.audio.addEventListener("pause", () => this.#state());
     this.audio.addEventListener("ended", () => this.#state());
@@ -68,27 +74,46 @@ export class BoothPlayer extends HTMLElement {
 
   get playing() { return Boolean(this.current) && !this.audio.paused; }
 
-  get time() { return this.audio.currentTime || 0; }
+  // Where the player is: for a take still loading, where it will start.
+  get time() { return this.#from ?? (this.audio.currentTime || 0); }
 
-  // Play ``item``. The same thing again pauses or resumes it. Switching
-  // between takes of one benchmark keeps the moment when asked to.
+  get keeps() { return Boolean(this.switches.keep); }
+
+  // Play ``item``. The same thing again pauses or resumes it.
   play(item) {
     if (this.current && this.current.src === item.src) {
       this.toggle();
       return;
     }
-    const keep = this.switches.keep && this.playing && this.current.group
-      && this.current.group === item.group && this.current.key !== item.key;
-    const at = keep ? this.audio.currentTime : 0;
+    this.#load(item);
+    this.audio.play().catch(() => this.#state());
+    this.#state();
+  }
+
+  // Put ``item`` in the player, ready to play from where it starts.
+  cue(item) {
+    if (this.current && this.current.src === item.src) return;
+    this.#load(item);
+    this.#state();
+  }
+
+  // With "Keep the playhead" on, a take starts at the moment of the take of
+  // its benchmark it replaces, playing or paused (REQ-FBK-01); else, or
+  // after that take played to its end, from the top.
+  #start(item) {
+    const now = this.current;
+    const same = Boolean(now?.group) && now.group === item.group && now.key !== item.key;
+    return this.keeps && same && !this.audio.ended ? this.time : 0;
+  }
+
+  #load(item) {
+    const at = this.#start(item);
     this.current = item;
+    this.#from = at > 0 ? at : null;
     this.audio.src = item.src;
     this.#level();
-    if (at) {
-      this.audio.addEventListener("loadedmetadata", () => { this.audio.currentTime = at; }, { once: true });
-    }
-    this.audio.play().catch(() => this.#state());
     this.#say(item);
-    this.#state();
+    this.#tick();
   }
 
   toggle() {
@@ -102,6 +127,7 @@ export class BoothPlayer extends HTMLElement {
     this.audio.removeAttribute("src");
     this.audio.load();
     this.current = null;
+    this.#from = null;
     this.#say(null);
     this.#tick();
     this.#state();
@@ -135,10 +161,10 @@ export class BoothPlayer extends HTMLElement {
 
   #tick() {
     const length = Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
-    this.timeText.textContent = clock(this.audio.currentTime);
+    this.timeText.textContent = clock(this.time);
     this.lengthText.textContent = clock(length);
     this.seek.max = String(length);
-    this.seek.value = String(this.audio.currentTime || 0);
+    this.seek.value = String(this.time);
     this.seek.disabled = !this.current || !length;
   }
 

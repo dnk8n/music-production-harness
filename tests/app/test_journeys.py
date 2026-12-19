@@ -136,6 +136,25 @@ def test_compare_takes(page: Page) -> None:
         " return a.getAttribute('src') === src && a.currentTime > 1; }",
         arg=renoise["src"],
     )
+    # Paused, the chosen take waits at the moment, and Space on its tab plays
+    # it from there.
+    bar = page.get_by_role("region", name="Player")
+    bar.get_by_role("button", name="Pause").click()
+    moment = float(str(playing(page)["time"]))
+    tab(page, "supercollider").click()
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    expect(bar.get_by_role("link", name=re.compile(r"· supercollider$"))).to_be_visible()
+    expect(bar.get_by_role("button", name="Play")).to_be_visible()
+    expect(bar.locator("[data-time]")).to_have_text(f"{int(moment) // 60}:{int(moment) % 60:02d}")
+    expect(tab(page, "supercollider")).to_be_focused()
+    page.keyboard.press(" ")
+    page.wait_for_function(
+        "([src, at]) => { const a = document.querySelector('[data-audio]');"
+        " return a.getAttribute('src') === src && !a.paused && a.currentTime >= at; }",
+        arg=[switched["src"], moment],
+    )
+    tab(page, "renoise").click()
+    expect(page).to_have_url(re.compile(r"\?take=renoise$"))
     # 4. The chosen take shows its sounds, where it was made, its buttons, its
     #    rating form and its ratings so far.
     panel = page.get_by_role("region", name=re.compile(r"^renoise"))

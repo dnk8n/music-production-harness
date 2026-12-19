@@ -9,10 +9,11 @@ import { BoothPlayer, clock, itemOf } from "/static/player.js";
 const DRAFT = "booth.draft:"; // a form's unsaved choices and notes (REQ-APP-12)
 const OPEN = "booth.open:"; // which sections Dean left open (REQ-APP-12)
 // A box Dean types in, where no shortcut acts, and a control, which keeps
-// its own Space (REQ-APP-10).
+// its own Space (REQ-APP-10). A link doesn't use Space, so on a link, a take
+// tab say, Space plays and pauses.
 const TYPING = "textarea, select, [contenteditable]:not([contenteditable='false']), "
   + "input:not([type=radio], [type=checkbox], [type=range], [type=button], [type=submit], [type=reset])";
-const CONTROL = "a[href], button, summary, input, audio, video, [tabindex]:not([tabindex='-1'])";
+const CONTROL = "button, summary, input, audio, video, [tabindex]:not([tabindex='-1'])";
 const scrolls = new Map(); // address -> where the page was scrolled to, for Back
 
 // --- small helpers ---------------------------------------------------------------------
@@ -71,14 +72,17 @@ class BoothTabs extends HTMLElement {
 customElements.define("booth-player", BoothPlayer);
 customElements.define("booth-tabs", BoothTabs);
 
-// Choosing another take while one of the benchmark's takes plays switches
-// the player to it (REQ-UX-03); the link itself shows the take.
+// Choosing another take of the benchmark in the player switches the player
+// to it (REQ-UX-03): playing, it plays on, from the top or, with "Keep the
+// playhead" on, at the same moment; paused with that switch on, it waits at
+// the moment, so Play or Space plays the take on show. The link itself shows
+// the take.
 function switchTake(tab) {
   const now = player();
-  if (!now.playing || !tab.dataset.src) return;
-  if (now.current.group && now.current.group === tab.dataset.group && now.current.src !== tab.dataset.src) {
-    now.play(itemOf(tab));
-  }
+  if (!now.current?.group || !tab.dataset.src) return;
+  if (now.current.group !== tab.dataset.group || now.current.src === tab.dataset.src) return;
+  if (now.playing) now.play(itemOf(tab));
+  else if (now.keeps) now.cue(itemOf(tab));
 }
 
 // --- rating forms (REQ-UX-04, REQ-UX-05) -----------------------------------------------

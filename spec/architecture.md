@@ -50,6 +50,7 @@
 | mastering | Loudness, true peak, delivery QA | [mastering.md](components/mastering.md) | 4 |
 | query channel | Read-only tools through which Claude asks about the catalogue, benchmarks, renders and health | [query-channel.md](components/query-channel.md) | 3 |
 | Booth, the companion app | The local web app: what needs Dean's ear, takes and ratings, sounds, ideas, health, an HTTP API; later briefs and knobs | [companion-app.md](components/companion-app.md) | 3 (replaces the browser and the listening page) |
+| briefs | A brief assembled into a project from parts, with no model call; its level says who may fill a gap | [briefs.md](components/briefs.md) | 3 (issue #79) |
 
 ## Boundaries
 

@@ -113,6 +113,20 @@ to.
   only the context it needs.
 - **Verify:** inspect
 
+### REQ-PRC-08: What an agent makes twice becomes reuse
+A choice an agent makes a second time (a pattern, a sound, a mix move, a
+form, the answer to one of Dean's notes) becomes a part
+(spec/components/briefs.md), a rule in the spec, a knob or a level-1
+method, in the same pull request. An agent working on a brief at level 2 or
+3 makes what is missing as parts, not as edits to one project (REQ-ASM-06).
+- **Why:** Dean, 2026-12-04: "We need to design a system where AI in the
+  loop is minimal to non-existent." About three quarters of the agents'
+  tokens went on reading long conversations again while they did music
+  work by hand (#79). A choice turned into data or code costs tokens once,
+  and every later brief that reuses it costs none. Dean, 2026-12-05, on
+  level 3: "focus is on codifying new knowledge into reuse by 1 and 2."
+- **Verify:** inspect
+
 ## Labels
 
 | Group | Labels | Meaning |

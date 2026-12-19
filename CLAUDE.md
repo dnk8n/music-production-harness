@@ -93,3 +93,6 @@ this and create a track"), follow the `new-track` skill
     carry on. So project memory is only an index: start each task from its
     issue or PR, and read only the spec, skills and docs it needs (Dean,
     2026-11-21).
+16. **What an agent makes twice becomes reuse** (REQ-PRC-08): a part, a
+    rule, a knob or a level-1 method, in the same PR, so the next brief
+    needs no model for it (spec/components/briefs.md, ADR-0017).

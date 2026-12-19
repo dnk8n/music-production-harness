@@ -3,7 +3,7 @@
 // keyboard, drafts, open sections and saving a copy. They compute no domain
 // fact: what a rating means and how loud a take plays come with the page.
 
-import "/static/vendor/htmx/htmx.esm.js";
+import htmx from "/static/vendor/htmx/htmx.esm.js";
 import { BoothPlayer, clock, itemOf } from "/static/player.js";
 
 const DRAFT = "booth.draft:"; // a form's unsaved choices and notes (REQ-APP-12)
@@ -296,6 +296,7 @@ document.addEventListener("click", (event) => {
   const hit = (selector) => event.target.closest?.(selector);
   let found;
   if ((found = hit("[data-play]"))) player().play(itemOf(found));
+  else if ((found = hit("button.play[aria-disabled=true]"))) sayWhyOff(found);
   else if ((found = hit("booth-tabs a[data-src]"))) switchTake(found);
   else if ((found = hit("[data-copy]"))) copy(found);
   else if ((found = hit("[data-insert-time]"))) insertTime(found);
@@ -343,6 +344,47 @@ document.addEventListener("toggle", (event) => {
     store(OPEN + section.dataset.section, section.open);
   }
 }, true);
+
+// --- what isn't on disk (REQ-UX-03) ---------------------------------------------------
+
+// A sound, part or take that isn't on disk has its play button off, tied to
+// a note that says why, with the command that makes it again. Pressing the
+// button says it too. Coming back to Booth, to its window or its tab, looks
+// again, so what was made meanwhile can be played. The look waits while
+// anything Dean did is on its way, and its answer is dropped if Dean has
+// moved on or done something since, so it never undoes what that showed.
+const LOOK = "HX-Booth-Look-Again";
+let look = null; // the look on its way: the address it asked for, and what Dean had done
+let done = 0; // requests Dean's own actions started
+
+function sayWhyOff(button) {
+  say(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent ?? "");
+}
+
+function here() {
+  return location.pathname + location.search;
+}
+
+function lookAgain() {
+  if (look || document.hidden || document.querySelector("[aria-busy=true]")) return;
+  if (!document.querySelector("#main [data-gone]")) return;
+  look = { at: here(), done };
+  htmx.ajax("GET", look.at, {
+    source: "#main", target: "#main", select: "#main", swap: "outerMorph", headers: { [LOOK]: "true" },
+  }).catch(() => {}).finally(() => { look = null; });
+}
+
+window.addEventListener("focus", lookAgain);
+document.addEventListener("visibilitychange", lookAgain);
+
+document.addEventListener("htmx:before:request", (event) => {
+  if (!event.detail.ctx?.request?.headers?.[LOOK]) done += 1;
+});
+
+document.addEventListener("htmx:before:swap", (event) => {
+  if (!event.detail.ctx?.request?.headers?.[LOOK]) return;
+  if (!look || look.at !== here() || look.done !== done) event.preventDefault();
+});
 
 // --- after htmx changes the page -------------------------------------------------------
 

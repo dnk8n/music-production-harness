@@ -96,7 +96,7 @@ def test_find_a_benchmark(page: Page) -> None:
 @pytest.mark.req("REQ-UX-03")
 @pytest.mark.req("REQ-FBK-01")
 @pytest.mark.req("REQ-APP-08")
-def test_compare_takes(page: Page) -> None:
+def test_compare_takes(page: Page, served: Served) -> None:
     # 1. Title, id, what to hear; a tab per take with its stars and standing;
     #    every take's measurements side by side.
     page.goto("/benchmarks/BM-DEMO-01")
@@ -159,14 +159,44 @@ def test_compare_takes(page: Page) -> None:
     #    rating form and its ratings so far.
     panel = page.get_by_role("region", name=re.compile(r"^renoise"))
     expect(panel).to_contain_text("from 5eed0dd on main")
+    expect(panel.get_by_role("button", name="Open renoise in Renoise")).to_be_visible()
+    expect(panel.get_by_role("form", name="Rate renoise")).to_be_visible()
+    expect(panel.get_by_text("Your ratings so far (1)")).to_be_visible()
+    hear_its_sounds(page, served, panel)
+
+
+def hear_its_sounds(page: Page, served: Served, panel: Locator) -> None:
+    """REQ-UX-03's step 4 for the renoise take's sounds: each plays alone and
+    as its part, and one that isn't on disk says how to get it back."""
     panel.get_by_text("Sounds used (4)").click()
     sounds = panel.get_by_role("region", name="Sounds used in renoise")
     expect(sounds.get_by_role("rowheader")).to_have_text(["kick", "clap", "chh", "ohh"])
     sounds.get_by_role("button", name="Play the kick part of renoise").click()
     assert "/stems/kick.wav" in str(playing(page)["src"])
-    expect(panel.get_by_role("button", name="Open renoise in Renoise")).to_be_visible()
-    expect(panel.get_by_role("form", name="Rate renoise")).to_be_visible()
-    expect(panel.get_by_text("Your ratings so far (1)")).to_be_visible()
+    # A sound on its own is the one the take played: a plug-in's hit, as its
+    # render kept it.
+    sounds.get_by_role("button", name="Play the ohh sound on its own").click()
+    assert str(playing(page)["src"]).endswith("/sounds/ohh.wav")
+    # A part that isn't on disk is off, tied to the command that makes it
+    # again, and coming back to Booth turns it on once it is there.
+    clap = served.render_file("BM-DEMO-01", "renoise", "stems/clap.wav")
+    made = clap.read_bytes()
+    clap.unlink()
+    page.reload()
+    off = sounds.get_by_role("button", name="The clap part of renoise isn't on disk now")
+    said = (
+        "A part isn't on disk now. Render the take again to make it:"
+        " mph bench render BM-DEMO-01 --variant renoise --force-rerender"
+    )
+    expect(off).to_have_attribute("aria-disabled", "true")
+    expect(off).to_have_accessible_description(said)
+    off.click(force=True)  # aria-disabled, so it can still be found, and says why
+    expect(page.get_by_role("status")).to_have_text(said)
+    assert playing(page)["src"] == ""  # it played nothing
+    clap.write_bytes(made)
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(sounds.get_by_role("button", name="Play the clap part of renoise")).to_be_visible()
+    expect(panel.get_by_text("isn't on disk now")).to_have_count(0)
 
 
 @pytest.mark.req("REQ-UX-04")

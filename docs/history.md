@@ -319,13 +319,20 @@ end-to-end test in a real browser, axe-core checks every view against WCAG
 2.2 AA in light and dark at desktop and phone widths, and the spec gate
 asks an end-to-end test of each journey once the spec is built.
 
-Dean's first try, on 2026-12-19, found three things, fixed before the
+Dean's first try, on 2026-12-19, found four things, fixed before the
 merge. "Keep the playhead" kept the moment only while a take played, though
 comparing one spot means pausing on it and switching takes, as the old page
 allowed. A take's parts always started from the top, though they share its
 timeline; now they keep the moment too, so one part can be followed from
-take to take. And `mph app`, run again right after Ctrl-C, sometimes found
-its port still held by the old app's closing connections.
+take to take. `mph app`, run again right after Ctrl-C, sometimes found its
+port still held by the old app's closing connections. And BM-LTFS-05's
+"sound" buttons did nothing: a Surge XT voice's hash names its patch, not a
+sound in the catalogue (the old page has the same fault). Booth now plays
+the sound the render made for a synth or plug-in voice, and a sound or part
+that isn't on disk has its button off, with the command that makes it
+again, which for a rendered take must force the render: Booth's note for a
+pruned take, and `mph bench export`'s, named a plain render, which skips a
+take that hasn't changed.
 
 ## Outside the repo
 

@@ -19,6 +19,8 @@
     <a href="/components">A link</a>
   </p>
   <p>{{ ui.command(view.command) }}</p>
+  <p class="actions">{{ ui.play_off("sound", "A sound that isn't on disk now", "gone-render-component") }}</p>
+  {{ ui.gone(view.gone, "component", live=false) }}
 </section>
 
 <section aria-labelledby="c-stars"><h2 id="c-stars">Stars</h2>

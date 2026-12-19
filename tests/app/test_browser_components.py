@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable
 
 import pytest
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from mph.bench import ratings
 from tests.app.conftest import Served
@@ -286,10 +286,90 @@ def test_plus_time_adds_the_players_time_where_the_caret_was(page: Page) -> None
 def test_copy_puts_a_command_on_the_clipboard(page: Page, served: Served) -> None:
     page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=served.url)
     components(page)
-    page.get_by_role("button", name="Copy").click()
+    page.get_by_role("button", name="Copy").first.click()
     said = "Copied: mph bench render BM-DEMO-01 --variant renoise"
     expect(page.get_by_role("status")).to_have_text(said)
     assert page.evaluate("navigator.clipboard.readText()") == said.removeprefix("Copied: ")
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-11")
+def test_a_sound_that_isnt_on_disk_has_its_button_off_and_says_why(page: Page) -> None:
+    components(page)
+    off = page.get_by_role("button", name="A sound that isn't on disk now")
+    said = (
+        "A sound isn't on disk now. Render the take again to make it:"
+        " mph bench render BM-DEMO-01 --variant renoise --force-rerender"
+    )
+    expect(off).to_be_disabled()  # aria-disabled: it can still be found, and says why
+    expect(off).to_have_accessible_description(said)
+    off.focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("status")).to_have_text(said)
+    expect(player(page).get_by_text("Nothing playing")).to_be_visible()
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-12")
+def test_coming_back_to_booth_turns_a_sound_on_and_nothing_moves(
+    page: Page, served: Served
+) -> None:
+    """The look again changes only what changed: the take plays on, the
+    sounds stay open, and the notes keep their words and the caret."""
+    hat = served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav")
+    made = hat.read_bytes()
+    hat.unlink()
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    page.get_by_text("Sounds used (4)").click()
+    sounds = page.get_by_role("region", name="Sounds used in renoise")
+    expect(sounds.get_by_role("button", name="The ohh sound isn't on disk now")).to_be_disabled()
+    page.get_by_role("button", name="Play renoise").click()
+    notes = rating_form(page, "Rate renoise").get_by_label("What you heard")
+    notes.fill("0:02 the hats")
+    before = page.evaluate("window.scrollY")
+    hat.write_bytes(made)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(sounds.get_by_role("button", name="Play the ohh sound on its own")).to_be_visible()
+    expect(page.locator("details[data-section=sounds]")).to_have_attribute("open", "")
+    expect(notes).to_be_focused()
+    expect(notes).to_have_value("0:02 the hats")
+    assert page.evaluate("window.scrollY") == before
+    state = audio_state(page)
+    assert not state["paused"] and str(state["src"]).endswith("/BM-DEMO-01.wav")
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-12")
+def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, served: Served) -> None:
+    served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav").unlink()
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    held: list[Route] = []
+    page.route(
+        re.compile(r"\?take=renoise$"),
+        lambda route: (
+            held.append(route)
+            if route.request.headers.get("hx-booth-look-again")
+            else route.continue_()
+        ),
+    )
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    for _ in range(250):
+        if held:
+            break
+        page.wait_for_timeout(20)
+    assert held, "coming back to Booth didn't look again"
+    take_tab(page, "supercollider").click()
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    page.evaluate(
+        """() => { window.looked = new Promise((done) => document.addEventListener(
+                     'htmx:finally:request', (e) => {
+                       const asked = e.detail.ctx?.request?.headers ?? {};
+                       if (asked['HX-Booth-Look-Again']) done(); })); }"""
+    )
+    held[0].continue_()
+    page.evaluate("window.looked")
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    expect(page.get_by_role("heading", level=3).first).to_contain_text("supercollider")
 
 
 @pytest.mark.req("REQ-APP-13")

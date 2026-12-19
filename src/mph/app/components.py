@@ -44,6 +44,7 @@ class ComponentsView:
     history: tuple[HistoryLine, ...]
     ideas: tuple[IdeaRow, ...]
     command: str
+    gone: views.Gone
     empty: str
     problem: str
 
@@ -152,6 +153,11 @@ def view() -> ComponentsView:
             ),
         ),
         "mph bench render BM-DEMO-01 --variant renoise",
+        views.Gone(
+            views.RENDER,
+            "A sound isn't on disk now. Render the take again to make it:",
+            "mph bench render BM-DEMO-01 --variant renoise --force-rerender",
+        ),
         "Nothing here yet.",
         "Something went wrong, and this says what to do.",
     )

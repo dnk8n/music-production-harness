@@ -21,6 +21,22 @@
 </button>
 {%- endmacro %}
 
+{#- A play button for something that isn't on disk now: off, and tied to the
+    note that says why and how to make it again (REQ-UX-03). -#}
+{% macro play_off(words, label, why) -%}
+<button type="button" class="play" aria-disabled="true" aria-label="{{ label }}" aria-describedby="{{ why }}">
+  <span class="icon" aria-hidden="true">▶</span> {{ words }}
+</button>
+{%- endmacro %}
+
+{#- Something a take needs that isn't on disk now, and the command that
+    makes it again. Its off buttons point at the words and the command, but
+    not at Copy. Coming back to Booth looks again, unless it is only shown. -#}
+{% macro gone(g, take, live=true) -%}
+<p class="gone"{% if live %} data-gone{% endif %}><span id="gone-{{ g.key }}-{{ take }}">{{ g.said }}{% if g.command %} <code>{{ g.command }}</code>{% endif %}</span>
+  {%- if g.command %} <button type="button" class="quiet" data-copy="{{ g.command }}">Copy</button>{% endif %}</p>
+{%- endmacro %}
+
 {% macro stars(n) -%}
 <span class="stars" role="img" aria-label="{{ n | star_words }} of 5">{{ n | stars }}</span>
 {%- endmacro %}

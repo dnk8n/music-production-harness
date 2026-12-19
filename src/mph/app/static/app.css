@@ -172,6 +172,7 @@ textarea { display: block; width: 100%; resize: vertical; }
 .problem { color: var(--bad); background: var(--bad-bg); border: 1px solid var(--bad); border-radius: 6px; padding: 0.5rem 0.75rem; }
 .note { border-left: 3px solid var(--line); padding-left: 0.75rem; color: var(--muted); }
 .command { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; max-width: 100%; }
+.gone code { display: inline-block; max-width: 100%; } /* a command moves to the next line whole */
 
 .badges { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.25rem 0; }
 .badge { display: inline-block; max-width: 100%; padding: 0.05rem 0.55rem; border: 1px solid currentColor; border-radius: 0.8rem; font-size: 0.85rem; }

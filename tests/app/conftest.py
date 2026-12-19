@@ -16,7 +16,7 @@ from playwright.sync_api import Browser, Page, sync_playwright
 from starlette.testclient import TestClient
 
 from mph.app import demo, server
-from mph.bench import projects
+from mph.bench import feedback, projects
 from tests.app import browser, live
 
 PORT = 8765
@@ -77,6 +77,12 @@ class Served:
 
     url: str
     library: demo.Demo
+
+    def render_file(self, benchmark_id: str, take: str, name: str) -> Path:
+        """A file of a take's newest render, to take away or put back."""
+        report = feedback.latest(self.library.lib.renders, benchmark_id, take)
+        assert report is not None
+        return self.library.lib.renders / benchmark_id / str(report["score_hash"]) / name
 
 
 @pytest.fixture(scope="session")

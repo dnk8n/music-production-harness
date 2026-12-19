@@ -261,6 +261,13 @@ class Take:
     pruned: bool = False  # its audio was pruned since (REQ-RET-02)
     song: bool = False  # it saved a Renoise song
     inputs: str = "a"  # what made it: a different value is a render again
+    plugged: tuple[str, ...] = ()  # voices that play a plug-in's patch (REQ-REN-15)
+
+    @property
+    def synths(self) -> bool:
+        """Every voice is a SuperCollider synth: the SuperCollider takes that
+        don't pick their sounds from the catalogue."""
+        return self.engine == "supercollider" and self.variant != "fresh-take"
 
 
 def _hash(*parts: object) -> str:
@@ -320,6 +327,9 @@ def _render(
         _wav(folder / delivery, master)
         for voice, part in stems.items():
             _wav(folder / "stems" / f"{voice}.wav", [take.loudness * s / peak for s in part])
+        for voice in voices:  # a synth's one-shot or a plug-in's hit, as a render keeps it
+            if take.synths or voice in take.plugged:
+                _wav(folder / feedback.made_sound(voice), _drum(voice, take.tone), 0.5)
     files: dict[str, Any] = {
         "master": "master.wav",
         "stems": [f"stems/{v}.wav" for v in voices],
@@ -342,20 +352,7 @@ def _render(
         "checkout": {"commit": COMMIT, "branch": "main", "uncommitted": False},
         "bpm": bpm,
         "bars": bars,
-        "kit": [
-            {
-                "voice": v,
-                "sound": f"demo {ROLES[v].replace('_', ' ')}"
-                if take.engine == "renoise" or take.variant == "fresh-take"
-                else f"mph_{v} (a SuperCollider synth)",
-                "hash": kit[v] if take.engine == "renoise" or take.variant == "fresh-take" else "",
-                "licence": LICENCE,
-                "why": f"The demo kit's {ROLES[v].replace('_', ' ')}.",
-                "request": {"role": ROLES[v]},
-                "gain_db": round(-1.5 * n, 1),
-            }
-            for n, v in enumerate(voices)
-        ],
+        "kit": [_used(take, v, round(-1.5 * n, 1), kit) for n, v in enumerate(voices)],
         "measurements": _measurements(take),
         "passed": not take.failing,
         "levels": {"integrated_lufs": _lufs(master), "true_peak_dbtp": -1.0},
@@ -366,6 +363,37 @@ def _render(
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", "utf-8")
     return report
+
+
+def _used(take: Take, voice: str, gain_db: float, kit: Mapping[str, str]) -> dict[str, Any]:
+    """What a take's report says played a voice: a sample from the catalogue,
+    a SuperCollider synth, or a plug-in's patch, whose hash is the patch's and
+    not a sound the catalogue has (REQ-REN-15)."""
+    role = ROLES[voice].replace("_", " ")
+    used: dict[str, Any] = {
+        "voice": voice,
+        "sound": f"demo {role}",
+        "hash": kit[voice],
+        "licence": LICENCE,
+        "why": f"The demo kit's {role}.",
+        "request": {"role": ROLES[voice]},
+        "gain_db": gain_db,
+    }
+    if take.synths:
+        used |= {"sound": f"mph_{voice} (a SuperCollider synth)", "hash": ""}
+    if voice in take.plugged:
+        used |= {
+            "sound": f"Surge XT: patches_demo/Demo {role}.fxp",
+            "turned": [],
+            "routed": [],
+            "formulae": [],
+            "transpose": 0,
+            "ducked": False,
+            "hash": _hash("patch", voice),
+            "why": f"A made-up Surge XT patch for the {role}.",
+            "chance": False,
+        }
+    return used
 
 
 def _measurements(take: Take) -> list[dict[str, Any]]:
@@ -465,7 +493,7 @@ def _drums(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
         pinned={v: kit[v] for v in four},
     )
     for take in (
-        Take("renoise", "in Renoise", "renoise", 0.9, minute=10, song=True),
+        Take("renoise", "in Renoise", "renoise", 0.9, minute=10, song=True, plugged=("ohh",)),
         Take("supercollider", "in SuperCollider", "supercollider", 0.6, tone=1.2, minute=11),
         Take(
             "synth-kit",

@@ -17,14 +17,11 @@
   <div class="panel" id="take-panel" role="region" aria-labelledby="take-heading">
     <h3 id="take-heading">{{ t.name }} <span class="title">{{ t.title }}</span></h3>
     {{ ui.badges(t.badges) }}
-    {% if not t.rendered %}
-    <p>Not rendered yet. Render it in the terminal: {{ ui.command(t.render_command) }}</p>
-    {% elif t.pruned %}
-    <p>Its audio was pruned to save space. Render it again in the terminal: {{ ui.command(t.render_command) }}</p>
-    {% endif %}
+    {% if t.missing %}{{ ui.gone(t.missing, t.name) }}{% endif %}
     {% if t.rendered %}
     <p class="actions">
-      {% if t.play %}{{ ui.play(t.play, "Play " ~ t.name) }}{% endif %}
+      {% if t.play %}{{ ui.play(t.play, "Play " ~ t.name) }}
+      {% elif t.missing %}{{ ui.play_off("Play " ~ t.name, "Play " ~ t.name ~ ": its audio isn't on disk now", "gone-" ~ t.missing.key ~ "-" ~ t.name) }}{% endif %}
       {% if t.saved %}
       <a class="button" href="{{ t.saved.bundle }}" download="{{ t.saved.bundle_as }}" data-save
          title="Save this take with its stems, sounds, code or song and project, where you like">Save a copy</a>
@@ -57,14 +54,17 @@
             <td>{{ s.why }}</td>
             <td>{{ s.level }}</td>
             <td class="plays">
-              {% if s.alone %}{{ ui.play(s.alone, "sound", "Play the " ~ s.voice ~ " sound on its own") }}{% endif %}
-              {% if s.stem %}{{ ui.play(s.stem, "part", "Play the " ~ s.voice ~ " part of " ~ t.name) }}{% endif %}
+              {% if s.alone %}{{ ui.play(s.alone, "sound", "Play the " ~ s.voice ~ " sound on its own") }}
+              {% elif s.alone_gone %}{{ ui.play_off("sound", "The " ~ s.voice ~ " sound isn't on disk now", "gone-" ~ s.alone_gone ~ "-" ~ t.name) }}{% endif %}
+              {% if s.stem %}{{ ui.play(s.stem, "part", "Play the " ~ s.voice ~ " part of " ~ t.name) }}
+              {% elif s.stem_gone %}{{ ui.play_off("part", "The " ~ s.voice ~ " part of " ~ t.name ~ " isn't on disk now", "gone-render-" ~ t.name) }}{% endif %}
             </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
       </div>
+      {% for g in t.gone %}{{ ui.gone(g, t.name) }}{% endfor %}
     </details>
     {% endif %}
     {% if t.form %}

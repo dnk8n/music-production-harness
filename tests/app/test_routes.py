@@ -569,6 +569,45 @@ def test_a_take_streams_from_disk_with_byte_ranges(client: TestClient, library: 
     assert stem is not None and client.get(stem.src).status_code == 200
 
 
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-09")
+def test_every_button_that_is_off_points_at_the_note_that_says_why(
+    client: TestClient, library: demo.Demo
+) -> None:
+    report = feedback.latest(library.lib.renders, "BM-DEMO-01", "renoise")
+    assert report is not None
+    folder = library.lib.renders / "BM-DEMO-01" / str(report["score_hash"])
+    (folder / "sounds" / "ohh.wav").unlink()
+    (folder / "stems" / "kick.wav").unlink()
+    (library.root / "sounds" / "Demo Kit" / "demo clap.wav").unlink()
+    for address in (
+        "/benchmarks/BM-DEMO-01?take=renoise",  # a sound, a part and a sample gone
+        "/benchmarks/BM-DEMO-02?take=renoise",  # pruned: the take and its parts
+        "/components",
+    ):
+        text = client.get(address).text
+        off = re.findall(r'aria-disabled="true"[^>]*aria-describedby="([^"]+)"', text)
+        ids = set(re.findall(r'\bid="([^"]+)"', text))
+        assert off and set(off) <= ids, address
+    page = client.get("/benchmarks/BM-DEMO-01?take=renoise").text
+    assert page.count("data-gone") == 2  # one note for the render, one for the library
+    assert "--force-rerender" in page and "mph catalogue scan" in page
+
+
+@pytest.mark.req("REQ-APP-19")
+@pytest.mark.req("REQ-FBK-05")
+def test_a_renders_own_sound_for_a_voice_is_served(client: TestClient, library: demo.Demo) -> None:
+    """A plug-in voice's sound is the hit its render kept, not a catalogue
+    sound (Dean, 2026-12-19: BM-LTFS-05's "sound" didn't play)."""
+    found = views.benchmark_view(library.lib, "BM-DEMO-01")
+    assert found is not None and found.chosen is not None
+    hat = found.chosen.sounds[3]
+    assert hat.voice == "ohh" and hat.alone is not None
+    answer = client.get(hat.alone.src)
+    assert answer.status_code == 200 and answer.content[:4] == b"RIFF"
+    assert client.get(hat.alone.src.replace("ohh.wav", "rim.wav")).status_code == 404
+
+
 @pytest.mark.req("REQ-APP-19")
 @pytest.mark.parametrize(
     "address",
@@ -576,6 +615,8 @@ def test_a_take_streams_from_disk_with_byte_ranges(client: TestClient, library: 
         "/audio/renders/BM-DEMO-01/0000000000000000/take.wav",
         "/audio/renders/BM-DEMO-01/{hash}/../../secrets.wav",
         "/audio/renders/BM-DEMO-01/{hash}/not-in-the-report.wav",
+        "/audio/renders/BM-DEMO-01/{hash}/sounds/rim.wav",
+        "/audio/renders/BM-DEMO-01/{hash}/sounds/..%2Freport.json",
     ],
 )
 def test_only_files_a_report_lists_are_served(

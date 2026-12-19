@@ -122,6 +122,29 @@ def test_only_listed_render_files_are_served(app: browse.App) -> None:
         assert app.handle(path, LOCAL).status == HTTPStatus.NOT_FOUND, path
 
 
+@pytest.mark.req("REQ-FBK-05")
+def test_a_renders_own_sound_for_each_voice_of_its_kit_can_be_served(tmp_path: Path) -> None:
+    """A synth's one-shot or a plug-in's hit, as the render kept it: only for a
+    voice of its kit, and only by a name that is safe as a file name."""
+    folder = fake_render(tmp_path)
+    report = json.loads((folder / "report.json").read_text())
+    report["kit"] = [{"voice": "kick"}, {"voice": "../secret"}, {"voice": "hat\n"}, {}]
+    (folder / "report.json").write_text(json.dumps(report))
+    (folder / "sounds").mkdir()
+    for name in ("kick", "snare"):
+        (folder / "sounds" / f"{name}.wav").write_bytes(b"RIFF....sound")
+    assert feedback.made_sounds(report) == ["sounds/kick.wav"]
+    renders = tmp_path / "renders"
+    kick = feedback.playable(renders, "BM-DRUM-02", HASH, "sounds/kick.wav")
+    assert kick == folder / "sounds" / "kick.wav"
+    for name in ("sounds/snare.wav", "sounds/../secret.wav", "sounds/hat\n.wav", "sounds/.wav"):
+        assert feedback.playable(renders, "BM-DRUM-02", HASH, name) is None, name
+    assert feedback.kept(renders, report, "sounds/kick.wav")
+    (folder / "sounds" / "kick.wav").unlink()
+    assert feedback.playable(renders, "BM-DRUM-02", HASH, "sounds/kick.wav") is None
+    assert not feedback.kept(renders, report, "sounds/kick.wav")
+
+
 def test_undecodable_render_is_explained(tmp_path: Path) -> None:
     data = tmp_path / "data"
     fake_render(data)
@@ -648,7 +671,8 @@ def test_export_says_what_to_render_and_never_writes_into_a_source(
     folder = fake_render(tmp_path / "data")
     (folder / "BM-DRUM-02.aiff").unlink()  # pruned (REQ-RET-01)
     assert run_cli(tmp_path, "export", "BM-DRUM-02", "--to", str(out)) == 1
-    assert "pruned: run `mph bench render BM-DRUM-02 --variant renoise`" in capsys.readouterr().out
+    said = "pruned: run `mph bench render BM-DRUM-02 --variant renoise --force-rerender`"
+    assert said in capsys.readouterr().out  # a plain render skips it (REQ-BEN-14)
     assert not out.exists()
     assert run_cli(tmp_path, "export", "BM-NOPE", "--to", str(out)) == 2
     library = tmp_path / "library"

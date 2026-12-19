@@ -6,10 +6,10 @@ rating that stands for it (``ratings``: stars, resolved or unresolved, and
 whether it was rendered again since). Ratings are stored in the catalogue DB
 against the render's score hash, so each one points at exactly what was
 heard; a rating for the whole benchmark is stored once per take
-(REQ-FBK-02). Only files listed in a render's own report can be served
-(REQ-FBK-05). The query channel reads the same listing, plus what other
-branches rendered (REQ-QRY-09), and the standard takes a score no longer
-makes, as retired.
+(REQ-FBK-02). Only files listed in a render's own report can be served, and
+the sound alone it made for each voice of its kit (REQ-FBK-05). The query
+channel reads the same listing, plus what other branches rendered
+(REQ-QRY-09), and the standard takes a score no longer makes, as retired.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from mph.catalogue.scanner import utc_now
 
 RENDER_HASH = re.compile(r"^[0-9a-f]{16}$")
 BENCHMARK_ID = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")  # safe as a folder name
+VOICE = re.compile(r"[A-Za-z0-9_-]+")  # safe as a file name, whole (fullmatch)
 ELSEWHERE = "Not in this checkout"  # the project of a benchmark only another branch defines
 NOT_RENDERED = "not rendered"
 RETIRED = "retired"  # a standard take this checkout's score no longer makes (REQ-QRY-09)
@@ -257,8 +259,27 @@ def save_copy(renders: Path, benchmark_id: str, render_hash: str) -> tuple[Path,
     return path, saved_name(report, path.suffix)
 
 
+def made_sound(voice: str) -> str:
+    """Where a render keeps the sound it made for a voice, heard alone: a
+    synth's one-shot or a plug-in's hit (REQ-FBK-05, REQ-UX-03). A sample's
+    is the catalogue's own file."""
+    return f"sounds/{voice}.wav"
+
+
+def made_sounds(report: dict[str, Any]) -> list[str]:
+    """The sound alone a render may have made for each voice of its kit."""
+    voices = (str(k.get("voice", "")) for k in report.get("kit", []))
+    return [made_sound(v) for v in voices if VOICE.fullmatch(v)]
+
+
+def kept(renders: Path, report: Mapping[str, Any], name: str) -> bool:
+    """Whether a render still has its file ``name``, or it was pruned (REQ-RET-02)."""
+    return (renders / str(report["id"]) / str(report["score_hash"]) / name).is_file()
+
+
 def playable(renders: Path, benchmark_id: str, render_hash: str, name: str) -> Path | None:
-    """The file to serve, if the render's own report lists it; otherwise None."""
+    """The file to serve, if the render's own report lists it, or it is the
+    sound alone the render made for a voice of its kit; otherwise None."""
     report = report_of(renders, benchmark_id, render_hash)
     if report is None:
         return None
@@ -267,6 +288,7 @@ def playable(renders: Path, benchmark_id: str, render_hash: str, name: str) -> P
         files["delivery"],
         *files.get("stems", []),
         *(v["file"] for v in report.get("variants", [])),
+        *made_sounds(report),
     }
     if name not in listed:
         return None

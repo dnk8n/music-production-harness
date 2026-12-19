@@ -32,6 +32,16 @@ def test_it_holds_every_kind_of_thing_the_views_show(tmp_path: Path) -> None:
     assert feedback.latest(renders, "BM-DEMO-01", "renoise") is not None
     assert feedback.latest(renders, "BM-DEMOX-01", "renoise") is not None  # another branch's
     assert feedback.latest(renders, "BM-DEMO-03", "renoise") is None  # not rendered yet
+    # Each sound the takes play alone: catalogue samples, synths' one-shots,
+    # and a plug-in's hit, whose hash is its patch's (REQ-REN-15).
+    plugged = feedback.latest(renders, "BM-DEMO-01", "renoise")
+    assert plugged is not None
+    hat = next(k for k in plugged["kit"] if k["voice"] == "ohh")
+    assert hat["sound"].startswith("Surge XT: ") and len(hat["hash"]) == 16
+    assert feedback.kept(renders, plugged, feedback.made_sound("ohh"))
+    synths = feedback.latest(renders, "BM-DEMO-01", "supercollider")
+    assert synths is not None
+    assert all(feedback.kept(renders, synths, s) for s in feedback.made_sounds(synths))
     with made.lib.connect() as conn:
         assert conn.execute("SELECT count(*) FROM asset").fetchone()[0] >= 5
         assert conn.execute("SELECT count(*) FROM rating").fetchone()[0] >= 3

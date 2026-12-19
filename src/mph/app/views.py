@@ -25,7 +25,7 @@ from urllib.parse import quote, quote_plus, urlencode
 
 from mph import retention
 from mph.bench import feedback, ideas, listening, projects, ratings, score
-from mph.catalogue import db
+from mph.catalogue import db, provenance
 
 APP = "Booth"
 HISTORY_SHOWN = 5  # ratings shown per take; agents see them all
@@ -516,8 +516,26 @@ class SoundRow:
     sound: str
     why: str
     level: str  # "+1.5 dB", or ""
-    alone: Playable | None  # the catalogue's sound on its own
+    alone: Playable | None  # the sound on its own: the render's own, or the catalogue's
     stem: Playable | None  # the voice's part of the render
+    alone_gone: str = ""  # what makes the sound again, when it isn't on disk now
+    stem_gone: bool = False  # the render made the part, but it isn't on disk now
+
+
+# What makes something a take needs again, when it isn't on disk (REQ-UX-03).
+RENDER = "render"  # the render made it: rendering the take again makes it again
+SCAN = "scan"  # a sample in Dean's library: scanning finds it, if it moved
+REFRESH = "refresh"  # a sound mph downloaded or made: refreshing makes it again
+
+
+@dataclass(frozen=True, slots=True)
+class Gone:
+    """Something a take needs that isn't on disk now, and the command that
+    makes it again (REQ-UX-03); "" when this checkout can't."""
+
+    key: str  # RENDER, SCAN or REFRESH
+    said: str  # "2 sounds and a part aren't on disk now. Render the take again to make them:"
+    command: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -600,7 +618,6 @@ class TakePanel:
     pruned: bool
     in_checkout: bool
     retired: bool
-    render_command: str
     play: Playable | None = None
     rendered_at: str = ""
     rendered_iso: str = ""
@@ -616,6 +633,8 @@ class TakePanel:
     form: RatingForm | None = None
     history: tuple[HistoryLine, ...] = ()
     earlier: int = 0  # ratings not shown
+    missing: Gone | None = None  # its audio isn't on disk: never rendered, or pruned
+    gone: tuple[Gone, ...] = ()  # sounds and parts that aren't on disk now
 
     @property
     def rated(self) -> int:
@@ -836,13 +855,20 @@ def _panel(
     went: Mapping[str, Outcome],
 ) -> TakePanel:
     benchmark_id = str(bench["id"])
-    command = f"mph bench render {benchmark_id} --variant {take['name']}"
     report = take["report"]
     in_checkout = bool(take.get("in_checkout", True))
     retired = take["state"] == feedback.RETIRED
     if not report:
+        command = _render(bench, take)
+        said = _said("Not rendered yet.", command and "Render it in the terminal:")
         return TakePanel(
-            str(take["name"]), str(take["title"]), False, False, in_checkout, retired, command
+            str(take["name"]),
+            str(take["title"]),
+            False,
+            False,
+            in_checkout,
+            retired,
+            missing=Gone(RENDER, said, command),
         )
     pruned = not report.get("on_disk", True)
     checkout = report.get("checkout") or {}
@@ -859,6 +885,17 @@ def _panel(
         else ""
     )
     history, earlier = _take_history(bench, take, lib.tz)
+    again = _render(bench, take, again=True)
+    missing = None
+    if pruned:
+        said = _said(
+            "Its audio was pruned to save space.", again and "Render it again in the terminal:"
+        )
+        missing = Gone(RENDER, said, again)
+    with lib.connect() as conn:
+        sounds = tuple(
+            _sound_row(lib, conn, bench, take, kit, to=to) for kit in report.get("kit", [])
+        )
     return TakePanel(
         str(take["name"]),
         str(take["title"]),
@@ -866,7 +903,6 @@ def _panel(
         pruned,
         in_checkout,
         retired,
-        command,
         None if pruned else _playable_take(bench, take, to),
         when(str(report.get("rendered_at", "")), lib.tz),
         str(report.get("rendered_at", "")),
@@ -875,35 +911,42 @@ def _panel(
         licence_words(str(report.get("licence_marker", ""))),
         "" if lufs is None else f"{number(lufs)} LUFS",
         _take_badges(take),
-        tuple(_sound_row(bench, take, kit, to) for kit in report.get("kit", [])),
+        sounds,
         None if pruned else _saved(bench, take),
         renoise,
         went.get("renoise", Outcome()).error,
         _take_form(bench, take, went.get(str(take["name"]))),
         history,
         earlier,
+        missing,
+        _gone(sounds, report, again, pruned=pruned),
     )
 
 
 def _sound_row(
-    bench: Mapping[str, Any], take: Mapping[str, Any], kit: Mapping[str, Any], to: float | None
+    lib: Library,
+    conn: sqlite3.Connection,
+    bench: Mapping[str, Any],
+    take: Mapping[str, Any],
+    kit: Mapping[str, Any],
+    *,
+    to: float | None,
 ) -> SoundRow:
     report = take["report"]
     voice = str(kit.get("voice", ""))
     stem_file = f"stems/{voice}.wav"
-    has_stem = stem_file in report["files"].get("stems", []) and report.get("on_disk", True)
+    made_stem = stem_file in report["files"].get("stems", [])
+    has_stem = made_stem and feedback.kept(lib.renders, report, stem_file)
     gain = kit.get("gain_db")
     level = f"{'+' if gain > 0 else ''}{number(gain)} dB" if isinstance(gain, int | float) else ""
-    digest = str(kit.get("hash") or "")
     label = f"{bench['id']} · {voice}"
+    alone, alone_gone = _alone(lib, conn, bench, report, kit)
     return SoundRow(
         voice,
         str(kit.get("sound", "")),
         str(kit.get("why", "")),
         level,
-        Playable(f"/audio/sounds/{digest}", f"{kit.get('sound', voice)} on its own")
-        if digest
-        else None,
+        alone,
         Playable(
             render_file(str(bench["id"]), str(report["score_hash"]), stem_file),
             f"{label} part of {take['name']}",
@@ -915,7 +958,99 @@ def _sound_row(
         )
         if has_stem
         else None,
+        alone_gone,
+        made_stem and not has_stem,
     )
+
+
+def _alone(
+    lib: Library,
+    conn: sqlite3.Connection,
+    bench: Mapping[str, Any],
+    report: Mapping[str, Any],
+    kit: Mapping[str, Any],
+) -> tuple[Playable | None, str]:
+    """A voice's sound on its own, or what makes it again when it isn't on
+    disk: the sound the render made for the voice (a synth's one-shot, a
+    plug-in's hit), or else the catalogue's sample. A plug-in voice's hash
+    names its patch, which the catalogue doesn't have (Dean, 2026-12-19:
+    BM-LTFS-05's "sound" didn't play)."""
+    voice = str(kit.get("voice", ""))
+    label = f"{kit.get('sound', voice)} on its own"
+    own = feedback.made_sound(voice)
+    if feedback.VOICE.fullmatch(voice) and feedback.kept(lib.renders, report, own):
+        return Playable(render_file(str(bench["id"]), str(report["score_hash"]), own), label), ""
+    digest = str(kit.get("hash") or "")
+    if not score.HASH.fullmatch(digest):  # a synth's or a plug-in's: only a render makes it
+        return None, RENDER
+    row = conn.execute("SELECT origin FROM asset WHERE hash = ?", (digest,)).fetchone()
+    path = provenance.locate(conn, lib.data_dir, digest) if row else None
+    if path is not None and path.is_file():
+        return Playable(f"/audio/sounds/{digest}", label), ""
+    return None, REFRESH if row and row[0] != "source" else SCAN
+
+
+def _render(bench: Mapping[str, Any], take: Mapping[str, Any], *, again: bool = False) -> str:
+    """The command that renders a take, or "" when this checkout can't: its
+    score isn't here, or no longer makes it. A take that was rendered is
+    skipped unless something changed since (REQ-BEN-14), so making its files
+    again needs ``--force-rerender``."""
+    if not take.get("in_checkout", True) or take["state"] == feedback.RETIRED:
+        return ""
+    forced = " --force-rerender" if again else ""
+    return f"mph bench render {bench['id']} --variant {take['name']}{forced}"
+
+
+def _count(n: int, thing: str) -> str:
+    return f"a {thing}" if n == 1 else f"{n} {thing}s"
+
+
+def _gone(
+    rows: Sequence[SoundRow], report: Mapping[str, Any], command: str, *, pruned: bool
+) -> tuple[Gone, ...]:
+    """The sounds and parts a rendered take needs that aren't on disk now, by
+    what makes them again. A pruned take's own note already says to render it
+    again. A take that plays by chance is a new performance each time it
+    renders (REQ-RET-08), so the note says to save a copy first."""
+    can = command and "Render the take again"
+    found = []
+    made = sum(r.alone_gone == RENDER for r in rows)
+    parts = sum(r.stem_gone for r in rows)
+    if (made or parts) and not pruned:
+        one = made + parts == 1
+        what = listed([_count(n, w) for n, w in ((made, "sound"), (parts, "part")) if n])
+        said = f"{what[0].upper()}{what[1:]} {'is' if one else 'are'}n't on disk now."
+        chancy = [str(k["voice"]) for k in report.get("kit", []) if k.get("chance") is True]
+        if chancy and can:
+            voices = "voice plays" if len(chancy) == 1 else "voices play"
+            said += (
+                f" The {listed(chancy)} {voices} by chance, so a new render is a new"
+                " performance, in place of this one: save a copy first to keep it."
+            )
+        found.append(
+            Gone(RENDER, _said(said, can and f"{can} to make {'it' if one else 'them'}:"), command)
+        )
+    if scan := sum(r.alone_gone == SCAN for r in rows):
+        one = scan == 1
+        said = (
+            f"{_count(scan, 'sample').capitalize()} from your library {'is' if one else 'are'}n't"
+            f" where the catalogue last saw {'it' if one else 'them'}. If"
+            f" {'it' if one else 'they'} moved, scan the library again:"
+        )
+        found.append(Gone(SCAN, said, "mph catalogue scan"))
+    if refresh := sum(r.alone_gone == REFRESH for r in rows):
+        one = refresh == 1
+        said = (
+            f"{_count(refresh, 'sound').capitalize()} mph downloaded or made"
+            f" {'is' if one else 'are'}n't on disk now. Make {'it' if one else 'them'} again:"
+        )
+        found.append(Gone(REFRESH, said, "mph catalogue refresh"))
+    return tuple(found)
+
+
+def _said(said: str, then: str) -> str:
+    """A note, and how to make what it names again, if this checkout can."""
+    return f"{said} {then}" if then else f"{said} This checkout can't render it."
 
 
 def _saved(bench: Mapping[str, Any], take: Mapping[str, Any]) -> Saved:

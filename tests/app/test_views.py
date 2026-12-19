@@ -3,12 +3,16 @@ plain data, with every fact from the domain modules (REQ-APP-02)."""
 
 from __future__ import annotations
 
+import json
+import shutil
 from datetime import UTC, timedelta, timezone
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 from mph.app import demo, views
-from mph.bench import listening, ratings
+from mph.bench import feedback, listening, ratings
 
 pytestmark = pytest.mark.req("REQ-APP-23")
 
@@ -19,6 +23,13 @@ def bench(
     found = views.benchmark_view(library.lib, benchmark_id, take, **kw)  # type: ignore[arg-type]
     assert found is not None
     return found
+
+
+def rendered(library: demo.Demo, benchmark_id: str, take: str) -> tuple[dict[str, Any], Path]:
+    """A take's newest report, and its render's folder."""
+    report = feedback.latest(library.lib.renders, benchmark_id, take)
+    assert report is not None
+    return report, library.lib.renders / benchmark_id / str(report["score_hash"])
 
 
 @pytest.mark.req("REQ-UX-02")
@@ -105,7 +116,6 @@ def test_each_take_plays_at_the_quietest_takes_loudness(library: demo.Demo) -> N
     plays = [t.play for t in found.tabs if t.play]
     assert all(0 < p.matched <= 1 and p.plain == 1 for p in plays)
     assert {p.group for p in plays} == {"BM-DEMO-01"}
-    from mph.bench import feedback  # noqa: PLC0415
 
     quietest = listening.quietest(feedback.newest_reports(library.lib.renders))
     report = feedback.latest(library.lib.renders, "BM-DEMO-01", "renoise")
@@ -171,12 +181,145 @@ def test_a_take_only_another_branch_rendered_shows_as_the_query_channel_lists_it
 
 
 @pytest.mark.req("REQ-RET-06")
+@pytest.mark.req("REQ-BEN-14")
 def test_a_pruned_take_says_how_to_render_it_again(library: demo.Demo) -> None:
+    """A plain render skips a take that was rendered and hasn't changed, so
+    the command that makes its audio again forces it."""
     panel = bench(library, "BM-DEMO-02", "renoise").chosen
     assert panel is not None and panel.pruned and panel.play is None and panel.saved is None
-    assert panel.render_command == "mph bench render BM-DEMO-02 --variant renoise"
+    assert panel.missing == views.Gone(
+        views.RENDER,
+        "Its audio was pruned to save space. Render it again in the terminal:",
+        "mph bench render BM-DEMO-02 --variant renoise --force-rerender",
+    )
+    # Its parts are off, and tied to that note: it already says to render it.
+    assert [(s.voice, s.stem_gone) for s in panel.sounds if s.stem is None] == [
+        ("kick", True),
+        ("chh", True),
+        ("ohh", True),
+    ]
+    assert panel.gone == ()
     never = bench(library, "BM-DEMO-03").chosen
     assert never is not None and not never.rendered
+    assert never.missing == views.Gone(
+        views.RENDER,
+        "Not rendered yet. Render it in the terminal:",
+        "mph bench render BM-DEMO-03 --variant renoise",
+    )
+
+
+@pytest.mark.req("REQ-UX-03")
+def test_each_sound_on_its_own_is_the_one_the_take_played(library: demo.Demo) -> None:
+    """A sample is the catalogue's; a synth's one-shot and a plug-in's hit are
+    the render's own, since a plug-in voice's hash names its patch, which the
+    catalogue doesn't have (Dean, 2026-12-19: BM-LTFS-05's "sound" didn't
+    play)."""
+    renoise = bench(library, "BM-DEMO-01", "renoise").chosen
+    assert renoise is not None
+    alone = {s.voice: s.alone for s in renoise.sounds}
+    assert alone["kick"] is not None and alone["kick"].src.startswith("/audio/sounds/")
+    hat = alone["ohh"]
+    assert hat is not None and hat.src.endswith("/sounds/ohh.wav")
+    assert hat.src.startswith("/audio/renders/BM-DEMO-01/")
+    assert hat.label == "Surge XT: patches_demo/Demo hat open.fxp on its own"
+    assert renoise.gone == ()
+    synths = bench(library, "BM-DEMO-01", "supercollider").chosen
+    assert synths is not None
+    assert all(s.alone and s.alone.src.endswith(f"/sounds/{s.voice}.wav") for s in synths.sounds)
+
+
+@pytest.mark.req("REQ-UX-03")
+def test_a_sound_or_part_that_isnt_on_disk_says_what_makes_it_again(
+    library: demo.Demo,
+) -> None:
+    _, folder = rendered(library, "BM-DEMO-01", "renoise")
+    (folder / "sounds" / "ohh.wav").unlink()
+    (folder / "stems" / "clap.wav").unlink()
+    (folder / "stems" / "kick.wav").unlink()
+    panel = bench(library, "BM-DEMO-01", "renoise").chosen
+    assert panel is not None and panel.play is not None and panel.missing is None
+    rows = {s.voice: s for s in panel.sounds}
+    assert rows["ohh"].alone is None and rows["ohh"].alone_gone == views.RENDER
+    assert rows["kick"].stem is None and rows["kick"].stem_gone
+    assert rows["chh"].stem is not None and not rows["chh"].stem_gone
+    assert panel.gone == (
+        views.Gone(
+            views.RENDER,
+            "A sound and 2 parts aren't on disk now. Render the take again to make them:",
+            "mph bench render BM-DEMO-01 --variant renoise --force-rerender",
+        ),
+    )
+    _, synths = rendered(library, "BM-DEMO-02", "supercollider")
+    (synths / "sounds" / "chh.wav").unlink()
+    one = bench(library, "BM-DEMO-02", "supercollider").chosen
+    assert one is not None
+    assert one.gone[0].said == "A sound isn't on disk now. Render the take again to make it:"
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-RET-08")
+def test_a_take_that_plays_by_chance_says_to_save_a_copy_first(library: demo.Demo) -> None:
+    """Rendering it again makes another performance, in place of the one kept."""
+    report, folder = rendered(library, "BM-DEMO-01", "renoise")
+    for entry in report["kit"]:
+        entry["chance"] = entry["voice"] == "ohh"
+    report.pop("on_disk")
+    (folder / "report.json").write_text(json.dumps(report), "utf-8")
+    shutil.rmtree(folder / "stems")  # pruned, keeping its delivered file (REQ-RET-08)
+    shutil.rmtree(folder / "sounds")
+    panel = bench(library, "BM-DEMO-01", "renoise").chosen
+    assert panel is not None and panel.play is not None and panel.missing is None
+    assert panel.gone[0].said == (
+        "A sound and 4 parts aren't on disk now. The ohh voice plays by chance, so a new"
+        " render is a new performance, in place of this one: save a copy first to keep it."
+        " Render the take again to make them:"
+    )
+
+
+@pytest.mark.req("REQ-UX-03")
+def test_a_sample_that_isnt_on_disk_says_how_to_find_it(library: demo.Demo) -> None:
+    """A sample from the library: a scan finds it if it moved. A sound mph
+    downloaded or made: a refresh makes it again. Neither needs a render."""
+    report, _ = rendered(library, "BM-DEMO-01", "renoise")
+    digest = next(k["hash"] for k in report["kit"] if k["voice"] == "kick")
+    (library.root / "sounds" / "Demo Kit" / "demo kick.wav").unlink()
+    panel = bench(library, "BM-DEMO-01", "renoise").chosen
+    assert panel is not None
+    kick = panel.sounds[0]
+    assert kick.alone is None and kick.alone_gone == views.SCAN
+    assert panel.gone == (
+        views.Gone(
+            views.SCAN,
+            "A sample from your library isn't where the catalogue last saw it. If it moved,"
+            " scan the library again:",
+            "mph catalogue scan",
+        ),
+    )
+    with library.lib.connect() as conn, conn:
+        conn.execute("UPDATE asset SET origin = 'derivative' WHERE hash = ?", (digest,))
+    made = bench(library, "BM-DEMO-01", "renoise").chosen
+    assert made is not None and made.sounds[0].alone_gone == views.REFRESH
+    assert made.gone == (
+        views.Gone(
+            views.REFRESH,
+            "A sound mph downloaded or made isn't on disk now. Make it again:",
+            "mph catalogue refresh",
+        ),
+    )
+
+
+@pytest.mark.req("REQ-UX-03")
+def test_a_take_this_checkout_cant_render_says_so(library: demo.Demo) -> None:
+    """Its score is on another branch, so no command here makes it again."""
+    _, folder = rendered(library, "BM-DEMOX-01", "renoise")
+    (folder / "BM-DEMOX-01.wav").unlink()
+    panel = bench(library, "BM-DEMOX-01").chosen
+    assert panel is not None and panel.pruned
+    assert panel.missing == views.Gone(
+        views.RENDER,
+        "Its audio was pruned to save space. This checkout can't render it.",
+        "",
+    )
 
 
 @pytest.mark.req("REQ-UX-05")

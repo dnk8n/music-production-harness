@@ -285,8 +285,9 @@ to `data_dir/logs/app.log`, which keeps at most three files of 10 MB.
 ### REQ-APP-19: Bounded requests and memory
 A request body is at most 64 KB (a brief's, 256 KB), a query string at most
 4 KB, and a page of a list at most 200 items. Audio is served only for
-sounds the catalogue knows by hash and files a render's report lists
-(REQ-BRW-01, REQ-FBK-05). A file the browser plays as stored is streamed
+sounds the catalogue knows by hash, files a render's report lists, and the
+sound alone a render made for each voice of its kit (REQ-BRW-01,
+REQ-FBK-05). A file the browser plays as stored is streamed
 from disk with byte ranges, never read whole into memory. AIFF decodes
 (REQ-BRW-03), which have to be made in memory, are kept up to a total
 size, 512 MB unless `[app] decode_cache_mb` says otherwise, least recently
@@ -377,14 +378,29 @@ journey changes here first, and its test changes with it.
    playhead" on, moving between a benchmark's takes and their parts keeps
    the moment, as switching takes does, and choosing another take leaves a
    part playing, to compare it with the same part of that take. A sound on
-   its own starts from the top.
+   its own starts from the top. It is the sound the take played: the
+   catalogue's sample, or for a synth or plug-in voice the one its render
+   made (`sounds/<voice>.wav`).
+5. A take, sound or part that isn't on disk says so, with the command that
+   makes it again: a forced render (`--force-rerender`) for what the render
+   made, a scan for a sample that moved, a refresh for a sound mph
+   downloaded or made. Its play button is off, and says the same when
+   pressed. A take that plays by chance says to save a copy first. Coming
+   back to Booth, to its window or its tab, looks again, and turns each
+   button on once its sound is there, changing nothing else (REQ-APP-12).
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
   keeps one take's details on screen instead of every take's at once, and a
   measurements table compares them better than lists opened one by one.
   Comparing one spot means pausing on it and switching, between takes or
   into one part (Dean, 2026-12-19: the switch kept the moment only while a
   take played, unlike the old page, and a part always started from the
-  top).
+  top). Dean, 2026-12-19: BM-LTFS-05's "sound" buttons did nothing, because
+  a plug-in voice's hash names its Surge XT patch, which the catalogue
+  doesn't have; "If there is no sound deactivate button and offer a command
+  to re-render it, and when sound becomes available re-activate button".
+  A plain render skips a take that hasn't changed (REQ-BEN-14), so only a
+  forced one makes its files again, and a forced render of a take that
+  plays by chance replaces the performance it kept (REQ-RET-08).
 - **Verify:** test
 
 ### REQ-UX-04: Rate a take

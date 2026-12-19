@@ -1,0 +1,26 @@
+{#- One project (REQ-UX-02): its benchmarks, or a track's blocks in bar
+    order, each with how it stands. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>{{ view.name }}</h1>
+{% if view.about %}<p class="about">{{ view.about }}</p>{% endif %}
+{% if view.needs %}<p class="needs"><strong>Needs:</strong> {{ view.needs }}</p>{% endif %}
+{% if view.problem %}{{ ui.problem(view.problem) }}{% endif %}
+{% if view.benchmarks %}
+{{ ui.pager(view.paging) }}
+<ul role="list" class="rows">
+  {% for b in view.benchmarks %}
+  <li class="row{% if b.block %} block{% endif %}">
+    <h2><a href="{{ b.href }}"><span class="id">{{ b.id }}</span> {{ b.title }}</a></h2>
+    {% if b.bars %}<p class="meta">{{ b.bars }}</p>{% endif %}
+    {{ ui.badges(b.standing.badges) }}
+    {% if b.hear %}<p class="hear"><strong>Hear:</strong> {{ b.hear }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{{ ui.pager(view.paging) }}
+{% else %}
+{{ ui.empty("This project has no benchmarks yet.") }}
+{% endif %}
+{{ ui.idea_list(view.ideas, "Benchmark ideas") }}
+{% endblock %}

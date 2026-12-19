@@ -30,8 +30,26 @@ jobs:
         env:
           RUFF_OUTPUT_FORMAT: github
         run: uv run pre-commit run --all-files --show-diff-on-failure
-      - name: Tests (macOS-only tests deselected)
-        run: uv run pytest -m "not macos and not tools" --cov=mph --cov-report=term-missing
+      - name: Tests (macOS-only and browser tests deselected)
+        run: uv run pytest -m "not macos and not tools and not browser" --cov=mph --cov-report=term-missing
+
+  browser:
+    name: Booth in a browser
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Playwright's Chromium, where the image has no Google Chrome (REQ-APP-23)
+        run: command -v google-chrome || uv run playwright install --with-deps chromium
+      - name: Components, journeys and accessibility, in the browser (REQ-APP-22 to REQ-APP-24)
+        env:
+          MPH_BROWSER_REQUIRED: "1" # fail, not skip, without a browser
+        run: uv run pytest -m "browser and not macos" -rs
 
   security:
     name: secrets and dependency audit

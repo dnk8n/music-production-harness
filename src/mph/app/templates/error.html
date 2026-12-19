@@ -1,0 +1,8 @@
+{#- Something went wrong (REQ-APP-18): what, in plain words, with no stack
+    trace, path or secret. The full error is in data_dir/logs/app.log. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>{{ frame.title }}</h1>
+<p>{{ said }}</p>
+<p><a href="/projects">Back to Projects</a></p>
+{% endblock %}

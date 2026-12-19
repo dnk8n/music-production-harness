@@ -1,0 +1,28 @@
+{#- Projects (REQ-UX-02): every project, how its takes stand, and the
+    project ideas waiting to be built. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>Projects</h1>
+{% if view.projects or view.elsewhere %}
+<ul role="list" class="cards">
+  {% for p in view.projects %}
+  <li class="card">
+    <h2><a href="{{ p.href }}">{{ p.name }}</a></h2>
+    <p class="meta">{{ p.benchmarks }} benchmark{{ '' if p.benchmarks == 1 else 's' }}{% if p.ideas %} · {{ p.ideas }} benchmark idea{{ '' if p.ideas == 1 else 's' }}{% endif %}</p>
+    {{ ui.badges(p.standing.badges) }}
+    {% if p.about %}<p class="about">{{ p.about }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if view.elsewhere %}
+<section aria-labelledby="elsewhere-heading" class="elsewhere">
+  <h2 id="elsewhere-heading">Not in this checkout</h2>
+  <p>Benchmarks only another branch rendered (their scores aren't here).</p>
+  <p><a href="{{ view.elsewhere.href }}">{{ view.elsewhere.benchmarks }} benchmark{{ '' if view.elsewhere.benchmarks == 1 else 's' }}</a> {{ ui.badges(view.elsewhere.standing.badges) }}</p>
+</section>
+{% endif %}
+{% else %}
+{{ ui.empty("No project is turned on. Turn one on with [projects] in your config: `mph projects list` shows them all.") }}
+{% endif %}
+{{ ui.idea_list(view.ideas, "Project ideas") }}
+{% endblock %}

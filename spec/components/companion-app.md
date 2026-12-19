@@ -12,7 +12,8 @@ spec/components/feedback.md) and keeps their rules: those files say what
 searches, ratings and ideas mean, and this one says where everything is and
 how it behaves. Its stack and layers are ADR-0015's, and so is its name,
 which Dean chose on 2026-12-05. This file mostly calls it "the app".
-Implementation: `src/mph/app/` (planned).
+Implementation: `src/mph/app/`, tests in `tests/app/`; built in slices, and
+"Built so far" at the end says what is.
 
 ## Views
 
@@ -40,10 +41,14 @@ otherwise, and opens the browser at the Inbox, or at the view named after it
 When the app is already running on that port, the command opens the view
 there instead of failing; when another program holds the port, it says so
 and suggests `--port`. `mph catalogue browse` and `mph bench serve` open
-the Sounds and Projects views. Ctrl-C stops the app.
+the Sounds and Projects views. Ctrl-C stops the app and frees its port at
+once: `mph app` starts again straight away, while the browser's connections
+to the old one are still closing.
 - **Why:** Dean opens one thing for everything mph shows. Until now two
   commands opened one page at two tabs. Opening a view by its address lets
   an agent hand Dean a link or a command that lands where the work is.
+  Dean, 2026-12-19: started again right after Ctrl-C, the app sometimes
+  said the port was in use, because those connections held it.
 - **Verify:** test
 
 ### REQ-APP-02: Layers, each with one job
@@ -166,9 +171,12 @@ stars, tabs and lists, Escape closes what opened. The old shortcuts stay
 (`/` search, Space play or pause, ↑ and ↓ move through a list, `a` adds to
 the selection, `l` shows lineage, Escape stops). They never act while a
 text box has focus, never take Space or Enter from a focused control, and
-`?` lists them.
+`?` lists them. A link has no use for Space, so Space plays and pauses on
+one too: on the take tab just chosen, say.
 - **Why:** Dean works fast from the keyboard while listening. A shortcut
-  that fired while typing would play, or worse rate, by accident.
+  that fired while typing would play, or worse rate, by accident. Choosing
+  a take with the mouse leaves its tab focused, and Space there scrolled
+  the page instead of playing the take.
 - **Verify:** test
 
 ### REQ-APP-11: One way to make each component
@@ -277,8 +285,9 @@ to `data_dir/logs/app.log`, which keeps at most three files of 10 MB.
 ### REQ-APP-19: Bounded requests and memory
 A request body is at most 64 KB (a brief's, 256 KB), a query string at most
 4 KB, and a page of a list at most 200 items. Audio is served only for
-sounds the catalogue knows by hash and files a render's report lists
-(REQ-BRW-01, REQ-FBK-05). A file the browser plays as stored is streamed
+sounds the catalogue knows by hash, files a render's report lists, and the
+sound alone a render made for each voice of its kit (REQ-BRW-01,
+REQ-FBK-05). A file the browser plays as stored is streamed
 from disk with byte ranges, never read whole into memory. AIFF decodes
 (REQ-BRW-03), which have to be made in memory, are kept up to a total
 size, 512 MB unless `[app] decode_cache_mb` says otherwise, least recently
@@ -358,14 +367,40 @@ journey changes here first, and its test changes with it.
 2. Playing a take plays it from the top, at matched loudness (REQ-FBK-01).
 3. Choosing another take while one plays switches to it from the top, or at
    the same moment when "Keep the playhead" is on; the address names the
-   take.
+   take. With that switch on, a paused take hands on its moment too: the
+   chosen take waits in the player at that moment, and Play or Space plays
+   it from there. After a take played to its end, the next starts from the
+   top.
 4. The chosen take shows its sounds, each playable alone and as the take's
-   stem; the commit and branch it was rendered from; its Render and "Open in
-   Renoise" buttons where they apply; its rating form; and its ratings so
-   far.
+   part (its stem); the commit and branch it was rendered from; its Render
+   and "Open in Renoise" buttons where they apply; its rating form; and its
+   ratings so far. Parts are on their take's timeline: with "Keep the
+   playhead" on, moving between a benchmark's takes and their parts keeps
+   the moment, as switching takes does, and choosing another take leaves a
+   part playing, to compare it with the same part of that take. A sound on
+   its own starts from the top. It is the sound the take played: the
+   catalogue's sample, or for a synth or plug-in voice the one its render
+   made (`sounds/<voice>.wav`).
+5. A take, sound or part that isn't on disk says so, with the command that
+   makes it again: a forced render (`--force-rerender`) for what the render
+   made, a scan for a sample that moved, a refresh for a sound mph
+   downloaded or made. Its play button is off, and says the same when
+   pressed. A take that plays by chance says to save a copy first. Coming
+   back to Booth, to its window or its tab, looks again, and turns each
+   button on once its sound is there, changing nothing else (REQ-APP-12).
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
   keeps one take's details on screen instead of every take's at once, and a
   measurements table compares them better than lists opened one by one.
+  Comparing one spot means pausing on it and switching, between takes or
+  into one part (Dean, 2026-12-19: the switch kept the moment only while a
+  take played, unlike the old page, and a part always started from the
+  top). Dean, 2026-12-19: BM-LTFS-05's "sound" buttons did nothing, because
+  a plug-in voice's hash names its Surge XT patch, which the catalogue
+  doesn't have; "If there is no sound deactivate button and offer a command
+  to re-render it, and when sound becomes available re-activate button".
+  A plain render skips a take that hasn't changed (REQ-BEN-14), so only a
+  forced one makes its files again, and a forced render of a take that
+  plays by chance replaces the performance it kept (REQ-RET-08).
 - **Verify:** test
 
 ### REQ-UX-04: Rate a take
@@ -588,9 +623,9 @@ add or drop an idea. Those are saved only from the app's own pages
 ### REQ-APP-22: Each journey has its end-to-end test
 Each journey (REQ-UX) has an end-to-end test that follows its steps in
 order, in a real browser, against the app serving the demo library,
-marked `e2e` and linked by the journey's ID with `@pytest.mark.req`.
-`mph spec check` fails a journey in a built spec file that no `e2e` test
-links.
+marked `e2e` (in a file whose `pytestmark` includes it) and linked by the
+journey's ID with `@pytest.mark.req`. `mph spec check` fails a journey in a
+built spec file that no `e2e` test links.
 - **Why:** Dean, 2026-12-05: the value is in the spec, and end-to-end tests
   match the user experience it codifies. A link the spec gate checks is what
   keeps the two from drifting.
@@ -645,8 +680,35 @@ The slice that replaces the old page also:
   projects and benchmarks) and REQ-BRW-02 (tabs) to point at the views
   here, keeping their rules, and sets browser.md and feedback.md to built
   with this file;
-- adds `mph app` to REQ-CLI-01, the `[app]` settings (`port`,
-  `decode_cache_mb`, `api_writes`) to spec/components/config.md, and the
-  `browser` and `e2e` test markers to REQ-ENG-06's list of markers;
+- makes `mph catalogue browse` and `mph bench serve` open the Sounds and
+  Projects views (REQ-APP-01). Slice 1 already added `mph app` to
+  REQ-CLI-01, the `[app]` settings `port` and `decode_cache_mb` to
+  spec/components/config.md (`api_writes` comes with the API), and the
+  `browser` and `e2e` test markers to REQ-ENG-06;
 - replaces the old page's pictures in `docs/images/` with the demo
   library's, and updates the guides and skills that name the old commands.
+
+## Built so far
+
+Slice 1 of issue #31 (in order: 1 the frame with Projects, Project and
+Benchmark; 2 Sounds, Sound and Made by mph; 3 Inbox, Ideas, Health and the
+render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
+- `mph app` (REQ-APP-01), `--demo` (REQ-APP-25), and the `[app]` settings
+  `port` and `decode_cache_mb` (REQ-CFG-09). Until the Inbox comes, `/`
+  opens Projects, and the main navigation lists only Projects; `mph
+  catalogue browse` and `mph bench serve` still open the old page.
+- The frame (REQ-APP-05, REQ-APP-06, REQ-APP-08), the search box over
+  projects and benchmarks (REQ-APP-07; ideas and sounds join with their
+  views), the Components view (REQ-APP-11), and the Projects, Project and
+  Benchmark views with paging (REQ-APP-15).
+- Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
+  htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
+- Journeys REQ-UX-02 to REQ-UX-06 and REQ-UX-09, each with its end-to-end
+  test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the render queue
+  (REQ-APP-20).
+- The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the
+  browser tests.
+
+What a rating means and the level a take plays at are worked out in
+`mph.bench.ratings` and `mph.bench.listening`, which the CLI and the query
+channel can use too (REQ-APP-02).

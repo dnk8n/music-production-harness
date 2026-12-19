@@ -51,7 +51,8 @@ never attempted. Nothing uses sudo.
 ### REQ-DOC-07: Component registry
 The registry covers at least: Homebrew, uv, FFmpeg, SoX, SuperCollider
 (>= 3.13), sc3-plugins, Tidal Cycles, Renoise (>= 3.5), Surge XT, Demucs, UVR,
-Ollama, GitHub CLI.
+Ollama, GitHub CLI, and Google Chrome, which Booth's browser tests drive
+(REQ-APP-23; optional, since they fall back to Playwright's Chromium).
 - **Why:** these are the tools the architecture depends on. Versions below
   the minimum lack features we use (Renoise 3.5 Lua API, SC 3.13 NRT fixes).
 - **Verify:** test

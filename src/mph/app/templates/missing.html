@@ -1,0 +1,10 @@
+{#- An address that names nothing (REQ-APP-06, REQ-UX-06): say so, and
+    where to go instead. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>{{ view.frame.title }}</h1>
+<p>{{ view.said }}</p>
+<ul role="list" class="links">
+  {% for link in view.links %}<li><a href="{{ link.href }}">{{ link.label }}</a></li>{% endfor %}
+</ul>
+{% endblock %}

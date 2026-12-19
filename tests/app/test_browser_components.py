@@ -1,0 +1,424 @@
+"""Booth's components in a real browser (REQ-APP-23): the player bar, the
+keyboard, take tabs, rating forms, drafts, open sections and the status
+area, each on the Components view (or a demo benchmark, where it needs a
+benchmark's takes), through the roles and names a screen reader would use."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+import pytest
+from playwright.sync_api import Locator, Page, Route, expect
+
+from mph.bench import ratings
+from tests.app.conftest import Served
+
+pytestmark = [pytest.mark.browser, pytest.mark.req("REQ-APP-23")]
+
+
+def components(page: Page) -> Page:
+    page.goto("/components")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Components")
+    return page
+
+
+def player(page: Page) -> Locator:
+    return page.get_by_role("region", name="Player")
+
+
+def audio_state(page: Page) -> dict[str, object]:
+    state: dict[str, object] = page.evaluate(
+        """() => { const a = document.querySelector('[data-audio]');
+                   return {paused: a.paused, src: a.getAttribute('src') || '',
+                           volume: a.volume, time: a.currentTime}; }"""
+    )
+    return state
+
+
+def take_tab(page: Page, take: str) -> Locator:
+    return page.get_by_role("list", name="Takes").get_by_role(
+        "link", name=re.compile(rf"^{take}\b")
+    )
+
+
+def started_at(page: Page, act: Callable[[], object]) -> float:
+    """Where the player starts playing what ``act`` put in it. What it played
+    before may start just as ``act`` comes, so each start is kept with its
+    source."""
+    page.evaluate(
+        """() => { const a = document.querySelector('[data-audio]');
+                   if (!window.starts) a.addEventListener('playing', () => {
+                     window.starts.push({src: a.getAttribute('src'), time: a.currentTime}); });
+                   window.starts = []; }"""
+    )
+    act()
+    src = page.evaluate("() => document.querySelector('[data-audio]').getAttribute('src')")
+    page.wait_for_function("src => window.starts.some((s) => s.src === src)", arg=src)
+    return float(page.evaluate("src => window.starts.find((s) => s.src === src).time", src))
+
+
+def rating_form(page: Page, heading: str) -> Locator:
+    return page.get_by_role("form", name=heading)
+
+
+def choose(form: Locator, label: str) -> None:
+    """Click a star or a status, as Dean does: on its label."""
+    form.locator("label").filter(has_text=re.compile(rf"^\s*{re.escape(label)}\s*$")).click()
+
+
+@pytest.mark.req("REQ-APP-08")
+def test_the_player_plays_says_what_and_stops(page: Page) -> None:
+    components(page)
+    play = page.locator("#main [data-play]").first
+    play.click()
+    bar = player(page)
+    expect(bar.get_by_role("button", name="Pause")).to_be_visible()
+    expect(bar.get_by_role("link", name="A made-up take")).to_have_attribute("href", "/components")
+    expect(play).to_have_attribute("aria-pressed", "true")
+    state = audio_state(page)
+    assert state["src"] == "/components/tone.wav" and state["volume"] == pytest.approx(0.71)
+    page.keyboard.press("Escape")
+    expect(bar.get_by_text("Nothing playing")).to_be_visible()
+    expect(play).to_have_attribute("aria-pressed", "false")
+    expect(bar.get_by_role("button", name="Play")).to_be_disabled()
+
+
+@pytest.mark.req("REQ-FBK-01")
+def test_match_loudness_is_a_switch_that_holds(page: Page) -> None:
+    components(page)
+    page.locator("#main [data-play]").first.click()
+    assert audio_state(page)["volume"] == pytest.approx(0.71)
+    player(page).get_by_label("Match loudness").uncheck()
+    assert audio_state(page)["volume"] == pytest.approx(1.0)
+    page.reload()
+    expect(player(page).get_by_label("Match loudness")).not_to_be_checked()
+    expect(player(page).get_by_label("Keep the playhead")).not_to_be_checked()
+
+
+@pytest.mark.req("REQ-APP-10")
+@pytest.mark.req("REQ-APP-08")
+def test_space_plays_and_pauses_but_not_in_a_box_or_on_a_control(page: Page) -> None:
+    components(page)
+    page.get_by_role("heading", level=1).click()  # nothing focused
+    page.keyboard.press(" ")
+    expect(player(page).get_by_role("button", name="Pause")).to_be_visible()
+    page.keyboard.press(" ")
+    expect(player(page).get_by_role("button", name="Play")).to_be_visible()
+    notes = rating_form(page, "A take not rated yet").get_by_label("What you heard")
+    notes.click()
+    page.keyboard.press(" ")
+    expect(notes).to_have_value(" ")
+    expect(player(page).get_by_role("button", name="Play")).to_be_visible()
+    page.get_by_role("button", name="A button", exact=True).focus()
+    page.keyboard.press(" ")
+    expect(player(page).get_by_role("button", name="Play")).to_be_visible()
+    page.get_by_role("link", name="A link", exact=True).focus()  # a link has no use for Space
+    page.keyboard.press(" ")
+    expect(player(page).get_by_role("button", name="Pause")).to_be_visible()
+
+
+@pytest.mark.req("REQ-FBK-01")
+@pytest.mark.req("REQ-UX-03")
+def test_keep_the_playhead_hands_on_a_paused_takes_moment(page: Page) -> None:
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    bar = player(page)
+    page.get_by_role("button", name="Play renoise").click()
+    page.wait_for_function("() => document.querySelector('[data-audio]').currentTime > 1.5")
+    bar.get_by_role("button", name="Pause").click()
+    moment = float(str(audio_state(page)["time"]))
+    # Off, choosing another take leaves the paused take in the player ...
+    take_tab(page, "supercollider").click()
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    expect(bar.get_by_role("link", name=re.compile(r"· renoise$"))).to_be_visible()
+    # ... and on, playing another take starts it at the paused take's moment.
+    bar.get_by_label("Keep the playhead").check()
+    at = started_at(page, page.get_by_role("button", name="Play supercollider").click)
+    assert at == pytest.approx(moment, abs=0.05)
+    expect(bar.get_by_role("link", name=re.compile(r"· supercollider$"))).to_be_visible()
+
+
+@pytest.mark.req("REQ-FBK-01")
+@pytest.mark.req("REQ-UX-03")
+def test_keep_the_playhead_holds_between_takes_and_their_parts(page: Page) -> None:
+    """Dean, 2026-12-19: a part started from the top, though the switch was on."""
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    bar = player(page)
+    bar.get_by_label("Keep the playhead").check()
+    page.get_by_text("Sounds used (4)").click()
+    sounds = page.get_by_role("region", name="Sounds used in renoise")
+    # A part starts where its take is ...
+    page.get_by_role("button", name="Play renoise").click()
+    page.wait_for_function("() => document.querySelector('[data-audio]').currentTime > 1.5")
+    at = started_at(page, sounds.get_by_role("button", name="Play the kick part of renoise").click)
+    assert 1.5 <= at < 3
+    # ... plays on when another take is chosen, and hands its moment, paused
+    # too, to the same part of that take ...
+    bar.get_by_role("button", name="Pause").click()
+    moment = float(str(audio_state(page)["time"]))
+    take_tab(page, "supercollider").click()
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    expect(bar.get_by_role("link", name=re.compile(r"kick part of renoise$"))).to_be_visible()
+    sounds = page.get_by_role("region", name="Sounds used in supercollider")
+    kick = sounds.get_by_role("button", name="Play the kick part of supercollider")
+    assert started_at(page, kick.click) == pytest.approx(moment, abs=0.05)
+    # ... and the whole take starts there again.
+    take = page.get_by_role("button", name="Play supercollider")
+    assert started_at(page, take.click) >= moment
+    # A sound on its own isn't on the take's timeline: it starts from the top.
+    take_tab(page, "renoise").click()
+    sounds = page.get_by_role("region", name="Sounds used in renoise")
+    alone = sounds.get_by_role("button", name="Play the kick sound on its own")
+    assert started_at(page, alone.click) == pytest.approx(0, abs=0.05)
+
+
+@pytest.mark.req("REQ-FBK-01")
+@pytest.mark.req("REQ-UX-03")
+def test_after_a_take_played_to_its_end_the_next_starts_from_the_top(page: Page) -> None:
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    bar = player(page)
+    bar.get_by_label("Keep the playhead").check()
+    page.get_by_role("button", name="Play renoise").click()
+    page.wait_for_function("() => document.querySelector('[data-audio]').duration > 0")
+    bar.get_by_role("slider", name="Position").press("End")
+    page.wait_for_function("() => document.querySelector('[data-audio]').ended")
+    take_tab(page, "supercollider").click()
+    expect(bar.get_by_role("link", name=re.compile(r"· supercollider$"))).to_be_visible()
+    expect(bar.locator("[data-time]")).to_have_text("0:00")
+    assert started_at(page, lambda: page.keyboard.press(" ")) == pytest.approx(0, abs=0.05)
+
+
+@pytest.mark.req("REQ-APP-10")
+def test_slash_finds_and_question_mark_lists_the_shortcuts(page: Page) -> None:
+    components(page)
+    page.get_by_role("heading", level=1).click()
+    page.keyboard.press("/")
+    expect(page.get_by_role("searchbox")).to_be_focused()
+    page.keyboard.type("?")  # typed, not a shortcut, in a box
+    expect(page.get_by_role("searchbox")).to_have_value("?")
+    page.get_by_role("heading", level=1).click()
+    page.keyboard.press("?")
+    shortcuts = page.get_by_role("dialog", name="Keyboard shortcuts")
+    expect(shortcuts).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(shortcuts).to_be_hidden()
+
+
+@pytest.mark.req("REQ-APP-10")
+def test_the_arrow_keys_move_between_take_tabs(page: Page) -> None:
+    components(page)
+    tabs = page.get_by_role("list", name="Takes").get_by_role("link")
+    tabs.nth(0).focus()
+    page.keyboard.press("ArrowRight")
+    expect(tabs.nth(1)).to_be_focused()
+    page.keyboard.press("End")
+    expect(tabs.nth(3)).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    expect(tabs.nth(0)).to_be_focused()
+    page.keyboard.press("ArrowLeft")
+    expect(tabs.nth(3)).to_be_focused()
+    page.keyboard.press("Home")
+    expect(tabs.nth(0)).to_be_focused()
+
+
+@pytest.mark.req("REQ-UX-04")
+@pytest.mark.req("REQ-APP-02")
+def test_a_rating_form_says_what_each_choice_means(page: Page) -> None:
+    form = rating_form(components(page), "A take not rated yet")
+    save = form.get_by_role("button", name="Save rating for fresh")
+    expect(form.locator(".meaning")).to_have_text(ratings.meaning(0, None))
+    expect(save).to_have_attribute("aria-disabled", "true")
+    choose(form, "4 stars")
+    expect(form.get_by_label("4 stars")).to_be_checked()
+    expect(form.locator(".meaning")).to_have_text(ratings.meaning(4, None))
+    expect(save).not_to_have_attribute("aria-disabled", "true")
+    choose(form, "Unresolved")
+    expect(form.locator(".meaning")).to_have_text(ratings.meaning(4, ratings.UNRESOLVED))
+
+
+@pytest.mark.req("REQ-APP-10")
+@pytest.mark.req("REQ-UX-07")
+def test_the_arrow_keys_move_between_stars_and_statuses(page: Page) -> None:
+    form = rating_form(components(page), "A take with its own rating")
+    form.get_by_label("4 stars").focus()
+    page.keyboard.press("ArrowRight")
+    expect(form.get_by_label("5 stars")).to_be_checked()
+    expect(form.locator(".meaning")).to_have_text(ratings.meaning(5, ratings.RESOLVED))
+    page.keyboard.press("Tab")
+    expect(form.get_by_label("Resolved", exact=True)).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    expect(form.get_by_label("Unresolved")).to_be_checked()
+
+
+@pytest.mark.req("REQ-APP-12")
+@pytest.mark.req("REQ-APP-04")
+def test_what_dean_types_is_kept_until_saved_or_discarded(page: Page) -> None:
+    form = rating_form(components(page), "A take not rated yet")
+    choose(form, "2 stars")
+    form.get_by_label("What you heard").fill("0:42 the hats are too loud")
+    expect(form.get_by_text("Not saved yet.")).to_be_visible()
+    page.reload()
+    form = rating_form(page, "A take not rated yet")
+    expect(form.get_by_label("What you heard")).to_have_value("0:42 the hats are too loud")
+    expect(form.get_by_label("2 stars")).to_be_checked()
+    expect(form.get_by_text("Not saved yet.")).to_be_visible()
+    form.get_by_role("button", name="Discard changes").click()
+    expect(form.get_by_label("What you heard")).to_have_value("")
+    expect(form.get_by_label("0 stars")).to_be_checked()
+    expect(form.get_by_text("Not saved yet.")).to_be_hidden()
+    expect(page.get_by_role("status")).to_have_text("Discarded what you hadn't saved.")
+    page.reload()
+    expect(rating_form(page, "A take not rated yet").get_by_label("What you heard")).to_have_value(
+        ""
+    )
+
+
+@pytest.mark.req("REQ-UX-04")
+def test_plus_time_adds_the_players_time_where_the_caret_was(page: Page) -> None:
+    form = rating_form(components(page), "A take not rated yet")
+    notes = form.get_by_label("What you heard")
+    notes.fill("hats")
+    form.get_by_role("button", name="+ time").click()
+    expect(notes).to_have_value("hats 0:00 ")
+    expect(notes).to_be_focused()
+
+
+def test_copy_puts_a_command_on_the_clipboard(page: Page, served: Served) -> None:
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=served.url)
+    components(page)
+    page.get_by_role("button", name="Copy").first.click()
+    said = "Copied: mph bench render BM-DEMO-01 --variant renoise"
+    expect(page.get_by_role("status")).to_have_text(said)
+    assert page.evaluate("navigator.clipboard.readText()") == said.removeprefix("Copied: ")
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-11")
+def test_a_sound_that_isnt_on_disk_has_its_button_off_and_says_why(page: Page) -> None:
+    components(page)
+    off = page.get_by_role("button", name="A sound that isn't on disk now")
+    said = (
+        "A sound isn't on disk now. Render the take again to make it:"
+        " mph bench render BM-DEMO-01 --variant renoise --force-rerender"
+    )
+    expect(off).to_be_disabled()  # aria-disabled: it can still be found, and says why
+    expect(off).to_have_accessible_description(said)
+    off.focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("status")).to_have_text(said)
+    expect(player(page).get_by_text("Nothing playing")).to_be_visible()
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-12")
+def test_coming_back_to_booth_turns_a_sound_on_and_nothing_moves(
+    page: Page, served: Served
+) -> None:
+    """The look again changes only what changed: the take plays on, the
+    sounds stay open, and the notes keep their words and the caret."""
+    hat = served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav")
+    made = hat.read_bytes()
+    hat.unlink()
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    page.get_by_text("Sounds used (4)").click()
+    sounds = page.get_by_role("region", name="Sounds used in renoise")
+    expect(sounds.get_by_role("button", name="The ohh sound isn't on disk now")).to_be_disabled()
+    page.get_by_role("button", name="Play renoise").click()
+    notes = rating_form(page, "Rate renoise").get_by_label("What you heard")
+    notes.fill("0:02 the hats")
+    before = page.evaluate("window.scrollY")
+    hat.write_bytes(made)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(sounds.get_by_role("button", name="Play the ohh sound on its own")).to_be_visible()
+    expect(page.locator("details[data-section=sounds]")).to_have_attribute("open", "")
+    expect(notes).to_be_focused()
+    expect(notes).to_have_value("0:02 the hats")
+    assert page.evaluate("window.scrollY") == before
+    state = audio_state(page)
+    assert not state["paused"] and str(state["src"]).endswith("/BM-DEMO-01.wav")
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-12")
+def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, served: Served) -> None:
+    served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav").unlink()
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    held: list[Route] = []
+    page.route(
+        re.compile(r"\?take=renoise$"),
+        lambda route: (
+            held.append(route)
+            if route.request.headers.get("hx-booth-look-again")
+            else route.continue_()
+        ),
+    )
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    for _ in range(250):
+        if held:
+            break
+        page.wait_for_timeout(20)
+    assert held, "coming back to Booth didn't look again"
+    take_tab(page, "supercollider").click()
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    page.evaluate(
+        """() => { window.looked = new Promise((done) => document.addEventListener(
+                     'htmx:finally:request', (e) => {
+                       const asked = e.detail.ctx?.request?.headers ?? {};
+                       if (asked['HX-Booth-Look-Again']) done(); })); }"""
+    )
+    held[0].continue_()
+    page.evaluate("window.looked")
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    expect(page.get_by_role("heading", level=3).first).to_contain_text("supercollider")
+
+
+@pytest.mark.req("REQ-APP-13")
+def test_a_save_that_would_do_nothing_isnt_sent_and_says_why(page: Page) -> None:
+    form = rating_form(components(page), "A take not rated yet")
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.method) if r.method == "POST" else None)
+    save = form.get_by_role("button", name="Save rating for fresh")
+    expect(save).to_be_disabled()  # aria-disabled: it can still be found, and says why
+    save.click(force=True)
+    expect(page.get_by_role("status")).to_have_text(ratings.meaning(0, None))
+    assert sent == []
+
+
+@pytest.mark.req("REQ-APP-13")
+@pytest.mark.req("REQ-APP-12")
+def test_a_save_says_how_it_went_and_nothing_moves(page: Page) -> None:
+    components(page)
+    page.locator("#main [data-play]").first.click()
+    form = rating_form(page, "A take not rated yet")
+    form.scroll_into_view_if_needed()
+    choose(form, "3 stars")
+    before = page.evaluate("window.scrollY")
+    with page.expect_response(lambda r: r.request.method == "POST") as answer:
+        form.get_by_role("button", name="Save rating for fresh").click()
+    assert answer.value.status == 200
+    expect(page.get_by_role("status")).to_have_text(
+        "That form is a made-up one, so nothing was saved."
+    )
+    expect(form.get_by_label("What you heard")).to_be_visible()
+    assert page.evaluate("window.scrollY") == before
+    assert audio_state(page)["src"] == "/components/tone.wav"  # the player wasn't touched
+
+
+@pytest.mark.req("REQ-APP-12")
+def test_a_section_stays_as_dean_left_it(page: Page) -> None:
+    components(page)
+    ratings_so_far = page.locator("details[data-section=history]")
+    expect(ratings_so_far).not_to_have_attribute("open", "")
+    ratings_so_far.locator("summary").click()
+    expect(ratings_so_far).to_have_attribute("open", "")
+    kept(page, "true")  # the browser keeps it under Booth's own key (REQ-APP-04)
+    page.reload()
+    expect(page.locator("details[data-section=history]")).to_have_attribute("open", "")
+    page.locator("details[data-section=history] summary").click()
+    kept(page, "false")
+    page.reload()
+    expect(page.locator("details[data-section=history]")).not_to_have_attribute("open", "")
+
+
+def kept(page: Page, value: str) -> None:
+    page.wait_for_function(f"() => localStorage.getItem('booth.open:history') === '{value}'")

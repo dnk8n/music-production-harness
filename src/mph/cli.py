@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from mph import __version__, components, config, doctor, retention, secrets, speccheck
+from mph.app import commands as app_commands
 from mph.bench import commands as bench_commands
 from mph.bench import project_commands, projects
 from mph.catalogue import commands as catalogue_commands
@@ -102,6 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_bench(sub)
     _add_match(sub)
     _add_projects(sub)
+    _add_app(sub)
     _add_mcp(sub)
     renoise = sub.add_parser("renoise", help="the Renoise bridge tool")
     renoise_sub = renoise.add_subparsers(dest="action", required=True)
@@ -317,6 +319,19 @@ def _add_projects(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     fill.add_argument("--limit", type=int, default=2, help="sounds per missing kind (default 2)")
 
 
+def _add_app(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    app = sub.add_parser(
+        "app",
+        help="Booth: hear, compare and rate takes in a browser",
+        description="Starts Booth on 127.0.0.1 and opens it in the browser, at the view "
+        "named, such as /benchmarks/BM-DRUM-02?take=renoise. Ctrl-C stops it.",
+    )
+    app.add_argument("view", nargs="?", default="/", help="the view to open (default: the first)")
+    app.add_argument("--port", type=int, help="where to listen (default: [app] port, 8765)")
+    app.add_argument("--no-open", action="store_true", help="just print the address")
+    app.add_argument("--demo", action="store_true", help="show a made-up library instead of yours")
+
+
 def _add_mcp(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     mcp = sub.add_parser(
         "mcp",
@@ -364,19 +379,33 @@ def dispatch(
     args: argparse.Namespace, cfg: config.Config, ctx: Context, store: secrets.SecretStore | None
 ) -> int:
     match args.command:
-        case "status":
-            return cmd_status(cfg, ctx, store)
-        case "doctor":
-            stages = [Stage(s) for s in args.stage]
-            return cmd_doctor(cfg, ctx, store, stages, as_json=args.json)
+        case "status" | "doctor":
+            return _health(args, cfg, ctx, store)
         case "install":
             return cmd_install(components.by_id(args.component), ctx, run=args.yes)
+        case "app":
+            return app_commands.cmd_app(
+                cfg,
+                ctx.runner,
+                view=args.view,
+                port=args.port,
+                open_page=not args.no_open,
+                made_up=args.demo,
+            )
         case "catalogue" | "mcp" | "projects":
             return _library_commands(args, cfg, ctx, store)
         case "bench" | "match" | "renoise" | "prune":
             return _audio_commands(args, cfg, ctx)
         case _:
             return cmd_secrets(store, args.action, getattr(args, "name", None))
+
+
+def _health(
+    args: argparse.Namespace, cfg: config.Config, ctx: Context, store: secrets.SecretStore | None
+) -> int:
+    if args.command == "status":
+        return cmd_status(cfg, ctx, store)
+    return cmd_doctor(cfg, ctx, store, [Stage(s) for s in args.stage], as_json=args.json)
 
 
 def _library_commands(

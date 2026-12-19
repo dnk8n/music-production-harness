@@ -9,7 +9,9 @@ LLM review or a human. It checks structure, not taste:
   skills, scripts) is defined,
 * every ADR declares a valid status,
 * every ``Verify: test`` requirement in a ``built`` spec file is linked from a
-  test (elsewhere it is reported as a warning, or an error with ``--strict``).
+  test (elsewhere it is reported as a warning, or an error with ``--strict``),
+* and every journey (``REQ-UX``) in a ``built`` spec file from an end-to-end
+  test: one in a file marked ``e2e`` (REQ-APP-22).
 """
 
 from __future__ import annotations
@@ -26,6 +28,8 @@ REFERENCE = re.compile(rf"\b({ITEM_ID}|ADR-\d{{4}})\b")
 TEST_LINK = re.compile(rf"""mark\.req\(\s*["']({ITEM_ID})["']""")
 ADR_FILE = re.compile(r"^(ADR-\d{4})-[a-z0-9-]+\.md$")
 STATUS = re.compile(r"^\*\*Status:\*\*\s*(\w+)", re.MULTILINE)
+JOURNEY = re.compile(r"^REQ-UX-\d{2}$")  # what Dean does in Booth, step by step
+FILE_MARKS = re.compile(r"^pytestmark\s*=\s*(\[[^\]]*\]|[^\n]*)", re.MULTILINE)
 VALID_STATUS = frozenset({"proposed", "accepted", "superseded", "rejected"})
 VERIFY_METHODS = frozenset({"test", "listen", "measure", "inspect"})
 # Everything else that names IDs: code, tests, docs, example projects, skills.
@@ -141,17 +145,32 @@ def _check_references(repo: Path, spec_files: list[Path], report: SpecReport) ->
                     report.errors.append(f"{path.relative_to(repo)}:{line_no} unknown ref {ref}")
 
 
+DEMO = re.compile(r"^BM-DEMO[A-Z]?-\d{2}$")  # the demo library's made-up benchmarks
+
+
 def _is_placeholder(ref: str) -> bool:
-    """Examples in docs use zeroed IDs (REQ-XXX-00 style) that need not exist."""
-    return ref.endswith(("-00", "-0000"))
+    """Examples in docs use zeroed IDs (REQ-XXX-00 style) that need not exist,
+    and the demo library (REQ-APP-25) makes up benchmarks in areas that start
+    with DEMO (REQ-PRC-01)."""
+    return ref.endswith(("-00", "-0000")) or bool(DEMO.match(ref))
+
+
+def is_end_to_end(test_file: str) -> bool:
+    """Whether a test file's tests are all marked ``e2e`` (REQ-APP-22)."""
+    return any("mark.e2e" in marks for marks in FILE_MARKS.findall(test_file))
 
 
 def _check_traceability(repo: Path, report: SpecReport) -> None:
-    linked = {
-        m for p in _files(repo, ["tests/**/*.py"]) for m in TEST_LINK.findall(p.read_text("utf-8"))
-    }
+    tests = [p.read_text("utf-8") for p in _files(repo, ["tests/**/*.py"])]
+    linked = {m for text in tests for m in TEST_LINK.findall(text)}
+    journeys = {m for text in tests if is_end_to_end(text) for m in TEST_LINK.findall(text)}
     untested = [i for i in report.items.values() if "test" in i.verify and i.id not in linked]
     report.untested = sorted(i.id for i in untested if not i.built)
     report.errors.extend(
         f"{i.id} is in a built spec but no test links it" for i in untested if i.built
+    )
+    report.errors.extend(
+        f"{i.id} is a journey in a built spec but no e2e test links it"
+        for i in report.items.values()
+        if i.built and JOURNEY.match(i.id) and i.id in linked and i.id not in journeys
     )

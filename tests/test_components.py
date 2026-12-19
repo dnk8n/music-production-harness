@@ -23,6 +23,7 @@ def test_registry_covers_architecture() -> None:
         "uvr",
         "ollama",
         "gh",
+        "chrome",
     } <= ids
     assert components.by_id("renoise").min_version == "3.5"
     assert components.by_id("supercollider").min_version == "3.13"

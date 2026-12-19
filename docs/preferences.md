@@ -41,6 +41,8 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Preference | Where |
 |---|---|
 | Takes play from the top, at matched loudness | REQ-FBK-01 |
+| "Keep the playhead" keeps the moment, playing or paused, between takes and their parts (2026-12-19) | REQ-FBK-01, REQ-UX-03 |
+| A button whose sound isn't on disk is off, says why and gives the command that makes it again, and comes back on once the sound is there (2026-12-19) | REQ-UX-03 |
 | Every take is equal; there is no main take | REQ-FBK-01, REQ-FBK-02 |
 | Folds open and close only when clicked, and survive saves and reloads | REQ-FBK-01 |
 | 0 to 5 stars, 3 or more a pass; resolved or unresolved, clicked on purpose | ADR-0012, REQ-FBK-02, REQ-FBK-06 |

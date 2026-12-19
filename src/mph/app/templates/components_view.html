@@ -1,0 +1,54 @@
+{#- Every component in each of its states, from made-up data (REQ-APP-11). -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>Components</h1>
+<p>Every part Booth's views are made of, in each of its states, from made-up data.</p>
+
+<section aria-labelledby="c-badges"><h2 id="c-badges">Badges</h2>
+  {{ ui.badges(view.badges) }}
+</section>
+
+<section aria-labelledby="c-buttons"><h2 id="c-buttons">Buttons and links</h2>
+  <p class="actions">
+    {{ ui.play(view.play, "Play") }}
+    <button type="button">A button</button>
+    <button type="button" class="primary">The main button</button>
+    <button type="button" class="quiet">A quiet button</button>
+    <button type="button" disabled>A button that can't be used now</button>
+    <a class="button" href="/components">A link that looks like a button</a>
+    <a href="/components">A link</a>
+  </p>
+  <p>{{ ui.command(view.command) }}</p>
+  <p class="actions">{{ ui.play_off("sound", "A sound that isn't on disk now", "gone-render-component") }}</p>
+  {{ ui.gone(view.gone, "component", live=false) }}
+</section>
+
+<section aria-labelledby="c-stars"><h2 id="c-stars">Stars</h2>
+  <ul role="list" class="links">{% for n in view.stars %}<li>{{ ui.stars(n) }}</li>{% endfor %}</ul>
+</section>
+
+<section aria-labelledby="c-tabs"><h2 id="c-tabs">Take tabs</h2>
+  {{ ui.take_tabs(view.tabs) }}
+</section>
+
+<section aria-labelledby="measurements-heading"><h2 id="measurements-heading">Measurements</h2>
+  {{ ui.measurements(view.measurements, "renoise") }}
+</section>
+
+<section aria-labelledby="c-forms"><h2 id="c-forms">Rating forms</h2>
+  {% for words, form in view.forms %}
+  <h3 id="rating-{{ form.key }}-heading">{{ words }}</h3>
+  {{ ui.rating_form(form) }}
+  {% endfor %}
+</section>
+
+<section aria-labelledby="c-lists"><h2 id="c-lists">Lists</h2>
+  {{ ui.history(view.history, view.rated, 3) }}
+  {{ ui.idea_list(view.ideas, "Ideas") }}
+</section>
+
+<section aria-labelledby="c-states"><h2 id="c-states">Empty and error states</h2>
+  {{ ui.empty(view.empty) }}
+  {{ ui.problem(view.problem) }}
+</section>
+{% endblock %}

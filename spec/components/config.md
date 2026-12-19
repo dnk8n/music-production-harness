@@ -59,6 +59,17 @@ example is renamed. See [projects.md](projects.md).
   must never happen inside a read-only source.
 - **Verify:** test
 
+### REQ-CFG-09: The app's settings are validated
+`[app]` holds `port`, where `mph app` listens on 127.0.0.1 unless `--port`
+says otherwise (a whole number from 1024 to 65535, 8765 by default), and
+`decode_cache_mb`, how much memory AIFF decodes may keep (a whole number
+from 64 to 65536, 512 by default). A wrong value or an unknown key fails at
+load. See [companion-app.md](companion-app.md) (REQ-APP-01, REQ-APP-19).
+- **Why:** a port below 1024 needs root, and a cache too small or too big
+  either decodes on every seek or fills the Mac's memory: both should fail
+  at once, not when the app starts.
+- **Verify:** test
+
 ### REQ-CFG-06: No secrets in config
 Config files never hold secrets. Secret values live only in the Keychain
 (see [secrets.md](secrets.md)).

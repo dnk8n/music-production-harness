@@ -1,0 +1,83 @@
+{#- The frame every view shares (REQ-APP-06): the header with the name, the
+    main navigation and the search box; breadcrumbs; the view; and the
+    player bar, which stays while Dean moves between views (REQ-APP-08).
+    Links and forms swap only #frame, so the player keeps playing; Back
+    and Forward fetch the view again into it. -#}
+{% import "components.html" as ui %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"includeIndicatorCSS":false,"morphIgnore":["data-htmx-powered","open"]}'>
+  <title>{{ frame.page_title }}</title>
+  <link rel="icon" href="/static/booth.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body hx-boost:inherited="target:#frame, select:#frame, swap:outerHTML">
+  <a class="skip" href="#main">Skip to content</a>
+  <div id="frame" class="frame" hx-history-elt>
+    <header class="top">
+      <a class="brand" href="/projects"><span aria-hidden="true">◉</span> {{ app }}</a>
+      <nav class="sections" aria-label="Main">
+        <ul role="list">
+          {% for item in nav %}
+          <li><a href="{{ item.href }}"{% if item.key == frame.section %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      <form class="search" role="search" method="get" action="/search">
+        <label class="visually-hidden" for="search-box">Search projects and benchmarks, or type an id</label>
+        <input id="search-box" name="q" type="search" value="{{ query | default('') }}"
+               placeholder="Search, or type an id ( / )" autocomplete="off" spellcheck="false">
+        <button type="submit">Search</button>
+      </form>
+    </header>
+    {% if frame.crumbs %}
+    <nav class="crumbs" aria-label="Breadcrumbs">
+      <ol role="list">
+        {% for crumb in frame.crumbs %}<li><a href="{{ crumb.href }}">{{ crumb.label }}</a></li>{% endfor %}
+        <li><span aria-current="page">{{ frame.title }}</span></li>
+      </ol>
+    </nav>
+    {% endif %}
+    <main id="main" tabindex="-1">
+      {% block main %}{% endblock %}
+    </main>
+  </div>
+  <footer class="foot">
+    <span>{{ app }} {{ version }}</span>
+    <a href="/components">Components</a>
+    <button type="button" class="quiet" data-shortcuts>Keyboard shortcuts <kbd>?</kbd></button>
+  </footer>
+  <div class="dock">
+    <p id="status" class="status" role="status" hx-swap-oob="textContent">{{ status | default('') }}</p>
+    <section class="player" aria-label="Player">
+      <booth-player>
+        <button type="button" class="toggle" data-toggle aria-label="Play" disabled><span aria-hidden="true">▶</span></button>
+        <button type="button" class="quiet" data-stop aria-label="Stop" disabled><span aria-hidden="true">■</span></button>
+        <span class="now"><a data-now href="/projects" hidden></a><span data-now-plain hidden></span><span data-idle>Nothing playing</span></span>
+        <span class="time"><span data-time>0:00</span> / <span data-length>0:00</span></span>
+        <input class="seek" type="range" min="0" max="0" step="0.01" value="0" data-seek aria-label="Position" disabled>
+        <label class="switch" title="Play every take at the loudness of the quietest one, so you compare the sound, not the level"><input type="checkbox" data-switch="match" checked> Match loudness</label>
+        <label class="switch" title="Off: each take or part starts from the top. On: switching between takes and their parts keeps the moment, playing or paused"><input type="checkbox" data-switch="keep"> Keep the playhead</label>
+        <audio data-audio preload="none"></audio>
+      </booth-player>
+    </section>
+  </div>
+  <dialog id="shortcuts" aria-labelledby="shortcuts-heading">
+    <h2 id="shortcuts-heading">Keyboard shortcuts</h2>
+    <dl class="keys">
+      <dt><kbd>/</kbd></dt><dd>Search</dd>
+      <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Stop</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Move between takes, stars and statuses</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+    </dl>
+    <p class="small">They never act while you type in a box, and never take Space or Enter from a button.</p>
+    <form method="dialog"><button type="submit">Close</button></form>
+  </dialog>
+</body>
+</html>

@@ -300,6 +300,40 @@ such as "Install <fork> and use default settings to create a forest
 psytrance track", to a track of their own; the `new-track` skill is that
 route (REQ-PRJ-08), with Dean's example projects off until they're wanted.
 
+## 2026-12-18: Booth, slice 1
+
+Dean asked on 2026-12-05 for the site to be much easier to find one's way
+round, built with a sturdy architecture and standard UI practice, its user
+experience in the spec and end-to-end tests that match it. Its spec and
+ADR-0015 came first (PR #84), and Dean named the app Booth. The first slice
+of the build, `mph app`, has the frame (header, navigation, search,
+breadcrumbs and a player bar that keeps playing between views) and the
+Projects, Project and Benchmark views, where takes are heard side by side
+and rated. Every view has an address an agent can link to, and nothing a
+page shows is worked out in the browser: what a rating means and the level
+a take plays at come from mph's own Python (`mph.bench.ratings`,
+`mph.bench.listening`). `mph app --demo` serves a made-up library, which
+the tests, the Components view and the pictures for the docs use, so they
+never show Dean's own files or ratings. Each journey in the spec has an
+end-to-end test in a real browser, axe-core checks every view against WCAG
+2.2 AA in light and dark at desktop and phone widths, and the spec gate
+asks an end-to-end test of each journey once the spec is built.
+
+Dean's first try, on 2026-12-19, found four things, fixed before the
+merge. "Keep the playhead" kept the moment only while a take played, though
+comparing one spot means pausing on it and switching takes, as the old page
+allowed. A take's parts always started from the top, though they share its
+timeline; now they keep the moment too, so one part can be followed from
+take to take. `mph app`, run again right after Ctrl-C, sometimes found its
+port still held by the old app's closing connections. And BM-LTFS-05's
+"sound" buttons did nothing: a Surge XT voice's hash names its patch, not a
+sound in the catalogue (the old page has the same fault). Booth now plays
+the sound the render made for a synth or plug-in voice, and a sound or part
+that isn't on disk has its button off, with the command that makes it
+again, which for a rendered take must force the render: Booth's note for a
+pruned take, and `mph bench export`'s, named a plain render, which skips a
+take that hasn't changed.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

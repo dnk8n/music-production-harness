@@ -111,3 +111,29 @@ def test_a_whole_benchmark_rating_is_stored_once_per_take(tmp_path: Path) -> Non
         cleared = ratings.asked({"id": "BM-DRUM-02", "score_hash": "1" * 16, "stars": 0})
         with pytest.raises(ratings.RatingError, match="is no rating"):
             ratings.save(conn, cleared, rated[:1], take_of=take_of, when=AT)
+
+
+@pytest.mark.req("REQ-FBK-02")
+@pytest.mark.parametrize(
+    ("stars", "status", "said"),
+    [
+        (4, None, "4 stars: a pass, resolved by its stars, so it renders again only when forced."),
+        (1, None, "1 star: a fail, unresolved by its stars, so agents work on it"),
+        (2, "resolved", "2 stars: a fail, resolved, so it renders again only when forced."),
+        (5, "unresolved", "5 stars: a pass, unresolved, so agents work on it"),
+        (0, "resolved", "0 stars: a fail, resolved, so it renders again only when forced."),
+    ],
+)
+def test_what_a_rating_means_is_said_as_it_is_picked(
+    stars: int, status: str | None, said: str
+) -> None:
+    assert ratings.meaning(stars, status).startswith(said)
+    assert ratings.savable(stars, status)
+
+
+@pytest.mark.req("REQ-FBK-02")
+def test_no_stars_and_no_status_is_no_rating_unless_it_clears_the_takes_own() -> None:
+    assert ratings.meaning(0, None) == f"{ratings.NO_RATING[0].upper()}{ratings.NO_RATING[1:]}."
+    assert not ratings.savable(0, None)
+    assert ratings.meaning(0, None, clears=True) == ratings.CLEARS
+    assert ratings.savable(0, None, clears=True)

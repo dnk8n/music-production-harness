@@ -194,8 +194,8 @@ def _export(
     for report in found:
         take = feedback.variant_of_report(report)
         path = feedback.delivered(cfg.data_dir / RENDERS, report)
-        if path is None:
-            again = f"mph bench render {benchmark_id} --variant {take}"
+        if path is None:  # rendered, so a plain render skips it unless it changed (REQ-BEN-14)
+            again = f"mph bench render {benchmark_id} --variant {take} --force-rerender"
             print(f"{benchmark_id} [{take}]: its audio was pruned: run `{again}`")
             whole = False
             continue

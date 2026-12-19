@@ -18,7 +18,7 @@ A/B toggle where the benchmark defines one (e.g. sidechain bypass). It is the
 Benchmarks tab of the sample browser (REQ-BRW-01), so sounds and renders are
 in one place. Each take starts from the top when played. A "Keep the
 playhead" switch (off by default) makes switching takes keep the moment
-instead, to compare one spot. A "Match loudness" switch (on by default)
+instead, whether the take was playing or paused, to compare one spot. A "Match loudness" switch (on by default)
 plays every take at the loudness of the quietest rendered take on the page
 (integrated LUFS, ITU-R BS.1770), by turning the player down, never by
 changing the files; a part played on its own gets its render's setting.
@@ -89,7 +89,8 @@ change, or a parameter tweak, as an issue comment. It never edits on its own.
 
 ### REQ-FBK-05: Local only
 The page binds to 127.0.0.1 and has no remote access. Of the renders, it
-serves only the files a render's own `report.json` lists, under
+serves only the files a render's own `report.json` lists, and the sound
+alone it made for each voice of its kit (`sounds/<voice>.wav`), under
 `data_dir/renders`. Saving a rating or an idea needs JSON from the page's
 own origin, so another website can't post one.
 - **Why:** standard security. Nothing on the LAN should be able to read the library.
@@ -216,8 +217,8 @@ overwrites: the same take already there (the same report) isn't copied
 again, and a different one with the name gets the copy beside it as
 "name 2". A bundle is written under a temporary name and renamed when it is
 whole. It renders nothing: a take that isn't rendered, or whose audio was
-pruned (REQ-RET-01), is named with the command that renders it, and it
-exits 1.
+pruned (REQ-RET-01), is named with the command that renders it (forced for a
+pruned one, which a plain render skips, REQ-BEN-14), and it exits 1.
 - **Why:** Dean, 2026-12-13: a new user should "Explore using the front
   end, and easily download a copy to their documents / folder of choice".
   Then: "With the export from web or cli, by default include bundle of

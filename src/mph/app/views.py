@@ -141,8 +141,8 @@ class Playable:
     href: str = ""  # where it is shown
     matched: float = listening.LOUDEST  # with "Match loudness" on
     plain: float = listening.LOUDEST  # with it off
-    group: str = ""  # takes of one benchmark share a group, to keep the playhead
-    key: str = ""  # which take of the group
+    group: str = ""  # a benchmark's takes and their parts, which keep the playhead
+    key: str = ""  # which take or part of the group
 
 
 @dataclass(frozen=True, slots=True)
@@ -910,6 +910,8 @@ def _sound_row(
             benchmark_href(str(bench["id"]), str(take["name"])),
             listening.stem_volume(report, to, matched=True),
             listening.stem_volume(report, to, matched=False),
+            str(bench["id"]),  # on the take's timeline, so it keeps the playhead
+            f"{take['name']}/{voice}",
         )
         if has_stem
         else None,

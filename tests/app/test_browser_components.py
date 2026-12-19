@@ -43,16 +43,19 @@ def take_tab(page: Page, take: str) -> Locator:
 
 
 def started_at(page: Page, act: Callable[[], object]) -> float:
-    """Where in the take the player starts playing, after ``act``."""
+    """Where the player starts playing what ``act`` put in it. What it played
+    before may start just as ``act`` comes, so each start is kept with its
+    source."""
     page.evaluate(
         """() => { const a = document.querySelector('[data-audio]');
-                   window.startedAt = null;
-                   a.addEventListener('playing', () => { window.startedAt = a.currentTime; },
-                                      {once: true}); }"""
+                   if (!window.starts) a.addEventListener('playing', () => {
+                     window.starts.push({src: a.getAttribute('src'), time: a.currentTime}); });
+                   window.starts = []; }"""
     )
     act()
-    page.wait_for_function("() => window.startedAt !== null")
-    return float(page.evaluate("() => window.startedAt"))
+    src = page.evaluate("() => document.querySelector('[data-audio]').getAttribute('src')")
+    page.wait_for_function("src => window.starts.some((s) => s.src === src)", arg=src)
+    return float(page.evaluate("src => window.starts.find((s) => s.src === src).time", src))
 
 
 def rating_form(page: Page, heading: str) -> Locator:
@@ -133,6 +136,40 @@ def test_keep_the_playhead_hands_on_a_paused_takes_moment(page: Page) -> None:
     at = started_at(page, page.get_by_role("button", name="Play supercollider").click)
     assert at == pytest.approx(moment, abs=0.05)
     expect(bar.get_by_role("link", name=re.compile(r"· supercollider$"))).to_be_visible()
+
+
+@pytest.mark.req("REQ-FBK-01")
+@pytest.mark.req("REQ-UX-03")
+def test_keep_the_playhead_holds_between_takes_and_their_parts(page: Page) -> None:
+    """Dean, 2026-12-19: a part started from the top, though the switch was on."""
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    bar = player(page)
+    bar.get_by_label("Keep the playhead").check()
+    page.get_by_text("Sounds used (4)").click()
+    sounds = page.get_by_role("region", name="Sounds used in renoise")
+    # A part starts where its take is ...
+    page.get_by_role("button", name="Play renoise").click()
+    page.wait_for_function("() => document.querySelector('[data-audio]').currentTime > 1.5")
+    at = started_at(page, sounds.get_by_role("button", name="Play the kick part of renoise").click)
+    assert 1.5 <= at < 3
+    # ... plays on when another take is chosen, and hands its moment, paused
+    # too, to the same part of that take ...
+    bar.get_by_role("button", name="Pause").click()
+    moment = float(str(audio_state(page)["time"]))
+    take_tab(page, "supercollider").click()
+    expect(page).to_have_url(re.compile(r"\?take=supercollider$"))
+    expect(bar.get_by_role("link", name=re.compile(r"kick part of renoise$"))).to_be_visible()
+    sounds = page.get_by_role("region", name="Sounds used in supercollider")
+    kick = sounds.get_by_role("button", name="Play the kick part of supercollider")
+    assert started_at(page, kick.click) == pytest.approx(moment, abs=0.05)
+    # ... and the whole take starts there again.
+    take = page.get_by_role("button", name="Play supercollider")
+    assert started_at(page, take.click) >= moment
+    # A sound on its own isn't on the take's timeline: it starts from the top.
+    take_tab(page, "renoise").click()
+    sounds = page.get_by_role("region", name="Sounds used in renoise")
+    alone = sounds.get_by_role("button", name="Play the kick sound on its own")
+    assert started_at(page, alone.click) == pytest.approx(0, abs=0.05)
 
 
 @pytest.mark.req("REQ-FBK-01")

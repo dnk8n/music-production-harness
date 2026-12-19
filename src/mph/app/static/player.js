@@ -97,9 +97,9 @@ export class BoothPlayer extends HTMLElement {
     this.#state();
   }
 
-  // With "Keep the playhead" on, a take starts at the moment of the take of
-  // its benchmark it replaces, playing or paused (REQ-FBK-01); else, or
-  // after that take played to its end, from the top.
+  // With "Keep the playhead" on, a take or a part starts at the moment of the
+  // take or part of its benchmark it replaces, playing or paused
+  // (REQ-FBK-01); else, or after that one played to its end, from the top.
   #start(item) {
     const now = this.current;
     const same = Boolean(now?.group) && now.group === item.group && now.key !== item.key;

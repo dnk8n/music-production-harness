@@ -126,6 +126,11 @@ def test_the_chosen_take_shows_its_sounds_links_and_rating_form(library: demo.De
     kick = panel.sounds[0]
     assert kick.alone is not None and kick.alone.src.startswith("/audio/sounds/")
     assert kick.stem is not None and kick.stem.src.endswith("/stems/kick.wav")
+    # A part is on its take's timeline, so it keeps the playhead; a sound on
+    # its own isn't.
+    assert (kick.stem.group, kick.stem.key) == ("BM-DEMO-01", "renoise/kick")
+    assert kick.alone.group == ""
+    assert len({s.stem.key for s in panel.sounds if s.stem} | {"renoise"}) == 5
     assert panel.saved is not None and panel.saved.bundle.endswith("/bundle.zip")
     assert panel.saved.bundle_as == "BM-DEMO-01 Four on the floor (in Renoise).zip"
     form = panel.form

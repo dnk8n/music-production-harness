@@ -371,15 +371,20 @@ journey changes here first, and its test changes with it.
    it from there. After a take played to its end, the next starts from the
    top.
 4. The chosen take shows its sounds, each playable alone and as the take's
-   stem; the commit and branch it was rendered from; its Render and "Open in
-   Renoise" buttons where they apply; its rating form; and its ratings so
-   far.
+   part (its stem); the commit and branch it was rendered from; its Render
+   and "Open in Renoise" buttons where they apply; its rating form; and its
+   ratings so far. Parts are on their take's timeline: with "Keep the
+   playhead" on, moving between a benchmark's takes and their parts keeps
+   the moment, as switching takes does, and choosing another take leaves a
+   part playing, to compare it with the same part of that take. A sound on
+   its own starts from the top.
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
   keeps one take's details on screen instead of every take's at once, and a
   measurements table compares them better than lists opened one by one.
-  Comparing one spot means pausing on it and switching (Dean, 2026-12-19:
-  the switch kept the moment only while a take played, unlike the old
-  page).
+  Comparing one spot means pausing on it and switching, between takes or
+  into one part (Dean, 2026-12-19: the switch kept the moment only while a
+  take played, unlike the old page, and a part always started from the
+  top).
 - **Verify:** test
 
 ### REQ-UX-04: Rate a take

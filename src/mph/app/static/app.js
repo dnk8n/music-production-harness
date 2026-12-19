@@ -72,15 +72,16 @@ class BoothTabs extends HTMLElement {
 customElements.define("booth-player", BoothPlayer);
 customElements.define("booth-tabs", BoothTabs);
 
-// Choosing another take of the benchmark in the player switches the player
-// to it (REQ-UX-03): playing, it plays on, from the top or, with "Keep the
-// playhead" on, at the same moment; paused with that switch on, it waits at
-// the moment, so Play or Space plays the take on show. The link itself shows
-// the take.
+// Choosing another take while the player holds one of the benchmark's takes
+// switches the player to it (REQ-UX-03): playing, it plays on, from the top
+// or, with "Keep the playhead" on, at the same moment; paused with that
+// switch on, it waits at the moment, so Play or Space plays the take on show.
+// A part plays on, so it can be compared with the same part of the next take.
+// The link itself shows the take.
 function switchTake(tab) {
   const now = player();
-  if (!now.current?.group || !tab.dataset.src) return;
-  if (now.current.group !== tab.dataset.group || now.current.src === tab.dataset.src) return;
+  const takes = [...tab.closest("booth-tabs").querySelectorAll("a[data-src]")].map((a) => a.dataset.src);
+  if (!now.current || !takes.includes(now.current.src) || now.current.src === tab.dataset.src) return;
   if (now.playing) now.play(itemOf(tab));
   else if (now.keeps) now.cue(itemOf(tab));
 }

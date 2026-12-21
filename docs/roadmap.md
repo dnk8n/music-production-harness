@@ -51,7 +51,8 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
    block; forms and mixes from the remixes; the Mac runner; knobs in Booth;
    gap reports and Booth's brief form. Slice 2 is PR #100: `mph brief
    new|check`, parts as files, and `mph parts backfill`, with the styles
-   each of Dean's scores fits.
+   each of Dean's scores fits. Before slice 3, Dean asked for step-by-step
+   tutorials for each level (2026-12-21): [tutorials/](tutorials/README.md).
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet

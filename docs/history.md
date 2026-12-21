@@ -334,6 +334,21 @@ again, which for a rendered take must force the render: Booth's note for a
 pruned take, and `mph bench export`'s, named a plain render, which skips a
 take that hasn't changed.
 
+## 2026-12-21: tutorials for each level
+
+Before #79's third slice, Dean asked for step-by-step tutorials: a suite
+for each level, broken into grades, covering what a person does with mph
+and linking to the repo for depth rather than repeating it. They are in
+[tutorials/](tutorials/README.md): level 1 (you and mph) in ten grades,
+from a first track to changing mph; level 2 (local models) in three, thin
+because most of it is still to be built; and level 3 (with Claude) in six.
+Their main steps were tried in a fresh copy on Linux first: the first
+track, the whole free remix, a block changed and rendered again, a score of
+one's own, briefs and parts, the catalogue, Booth's demo library and the
+read-only tools. A test now reads every Markdown file in the repo and fails
+on a link that leads nowhere or an `mph` command that doesn't parse
+(REQ-ENG-11), so the tutorials can't quietly go stale.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

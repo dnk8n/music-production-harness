@@ -93,8 +93,9 @@ Renoise bridge, make a remix, pick sounds, set up a cloud copy) as skills in
 `.claude/skills/`; steps that can run as scripts; the short rules every
 session needs in `CLAUDE.md`; Dean's projects, with what he thought of
 them, in `examples/projects/` (spec/components/projects.md); and in `docs/`
-the story so far, the reference Mac, the plan ahead, research notes and a
-guide that takes a new user from a fresh Mac to a rendered demo. An agent's
+the story so far, the reference Mac, the plan ahead, research notes, a
+guide that takes a new user from a fresh Mac to a rendered demo, and
+step-by-step tutorials for each level (REQ-ENG-11). An agent's
 memory and the chat are working notes, not the record: anything in them a
 new session would need is in the repo, so the memory could be deleted and
 nothing would be lost but what is on Dean's Mac (his samples, catalogue,

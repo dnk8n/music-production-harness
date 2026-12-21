@@ -87,12 +87,13 @@ this and create a track"), follow the `new-track` skill
     working as skills in `.claude/skills/` (`cloud-checks`, `mac-work`,
     `renoise-bridge`, `remix`, `pick-sounds`, `new-track`); steps that can run as
     scripts; context in `docs/` (history, roadmap, preferences, the
-    reference Mac); what Dean thought of a project in its README. When a run
-    teaches something new, update the skill, spec or doc it belongs to in
-    the same PR. The bar: an agent with no memory and only the repo could
-    carry on. So project memory is only an index: start each task from its
-    issue or PR, and read only the spec, skills and docs it needs (Dean,
-    2026-11-21).
+    reference Mac, the tutorials); what Dean thought of a project in its
+    README. When a run teaches something new, update the skill, spec or doc
+    it belongs to in the same PR; a change to what a person does updates
+    the tutorial step that shows it (REQ-ENG-11). The bar: an agent with no
+    memory and only the repo could carry on. So project memory is only an
+    index: start each task from its issue or PR, and read only the spec,
+    skills and docs it needs (Dean, 2026-11-21).
 16. **What an agent makes twice becomes reuse** (REQ-PRC-08): a part, a
     rule, a knob or a level-1 method, in the same PR, so the next brief
     needs no model for it (spec/components/briefs.md, ADR-0017).

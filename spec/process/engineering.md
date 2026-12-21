@@ -144,3 +144,18 @@ the record: what they taught goes into the repo as text.
   of every version, renders are made again from their scores, and many
   hold sounds from packs that may not be published.
 - **Verify:** inspect (the hook in `.pre-commit-config.yaml`)
+
+### REQ-ENG-11: The docs stay true
+The tutorials in `docs/tutorials/` take a person through what mph does, one
+suite per level, step by step, and link to the rest of the repo for depth.
+A change to what a person does updates the step that shows it, in the same
+pull request. A test reads every Markdown file in the repo: each relative
+link must lead to a file or folder in the repo, each link to a heading must
+name a heading that page has (spelt as GitHub spells its anchors), and each
+`mph` command in a shell block must parse with mph's own command line.
+- **Why:** Dean asked for step-by-step tutorials for each level, in grades,
+  that link to the repo instead of repeating it (2026-12-21). Their shell
+  blocks run about ninety commands and they link to most of the spec, so a
+  renamed file, heading or option would quietly leave a step that sends
+  someone nowhere. The test fails the change that does it.
+- **Verify:** test

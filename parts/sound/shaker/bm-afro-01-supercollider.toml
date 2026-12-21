@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "shaker"
+styles = { detroit-techno = 0.6, west-african = 1.0 }
+why = "catalogue: best shaker oneshot, passing over 2 that whistle rather than hiss; kept from passed render 9d1993a8afdd197b"
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "supercollider"
+score = "9d1993a8afdd197b"
+voice = "shaker"
+stars = 3
+
+[body]
+seconds = 0.2
+
+[body.sound]
+role = "shaker"
+hash = "3fae4eb0cab7a917b17a50b23a8435729242c3126ee921a3c17bb878049b8ee8"
+why = "catalogue: best shaker oneshot, passing over 2 that whistle rather than hiss; kept from passed render 9d1993a8afdd197b"

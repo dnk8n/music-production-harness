@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { dub-techno = 1.0 }
+why = "A soft dub-house kick (LUFS -16.5, round, little click): deep rather than punchy, for the Basic Channel feel."
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "fresh-take"
+score = "1d6ec644962c4671"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "b55529a60bd141958721ff4e7d93a072f25db299a0257011e35cd70b415bde1a"
+why = "A soft dub-house kick (LUFS -16.5, round, little click): deep rather than punchy, for the Basic Channel feel."

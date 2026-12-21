@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dnk8n/music-production-harness/blob/main/src/mph/brief/schema.json",
+  "title": "A brief",
+  "description": "What to make, in a few lines: brief.toml in a project's folder (REQ-BRF-01). Every field but level, and styles or a source, has mph's default.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "level"
+  ],
+  "anyOf": [
+    {
+      "title": "styles",
+      "required": [
+        "styles"
+      ]
+    },
+    {
+      "title": "a source",
+      "required": [
+        "source"
+      ]
+    }
+  ],
+  "properties": {
+    "level": {
+      "description": "1, 2 or 3 (REQ-BRF-04)",
+      "x-default": "required",
+      "type": "integer",
+      "enum": [
+        1,
+        2,
+        3
+      ]
+    },
+    "styles": {
+      "description": "a blend of styles with weights, such as `{ detroit-techno = 0.6, jersey-garage = 0.4 }`, scaled to sum to 1",
+      "x-default": "required without `source`",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "title": "a style's name in lower-case words joined by hyphens",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "title": "a weight above 0",
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    },
+    "source": {
+      "description": "a song to remix, by its catalogue hash, and `keep`, what the remix keeps of it: at most its vocals and a signature sound, and it runs at the song's tempo (the `remix` skill's rules)",
+      "x-default": "none",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hash"
+      ],
+      "properties": {
+        "hash": {
+          "title": "the song's 64-digit catalogue hash",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "keep": {
+          "title": "vocals, signature or both",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "vocals",
+              "signature"
+            ]
+          }
+        }
+      }
+    },
+    "seed": {
+      "description": "which of equally good choices to take; another seed is \"another one\"",
+      "x-default": "1",
+      "default": 1,
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "description": "the track's name, and what Dean wants, in Dean's words",
+      "x-default": "the folder's name",
+      "type": "string",
+      "minLength": 1
+    },
+    "about": {
+      "description": "the track's name, and what Dean wants, in Dean's words",
+      "x-default": "empty",
+      "default": "",
+      "type": "string"
+    },
+    "code": {
+      "description": "the letters of its benchmark ids, `BM-<CODE>-NN`",
+      "x-default": "made from the project's id",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,7}$",
+      "title": "capital letters and digits such as \"LTFS\""
+    },
+    "bpm": {
+      "description": "a tempo, or a range such as `[124, 130]`",
+      "x-default": "the styles' tempos, by weight; a source's own",
+      "oneOf": [
+        {
+          "title": "a tempo such as 128",
+          "type": "number",
+          "minimum": 40,
+          "maximum": 250
+        },
+        {
+          "title": "a range such as [124, 130]",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 40,
+            "maximum": 250
+          }
+        }
+      ]
+    },
+    "key": {
+      "description": "such as `\"A minor\"`",
+      "x-default": "the styles' keys, by seed",
+      "type": "string",
+      "pattern": "^[A-G][#b]? (major|minor)$",
+      "title": "a key such as \"A minor\" or \"F# major\""
+    },
+    "form": {
+      "description": "a form part's id, or sections written out, such as `[\"intro 16\", \"groove 32\"]`",
+      "x-default": "the styles' forms, by weight",
+      "oneOf": [
+        {
+          "title": "a form part's id such as \"form/detroit/dj-tool\"",
+          "type": "string",
+          "pattern": "^form/"
+        },
+        {
+          "title": "sections such as [\"intro 16\", \"groove 32\"]",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^\\S.* [1-9][0-9]*$"
+          }
+        }
+      ]
+    },
+    "length": {
+      "description": "bars, or minutes such as `\"6:30\"`",
+      "x-default": "the form's",
+      "oneOf": [
+        {
+          "title": "bars such as 256",
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "title": "minutes such as \"6:30\"",
+          "type": "string",
+          "pattern": "^[0-9]{1,2}:[0-5][0-9]$"
+        }
+      ]
+    },
+    "sounds": {
+      "description": "`synth` (every sound synthesised), `library` (the catalogue's) or `free` (cleared placeholders only, REQ-PRJ-05)",
+      "x-default": "`synth`",
+      "default": "synth",
+      "type": "string",
+      "enum": [
+        "synth",
+        "library",
+        "free"
+      ]
+    },
+    "engines": {
+      "description": "`supercollider`, `renoise`",
+      "x-default": "`[\"supercollider\"]`",
+      "default": [
+        "supercollider"
+      ],
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "supercollider",
+          "renoise"
+        ]
+      }
+    },
+    "master": {
+      "description": "`club` (REQ-MST-06) or `streaming`",
+      "x-default": "`club`",
+      "default": "club",
+      "type": "string",
+      "enum": [
+        "club",
+        "streaming"
+      ]
+    },
+    "played": {
+      "description": "played, not programmed (REQ-BEN-20)",
+      "x-default": "`true`",
+      "default": true,
+      "type": "boolean"
+    },
+    "block": {
+      "description": "the bars of the first block",
+      "x-default": "the form's first full groove, 16 to 32 bars",
+      "title": "its first and last bar, such as [17, 48]",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "parts": {
+      "description": "pinned parts: a part's id for a role, everywhere or in one section (`bass = \"...\"`, `drop.lead = \"...\"`)",
+      "x-default": "none",
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "title": "a part's id for the role",
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "title": "a section's roles and their parts' ids",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ]
+      }
+    },
+    "knobs": {
+      "description": "knob values Dean kept (REQ-PRT-04), by role and parameter, everywhere or in one section",
+      "x-default": "none",
+      "type": "object",
+      "additionalProperties": {
+        "title": "a role's knobs, or a section's roles",
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "title": "a knob's value",
+              "type": "number"
+            },
+            {
+              "title": "a role's knobs in this section",
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "number"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

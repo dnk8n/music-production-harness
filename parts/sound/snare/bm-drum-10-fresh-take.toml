@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "snare"
+styles = { speed-garage = 1.0 }
+why = "A layered snare-clap from the same garage pack as the current one, with two onsets, which suits the flam build; zero low end."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "fresh-take"
+score = "5f8fee88c008f70c"
+voice = "snare"
+stars = 5
+
+
+[body.sound]
+role = "snare"
+hash = "83110e0ca814a79c2633d61047c0b19ec0835eee4c060e7f2d233dc7dc15e1f3"
+why = "A layered snare-clap from the same garage pack as the current one, with two onsets, which suits the flam build; zero low end."

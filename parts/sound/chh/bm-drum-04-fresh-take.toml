@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { electro = 1.0 }
+why = "Labelled as an actual 808 closed hat (Deep & Raw Techno): short, bright, hissy, the electro tick."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "fresh-take"
+score = "b76aa3132592a7d2"
+voice = "chh"
+stars = 5
+
+
+[body.sound]
+role = "hat"
+hash = "c8ed66aa8b28dd6653b2a506514d429fbc1e39880d6c0cea39c034a04e75644a"
+why = "Labelled as an actual 808 closed hat (Deep & Raw Techno): short, bright, hissy, the electro tick."

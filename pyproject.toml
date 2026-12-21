@@ -32,6 +32,8 @@ dev = [
   "playwright>=1.66.1",
   "axe-playwright-python>=0.1.10",
   "httpx2>=2.18.1",
+  "jsonschema>=4.26.0",
+  "types-jsonschema>=4.26.0.20261220",
 ]
 
 [build-system]

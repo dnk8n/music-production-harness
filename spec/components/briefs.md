@@ -1,6 +1,7 @@
 # Briefs: projects assembled from a brief
 
-**Status:** draft (ADR-0017; built in slices under issue #79)
+**Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
+03 and REQ-PRT-01 to 03 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -68,9 +69,13 @@ of two lines makes a track. A new brief, written in Booth or with
 | `[parts]` | pinned parts: a part's id for a role, everywhere or in one section (`bass = "..."`, `drop.lead = "..."`) | none |
 | `[knobs]` | knob values Dean kept (REQ-PRT-04), by role and parameter, everywhere or in one section | none |
 
-mph keeps these fields as a schema (JSON Schema). `mph brief check`
-validates against it and Booth draws its intake form from it (REQ-UX-16). A
-test checks that the schema and this table agree.
+mph keeps these fields as a schema (JSON Schema, `src/mph/brief/schema.json`),
+each with this table's words as its `description` and its default. `mph
+brief check` validates against it and Booth draws its intake form from it
+(REQ-UX-16). A test checks that the schema and this table agree. mph's own
+validator reads only the keywords the schema uses, so it needs no new
+library; the tests hold it to the reference validator (`jsonschema`), on
+the schema itself and on good and bad briefs.
 - **Why:** one place defines a brief, so the file, the check and Booth's
   form can't drift apart. The defaults are mph's default settings
   (REQ-PRJ-08), so a brief says only what differs from them.
@@ -83,7 +88,11 @@ with, a role the form needs that has no part in the brief's meter, a pinned
 part that doesn't exist, a source the catalogue hasn't got, an engine that
 isn't installed. Each gap says what would fill it. It calls no model, makes
 no network request and writes nothing, and it exits non-zero only when the
-brief can't be assembled at all.
+brief can't be assembled at all: it breaks the schema, a pinned part
+doesn't exist or is of another kind or role, its source isn't in the
+catalogue, none of its engines is installed, or there isn't a single part
+to play. Any other gap gets a stand-in or leaves a role out (REQ-ASM-05).
+mph plays four beats to the bar, so a brief's meter is 4/4.
 - **Why:** Dean sees what a brief asks of mph that it doesn't know yet
   before anything is made, in the terminal or in Booth (REQ-UX-16, step 4),
   and a gap found early costs nothing.
@@ -147,14 +156,20 @@ folder in `[parts].folders` (the user's own). Its id is its path under that
 folder without `.toml`, such as `pattern/bass/rolling-offbeat`, and a
 user's part with the id of one of Dean's is used instead of it. Each part
 gives:
-- `kind`: `pattern`, `sound`, `mix` or `form` (REQ-PRT-02);
+- `kind`: `pattern`, `sound`, `mix` or `form` (REQ-PRT-02), and for a
+  pattern or a sound its `role`, the voice's name in its take (`kick`,
+  `bass`);
 - `styles`, how well it fits each style from 0 to 1, and `tags`, words for
   it (`rolling`, `dark`, `sparse`);
-- `source`: the take it came from (benchmark, variant, score hash and
-  voice), or `made`: who made it and how (a level-3 agent in a PR, a
+- `source`: the takes it came from, one `[[source]]` table each
+  (benchmark, variant, the render's score hash, and the voice for a
+  pattern or a sound), each with `stars`, that take's stars when the part
+  was made; or `made`: who made it and how (a level-3 agent in a PR, a
   level-1 method);
-- `stars`: that take's stars when the part was made, if Dean rated it;
-- `why`: a line on what it is for, as a pinned sound has (REQ-BEN-16).
+- `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
+  and a pattern's `swing` if its take swung;
+- `why`: a line on what it is for, as a pinned sound has (REQ-BEN-16);
+- `body`: what it holds, as a score writes it (REQ-PRT-02).
 
 A part holds only text: it names a sound by its catalogue hash, or by role
 and words (REQ-BEN-05), and never holds a copy.
@@ -166,13 +181,17 @@ and words (REQ-BEN-05), and never holds a copy.
 ### REQ-PRT-02: The kinds of part
 | Kind | Holds | Written as |
 |---|---|---|
-| `pattern` | one role's notes, for a meter and a number of bars, with its syncopation class (REQ-BEN-22) | a score's voice table without its `sound`: `grid` or `notes`, and its feel (`drop`, `double`, `fumble`, `nudge_ms`, REQ-BEN-20) |
-| `sound` | how a role sounds: a SuperCollider synth and its settings, a Surge XT patch as REQ-REN-15 writes it (Init Saw, its routings and the knobs turned), or a pick from the catalogue | a voice's `sound` and `renoise` tables |
-| `mix` | channel strips, sends, automation and the sidechain (REQ-MIX-01 to REQ-MIX-03, REQ-BEN-12), and the master | a score's `[mix]`, `[sidechain]` and `[master]` tables |
+| `pattern` | one role's notes, for a meter and a number of bars, with its syncopation class (REQ-BEN-22) | a score's voice table without its sound or mix: `grid` or `notes` and their rows, or `phrases`, and its feel (`drop`, `double`, `fumble`, `nudge_ms`, REQ-BEN-20) |
+| `sound` | how a role sounds: a SuperCollider synth and its settings, a Surge XT patch as REQ-REN-15 writes it (Init Saw, its routings and the knobs turned), or a pick from the catalogue | a voice's `sound`, `params`, `seconds`, `gain_db` and `renoise`; `pitched` says whether it plays notes |
+| `mix` | channel strips, sends, automation and the sidechain (REQ-MIX-01 to REQ-MIX-03, REQ-BEN-12), and the master | each role's `mix` and `automate` under `voices`, and a score's `[sends]`, `[sidechain]` and `[master]` tables |
 | `form` | sections and their bars, which roles play in each and how hard, cues and phrases (REQ-TRK-01, REQ-TRK-07, REQ-TRK-08), and the moves between them | a score's `sections`, with roles where a score has voices |
 
 A part's body is what a score holds, so a part written into a score plays
-as it did in its take. A test loads every part into a score.
+as it did in its take. A test loads every part into a score. Heard on its
+own, a part gets stand-ins for what it lacks, each a SuperCollider synth
+for its role: a sound for a pattern, a pattern for a sound (notes if it is
+pitched, a pulse if not), and both for each role a mix or a form names. A
+pattern's meter is 4/4, as every score's is.
 - **Why:** parts reuse the score format, so there is nothing new to learn,
   check or render, and any part can be heard on its own.
 - **Verify:** test
@@ -184,7 +203,16 @@ and sound, the take's mix, and a track's form. A part whose body is already
 there isn't written twice: the take is added to its sources. It writes only
 under `parts/` or the user's parts folder, and says what it wrote. It runs
 where the ratings are, on Dean's Mac (REQ-PRC-06), and its parts reach the
-repo by a pull request like any other change.
+repo by a pull request like any other change. `--own` writes into the
+first of `[parts].folders` instead.
+
+A take's variant is applied first, so each part is what Dean heard: its
+changes to the voices, sidechain and master, a plug-in only in the Renoise
+take, and the sound the take actually played, pinned by its hash when it
+came from the catalogue (REQ-BEN-16). A voice that plays a recording's
+clips gives no parts. A part takes its styles and tags from its score's
+`styles` and `tags`, top-level keys that only parts read (an excerpt's from
+its track), so each of Dean's scores says the styles its takes fit.
 - **Why:** the library is half built already: each take Dean passed is a
   small, tested pattern, kit or mix with Dean's stars on it, and a
   remix's whole-track score is a form. Dean passing a take is what makes it

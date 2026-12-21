@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { acid-house = 0.5, detroit-techno = 1.0 }
+why = "An 808 closed hat (Deep & Raw Techno), slightly longer (0.25 s) for a steady top line over the pump; it hisses rather than whistles."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "db3d8cff25fb093bbd1284082a2be011061eb8db405edee6c60114301af2489d"
+why = "An 808 closed hat (Deep & Raw Techno), slightly longer (0.25 s) for a steady top line over the pump; it hisses rather than whistles."

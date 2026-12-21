@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "tom"
+styles = { tribal-techno = 1.0 }
+why = "A short, dry low tom from Deep & Raw Techno. The 3-against-4 pattern stays clear without the long ambient tail, and it has little low end, so it stays out of the kick's way."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "fresh-take"
+score = "7da15c549de02cdf"
+voice = "tom"
+stars = 5
+
+
+[body.sound]
+role = "tom"
+hash = "e50ee18093f5132dd45345ba296851c6a897b180616be3f7de34fe7399e74554"
+why = "A short, dry low tom from Deep & Raw Techno. The 3-against-4 pattern stays clear without the long ambient tail, and it has little low end, so it stays out of the kick's way."

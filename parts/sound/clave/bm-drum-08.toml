@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clave"
+styles = { afro-house = 1.0 }
+why = "catalogue: best clave oneshot; kept from passed render 4307dd9f16a6ea4e"
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "renoise"
+score = "4307dd9f16a6ea4e"
+voice = "clave"
+stars = 5
+
+
+[body.sound]
+role = "clave"
+hash = "884810353fdac657f2b23e78ea4b9d1d5feaed078b5e606e3ed9f1704f862558"
+why = "catalogue: best clave oneshot; kept from passed render 4307dd9f16a6ea4e"

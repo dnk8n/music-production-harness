@@ -1,0 +1,38 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { detroit-techno = 1.0 }
+why = "The clap sound of BM-DRUM-01, Detroit four-to-the-floor."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "synth-kit"
+score = "e130dadec5e0e4e2"
+voice = "clap"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "synth-kit"
+score = "ee8656989c464db4"
+voice = "clap"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "synth-kit"
+score = "3802f619e1381e34"
+voice = "clap"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "synth-kit"
+score = "e50581d684518b31"
+voice = "clap"
+stars = 5
+
+
+[body.sound]
+synth = "mph_clap"

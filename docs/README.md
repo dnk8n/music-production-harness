@@ -24,6 +24,7 @@ where a page here and the spec differ, the spec wins.
 |---|---|
 | [spec/](../spec/README.md) | what mph does and why: components, decisions (ADRs), process, tracks |
 | [examples/projects/](../examples/projects/) | Dean's projects: scores, `project.toml`, and a README of what Dean thought |
+| [parts/](../parts/README.md) | Dean's parts: patterns, sounds, mixes and forms that briefs are assembled from |
 | [examples/config/](../examples/config/) | Dean's config, as an example |
 | [config/example.toml](../config/example.toml) | a config to start yours from |
 | [src/mph/](../src/mph/) | the code |

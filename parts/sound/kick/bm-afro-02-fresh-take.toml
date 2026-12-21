@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { detroit-techno = 0.4, west-african = 1.0 }
+why = "A short, round kick from Dave Seaman's Electronic Underground pack that stays exactly on the grid under the leaning ensemble."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "fresh-take"
+score = "e1c42c6d6df9e9e9"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "76446389da795ddc3c9e370fec261970105cf0e0cf2e0863e52d0d82922be7f6"
+why = "A short, round kick from Dave Seaman's Electronic Underground pack that stays exactly on the grid under the leaning ensemble."

@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "rim"
+styles = { dub-techno = 1.0 }
+why = "catalogue: best rim oneshot; kept from passed render 175d020f72419705"
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "supercollider"
+score = "d9acf007999a41c2"
+voice = "rim"
+stars = 5
+
+
+[body.sound]
+role = "rim"
+hash = "85ad6271b8898398124616a5a07dad29991dc3438b50fc2d3a5c1509656bcf97"
+why = "catalogue: best rim oneshot; kept from passed render 175d020f72419705"

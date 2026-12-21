@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "break"
+styles = { breakbeat = 1.0 }
+why = "catalogue: best break loop matching photek; kept from passed render 5e75cd6c379a24ac"
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "supercollider"
+score = "49e4125affbd3224"
+voice = "break"
+stars = 5
+
+
+[body.sound]
+role = "break"
+hash = "c568b434015668e66b3cfd95cf758e0c9278b2ff59fdc9037916f774140a11b0"
+why = "catalogue: best break loop matching photek; kept from passed render 5e75cd6c379a24ac"

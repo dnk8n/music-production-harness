@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "snare"
+styles = { uk-garage = 1.0 }
+why = "A sibling of the current layered snare-clap from the same UK garage pack, crisper and with zero low end, so the 2-step snare stays light."
+bpm = 132.0
+
+[[source]]
+benchmark = "BM-DRUM-03"
+variant = "fresh-take"
+score = "ef0339f07c085293"
+voice = "snare"
+stars = 5
+
+
+[body.sound]
+role = "snare"
+hash = "574aecb4c655599ea89fe97664322cee038f636b30137e5546c60319659661c0"
+why = "A sibling of the current layered snare-clap from the same UK garage pack, crisper and with zero low end, so the 2-step snare stays light."

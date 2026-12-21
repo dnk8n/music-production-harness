@@ -1,0 +1,238 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "mix"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The mix of BM-LTDJ-05, Remix 1, the whole track (renoise)."
+bars = 240
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "renoise"
+score = "be57058c604a74a1"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "supercollider"
+score = "a443b931a78178e9"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "renoise"
+score = "713830fed0df0bef"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "supercollider"
+score = "9f20f20d2d150dc1"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "renoise"
+score = "ee192df6cf8db723"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "supercollider"
+score = "9eb422ce74f43f93"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "renoise"
+score = "5ad0e8f4b220e969"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "supercollider"
+score = "3a5c3917b6b95a46"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "renoise"
+score = "a2624f7f0a806579"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "supercollider"
+score = "e1bdeb08feefa498"
+stars = 5
+
+
+
+
+[body.voices.kick.mix]
+highpass = 28
+
+
+[body.voices.clap.mix]
+highpass = 180
+level = -1
+
+[body.voices.clap.mix.send]
+hall = -16
+
+
+[body.voices.chh.mix]
+highpass = 350
+pan = 0.15
+level = -2
+
+[body.voices.chh.automate]
+level = [[1, -2], [109, -2], [109, -20], [113, -2]]
+
+
+[body.voices.ohh.mix]
+highpass = 400
+pan = -0.15
+level = -2
+
+[body.voices.ohh.mix.send]
+hall = -22
+
+
+[body.voices.ride.mix]
+highpass = 500
+pan = 0.3
+level = -3
+
+[body.voices.ride.mix.send]
+hall = -18
+
+
+[body.voices.rim.mix]
+highpass = 300
+pan = -0.3
+level = -3
+
+[body.voices.rim.mix.send]
+echo = -14
+
+[body.voices.rim.automate]
+echo = [[1, -14], [77, -14], [77, -6], [93, -6], [93, -14], [177, -14], [177, -6], [193, -6], [193, -14]]
+
+
+[body.voices.shaker.mix]
+highpass = 600
+pan = 0.35
+level = -3
+
+[body.voices.shaker.mix.send]
+hall = -20
+
+
+[body.voices.bass.mix]
+highpass = 30
+lowpass = 250
+resonance = 0.35
+
+[body.voices.bass.automate]
+lowpass = [[1, 250], [17, 250], [25, 1400], [33, 2000], [53, 2000], [61, 3000], [77, 3000], [77, 500], [93, 900], [113, 900], [113, 3500], [129, 3500], [129, 2200], [145, 2200], [153, 3200], [177, 3200], [177, 2000], [193, 220], [197, 220], [197, 1200], [209, 1200], [225, 600]]
+
+
+[body.voices.organ.mix]
+highpass = 40
+lowpass = 5000
+
+[body.voices.organ.mix.send]
+hall = -20
+
+
+[body.voices.stabs.mix]
+highpass = 250
+lowpass = 600
+resonance = 0.25
+pan = 0.2
+
+[body.voices.stabs.mix.send]
+echo = -8
+hall = -14
+
+[body.voices.stabs.automate]
+lowpass = [[1, 600], [37, 600], [53, 3200], [61, 4000], [77, 4000], [77, 1400], [93, 1400], [97, 2500], [113, 2500], [113, 8000], [129, 8000], [129, 3000], [153, 3000], [153, 4000], [177, 4000], [177, 1800], [197, 1800], [197, 2400]]
+echo = [[1, -8], [77, -8], [77, -2], [93, -2], [93, -8], [177, -8], [177, -3], [197, -3], [197, -6]]
+
+
+[body.voices.strings_a.mix]
+highpass = 200
+lowpass = 7000
+pan = -0.2
+
+[body.voices.strings_a.mix.send]
+hall = -8
+
+[body.voices.strings_a.automate]
+level = [[1, -14], [37, 0], [109, 0], [109, -10], [113, 0], [193, 0], [193, -10], [197, 0]]
+
+
+[body.voices.strings_b.mix]
+highpass = 200
+lowpass = 7000
+pan = 0.2
+
+[body.voices.strings_b.mix.send]
+hall = -8
+
+[body.voices.strings_b.automate]
+level = [[1, -14], [37, 0], [109, 0], [109, -10], [113, 0], [193, 0], [193, -10], [197, 0]]
+
+
+[body.voices.vox.mix]
+highpass = 110
+
+[body.voices.vox.mix.send]
+echo = -inf
+hall = -18
+
+[body.voices.vox.automate]
+highpass = [[1, 110], [14, 110], [14, 1200], [16, 1200], [16, 110], [28, 110], [28, 1200], [30, 1200], [30, 110], [200, 110], [200, 500], [204, 500], [204, 110]]
+hall = [[1, -18], [200, -18], [200, -8]]
+echo = [[1, -inf], [15.5, -inf], [15.5, 0], [16, 0], [16, -inf], [29.5, -inf], [29.5, 0], [30, 0], [30, -inf], [43.25, -inf], [43.25, 0], [43.5, 0], [43.5, -inf], [47.25, -inf], [47.25, 0], [47.5, 0], [47.5, -inf], [51.25, -inf], [51.25, 0], [51.5, 0], [51.5, -inf], [59, -inf], [59, 0], [59.25, 0], [59.25, -inf], [63, -inf], [63, 0], [63.25, 0], [63.25, -inf], [67, -inf], [67, 0], [67.25, 0], [67.25, -inf], [71, -inf], [71, 0], [71.25, 0], [71.25, -inf], [81, -inf], [81, 0], [81.25, 0], [81.25, -inf], [91.25, -inf], [91.25, 0], [91.5, 0], [91.5, -inf], [103, -inf], [103, 0], [103.25, 0], [103.25, -inf], [107, -inf], [107, 0], [107.25, 0], [107.25, -inf], [119, -inf], [119, 0], [119.25, 0], [119.25, -inf], [123, -inf], [123, 0], [123.25, 0], [123.25, -inf], [127, -inf], [127, 0], [127.25, 0], [127.25, -inf], [133.25, -inf], [133.25, 0], [133.5, 0], [133.5, -inf], [137.25, -inf], [137.25, 0], [137.5, 0], [137.5, -inf], [141.25, -inf], [141.25, 0], [141.5, 0], [141.5, -inf], [151, -inf], [151, 0], [151.25, 0], [151.25, -inf], [155, -inf], [155, 0], [155.25, 0], [155.25, -inf], [159, -inf], [159, 0], [159.25, 0], [159.25, -inf], [163, -inf], [163, 0], [163.25, 0], [163.25, -inf], [166, -inf], [166, 0], [166.25, 0], [166.25, -inf], [170, -inf], [170, 0], [170.25, 0], [170.25, -inf], [174, -inf], [174, 0], [174.25, 0], [174.25, -inf], [185.5, -inf], [185.5, 0], [185.75, 0], [185.75, -inf], [200, -inf], [200, -9], [203, -9], [203, 0], [203.5, 0], [203.5, -inf]]
+
+
+[body.voices.siren.mix]
+highpass = 90
+
+[body.voices.siren.mix.send]
+echo = -inf
+hall = -10
+
+[body.voices.siren.automate]
+echo = [[1, -inf], [36.5, -inf], [36.5, -4], [37.25, -4], [37.25, -inf], [112.5, -inf], [112.5, -4], [113.25, -4], [113.25, -inf], [196.5, -inf], [196.5, -4], [197.25, -4], [197.25, -inf]]
+
+
+[body.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.45
+lowpass = 2800
+pingpong = true
+highpass = 300
+level = -2
+
+[body.sends.echo.send]
+hall = -10
+
+[body.sends.hall]
+kind = "reverb"
+decay_s = 3.2
+damping = 6000
+predelay_ms = 25
+highpass = 250
+level = -4
+
+[body.master]
+highpass = 25
+
+[body.sidechain]
+trigger = "kick"
+targets = ["bass", "organ", "strings_a", "strings_b"]
+depth_db = 24.0
+attack_ms = 2.0
+release_ms = 430.0

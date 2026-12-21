@@ -1,0 +1,30 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "break"
+styles = { breakbeat = 1.0 }
+why = "The break of BM-DRUM-09, Breakbeat chop (renoise)."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "renoise"
+score = "5814b0d6302b5bc1"
+voice = "break"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "supercollider"
+score = "49e4125affbd3224"
+voice = "break"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "fresh-take"
+score = "2059f1eca771bc5f"
+voice = "break"
+stars = 5
+
+[body]
+slices = [1, 2, 3, 4, 1, 2, 7, 8, 1, 2, 3, 4, 5, 5, 7, 8]

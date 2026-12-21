@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { chicago-house = 1.0 }
+why = "A Darius Syrossian pure-house kick: loud and deep (LUFS -11.5) with a short tail, a jacking Chicago thump."
+bpm = 125.0
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "fresh-take"
+score = "a9f16ff0f0e71aa7"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "956df25ce2cee674ed38ff455eeecfeb9b152a09a20dfc59899f16cf932e280e"
+why = "A Darius Syrossian pure-house kick: loud and deep (LUFS -11.5) with a short tail, a jacking Chicago thump."

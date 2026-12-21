@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { detroit-techno = 1.0 }
+why = "Same Signature Techno pack as the kick, so the pair sounds like one machine; bright with almost no low end, so it stays off the kick."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "fresh-take"
+score = "bf6477b6559d3a42"
+voice = "clap"
+stars = 5
+
+
+[body.sound]
+role = "clap"
+hash = "cccc79ea221e63999ed05028afdd327d9aa357f43cd717316d30951946ffaf24"
+why = "Same Signature Techno pack as the kick, so the pair sounds like one machine; bright with almost no low end, so it stays off the kick."

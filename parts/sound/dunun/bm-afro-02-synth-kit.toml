@@ -1,0 +1,17 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "dunun"
+styles = { detroit-techno = 0.4, west-african = 1.0 }
+why = "The dunun sound of BM-AFRO-02, Jembe feel."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "synth-kit"
+score = "c32f4709bfcd0140"
+voice = "dunun"
+stars = 5
+
+
+[body.sound]
+synth = "mph_dunun"

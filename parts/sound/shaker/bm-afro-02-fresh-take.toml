@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "shaker"
+styles = { detroit-techno = 0.4, west-african = 1.0 }
+why = "A crisp, dry shaker; with humanise 0.08 it should show the lean well."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "fresh-take"
+score = "e1c42c6d6df9e9e9"
+voice = "shaker"
+stars = 5
+
+[body]
+seconds = 0.2
+
+[body.sound]
+role = "shaker"
+hash = "530cd0bdb9258cb971185168ca7963599935dd603cf4bd8a890ff15f2f765caf"
+why = "A crisp, dry shaker; with humanise 0.08 it should show the lean well."

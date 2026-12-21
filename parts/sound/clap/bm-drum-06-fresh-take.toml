@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { chicago-house = 1.0 }
+why = "The clap from the same pure-house pack as the kick: a fat, classic house clap with almost no low end."
+bpm = 125.0
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "fresh-take"
+score = "a9f16ff0f0e71aa7"
+voice = "clap"
+stars = 5
+
+
+[body.sound]
+role = "clap"
+hash = "e30d02c0bbcc462a7686ec19155df3032ee306764668a38550d8faf10bb5b2f5"
+why = "The clap from the same pure-house pack as the kick: a fat, classic house clap with almost no low end."

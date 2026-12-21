@@ -1,6 +1,8 @@
 # spec/components/benchmarks.md#bm-drum-10: snare ramps 60% to 100% at the end of every 4th bar
 id = "BM-DRUM-10"
 title = "Speed garage drive"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { speed-garage = 1.0 }
 hear = "four-to-the-floor with a pushy shuffle, and a snare flam that builds into each phrase."
 bpm = 130
 project = "Drum patterns"

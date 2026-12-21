@@ -1,6 +1,8 @@
 # spec/components/benchmarks.md#bm-afro-01: the standard bell pattern on a triplet grid (REQ-BEN-13)
 id = "BM-AFRO-01"
 title = "Bell timeline over the four"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { west-african = 1.0, detroit-techno = 0.6 }
 hear = "two clocks at once. The kick and hats keep Detroit's straight four, while the bell's lopsided seven-stroke cycle and the shaker roll in threes over them. The bell meets the kick only on beats 1 and 4. Its other strokes fall between, on triplet positions a sixteenth grid can't reach, so the groove lilts instead of driving. In the flattened take the lilt goes and the groove squares up."
 bpm = 122
 project = "North star"

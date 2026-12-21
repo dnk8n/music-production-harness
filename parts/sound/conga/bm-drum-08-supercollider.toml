@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "conga"
+styles = { afro-house = 1.0 }
+why = "catalogue: best conga oneshot; kept from passed render 7b103ae874adcebd"
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "supercollider"
+score = "f7e9ab9855eb9188"
+voice = "conga"
+stars = 5
+
+
+[body.sound]
+role = "conga"
+hash = "13d33faa851e1ce5f5b2a53a16cc7c0896d34fe1b129409203371c37b98b53f9"
+why = "catalogue: best conga oneshot; kept from passed render 7b103ae874adcebd"

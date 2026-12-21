@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { chicago-house = 1.0 }
+why = "A very short tech-house hat (0.09 s) that stays clean when the hats get busy. The two pure-house hats whistled; this one hisses."
+bpm = 125.0
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "fresh-take"
+score = "a9f16ff0f0e71aa7"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "fc8b85bb3135151f8a77bca1e191e096730429fd36139570bb69448f4b58a0ba"
+why = "A very short tech-house hat (0.09 s) that stays clean when the hats get busy. The two pure-house hats whistled; this one hisses."

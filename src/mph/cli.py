@@ -17,10 +17,12 @@ from mph import __version__, components, config, doctor, retention, secrets, spe
 from mph.app import commands as app_commands
 from mph.bench import commands as bench_commands
 from mph.bench import project_commands, projects
+from mph.brief import commands as brief_commands
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import provenance
 from mph.components import Context, Stage
 from mph.match import commands as match_commands
+from mph.parts import commands as parts_commands
 from mph.platform_info import current_host
 from mph.proc import SubprocessRunner
 from mph.query import commands as query_commands
@@ -103,6 +105,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_bench(sub)
     _add_match(sub)
     _add_projects(sub)
+    _add_briefs(sub)
     _add_app(sub)
     _add_mcp(sub)
     renoise = sub.add_parser("renoise", help="the Renoise bridge tool")
@@ -319,6 +322,11 @@ def _add_projects(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     fill.add_argument("--limit", type=int, default=2, help="sounds per missing kind (default 2)")
 
 
+def _add_briefs(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    brief_commands.add_parser(sub)
+    parts_commands.add_parser(sub)
+
+
 def _add_app(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     app = sub.add_parser(
         "app",
@@ -392,7 +400,7 @@ def dispatch(
                 open_page=not args.no_open,
                 made_up=args.demo,
             )
-        case "catalogue" | "mcp" | "projects":
+        case "catalogue" | "mcp" | "projects" | "brief" | "parts":
             return _library_commands(args, cfg, ctx, store)
         case "bench" | "match" | "renoise" | "prune":
             return _audio_commands(args, cfg, ctx)
@@ -411,6 +419,10 @@ def _health(
 def _library_commands(
     args: argparse.Namespace, cfg: config.Config, ctx: Context, store: secrets.SecretStore | None
 ) -> int:
+    if args.command == "brief":
+        return brief_commands.dispatch(args, cfg, ctx)
+    if args.command == "parts":
+        return parts_commands.dispatch(args, cfg)
     if args.command == "mcp":
         return query_commands.dispatch(args, Library(cfg, ctx, store), ctx.runner)
     if args.command == "projects":

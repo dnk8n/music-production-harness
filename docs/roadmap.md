@@ -49,7 +49,9 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
    (ADR-0017), built in slices, one PR each: the spec; `mph brief check`
    and parts made from passed takes; `mph assemble` for a drum and bass
    block; forms and mixes from the remixes; the Mac runner; knobs in Booth;
-   gap reports and Booth's brief form.
+   gap reports and Booth's brief form. Slice 2 is PR #100: `mph brief
+   new|check`, parts as files, and `mph parts backfill`, with the styles
+   each of Dean's scores fits.
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet

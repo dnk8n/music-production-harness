@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { jersey-garage = 1.0 }
+why = "A rounded deeper-house kick (Kid Massive) with a soft click: the warmer Jersey/Paradise Garage thump rather than a techno punch."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "fresh-take"
+score = "40cabe8ccd49cc26"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "8842515c911a92edc17d44a3b0e95864c546bd20dfcc5bd3d2dc33da044d565f"
+why = "A rounded deeper-house kick (Kid Massive) with a soft click: the warmer Jersey/Paradise Garage thump rather than a techno punch."

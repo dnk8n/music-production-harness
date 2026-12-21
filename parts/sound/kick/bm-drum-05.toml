@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { dub-techno = 1.0 }
+why = "catalogue: best kick oneshot; kept from passed render 6df2b5c625fab7de"
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "renoise"
+score = "6df2b5c625fab7de"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "52a1bc146a602599265933b3463f49f2ff2f4e1b0e5c7799955a40310a53e4a7"
+why = "catalogue: best kick oneshot; kept from passed render 6df2b5c625fab7de"

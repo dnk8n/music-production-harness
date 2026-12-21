@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { afro-house = 1.0 }
+why = "A short, punchy kick from Lack of Afro's Analogue Soul pack: more organic than the bass-house kick, under the clave."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "fresh-take"
+score = "797a32aee88fe707"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "f75e49df819debdfacc1365ae5e661e48804ff7ae232838f63d6de36c860814c"
+why = "A short, punchy kick from Lack of Afro's Analogue Soul pack: more organic than the bass-house kick, under the clave."

@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { detroit-techno = 1.0 }
+why = "catalogue: second hat oneshot, passing over 10 that whistle rather than hiss; kept from passed render 4fb225cfab639493"
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "other-hat"
+score = "4fb225cfab639493"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "670210de4d2e330373822f32c68de530d95b76f3c4a7b40884a9cc04a26550ac"
+why = "catalogue: second hat oneshot, passing over 10 that whistle rather than hiss; kept from passed render 4fb225cfab639493"

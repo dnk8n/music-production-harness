@@ -243,3 +243,45 @@ def test_bad_app_settings_are_rejected(tmp_path: Path, body: str, message: str) 
     user = write(tmp_path / "c.toml", f"[app]\n{body}\n")
     with pytest.raises(config.ConfigError, match=message):
         config.load(user)
+
+
+@pytest.mark.req("REQ-CFG-10")
+def test_parts_take_folders(tmp_path: Path) -> None:
+    assert config.load().parts == config.Parts(())
+    user = write(tmp_path / "c.toml", '[parts]\nfolders = ["~/mph-parts"]\n')
+    assert config.load(user).parts.folders == (Path("~/mph-parts").expanduser(),)
+
+
+@pytest.mark.req("REQ-CFG-10")
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ('folders = "~/p"', "parts.folders must be a list of paths"),
+        ('colour = "red"', r"\[parts\]: unknown keys \['colour'\]"),
+    ],
+)
+def test_bad_parts_are_rejected(tmp_path: Path, body: str, message: str) -> None:
+    user = write(tmp_path / "c.toml", f"[parts]\n{body}\n")
+    with pytest.raises(config.ConfigError, match=message):
+        config.load(user)
+    with pytest.raises(config.ConfigError, match=r"\[parts\] must be a table"):
+        config.parse({**config._defaults(), "parts": ["x"]})
+
+
+@pytest.mark.req("REQ-CFG-10")
+def test_a_parts_folder_may_not_be_inside_a_source(tmp_path: Path) -> None:
+    user = write(
+        tmp_path / "c.toml",
+        f"""
+[paths]
+data_dir = "{tmp_path / "data"}"
+[parts]
+folders = ["{tmp_path / "samples" / "parts"}"]
+[[sources]]
+id = "dj"
+kind = "local"
+path = "{tmp_path / "samples"}"
+""",
+    )
+    with pytest.raises(config.ConfigError, match=r"parts.folders: .* inside read-only source dj"):
+        config.load(user)

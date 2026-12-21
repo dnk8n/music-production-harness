@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "ohh"
+styles = { jersey-garage = 1.0 }
+why = "A longer open hat from the garage pack, so the offbeat lift rings until the closed hat chokes it; it hisses rather than whistles."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "fresh-take"
+score = "40cabe8ccd49cc26"
+voice = "ohh"
+stars = 5
+
+
+[body.sound]
+role = "hat_open"
+hash = "925ae4da178a0a7ff008fa51e8a5d4fcea29bf058cb9e9a313407d94660c60a0"
+why = "A longer open hat from the garage pack, so the offbeat lift rings until the closed hat chokes it; it hisses rather than whistles."

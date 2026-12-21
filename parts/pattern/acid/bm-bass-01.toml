@@ -1,0 +1,75 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "acid"
+styles = { acid-house = 1.0, detroit-techno = 0.6 }
+why = "The acid of BM-BASS-01, Acid line (supercollider)."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-BASS-01"
+variant = "supercollider"
+score = "2dda57ba843f840f"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-BASS-01"
+variant = "cutoff-low"
+score = "bea7adfe57aca85a"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-BASS-01"
+variant = "cutoff-high"
+score = "fba0a34cd297d20b"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-BASS-01"
+variant = "resonance-high"
+score = "d0c4fb50bd8d515c"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "supercollider"
+score = "a564e84bd4843d8b"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "exaggerated"
+score = "c0d8c62010a8cdf6"
+voice = "acid"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "over-the-top"
+score = "fc7387c84cbec3aa"
+voice = "acid"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "bypass"
+score = "507b6f7d189d4c9c"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+voice = "acid"
+stars = 5
+
+[body]
+notes = "C2 C2 C3 C2 D#2 C2 G2 C2 C2 A#2 C2 C3 C2 F2 C2 G2"
+accent = ".  .  X  .  .   .  X  .  .  .   .  X  .  .  .  X"
+slide = ".  .  .  .  S   .  .  .  .  S   .  .  .  .  .  ."
+gate = "x  x  x  .  x   x  x  x  x  x   .  x  x  x  x  x"

@@ -1,0 +1,52 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "bell"
+styles = { detroit-techno = 0.6, west-african = 1.0 }
+why = "The bell sound of BM-AFRO-01, Bell timeline over the four."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "renoise"
+score = "8443ce6b579f7a3c"
+voice = "bell"
+stars = 3
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "supercollider"
+score = "9d1993a8afdd197b"
+voice = "bell"
+stars = 3
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "flattened"
+score = "fbfb730a45695f78"
+voice = "bell"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "renoise"
+score = "11ae9e90fceb984b"
+voice = "bell"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "supercollider"
+score = "cb973411f7e474ef"
+voice = "bell"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "even"
+score = "c6d18aa8d59e6bcb"
+voice = "bell"
+stars = 5
+
+
+[body.sound]
+role = "bell"

@@ -69,6 +69,15 @@ def test_a_project_is_a_folder_of_scores(tmp_path: Path) -> None:
 
 
 @pytest.mark.req("REQ-PRJ-01")
+@pytest.mark.req("REQ-BRF-01")
+def test_a_brief_and_what_it_assembled_are_not_scores(tmp_path: Path) -> None:
+    folder = make_project(tmp_path, "grooves", "My grooves", "BM-GRV-00")
+    (folder / projects.BRIEF_FILE).write_text("level = 1\nstyles = { house = 1 }\n")
+    (folder / projects.ASSEMBLED_FILE).write_text("")
+    assert projects.read(folder, example=False).scores == ("BM-GRV-00",)
+
+
+@pytest.mark.req("REQ-PRJ-01")
 def test_a_score_naming_another_project_is_refused(tmp_path: Path) -> None:
     root = tmp_path / "examples"
     make_project(root, "grooves", "My grooves", "BM-GRV-00", line='project = "Other"')

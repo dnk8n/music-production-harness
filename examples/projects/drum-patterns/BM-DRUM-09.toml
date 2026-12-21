@@ -1,6 +1,8 @@
 # spec/components/benchmarks.md#bm-drum-09: a catalogued break, 8 slices per bar
 id = "BM-DRUM-09"
 title = "Breakbeat chop"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { breakbeat = 1.0 }
 hear = "the original break's feel, with a repeated slice in bar 2 creating a stutter. No clicks at slice boundaries."
 bpm = 130
 project = "Drum patterns"

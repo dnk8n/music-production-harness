@@ -1,6 +1,8 @@
 # spec/components/benchmarks.md#bm-drum-12: hats and rim played by chance (REQ-BEN-20), seeded
 id = "BM-DRUM-12"
 title = "Played, not programmed"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { detroit-techno = 0.8, chicago-house = 0.5 }
 hear = "a locked kick and a backbeat clap hold the floor while the hats and rim play like a person: now and then a hat is missed, struck twice or dragged late and soft, and none sits exactly on the grid. The rim's 3-3-2 leans against the kick, a ghost clap leads into each bar, and a missed closed hat lets the open hat ring on. No two bars play quite alike, yet every render of a take plays the same bars."
 bpm = 124
 swing = 0.56

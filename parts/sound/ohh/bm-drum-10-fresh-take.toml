@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "ohh"
+styles = { speed-garage = 1.0 }
+why = "A short open hat from the garage demo kit (0.25 s), so the closed hat chokes it cleanly; it hisses rather than whistles."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "fresh-take"
+score = "5f8fee88c008f70c"
+voice = "ohh"
+stars = 5
+
+
+[body.sound]
+role = "hat_open"
+hash = "98e33ec87a9f719b4805615ca11472be8d4ff459ea1b6d5e0968f263f79b5f59"
+why = "A short open hat from the garage demo kit (0.25 s), so the closed hat chokes it cleanly; it hisses rather than whistles."

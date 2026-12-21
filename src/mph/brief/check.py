@@ -1,0 +1,216 @@
+"""Check a brief: what it asks of mph that the parts can't supply yet
+(spec/components/briefs.md: REQ-BRF-03).
+
+``check`` lists each gap and what would fill it: a style no part fits, a role
+the brief's forms ask for with no pattern or no sound it allows, a pinned part
+that doesn't exist or is for something else, a source the catalogue hasn't
+got, an engine that isn't installed. A gap that stops the brief from being
+assembled at all is ``blocking``; any other gets a stand-in or leaves a role
+out when it is assembled (REQ-ASM-05).
+
+It calls no model, makes no network request and writes nothing: it reads the
+brief, the parts, and what it is told about the catalogue and the engines.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from mph.brief.brief import Brief
+from mph.parts.registry import FORM, METER, MIX, PATTERN, ROLED, SOUND, Part, Registry
+
+MAKES = {
+    1: "at level 1 the assembler plays a stand-in",
+    2: "at level 2 a local agent loop may make it",
+    3: "at level 3 Claude makes it, as a part",
+}
+BACKFILL = "Dean passing a take that has it, then `mph parts backfill`"
+
+
+@dataclass(frozen=True, slots=True)
+class Gap:
+    what: str  # what the brief asks for that mph can't supply
+    fill: str  # what would fill it
+    blocking: bool = False  # the brief can't be assembled at all until it is filled
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class Checked:
+    brief: Brief
+    gaps: tuple[Gap, ...]
+    forms: tuple[str, ...]  # the form parts it could take
+    roles: tuple[str, ...]  # the roles those forms ask for
+
+    @property
+    def blocked(self) -> bool:
+        return any(g.blocking for g in self.gaps)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "project": self.brief.project,
+            "level": self.brief.level,
+            "styles": dict(self.brief.styles),
+            "forms": list(self.forms),
+            "roles": list(self.roles),
+            "gaps": [g.to_dict() for g in self.gaps],
+            "blocked": self.blocked,
+        }
+
+
+def check(
+    brief: Brief,
+    registry: Registry,
+    *,
+    has_sound: Callable[[str], bool] | None,
+    installed: Callable[[str], bool],
+) -> Checked:
+    """The brief's gaps. ``has_sound`` says whether the catalogue has a sound by
+    its hash (None: there is no catalogue yet); ``installed`` whether an engine is."""
+    forms = _forms(brief, registry)
+    roles = sorted({r for f in forms for r in f.roles()} | _pinned_roles(brief))
+    gaps = [
+        *_nothing_to_play(registry),
+        *_pins(brief, registry),
+        *_styles(brief, registry),
+        *_form(brief, forms),
+        *(gap for role in roles for gap in _role(brief, registry, role)),
+        *_source(brief, has_sound),
+        *_engines(brief, installed),
+    ]
+    return Checked(brief, tuple(gaps), tuple(f.id for f in forms), tuple(roles))
+
+
+def _later(brief: Brief) -> str:
+    return MAKES[brief.level]
+
+
+def _nothing_to_play(registry: Registry) -> Iterable[Gap]:
+    if not registry.of(PATTERN):
+        yield Gap(
+            "there isn't a single pattern to play",
+            f"parts: {BACKFILL}, or a level-3 brief that makes some",
+            blocking=True,
+        )
+
+
+def _pinned_roles(brief: Brief) -> set[str]:
+    return {key.rpartition(".")[2] for key in brief.parts} - {MIX, FORM}
+
+
+def _pins(brief: Brief, registry: Registry) -> Iterable[Gap]:
+    pins = dict(brief.parts)
+    if brief.form_part:
+        pins[FORM] = brief.form_part
+    for key, part_id in sorted(pins.items()):
+        part = registry.get(part_id)
+        where = f"the part pinned for {key}"
+        if part is None:
+            yield Gap(
+                f"{where}, {part_id}, doesn't exist",
+                "the id of a part that does (`mph brief check` lists the forms and roles "
+                "it found), or that part written under parts/",
+                blocking=True,
+            )
+            continue
+        role = key.rpartition(".")[2]
+        if part.kind in ROLED and part.role != role:
+            yield Gap(
+                f"{where}, {part_id}, is a {part.kind} for {part.role}, not {role}",
+                f"a {part.kind} part for {role}",
+                blocking=True,
+            )
+        elif part.kind not in ROLED and role != part.kind:
+            yield Gap(
+                f"{where}, {part_id}, is a {part.kind}, so it is pinned as {part.kind}",
+                f'{part.kind} = "{part_id}" in the brief\'s [parts]',
+                blocking=True,
+            )
+
+
+def _styles(brief: Brief, registry: Registry) -> Iterable[Gap]:
+    known = registry.styles()
+    for style in brief.styles:
+        if style not in known:
+            yield Gap(
+                f"no part fits the style {style}",
+                f"parts tagged {style}: {BACKFILL}; {_later(brief)}",
+            )
+
+
+def _forms(brief: Brief, registry: Registry) -> list[Part]:
+    """The form parts the brief could take: the one it pins, or those that fit its
+    styles. A form written out in the brief asks for no parts."""
+    if brief.form_part:
+        found = registry.get(brief.form_part)
+        return [found] if found is not None and found.kind == FORM else []
+    if brief.form is not None:
+        return []
+    return [f for f in registry.of(FORM) if any(f.fit(s) > 0 for s in brief.styles)]
+
+
+def _form(brief: Brief, forms: list[Part]) -> Iterable[Gap]:
+    if brief.form is None and not forms:
+        styles = ", ".join(brief.styles) or "its source's"
+        yield Gap(
+            f"no form fits {styles}",
+            f"a form part: a whole track in one of them, passed and backfilled; or the "
+            f'form written out in the brief, such as ["intro 16", "groove 32"]; '
+            f"{_later(brief)}",
+        )
+
+
+def _allowed(brief: Brief, part: Part) -> bool:
+    """Whether a sound part is one the brief's ``sounds`` allows."""
+    sound = part.body.get("sound", {})
+    synthesised = bool(sound.get("synth")) or "renoise" in part.body
+    return not synthesised if brief.sounds == "library" else synthesised
+
+
+def _role(brief: Brief, registry: Registry, role: str) -> Iterable[Gap]:
+    patterns = [p for p in registry.of(PATTERN, role) if p.meter == METER]
+    if not patterns:
+        yield Gap(
+            f"no pattern for {role} in {METER}",
+            f"a pattern part for {role}: {BACKFILL}; {_later(brief)}",
+        )
+    sounds = registry.of(SOUND, role)
+    if not [p for p in sounds if _allowed(brief, p)]:
+        rule = {"synth": "synthesised", "free": "synthesised", "library": "from the catalogue"}
+        had = f" (it has {len(sounds)} the brief's sounds rule out)" if sounds else ""
+        yield Gap(
+            f"no sound for {role} {rule[brief.sounds]}{had}",
+            f"a sound part for {role}: {BACKFILL}; {_later(brief)}",
+        )
+
+
+def _source(brief: Brief, has_sound: Callable[[str], bool] | None) -> Iterable[Gap]:
+    if brief.source is None:
+        return
+    if has_sound is None:
+        yield Gap(
+            "the brief remixes a song, and there is no catalogue yet",
+            "`mph catalogue scan` over the folder that holds the song",
+            blocking=True,
+        )
+    elif not has_sound(brief.source.hash):
+        yield Gap(
+            f"the catalogue hasn't got the song {brief.source.hash[:12]}",
+            "the song added to a source and `mph catalogue scan`, or the hash corrected",
+            blocking=True,
+        )
+
+
+def _engines(brief: Brief, installed: Callable[[str], bool]) -> Iterable[Gap]:
+    missing = [e for e in brief.engines if not installed(e)]
+    every = len(missing) == len(brief.engines)
+    for engine in missing:
+        yield Gap(
+            f"{engine} isn't installed",
+            f"`mph install {engine}`, or {engine} taken out of the brief's engines",
+            blocking=every,
+        )

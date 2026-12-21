@@ -50,6 +50,13 @@ examples = true
 # its scores. Use absolute paths or ~/... (`mph projects copy` writes here).
 folders = []
 
+[parts]
+# Folders of your own parts: patterns, sounds, mixes and forms that briefs are
+# assembled from (spec/components/briefs.md). Dean's parts ship with the repo in
+# parts/; one of yours with the same id is used instead. `mph parts backfill`
+# writes into the first folder here.
+folders = []
+
 [app]
 # Booth, the companion app (`mph app`, spec/components/companion-app.md).
 # It listens on 127.0.0.1 only, on this port unless `--port` says otherwise.

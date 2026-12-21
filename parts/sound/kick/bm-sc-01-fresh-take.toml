@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { acid-house = 0.5, detroit-techno = 1.0 }
+why = "A Signature Techno kick with a clear attack and a 0.47 s body, so the pump is easy to hear against each kick."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "1caab32a118bec5a35b8ecb309dd7c3f8633e9919fce84728cdb16abfff8d30c"
+why = "A Signature Techno kick with a clear attack and a 0.47 s body, so the pump is easy to hear against each kick."

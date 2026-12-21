@@ -1,0 +1,33 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "shaker"
+styles = { afro-house = 1.0 }
+why = "The shaker sound of BM-DRUM-08, Afro house clave."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "synth-kit"
+score = "795cd323b7499243"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "synth-kit"
+score = "701cb2110b32a48c"
+voice = "shaker"
+stars = 4
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "synth-kit"
+score = "c32f4709bfcd0140"
+voice = "shaker"
+stars = 5
+
+[body]
+seconds = 0.2
+
+[body.sound]
+synth = "mph_shaker"

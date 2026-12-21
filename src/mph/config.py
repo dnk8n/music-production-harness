@@ -80,6 +80,13 @@ class Projects:
 
 
 @dataclass(frozen=True, slots=True)
+class Parts:
+    """Folders of the user's own parts (spec/components/briefs.md, REQ-CFG-10)."""
+
+    folders: tuple[Path, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class App:
     """Booth, the companion app (spec/components/companion-app.md, REQ-CFG-09)."""
 
@@ -100,6 +107,7 @@ class Config:
     loaded_from: tuple[Path, ...]
     projects: Projects = Projects()
     app: App = App()
+    parts: Parts = Parts()
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -145,7 +153,15 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
     retention = _table(Retention, raw, "retention", problems)
     projects = _parse_projects(raw.get("projects", {}), problems)
     app = _table(App, raw, "app", problems)
-    if audio is None or master is None or retention is None or projects is None or app is None:
+    parts = _parse_parts(raw.get("parts", {}), problems)
+    if (
+        audio is None
+        or master is None
+        or retention is None
+        or projects is None
+        or app is None
+        or parts is None
+    ):
         raise ConfigError(problems)
     config = Config(
         data_dir=Path(raw["paths"]["data_dir"]).expanduser(),
@@ -159,6 +175,7 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
         loaded_from=loaded_from,
         projects=projects,
         app=app,
+        parts=parts,
     )
     problems.extend(_validate(config))
     if problems:
@@ -198,6 +215,21 @@ def _parse_projects(raw: Any, problems: list[str]) -> Projects | None:
     return Projects(chosen, tuple(Path(f).expanduser() for f in folders))
 
 
+def _parse_parts(raw: Any, problems: list[str]) -> Parts | None:
+    """``[parts]``: folders is a list of paths (REQ-CFG-10)."""
+    if not isinstance(raw, dict):
+        problems.append("[parts] must be a table")
+        return None
+    unknown = sorted(set(raw) - {"folders"})
+    if unknown:
+        problems.append(f"[parts]: unknown keys {unknown} (it takes folders)")
+    folders = raw.get("folders", [])
+    if not _strings(folders):
+        problems.append("parts.folders must be a list of paths")
+        return None
+    return None if unknown else Parts(tuple(Path(f).expanduser() for f in folders))
+
+
 def _strings(value: object) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) and item for item in value)
 
@@ -230,19 +262,21 @@ def _validate(config: Config) -> list[str]:
         if not source.location:
             problems.append(f"source {source.id}: needs a path (local) or url (remote)")
         problems.extend(_validate_isolation(config.data_dir, source))
-        problems.extend(_validate_project_folders(config.projects.folders, source))
+        problems.extend(_inside(source, "projects.folders", config.projects.folders))
+        problems.extend(_inside(source, "parts.folders", config.parts.folders))
     return problems
 
 
-def _validate_project_folders(folders: tuple[Path, ...], source: Source) -> list[str]:
-    """`mph projects copy` writes into a project folder, so none may be inside a
-    read-only source (REQ-CFG-08, REQ-CAT-01)."""
+def _inside(source: Source, key: str, folders: tuple[Path, ...]) -> list[str]:
+    """`mph projects copy` writes into a project folder and `mph parts backfill`
+    into a parts folder, so none may be inside a read-only source (REQ-CFG-08,
+    REQ-CFG-10, REQ-CAT-01)."""
     root = source.local_path
     if root is None:
         return []
     src = root.resolve()
     return [
-        f"projects.folders: {folder} is inside read-only source {source.id} ({src})"
+        f"{key}: {folder} is inside read-only source {source.id} ({src})"
         for folder in folders
         if folder.resolve() == src or folder.resolve().is_relative_to(src)
     ]

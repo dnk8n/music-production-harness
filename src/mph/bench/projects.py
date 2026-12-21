@@ -32,6 +32,9 @@ from mph.config import Config
 CHECKOUT = Path(__file__).resolve().parents[3]  # src/mph/bench/projects.py -> the repo
 EXAMPLES = CHECKOUT / "examples" / "projects"
 PROJECT_FILE = "project.toml"
+BRIEF_FILE = "brief.toml"  # what to make (spec/components/briefs.md, REQ-BRF-01)
+ASSEMBLED_FILE = "assembled.toml"  # what mph assemble made it from (REQ-ASM-02)
+NOT_SCORES = frozenset({PROJECT_FILE, BRIEF_FILE, ASSEMBLED_FILE})
 TEXT_KEYS = ("name", "about", "spec", "needs")
 SUFFIX = ".toml"
 
@@ -159,7 +162,7 @@ def read(folder: Path, *, example: bool, on: bool = True) -> Project:
         sorted(
             p.name.removesuffix(SUFFIX)
             for p in folder.iterdir()
-            if p.is_file() and p.name.endswith(SUFFIX) and p.name != PROJECT_FILE
+            if p.is_file() and p.name.endswith(SUFFIX) and p.name not in NOT_SCORES
         )
     )
     plain = Project(folder.name, folder.name, folder, example, on, scores=scores)

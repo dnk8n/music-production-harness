@@ -20,3 +20,8 @@ license = "commercial-pack"
 examples = true
 # Folders of your own projects, e.g. ["~/Music/mph-projects"].
 folders = []
+
+[parts]
+# Folders of your own parts, which briefs are assembled from (spec/components/briefs.md),
+# e.g. ["~/Music/mph-parts"]. `mph parts backfill` writes into the first one.
+folders = []

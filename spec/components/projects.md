@@ -25,7 +25,8 @@ its benchmarks, one `<benchmark id>.toml` each (REQ-BEN-04). `project.toml`
 gives the project's `name`, which the listening page groups by (REQ-BEN-11),
 and may say what the project is (`about`), where its benchmarks are
 described (`spec`) and what it needs that the repo can't hold (`needs`). The
-folder's name is the project's id. A score may leave out its `project`, and
+folder's name is the project's id. Its brief, `brief.toml`, and
+`assembled.toml` (spec/components/briefs.md) are not scores. A score may leave out its `project`, and
 then it belongs to its folder's. A score that names another project is
 refused, and so is a benchmark id found in two projects of the same kind
 (two examples, or two of the user's own).

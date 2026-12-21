@@ -1,0 +1,189 @@
+"""A brief: what to make, in a few lines (spec/components/briefs.md: REQ-BRF-01,
+REQ-BRF-02).
+
+A brief is ``brief.toml`` in a project's folder. It needs only a ``level``,
+and ``styles`` or a ``source``; every other field has mph's default, from the
+schema (``schema.json``) where the default is a value, or worked out here
+where it comes from the project (its ``name`` and ``code``). Defaults that
+come from the parts (the tempo, key and form of the brief's styles) are the
+assembler's to choose, so they stay ``None`` here.
+
+``new`` writes a brief and its project's folder (REQ-BRF-01).
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from mph.bench import projects
+from mph.brief import schema
+
+PROJECT_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # lower-case words joined by hyphens
+MAX_CODE = 6
+
+
+class BriefError(ValueError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class Source:
+    hash: str
+    keep: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Brief:
+    project: str  # the project's id: its folder's name
+    level: int
+    name: str
+    code: str
+    styles: Mapping[str, float] = field(default_factory=dict)  # weights summing to 1
+    source: Source | None = None
+    seed: int = 1
+    about: str = ""
+    bpm: float | tuple[float, float] | None = None  # None: the styles' tempos
+    key: str | None = None
+    form: str | tuple[str, ...] | None = None  # a form part's id, or sections written out
+    length: int | str | None = None  # bars, or "M:SS"
+    sounds: str = "synth"
+    engines: tuple[str, ...] = ("supercollider",)
+    master: str = "club"
+    played: bool = True
+    block: tuple[int, int] | None = None
+    parts: Mapping[str, str] = field(default_factory=dict)  # "role" or "section.role" -> id
+    knobs: Mapping[str, Mapping[str, float]] = field(default_factory=dict)  # same keys
+
+    @property
+    def form_part(self) -> str:
+        """The form part's id it pins, or ""."""
+        return self.form if isinstance(self.form, str) else ""
+
+
+def code_of(project_id: str) -> str:
+    """Benchmark letters made from a project's id: the first letter of each
+    word, or the first letters of a single word (``love-train-remix`` gives
+    LTR, ``drums`` gives DRUMS)."""
+    words = [w for w in project_id.split("-") if w]
+    letters = "".join(w[0] for w in words) if len(words) > 1 else "".join(words)
+    letters = re.sub(r"[^a-z0-9]", "", letters.lower()).upper()[:MAX_CODE]
+    if len(letters) < 2 or not letters[0].isalpha():  # noqa: PLR2004 - two letters at least
+        letters = f"BR{letters}"[:MAX_CODE]
+    return letters
+
+
+def path_of(folder: Path) -> Path:
+    return folder / projects.BRIEF_FILE
+
+
+def load(folder: Path) -> Brief:
+    """The brief in a project's folder, checked against the schema."""
+    path = path_of(folder)
+    try:
+        raw = tomllib.loads(path.read_text("utf-8"))
+    except FileNotFoundError as exc:
+        raise BriefError(f"{folder.name} has no brief: write {path} (REQ-BRF-01)") from exc
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise BriefError(f"{path} can't be read: {exc}") from exc
+    if found := schema.problems(raw):
+        raise BriefError("\n".join(f"{path.name}: {p}" for p in found))
+    return parse(folder.name, raw)
+
+
+def parse(project_id: str, raw: Mapping[str, Any]) -> Brief:
+    """A brief from tables that already passed the schema."""
+    styles = {str(k): float(v) for k, v in raw.get("styles", {}).items()}
+    total = sum(styles.values())
+    source = raw.get("source")
+    bpm = raw.get("bpm")
+    form = raw.get("form")
+    block = raw.get("block")
+    return Brief(
+        project=project_id,
+        level=int(raw["level"]),
+        name=str(raw.get("name") or project_id),
+        code=str(raw.get("code") or code_of(project_id)),
+        styles={k: v / total for k, v in sorted(styles.items())},
+        source=Source(source["hash"], tuple(source.get("keep", ()))) if source else None,
+        seed=int(raw.get("seed", 1)),
+        about=str(raw.get("about", "")),
+        bpm=(float(bpm[0]), float(bpm[1])) if isinstance(bpm, list) else bpm,
+        key=raw.get("key"),
+        form=tuple(form) if isinstance(form, list) else form,
+        length=raw.get("length"),
+        sounds=str(raw.get("sounds", "synth")),
+        engines=tuple(raw.get("engines", ("supercollider",))),
+        master=str(raw.get("master", "club")),
+        played=bool(raw.get("played", True)),
+        block=(int(block[0]), int(block[1])) if block else None,
+        parts=_flat(raw.get("parts", {})),
+        knobs=_knobs(raw.get("knobs", {})),
+    )
+
+
+def _flat(raw: Mapping[str, Any]) -> dict[str, str]:
+    """Pins by role, or by section and role as ``section.role``."""
+    found: dict[str, str] = {}
+    for key, value in raw.items():
+        if isinstance(value, dict):
+            found.update({f"{key}.{role}": str(part) for role, part in value.items()})
+        else:
+            found[key] = str(value)
+    return found
+
+
+def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, float]]:
+    found: dict[str, dict[str, float]] = {}
+    for key, table in raw.items():
+        for name, value in table.items():
+            if isinstance(value, dict):
+                found[f"{key}.{name}"] = {k: float(v) for k, v in value.items()}
+            else:
+                found.setdefault(key, {})[name] = float(value)
+    return found
+
+
+def new(
+    root: Path,
+    project_id: str,
+    *,
+    level: int,
+    styles: Mapping[str, float] | None = None,
+    source: str = "",
+) -> Path:
+    """Write a new project's folder in ``root`` with its brief, and return it."""
+    if not PROJECT_ID.fullmatch(project_id):
+        raise BriefError(f"{project_id!r}: a project's id is lower-case words joined by hyphens")
+    raw: dict[str, Any] = {"level": level}
+    if styles:
+        raw["styles"] = dict(styles)
+    if source:
+        raw["source"] = {"hash": source}
+    if found := schema.problems(raw):
+        raise BriefError("\n".join(found))
+    folder = root / project_id
+    if folder.exists():
+        raise BriefError(f"{folder} is already there: pick another id")
+    folder.mkdir(parents=True)
+    (folder / projects.PROJECT_FILE).write_text(f'name = "{project_id}"\n', "utf-8")
+    path_of(folder).write_text(_written(raw), "utf-8")
+    return folder
+
+
+def _written(raw: Mapping[str, Any]) -> str:
+    lines = [
+        "# What to make (spec/components/briefs.md). Every field but level, and styles",
+        "# or a source, has mph's default. `mph brief check` says what mph can't supply yet.",
+        f"level = {raw['level']}",
+    ]
+    if "styles" in raw:
+        blend = ", ".join(f"{k} = {v:g}" for k, v in raw["styles"].items())
+        lines.append(f"styles = {{ {blend} }}")
+    if "source" in raw:
+        lines.append(f'source = {{ hash = "{raw["source"]["hash"]}" }}')
+    return "\n".join(lines) + "\n"

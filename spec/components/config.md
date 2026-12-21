@@ -59,6 +59,14 @@ example is renamed. See [projects.md](projects.md).
   must never happen inside a read-only source.
 - **Verify:** test
 
+### REQ-CFG-10: Part folders are validated
+`[parts]` holds `folders`, a list of paths to folders of the user's own
+parts (REQ-PRT-01), `~` allowed. A wrong type, an unknown key, or a folder
+inside a local source fails at load.
+- **Why:** `mph parts backfill` writes into the first of them (REQ-PRT-03),
+  which must never happen inside a read-only source.
+- **Verify:** test
+
 ### REQ-CFG-09: The app's settings are validated
 `[app]` holds `port`, where `mph app` listens on 127.0.0.1 unless `--port`
 says otherwise (a whole number from 1024 to 65535, 8765 by default), and

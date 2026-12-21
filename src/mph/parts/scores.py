@@ -1,0 +1,73 @@
+"""Any part, heard on its own: loaded into a score (spec/components/briefs.md,
+REQ-PRT-02).
+
+A part's body is what a score holds, so it is written into a score as it is.
+What the part lacks gets a stand-in, each a SuperCollider synth for its role
+(``kit.SYNTHS``, or a plain one for a role it hasn't got): a sound for a
+pattern, a pattern for a sound (notes if it is pitched, a pulse if not), and
+both for each role a mix or a form names. The score parses like any other, so
+a part that loads here plays in a score.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from mph.bench import kit, score
+from mph.bench.score import Score, ScoreError
+from mph.parts.registry import FORM, MIX, PATTERN, SOUND, Part, PartError
+
+HIT_SYNTH = "mph_rim"  # an unpitched stand-in for a role kit.SYNTHS hasn't got
+NOTE_SYNTH = "mph_pad"  # a pitched stand-in
+PULSE = "X . . . X . . . X . . . X . . ."  # a stand-in pattern for an unpitched sound
+NOTES = {"notes": "C3 - - - G3 - - - C3 - - - D#3 - - -", "gate": "x - - . x - - . x - - . x - - ."}
+
+
+def score_of(part: Part) -> Score:
+    """The part in a score of its own, with stand-ins for what it lacks."""
+    try:
+        return score.parse(raw_score(part))
+    except (ScoreError, ValueError, TypeError, KeyError) as exc:
+        raise PartError(f"{part.id} doesn't load into a score: {exc}") from exc
+
+
+def raw_score(part: Part) -> dict[str, Any]:
+    """The score's tables, as a score file would give them."""
+    raw: dict[str, Any] = {"id": f"part {part.id}", "bpm": part.bpm, "bars": part.bars}
+    body = dict(part.body)
+    if part.kind == PATTERN:
+        raw["voices"] = {part.role: _pattern(part.role, body)}
+    elif part.kind == SOUND:
+        raw["voices"] = {part.role: {**body, **_stand_in_notes(part.pitched)}}
+    elif part.kind == MIX:
+        strips = body.pop("voices", {})
+        raw["voices"] = {r: {**stand_in(r), **strips.get(r, {})} for r in part.roles()}
+        raw.update(body)
+    elif part.kind == FORM:
+        raw["voices"] = {r: stand_in(r) for r in part.roles()}
+        raw["sections"] = body["sections"]
+        raw["bars"] = max(int(s["bars"][1]) for s in body["sections"])
+    return raw
+
+
+def _pattern(role: str, body: Mapping[str, Any]) -> dict[str, Any]:
+    pitched = "notes" in body or "phrases" in body
+    found = {**body, "sound": _sound(role, pitched=pitched)}
+    found.pop("chokes", None)  # the voices it chokes aren't here
+    return found
+
+
+def _sound(role: str, *, pitched: bool) -> dict[str, str]:
+    if pitched:
+        return {"synth": NOTE_SYNTH}
+    return {"role": role, "synth": kit.AUTO if role in kit.SYNTHS else HIT_SYNTH}
+
+
+def _stand_in_notes(pitched: bool) -> dict[str, str]:
+    return dict(NOTES) if pitched else {"grid": PULSE}
+
+
+def stand_in(role: str, *, pitched: bool = False) -> dict[str, Any]:
+    """A voice for a role a part names but doesn't hold."""
+    return {"sound": _sound(role, pitched=pitched), **_stand_in_notes(pitched)}

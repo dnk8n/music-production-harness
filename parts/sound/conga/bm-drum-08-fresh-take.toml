@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "conga"
+styles = { afro-house = 1.0 }
+why = "A fuller deep-house conga (0.28 s, centroid 920 Hz) that answers the clave with a real drum tone, not a click."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "fresh-take"
+score = "797a32aee88fe707"
+voice = "conga"
+stars = 5
+
+
+[body.sound]
+role = "conga"
+hash = "01111ab58f24f8502d227d04f3336d6136b224a885e98a8fd94dd188bfc42e43"
+why = "A fuller deep-house conga (0.28 s, centroid 920 Hz) that answers the clave with a real drum tone, not a click."

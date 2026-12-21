@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { acid-house = 0.5, detroit-techno = 1.0 }
+why = "A tight, short clap (0.15 s) with no low end, so it doesn't blur the ducking."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+voice = "clap"
+stars = 5
+
+
+[body.sound]
+role = "clap"
+hash = "c0536cd2ae47bd1e2e0011f282b7431ccffae4bf2ae98173422134efb05e6cf3"
+why = "A tight, short clap (0.15 s) with no low end, so it doesn't blur the ducking."

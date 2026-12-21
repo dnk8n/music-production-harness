@@ -1,0 +1,60 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "acid"
+styles = { acid-house = 1.0, detroit-techno = 0.6 }
+why = "The acid sound of BM-BASS-01, Acid line."
+bpm = 130.0
+pitched = true
+
+[[source]]
+benchmark = "BM-BASS-01"
+variant = "supercollider"
+score = "2dda57ba843f840f"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "supercollider"
+score = "a564e84bd4843d8b"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "exaggerated"
+score = "c0d8c62010a8cdf6"
+voice = "acid"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "over-the-top"
+score = "fc7387c84cbec3aa"
+voice = "acid"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "bypass"
+score = "507b6f7d189d4c9c"
+voice = "acid"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+voice = "acid"
+stars = 5
+
+
+[body.sound]
+synth = "mph_acid"
+
+[body.params]
+cutoff = 420.0
+resonance = 0.6
+envmod = 0.6
+decay = 0.3
+accent = 0.6

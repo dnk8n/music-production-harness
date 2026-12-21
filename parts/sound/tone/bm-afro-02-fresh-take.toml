@@ -1,0 +1,23 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "tone"
+styles = { detroit-techno = 0.4, west-african = 1.0 }
+why = "Kept the synth: the catalogue's djembes are all loops, and the one-shot doumbek (DUMBEK FLM) is a flam, not a clean tone stroke."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "fresh-take"
+score = "e1c42c6d6df9e9e9"
+voice = "tone"
+stars = 5
+
+
+[body.sound]
+role = "djembe"
+words = ["tone"]
+synth = "mph_djembe"
+why = "Kept the synth: the catalogue's djembes are all loops, and the one-shot doumbek (DUMBEK FLM) is a flam, not a clean tone stroke."
+
+[body.params]
+stroke = 1

@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { dub-techno = 1.0 }
+why = "A soft closed hat from the same dub-house pack as the kick, so the kit sits together; it hisses rather than whistles."
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "fresh-take"
+score = "1d6ec644962c4671"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "d7705446a04358c623bb35a871e52c5a915fd393e51dbefa82eefb107f6da9f9"
+why = "A soft closed hat from the same dub-house pack as the kick, so the kit sits together; it hisses rather than whistles."

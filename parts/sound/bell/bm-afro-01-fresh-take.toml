@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "bell"
+styles = { detroit-techno = 0.6, west-african = 1.0 }
+why = "Kept the synth bell: you singled out the bell pattern in rating 134. The only catalogue bell, a 707 cowbell, is shorter and harsher."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "fresh-take"
+score = "19cc8747b1796197"
+voice = "bell"
+stars = 5
+
+
+[body.sound]
+role = "bell"
+synth = "mph_bell"
+why = "Kept the synth bell: you singled out the bell pattern in rating 134. The only catalogue bell, a 707 cowbell, is shorter and harsher."

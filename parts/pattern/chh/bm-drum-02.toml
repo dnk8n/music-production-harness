@@ -1,0 +1,67 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "chh"
+styles = { jersey-garage = 1.0 }
+why = "The chh of BM-DRUM-02, Jersey garage shuffle (renoise)."
+bpm = 122.0
+swing = 0.58
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "renoise"
+score = "049a6b8880feb6bd"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "supercollider"
+score = "158dbb8c8d370eff"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "synth-kit"
+score = "ee8656989c464db4"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "fresh-take"
+score = "40cabe8ccd49cc26"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "renoise"
+score = "efbdc6b9a4b165e7"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "supercollider"
+score = "3073b13387b386a5"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "synth-kit"
+score = "32c5d15b5a3f0c3a"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "fresh-take"
+score = "5f8fee88c008f70c"
+voice = "chh"
+stars = 5
+
+[body]
+grid = "x x x x x x x x x x x x x x x x"
+chokes = ["ohh"]

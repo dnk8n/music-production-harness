@@ -1,0 +1,101 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { detroit-techno = 1.0 }
+why = "The kick sound of BM-DRUM-01, Detroit four-to-the-floor."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "synth-kit"
+score = "e130dadec5e0e4e2"
+voice = "kick"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "synth-kit"
+score = "ee8656989c464db4"
+voice = "kick"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-03"
+variant = "synth-kit"
+score = "4978e96476a0b3a1"
+voice = "kick"
+stars = 3
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "renoise"
+score = "c52690f48a7e7f80"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "supercollider"
+score = "30741c6b91652157"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "synth-kit"
+score = "898040bf91c5bd11"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "synth-kit"
+score = "3802f619e1381e34"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "synth-kit"
+score = "5526e98f88fa3f0d"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "synth-kit"
+score = "795cd323b7499243"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "synth-kit"
+score = "32c5d15b5a3f0c3a"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "synth-kit"
+score = "e50581d684518b31"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "synth-kit"
+score = "701cb2110b32a48c"
+voice = "kick"
+stars = 4
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "synth-kit"
+score = "c32f4709bfcd0140"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+synth = "mph_kick"

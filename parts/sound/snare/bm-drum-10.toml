@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "snare"
+styles = { speed-garage = 1.0 }
+why = "catalogue: best snare oneshot matching garage; kept from passed render efbdc6b9a4b165e7"
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "renoise"
+score = "efbdc6b9a4b165e7"
+voice = "snare"
+stars = 5
+
+
+[body.sound]
+role = "snare"
+hash = "ae93ea6180cd9f4507c409276e94b596d36dee6e260c43fd9dc7a41256ddf131"
+why = "catalogue: best snare oneshot matching garage; kept from passed render efbdc6b9a4b165e7"

@@ -1,0 +1,170 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "chh"
+styles = { detroit-techno = 1.0 }
+why = "The chh of BM-DRUM-01, Detroit four-to-the-floor (renoise)."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "renoise"
+score = "a70e2d200d837086"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "supercollider"
+score = "1097fdfb1451f868"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "synth-kit"
+score = "e130dadec5e0e4e2"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "other-hat"
+score = "4fb225cfab639493"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "fresh-take"
+score = "bf6477b6559d3a42"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "renoise"
+score = "6df2b5c625fab7de"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "supercollider"
+score = "d9acf007999a41c2"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "synth-kit"
+score = "898040bf91c5bd11"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "fresh-take"
+score = "1d6ec644962c4671"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "renoise"
+score = "f899921391440787"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "supercollider"
+score = "987f56c1490cbea4"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "synth-kit"
+score = "5526e98f88fa3f0d"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "fresh-take"
+score = "7da15c549de02cdf"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "renoise"
+score = "8443ce6b579f7a3c"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "supercollider"
+score = "9d1993a8afdd197b"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "synth-kit"
+score = "701cb2110b32a48c"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "flattened"
+score = "fbfb730a45695f78"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "fresh-take"
+score = "19cc8747b1796197"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "supercollider"
+score = "a564e84bd4843d8b"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "exaggerated"
+score = "c0d8c62010a8cdf6"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "over-the-top"
+score = "fc7387c84cbec3aa"
+voice = "chh"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "bypass"
+score = "507b6f7d189d4c9c"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+voice = "chh"
+stars = 5
+
+[body]
+grid = ". . x . . . x . . . x . . . x ."

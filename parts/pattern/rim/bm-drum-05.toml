@@ -1,0 +1,38 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "rim"
+styles = { dub-techno = 1.0 }
+why = "The rim of BM-DRUM-05, Dub techno with ghost notes (renoise)."
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "renoise"
+score = "6df2b5c625fab7de"
+voice = "rim"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "supercollider"
+score = "d9acf007999a41c2"
+voice = "rim"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "synth-kit"
+score = "898040bf91c5bd11"
+voice = "rim"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "fresh-take"
+score = "1d6ec644962c4671"
+voice = "rim"
+stars = 5
+
+[body]
+grid = ". . . x . . x . . x . . . . x ."
+velocities = [1.0, 0.45]

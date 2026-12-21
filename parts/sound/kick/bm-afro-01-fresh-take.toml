@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { detroit-techno = 0.6, west-african = 1.0 }
+why = "A deep, round Signature Techno kick (centroid 107 Hz) for the straight Detroit four under the bell's lilt."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "fresh-take"
+score = "19cc8747b1796197"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "6970f780161ff39ece91560dad2018887f1a160df5e29a2a5cd22aae3504151a"
+why = "A deep, round Signature Techno kick (centroid 107 Hz) for the straight Detroit four under the bell's lilt."

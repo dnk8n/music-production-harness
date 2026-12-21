@@ -1,0 +1,38 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "kick"
+styles = { uk-garage = 1.0 }
+why = "The kick of BM-DRUM-03, UK garage 2-step (renoise)."
+bpm = 132.0
+swing = 0.62
+
+[[source]]
+benchmark = "BM-DRUM-03"
+variant = "renoise"
+score = "8e5a5d4b206ebe46"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-03"
+variant = "supercollider"
+score = "112a9fc9805bf4f0"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-03"
+variant = "synth-kit"
+score = "4978e96476a0b3a1"
+voice = "kick"
+stars = 3
+
+[[source]]
+benchmark = "BM-DRUM-03"
+variant = "fresh-take"
+score = "ef0339f07c085293"
+voice = "kick"
+stars = 5
+
+[body]
+grid = "X . . . . . . . . . x . . . . ."

@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "shaker"
+styles = { afro-house = 1.0 }
+why = "A short, crisp shaker for the seeded humanised 16ths, and it hisses rather than whistles. Brighter than the current shaker (5475 vs 2323 Hz)."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "fresh-take"
+score = "797a32aee88fe707"
+voice = "shaker"
+stars = 5
+
+[body]
+seconds = 0.2
+
+[body.sound]
+role = "shaker"
+hash = "ed169b6ae476d44e1ab8e3f91b2b404918778e879feed7fc4954c9d4a3012f96"
+why = "A short, crisp shaker for the seeded humanised 16ths, and it hisses rather than whistles. Brighter than the current shaker (5475 vs 2323 Hz)."

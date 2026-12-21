@@ -1,0 +1,42 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "form"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The form of BM-LTDJ-05, Remix 1, the whole track."
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "renoise"
+score = "be57058c604a74a1"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "supercollider"
+score = "a443b931a78178e9"
+stars = 5
+
+[body]
+sections = [
+  { name = "Intro", bars = [1, 8], play = ["kick", "chh", "rim"] },
+  { name = "Intro", bars = [9, 16], play = ["kick", "chh", "rim", "ride", "vox"] },
+  { name = "Build", bars = [17, 24], play = ["kick", "chh", "rim", "ride", "ohh", "bass"] },
+  { name = "Build", bars = [25, 32], play = ["kick", "chh", "rim", "ride", "ohh", "bass", "clap", "stabs", "vox"] },
+  { name = "Departure", bars = [33, 36], play = ["strings_a", "strings_b", "shaker", "vox", "siren"] },
+  { name = "Groove A", bars = [37, 52], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "bass", "stabs", "vox", "siren"] },
+  { name = "Pre-chorus", bars = [53, 60], play = ["kick", "clap", "chh", "ohh", "ride", "bass", "stabs", "strings_a", "strings_b", "vox"] },
+  { name = "Hook", bars = [61, 76], play = ["kick", "clap", "chh", "ohh", "shaker", "organ", "stabs", "strings_a", "strings_b", "vox"] },
+  { name = "Dub", bars = [77, 92], play = ["kick", "rim", "ride", "chh", "bass", "stabs", "vox"] },
+  { name = "Break", bars = [93, 96], play = ["stabs", "ride", "vox"] },
+  { name = "Breakdown", bars = [97, 108], play = ["strings_a", "strings_b", "stabs", "shaker", "vox"] },
+  { name = "Departure II", bars = [109, 112], play = ["strings_a", "strings_b", "chh", "vox", "siren"] },
+  { name = "Peak", bars = [113, 128], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "shaker", "bass", "stabs", "strings_a", "strings_b", "vox", "siren"] },
+  { name = "Groove B", bars = [129, 144], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "bass", "stabs", "vox"] },
+  { name = "Pre-chorus 2", bars = [145, 152], play = ["kick", "clap", "chh", "ohh", "ride", "bass", "stabs", "strings_a", "strings_b", "vox"] },
+  { name = "Hook 2", bars = [153, 168], play = ["kick", "clap", "chh", "ohh", "shaker", "organ", "stabs", "strings_a", "strings_b", "vox"] },
+  { name = "Ad-libs", bars = [169, 176], play = ["kick", "clap", "chh", "ohh", "shaker", "organ", "stabs", "vox"] },
+  { name = "Dub-out", bars = [177, 192], play = ["kick", "rim", "ride", "bass", "stabs", "strings_a", "strings_b", "vox"] },
+  { name = "Last train", bars = [193, 196], play = ["strings_a", "strings_b", "shaker", "vox", "siren"] },
+  { name = "Outro", bars = [197, 208], play = ["kick", "clap", "chh", "ohh", "ride", "rim", "bass", "stabs", "vox", "siren"] },
+  { name = "Outro", bars = [209, 224], play = ["kick", "chh", "ohh", "ride", "rim", "bass"] },
+  { name = "DJ outro", bars = [225, 240], play = ["kick", "chh", "rim"] },
+]

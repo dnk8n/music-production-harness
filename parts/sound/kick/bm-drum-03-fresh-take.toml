@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { uk-garage = 1.0 }
+why = "A very short, tight kick, so the skipping 1 and 'and of 3' kick stays crisp at 132 bpm."
+bpm = 132.0
+
+[[source]]
+benchmark = "BM-DRUM-03"
+variant = "fresh-take"
+score = "ef0339f07c085293"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "e3be56cecae97668dad765773d1793b6d699abd498801a7b89526064ae21d1c4"
+why = "A very short, tight kick, so the skipping 1 and 'and of 3' kick stays crisp at 132 bpm."

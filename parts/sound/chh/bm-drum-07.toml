@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { tribal-techno = 1.0 }
+why = "catalogue: best hat oneshot, passing over 10 that whistle rather than hiss; kept from passed render f899921391440787"
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "renoise"
+score = "f899921391440787"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "3e2749c0ad16c1e8ab8b255461f5f2da2d6f61047944f261a698cb58f9e2539a"
+why = "catalogue: best hat oneshot, passing over 10 that whistle rather than hiss; kept from passed render f899921391440787"

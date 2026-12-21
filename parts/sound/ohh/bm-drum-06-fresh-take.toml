@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "ohh"
+styles = { chicago-house = 1.0 }
+why = "A short, bright open hat that cuts through each offbeat and is easy for the closed hat to choke; it hisses rather than whistles."
+bpm = 125.0
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "fresh-take"
+score = "a9f16ff0f0e71aa7"
+voice = "ohh"
+stars = 5
+
+
+[body.sound]
+role = "hat_open"
+hash = "7f2e861fe616525bca0876f059114571620f04d3733987068b41059a06c2c0c3"
+why = "A short, bright open hat that cuts through each offbeat and is easy for the closed hat to choke; it hisses rather than whistles."

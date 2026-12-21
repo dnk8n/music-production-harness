@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { speed-garage = 1.0 }
+why = "A punchy Freemasons house kick (0.28 s): enough click to drive a speed garage shuffle."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "fresh-take"
+score = "5f8fee88c008f70c"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "1be493407915f3f87ba084c0f30dc203c5dd2523e2e2910453ec0d752c0cc2b3"
+why = "A punchy Freemasons house kick (0.28 s): enough click to drive a speed garage shuffle."

@@ -1,0 +1,30 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "chh"
+styles = { electro = 1.0 }
+why = "The chh of BM-DRUM-04, Electro syncopation (renoise)."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "renoise"
+score = "c52690f48a7e7f80"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "supercollider"
+score = "30741c6b91652157"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "fresh-take"
+score = "b76aa3132592a7d2"
+voice = "chh"
+stars = 5
+
+[body]
+grid = "x . x . x . x . x . x . x . x ."

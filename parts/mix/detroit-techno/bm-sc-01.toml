@@ -1,0 +1,26 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "mix"
+styles = { acid-house = 0.5, detroit-techno = 1.0 }
+why = "The mix of BM-SC-01, Kick-triggered ducking (supercollider)."
+bpm = 130.0
+bars = 8
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "supercollider"
+score = "a564e84bd4843d8b"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+stars = 5
+
+
+[body.sidechain]
+trigger = "kick"
+targets = ["pad", "acid"]
+depth_db = 12.0
+attack_ms = 2.0
+release_ms = 400.0

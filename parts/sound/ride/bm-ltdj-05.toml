@@ -1,0 +1,84 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "ride"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "KDE_Ride_1 (Kid Massive): a long, washy ride, the closest to the 909 Detroit ride in the library."
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "renoise"
+score = "be57058c604a74a1"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "supercollider"
+score = "a443b931a78178e9"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "renoise"
+score = "713830fed0df0bef"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "supercollider"
+score = "9f20f20d2d150dc1"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "renoise"
+score = "ee192df6cf8db723"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "supercollider"
+score = "9eb422ce74f43f93"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "renoise"
+score = "5ad0e8f4b220e969"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "supercollider"
+score = "3a5c3917b6b95a46"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "renoise"
+score = "a2624f7f0a806579"
+voice = "ride"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "supercollider"
+score = "e1bdeb08feefa498"
+voice = "ride"
+stars = 5
+
+[body]
+seconds = 0.24
+gain_db = -4
+
+[body.sound]
+role = "ride"
+hash = "e7479f9cf7ff6aeeed05abe5512209cee35d48ee87cc576dcddd3e6e25b36bde"
+why = "KDE_Ride_1 (Kid Massive): a long, washy ride, the closest to the 909 Detroit ride in the library."

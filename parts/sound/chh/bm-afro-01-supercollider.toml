@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { detroit-techno = 0.6, west-african = 1.0 }
+why = "catalogue: best hat oneshot, passing over 10 that whistle rather than hiss; kept from passed render 9d1993a8afdd197b"
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "supercollider"
+score = "9d1993a8afdd197b"
+voice = "chh"
+stars = 3
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "3e2749c0ad16c1e8ab8b255461f5f2da2d6f61047944f261a698cb58f9e2539a"
+why = "catalogue: best hat oneshot, passing over 10 that whistle rather than hiss; kept from passed render 9d1993a8afdd197b"

@@ -1,0 +1,17 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "conga"
+styles = { afro-house = 1.0 }
+why = "The conga sound of BM-DRUM-08, Afro house clave."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "synth-kit"
+score = "795cd323b7499243"
+voice = "conga"
+stars = 5
+
+
+[body.sound]
+synth = "mph_conga"

@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { detroit-techno = 0.6, west-african = 1.0 }
+why = "A crisp, fully percussive dub-house hat, so the straight hats read clearly against the triplet shaker; it hisses rather than whistles."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "fresh-take"
+score = "19cc8747b1796197"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "0f98872e698d2b889382f6514f85910f5666690c4b420c5e3ef9f5c97377d994"
+why = "A crisp, fully percussive dub-house hat, so the straight hats read clearly against the triplet shaker; it hisses rather than whistles."

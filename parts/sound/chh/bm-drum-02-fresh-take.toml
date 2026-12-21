@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { jersey-garage = 1.0 }
+why = "A short closed hat from the same dub-house kit as the clap, so the skipping 16ths keep one tone; it hisses rather than whistles."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "fresh-take"
+score = "40cabe8ccd49cc26"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "96e616a03bd565bd08eac268b14fdb9aec63c9bce1741deb7167538b4eba6dfd"
+why = "A short closed hat from the same dub-house kit as the clap, so the skipping 16ths keep one tone; it hisses rather than whistles."

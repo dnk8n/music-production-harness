@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clave"
+styles = { afro-house = 1.0 }
+why = "A woody knock rather than the metal clave: closer to real claves for the 3-2 son clave. Zero low end, very percussive."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-08"
+variant = "fresh-take"
+score = "797a32aee88fe707"
+voice = "clave"
+stars = 5
+
+
+[body.sound]
+role = "clave"
+hash = "d909b78afa6d1b64ecca137f2bf06630b04f315d67e7ba663c76a8865b24cfb9"
+why = "A woody knock rather than the metal clave: closer to real claves for the 3-2 son clave. Zero low end, very percussive."

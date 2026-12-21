@@ -1,0 +1,79 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "shaker"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The shaker of BM-LTDJ-05, Remix 1, the whole track (renoise)."
+swing = 0.55
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "renoise"
+score = "be57058c604a74a1"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "supercollider"
+score = "a443b931a78178e9"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "renoise"
+score = "713830fed0df0bef"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "supercollider"
+score = "9f20f20d2d150dc1"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "renoise"
+score = "ee192df6cf8db723"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "supercollider"
+score = "9eb422ce74f43f93"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "renoise"
+score = "5ad0e8f4b220e969"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "supercollider"
+score = "3a5c3917b6b95a46"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "renoise"
+score = "a2624f7f0a806579"
+voice = "shaker"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "supercollider"
+score = "e1bdeb08feefa498"
+voice = "shaker"
+stars = 5
+
+[body]
+grid = "x x X x x x X x x x X x x x X x"

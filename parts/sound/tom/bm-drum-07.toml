@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "tom"
+styles = { tribal-techno = 1.0 }
+why = "catalogue: best tom oneshot; kept from passed render f899921391440787"
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "renoise"
+score = "f899921391440787"
+voice = "tom"
+stars = 5
+
+
+[body.sound]
+role = "tom"
+hash = "404a548226af8c7478151c5d0df26c489f875251a391d788cb5d1aa09ec4be46"
+why = "catalogue: best tom oneshot; kept from passed render f899921391440787"

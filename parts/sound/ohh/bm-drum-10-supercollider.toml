@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "ohh"
+styles = { speed-garage = 1.0 }
+why = "catalogue: best hat_open oneshot, passing over 1 that whistle rather than hiss; kept from passed render a76ecca8039d824d"
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "supercollider"
+score = "3073b13387b386a5"
+voice = "ohh"
+stars = 5
+
+
+[body.sound]
+role = "hat_open"
+hash = "73d1bf5664897623ca1ab27832d7826faf61189c3bde555c85e9c8309c34f310"
+why = "catalogue: best hat_open oneshot, passing over 1 that whistle rather than hiss; kept from passed render a76ecca8039d824d"

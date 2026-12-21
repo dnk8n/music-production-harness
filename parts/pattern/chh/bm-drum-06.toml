@@ -1,0 +1,108 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "chh"
+styles = { chicago-house = 1.0 }
+why = "The chh of BM-DRUM-06, Chicago jack (renoise)."
+bpm = 125.0
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "renoise"
+score = "8d315aefc512928b"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "supercollider"
+score = "ae0581176b80c1d9"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "synth-kit"
+score = "3802f619e1381e34"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "fresh-take"
+score = "a9f16ff0f0e71aa7"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "renoise"
+score = "be57058c604a74a1"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-05"
+variant = "supercollider"
+score = "a443b931a78178e9"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "renoise"
+score = "713830fed0df0bef"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-01"
+variant = "supercollider"
+score = "9f20f20d2d150dc1"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "renoise"
+score = "ee192df6cf8db723"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-02"
+variant = "supercollider"
+score = "9eb422ce74f43f93"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "renoise"
+score = "5ad0e8f4b220e969"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-03"
+variant = "supercollider"
+score = "3a5c3917b6b95a46"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "renoise"
+score = "a2624f7f0a806579"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-LTDJ-04"
+variant = "supercollider"
+score = "e1bdeb08feefa498"
+voice = "chh"
+stars = 5
+
+[body]
+grid = "x x . x x x . x x x . x x x . x"
+chokes = ["ohh"]

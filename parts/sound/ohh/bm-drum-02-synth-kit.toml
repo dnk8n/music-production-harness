@@ -1,0 +1,38 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "ohh"
+styles = { jersey-garage = 1.0 }
+why = "The ohh sound of BM-DRUM-02, Jersey garage shuffle."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-DRUM-02"
+variant = "synth-kit"
+score = "ee8656989c464db4"
+voice = "ohh"
+stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "synth-kit"
+score = "3802f619e1381e34"
+voice = "ohh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "synth-kit"
+score = "32c5d15b5a3f0c3a"
+voice = "ohh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "synth-kit"
+score = "e50581d684518b31"
+voice = "ohh"
+stars = 5
+
+
+[body.sound]
+synth = "mph_hat"

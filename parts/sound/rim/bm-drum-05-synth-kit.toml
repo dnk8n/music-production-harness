@@ -1,0 +1,24 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "rim"
+styles = { dub-techno = 1.0 }
+why = "The rim sound of BM-DRUM-05, Dub techno with ghost notes."
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "synth-kit"
+score = "898040bf91c5bd11"
+voice = "rim"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "synth-kit"
+score = "e50581d684518b31"
+voice = "rim"
+stars = 5
+
+
+[body.sound]
+synth = "mph_rim"

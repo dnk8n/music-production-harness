@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { electro = 1.0 }
+why = "The catalogue has no labelled 808 kick. This is the nearest: an almost pure sine boom, 99% of it below 150 Hz, like an 808 kick with its decay up."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "fresh-take"
+score = "b76aa3132592a7d2"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "04b91b605965f3f93ab39bd418aab95aee4880d42430ac08974c045ccf8541df"
+why = "The catalogue has no labelled 808 kick. This is the nearest: an almost pure sine boom, 99% of it below 150 Hz, like an 808 kick with its decay up."

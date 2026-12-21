@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { detroit-techno = 1.0 }
+why = "A tight techno kick from the Signature Techno pack, short and dry for a mechanical UR/Mills pulse; no render has used it."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "fresh-take"
+score = "bf6477b6559d3a42"
+voice = "kick"
+stars = 5
+
+
+[body.sound]
+role = "kick"
+hash = "8b9bc78a69c19943c681ae08110ee1e5f97a53e45eaac9c8b20de1185cb78dcf"
+why = "A tight techno kick from the Signature Techno pack, short and dry for a mechanical UR/Mills pulse; no render has used it."

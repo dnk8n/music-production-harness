@@ -1,0 +1,36 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "chh"
+styles = { chicago-house = 0.5, detroit-techno = 0.8 }
+why = "The chh of BM-DRUM-12, Played, not programmed (renoise)."
+bpm = 124.0
+swing = 0.56
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "renoise"
+score = "ce5ec2d12e627102"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "supercollider"
+score = "edf5e3fb3216df18"
+voice = "chh"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "synth-kit"
+score = "e50581d684518b31"
+voice = "chh"
+stars = 5
+
+[body]
+grid = "x x . x x d . ? x x . ? x f . x"
+chokes = ["ohh"]
+drop = 0.1
+double = 0.05
+fumble = 0.05
+nudge_ms = 3

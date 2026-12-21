@@ -1,0 +1,37 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "shaker"
+styles = { detroit-techno = 0.6, west-african = 1.0 }
+why = "The shaker of BM-AFRO-01, Bell timeline over the four (renoise)."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "renoise"
+score = "8443ce6b579f7a3c"
+voice = "shaker"
+stars = 3
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "supercollider"
+score = "9d1993a8afdd197b"
+voice = "shaker"
+stars = 3
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "synth-kit"
+score = "701cb2110b32a48c"
+voice = "shaker"
+stars = 4
+
+[[source]]
+benchmark = "BM-AFRO-01"
+variant = "fresh-take"
+score = "19cc8747b1796197"
+voice = "shaker"
+stars = 5
+
+[body]
+grid = "X x x X x x X x x X x x"

@@ -1,0 +1,17 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "tom"
+styles = { tribal-techno = 1.0 }
+why = "The tom sound of BM-DRUM-07, Tribal techno, 3 against 4."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "synth-kit"
+score = "5526e98f88fa3f0d"
+voice = "tom"
+stars = 5
+
+
+[body.sound]
+synth = "mph_tom"

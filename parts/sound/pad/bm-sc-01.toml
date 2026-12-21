@@ -1,0 +1,53 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "pad"
+styles = { acid-house = 0.5, detroit-techno = 1.0 }
+why = "The pad sound of BM-SC-01, Kick-triggered ducking."
+bpm = 130.0
+pitched = true
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "supercollider"
+score = "a564e84bd4843d8b"
+voice = "pad"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "exaggerated"
+score = "c0d8c62010a8cdf6"
+voice = "pad"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "over-the-top"
+score = "fc7387c84cbec3aa"
+voice = "pad"
+stars = 4
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "bypass"
+score = "507b6f7d189d4c9c"
+voice = "pad"
+stars = 3
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "fresh-take"
+score = "da21706134c0140c"
+voice = "pad"
+stars = 5
+
+
+[body.sound]
+role = "pad"
+synth = "mph_pad"
+
+[body.params]
+cutoff = 1800.0
+resonance = 0.2
+third = 3.0
+fifth = 7.0

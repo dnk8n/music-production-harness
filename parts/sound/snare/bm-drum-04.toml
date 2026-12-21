@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "snare"
+styles = { electro = 1.0 }
+why = "A short, dry drum-machine snare (0.22 s, centroid 2 kHz, no low end): the boxy electro snap. There's no labelled 808 snare in the catalogue."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-04"
+variant = "fresh-take"
+score = "b76aa3132592a7d2"
+voice = "snare"
+stars = 5
+
+
+[body.sound]
+role = "snare"
+hash = "b9019610fc1371acb741cd30eb17cf7d2325e0f38f2a53d14eff2abdbd9e9d9f"
+why = "A short, dry drum-machine snare (0.22 s, centroid 2 kHz, no low end): the boxy electro snap. There's no labelled 808 snare in the catalogue."

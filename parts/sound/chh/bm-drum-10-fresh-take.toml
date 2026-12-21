@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { speed-garage = 1.0 }
+why = "A short, bright closed hat (0.11 s) that keeps the pushy shuffle tight; it hisses rather than whistles."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-10"
+variant = "fresh-take"
+score = "5f8fee88c008f70c"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "af6e1b8a875bffec7c45c823c7c6d1de44b4154ac3e8a33ce07d3465580744c8"
+why = "A short, bright closed hat (0.11 s) that keeps the pushy shuffle tight; it hisses rather than whistles."

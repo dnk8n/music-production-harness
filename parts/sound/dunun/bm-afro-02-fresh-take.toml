@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "dunun"
+styles = { detroit-techno = 0.4, west-african = 1.0 }
+why = "Kept the synth: the nearest catalogue hits (log drums, war drums) are rolls or have several onsets, and the deep single perc would mask the kick."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "fresh-take"
+score = "e1c42c6d6df9e9e9"
+voice = "dunun"
+stars = 5
+
+
+[body.sound]
+role = "dunun"
+synth = "mph_dunun"
+why = "Kept the synth: the nearest catalogue hits (log drums, war drums) are rolls or have several onsets, and the deep single perc would mask the kick."

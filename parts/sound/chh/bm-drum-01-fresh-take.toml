@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { detroit-techno = 1.0 }
+why = "An analogue closed hat from Deep & Raw Techno: a short, bright 'tss' that hisses. You rated other-hat 5 stars, so it's the hat to beat."
+bpm = 130.0
+
+[[source]]
+benchmark = "BM-DRUM-01"
+variant = "fresh-take"
+score = "bf6477b6559d3a42"
+voice = "chh"
+stars = 5
+
+[body]
+seconds = 0.25
+
+[body.sound]
+role = "hat"
+hash = "75abc428886c3cdb6ddd5b586e391993cd7b19c38510f522f9fbcd79b85bea0a"
+why = "An analogue closed hat from Deep & Raw Techno: a short, bright 'tss' that hisses. You rated other-hat 5 stars, so it's the hat to beat."

@@ -1,0 +1,37 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "tom"
+styles = { tribal-techno = 1.0 }
+why = "The tom of BM-DRUM-07, Tribal techno, 3 against 4 (renoise)."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "renoise"
+score = "f899921391440787"
+voice = "tom"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "supercollider"
+score = "987f56c1490cbea4"
+voice = "tom"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "synth-kit"
+score = "5526e98f88fa3f0d"
+voice = "tom"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-07"
+variant = "fresh-take"
+score = "7da15c549de02cdf"
+voice = "tom"
+stars = 5
+
+[body]
+pulse = 3

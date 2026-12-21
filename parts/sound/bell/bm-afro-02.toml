@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "bell"
+styles = { detroit-techno = 0.4, west-african = 1.0 }
+why = "A real drum-machine cowbell (707) in place of the synth bell: short and metallic, a common stand-in for the bell part in Afro house. Worth one listen."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "fresh-take"
+score = "e1c42c6d6df9e9e9"
+voice = "bell"
+stars = 5
+
+
+[body.sound]
+role = "bell"
+hash = "afaf6a830ce36bea5a39da5fea10036e3bf5907bac470d96f3bd126fca851712"
+why = "A real drum-machine cowbell (707) in place of the synth bell: short and metallic, a common stand-in for the bell part in Afro house. Worth one listen."

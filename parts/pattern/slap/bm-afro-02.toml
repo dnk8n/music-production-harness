@@ -1,0 +1,44 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "slap"
+styles = { detroit-techno = 0.4, west-african = 1.0 }
+why = "The slap of BM-AFRO-02, Jembe feel (renoise)."
+bpm = 122.0
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "renoise"
+score = "11ae9e90fceb984b"
+voice = "slap"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "supercollider"
+score = "cb973411f7e474ef"
+voice = "slap"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "synth-kit"
+score = "c32f4709bfcd0140"
+voice = "slap"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "even"
+score = "c6d18aa8d59e6bcb"
+voice = "slap"
+stars = 5
+
+[[source]]
+benchmark = "BM-AFRO-02"
+variant = "fresh-take"
+score = "e1c42c6d6df9e9e9"
+voice = "slap"
+stars = 5
+
+[body]
+grid = ". . . . x x . . . . x x"

@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "rim"
+styles = { dub-techno = 1.0 }
+why = "A real rimshot with body (0.48 s, centroid 1.6 kHz) in place of a 10 ms click, so the quiet ghost rims are felt rather than lost."
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-05"
+variant = "fresh-take"
+score = "1d6ec644962c4671"
+voice = "rim"
+stars = 5
+
+
+[body.sound]
+role = "rim"
+hash = "73338a9ed6b945fe413eaef1493608095f15acc499572a31b73e8d82415bd2d4"
+why = "A real rimshot with body (0.48 s, centroid 1.6 kHz) in place of a 10 ms click, so the quiet ghost rims are felt rather than lost."

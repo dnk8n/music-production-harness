@@ -1,0 +1,47 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { chicago-house = 0.5, detroit-techno = 0.8 }
+why = "catalogue: best kick oneshot"
+bpm = 124.0
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "renoise"
+score = "ce5ec2d12e627102"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "supercollider"
+score = "edf5e3fb3216df18"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "tight"
+score = "8806ee7c23764832"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-12"
+variant = "wild"
+score = "ce4083f5f7e2d093"
+voice = "kick"
+stars = 5
+
+[[source]]
+benchmark = "BM-SC-01"
+variant = "exaggerated"
+score = "c0d8c62010a8cdf6"
+voice = "kick"
+stars = 4
+
+
+[body.sound]
+role = "kick"
+hash = "52a1bc146a602599265933b3463f49f2ff2f4e1b0e5c7799955a40310a53e4a7"
+why = "catalogue: best kick oneshot"

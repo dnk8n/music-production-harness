@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { chicago-house = 1.0 }
+why = "catalogue: best clap oneshot; kept from passed render 8d315aefc512928b"
+bpm = 125.0
+
+[[source]]
+benchmark = "BM-DRUM-06"
+variant = "renoise"
+score = "8d315aefc512928b"
+voice = "clap"
+stars = 5
+
+
+[body.sound]
+role = "clap"
+hash = "383401254cd7368fc3eb36d18b8aafec688c58b287796a8c7da6687c0e53a1c8"
+why = "catalogue: best clap oneshot; kept from passed render 8d315aefc512928b"

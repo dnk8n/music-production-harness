@@ -52,4 +52,10 @@
 | **Booth** | The companion app, `mph app`: mph's local web app, where Dean hears and rates takes, finds sounds, adds ideas and checks health, and later writes briefs and turns knobs (spec/components/companion-app.md, ADR-0015). |
 | **Journey** | A task Dean does in Booth, written as numbered steps, with an end-to-end test that follows them (REQ-APP-22). |
 | **Capability** | A write Booth's API offers to scripts and agent loops, such as queueing a render. Off until Dean turns it on in config (REQ-API-03). |
+| **Brief** | What to make, in a few lines: `brief.toml` in a project's folder, with its styles, tempo, form, sounds, seed and level (REQ-BRF-01). |
+| **Level** | What may run for a brief: 1, mph's own code with no LLM; 2, local LLMs too; 3, Claude (REQ-BRF-04). |
+| **Part** | Music mph already knows, as a file under `parts/`: a pattern, a sound, a mix or a form, with its styles, tags, the take it came from and that take's stars (REQ-PRT-01). |
+| **Assemble** | `mph assemble`: write a project from its brief and the parts, with no model call (REQ-ASM-01). |
+| **Gap** | A slot in a brief that no part fits. A stand-in plays until a part is made for it (REQ-ASM-05). |
+| **Knob** | A parameter a part declares, which Dean turns in Booth with no agent (REQ-PRT-04). |
 | **Stage** | A pipeline phase: core, catalogue, synthesis, vocals, renoise, mastering, ai. |

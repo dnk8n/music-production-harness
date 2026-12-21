@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2026-12-18. GitHub issues
+Where the work stands and what comes next, as of 2026-12-19. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -24,7 +24,8 @@ written only once Dean has passed the benchmarks it depends on.
 Agreed with Dean on 2026-11-13; agents take the next item unless Dean
 reorders. On 2026-12-05 Dean put a first version of the free remix (item 5:
 #68's part 1, PR #71) ahead of the rest. Dean merged it on 2026-12-18, so
-item 1 is next.
+item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
+#79 the focus.
 
 1. **#31** Rebuild the catalogue and benchmark site as mph's local companion
    app, a prerequisite for #79: much easier to navigate, with a robust
@@ -36,15 +37,19 @@ item 1 is next.
    it Booth. It is built in six slices, one PR each; the spec's "Built so
    far" says which are done. Slice 1 (2026-12-18): `mph app`, the frame,
    and the Projects, Project and Benchmark views.
-   Then **#79**: projects built from a brief at one of three levels (Dean,
-   2026-12-05): with no LLM (established patterns and templates, plus local
+   Then **#79**, the focus since 2026-12-19: projects built from a brief at
+   one of three levels (Dean, 2026-12-05): with no LLM (established patterns and templates, plus local
    statistics, machine learning and optimisation), with local LLMs, or with
    Claude, whose findings become reuse for the first two. Its parts are data
    files in the repo, `mph assemble` builds the project, a runner on Dean's
    Mac renders it, and Booth has its knobs and intake form. It uses what
    the remix work taught, and explores decision models such as Jev for
    Surge XT sound design, with every parameter in the search and most left
-   at neutral (Dean, 2026-12-12).
+   at neutral (Dean, 2026-12-12). Its spec is spec/components/briefs.md
+   (ADR-0017), built in slices, one PR each: the spec; `mph brief check`
+   and parts made from passed takes; `mph assemble` for a drum and bass
+   block; forms and mixes from the remixes; the Mac runner; knobs in Booth;
+   gap reports and Booth's brief form.
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet

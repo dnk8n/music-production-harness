@@ -1,6 +1,8 @@
 # spec/components/benchmarks.md#bm-bass-01: a 303-style line
 id = "BM-BASS-01"
 title = "Acid line"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { acid-house = 1.0, detroit-techno = 0.6 }
 bpm = 130
 project = "Bass"
 bars = 8

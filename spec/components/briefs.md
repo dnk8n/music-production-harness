@@ -1,7 +1,7 @@
 # Briefs: projects assembled from a brief
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
-03 and REQ-PRT-01, 02 built)
+03 and REQ-PRT-01 to 03 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -166,7 +166,8 @@ gives:
   pattern or a sound), each with `stars`, that take's stars when the part
   was made; or `made`: who made it and how (a level-3 agent in a PR, a
   level-1 method);
-- `bpm` and `bars`: the tempo it was played at and how many bars it lasts;
+- `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
+  and a pattern's `swing` if its take swung;
 - `why`: a line on what it is for, as a pinned sound has (REQ-BEN-16);
 - `body`: what it holds, as a score writes it (REQ-PRT-02).
 
@@ -202,7 +203,16 @@ and sound, the take's mix, and a track's form. A part whose body is already
 there isn't written twice: the take is added to its sources. It writes only
 under `parts/` or the user's parts folder, and says what it wrote. It runs
 where the ratings are, on Dean's Mac (REQ-PRC-06), and its parts reach the
-repo by a pull request like any other change.
+repo by a pull request like any other change. `--own` writes into the
+first of `[parts].folders` instead.
+
+A take's variant is applied first, so each part is what Dean heard: its
+changes to the voices, sidechain and master, a plug-in only in the Renoise
+take, and the sound the take actually played, pinned by its hash when it
+came from the catalogue (REQ-BEN-16). A voice that plays a recording's
+clips gives no parts. A part takes its styles and tags from its score's
+`styles` and `tags`, top-level keys that only parts read (an excerpt's from
+its track), so each of Dean's scores says the styles its takes fit.
 - **Why:** the library is half built already: each take Dean passed is a
   small, tested pattern, kit or mix with Dean's stars on it, and a
   remix's whole-track score is a form. Dean passing a take is what makes it

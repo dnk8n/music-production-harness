@@ -34,6 +34,7 @@ stars = 5                           # Dean's stars for that take
 grid = "X . . . X . . . X . . . X . . ."
 ```
 
-`mph parts backfill` is to make them from the takes Dean passed (REQ-PRT-03), and
+`mph parts backfill` makes them from the takes Dean passed (REQ-PRT-03), with
+the styles each score says its takes fit, and `mph parts list` lists them;
 a test loads every one into a score. `mph brief check` says what a brief
 asks for that these can't supply yet (REQ-BRF-03).

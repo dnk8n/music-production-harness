@@ -39,6 +39,7 @@ KINDS = (PATTERN, SOUND, MIX, FORM)
 ROLED = (PATTERN, SOUND)  # kinds that are one role's
 METER = "4/4"  # mph plays four beats to the bar (spec/components/briefs.md, REQ-BRF-03)
 DEFAULT_BPM = 120.0
+STRAIGHT = 0.5  # swing: none
 ID = re.compile(r"(pattern|sound|mix|form)/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*")
 ROLE = re.compile(r"[A-Za-z0-9_]+")  # a voice's name in a score
 STYLE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -94,6 +95,7 @@ PART_KEYS = frozenset(
         "meter",
         "syncopation",
         "pitched",
+        "swing",
     }
 )
 SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars")
@@ -144,6 +146,7 @@ class Part:
     meter: str = METER
     syncopation: str = ""  # a pattern's class (REQ-BEN-22)
     pitched: bool = False  # a sound that plays notes
+    swing: float | None = None  # a pattern's swing as its take played it (REQ-BEN-13)
 
     @property
     def stars(self) -> int | None:
@@ -265,6 +268,7 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
         meter=_meter(raw.get("meter", METER)),
         syncopation=_text(raw, "syncopation"),
         pitched=_flag(raw.get("pitched", False), "pitched"),
+        swing=_swing(raw.get("swing")),
     )
 
 
@@ -403,6 +407,15 @@ def _meter(raw: object) -> str:
     if raw != METER:
         raise PartError(f"meter is {METER}: mph plays four beats to the bar")
     return METER
+
+
+def _swing(raw: object) -> float | None:
+    if raw is None:
+        return None
+    swing = _number(raw, "swing", above=None, most=1.0)
+    if swing < STRAIGHT:
+        raise PartError("swing is from 0.5 (straight) to under 1, as a score's is")
+    return swing
 
 
 def _flag(raw: object, key: str) -> bool:

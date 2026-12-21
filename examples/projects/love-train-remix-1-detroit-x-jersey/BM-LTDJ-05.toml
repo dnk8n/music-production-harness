@@ -4,6 +4,8 @@
 # with a splash of Jersey, mixed through strips, a dub echo and a hall.
 id = "BM-LTDJ-05"
 title = "Remix 1, the whole track"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
 hear = "a Detroit techno track that the song's voice moves through. A dry 909 groove builds with a rolling bass, and a fragment of the hook drifts past in the echo. Everything drops away for the train's horn, whose bend lands the groove. From there the vocal lines come one at a time, each on its own chords, each last word echoing into the gap, with the stabs answering in between. The hooks lift into Jersey: the organ bass, the shaker and the swelling strings. The dubs strip back to kick, rim, ride and echoing stabs, the breakdown floats on strings, and the horn drops the peak and, at the end, the outro. Nothing of the original's band plays."
 project = "Love Train remix 1: Detroit x Jersey"
 bpm = 120

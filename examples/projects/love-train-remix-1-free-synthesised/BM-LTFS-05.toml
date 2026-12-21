@@ -5,6 +5,8 @@
 # recordings and no keys, so it renders the same from a fresh clone (issue #68).
 id = "BM-LTFS-05"
 title = "Remix 1 for everyone, the whole track"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
 hear = "a Detroit techno track with nothing recorded and no voices. A dry 909 groove builds with a rolling bass and dark, echoing stabs. Everything drops away for the train's horn, whose fall lands the groove, and the stabs answer the bass through the verse. In the hooks the organ bass, the shaker and the swelling strings lift it into Jersey. The dub strips it back to the drums, the bass and the echoing stabs, the breakdown swells on the strings, and the horn drops the peak and, at the end, the outro."
 project = "Love Train remix 1, free: synthesised"
 bpm = 120

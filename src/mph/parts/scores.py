@@ -35,10 +35,18 @@ def score_of(part: Part) -> Score:
 def raw_score(part: Part) -> dict[str, Any]:
     """The score's tables, as a score file would give them."""
     raw: dict[str, Any] = {"id": f"part {part.id}", "bpm": part.bpm, "bars": part.bars}
+    if part.swing is not None:
+        raw["swing"] = part.swing
     body = dict(part.body)
     if part.kind == PATTERN:
         raw["voices"] = {part.role: _pattern(part.role, body)}
+        if phrases := body.get("phrases"):  # a phrase plays where a section cues it
+            first = next(iter(phrases))
+            cued = {"name": "Phrase", "bars": [1, part.bars], "play": [f"{part.role}:{first}"]}
+            raw["sections"] = [cued]
     elif part.kind == SOUND:
+        if "renoise" in body:  # it ducks only where a mix has a sidechain
+            body["renoise"] = {k: v for k, v in body["renoise"].items() if k != "ducked"}
         raw["voices"] = {part.role: {**body, **_stand_in_notes(part.pitched)}}
     elif part.kind == MIX:
         strips = body.pop("voices", {})

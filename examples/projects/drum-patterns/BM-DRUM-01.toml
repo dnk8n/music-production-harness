@@ -1,6 +1,8 @@
 # spec/components/benchmarks.md#bm-drum-01
 id = "BM-DRUM-01"
 title = "Detroit four-to-the-floor"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { detroit-techno = 1.0 }
 hear = "a driving, even pulse. Hats sit exactly between kicks (the offbeat \"tss\"), clap on 2 and 4. Mechanical on purpose, like early Underground Resistance or Jeff Mills."
 bpm = 130
 project = "Drum patterns"

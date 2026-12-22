@@ -106,6 +106,10 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
   own `scripts/kit-diff` on the Mac.
 - **#67** Resample samples with libsoxr instead of SuperCollider's cubic
   interpolation? Research, and Dean's call.
+- **#105** mph's limiter should hold true peaks: a small change, and one for
+  Dean's ears. One hat turned all of Acid clave down by 1.4 dB, and in a
+  trial the free remix's SuperCollider take kept 1 LU more of its range at
+  the same loudness (2026-12-22).
 - **#10** Mastering and delivery: one conversion and dither, loudness and
   true-peak checks.
 - **#94** Tags in final AIFF exports that club CDJs (the CDJ-2000 and

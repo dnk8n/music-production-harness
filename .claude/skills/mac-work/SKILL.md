@@ -45,10 +45,16 @@ from the thread".
   (a fetch run with `-C <checkout>` writes FETCH_HEAD in the checkout, where
   the worktree can't see it). A restart empties `/tmp`, so recreate it when
   it's gone.
+- Dean can hear and rate a branch's takes before it is merged: render them
+  from the worktree, then give Dean `cd /tmp/mph-<name> && uv run mph app
+  --port 8770`. That Booth uses Dean's own library and keeps the ratings in
+  it, beside any Booth from the checkout, which doesn't know a new project
+  yet. Don't do it for a branch that changes the catalogue's tables
+  (`src/mph/catalogue/db.py`), which the checkout has to read afterwards.
 - The scripts take a ref and make their own temporary worktree:
   - `scripts/mac-check [REF]`: doctor, every pre-commit hook, then every test,
     those marked `tools` and `macos` too. Any skip fails it (REQ-ENG-08). It
-    takes about 5 minutes. Run it before merging anything that touches
+    takes about 15 minutes. Run it before merging anything that touches
     renders, the Renoise bridge or the Keychain. If Dean merged before it
     ran, run it on `origin/main`. It runs Booth's browser tests in Google
     Chrome too (or Playwright's Chromium, which `uv run playwright install

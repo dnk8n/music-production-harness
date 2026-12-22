@@ -151,6 +151,13 @@ In SuperCollider, in a cloud copy (2026-12-22), both pass every check:
 | loudness as delivered | -16.7 LUFS (a block isn't mastered) | -10.2 LUFS |
 | true peaks as delivered | -1.0 dBTP | -0.3 dBTP |
 
+That copy plays Freesound's previews. On Dean's Mac, with the original
+recordings, both pass too (the same day), and a data folder with nothing in
+it fetched the six recordings and rendered the block bit for bit the same.
+The whole track is delivered at -11.4 LUFS there: one closed hat in bar 46
+has a true peak 1.4 dB over any other, and mph turns the whole file down for
+it ([#105](https://github.com/dnk8n/music-production-harness/issues/105)).
+
 The take it is closest to is BM-DRUM-04, which plays 3 of its 18 parts: the
 kick, the snare and the closed hat.
 

@@ -77,7 +77,7 @@ What the labels can be trusted for:
 
 | Job | Time | Disk |
 |---|---|---|
-| `scripts/mac-check` | 11.5 minutes for 2,028 tests (2026-12-22) | about 2.5 GB of test files, deleted when tests pass |
+| `scripts/mac-check` | 14.5 minutes for 2,196 tests, on battery (2026-12-22) | about 2.5 GB of test files, deleted when tests pass |
 | Demucs stems of a 5.5-minute song | about 9 minutes on the CPU | about 0.5 GB for four float stems |
 | Four 1-minute remix blocks in Renoise | 735 s in one command | under 1.1 GB each at peak |
 | The 8-minute remix in Renoise | 26.5 minutes | peaks near 3.9 GB, keeps about 3 GB; needs about 6 GB free |

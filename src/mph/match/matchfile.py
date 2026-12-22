@@ -9,7 +9,6 @@ span of it to fit, what each candidate plays, the knobs the search turns
 from __future__ import annotations
 
 import math
-import re
 import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -137,16 +136,10 @@ class Match:
 
 def synth_controls(name: str) -> dict[str, float]:
     """A SynthDef's controls and their defaults, read from synthdefs.scd."""
-    found = re.search(
-        r"SynthDef\(\\" + re.escape(name) + r",\s*\{\s*\|([^|]*)\|", sc.synthdef_source()
-    )
-    if not found:
-        raise MatchError(f"synthdefs.scd has no SynthDef called {name}")
-    controls = {}
-    for part in found.group(1).split(","):
-        key, _, value = part.partition("=")
-        controls[key.strip()] = float(value) if value.strip() else 0.0
-    return controls
+    try:
+        return dict(sc.controls_of(name))
+    except sc.RenderError as exc:
+        raise MatchError(str(exc)) from exc
 
 
 def load(path: Path) -> Match:

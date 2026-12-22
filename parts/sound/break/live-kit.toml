@@ -1,0 +1,17 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "break"
+styles = { electro = 1.0, acid-house = 0.8, afro-house = 0.6 }
+tags = ["recording"]
+why = "A live drum kit, two bars at 90 bpm, played by its uploader, so it is really free to use: the seven CC0 breaks tried first were cut from famous records."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Tama_2_breaks by Snapper4298, https://freesound.org/s/200422/"
+bpm = 128.0
+
+[body.sound]
+hash = "1e5fafe0fb2503e5f3b46c27e330d36fa332ebbde477f29b49dbc496c3da1b4a"
+from = "freesound 200422"
+role = "break"
+bpm = 90.02
+why = "A live drum kit, two bars at 90 bpm, played by its uploader."

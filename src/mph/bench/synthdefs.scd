@@ -32,6 +32,31 @@ var write = { |def| def.writeDefFile(dir) };
     }));
 };
 
+// A recording played as an instrument (REQ-BEN-25): one note of it, which
+// sounds at root Hz, played at each note's own pitch by playing it faster or
+// slower. start is the frame it starts from, and loop 1 goes round the whole
+// recording again for as long as the note is held (a sung note cut to loop).
+// attack and release fade it in and out, and a slide is an /n_set of freq,
+// which glides. Its low-pass is open at 20 kHz and turns like a synth's. An
+// accent is louder and brighter, as a note struck harder is.
+[1, 2].do { |channels|
+    write.(SynthDef(("mph_sampler" ++ channels).asSymbol, {
+        |out = 0, buf = 0, amp = 1, gate = 1, freq = 261.63, acc = 0, root = 261.63, start = 0,
+         loop = 0, attack = 0.002, release = 0.12, cutoff = 20000, resonance = 0.1, accent = 0.5,
+         glide = 0.05|
+        var accented = Lag.kr(acc, 0.005) * accent;
+        var rate = Lag.kr(freq, glide) / root;
+        var sig = PlayBuf.ar(channels, buf, BufRateScale.ir(buf) * rate, startPos: start,
+            loop: loop, doneAction: 2);
+        var level = EnvGen.ar(Env.asr(attack, 1, release, [0, -3]), gate, doneAction: 2)
+            * (0.7 + (accented * 0.6)) * amp;
+        var filtered = BLowPass4.ar(sig, cutoff.clip(30, min(20000, SampleRate.ir * 0.45)),
+            (1 - (resonance * 0.85)) * 2.sqrt);
+        var bright = BHiShelf.ar(filtered, 900, 1, accented * 12);
+        OffsetOut.ar(out, if(channels == 1) { (bright * level) ! 2 } { bright * level });
+    }));
+};
+
 // Synth drums, roughly 808-style. Mono, written to both channels.
 write.(SynthDef(\mph_kick, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, decay = 0.45|
     var pitch = EnvGen.ar(Env([160, 52, 45], [0.04, 0.3], \exp));
@@ -311,6 +336,25 @@ write.(SynthDef(\mph_beads, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
     OffsetOut.ar(out, (sig * amp) ! 2);
 }));
 
+// Overdrive (REQ-BEN-24, REQ-MIX-06): tanh with drive dB of gain in front of
+// it, made up so that the louder the drive, the fuller the sound but only a
+// little the louder. Plain tanh folds the harmonics it makes back below half
+// the sample rate; this is its antiderivative's slope from one sample to the
+// next (first-order antiderivative anti-aliasing), which folds about 12 dB
+// less. Where two samples are nearly the same it is tanh of their middle.
+~overdrive = { |sig, drive|
+    var area = { |x| x.abs + (1 + (x.abs * -2).exp).log };  // tanh's antiderivative, and log 2
+    var x = sig * drive.dbamp;
+    var before = Delay1.ar(x);
+    var step = x - before;
+    var still = step.abs <= 0.01;
+    var bent = Select.ar(still, [
+        (area.(x) - area.(before)) / (step + still),
+        ((x + before) * 0.5).tanh
+    ]);
+    bent * (drive * -0.85 / (1 + (drive * 0.0442))).dbamp
+};
+
 // 303-style bass: a band-limited saw through a resonant ladder low-pass and
 // soft saturation. The saw is a sum of its harmonics up to 20 kHz (fading out
 // over the last 1 kHz, and never past 0.45 of the sample rate), so it has no
@@ -319,23 +363,30 @@ write.(SynthDef(\mph_beads, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0,
 // /n_set of freq on the held note, so nothing retriggers and Lag makes the
 // glide. The controls (cutoff, resonance, envmod, decay, accent) are what the
 // keyboard plays.
+// Two more turn it further (REQ-BEN-24): square goes from the 303's saw (0) to
+// its other wave, the square (1), whose even harmonics are gone, and drive is
+// dB of overdrive after the filter, made up so that a driven note is only a
+// little louder. At their defaults it renders byte for byte as without them.
 ~acidHarmonics = 256;  // C2's harmonics reach 16.7 kHz
 write.(SynthDef(\mph_acid, { |out = 0, amp = 1, gate = 1, freq = 65.41, acc = 0,
-    cutoff = 420, resonance = 0.6, envmod = 0.6, decay = 0.3, accent = 0.6, glide = 0.06|
+    cutoff = 420, resonance = 0.6, envmod = 0.6, decay = 0.3, accent = 0.6, glide = 0.06,
+    square = 0, drive = 0|
     var accented = Lag.kr(acc, 0.005) * accent;
     var pitch = Lag.kr(freq, glide);
     var fenv = EnvGen.ar(Env.perc(0.003, decay * (1 - (accent * acc * 0.5)), curve: -4));
     var wow = EnvGen.ar(Env.perc(0.02, 0.25, curve: -3)) * accented;
-    var cf = (cutoff * (1 + (envmod * 7 * fenv) + (wow * 6))).clip(30, 18000);
     var top = min(20000, SampleRate.ir * 0.45);
     var saw = Mix.fill(~acidHarmonics, { |i|
         var f = pitch * (i + 1);
-        SinOsc.ar(f, 0, ((top - f) / 1000).clip(0, 1) / (i + 1))
+        var level = ((top - f) / 1000).clip(0, 1) / (i + 1);
+        SinOsc.ar(f, 0, if(i.odd) { level * (1 - square) } { level })
     }) * (2 / pi);
+    var cf = (cutoff * (1 + (envmod * 7 * fenv) + (wow * 6))).clip(30, 18000);
     var filtered = MoogFF.ar(saw, cf, resonance.linlin(0, 1, 0, 3.95));
     var level = EnvGen.ar(Env.asr(0.002, 1, 0.008), gate, doneAction: 2)
         * (0.6 + (accented * 0.6)) * amp;
-    OffsetOut.ar(out, ((filtered * 1.5).tanh * level * 0.7) ! 2);
+    var driven = ~overdrive.(filtered * 1.5, drive);
+    OffsetOut.ar(out, (Select.ar(drive > 0, [(filtered * 1.5).tanh, driven]) * level * 0.7) ! 2);
 }));
 
 // Pad (BM-SC-01): a chord of band-limited saws (root, third and fifth, each
@@ -453,6 +504,33 @@ write.(SynthDef(\mph_stab, { |out = 0, amp = 1, gate = 1, freq = 261.63, acc = 0
     var level = EnvGen.ar(Env.adsr(0.002, decay * 1.5, 0.35, release), gate, doneAction: 2)
         * (0.6 + (accented * 0.5)) * amp;
     OffsetOut.ar(out, [mid + side, mid - side] * level * 0.5);
+}));
+
+// Kalimba: a metal tine plucked by a thumb, over a small wooden box, and what
+// a voice that plays a recorded one falls back on (REQ-BEN-25). The tine is
+// nearly a sine: a bar held at one end, whose next two modes are 6.27 and
+// 17.55 times as high, faint and soon gone (tines). The pluck knocks the box
+// (knock), and a slow decay leaves the note ringing (decay, to -20 dB, as a
+// recorded one's was measured on 2026-12-22). An accent is louder and brings
+// out the tine's upper modes. tines 0 and knock 0 leave the note alone, for
+// the aliasing probe.
+write.(SynthDef(\mph_kalimba, { |out = 0, amp = 1, gate = 1, freq = 523.25, acc = 0,
+    decay = 1.6, tines = 0.12, knock = 0.25, accent = 0.5, release = 0.12, glide = 0.02|
+    var top = ~top.value;
+    var accented = Lag.kr(acc, 0.005) * accent;
+    var pitch = Lag.kr(freq, glide);
+    var ring = { |s| EnvGen.ar(Env([0, 1, 0.1, 0.0001], [0.001, s, s * 1.5], \exp.dup(3)
+        .put(0, 0))) };
+    var note = ~partial.(pitch, 1, 1, top) * ring.(decay);
+    var upper = (~partial.(pitch, 6.27, 1, top) * ring.(decay * 0.12))
+        + (~partial.(pitch, 17.55, 0.4, top) * ring.(decay * 0.04));
+    var box = SinOsc.ar(EnvGen.ar(Env([140, 75], [0.02], \exp)))
+        * EnvGen.ar(Env.perc(0.001, 0.09, curve: -5));
+    var level = EnvGen.ar(Env.asr(0.0005, 1, release, [0, -3]), gate, doneAction: 2)
+        * (0.7 + (accented * 0.6)) * amp;
+    DetectSilence.ar(note, 0.0002, 0.05, 2);
+    OffsetOut.ar(out, ((note + (upper * tines * (1 + (accented * 4))) + (box * knock)) * level
+        * 0.6) ! 2);
 }));
 
 // Strings: three band-limited saws per note, detuned and spread across the
@@ -581,6 +659,52 @@ write.(SynthDef(\mph_singer, { |out = 0, amp = 1, gate = 1, freq = 220, acc = 0,
     level = EnvGen.ar(Env.asr(attack, 1, release, [2, -3]), gate, doneAction: 2)
         * (0.75 + (accented * 0.8)) * shimmer * amp;
     OffsetOut.ar(out, (sig * level * 0.5) ! 2);
+}));
+
+// A chopped break with no recording to chop (REQ-BEN-05). slice says which eighth
+// of a break's bar this is, and each plays the drums a funk break has there: the
+// kick on 1 and 6 and late in 4, the snare on 3 and 7 with ghost strokes around it,
+// and a hat on every eighth. step is a sixteenth note in seconds, where a slice's
+// second half starts. All of it goes through one drive, as a sampled break has.
+write.(SynthDef(\mph_break, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, slice = 1,
+    step = 0.115|
+    var at = { |levels| Select.kr(slice - 1, levels) };
+    var half = { |now, late, attack, decay, sound|
+        [[now, 0], [late, step]].collect { |h|
+            sound.(h[1]) * EnvGen.ar(Env([0, 0, 1, 0], [h[1], attack, decay], [0, 0, -5]))
+                * at.(h[0])
+        }.sum
+    };
+    var kick, snare, hat, choke;
+    RandID.ir(rid);
+    RandSeed.ir(1, seed);
+    kick = half.([1, 0, 0, 0, 0, 0.9, 0, 0], [0, 0, 0, 0.8, 0, 0, 0, 0], 0.001, 0.16, { |from|
+        SinOsc.ar(EnvGen.ar(Env([130, 130, 62], [from, 0.05], \exp)))
+    });
+    snare = half.([0, 0, 1, 0, 0.2, 0, 1, 0], [0, 0, 0, 0, 0.3, 0, 0, 0.25], 0.001, 0.14, {
+        (BPF.ar(WhiteNoise.ar, 2400, 1.2) * 1.4) + (SinOsc.ar(196) * 0.45)
+    });
+    hat = half.([0.5, 0.35, 0.4, 0.35, 0.5, 0.35, 0.4, 0.6], [0, 0, 0.15, 0, 0, 0.2, 0, 0], 0.001,
+        0.05, { HPF.ar(HPF.ar(WhiteNoise.ar, 7000), 7000) });
+    choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
+    Line.kr(0, 0, (step * 2) + 0.25, doneAction: 2);
+    OffsetOut.ar(out, ((((kick * 1.1) + snare + hat) * 1.6).tanh * choke * amp * 0.7) ! 2);
+}));
+
+// A shout: one spoken syllable, "hey" unless told otherwise, for a vocal hit
+// that has no recording to play (REQ-BEN-25). The voice above says it at a
+// speaker's pitch (tune), which jumps up and falls away as a shout's does,
+// for length seconds, driven a little for the strain in it.
+write.(SynthDef(\mph_shout, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, tune = 150,
+    vowel = 1, onset = 1, length = 0.28, strain = 2|
+    var pitch, sig, level, choke;
+    RandID.ir(rid);
+    RandSeed.ir(1, seed);
+    pitch = tune * EnvGen.kr(Env([0.8, 1.35, 1, 0.7], [0.05, 0.12, length], \exp));
+    sig = ~voice.(pitch, vowel, onset, 0.15, 6, 1);
+    level = EnvGen.ar(Env([0, 1, 1, 0], [0.012, length, 0.12], [2, 0, -3]), doneAction: 2);
+    choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
+    OffsetOut.ar(out, ((sig * strain).tanh * level * choke * amp * 0.6) ! 2);
 }));
 
 // A vocoder lead (the robot voice): the voice above sings the syllable at the
@@ -765,13 +889,14 @@ write.(SynthDef(\mph_strip, { |in = 600, out = 0, hp = 0, highpass = 20, lp = 0,
     var ceiling = SampleRate.ir * 0.45;
     var hpf = Lag.kr(highpass, 0.005).clip(10, ceiling);
     var lpf = Lag.kr(lowpass, 0.005).clip(10, ceiling);
-    var rq = (1 - (resonance * 0.85)) * 2.sqrt;
+    var rq = (1 - (Lag.kr(resonance, 0.005) * 0.85)) * 2.sqrt;
+    var place = Lag.kr(pan, 0.005);
     var gain = { |db| Lag.ar(K2A.ar(Select.kr(db > -90, [0, db.dbamp])), 0.005) };
     var low = BHiPass4.ar(dry, hpf, 2.sqrt);
     var sig = 2.collect { |c| Select.ar(hp, [dry[c], low[c]]) };
     var high = BLowPass4.ar(sig, lpf, rq);
     sig = 2.collect { |c| Select.ar(lp, [sig[c], high[c]]) };
-    sig = sig * [(1 - pan).clip(0, 1), (1 + pan).clip(0, 1)] * gain.(level);
+    sig = sig * [(1 - place).clip(0, 1), (1 + place).clip(0, 1)] * gain.(level);
     Out.ar(out, sig);
     [[bus1, send1], [bus2, send2], [bus3, send3], [bus4, send4]].do { |pair|
         Out.ar(pair[0], sig * gain.(pair[1]))
@@ -806,6 +931,34 @@ write.(SynthDef(\mph_delay, { |in = 800, out = 802, time = 0.375, feedback = 0.4
     LocalOut.ar([Select.ar(pingpong, [looped[0], looped[1]]),
         Select.ar(pingpong, [looped[1], looped[0]])]);
     Out.ar(out, echoes);
+}));
+
+// The phaser (REQ-MIX-06): eight first-order allpasses in a row, which leave
+// every frequency as loud as it was and turn its phase. Where the voice's own
+// strip sounds beside it the two cancel, so four notches move through the
+// sound: from low to high and back once every `time` seconds, evenly in
+// octaves, the right side a quarter of a sweep behind the left.
+write.(SynthDef(\mph_phaser, { |in = 800, out = 802, time = 8, low = 300, high = 4000|
+    var input = In.ar(in, 2);
+    var ceiling = SampleRate.ir * 0.45;
+    var phased = 2.collect { |side|
+        var sweep = SinOsc.ar(1 / time, (side * -0.5pi) - 0.5pi, 0.5, 0.5);
+        var turn = tan(pi * (low * ((high / low) ** sweep)).clip(20, ceiling) * SampleDur.ir);
+        var a = (turn - 1) / (turn + 1);
+        8.collect { |n| n }.inject(input[side], { |sig| FOS.ar(sig, a, 1, a.neg) })
+    };
+    Out.ar(out, phased);
+}));
+
+// The drive (REQ-MIX-06): what a voice sends it, cut below 120 Hz so the low
+// end stays clean, overdriven by `drive` dB and softened by a low-pass at
+// `tone`. Beside the voice itself it is parallel distortion.
+write.(SynthDef(\mph_drive, { |in = 800, out = 802, drive = 18, tone = 5000|
+    var input = HPF.ar(In.ar(in, 2), 120);
+    var ceiling = SampleRate.ir * 0.45;
+    Out.ar(out, 2.collect { |side|
+        LPF.ar(~overdrive.(input[side] * 1.5, drive.max(0)), tone.clip(20, ceiling)) * 0.7
+    });
 }));
 
 // The hall: a predelay, four allpasses per side to diffuse the input, then a

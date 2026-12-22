@@ -164,6 +164,27 @@ def test_in_any_other_track_what_it_moves_is_held_at_the_middle(form: dict[str, 
     )
 
 
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-MIX-06")
+def test_an_effects_moving_settings_are_held_with_its_others() -> None:
+    """They are the echo's own, not more places for it to send to."""
+    echo = {"kind": "delay", "beats": 0.75, "feedback": 0.4}
+    moves = {"feedback": [[1, 0.35], [16, 0.35], [16, 0.9]], "lowpass": [[1, 800], [16, 800]]}
+    wobble = {"kind": "phaser", "beats": 16}
+    body = {
+        "voices": {"bass": {"mix": {"send": {"echo": -12, "wobble": -6}}}},
+        "sends": {
+            "echo": {**echo, "automate": moves},
+            "wobble": {**wobble, "automate": {"high": [[1, 1000], [16, 1000]]}},
+        },
+    }
+    found = track(mix("moving", body, bars=16))["sends"]
+    assert found == {
+        "echo": {**echo, "feedback": 0.35, "lowpass": 800},
+        "wobble": {**wobble, "high": 1000},
+    }
+
+
 # --- the master --------------------------------------------------------------------------
 
 

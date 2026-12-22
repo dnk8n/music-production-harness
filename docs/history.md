@@ -385,6 +385,26 @@ struck again while it still rang, so a drum that rings borrows none
 (REQ-ASM-10); and the check on levels compared a short 303 note with the ring
 of a long one, and read it as half as loud (REQ-BEN-01).
 
+Dean heard Acid clave's block the same evening: "It's great", but it should
+have vocals and "a voice/instrument from freesounds", show off everything mph
+does, and "get more twisty with the effects and acid knobs". mph couldn't do
+most of that yet: a synth's settings were fixed for a whole track, its two
+effects stood still, and a recording played only as a drum, a break or bars
+of a song. Now a score turns any knob of a synth (REQ-BEN-24) and plays a
+tune on one recorded note (REQ-BEN-25); the mix has a phaser and a drive, and
+effects that move (REQ-MIX-06); a line throws single words into the echo
+(REQ-MIX-07); and a brief says which knob turns when, section by section
+(REQ-ASM-13). A sound says where it came from, so `mph projects fill` fetches
+the very recordings Dean heard. The second Acid clave plays all of it, and
+[its README](../examples/projects/acid-clave/README.md) says in which bars.
+
+Two things worth keeping came out of it. Seven drum breaks tagged CC0 on
+Freesound were the Amen and the Apache, cut from commercial records: a
+licence tag is a claim, so a break now comes from someone who says they
+played it. And tests with the real SuperCollider found what the fake one
+couldn't: the echo of a thrown hit lost its attack, since a strip takes 5 ms
+to open a send, so a throw now opens that much early.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

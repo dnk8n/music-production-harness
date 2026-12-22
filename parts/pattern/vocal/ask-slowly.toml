@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "vocal"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["spoken", "long"]
+why = "A spoken line of nearly two bars, once every four, on the one: its last word is thrown into the echo."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+bars = 4
+
+[body]
+grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+
+[body.throws]
+echo = ". . . . . . . . . . . . . . . . | . . . . . X X X X X . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."

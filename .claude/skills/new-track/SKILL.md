@@ -101,6 +101,11 @@ Why, and the genre's research overrides them only where it says otherwise:
   `BM-LTFS-05.toml` is a whole track with every sound synthesised (its
   `sections`, voices, mix, `[master]` and `[sidechain]` are a template),
   and `BM-LTFS-01.toml` to `04` are blocks cut from it with `excerpt`.
+- For voices, twisted effects and acid: `examples/projects/acid-clave/`. Its
+  README lists each thing a SuperCollider take can do and the bars where it is
+  heard: a synth's knobs turning (REQ-BEN-24), words thrown into an echo
+  (REQ-MIX-07), a phaser, a drive and an echo that bends (REQ-MIX-06), and a
+  thumb piano and a choir on one recorded note each (REQ-BEN-25).
 
 A genre can override any of it: a psytrance bass plays every sixteenth but
 the kick's, straight, where REQ-BEN-22's bass leaves strong beats open; a

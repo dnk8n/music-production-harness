@@ -125,9 +125,7 @@ def test_kit_prefers_the_catalogue_and_falls_back_to_synths(
     assert kit.choose(score.load("BM-DRUM-04"), conn, tmp_path)[0].reason.startswith("the score")
 
 
-def test_kit_errors(tmp_path: Path) -> None:
-    with pytest.raises(kit.KitError, match="needs a break loop"):
-        kit.choose(score.load("BM-DRUM-09"), None, tmp_path)
+def test_a_role_with_no_synth_of_its_own_needs_a_sound(tmp_path: Path) -> None:
     odd = score.load_text(
         'id = "BM-X"\nbpm = 120\nbars = 1\n[voices.zz]\ngrid = "x . . . . . . . . . . . . . . ."'
     )

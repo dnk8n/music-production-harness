@@ -4,12 +4,14 @@ REQ-PRT-01, REQ-PRT-02)."""
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
 
 from mph.bench import score
-from mph.parts import registry, scores
+from mph.catalogue.licences import CLEAR
+from mph.parts import registry, scores, write
 from mph.parts.registry import PartError
 from tests.parts.samples import PARTS, write_parts
 
@@ -122,6 +124,17 @@ BROKEN = [
     ),
     ("pattern/kick/x", {"kind": "pattern", "colour": "red"}, "unknown keys ['colour']"),
     (
+        "sound/vocal/x",
+        {
+            "kind": "sound",
+            "role": "vocal",
+            "made": "me",
+            "licence": "cc0",
+            "body": {"sound": {"hash": "ab" * 32, "why": "a word", "from": "freesound 7"}},
+        },
+        "needs its licence (such as cc0) and its credit",
+    ),
+    (
         "pattern/kick/x",
         {
             "kind": "pattern",
@@ -173,6 +186,58 @@ def test_a_part_plays_its_body_as_written(tmp_path: Path) -> None:
     assert mixed.voice("bass").strip is not None and mixed.master is not None
     form = scores.score_of(found["form/detroit-techno/short"])
     assert form.bars == 12 and [s.name for s in form.sections] == ["Intro", "Groove"]
+
+
+@pytest.mark.req("REQ-PRT-02")
+@pytest.mark.req("REQ-MIX-07")
+def test_a_pattern_that_throws_has_an_effect_to_throw_to(tmp_path: Path) -> None:
+    text = PARTS["pattern/kick/four-floor"]
+    thrown = f'{text}throws = {{ echo = ". . . . . . . . X . . . . . . ." }}\n'
+    found = registry.discover(root=write_parts(tmp_path, {"pattern/kick/four-floor": thrown}))
+    played = scores.score_of(found.parts["pattern/kick/four-floor"])
+    assert [s.name for s in played.sends] == ["echo"]
+    strip = played.voice("kick").strip
+    assert strip is not None and [lane.target for lane in strip.lanes] == ["echo"]
+
+
+@pytest.mark.req("REQ-PRT-01")
+@pytest.mark.req("REQ-PRT-02")
+def test_a_recordings_part_says_whose_it_is_and_plays_as_it_can(tmp_path: Path) -> None:
+    text = """kind = "sound"
+role = "break"
+made = "written by hand for the tests"
+licence = "cc-by"
+credit = "A break by somebody, https://freesound.org/s/7/"
+
+[body.sound]
+role = "break"
+hash = "{}"
+from = "freesound 7"
+bpm = 90.02
+why = "a live kit"
+"""
+    root = write_parts(tmp_path, {"sound/break/live": text.format("ab" * 32)})
+    part = registry.discover(root=root).parts["sound/break/live"]
+    assert (part.licence, part.credit) == (
+        "cc-by",
+        "A break by somebody, https://freesound.org/s/7/",
+    )
+    assert write.text(part).count("credit = ") == 1
+    again = registry.parse(part.id, tomllib.loads(write.text(part)))
+    assert (again.licence, again.credit, again.body) == (part.licence, part.credit, part.body)
+    # A break that says its own tempo is one a score chops.
+    assert scores.score_of(part).voice("break").slices == (1, 2, 3, 4, 5, 6, 7, 8)
+
+
+@pytest.mark.req("REQ-PRT-01")
+def test_every_recording_among_the_repos_parts_is_free_and_credited() -> None:
+    """The repo is public, and so is what is made of its parts (REQ-CAT-07)."""
+    found = [p for p in registry.discover().of("sound") if p.licence]
+    assert len(found) >= 6
+    for part in found:
+        source, remote_id = str(part.body["sound"]["from"]).split(" ")
+        assert part.licence in CLEAR and source == "freesound", part.id
+        assert part.credit.endswith(f"https://freesound.org/s/{remote_id}/"), part.id
 
 
 @pytest.mark.req("REQ-PRT-02")

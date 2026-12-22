@@ -29,9 +29,13 @@ What you need to know:
 
 One of the example projects is made this way,
 [acid-clave](../../../examples/projects/acid-clave/README.md): its brief, and
-everything mph made from it. To hear it, render its block:
+everything mph made from it. To hear it, render its block. The first command
+fetches its voices, thumb piano, choir and drum break from Freesound
+([grade 4, step 9](grade-04-your-sounds.md#9-fill-what-your-library-lacks)
+sets up the keys); without it, mph's own synths play them:
 
 ```sh
+uv run mph projects fill acid-clave --yes
 uv run mph bench render BM-ACL-01
 ```
 
@@ -201,13 +205,25 @@ drawn by chance changes with the seed; what you pin stays:
 | To | Write in the brief |
 |---|---|
 | hear another one | `seed = 4` |
-| keep a part you like | `chh = "pattern/chh/bm-drum-06"` under `[parts]`, with the id from `--explain` |
+| keep a part you like | `chh = "pattern/chh/bm-drum-06"` under `[parts]`, with the id from `--explain`; a list pins its pattern and its sound |
 | change one section only | `drop.kick = "pattern/kick/bm-ltdj-05"` under `[parts]` |
 | give the bass line another rhythm | a drum's pattern, such as `bass = "pattern/clave/bm-drum-08"`, under `[parts]` |
 | play a bass line as it was written | `bass = "pattern/bass/bm-ltdj-05"` under `[parts]` |
 | turn something up, down or brighter | `kick = { gain_db = -1 }` or `drop.stabs = { cutoff = 900 }` under `[knobs]` |
+| turn it while it plays | `drop.stabs = { cutoff = [300, 2400] }`: evenly, from the section's first bar to its end |
+| turn it bar by bar | `drop.stabs = { cutoff = [[1, 300], [5, 2400], [5, 600], [33, 900]] }`: its value at each bar of the section, and a jump where a bar has two |
+| turn an effect of the mix, or the master | `break.echo = { feedback = [0.4, 0.8] }`, `drop.master = { highpass = [260, 25] }` |
+| play free recordings too, such as spoken words | `sounds = "free"` |
 | ask for a kind of part | `mix = ["production"]` under `[tags]`, a word the parts carry |
 | play every note as written | `played = false` |
+
+A synth's knobs are its controls in
+[synthdefs.scd](../../../src/mph/bench/synthdefs.scd), and a send's are its
+settings. Each voice also has its strip's `level`, `pan`, `highpass` and
+`lowpass`, and each send by its name, for how much of the voice goes there. A
+knob that nothing has is listed as a gap.
+[Acid clave's brief](../../../examples/projects/acid-clave/brief.toml) turns
+nearly all of them.
 
 `mph assemble` then says what is different since the last time, and `mph
 brief log` lists every run:
@@ -216,8 +232,9 @@ brief log` lists every run:
 uv run mph brief log night-bus
 ```
 
-More: REQ-BRF-02 for the fields and REQ-BRF-05 for the log in
-[briefs.md](../../../spec/components/briefs.md#req-brf-05-each-run-is-logged).
+More: REQ-BRF-02 for the fields, REQ-ASM-13 for the knobs and REQ-BRF-05 for
+the log in
+[briefs.md](../../../spec/components/briefs.md#req-asm-13-a-briefs-knobs).
 
 ## 8. Change a score by hand
 

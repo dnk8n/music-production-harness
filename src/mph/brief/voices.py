@@ -8,9 +8,10 @@ voices of a score, fitted to their sections (``fit.py``) and to the track's
 key (``harmony.py``).
 
 A role plays one voice through the track. A section that pins its own part,
-asks for its own tags or sets its own knobs has a voice of its own for that
+asks for its own tags or holds its own knobs has a voice of its own for that
 role, and so has a section that starts partway through a repeat of a
-pattern of several bars, whose rows turn to start with it.
+pattern of several bars, whose rows turn to start with it. A role whose knobs
+turn anywhere plays one voice, which turns through its sections (``knobs.py``).
 """
 
 from __future__ import annotations
@@ -20,16 +21,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from mph.brief import choose, feel, figures, fit, harmony, lines
+from mph.brief import choose, feel, figures, fit, harmony, knobs, lines
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice, seeded
 from mph.brief.forms import Section
 from mph.brief.harmony import Harmony
+from mph.brief.turns import Knob, Turns
 from mph.parts import scores
 from mph.parts.registry import PATTERN, SOUND, Part
 
 SLUG = re.compile(r"[^a-z0-9]+")
-MISSING_SOUND = {"synth": "synthesised", "free": "synthesised", "library": "catalogue"}
+MISSING_SOUND = {"synth": "synthesised", "free": "synthesised or free", "library": "catalogue"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,15 +44,17 @@ class Slot:
     pattern: Choice
     sound: Choice | None  # None: mph's own synth stands in
     feel: Choice | None  # the played pattern it borrows its feel from, if any
-    knobs: tuple[tuple[str, float], ...]
+    knobs: tuple[tuple[str, Knob], ...]
     rhythm: lines.Rhythm | None = None  # the drum's figure a line plays its notes in
+    turned: bool = False  # its role's knobs turn in some section
 
     @property
     def same(self) -> tuple[Any, ...]:
         """Slots with the same of these play one voice."""
         sound = self.sound.part.id if self.sound else ""
         rhythm = self.rhythm.said if self.rhythm else ""
-        return (self.role, self.pattern.part.id, sound, self.knobs, rhythm, self.turn)
+        apart = [k for k in self.knobs if not self.turned or k[0] in knobs.FIELDS]
+        return (self.role, self.pattern.part.id, sound, tuple(apart), rhythm, self.turn)
 
     @property
     def body(self) -> Mapping[str, Any]:
@@ -70,26 +74,30 @@ class Slot:
 def slots(work: Work, sections: Sequence[Section]) -> list[Slot]:
     found = [_slot(work, n, s, role) for n, s in enumerate(sections) for role in s.roles]
     kept = [slot for slot in found if slot is not None]
+    turned = {s.role for s in kept if any(not isinstance(knob, float) for _, knob in s.knobs)}
     return [
-        replace(slot, rhythm=_rhythm(work, slot, sections[slot.section], kept)) for slot in kept
+        replace(
+            slot,
+            rhythm=_rhythm(work, slot, sections[slot.section], kept),
+            turned=slot.role in turned,
+        )
+        for slot in kept
     ]
 
 
 def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
     """What a role plays in a section, or None when there is nothing for it."""
     brief = work.brief
-    pin = _for_role(brief.parts, section, role)
+    pins = _pinned(work, section, role)
     tags = work.tagged(role, _for_role(brief.tags, section, role) or ())
-    figure = _pinned_figure(work, section, role)
-    pattern = _pick(work, PATTERN, role, tags, None if figure else pin)
+    pattern = _pick(work, PATTERN, role, tags, pins)
     if pattern is None:
         work.gap(f"no {role} pattern among the parts", f"{role} is left out")
         return None
-    sound = _pick(work, SOUND, role, tags, pin)
+    sound = _pick(work, SOUND, role, tags, pins)
     if sound is None:
         kind = MISSING_SOUND[brief.sounds]
         work.gap(f"no {kind} {role} sound among the parts", "mph's own synth stands in")
-    knobs = {**brief.knobs.get(role, {}), **(_for_role(brief.knobs, section, role) or {})}
     return Slot(
         section=index,
         first=section.first,
@@ -97,28 +105,28 @@ def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
         pattern=pattern,
         sound=sound,
         feel=feel.borrowed(work, pattern.part),
-        knobs=tuple(sorted(knobs.items())),
+        knobs=tuple(sorted(knobs.asked(work, section, role).items())),
     )
 
 
-def _pinned_figure(work: Work, section: Section, role: str) -> Part | None:
-    """The drum's pattern a brief pins to a line, for it to play its notes in."""
-    pin = _for_role(work.brief.parts, section, role)
-    part = work.registry.get(pin) if pin else None
-    return part if part is not None and figures.for_line(part, role) else None
+def _pinned(work: Work, section: Section, role: str) -> list[Part]:
+    """The parts a brief pins for a role in one section, or else everywhere."""
+    ids = _for_role(work.brief.parts, section, role) or ()
+    return [part for i in ids if (part := work.registry.get(i)) is not None]
 
 
 def _rhythm(work: Work, slot: Slot, section: Section, every: Sequence[Slot]) -> lines.Rhythm | None:
     """The rhythm of its own that a line plays in (REQ-ASM-12), unless the brief pins
     the line as it was written. It is the same wherever the track plays that line,
     so it is drawn against every drum it plays with."""
-    line = slot.pattern.part
-    if slot.role not in figures.LINES or slot.pattern.pinned or "gate" not in line.body:
+    line, pins = slot.pattern.part, _pinned(work, section, slot.role)
+    figure = next((p for p in pins if figures.for_line(p, slot.role)), None)
+    as_written = slot.pattern.pinned and figure is None
+    if slot.role not in figures.LINES or as_written or "gate" not in line.body:
         return None
     alike = {s.section for s in every if s.role == slot.role and s.pattern.part.id == line.id}
     others = {s.pattern.part.id: s.pattern.part for s in every if s.section in alike}
-    pin = _pinned_figure(work, section, slot.role)
-    return lines.rhythm(work, slot.role, list(others.values()), pin)
+    return lines.rhythm(work, slot.role, list(others.values()), figure)
 
 
 def _for_role(found: Mapping[str, Any], section: Section, role: str) -> Any:
@@ -128,12 +136,11 @@ def _for_role(found: Mapping[str, Any], section: Section, role: str) -> Any:
 
 
 def _pick(
-    work: Work, kind: str, role: str, tags: tuple[str, ...], pin: str | None
+    work: Work, kind: str, role: str, tags: tuple[str, ...], pins: Sequence[Part]
 ) -> Choice | None:
-    """The part pinned for a role, if it is of this kind, or one drawn from those there are."""
-    part = work.registry.get(pin) if pin else None
-    if part is not None and part.kind == kind:
-        return choose.pinned(part, work.stars_of)
+    """The part of this kind pinned for a role, or one drawn from those there are."""
+    if mine := [p for p in pins if (p.kind, p.role) == (kind, role)]:
+        return choose.pinned(mine[0], work.stars_of)
     if kind == PATTERN:
         candidates = choose.on_grid(choose.patterns(work.registry, role), triplets=work.triplets)
     else:
@@ -166,7 +173,10 @@ def voices(
     by_role: dict[str, list[str]] = {}
     for same, name in names.items():
         by_role.setdefault(same[0], []).append(name)
-    made = [_voice(work, names[same], group, keyed, by_role) for same, group in groups.items()]
+    made = [
+        _voice(names[same], group, _turns(group, sections), keyed, by_role)
+        for same, group in groups.items()
+    ]
     if not work.brief.played:  # each note as it was written
         return tuple(made)
     tables = {v.name: v.table for v in made}
@@ -203,10 +213,16 @@ def _names(
     return names
 
 
+def _turns(group: Sequence[Slot], sections: Sequence[Section]) -> Turns:
+    """The brief's knobs for a voice, over the sections it plays in."""
+    played = [(sections[slot.section], dict(slot.knobs)) for slot in group]
+    return Turns(tuple((section.first, section.last, own) for section, own in played))
+
+
 def _voice(
-    work: Work,
     name: str,
     group: Sequence[Slot],
+    turns: Turns,
     keyed: Harmony,
     by_role: Mapping[str, Sequence[str]],
 ) -> Voice:
@@ -216,24 +232,21 @@ def _voice(
     if "chokes" in body:  # it names roles, whose voices may have names of their own here
         chokes = [n for role in body.pop("chokes") for n in by_role.get(str(role), ())]
         body.update({"chokes": chokes} if chokes else {})
-    table = {**body, **_sound(slot)}
-    if slot.knobs:
-        table, lost = fit.with_knobs(table, dict(slot.knobs))
-        for knob in lost:
-            work.gap(f"{slot.role} has no knob {knob}", "unused")
-        if turned := [f"{k} at {v:g}" for k, v in slot.knobs if k not in lost]:
-            fitted.append(f"the brief's knobs: {', '.join(turned)}")
-    sections = tuple(s.section for s in group)
+    own = knobs.on_voice({**body, **_sound(slot)}, slot.role, turns)
+    if own.said:
+        fitted.append(f"the brief's knobs: {', '.join(own.said)}")
     return Voice(
         name,
         slot.role,
         slot.pattern,
         slot.sound,
         slot.feel,
-        sections,
-        table,
+        tuple(s.section for s in group),
+        own.table,
         tuple(fitted),
         None if slot.rhythm is None else slot.rhythm.figure,
+        turns,
+        tuple(own.left),
     )
 
 

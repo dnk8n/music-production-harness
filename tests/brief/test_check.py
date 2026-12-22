@@ -80,19 +80,25 @@ bpm = [124, 130]
 form = "form/house/dj-tool"
 [parts]
 bass = "pattern/bass/rolling"
-drop.lead = "sound/lead/acid"
+drop.lead = ["pattern/lead/riff", "sound/lead/acid"]
 [tags]
 bass = ["rolling", "dark"]
 drop.lead = ["squelchy"]
 [knobs]
 bass = { cutoff = 400 }
-drop.lead = { drive = 0.5 }
+drop.lead = { drive = [0.5, 1], cutoff = [[1, 300], [4.5, 900]] }
 """
     found = brief.load(write_brief(tmp_path, "pins", text))
     assert found.bpm == (124.0, 130.0) and found.form_part == "form/house/dj-tool"
-    assert found.parts == {"bass": "pattern/bass/rolling", "drop.lead": "sound/lead/acid"}
+    assert found.parts == {
+        "bass": ("pattern/bass/rolling",),
+        "drop.lead": ("pattern/lead/riff", "sound/lead/acid"),
+    }
     assert found.tags == {"bass": ("rolling", "dark"), "drop.lead": ("squelchy",)}
-    assert found.knobs == {"bass": {"cutoff": 400.0}, "drop.lead": {"drive": 0.5}}
+    assert found.knobs == {
+        "bass": {"cutoff": 400.0},
+        "drop.lead": {"drive": (0.5, 1.0), "cutoff": ((1.0, 300.0), (4.5, 900.0))},
+    }
 
 
 @pytest.mark.req("REQ-BRF-01")
@@ -242,6 +248,21 @@ def test_a_drums_pattern_may_be_pinned_to_a_bass_line(tmp_path: Path) -> None:
     assert [g.what for g in sound.gaps if g.blocking] == [
         "the part pinned for bass, sound/kick/909, is a sound for kick, not bass"
     ]
+
+
+@pytest.mark.req("REQ-BRF-03")
+def test_a_role_may_pin_its_pattern_and_its_sound_but_one_of_each(tmp_path: Path) -> None:
+    text = "level = 1\nstyles = { detroit-techno = 1 }\n[parts]\n"
+    both = '["pattern/bass/rolling", "sound/bass/acid"]'
+    assert checked(tmp_path / "both", f"{text}bass = {both}\n").gaps == ()
+    rhythm = '["pattern/bass/rolling", "pattern/kick/four-floor", "sound/bass/acid"]'
+    assert checked(tmp_path / "rhythm", f"{text}bass = {rhythm}\n").gaps == ()
+    twice = '["pattern/kick/four-floor", "pattern/kick/four-floor", "sound/kick/808"]'
+    found = checked(tmp_path / "twice", f"{text}groove.kick = {twice}\n")
+    assert [(g.what, g.fill) for g in found.gaps if g.blocking][:1] == [
+        ("the brief pins more than one pattern for groove.kick", "one pattern for groove.kick")
+    ]
+    assert "sound/kick/808, doesn't exist" in found.gaps[1].what and found.blocked
 
 
 @pytest.mark.req("REQ-BRF-03")

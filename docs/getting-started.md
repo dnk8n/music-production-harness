@@ -197,6 +197,7 @@ uv run mph bench render BM-DRUM-01 --variant synth-kit   # just one take
 ```
 
 ```text
+  on     acid-clave                            2 benchmarks  Acid clave  (example)
   on     bass                                  1 benchmark  Bass  (example)
   on     delivery-and-professional-qa          0 benchmarks  Delivery and professional QA  (example)
   on     drum-patterns                        11 benchmarks  Drum patterns  (example)
@@ -206,18 +207,18 @@ uv run mph bench render BM-DRUM-01 --variant synth-kit   # just one take
   on     north-star                            2 benchmarks  North star  (example)
   on     sidechain                             1 benchmark  Sidechain  (example)
   on     vocals                                0 benchmarks  Vocals  (example)
-25 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
+27 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
 ```
 
 From a fresh clone with no samples and no Renoise, `render --all` took
 8 minutes in a cloud copy (2026-12-13): 53 SuperCollider takes of 19
-benchmarks passed every check, and the 33 Renoise takes were skipped.
-Six benchmarks said what they need instead, and the command exited 1 for
-them: BM-DRUM-09 needs breakbeat loops in your catalogue (step 5), and
+benchmarks passed every check, and the 33 Renoise takes were skipped. Acid
+clave, made since, adds about 5 minutes, and BM-DRUM-09 seconds. Five
+benchmarks say what they need instead, and the command exits 1 for them:
 remix 1 itself (BM-LTDJ-01 to 05) plays stems of the song, which you make
 from your own copy (its README says how). Drums with no samples play
-SuperCollider's synths, so they sound like a drum machine until you add
-yours.
+SuperCollider's synths, the breakbeat of BM-DRUM-09 too, so they sound like
+a drum machine until you add yours.
 
 A project with no benchmarks yet holds a plan: `mph projects show` lists
 the benchmarks its spec section describes that have no score yet.

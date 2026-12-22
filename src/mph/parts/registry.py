@@ -68,6 +68,7 @@ KIND_KEYS: Mapping[str, frozenset[str]] = {
             "fumble",
             "nudge_ms",
             "maybe",
+            "throws",
         }
     ),
     SOUND: frozenset({"sound", "params", "seconds", "gain_db", "renoise"}),
@@ -97,6 +98,8 @@ PART_KEYS = frozenset(
         "syncopation",
         "pitched",
         "swing",
+        "licence",
+        "credit",
     }
 )
 SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars")
@@ -148,6 +151,8 @@ class Part:
     syncopation: str = ""  # a pattern's class (REQ-BEN-22)
     pitched: bool = False  # a sound that plays notes
     swing: float | None = None  # a pattern's swing as its take played it (REQ-BEN-13)
+    licence: str = ""  # a recording's, as the catalogue writes it: cc0, cc-by (REQ-CAT-07)
+    credit: str = ""  # and its name, who made it and where it is from
 
     @property
     def stars(self) -> int | None:
@@ -258,6 +263,12 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
     kind = _kind(part_id, raw)
     role = _role(part_id, kind, raw)
     body = _body(kind, raw.get("body"))
+    licence, credit = _text(raw, "licence"), _text(raw, "credit")
+    if "from" in body.get("sound", {}) and not (licence and credit):
+        raise PartError(
+            "a sound that says where its recording is from needs its licence (such as cc0) "
+            "and its credit: its name, who made it, and its page"
+        )
     return Part(
         id=part_id,
         kind=kind,
@@ -276,6 +287,8 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
         syncopation=_text(raw, "syncopation"),
         pitched=_flag(raw.get("pitched", False), "pitched"),
         swing=_swing(raw.get("swing")),
+        licence=licence,
+        credit=credit,
     )
 
 

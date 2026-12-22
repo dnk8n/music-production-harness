@@ -10,10 +10,8 @@
 - **Swing.** A track has one swing (REQ-BEN-13): the chosen patterns' own,
   weighed by how many notes each plays on the sixteenths swing moves, so a
   straight kick doesn't pull a swung hat straight.
-- **Knobs.** ``with_knobs`` sets the values a brief keeps (REQ-PRT-04): a
-  voice's own field, or a control of its synth.
 
-Its key is ``harmony.py``'s, and its feel ``feel.py``'s.
+Its key is ``harmony.py``'s, its feel ``feel.py``'s and its knobs ``knobs.py``'s.
 """
 
 from __future__ import annotations
@@ -22,10 +20,10 @@ import math
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from mph.bench.score import BAR, CHANCES, STEPS, STRAIGHT, VELOCITY, bars_of
+from mph.bench.score import BAR, STEPS, STRAIGHT, VELOCITY, bars_of
 
 ROWS = ("notes", "gate", "grid", "accent", "slide", "syllables")  # a voice's rows, bar by bar
-VOICE_FIELDS = frozenset({"gain_db", "seconds", "humanise", *CHANCES})  # knobs a voice has itself
+THROWS = "throws"  # and one more for each send it is thrown to (REQ-MIX-07)
 REST = "."
 PULSE_BARS = 16  # long enough for a pulse of any length to show where it lands
 
@@ -34,7 +32,9 @@ def repeats_every(body: Mapping[str, Any]) -> int:
     """The bars a voice's rows repeat over: 1 when it has no rows of several bars."""
     if any(k in body for k in ("pulse", "slices", "phrases")):
         return 1
-    return max((len(bars_of(str(body[row]))) for row in ROWS if row in body), default=1)
+    rows = [str(body[row]) for row in ROWS if row in body]
+    rows += [str(row) for row in body.get(THROWS, {}).values()]
+    return max((len(bars_of(row)) for row in rows), default=1)
 
 
 def rotated(body: Mapping[str, Any], bars: int) -> dict[str, Any]:
@@ -42,12 +42,16 @@ def rotated(body: Mapping[str, Any], bars: int) -> dict[str, Any]:
     every = repeats_every(body)
     if every == 1 or bars % every == 0:
         return dict(body)
-    found = dict(body)
-    for row in (r for r in ROWS if r in found):
-        written = bars_of(str(found[row]))
-        turned = [written[(n - bars) % len(written)] for n in range(len(written))]
-        found[row] = f" {BAR} ".join(" ".join(bar) for bar in turned)
+    found: dict[str, Any] = {k: _turned(str(v), bars) if k in ROWS else v for k, v in body.items()}
+    if THROWS in found:
+        found[THROWS] = {send: _turned(str(row), bars) for send, row in found[THROWS].items()}
     return found
+
+
+def _turned(row: str, bars: int) -> str:
+    written = bars_of(row)
+    turned = [written[(n - bars) % len(written)] for n in range(len(written))]
+    return f" {BAR} ".join(" ".join(bar) for bar in turned)
 
 
 def clear_of(body: Mapping[str, Any], others: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
@@ -100,20 +104,3 @@ def swing(played: Iterable[tuple[Mapping[str, Any], float | None]]) -> float:
     if total == 0:
         return STRAIGHT
     return round(sum(weight * found for weight, found in weighed) / total, 3)
-
-
-def with_knobs(
-    voice: Mapping[str, Any], knobs: Mapping[str, float]
-) -> tuple[dict[str, Any], list[str]]:
-    """The voice with a brief's knob values, and the knobs nothing in it takes."""
-    found = dict(voice)
-    lost = []
-    synthesised = bool(found.get("sound", {}).get("synth"))
-    for name, value in knobs.items():
-        if name in VOICE_FIELDS:
-            found[name] = value
-        elif synthesised:
-            found["params"] = {**found.get("params", {}), name: value}
-        else:
-            lost.append(name)
-    return found, lost

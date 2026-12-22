@@ -4,9 +4,11 @@ REQ-PRT-02).
 A part's body is what a score holds, so it is written into a score as it is.
 What the part lacks gets a stand-in, each a SuperCollider synth for its role
 (``kit.SYNTHS``, or a plain one for a role it hasn't got): a sound for a
-pattern, a pattern for a sound (notes if it is pitched, a pulse if not), and
-both for each role a mix or a form names. The score parses like any other, so
-a part that loads here plays in a score.
+pattern, a pattern for a sound (notes if it is pitched, its slices in order if
+it is a break with its own tempo, a pulse if not), and both for each role a mix
+or a form names. A pattern that throws its hits into an effect gets an effect
+of that name. The score parses like any other, so a part that loads here plays
+in a score.
 """
 
 from __future__ import annotations
@@ -21,6 +23,8 @@ from mph.parts.registry import FORM, MIX, PATTERN, SOUND, Part, PartError
 HIT_SYNTH = "mph_rim"  # an unpitched stand-in for a role kit.SYNTHS hasn't got
 NOTE_SYNTH = "mph_pad"  # a pitched stand-in
 PULSE = "X . . . X . . . X . . . X . . ."  # a stand-in pattern for an unpitched sound
+SLICES = {"slices": [1, 2, 3, 4, 5, 6, 7, 8]}  # and for a break
+THROWN = {"kind": "delay", "beats": 0.75}  # what a pattern throws to, whatever its track has
 NOTES = {"notes": "C3 - - - G3 - - - C3 - - - D#3 - - -", "gate": "x - - . x - - . x - - . x - - ."}
 
 
@@ -40,6 +44,7 @@ def raw_score(part: Part) -> dict[str, Any]:
     body = dict(part.body)
     if part.kind == PATTERN:
         raw["voices"] = {part.role: _pattern(part.role, body)}
+        raw["sends"] = {send: THROWN for send in body.get("throws", {})}
         if phrases := body.get("phrases"):  # a phrase plays where a section cues it
             first = next(iter(phrases))
             cued = {"name": "Phrase", "bars": [1, part.bars], "play": [f"{part.role}:{first}"]}
@@ -47,7 +52,8 @@ def raw_score(part: Part) -> dict[str, Any]:
     elif part.kind == SOUND:
         if "renoise" in body:  # it ducks only where a mix has a sidechain
             body["renoise"] = {k: v for k, v in body["renoise"].items() if k != "ducked"}
-        raw["voices"] = {part.role: {**body, **_stand_in_notes(part.pitched)}}
+        plays = SLICES if body["sound"].get("bpm") else _stand_in_notes(part.pitched)
+        raw["voices"] = {part.role: {**body, **plays}}
     elif part.kind == MIX:
         strips = body.pop("voices", {})
         raw["voices"] = {r: {**stand_in(r), **strips.get(r, {})} for r in part.roles()}
@@ -62,6 +68,8 @@ def raw_score(part: Part) -> dict[str, Any]:
 def _pattern(role: str, body: Mapping[str, Any]) -> dict[str, Any]:
     pitched = "notes" in body or "phrases" in body
     found = {**body, "sound": stand_in_sound(role, pitched=pitched)}
+    if throws := body.get("throws"):
+        found["mix"] = {"send": dict.fromkeys(throws, 0)}
     found.pop("chokes", None)  # the voices it chokes aren't here
     return found
 

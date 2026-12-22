@@ -13,6 +13,7 @@ from tests.brief import samples
 from tests.brief.samples import BOTH, DETROIT, JERSEY, grid, registry_of, sound
 
 BLEND = {"detroit-techno": 0.6, "jersey-garage": 0.4}
+NOT_FREE = "sound/kick/borrowed"  # its licence lets nobody sell a track with it
 
 
 def drawn(candidates: list[registry.Part], seed: int = 1, **asked: object) -> choose.Choice:
@@ -161,16 +162,20 @@ def test_a_track_plays_on_one_grid() -> None:
     ("allowed", "ids"),
     [
         ("synth", {"sound/kick/made", "sound/kick/surge"}),
-        ("free", {"sound/kick/made", "sound/kick/surge"}),
-        ("library", {"sound/kick/sampled"}),
+        ("free", {"sound/kick/made", "sound/kick/surge", "sound/kick/found", "sound/kick/theirs"}),
+        ("library", {"sound/kick/sampled", "sound/kick/found", "sound/kick/theirs", NOT_FREE}),
     ],
 )
 def test_a_sound_is_one_the_brief_allows(allowed: str, ids: set[str]) -> None:
+    """Free ones are synthesised, or recordings anyone may publish with (REQ-PRJ-05)."""
     surge = {"sound": {"role": "kick"}, "renoise": {"plugin": "Surge XT"}}
     parts = registry_of(
         sound("kick", "made", "mph_kick"),
         sound("kick", "sampled"),
         samples.part("sound", "kick", "surge", surge),
+        sound("kick", "found", licence="cc0"),
+        sound("kick", "theirs", licence="cc-by"),
+        sound("kick", "borrowed", licence="cc-by-nc"),
     )
     found = choose.sounds(parts, "kick", samples.brief_of(sounds=allowed))
     assert {p.id for p in found} == ids

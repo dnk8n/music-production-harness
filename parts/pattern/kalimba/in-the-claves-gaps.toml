@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "kalimba"
+styles = { electro = 0.8, acid-house = 0.8, afro-house = 1.0 }
+tags = ["hook"]
+why = "A thumb piano answers every other bar, on the sixteenths that a 3-2 clave and a bass in its rhythm leave free. In C minor."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+bars = 4
+
+[body]
+notes = "- C5 - - - - - - - - - - - - - - | - G4 - - C5 - - - - D#5 - D5 - C5 - A#4 | - C5 - - - - - - - - - - - - - - | - - - - G4 - - C5 - D#5 - F5 - D#5 - -"
+gate = ". x - - - - - - . . . . . . . . | . x - . x - - - . x - x - x - x | . x - - - - - - . . . . . . . . | . . . . x - . x - x - x - x - -"
+accent = ". . . . . . . . . . . . . . . . | . . . . X . . . . X . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . X . . . ."

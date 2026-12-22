@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from importlib import resources
 
 import pytest
@@ -71,9 +72,19 @@ def test_each_syllable_is_a_sound_of_its_own() -> None:
     }
 
 
+# A synth's name in synthdefs.scd: its own, or one with its number of channels on the end.
+NAMED = r'SynthDef\((?:\\(\w+)|\("(\w+)" \+\+ channels\)\.asSymbol), \{'
+CHANNELS = ("1", "2")
+
+
+def _names(found: Iterable[tuple[str, str]]) -> list[str]:
+    return [n for own, each in found for n in ([own] if own else [each + c for c in CHANNELS])]
+
+
 def _synthdef(name: str) -> tuple[dict[str, float], str]:
     """A synth's control defaults, and the release of the envelope its level follows."""
-    start = SYNTHDEFS.index(f"SynthDef(\\{name},")
+    found = re.finditer(NAMED, SYNTHDEFS)
+    start = next(m.start() for m in found if name in _names([(m[1] or "", m[2] or "")]))
     body = SYNTHDEFS[start : SYNTHDEFS.index("SynthDef(", start + 1)]
     controls = body[body.index("|") + 1 : body.index("|", body.index("|") + 1)]
     defaults = {k: float(v) for k, v in re.findall(r"(\w+)\s*=\s*(-?[\d.]+)", controls)}
@@ -85,7 +96,7 @@ def _synthdef(name: str) -> tuple[dict[str, float], str]:
 
 @pytest.mark.req("REQ-REN-09")
 def test_release_and_glide_tables_match_the_synthdefs() -> None:
-    melodic = re.findall(r"SynthDef\(\\(\w+), \{ \|[^|]*\bacc = 0", SYNTHDEFS)
+    melodic = _names(re.findall(NAMED + r"\s*\|[^|]*\bacc = 0", SYNTHDEFS))
     assert sorted(melodic) == sorted({*sampling.FIXED_RELEASE_S, *sampling.RELEASE_DEFAULT_S})
     for name in melodic:
         defaults, release = _synthdef(name)

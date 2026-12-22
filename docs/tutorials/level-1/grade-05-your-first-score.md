@@ -201,6 +201,11 @@ missing, the voice falls back to its search and says so.
 [BM-DRUM-02.toml](../../../examples/projects/drum-patterns/BM-DRUM-02.toml)'s
 `fresh-take` pins a whole kit this way.
 
+For a sound from Freesound, add where it is, so that anyone with your score
+can fetch it with `mph projects fill`: `from = "freesound 331047"`, the
+number in its page's address. `start = 0.4` begins that many seconds into it,
+such as one word of a sentence.
+
 More: REQ-BEN-16 in
 [benchmarks.md](../../../spec/components/benchmarks.md#req-ben-16-fresh-takes-sounds-an-agent-picked).
 
@@ -215,6 +220,8 @@ that says how it behaves:
 | a hat that cuts another short (`chokes`), and how long a hit rings (`seconds`) | [BM-DRUM-02](../../../examples/projects/drum-patterns/BM-DRUM-02.toml) | BM-DRUM-06 |
 | triplets against sixteenths, and an uneven feel | [BM-AFRO-01](../../../examples/projects/north-star/BM-AFRO-01.toml), [BM-AFRO-02](../../../examples/projects/north-star/BM-AFRO-02.toml) | REQ-BEN-13 |
 | a breakbeat sliced to the grid | [BM-DRUM-09](../../../examples/projects/drum-patterns/BM-DRUM-09.toml) | BM-DRUM-09 |
+| a synth whose knobs turn from bar to bar (`knobs`) | [BM-ACL-05](../../../examples/projects/acid-clave/BM-ACL-05.toml)'s acid | REQ-BEN-24 |
+| a tune played on one recorded note (`root`, `cents`) | the same track's kalimba and choir | REQ-BEN-25 |
 | chords moved in parallel | [BM-LTFS-05](../../../examples/projects/love-train-remix-1-free-synthesised/BM-LTFS-05.toml)'s stabs | REQ-BEN-18 |
 
 ## You can now

@@ -31,10 +31,14 @@ from __future__ import annotations
 
 import hashlib
 import heapq
+import itertools
+import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import cache
 from importlib import resources
 from pathlib import Path
+from types import MappingProxyType
 
 from mph.bench import sampling, scmix
 from mph.bench.kit import Choice
@@ -67,6 +71,11 @@ WIRE_BUFFERS = 1024  # the acid voice's additive saw needs more than the default
 NOT_STARTED = ("FAILURE IN SERVER /s_new", "alloc failed")
 DONE = "compiled.ok"
 CHORD_NODE = 10_000_000  # a chord's other notes: 10,000,000 + 8 x its first note's node + k
+# The controls mph sets on every note or hit itself, so they are no knobs.
+SET_PER_NOTE = frozenset(
+    {"out", "buf", "amp", "gate", "freq", "acc", "seed", "rid", "part"}
+    | {"root", "start", "slice", "step"}
+)
 
 
 class RenderError(RuntimeError):
@@ -92,6 +101,44 @@ def find_tools(runner: Runner) -> Tools | None:
 
 def synthdef_source() -> str:
     return resources.files("mph.bench").joinpath("synthdefs.scd").read_text("utf-8")
+
+
+@cache
+def controls_of(synthdef: str) -> Mapping[str, float]:
+    """A synth's controls and their defaults, read from synthdefs.scd. A synth
+    made once for each number of channels ends in it: mph_sampler2."""
+    each = re.escape(synthdef.rstrip("12"))
+    name = rf'(?:\\{re.escape(synthdef)}|\("{each}" \+\+ channels\)\.asSymbol)'
+    found = re.search(rf"SynthDef\({name},\s*\{{\s*\|([^|]*)\|", synthdef_source())
+    if not found:
+        raise RenderError(f"synthdefs.scd has no SynthDef called {synthdef}")
+    controls = {}
+    for part in found.group(1).split(","):
+        key, _, value = part.partition("=")
+        controls[key.strip()] = float(value) if value.strip() else 0.0
+    return MappingProxyType(controls)
+
+
+def knobs_of(synthdef: str) -> Mapping[str, float]:
+    """The controls of a synth that a knob can turn (REQ-BEN-24): all but those
+    mph sets on each note itself, such as its pitch and its level."""
+    return {k: v for k, v in controls_of(synthdef).items() if k not in SET_PER_NOTE}
+
+
+def check_knobs(score: Score, choices: Sequence[Choice]) -> None:
+    """A knob turns one of its synth's own controls, or of the player of a
+    sample (REQ-BEN-24). A synth that stands in for a recording that isn't here
+    takes what it can."""
+    for voice, choice in zip(score.voices, choices, strict=True):
+        if not (choice.is_sample or voice.sound.synth):
+            continue
+        for lane in voice.knobs:
+            if lane.target not in knobs_of(choice.synthdef):
+                has = ", ".join(sorted(knobs_of(choice.synthdef)))
+                raise RenderError(
+                    f"{score.id}: {voice.name} turns {lane.target}, and {choice.synthdef} has "
+                    f"no such knob (it has {has})"
+                )
 
 
 def compile_synthdefs(runner: Runner, tools: Tools, data_dir: Path) -> Path:
@@ -133,6 +180,7 @@ class Plan:
     break_rate: int = 0  # the break file's own sample rate
     gains: Sequence[float] = ()  # linear, one per voice (REQ-BEN-09); empty means 1
     clip_rates: Mapping[str, int] = field(default_factory=dict)  # clip voice -> recording rate
+    seeds: Sequence[int] = ()  # each voice's noise seed; empty means its place in the score
     master_only: bool = False  # a mix's second pass: the master alone (REQ-MIX-04)
 
     @property
@@ -143,17 +191,41 @@ class Plan:
     def channels(self) -> int:
         return self.layout.channels
 
+    def seed(self, index: int) -> int:
+        """The seed of a voice's noise, which a voice rendered alone keeps."""
+        return self.seeds[index] if self.seeds else index + 1
+
+    def alone(self, name: str) -> Plan:
+        """This plan with one voice and nothing else, making its noise the same."""
+        index = next(n for n, v in enumerate(self.score.voices) if v.name == name)
+        return replace(
+            self,
+            score=replace(self.score, voices=(self.score.voices[index],)),
+            choices=(self.choices[index],),
+            gains=(self.gains[index],) if self.gains else (),
+            seeds=(self.seed(index),),
+        )
+
+    def controls(self, index: int, event: Event | None = None) -> dict[str, float]:
+        """A voice's synth controls: its synth's own for its role, the score's
+        params, and where its knobs stand at a note (REQ-BEN-24)."""
+        own = {**self.choices[index].params, **dict(self.score.voices[index].params)}
+        return {**own, **dict(event.knobs)} if event else own
+
 
 def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, node: int) -> list[Arg]:
     choice = plan.choices[index]
     gain = plan.gains[index] if plan.gains else 1.0
     args: list[Arg] = ["out", plan.layout.out(index), "amp", event.velocity * gain]
-    # A synth voice also takes the score's params for it, such as a djembe's stroke.
-    params = choice.params if choice.is_sample else {**choice.params, **dict(voice.params)}
-    for name, value in sorted(params.items()):
+    # A synth voice also takes the score's params for it, such as a djembe's stroke,
+    # and either takes its knobs where they stand (REQ-BEN-24).
+    params = choice.params if choice.is_sample else plan.controls(index)
+    for name, value in sorted({**params, **dict(event.knobs)}.items()):
         args += [name, float(value)]
     if not choice.is_sample:
-        return [*args, "seed", index + 1, "rid", node % RANDOM_GENERATORS]
+        if event.slice:  # a break mph plays itself (REQ-BEN-05)
+            args += ["slice", event.slice, "step", plan.score.step_s]
+        return [*args, "seed", plan.seed(index), "rid", node % RANDOM_GENERATORS]
     args += ["buf", index]
     if event.clip:
         clip = voice.clips[event.clip - 1]
@@ -189,12 +261,13 @@ def syllable_args(syllable: str) -> list[Arg]:
 def _note_args(
     plan: Plan, index: int, event: Event, *, pitch: int, part: int, rid: int
 ) -> list[Arg]:
-    voice = plan.score.voices[index]
     gain = plan.gains[index] if plan.gains else 1.0
     args: list[Arg] = ["out", plan.layout.out(index), "amp", event.velocity * gain]
-    for name, value in sorted({**plan.choices[index].params, **dict(voice.params)}.items()):
+    if plan.choices[index].is_sample:  # a recording played as an instrument (REQ-BEN-25)
+        args += ["buf", index]
+    for name, value in sorted(plan.controls(index, event).items()):
         args += [name, float(value)]
-    args += ["freq", hz(pitch), "acc", int(event.accent), "seed", index + 1, "rid", rid]
+    args += ["freq", hz(pitch), "acc", int(event.accent), "seed", plan.seed(index), "rid", rid]
     return [*args, "part", part, *syllable_args(event.syllable)]
 
 
@@ -247,8 +320,11 @@ def _note(
     shape = voice.chord or (0,)
     if event.voice in held:  # slid into: no retrigger
         nodes = held.pop(event.voice)
+        turned: tuple[Arg, ...] = tuple(itertools.chain.from_iterable(event.knobs))
         now = [
-            Message("/n_set", (n, "freq", hz(event.pitch + step), "acc", int(event.accent)))
+            Message(
+                "/n_set", (n, "freq", hz(event.pitch + step), "acc", int(event.accent), *turned)
+            )
             for n, step in zip(nodes, shape, strict=True)
         ]
     else:
@@ -264,8 +340,7 @@ def _note(
         held[event.voice] = nodes
         return now, []
     end = round((event.time_s + event.length_s) * plan.rate) / plan.rate
-    choice = plan.choices[index]
-    release = sampling.release_s(choice.synthdef, {**choice.params, **dict(voice.params)})
+    release = sampling.release_s(plan.choices[index].synthdef, plan.controls(index, event))
     for n in nodes:
         generators.give_back(n, end, release)
     return now, [Bundle(end, tuple(Message("/n_set", (n, "gate", 0)) for n in nodes))]

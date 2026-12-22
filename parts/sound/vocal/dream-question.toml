@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "vocal"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "A woman asks, close to the microphone, whether you remember your dreams."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Dream Female Spoken Word by Sample_Me, https://freesound.org/s/610528/"
+bpm = 128.0
+
+[body]
+
+[body.sound]
+hash = "fc1c9fe716964a60d2f6731727ba4aa577dbdb27dcd8d3d5ce5256d5c50a1824"
+from = "freesound 610528"
+role = "vocal"
+start = 0.02
+why = "A woman asks, close to the microphone, whether you remember your dreams."

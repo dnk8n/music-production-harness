@@ -2,7 +2,7 @@
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
 05, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, and REQ-ASM-01 to 05, 07
-and 09 to 12 built)
+and 09 to 13 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -68,9 +68,9 @@ of that name with anything in it is left alone.
 | `master` | `club` (REQ-MST-06) or `streaming` | `club` |
 | `played` | played, not programmed (REQ-BEN-20) | `true` |
 | `block` | the bars of the first block | the form's first full groove, 16 to 32 bars |
-| `[parts]` | pinned parts: a part's id for a role, everywhere or in one section (`bass = "..."`, `drop.lead = "..."`); a drum's pattern pinned to a bass line is the rhythm it plays in (REQ-ASM-12) | none |
+| `[parts]` | pinned parts: a part's id for a role, or a list of its pattern and its sound, everywhere or in one section (`bass = "..."`, `drop.lead = ["pattern/...", "sound/..."]`); a drum's pattern pinned to a bass line is the rhythm it plays in (REQ-ASM-12) | none |
 | `[tags]` | words a role's parts should carry, everywhere or in one section (`bass = ["rolling"]`, `intro.kick = ["sparse"]`), or the mix or the form | none |
-| `[knobs]` | knob values Dean kept (REQ-PRT-04), by role and parameter, everywhere or in one section | none |
+| `[knobs]` | knob values by role and parameter, everywhere or in one section: a number holds, a list of values turns evenly through the section, and [bar, value] points turn as they say (REQ-ASM-13); the mix's sends and `master` have knobs too, and values Dean keeps go here (REQ-PRT-04) | none |
 
 mph keeps these fields as a schema (JSON Schema, `src/mph/brief/schema.json`),
 each with this table's words as its `description` and its default. `mph
@@ -89,13 +89,15 @@ the schema itself and on good and bad briefs.
 and lists what the parts can't supply for it: a style no part is tagged
 with, a role the form needs that has no part in the brief's meter, a form
 or a mix that fits none of its styles, a tag no part of its role carries, a
-pinned part that doesn't exist, a source the catalogue hasn't got, an engine
+pinned part that doesn't exist, two pinned patterns or two pinned sounds for
+one role, a source the catalogue hasn't got, an engine
 that isn't installed. The roles are those its form names, written out or in
 a form part, and those it pins. Each gap says what would fill it. It calls
 no model, makes no network request and writes nothing, and it exits non-zero
 only when the brief can't be assembled at all: it breaks the schema, a pinned
-part doesn't exist or is of another kind or role (but for a drum's pattern
-pinned to a bass line, REQ-ASM-12), its source isn't in the catalogue, none
+part doesn't exist, is of another kind or role (but for a drum's pattern
+pinned to a bass line, REQ-ASM-12) or is one of two of a kind, its source
+isn't in the catalogue, none
 of its engines is installed, or there isn't a single part to play. Any other
 gap gets a stand-in or leaves a role out (REQ-ASM-05). mph plays four beats
 to the bar, so a brief's meter is 4/4.
@@ -181,19 +183,27 @@ gives:
 - `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
   and a pattern's `swing` if its take swung;
 - `why`: a line on what it is for, as a pinned sound has (REQ-BEN-16);
+- `licence` and `credit`, for a sound that says where its recording came
+  from (`from`, REQ-BEN-16), which must have both: the licence as the
+  catalogue writes it (`cc0`, `cc-by`), and the recording's name, who made it
+  and its page;
 - `body`: what it holds, as a score writes it (REQ-PRT-02).
 
 A part holds only text: it names a sound by its catalogue hash, or by role
-and words (REQ-BEN-05), and never holds a copy.
+and words (REQ-BEN-05), and never holds a copy. The score made from a part
+credits its recording in the voice's comment.
 - **Why:** Dean, 2026-12-05: parts are data files in the repo, reviewed and
   versioned like the scores, and in every fresh clone (REQ-PRJ-07). Where a
-  part came from, and the stars it earned there, say how far to trust it.
+  part came from, and the stars it earned there, say how far to trust it. A
+  track made from a free recording can only be published by someone who knows
+  its licence, and a CC-BY one has to name who made it, so both travel with
+  the part (2026-12-22).
 - **Verify:** test
 
 ### REQ-PRT-02: The kinds of part
 | Kind | Holds | Written as |
 |---|---|---|
-| `pattern` | one role's notes, for a meter and a number of bars, with its syncopation class (REQ-BEN-22) | a score's voice table without its sound or mix: `grid` or `notes` and their rows, or `phrases`, and its feel (`drop`, `double`, `fumble`, `nudge_ms`, REQ-BEN-20) |
+| `pattern` | one role's notes, for a meter and a number of bars, with its syncopation class (REQ-BEN-22) | a score's voice table without its sound or mix: `grid` or `notes` and their rows, or `phrases`, its feel (`drop`, `double`, `fumble`, `nudge_ms`, REQ-BEN-20) and its `throws` (REQ-MIX-07) |
 | `sound` | how a role sounds: a SuperCollider synth and its settings, a Surge XT patch as REQ-REN-15 writes it (Init Saw, its routings and the knobs turned), or a pick from the catalogue | a voice's `sound`, `params`, `seconds`, `gain_db` and `renoise`; `pitched` says whether it plays notes |
 | `mix` | channel strips, sends, automation and the sidechain (REQ-MIX-01 to REQ-MIX-03, REQ-BEN-12), and the master | each role's `mix` and `automate` under `voices`, and a score's `[sends]`, `[sidechain]` and `[master]` tables |
 | `form` | sections and their bars, which roles play in each and how hard, cues and phrases (REQ-TRK-01, REQ-TRK-07, REQ-TRK-08), and the moves between them | a score's `sections`, with roles where a score has voices |
@@ -202,8 +212,9 @@ A part's body is what a score holds, so a part written into a score plays
 as it did in its take. A test loads every part into a score. Heard on its
 own, a part gets stand-ins for what it lacks, each a SuperCollider synth
 for its role: a sound for a pattern, a pattern for a sound (notes if it is
-pitched, a pulse if not), and both for each role a mix or a form names. A
-pattern's meter is 4/4, as every score's is.
+pitched, its slices in order if it is a break, a pulse if not), and both for
+each role a mix or a form names. A pattern that throws its hits into an effect
+gets an echo to throw them into. A pattern's meter is 4/4, as every score's is.
 - **Why:** parts reuse the score format, so there is nothing new to learn,
   check or render, and any part can be heard on its own.
 - **Verify:** test
@@ -235,6 +246,13 @@ take, Dean's pick for production, is. Only its mix carries that tag, which
 says nothing of a pattern or a sound. A sound played by the synth kit
 (REQ-BEN-05) keeps the settings the kit played it with, such as an open
 hat's longer decay, since the synth alone plays a closed one.
+
+A recording that mph downloaded keeps where it came from, its licence and its
+credit (REQ-PRT-01), and one the score pins keeps what the score says of it
+(`start`, `root`, `cents`, `bpm`; REQ-BEN-16, REQ-BEN-25). Where a synth
+stood in for it, the part is that synth. A knob that turned (REQ-BEN-24)
+belongs to the track, so the part holds it at the middle (the median) of
+where it stood.
 - **Why:** the library is half built already: each take Dean passed is a
   small, tested pattern, kit or mix with Dean's stars on it, and a
   remix's whole-track score is a form. Dean passing a take is what makes it
@@ -250,7 +268,7 @@ fields of its body it sets (the swing, a voice's `drop`, a strip's level, a
 filter's cutoff). An assembled score carries each knob's value and the part
 it belongs to. A knob turned in Booth renders the take with the new value
 and changes no file (REQ-UX-17); a value Dean keeps goes into the brief's
-`[knobs]`, so it stays when the project is assembled again.
+`[knobs]` (REQ-ASM-13), so it stays when the project is assembled again.
 - **Why:** most of Dean's notes on a take ask for more or less of
   something (#79). A knob answers them with a render instead of an agent's
   turn, and the brief stays the one place a project's choices are kept.
@@ -282,8 +300,10 @@ of the fullest section, 16 to 32 bars of it, and it runs on into the
 sections after when that one is shorter. A role plays one voice through the
 track. A section that pins its own part for a role, asks for its own tags or
 sets its own knobs has a voice of its own for it, named after the role and
-the section. A track renders at the delivery rate (`rate`, REQ-TRK-06), as
-the remixes its mixes come from do.
+the section. A role with a knob that turns anywhere plays its knobs on one
+voice, since the turn carries it from one section into the next (REQ-ASM-13).
+A track renders at the delivery rate (`rate`, REQ-TRK-06), as the remixes its
+mixes come from do.
 
 A brief that remixes a song (`source`) isn't assembled yet, and says so: the
 `remix` skill makes remixes, at level 3.
@@ -312,7 +332,9 @@ mph itself or its config.
 
 ### REQ-ASM-03: How a part is chosen
 For each slot the candidates are the parts of the right kind, role and
-meter, with the sounds the brief allows, on the track's grid. A track plays
+meter, with the sounds the brief allows, on the track's grid. A brief whose
+`sounds` is `free` allows synths, and recordings whose part says they are CC0,
+public domain or CC-BY (REQ-CAT-07). A track plays
 on one grid, sixteenths or triplets: the one most of the patterns that fit
 its styles are written on (REQ-BEN-13). A role that has nothing on it keeps
 the other. Each candidate has a score from 0 to 1, three things multiplied:
@@ -435,8 +457,7 @@ one:
 - **Swing:** the track's one swing (REQ-BEN-13) is its patterns' own, each
   weighed by the notes it plays, as it plays them here, on the sixteenths
   that swing moves.
-- **Knobs:** the brief's values go in last (REQ-PRT-04): a voice's own
-  field, such as `gain_db` or `drop`, or a parameter of its synth.
+- **Knobs:** the brief's go in last (REQ-ASM-13).
 - **Why:** each part was right in its own take, at that take's tempo, key and
   swing. In the first trial each pattern moved on its own, and the remix's
   stabs and strings ended up a semitone above the bass they were written with
@@ -481,8 +502,9 @@ mix is fitted to the voices there are:
   here;
 - its automation follows the bars of the track it came from. In a track with
   that take's form, no longer than it was, it moves as it did there. In any
-  other, each control it moves is held at the middle (the median) of the
-  values it had.
+  other, each control it moves, an effect's own settings among them, is held
+  at the middle (the median) of the values it had. What moves in this track is
+  up to the brief (REQ-ASM-13).
 
 The master has the mix's own strip and Maximizer, where it has them, at the
 config's club or streaming targets (REQ-MST-06), and it settles where the
@@ -532,6 +554,44 @@ track is closest to.
   turned by whole eighths a note between two eighths stays between two.
   Three patterns in common are anybody's kick, clap and hats, but four of the
   five in a drum and bass groove are one take's groove.
+- **Verify:** test, listen
+
+### REQ-ASM-13: A brief's knobs
+A brief turns a knob for a role, through the whole track (`[knobs.acid]`) or
+in one section (`[knobs.climb.acid]`). A value is one of:
+- a number, which holds: `accent = 0.9`;
+- a list of values, which turns evenly from the section's first bar to its
+  end: `cutoff = [240, 420, 900]`;
+- a list of `[bar, value]` points, their bars counted from the section's
+  first, which turns as they say. Two points on one bar are a jump:
+  `cutoff = [[1, 420], [5, 1300], [5, 500], [9, 2600]]`.
+
+Between two values a frequency turns evenly in octaves and anything else
+evenly in its own units, as in a score (REQ-BEN-24, REQ-MIX-03). In a section
+that says nothing of a knob it rests where its part left it, and while the
+voice doesn't play it stays where the last section left it.
+
+A knob goes to the first of these that has it:
+1. the voice's own field: `gain_db`, `seconds`, `humanise`, or a chance
+   (`drop`, `double`, `fumble`, `nudge_ms`, `maybe`; REQ-BEN-20). These only
+   hold, but for a recording's `seconds`;
+2. its strip's `highpass`, `lowpass`, `level` and `pan`;
+3. a control of its synth, or of what plays its recording (`cutoff`, `rate`);
+4. its strip's `resonance`, where its synth has none of its own, and the
+   mix's sends by their names, for how much of the voice goes there
+   (`echo = [-8, 0]`).
+
+The mix's sends have knobs under their own names (`[knobs.air.echo]`): the
+effect's settings, of which those that can move (REQ-MIX-06) may turn, and the
+return's strip. `[knobs.climb.master]` turns the master's strip. A knob that
+nothing has is a gap (REQ-ASM-05), and so is a turn of one that only holds.
+Each voice's comment says what was turned.
+- **Why:** Dean, 2026-12-22, on Acid clave's first version: "We can get more
+  twisty with the effects and acid knobs too." A mix part's automation belongs
+  to another track's bars (REQ-ASM-11), so an assembled track had nothing in
+  it that moved but its notes. Which knob turns where is the track's own idea,
+  so it belongs in the brief, by section, where a level-1 brief can say it in
+  one line and Dean can change it.
 - **Verify:** test, listen
 
 ## Later in #79

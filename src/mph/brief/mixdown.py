@@ -12,6 +12,9 @@ with the same take's form, at its own length or shorter, it moves as it did
 there; in any other, each control it moves is held at the middle of the
 values it had (``held``).
 
+The brief's knobs go in last (REQ-ASM-13): on the strips, the sends and the
+master, whatever the mix part set or moved there.
+
 The master is the brief's: the club's or streaming's targets from the config
 (REQ-MST-06), as loud as the limiter goes without saturating (REQ-MST-08),
 with the mix part's own strip and Maximizer where it has them.
@@ -19,15 +22,15 @@ with the mix part's own strip and Maximizer where it has them.
 
 from __future__ import annotations
 
-import statistics
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from mph.bench import mix as mixing
-from mph.brief import choose, forms, harmony
+from mph.brief import choose, forms, harmony, knobs
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice, seeded
+from mph.brief.forms import Section
 from mph.parts.registry import MIX, PRODUCTION, Part
 
 MAXIMIZER = {"boost": 10.0, "ceiling": -1.0}  # a start for Renoise's: SuperCollider's limiter
@@ -58,8 +61,8 @@ def moves_here(mix: Part, form: Choice | None, bars: int) -> bool:
 def chosen(work: Work) -> Choice | None:
     """The mix the brief pins, or one drawn from those made for production, or with
     the tags it asks for; None when there isn't a mix at all."""
-    if pin := work.brief.parts.get(MIX):
-        part = work.registry.get(pin)
+    if pins := work.brief.parts.get(MIX):
+        part = work.registry.get(pins[0])
         return None if part is None else choose.pinned(part, work.stars_of)
     tags = work.tagged(MIX, work.brief.tags.get(MIX, ())) or (PRODUCTION,)
     found = choose.choose(
@@ -82,13 +85,15 @@ class Mixed:
 
     voices: tuple[Voice, ...]
     held: list[str] = field(default_factory=list)  # the controls held still
+    turned: list[str] = field(default_factory=list)  # the sends' and master's the brief turns
 
     @property
     def fitted(self) -> tuple[str, ...]:
-        if not self.held:
-            return ()
-        controls = ", ".join(self.held)
-        return (f"held where its own track moves them, at the middle of their values: {controls}",)
+        still = (
+            f"held where its own track moves them, at the middle of their values: "
+            f"{', '.join(self.held)}",
+        )
+        return (*(still if self.held else ()), *_turned("it is", self.turned))
 
 
 def mix_into(
@@ -97,6 +102,8 @@ def mix_into(
     mix: Choice | None,
     form: Choice | None,
     voices: tuple[Voice, ...],
+    *,
+    sections: Sequence[Section],
 ) -> Mixed:
     """Write a mix and the brief's master into the track, and return the voices
     as they play in it."""
@@ -113,27 +120,42 @@ def mix_into(
             found.held.append(f"{voice.name}'s {' and '.join(strip['automate'])}")
         tables[voice.name].update({"mix": settings} if settings else {})
         tables[voice.name].update({"automate": moves} if moves else {})
+    turned = knobs.on_voices(tables, work, voices, list(body.get("sends", {})))
     if sends := _sends(body.get("sends", {}), tables, still, found):
         track["sends"] = sends
     fullest = max(range(len(track["sections"])), key=lambda n: len(track["sections"][n]["play"]))
     if chain := _sidechain(body.get("sidechain"), voices, fullest):
         track["sidechain"] = chain
     track["master"] = _master(work, _still("the master", body.get("master", {}), still, found))
-    found.voices = tuple(replace(v, table=tables[v.name]) for v in voices)
+    found.turned = knobs.on_mix(track, work, sections)
+    found.voices = tuple(
+        replace(
+            v,
+            table=tables[v.name],
+            fitted=(*v.fitted, *_turned("its strip", turned.get(v.name, ()))),
+        )
+        for v in voices
+    )
     return found
 
 
+def _turned(what: str, said: Sequence[str]) -> tuple[str, ...]:
+    return (f"{what} as the brief turns it: {', '.join(said)}",) if said else ()
+
+
 def held(settings: Mapping[str, Any], moves: Mapping[str, Any], bars: int) -> dict[str, Any]:
-    """A strip's settings with each control its automation moves set to the middle
-    of the values it had over its own track's ``bars``: the median, bar by bar."""
+    """A strip's settings, or a send's with its effect's, with each control its
+    automation moves set to the middle of the values it had over its own track's
+    ``bars``."""
     found = dict(settings)
+    effects = mixing.EFFECT_MOVES.get(str(settings.get("kind")), ())
     strip = mixing.strip(None, moves, "a mix part")
     for lane in strip.lanes if strip is not None else ():
-        middle = statistics.median_low(lane.at(bar) for bar in range(1, bars + 1))
-        if lane.target in mixing.MOVABLE:
-            found[lane.target] = round(middle, 1)
+        middle = round(lane.middle(bars), 3 if lane.target in mixing.RANGES else 1)
+        if lane.target in (*mixing.MOVABLE, *effects):
+            found[lane.target] = middle
         else:
-            found["send"] = {**found.get("send", {}), lane.target: round(middle, 1)}
+            found["send"] = {**found.get("send", {}), lane.target: middle}
     return found
 
 

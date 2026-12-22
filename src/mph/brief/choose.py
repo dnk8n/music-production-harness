@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 from mph.bench.score import TRIPLETS, bars_of
 from mph.brief.brief import Brief
+from mph.catalogue.licences import CLEAR
 from mph.parts.registry import FORM, METER, MIX, PATTERN, ROLED, SOUND, Part, Registry
 
 MOST_STARS = 5
@@ -72,10 +73,14 @@ def seeded(seed: int, *label: str) -> random.Random:
 
 
 def allowed(brief: Brief, part: Part) -> bool:
-    """Whether a sound part is one the brief's ``sounds`` allows."""
+    """Whether a sound part is one the brief's ``sounds`` allows: synthesised, from
+    the catalogue, or free: synthesised, or a recording whose licence lets
+    anyone publish with it (REQ-PRJ-05)."""
     sound = part.body.get("sound", {})
     synthesised = bool(sound.get("synth")) or "renoise" in part.body
-    return not synthesised if brief.sounds == "library" else synthesised
+    if brief.sounds == "library":
+        return not synthesised
+    return synthesised or (brief.sounds == "free" and part.licence in CLEAR)
 
 
 def patterns(registry: Registry, role: str) -> list[Part]:

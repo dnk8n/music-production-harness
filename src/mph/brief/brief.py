@@ -27,6 +27,10 @@ PROJECT_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # lower-case words joined 
 MAX_CODE = 6
 
 
+# A knob as a brief writes it: a number, or a list of values or of [bar, value] points.
+Raw = float | tuple[float | tuple[float, ...], ...]
+
+
 class BriefError(ValueError):
     pass
 
@@ -56,9 +60,11 @@ class Brief:
     master: str = "club"
     played: bool = True
     block: tuple[int, int] | None = None
-    parts: Mapping[str, str] = field(default_factory=dict)  # "role" or "section.role" -> id
+    parts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # "role" or
+    # "section.role" -> the ids of the parts it pins, one of each kind at most
     tags: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # same keys -> words
-    knobs: Mapping[str, Mapping[str, float]] = field(default_factory=dict)  # same keys
+    knobs: Mapping[str, Mapping[str, Raw]] = field(default_factory=dict)  # same keys, and the
+    # mix's sends and "master" where a role would be
 
     @property
     def form_part(self) -> str:
@@ -122,42 +128,42 @@ def parse(project_id: str, raw: Mapping[str, Any]) -> Brief:
         master=str(raw.get("master", "club")),
         played=bool(raw.get("played", True)),
         block=(int(block[0]), int(block[1])) if block else None,
-        parts=_flat(raw.get("parts", {})),
-        tags=_words(raw.get("tags", {})),
+        parts=_by_role(raw.get("parts", {})),
+        tags=_by_role(raw.get("tags", {})),
         knobs=_knobs(raw.get("knobs", {})),
     )
 
 
-def _flat(raw: Mapping[str, Any]) -> dict[str, str]:
-    """Pins by role, or by section and role as ``section.role``."""
-    found: dict[str, str] = {}
-    for key, value in raw.items():
-        if isinstance(value, dict):
-            found.update({f"{key}.{role}": str(part) for role, part in value.items()})
-        else:
-            found[key] = str(value)
-    return found
+def _by_role(raw: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
+    """Pins or tags by role, or by section and role as ``section.role``."""
 
+    def listed(value: Any) -> tuple[str, ...]:
+        return (value,) if isinstance(value, str) else tuple(value)
 
-def _words(raw: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
-    """Tags by role, or by section and role as ``section.role``."""
     found: dict[str, tuple[str, ...]] = {}
     for key, value in raw.items():
         if isinstance(value, dict):
-            found.update({f"{key}.{role}": tuple(words) for role, words in value.items()})
+            found.update({f"{key}.{role}": listed(own) for role, own in value.items()})
         else:
-            found[key] = tuple(value)
+            found[key] = listed(value)
     return found
 
 
-def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, float]]:
-    found: dict[str, dict[str, float]] = {}
+def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, Raw]]:
+    """Knobs by role, or by section and role as ``section.role``."""
+
+    def plain(value: Any) -> Raw:
+        if not isinstance(value, list):
+            return float(value)
+        return tuple(tuple(map(float, v)) if isinstance(v, list) else float(v) for v in value)
+
+    found: dict[str, dict[str, Raw]] = {}
     for key, table in raw.items():
         for name, value in table.items():
             if isinstance(value, dict):
-                found[f"{key}.{name}"] = {k: float(v) for k, v in value.items()}
+                found[f"{key}.{name}"] = {k: plain(v) for k, v in value.items()}
             else:
-                found.setdefault(key, {})[name] = float(value)
+                found.setdefault(key, {})[name] = plain(value)
     return found
 
 

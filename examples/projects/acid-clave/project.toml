@@ -1,5 +1,5 @@
 # Assembled by `mph assemble` from brief.toml (REQ-ASM-01).
 name = "Acid clave"
-about = "An electro beat with a broken kick, Afro house hand percussion and a 303 that plays in the clave's rhythm, put together by mph with no AI model, and nothing in it from remix 1."
+about = "An electro beat with a broken kick and Afro house hand percussion, a 303 that plays in the clave's rhythm with every knob on the move, a woman's question from Freesound, a robot that sings it back, a thumb piano and a choir played on one recorded note each. Put together by mph with no AI model, and nothing in it from remix 1."
 spec = "brief.toml"
-needs = "Nothing the repo can't hold: every sound is synthesised."
+needs = "A few free recordings, which `mph projects fill` fetches (REQ-PRJ-05): until then mph's own synths play their parts. Every other sound is synthesised."

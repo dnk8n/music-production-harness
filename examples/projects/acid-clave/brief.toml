@@ -3,21 +3,110 @@
 level = 1
 styles = { electro = 0.6, afro-house = 0.2, acid-house = 0.2 }
 name = "Acid clave"
-about = "An electro beat with a broken kick, Afro house hand percussion and a 303 that plays in the clave's rhythm, put together by mph with no AI model, and nothing in it from remix 1."
+about = "An electro beat with a broken kick and Afro house hand percussion, a 303 that plays in the clave's rhythm with every knob on the move, a woman's question from Freesound, a robot that sings it back, a thumb piano and a choir played on one recorded note each. Put together by mph with no AI model, and nothing in it from remix 1."
 code = "ACL"
 seed = 6
+sounds = "free"  # synthesised, and recordings anyone may publish
 form = [
   "beat 8: kick snare shaker",
-  "hands 8: kick snare shaker conga clave",
-  "acid 8: kick snare shaker conga acid",
-  "climb 8: kick snare chh shaker conga clave acid",
-  "air 4: shaker conga clave acid",
-  "drop 16: kick snare chh shaker conga clave acid",
-  "outro 8: kick snare chh shaker clave",
+  "hands 8: kick snare shaker conga clave kalimba",
+  "acid 8: kick snare shaker conga acid vocal kalimba",
+  "climb 8: kick snare chh shaker conga clave acid tom chop roll",
+  "air 4: shaker bell acid choir vocal hey",
+  "drop 8: kick snare chh ohh shaker conga clave acid robot kalimba hey",
+  "twist 8: kick snare chh ohh shaker clave acid vocal kalimba hey break",
+  "outro 8: kick snare chh shaker clave kalimba vocal",
 ]
 block = [17, 48]  # from where the 303 comes in to twelve bars into the drop
 
-[knobs]  # the 303's filter opens a little further in each section
-climb.acid = { cutoff = 560 }
-air.acid = { cutoff = 760 }
-drop.acid = { cutoff = 1000, resonance = 0.7 }
+[parts]
+mix = "mix/electro/twisted-echoes"
+vocal = ["pattern/vocal/ask-once", "sound/vocal/dream-question"]
+air.vocal = ["pattern/vocal/ask-slowly", "sound/vocal/second-dream-question"]
+kalimba = "sound/kalimba/sansula"
+choir = "sound/choir/one-sung-note"
+hey = "sound/hey/low-hey"
+tom = ["pattern/tom/bm-drum-07", "sound/tom/bm-drum-07-synth-kit"]
+ohh = ["pattern/ohh/bm-drum-12", "sound/ohh/bm-drum-02-synth-kit"]
+break = ["pattern/break/bm-drum-09", "sound/break/live-kit"]
+air.shaker = "pattern/shaker/bm-afro-01"  # the breakdown turns to triplets
+air.bell = ["pattern/bell/bm-afro-01", "sound/bell/bm-afro-01-fresh-take"]
+twist.chh = "pattern/chh/bm-drum-12"  # played sixteenths, which choke the open hat
+
+# --- knobs: a number holds, a list turns evenly through the section, and [bar, value]
+# points turn as they say (REQ-ASM-13) ---
+
+[knobs.acid]
+gain_db = 2.5  # the 303 leads
+
+[knobs.acid.acid]  # it wakes up
+cutoff = [240, 420, 900]
+resonance = [0.55, 0.75]
+decay = [0.32, 0.2]
+
+[knobs.climb.acid]  # its filter opens, it turns square halfway, and overdrive comes in
+cutoff = [[1, 420], [5, 1300], [5, 500], [9, 2600]]
+resonance = [0.7, 0.88]
+square = [[1, 0], [5, 0], [5, 1]]
+drive = [[1, 0], [5, 6], [9, 16]]
+accent = [0.6, 0.95]
+
+[knobs.climb.chop]  # the word gets shorter, then climbs an octave
+seconds = [[1, 0.22], [8, 0.22], [8, 0.115]]
+rate = [[1, 1], [5, 1], [9, 2]]
+
+[knobs.climb.chh]
+decay = [0.04, 0.22]
+
+[knobs.climb.echo]
+feedback = [[1, 0.4], [5, 0.4], [9, 0.8]]
+
+[knobs.climb.hall]
+decay_s = [2, 7]
+
+[knobs.climb.master]
+highpass = [[1, 25], [5, 25], [9, 260]]
+
+[knobs.air.acid]  # the filter closes while the echo takes over
+cutoff = [2600, 240]
+resonance = [0.88, 0.94]
+square = 1
+decay = [0.2, 0.8]
+drive = [12, 0]
+echo = [-8, 0]
+
+[knobs.air.echo]  # the echoes bend up into the drop
+feedback = [0.8, 0.6]
+beats = [[1, 0.75], [4, 0.75], [5, 0.375]]
+
+[knobs.air.hall]
+decay_s = [7, 3]
+
+[knobs.air.master]
+highpass = [260, 420]
+
+[knobs.drop.acid]  # every knob at once
+cutoff = [[1, 700], [2, 2400], [3, 600], [4, 3200], [5, 900], [6, 1800], [7, 500], [9, 3600]]
+resonance = [[1, 0.7], [5, 0.88], [5, 0.75], [9, 0.9]]
+square = [[1, 0], [5, 0], [5, 1], [7, 1], [7, 0]]
+drive = [[1, 8], [9, 14]]
+decay = [[1, 0.3], [4, 0.15], [5, 0.5], [9, 0.18]]
+accent = 0.9
+echo = [[1, -12], [4.5, -12], [4.5, -1], [5, -1], [5, -12], [8.5, -12], [8.5, -1], [9, -1]]
+
+[knobs.drop.echo]  # what is thrown into it bends down, then up
+beats = [[1, 0.75], [4.5, 0.75], [5, 1.5], [5, 0.75], [8.5, 0.75], [9, 0.25]]
+feedback = [[1, 0.4], [4.5, 0.7], [5, 0.4], [8.5, 0.75], [9, 0.4]]
+
+[knobs.drop.kalimba]
+pan = [-0.5, 0.5]
+
+[knobs.twist.acid]
+cutoff = [[1, 3600], [2, 500], [3, 2800], [4, 420], [5, 1600], [6, 3600], [9, 300]]
+resonance = [[1, 0.9], [5, 0.92], [9, 0.7]]
+square = [[1, 1], [3, 1], [3, 0], [5, 0], [5, 1], [7, 1], [7, 0]]
+drive = [[1, 18], [5, 18], [9, 0]]
+decay = [[1, 0.18], [3, 0.6], [5, 0.15], [9, 0.4]]
+accent = 0.95
+phaser = [[1, -20], [3, -3], [9, -3]]
+grit = [[1, -8], [5, -8], [9, -30]]

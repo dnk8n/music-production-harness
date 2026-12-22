@@ -1,5 +1,6 @@
 """The mix: strips, sends, automation and how a mixed score renders
-(spec/components/mix.md, REQ-MIX-01 to REQ-MIX-04).
+(spec/components/mix.md, REQ-MIX-01 to REQ-MIX-04; REQ-MIX-06 and REQ-MIX-07 are in
+``test_twists.py``).
 
 A small score with two voices, a dub echo, a hall and a master runs through
 the score rules, the SuperCollider graph mph builds, and a render with the
@@ -154,7 +155,7 @@ def test_strips_sends_and_master_are_read_from_the_score() -> None:
             "a point is \\[bar, value\\]",
         ),
         ("lowpass = [[1, 1200], [3, 4800]]", "lowpass = []", "needs a list of \\[bar, value\\]"),
-        ("lowpass = [[1, 1200], [3, 4800]]", "pan = [[1, 0.5]]", "automates 'pan'; it can move"),
+        ("lowpass = [[1, 1200], [3, 4800]]", "width = [[1, 0.5]]", "automates 'width'; it can m"),
         (
             "lowpass = [[1, 1200], [3, 4800]]",
             "lowpass = [[1, 100], [1, 200], [1, 300]]",
@@ -219,6 +220,10 @@ def test_an_excerpt_starts_each_lane_at_the_tracks_value() -> None:
     inside = mix.cut(sweep, 2, 8)
     assert inside is not None
     assert inside.lanes[0].points == ((1.0, 1000.0), (2.0, 1000.0), (6.0, 16000.0), (8.0, 16000.0))
+    # A jump on the bar after its last isn't the excerpt's: it holds until its end.
+    opened = Strip(lanes=(Lane("echo", ((1.0, -90.0), (4.0, -90.0), (4.0, 0.0), (6.0, 0.0))),))
+    before = mix.cut(opened, 2, 3)
+    assert before is not None and before.lanes[0].points == ((1.0, -90.0), (3.0, -90.0))
     assert mix.cut(None, 1, 2) is None
     assert mix.cut(Strip(level=-3.0), 1, 2) == Strip(level=-3.0)
     part = score.excerpt(mixed(), 2, 3, id="BM-MIX-X")

@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import sqlite3
+import tomllib
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
@@ -20,23 +21,28 @@ from mph.parts import commands as parts_commands
 from tests.parts.samples import PARTS, write_parts
 
 PINNED = "ab" * 32
+A_HAT = {"voice": "chh", "sound": "a hat", "hash": PINNED, "why": "the hat Dean liked"}
 
 
 def render(
-    renders: Path, conn: sqlite3.Connection, benchmark: str, variant: str, stars: int
+    renders: Path,
+    conn: sqlite3.Connection,
+    benchmark: str,
+    variant: str,
+    stars: int,
+    *kit: dict[str, str],
 ) -> str:
-    """A report for one take, rated with ``stars``."""
+    """A report for one take, rated with ``stars``, of a hat or of the kit given."""
     digest = hashlib.sha1(f"{benchmark} {variant}".encode()).hexdigest()[:16]  # noqa: S324
     folder = renders / benchmark / digest
     folder.mkdir(parents=True)
-    kit = [{"voice": "chh", "sound": "a hat", "hash": PINNED, "why": "the hat Dean liked"}]
     report = {
         "id": benchmark,
         "variant": variant,
         "score_hash": digest,
         "rendered_at": "2026-12-01T00:00:00Z",
         "engine": "renoise" if variant == "renoise" else "supercollider",
-        "kit": kit,
+        "kit": list(kit) or [A_HAT],
         "files": {"delivery": f"{benchmark}.aiff"},
     }
     (folder / "report.json").write_text(json.dumps(report))
@@ -46,6 +52,21 @@ def render(
         (benchmark, digest, stars, variant),
     )
     return digest
+
+
+def downloaded(conn: sqlite3.Connection, digest: str, source: str, licence: str = "cc0") -> None:
+    """Record a sound as one mph fetched, by its source and its id there."""
+    name, remote_id = source.split(" ", 1)
+    conn.execute("INSERT OR IGNORE INTO source VALUES (?, 'remote', '', 'varies', 0)", (name,))
+    conn.execute(
+        "INSERT OR IGNORE INTO asset (hash, bytes, container, origin) "
+        "VALUES (?, 1, 'wav', 'source')",
+        (digest,),
+    )
+    conn.execute(
+        "INSERT INTO download VALUES (?, ?, ?, '', '', ?, ?, 'somebody', ?, '', '')",
+        (name, remote_id, digest, f"https://{name}.org/s/{remote_id}/", "A sound", licence),
+    )
 
 
 @pytest.fixture
@@ -198,9 +219,16 @@ def test_every_take_of_every_example_backfills_into_parts_that_play(
     tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
 ) -> None:
     renders, conn = rated
+    fetched: dict[str, str] = {}
     for benchmark in score.available():
-        for variant in score.all_variants(score.load(benchmark)):
-            render(renders, conn, benchmark, variant.name, 3)
+        loaded = score.load(benchmark)
+        named = {v.name: v.sound for v in loaded.voices if v.sound.source}
+        kit = [{"voice": n, "sound": "a file", "hash": s.hash} for n, s in named.items()]
+        fetched.update({s.hash: s.source for s in named.values()})
+        for variant in score.all_variants(loaded):
+            render(renders, conn, benchmark, variant.name, 3, A_HAT, *kit)
+    for digest, source in fetched.items():
+        downloaded(conn, digest, source)
     folder = tmp_path / "parts"
     backfill.backfill(backfill.passed_takes(renders, conn), folder)
     found = registry.discover(root=folder)
@@ -209,6 +237,150 @@ def test_every_take_of_every_example_backfills_into_parts_that_play(
     for part in found.parts.values():
         scores.score_of(part)
         assert write.text(part) == (folder / f"{part.id}.toml").read_text()
+
+
+OTHER = "cd" * 32
+RECORDED = f"""id = "BM-REC-00"
+title = "Recordings"
+bpm = 120
+bars = 8
+[voices.kalimba]
+notes = "C5 - - - C5 - - - C5 - - - C5 - - -"
+gate = "x - - . x - - . x - - . x - - ."
+params = {{ release = 0.4 }}
+[voices.kalimba.sound]
+role = "kalimba"
+hash = "{PINNED}"
+from = "freesound 7"
+root = "C5"
+cents = -3
+why = "one note"
+[voices.choir]
+notes = "C4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - ."
+params = {{ loop = 1, release = 0.8 }}
+knobs = {{ release = [[1, 0.2], [9, 1]], cutoff = [[1, 800], [9, 3200]] }}
+[voices.choir.sound]
+role = "choir"
+hash = "{PINNED}"
+from = "freesound 7"
+root = "C5"
+why = "one note"
+[voices.chop]
+grid = "x . . . x . . . x . . . x . . ."
+knobs = {{ dur = [[1, 0.25], [8, 0.25], [8, 0.05]] }}
+[voices.chop.sound]
+role = "vocal"
+hash = "{PINNED}"
+from = "freesound 7"
+start = 0.5
+why = "one word"
+[voices.hat]
+grid = "x . . . x . . . x . . . x . . ."
+"""
+
+
+def takes_of_recordings(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection], *kit: dict[str, str]
+) -> dict[str, registry.Part]:
+    """The sounds a take of ``RECORDED`` gives, by role."""
+    renders, conn = rated
+    folder = tmp_path / "mine" / "recordings"
+    folder.mkdir(parents=True)
+    (folder / projects.PROJECT_FILE).write_text('name = "Recordings"\n')
+    (folder / "BM-REC-00.toml").write_text(RECORDED)
+    projects.use(projects.Settings(examples=False, folders=(folder.parent,)))
+    render(renders, conn, "BM-REC-00", "supercollider", 5, *kit)
+    backfill.backfill(backfill.passed_takes(renders, conn), tmp_path / "parts")
+    found = registry.discover(root=tmp_path / "parts")
+    assert found.problems == ()
+    for part in found.parts.values():
+        scores.score_of(part)
+    return {p.role: p for p in found.of("sound")}
+
+
+@pytest.mark.req("REQ-PRT-03")
+@pytest.mark.req("REQ-CAT-07")
+def test_a_recordings_part_says_all_its_score_did_with_its_licence_and_credit(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    conn = rated[1]
+    downloaded(conn, PINNED, "freesound 7")
+    downloaded(conn, OTHER, "freesound 8", "cc-by")
+    kit = [{"voice": v, "sound": "it", "hash": PINNED} for v in ("kalimba", "choir", "chop")]
+    hat = {"voice": "hat", "sound": "a hat", "hash": OTHER, "why": "catalogue: best hat"}
+    found = takes_of_recordings(tmp_path, rated, *kit, hat)
+    assert found["kalimba"].body == {
+        "params": {"release": 0.4},
+        "sound": {
+            "role": "kalimba",
+            "hash": PINNED,
+            "from": "freesound 7",
+            "root": "C5",
+            "cents": -3,
+            "why": "one note",
+        },
+    }
+    said = "A sound by somebody, https://freesound.org/s/7/"
+    assert (found["kalimba"].licence, found["kalimba"].credit) == ("cc0", said)
+    # The catalogue's own pick says where it is from too, so anyone can fetch it.
+    assert found["hat"].body["sound"]["from"] == "freesound 8"
+    assert found["hat"].licence == "cc-by" and found["hat"].credit.endswith("/s/8/")
+
+
+@pytest.mark.req("REQ-PRT-03")
+@pytest.mark.req("REQ-BEN-24")
+def test_a_knob_the_track_turns_is_held_at_the_middle_in_its_part(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    downloaded(rated[1], PINNED, "freesound 7")
+    kit = [{"voice": v, "sound": "it", "hash": PINNED} for v in ("kalimba", "choir", "chop")]
+    found = takes_of_recordings(tmp_path, rated, *kit)
+    # Bar 4 of 8: frequencies move in octaves, and the rest evenly (REQ-MIX-03).
+    held = {"release": 0.5, "cutoff": pytest.approx(800 * 4 ** (3 / 8), abs=0.001)}
+    assert found["choir"].body["params"] == {"loop": 1, **held}
+    assert found["chop"].body["seconds"] == 0.25  # and a chop's length is its seconds
+    assert "params" not in found["chop"].body
+
+
+@pytest.mark.req("REQ-PRT-03")
+def test_a_part_is_what_played_when_a_scores_recording_wasnt_there(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    downloaded(rated[1], OTHER, "freesound 9")
+    found = takes_of_recordings(
+        tmp_path,
+        rated,
+        {"voice": "kalimba", "sound": "mph_kalimba", "hash": ""},
+        {"voice": "choir", "sound": "mph_singer", "hash": ""},
+        {"voice": "chop", "sound": "another", "hash": OTHER},
+        {"voice": "hat", "sound": "mph_hat", "hash": ""},
+    )
+    assert found["kalimba"].body["sound"] == {"synth": "mph_kalimba"}
+    assert found["hat"].body["sound"] == {}  # a search stays a search
+    assert found["choir"].body == {
+        "sound": {"synth": "mph_singer"},
+        "params": {**kit.SYNTHS["choir"][1], "release": 0.5},  # it has no loop and no filter
+    }
+    assert found["choir"].licence == ""  # it is mph's own
+    # Another recording has none of what the score said of the one it pins.
+    assert found["chop"].body["sound"] == {
+        "role": "vocal",
+        "hash": OTHER,
+        "from": "freesound 9",
+        "why": "one word",
+    }
+
+
+@pytest.mark.req("REQ-PRT-03")
+def test_a_takes_own_recording_has_none_of_what_its_score_said_of_the_first() -> None:
+    raw = tomllib.loads(RECORDED)
+    sound = {"hash": OTHER, "why": "another word"}
+    raw["variants"] = {"another": {"voices": {"chop": {"sound": sound}}}}
+    heard = {"voice": "chop", "sound": "it", "hash": OTHER}
+    played = backfill.applied_variant(raw, "another", {"kit": [heard]})["voices"]
+    assert played["chop"]["sound"] == {"role": "vocal", **sound}
+    assert played["kalimba"]["sound"]["root"] == "C5"
 
 
 @pytest.mark.req("REQ-PRT-01")

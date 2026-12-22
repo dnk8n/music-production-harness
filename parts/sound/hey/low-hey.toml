@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "hey"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "A deep, slowed-down hey."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "HEY VERY LOW 4 by metrostock99, https://freesound.org/s/345083/"
+bpm = 128.0
+
+[body]
+gain_db = -3
+
+[body.sound]
+hash = "fb4354571775cd813711a55b7cfec46c9fec0aa037e27e95eac2494c3ddddde5"
+from = "freesound 345083"
+role = "vocal"
+start = 0.11
+why = "A deep, slowed-down hey."

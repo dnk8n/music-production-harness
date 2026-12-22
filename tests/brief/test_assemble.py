@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from mph.bench import projects, score
-from mph.brief import assemble, explain, project
+from mph.brief import assemble, explain, project, written
 from mph.brief.brief import BriefError
 from mph.parts import registry
 from tests.brief import samples
@@ -109,6 +109,79 @@ def test_a_phrase_is_cued_again_until_its_section_ends() -> None:
     found = samples.assembled(registry_of(*parts), form=["groove 8: kick horn"])
     assert found.track["sections"][0]["play"] == ["kick", "horn:call"]
     assert found.track["voices"]["horn"]["cues"] == [[3, "call"], [5, "call"], [7, "call"]]
+
+
+@pytest.mark.req("REQ-ASM-01")
+@pytest.mark.req("REQ-TRK-08")
+def test_a_parts_phrases_are_cued_in_turn() -> None:
+    """A question and then its answer, round and round, each as long as it is."""
+    held, rest = "x" + " -" * 15, " ".join("." * 16)
+    phrases = {
+        "asks": {"notes": " | ".join([" ".join(["A2"] * 16)] * 2), "gate": f"{held} | {rest}"},
+        "answers": {"notes": " ".join(["C3"] * 16), "gate": held},
+    }
+    parts = [*samples.groove(), samples.part("pattern", "horn", "talk", {"phrases": phrases})]
+    found = samples.assembled(
+        registry_of(*parts), form=["intro 4: kick", "a 8: kick horn", "b 2: kick horn"]
+    )
+    assert [s["play"] for s in found.track["sections"][1:]] == [["kick", "horn:asks"]] * 2
+    assert found.track["voices"]["horn"]["cues"] == [
+        [7, "answers"],
+        [8, "asks"],
+        [10, "answers"],
+        [11, "asks"],
+    ]  # and the last section starts with the question again, with no bar left for an answer
+
+
+@pytest.mark.req("REQ-ASM-01")
+def test_a_role_may_pin_its_pattern_and_its_sound() -> None:
+    parts = [
+        *samples.groove(),
+        grid("kick", "sparse", SPARSE, styles={"detroit-techno": 0.4}),
+        sound("kick", "808", "mph_kick", styles={"detroit-techno": 0.4}),
+        grid("rim", "offs", samples.OFFBEATS),
+        line("bass", "low", " ".join(["A0"] * 16), "x " * 15 + "x"),
+    ]
+    found = samples.assembled(
+        registry_of(*parts),
+        form=["intro 8: kick", "groove 16"],
+        parts={
+            "kick": ["sound/kick/808", "pattern/kick/sparse"],
+            "bass": ["pattern/bass/low", "pattern/rim/offs"],  # its notes, in the rim's rhythm
+            "intro": {"kick": "pattern/kick/four"},
+        },
+    )
+    voices = {v.name: v for v in found.voices}
+    assert set(voices) == {"kick", "kick_groove", "clap", "chh", "ohh", "bass"}
+    intro, groove, bass = voices["kick"], voices["kick_groove"], voices["bass"]
+    assert intro.pattern.part.id == "pattern/kick/four" and intro.sound is not None
+    assert not intro.sound.pinned  # a section's own pins are all there is to pin there
+    assert (groove.pattern.part.id, groove.pattern.pinned) == ("pattern/kick/sparse", True)
+    assert groove.sound is not None
+    assert (groove.sound.part.id, groove.sound.pinned) == ("sound/kick/808", True)
+    assert bass.pattern.part.id == "pattern/bass/low" and bass.rhythm is not None
+    assert bass.rhythm.part.id == "pattern/rim/offs" and found.gaps == ()
+
+
+@pytest.mark.req("REQ-ASM-01")
+@pytest.mark.req("REQ-PRJ-05")
+def test_a_free_recording_says_who_made_it() -> None:
+    pinned = {"hash": "ab" * 32, "role": "vocal", "why": "a word", "from": "freesound 7"}
+    credit = "A word by somebody, https://freesound.org/s/7/"
+    word = samples.part("sound", "vocal", "word", {"sound": pinned}, licence="cc-by", credit=credit)
+    parts = registry_of(*samples.groove(), grid("vocal", "one", SPARSE), word)
+    form = ["groove 16: kick vocal"]
+    found = samples.assembled(parts, form=form, sounds="free")
+    assert found.track["voices"]["vocal"]["sound"] == pinned and found.gaps == ()
+    text = written.track_text(found)
+    said = " ".join(text.replace("#", " ").split())
+    assert f"the recording is {credit} (cc-by)" in said
+    synth = samples.assembled(parts, form=form)  # which can't have it
+    assert [g.what for g in synth.gaps] == ["no synthesised vocal sound among the parts"]
+    none = samples.assembled(
+        registry_of(*samples.groove(), grid("vocal", "one", SPARSE)), form=form, sounds="free"
+    )
+    assert [g.what for g in none.gaps] == ["no synthesised or free vocal sound among the parts"]
 
 
 @pytest.mark.req("REQ-ASM-01")

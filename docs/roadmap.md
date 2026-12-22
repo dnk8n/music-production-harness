@@ -58,7 +58,10 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
    [acid-clave](../examples/projects/acid-clave/README.md), whose block Dean
    is to rate (REQ-ASM-08). Dean turned down the first one, which sounded too
    much like the free remix, so a bass line now plays in a rhythm of its own
-   (REQ-ASM-12). Slice 4 is next: parts from the free remix (its fitted 909
+   (REQ-ASM-12). Dean called acid-clave great and asked for vocals, a sound
+   from Freesound and more twisted effects, so a brief now turns knobs section
+   by section (REQ-ASM-13), and the project shows what a SuperCollider take can
+   do. Slice 4 is next: parts from the free remix (its fitted 909
    kit, its mix), once Dean has rated its blocks; more bass lines, since the
    parts hold two; forms other than the remix's; and a mix whose automation
    can follow a form it didn't come with, so the `new-track` skill can write
@@ -69,7 +72,9 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).
 4. **#50** Effects benchmarks: delay throw, filter build, reverb wash, beat
-   repeat. Then **#30**: Renoise takes for the acid line and the sidechain.
+   repeat. Then **#30**: Renoise takes for the acid line and the sidechain,
+   and for what only SuperCollider plays so far: knobs that turn, a tune on a
+   recording, the phaser, the drive and effects that move.
 5. **#68** Remix 1 for everyone: a free version with no private sounds, so a
    fresh install can render the remix. Dean's answers (2026-11-15): CC-BY is
    fine, and two variants. Three PRs, in order:

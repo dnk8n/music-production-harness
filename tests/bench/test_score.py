@@ -344,7 +344,10 @@ def test_a_melodic_voice_plays_notes_with_303_slides() -> None:
     # A slide before a rest just holds; so does one on the last step of the score.
     assert not found[9].tie and found[9].length_s == pytest.approx(step)
     assert not found[15].tie and found[15].length_s == pytest.approx(step)
-    assert {e.kind for e in (found[2], found[0])} == {(0, 48, True, ""), (0, 36, False, "")}
+    assert {e.kind for e in (found[2], found[0])} == {
+        (0, 48, True, "", ()),
+        (0, 36, False, "", ()),
+    }
 
 
 @pytest.mark.parametrize(
@@ -458,14 +461,18 @@ def test_variants_can_change_a_drum_grid_or_the_feel() -> None:
 @pytest.mark.req("REQ-TRK-01")
 @pytest.mark.parametrize(
     ("benchmark_id", "digest"),
-    [("BM-DRUM-01", "a04d3a85636c9254"), ("BM-BASS-01", "e7de9642d67aaa1b")],
+    [
+        ("BM-DRUM-01", "a04d3a85636c9254"),
+        ("BM-BASS-01", "e7de9642d67aaa1b"),
+        ("BM-LTFS-05", "a6050cd4482b9877"),  # a track, with sends and automation
+    ],
 )
 def test_score_hashes_stay_put_when_a_new_field_keeps_its_default(
     benchmark_id: str, digest: str
 ) -> None:
     # Renders and Dean's verdicts are filed under these hashes, so a new score
-    # field (feel, sidechain, sections, clips, an excerpt's lead) must leave
-    # scores that don't use it hashed as before.
+    # field (feel, sidechain, sections, clips, an excerpt's lead, knobs, a send's
+    # settings that move) must leave scores that don't use it hashed as before.
     assert score.load(benchmark_id).digest() == digest
 
 

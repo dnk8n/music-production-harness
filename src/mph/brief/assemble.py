@@ -11,12 +11,13 @@ any level.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from mph.bench import score
 from mph.bench.score import CUE
-from mph.brief import choose, feel, fit, forms, harmony, mixdown, voices
+from mph.brief import choose, feel, fit, forms, harmony, knobs, mixdown, voices
 from mph.brief.assembly import TRACK, Assembly, Voice, Work, benchmark_id, closest
 from mph.brief.brief import Brief, BriefError
 from mph.brief.choose import Choice, StarsOf, seeded
@@ -57,7 +58,8 @@ def assemble(
     rate = audio.delivery_sample_rate  # where a mix's levels hold (REQ-ASM-01)
     track = _track(work, sections, playing, bpm=bpm, swing=swing, rate=rate)
     mix = mixdown.chosen(work)
-    mixed = mixdown.mix_into(track, work, mix, form, playing)
+    mixed = mixdown.mix_into(track, work, mix, form, playing, sections=sections)
+    _unused_knobs(work, sections, track)
     track["hear"] = _hear(brief, mixed.voices, bpm, track)
     return Assembly(
         brief=brief,
@@ -114,13 +116,32 @@ def _form(work: Work, bpm: float) -> tuple[Choice | None, tuple[Section, ...]]:
         sections = forms.of_part(form.part)
     if brief.length is not None:
         sections = forms.fitted(sections, forms.bars_of(brief.length, bpm))
-    for key in dict.fromkeys((*brief.parts, *brief.tags, *brief.knobs)):
-        name, _, role = key.rpartition(".")
-        where = [s for s in sections if not name or s.name.lower() == name.lower()]
-        if key not in (MIX, FORM) and not any(role in s.roles for s in where):
-            called = f" called {name}" if name else ""
-            work.gap(f"the brief sets {key}, but no section{called} plays {role}", "unused")
+    work.bars = sections[-1].last
+    for key in dict.fromkeys((*brief.parts, *brief.tags)):
+        if key not in (MIX, FORM):
+            _unplayed(work, sections, key)
     return form, sections
+
+
+def _unplayed(work: Work, sections: Sequence[Section], key: str) -> None:
+    """A gap when no section plays the role a brief's key is for."""
+    name, _, role = key.rpartition(".")
+    where = [s for s in sections if not name or s.name.lower() == name.lower()]
+    if not any(role in s.roles for s in where):
+        called = f" called {name}" if name else ""
+        work.gap(f"the brief sets {key}, but no section{called} plays {role}", "unused")
+
+
+def _unused_knobs(work: Work, sections: Sequence[Section], track: Mapping[str, Any]) -> None:
+    """A gap for knobs of a role no section plays, or of a send the mix hasn't got."""
+    names = {s.name.lower() for s in sections}
+    mixed = {knobs.MASTER, *track.get("sends", {})}
+    for key in work.brief.knobs:
+        name, _, what = key.rpartition(".")
+        if what not in mixed:
+            _unplayed(work, sections, key)
+        elif name and name.lower() not in names:
+            work.gap(f"the brief turns {key}, but no section is called {name}", "unused")
 
 
 def _form_part(work: Work) -> Choice | None:
@@ -197,16 +218,24 @@ def _track(
 
 
 def _cued(name: str, table: dict[str, Any], section: Section) -> str:
-    """A voice's entry in a section. A phrase voice's first line is cued there,
-    and again each time it ends until the section does (REQ-TRK-08)."""
+    """A voice's entry in a section. A phrase voice's first line is cued there, and
+    the next each time one ends, round and round until the section does
+    (REQ-TRK-08)."""
     if not (phrases := table.get("phrases")):
         return name
-    line, rows = next(iter(phrases.items()))
-    bars = len(score.bars_of(str(rows.get("gate", ""))))
-    again = [[bar, line] for bar in range(section.first + bars, section.last + 1, bars)]
-    if again:
-        table["cues"] = [*table.get("cues", ()), *again]
-    return f"{name}{CUE}{line}"
+    lines = [
+        (line, len(score.bars_of(str(rows.get("gate", ""))))) for line, rows in phrases.items()
+    ]
+    first, bars = lines[0]
+    cues, bar = [], section.first + bars
+    for line, bars in itertools.islice(itertools.cycle(lines), 1, None):
+        if bar > section.last:
+            break
+        cues.append([bar, line])
+        bar += bars
+    if cues:
+        table["cues"] = [*table.get("cues", ()), *cues]
+    return f"{name}{CUE}{first}"
 
 
 def _hear(brief: Brief, playing: Sequence[Voice], bpm: float, track: Mapping[str, Any]) -> str:

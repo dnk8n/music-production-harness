@@ -20,6 +20,10 @@ sample, into ``work/clips``; SuperCollider plays the recording from each
 clip's first frame. Each cue is checked against the recording itself rather
 than a template.
 
+A voice whose knobs turn (REQ-BEN-24) has a template for each setting its notes
+start at, rendered in a pass of its own, as there can be hundreds. Its accents
+and its level are measured with its knobs at rest, at the score's params.
+
 A score with a mix (spec/components/mix.md) renders in SuperCollider in two
 passes (REQ-MIX-04): the first writes each voice as it enters its strip (the
 stems every check measures), the sidechain's targets before their dip, and
@@ -90,6 +94,7 @@ from mph.renoise import bridge, luadata, surge
 from mph.renoise import plan as song_plan
 
 TEMPLATE_GAP_S = 2.0  # each template hit gets at least this long to itself
+TURNED_GAP_S = 0.5  # and this long for a voice whose knobs turn, which has many more
 TEMPLATE_HOLD_S = 0.75  # and is held at most this long, so a pad's release ends before the next
 LEGATO_SLACK_S = 1e-6  # a note that starts as the one before falls silent isn't legato
 NOTE_PART = 0.5  # of a step: how much of each note the accent check compares
@@ -103,7 +108,8 @@ GLIDE_SEARCH = 2**0.5  # look for the pitch within half an octave of the target
 # A pad plays its root alone, undetuned, strings without vibrato and an organ
 # without its fifth or chorus, so the energy between harmonics is aliasing.
 # A singing voice (REQ-BEN-19) sings without breath, hiss or a waver in its pitch,
-# and a horn without its air, its growl or the ground's reflection.
+# a horn without its air, its growl or the ground's reflection, a 303 without its
+# drive (probed at its furthest on its own) and a kalimba without its box.
 PROBE_PARAMS = {
     "cutoff": 8000.0,
     "resonance": 0.9,
@@ -120,10 +126,16 @@ PROBE_PARAMS = {
     "air": 0.0,
     "growl": 0.0,
     "ground": 0.0,
+    "drive": 0.0,
+    "square": 0.0,
+    "tines": 0.0,
+    "knock": 0.0,
 }
+AT_REST = {"envmod": 0.0, "accent": 0.0}  # the driven probe's: a filter that holds still
 STEADY_PARAMS = {"vibrato": 0.0, "waver": 0.0}  # the glide probe's: a pitch that holds still
 DELIVERY_CEILING_DBTP = -1.0  # benchmarks aren't mastered: keep them clear of clipping
 RENDERS = "renders"
+VOCAL = "vocal"  # the role of a recorded voice: a spoken line, a shout
 ONESHOT_S = 2.0  # room for a synth voice's one-shot
 PLUGIN_RING_S = 4.0  # and more for a plug-in's note to ring out, as it's measured (REQ-REN-15)
 ONESHOT_FLOOR = 10 ** (-100 / 20)  # trailing silence below this is trimmed
@@ -207,9 +219,10 @@ def renders_dir(cfg: Config) -> Path:
 
 def _slicing(score: Score, choices: Sequence[kit.Choice]) -> tuple[list[sc.Slice], float, int]:
     for voice, choice in zip(score.voices, choices, strict=True):
-        if voice.slices:
+        if voice.slices and choice.is_sample:
             signal, rate = audio.read(Path(choice.path))
-            bpm = audio.fit_tempo(choice.bpm, score.bpm)
+            own = choice.bpm == voice.sound.bpm  # the score's word for it, taken as it is
+            bpm = choice.bpm if own else audio.fit_tempo(choice.bpm, score.bpm)
             points = audio.slice_points(audio.mono(signal), rate, bpm)
             return [sc.Slice(s, n) for s, n in points], score.bpm / bpm, rate
     return [], 1.0, 0
@@ -251,15 +264,17 @@ def _timed(own: Sequence[Event], release_s: float) -> list[Event]:
 
 def _kinds(own: Sequence[Event]) -> list[Event]:
     """One event per distinct sound of a voice: one, one per break slice, or one
-    per pitch, accent and syllable (REQ-BEN-19). Every accented note also gets
-    an unaccented twin, so the accent can be measured against the same note."""
+    per pitch, accent, syllable (REQ-BEN-19) and setting of its knobs
+    (REQ-BEN-24). Every accented note also gets an unaccented twin, so the
+    accent can be measured against the same note, both with the knobs at rest."""
     seen: dict[Kind, Event] = {}
     for event in _onsets(own):
         seen.setdefault(event.kind, replace(event, tie=False))
     for event in list(seen.values()):
         if event.accent:
-            plain = replace(event, accent=False)
-            seen.setdefault(plain.kind, plain)
+            for accent in (True, False):
+                twin = replace(event, accent=accent, knobs=())
+                seen.setdefault(twin.kind, twin)
     return [seen[k] for k in sorted(seen)]
 
 
@@ -271,12 +286,20 @@ def _templated(score: Score) -> list[Voice]:
 
 def releases(score: Score, plan: sc.Plan) -> dict[str, float]:
     """Each melodic voice's release, in seconds: how long a note sounds after
-    its gate closes (spec/components/renoise.md, REQ-REN-09)."""
+    its gate closes (spec/components/renoise.md, REQ-REN-09), at the longest
+    its knobs turn it to."""
     return {
-        voice.name: sampling.release_s(choice.synthdef, {**choice.params, **dict(voice.params)})
-        for voice, choice in zip(score.voices, plan.choices, strict=True)
+        voice.name: sampling.release_s(
+            plan.choices[n].synthdef, {**plan.controls(n), **furthest(voice)}
+        )
+        for n, voice in enumerate(score.voices)
         if voice.melodic
     }
+
+
+def furthest(voice: Voice) -> dict[str, float]:
+    """The highest value each of a voice's knobs turns to (REQ-BEN-24)."""
+    return {lane.target: max(value for _, value in lane.points) for lane in voice.knobs}
 
 
 def _held(event: Event) -> float:
@@ -286,11 +309,18 @@ def _held(event: Event) -> float:
     return min(event.length_s, TEMPLATE_HOLD_S)
 
 
-def _slot_s(voice: Voice, releases: Mapping[str, float] | None) -> float:
+def _slot_s(
+    voice: Voice, own: Sequence[Event], releases: Mapping[str, float] | None = None
+) -> float:
     """How long each of a voice's templates gets to itself: TEMPLATE_GAP_S,
     or longer when a note held TEMPLATE_HOLD_S and then released would still
-    sound then, as a long pad's or a horn's would (REQ-BEN-01)."""
+    sound then, as a long pad's or a horn's would (REQ-BEN-01). A voice whose
+    knobs turn has a template for nearly every note, so each gets only as long
+    as its longest note needs, where the score says how long its notes last."""
     release = (releases or {}).get(voice.name, 0.0)
+    if voice.knobs and (voice.melodic or voice.seconds):
+        longest = max((_held(e) for e in own), default=0.0)
+        return max(TURNED_GAP_S, max(longest, voice.seconds) + release + SAMPLE_MARGIN_S)
     return max(TEMPLATE_GAP_S, TEMPLATE_HOLD_S + release + SAMPLE_MARGIN_S)
 
 
@@ -301,8 +331,9 @@ def template_events(
     ``releases`` has each melodic voice's release in seconds."""
     out = []
     for voice in _templated(score):
-        slot = _slot_s(voice, releases)
-        kinds = _kinds([e for e in found if e.voice == voice.name])
+        own = [e for e in found if e.voice == voice.name]
+        slot = _slot_s(voice, own, releases)
+        kinds = _kinds(own)
         out += [
             replace(e, step=0, time_s=n * slot, velocity=1.0, length_s=_held(e))
             for n, e in enumerate(kinds)
@@ -329,8 +360,9 @@ def spaced_templates(
     out: list[Event] = []
     step = 0
     for voice in _templated(score):
-        steps = math.ceil(_slot_s(voice, releases) / score.step_s)
-        for kind in _kinds([e for e in found if e.voice == voice.name]):
+        own = [e for e in found if e.voice == voice.name]
+        steps = math.ceil(_slot_s(voice, own, releases) / score.step_s)
+        for kind in _kinds(own):
             at = step * score.step_s
             out.append(replace(kind, step=0, time_s=at, velocity=1.0, length_s=_held(kind)))
             step += steps
@@ -344,9 +376,12 @@ def _template(
     kind: Kind,
     rate: int,
 ) -> audio.Audio:
+    """One of a voice's sounds alone: up to TEMPLATE_GAP_S of it, or until its
+    next one starts."""
     hit = next(e for e in templates if e.voice == voice and e.kind == kind)
+    later = [e.time_s - hit.time_s for e in templates if e.voice == voice and e.time_s > hit.time_s]
     start = hit.sample(rate)
-    return stems[voice][start : start + round(TEMPLATE_GAP_S * rate)]
+    return stems[voice][start : start + round(min(TEMPLATE_GAP_S, *later, math.inf) * rate)]
 
 
 # --- measuring ------------------------------------------------------------------------
@@ -445,7 +480,10 @@ def measure(
                 _template(reference, templates, voice.name, replace(t, accent=False).kind, rate),
             )
             for t in templates
-            if t.voice == voice.name and t.accent and voice.name not in by_chance
+            if t.voice == voice.name
+            and t.accent
+            and voice.name not in by_chance
+            and not t.knobs  # at rest, where the score sets them (REQ-BEN-24)
         ]
         # Declared variants push controls to the ends of their range, where an accent
         # needn't get brighter (the filter is already open), so only the controls as
@@ -566,20 +604,40 @@ def _render_supercollider(runner: Runner, tools: sc.Tools, setup: Setup) -> Rend
     stems, dry, master, again = _passes(runner, tools, setup)
     code = scd.write(setup.folder, *_master_pass(setup), f"{score.id} {score.title}")
     templates = template_events(score, found, releases(score, plan))
-    ref_plan = replace(plan, score=template_score(score, templates))
-    ref_file = sc.render(runner, tools, ref_plan, templates, work / "templates.wav")
-    names = [v.name for v in score.voices]
     return Rendered(
         master=master,
         again=again,
         stems=stems,
-        reference=audio.split(audio.read(ref_file)[0], names),
+        reference=_references(runner, tools, plan, templates, work),
         templates=templates,
         tools={"scsynth": sc.version(runner, tools)},
         files={"supercollider": code},  # REQ-BEN-23
         extra_checks=probe(runner, tools, setup.plan, work) + _ducking(setup, stems, dry),
         dry=dry,
     )
+
+
+def _references(
+    runner: Runner, tools: sc.Tools, plan: sc.Plan, templates: Sequence[Event], work: Path
+) -> dict[str, audio.Audio]:
+    """Every voice's templates, rendered: in one pass, but for the voices whose
+    knobs turn, whose hundreds would make every other voice's file as long
+    (REQ-BEN-24), so each of those has a pass of its own."""
+    score = plan.score
+    turned = [v.name for v in score.voices if v.knobs]
+    together = [t for t in templates if t.voice not in turned]
+    found = {}
+    if together or not turned:
+        whole = replace(plan, score=template_score(score, together))
+        file = sc.render(runner, tools, whole, together, work / "templates.wav")
+        found = audio.split(audio.read(file)[0], [v.name for v in score.voices])
+    for name in turned:
+        own = [t for t in templates if t.voice == name]
+        alone = plan.alone(name)
+        alone = replace(alone, score=template_score(alone.score, own))
+        file = sc.render(runner, tools, alone, own, work / f"templates-{name}.wav")
+        found[name] = audio.split(audio.read(file)[0], [name])[name]
+    return found
 
 
 def _master_pass(setup: Setup) -> tuple[Path, sc.Plan]:
@@ -651,10 +709,11 @@ def _ducking(
 
 def riding(score: Score) -> set[str]:
     """The voices left out of the whole-mix pump (REQ-BEN-12): vocals the
-    sidechain leaves alone, recordings like a remix's vocals or synths that
-    sing, ride on top of it."""
+    sidechain leaves alone, recordings like a remix's vocals or a spoken line,
+    or synths that sing, ride on top of it."""
     targets = score.sidechain.targets if score.sidechain else ()
-    return {v.name for v in score.voices if (v.clips or v.sings) and v.name not in targets}
+    vocals = {v.name for v in score.voices if v.clips or v.sings or v.sound.role == VOCAL}
+    return vocals - set(targets)
 
 
 def _under(setup: Setup, target: str, hits: Sequence[float]) -> bool:
@@ -679,44 +738,88 @@ def _probe_render(
 
 
 def probe(runner: Runner, tools: sc.Tools, plan: sc.Plan, work: Path) -> list[checks.Check]:
-    """Each melodic voice alone, in two short renders: a high, open, resonant
-    note, measured for energy between its harmonics (aliasing, REQ-AUD-04);
-    and the score's first slide, with the note slid into held until it
-    settles, measured for pitch with any vibrato or waver off."""
-    found = []
-    for voice in (v for v in plan.score.voices if v.melodic):
-        opened = replace(  # one note of a chord alone (REQ-BEN-18)
-            voice, params=tuple(sorted({**dict(voice.params), **PROBE_PARAMS}.items())), chord=()
-        )
-        note = Event(voice.name, 0, 0.0, 1.0, pitch=PROBE_PITCH, length_s=PROBE_S)
-        stem = _probe_render(
-            runner, tools, plan, opened, notes=[note], out=work / f"probe-{voice.name}.wav"
-        )
-        level = audio.inharmonic_db(stem, plan.rate, sc.hz(PROBE_PITCH), (0.2, PROBE_S - 0.05))
-        found.append(checks.aliasing(voice.name, level))
-        own = [e for e in events(plan.score) if e.voice == voice.name]
-        pairs = [(a, b) for a, b in itertools.pairwise(own) if a.tie]
-        if not pairs:
+    """Each melodic voice alone, in up to three short renders: a high, open,
+    resonant note, measured for energy between its harmonics (aliasing,
+    REQ-AUD-04), and for a voice with drive its own highest note at the
+    furthest its knobs go; and the score's first slide, with the note slid
+    into held until it settles, measured for pitch with any vibrato or waver
+    off. A recording isn't made of one note's harmonics, so it has no
+    aliasing probe (REQ-BEN-25)."""
+    found: list[checks.Check] = []
+    for index, voice in enumerate(plan.score.voices):
+        if not voice.melodic:
             continue
-        first, second = pairs[0]
-        notes = [
-            replace(first, step=0, time_s=0.0, velocity=1.0),
-            replace(second, step=1, time_s=GLIDE_FROM_S, velocity=1.0, length_s=GLIDE_HOLD_S),
-        ]
-        steady = replace(  # one note of a chord, as the aliasing probe plays (REQ-BEN-18)
-            voice, params=tuple(sorted({**dict(voice.params), **STEADY_PARAMS}.items())), chord=()
-        )
-        stem = _probe_render(
-            runner, tools, plan, steady, notes=notes, out=work / f"glide-{voice.name}.wav"
-        )
-        end = GLIDE_FROM_S + GLIDE_HOLD_S
-        settled = stem[round((end - GLIDE_MEASURE_S) * plan.rate) : round(end * plan.rate)]
-        target = sc.hz(second.pitch)
-        heard = audio.pitch_hz(settled, plan.rate, target / GLIDE_SEARCH, target * GLIDE_SEARCH)
-        found.append(
-            checks.glide(voice.name, abs(1200 * math.log2(heard / target)) if heard else math.inf)
-        )
+        own = [e for e in events(plan.score) if e.voice == voice.name]
+        if not plan.choices[index].is_sample:
+            found += [
+                _aliasing(runner, tools, plan, probed, name=name, pitch=pitch, work=work)
+                for name, probed, pitch in _probed(plan, index, own)
+            ]
+        pair = next(((a, b) for a, b in itertools.pairwise(own) if a.tie), None)
+        if pair is not None:
+            found.append(_glide(runner, tools, plan, voice, pair=pair, work=work))
     return found
+
+
+def _probed(plan: sc.Plan, index: int, own: Sequence[Event]) -> list[tuple[str, Voice, int]]:
+    """The notes a synth voice is probed for aliasing on: what each is called,
+    the voice with its controls set for it, and its pitch."""
+    voice = replace(plan.score.voices[index], chord=(), knobs=())  # one note alone (REQ-BEN-18)
+    opened = {**dict(voice.params), **PROBE_PARAMS}
+    found = [(voice.name, replace(voice, params=tuple(sorted(opened.items()))), PROBE_PITCH)]
+    driven = {**plan.controls(index), **furthest(plan.score.voices[index]), **AT_REST}
+    if driven.get("drive", 0.0) > 0 and own:
+        highest = max(e.pitch for e in own)
+        driven_voice = replace(voice, params=tuple(sorted(driven.items())))
+        found.append((f"{voice.name}, driven,", driven_voice, highest))
+    return found
+
+
+def _aliasing(
+    runner: Runner,
+    tools: sc.Tools,
+    plan: sc.Plan,
+    voice: Voice,
+    *,
+    name: str,
+    pitch: int,
+    work: Path,
+) -> checks.Check:
+    note = Event(voice.name, 0, 0.0, 1.0, pitch=pitch, length_s=PROBE_S)
+    out = work / f"probe-{name.replace(', ', '-').rstrip(',')}.wav"
+    stem = _probe_render(runner, tools, plan, voice, notes=[note], out=out)
+    level = audio.inharmonic_db(stem, plan.rate, sc.hz(pitch), (0.2, PROBE_S - 0.05))
+    return checks.aliasing(name, level)
+
+
+def _glide(
+    runner: Runner,
+    tools: sc.Tools,
+    plan: sc.Plan,
+    voice: Voice,
+    *,
+    pair: tuple[Event, Event],
+    work: Path,
+) -> checks.Check:
+    first, second = pair
+    notes = [
+        replace(first, step=0, time_s=0.0, velocity=1.0, knobs=()),
+        replace(second, step=1, time_s=GLIDE_FROM_S, velocity=1.0, length_s=GLIDE_HOLD_S, knobs=()),
+    ]
+    steady = replace(  # one note of a chord, as the aliasing probe plays (REQ-BEN-18)
+        voice,
+        params=tuple(sorted({**dict(voice.params), **STEADY_PARAMS}.items())),
+        chord=(),
+        knobs=(),
+    )
+    stem = _probe_render(
+        runner, tools, plan, steady, notes=notes, out=work / f"glide-{voice.name}.wav"
+    )
+    end = GLIDE_FROM_S + GLIDE_HOLD_S
+    settled = stem[round((end - GLIDE_MEASURE_S) * plan.rate) : round(end * plan.rate)]
+    target = sc.hz(second.pitch)
+    heard = audio.pitch_hz(settled, plan.rate, target / GLIDE_SEARCH, target * GLIDE_SEARCH)
+    return checks.glide(voice.name, abs(1200 * math.log2(heard / target)) if heard else math.inf)
 
 
 def renoise_tracks(
@@ -1350,7 +1453,7 @@ def synth_oneshots(runner: Runner, tools: sc.Tools, plan: sc.Plan, folder: Path)
     """Each synth voice rendered once, alone, at full velocity and unit gain. A
     voice that plays a plug-in in this take gets its level from the plug-in."""
     score = plan.score
-    synths = [c.voice for c in plan.choices if not c.is_sample and c.voice not in _plugged(score)]
+    synths = [c.voice for c in plan.choices if not c.in_place and c.voice not in _plugged(score)]
     if not synths:
         return {}
     hits = oneshot_hits(score, synths)
@@ -1364,6 +1467,27 @@ def synth_oneshots(runner: Runner, tools: sc.Tools, plan: sc.Plan, folder: Path)
         path = folder / "sounds" / f"{name}.wav"
         audio.write_float(path, _trim(stems[name], plan.rate), plan.rate)
         out[name] = path
+    return out
+
+
+def _sound_file(choice: kit.Choice, folder: Path) -> Path:
+    """A sample where it lies, or, when it starts partway into its recording,
+    what plays of it: its level is measured on that, and Renoise loads it
+    (REQ-BEN-16)."""
+    path, start = Path(choice.path), round(choice.params.get("start", 0.0))
+    if not start:
+        return path
+    data, rate = audio.read(path)
+    if start >= len(data):
+        raise sc.RenderError(
+            f"{choice.voice} starts {start / rate:.2f} s into its recording, which is only "
+            f"{len(data) / rate:.2f} s long"
+        )
+    fade = np.linspace(0.0, 1.0, min(round(kit.START_FADE_S * rate), len(data) - start))
+    cut = data[start:].copy()
+    cut[: len(fade)] *= fade[:, None].astype(cut.dtype)
+    out = folder / "sounds" / f"{choice.voice}.wav"
+    audio.write_float(out, cut, rate)
     return out
 
 
@@ -1550,10 +1674,19 @@ def _prepare(
     tools = sc.find_tools(runner)
     plugged = _plugged(score)  # played on a plug-in, in a Renoise take (REQ-REN-15)
     needs_sc = engine == "supercollider" or any(
-        not c.is_sample and c.voice not in plugged for c in choices
+        not c.in_place and c.voice not in plugged for c in choices
     )
     if needs_sc and tools is None:
         raise sc.RenderError("SuperCollider isn't installed: run `mph install supercollider`")
+    sc.check_knobs(score, choices)
+    if engine == "renoise" and any(
+        v.slices and not c.is_sample for v, c in zip(score.voices, choices, strict=True)
+    ):
+        raise kit.KitError(
+            f"{score.id} needs a break loop in the catalogue, with a known tempo, for Renoise "
+            "to chop: scan and analyse a folder of breaks first, or render it in SuperCollider, "
+            "where mph's own drums stand in"
+        )
     rate = production_rate(cfg, score)
     slices, slice_rate, break_rate = _slicing(score, choices)
     synthdefs = sc.compile_synthdefs(runner, tools, cfg.data_dir) if tools else Path()
@@ -1570,7 +1703,7 @@ def _prepare(
     staging = renders_dir(cfg) / score.id / "staging"
     oneshots = synth_oneshots(runner, tools, plan, staging) if tools else {}
     sounds = {
-        c.voice: Path(c.path) if c.is_sample else oneshots[c.voice]
+        c.voice: _sound_file(c, staging) if c.in_place else oneshots[c.voice]
         for c in choices
         if c.voice not in plugged
     }

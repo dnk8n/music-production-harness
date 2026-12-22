@@ -6,6 +6,7 @@ CI skips these: unit tests never touch real apps (REQ-ENG-03, REQ-ENG-06).
 
 from __future__ import annotations
 
+import math
 import shutil
 from dataclasses import replace
 from pathlib import Path
@@ -20,7 +21,8 @@ from mph.catalogue import db
 from mph.parts import registry
 from mph.proc import SubprocessRunner
 from tests.bench import test_phrases as phrases
-from tests.bench.test_render import cfg_for
+from tests.bench.test_recordings import tune
+from tests.bench.test_render import add_sample, cfg_for
 from tests.bench.test_tracks import add_song, track
 
 pytestmark = pytest.mark.tools
@@ -49,6 +51,18 @@ def test_synth_kit_benchmarks_pass_with_real_supercollider(
     )
     failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
     assert failures == []
+
+
+@pytest.mark.req("REQ-BEN-05")
+def test_a_break_mph_plays_itself_passes_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    """With no sound library, its own kick, snare and hats play each slice."""
+    cfg = cfg_for(tmp_path, rate=96000)
+    outcome = render.run("BM-DRUM-09", cfg, real, None, engine="supercollider")
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []
+    assert outcome.report["kit"][0]["sound"] == "mph_break"  # type: ignore[index]
 
 
 @pytest.mark.req("REQ-BEN-12")
@@ -208,8 +222,14 @@ release_ms = 400
 def _master(
     real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
 ) -> np.ndarray:
+    return _rendered(real, tmp_path, monkeypatch, text)[0]
+
+
+def _rendered(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+) -> tuple[np.ndarray, Path]:
     """Render a score with the real SuperCollider; every check passes, and the
-    master comes back."""
+    master and its folder come back."""
     loaded = score.load_text(text)
     monkeypatch.setattr(render, "load", lambda _: loaded)
     outcome = render.run(
@@ -223,7 +243,7 @@ def _master(
     assert failures == []
     master, rate = audio.read(outcome.folder / "master.wav")
     assert rate == RATE
-    return master
+    return master, outcome.folder
 
 
 def _found(channel: np.ndarray, template: np.ndarray, at: int, reach: int) -> tuple[int, float]:
@@ -314,6 +334,261 @@ def test_the_new_synths_pass_in_a_mix_with_real_supercollider(
     # sidechain's dip on its targets and on the whole mix, and determinism.
     master = _master(real, tmp_path, monkeypatch, NEW_SYNTHS)
     assert np.isfinite(master).all() and 0 < np.abs(master).max() < 1
+
+
+# --- twisted (REQ-MIX-06, REQ-MIX-07, REQ-BEN-24, REQ-BEN-25) --------------------------------
+
+BAR_S = 2.0  # at 120 bpm
+SWEPT = """
+id = "BM-SWEPT"
+title = "A snare on every bar into a phaser"
+bpm = 120
+bars = 3
+
+[voices.snare]
+grid = "X . . . . . . . . . . . . . . ."
+sound = { synth = "mph_snare" }
+mix = { send = { phaser = 0 } }
+
+[sends.phaser]
+kind = "phaser"
+beats = 8
+low = 300
+high = 4000
+"""
+DRIVEN = f"""
+id = "BM-DRIVEN"
+title = "A held organ, clean and then overdriven"
+bpm = 120
+bars = 2
+
+[voices.organ]
+notes = "{HELD}"
+gate  = "x - - - - - - - - - - - - - - ."
+sound = {{ synth = "mph_organ" }}
+mix = {{ send = {{ grit = 0 }} }}
+
+[sends.grit]
+kind = "drive"
+drive = 0
+tone = 12000
+automate = {{ drive = [[1, 0], [2, 0], [2, 36]] }}
+"""
+CHOKED = """kind = "delay"
+beats = 1
+feedback = 0.5
+lowpass = 20000
+automate = { feedback = [[1, 0.5], [1.625, 0.5], [1.625, 0]] }"""
+BENT = f"""
+id = "BM-BENT"
+title = "An organ's echo, its time halved over a bar"
+bpm = 120
+bars = 3
+
+[voices.organ]
+notes = "{HELD}"
+gate  = "x - - - - - - - - - - - - - - -"
+sound = {{ synth = "mph_organ" }}
+mix = {{ send = {{ echo = 0 }} }}
+
+[sends.echo]
+kind = "delay"
+beats = 1
+feedback = 0
+lowpass = 20000
+automate = {{ beats = [[1, 1], [2, 1], [3, 0.5]] }}
+"""
+THROWN = """
+id = "BM-THROWN"
+title = "Two rim hits, one thrown into the echo"
+bpm = 120
+bars = 2
+
+[voices.rim]
+grid = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."
+sound = { role = "rim" }
+mix = { send = { echo = 0 } }
+throws = { echo = ". . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ." }
+
+[sends.echo]
+kind = "delay"
+beats = 1
+feedback = 0
+lowpass = 20000
+"""
+SQUELCH = """
+id = "BM-SQUELCH"
+title = "A 303 with every knob turning"
+bpm = 128
+bars = 4
+
+[voices.acid]
+notes  = "C2 C2 C3 C2 D#2 C2 C2 G2 C2 C2 C3 C2 A#1 C2 G1 C2"
+gate   = "x  .  x  x  -   .  x  x  .  x  x  -  x   .  x  x"
+accent = ".  .  X  .  .   .  .  X  .  .  X  .  .   .  X  ."
+slide  = ".  .  .  S  .   .  .  .  .  .  S  .  .   .  .  ."
+sound = { synth = "mph_acid" }
+
+[voices.acid.knobs]
+cutoff = [[1, 200], [4, 2500], [5, 700]]
+resonance = [[1, 0.3], [5, 0.92]]
+envmod = [[1, 0.2], [3, 0.9], [5, 0.4]]
+decay = [[1, 0.12], [5, 0.6]]
+drive = [[1, 0], [3, 0], [5, 20]]
+square = [[1, 0], [3, 0], [3, 1]]
+"""
+
+
+def _wet(master: np.ndarray, outcome_folder: Path, voice: str) -> np.ndarray:
+    """What the effects add to a voice whose strip only sends: the master less
+    the voice as it enters it."""
+    dry, _ = audio.read(outcome_folder / "stems" / f"{voice}.wav")
+    return np.asarray(master - dry[: len(master)])
+
+
+@pytest.mark.req("REQ-MIX-06")
+def test_a_phasers_notches_move_through_the_sound(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Eight allpasses beside the sound leave four notches, the third at about one
+    and a half times the phaser's frequency: 449 Hz at its low end, 5,986 at its high."""
+    master, folder = _rendered(real, tmp_path, monkeypatch, SWEPT)
+    dry, _ = audio.read(folder / "stems" / "snare.wav")
+    third = math.tan(5 * math.pi / 16)  # where 8 allpasses turn the phase by 5 half circles
+
+    def change(bar: int, hz: float) -> float:
+        """How much the phaser changes the bar's snare around a frequency (dB)."""
+        at = slice(round(bar * BAR_S * RATE), round((bar * BAR_S + 0.1) * RATE))
+        spectra = [np.abs(np.fft.rfft(x[at, 0])) for x in (master, dry)]
+        bins = slice(round(hz * 0.98 / 10), round(hz * 1.02 / 10) + 1)  # 10 Hz apart
+        return audio.db(audio.rms(spectra[0][bins]) / audio.rms(spectra[1][bins]))
+
+    low, high = 300 * third, 4000 * third
+    assert change(0, low) < -15 and change(0, high) > -6
+    assert change(1, high) < -15 and change(1, low) > -6  # two seconds on, at the top
+    assert change(2, low) < -15  # and back again
+
+
+@pytest.mark.req("REQ-MIX-06")
+def test_a_drive_adds_harmonics_as_it_turns_up(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    master, folder = _rendered(real, tmp_path, monkeypatch, DRIVEN)
+    wet = _wet(master, folder, "organ")
+
+    def bright(bar: int) -> float:
+        """How much of the bar is above 3 kHz (dB), where an organ has little."""
+        held = wet[round((bar + 0.1) * BAR_S * RATE) : round((bar + 0.9) * BAR_S * RATE), 0]
+        power = np.abs(np.fft.rfft(held * np.hanning(len(held)))) ** 2
+        hz = np.fft.rfftfreq(len(held), 1 / RATE)
+        return float(10 * np.log10(power[hz > 3000].sum() / power.sum()))
+
+    assert bright(1) > bright(0) + 10
+
+
+@pytest.mark.req("REQ-MIX-06")
+def test_an_echos_feedback_closes_when_its_automation_does(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = INTO.format(grid=ONE_HIT, send="echo", settings=CHOKED)
+    left = _master(real, tmp_path, monkeypatch, text)[:, 0]
+    start = int(np.flatnonzero(np.abs(left) > 1e-3)[0])
+    hit = left[start : start + RATE // 50]
+    levels = [_found(left, hit, start + k * RATE // 2, RATE // 100)[1] for k in range(1, 5)]
+    assert levels[:3] == pytest.approx([0.0, -6.02, -12.04], abs=0.5)
+    assert levels[3] < -60  # the third echo came back after it closed
+
+
+@pytest.mark.req("REQ-MIX-06")
+def test_an_echo_whose_time_shortens_plays_sharp_as_a_tape_does(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    master, folder = _rendered(real, tmp_path, monkeypatch, BENT)
+    wet = audio.mono(_wet(master, folder, "organ"))
+    note = sc.hz(48)
+
+    def cents(first: float, last: float) -> float:
+        heard = audio.pitch_hz(wet[round(first * RATE) : round(last * RATE)], RATE, 100, 200)
+        assert heard is not None
+        return 1200 * math.log2(heard / note)
+
+    assert cents(1.0, 1.8) == pytest.approx(0, abs=3)
+    # Half a second less over two: it reads the note an eighth faster as it moves.
+    assert cents(2.8, 3.6) == pytest.approx(1200 * math.log2(1 + 0.25 / 2), abs=3)
+    assert cents(4.8, 5.6) == pytest.approx(0, abs=3)
+
+
+@pytest.mark.req("REQ-MIX-07")
+def test_a_throw_echoes_only_the_hit_it_marks(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    left = _master(real, tmp_path, monkeypatch, THROWN)[:, 0]
+    start = int(np.flatnonzero(np.abs(left) > 1e-3)[0])
+    hit = left[start : start + RATE // 50]
+    kept, thrown = (
+        _found(left, hit, start + round(at * RATE), RATE // 100)[1] for at in (0.5, 2.5)
+    )
+    assert kept < -80 and thrown == pytest.approx(0.0, abs=0.5)
+
+
+@pytest.mark.req("REQ-BEN-24")
+@pytest.mark.req("REQ-BEN-01")
+@pytest.mark.req("REQ-AUD-04")
+@pytest.mark.req("REQ-AUD-05")
+def test_a_303_with_every_knob_turning_passes_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every check passes, its aliasing at its hardest drive among them; and what
+    turns is heard: the same accented note, bar by bar."""
+    master = _master(real, tmp_path, monkeypatch, SQUELCH)
+    step = 60 / 128 / 4
+    spectra = []
+    for bar in range(4):
+        at = round((bar * 16 + 2) * step * RATE)
+        spectra.append(np.abs(np.fft.rfft(master[at : at + round(step * RATE), 0])))
+    hz = np.fft.rfftfreq(round(step * RATE), 1 / RATE)
+    centres = [float((s * hz).sum() / s.sum()) for s in spectra]
+    assert centres[1] > centres[0] * 1.5 and centres[2] > centres[1]
+
+
+@pytest.mark.req("REQ-BEN-25")
+@pytest.mark.req("REQ-BEN-16")
+def test_a_tune_on_one_recorded_note_is_in_tune_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The recording is a C5 eleven cents flat, with a tenth of a second of nothing first."""
+    conn = db.connect(tmp_path / "data" / db.FILENAME)
+    rate, silence = 44100, 4410
+    t = np.arange(round(2.0 * rate)) / rate
+    flat = 523.2511 * 2 ** (-11 / 1200)
+    tone = sum(np.sin(2 * np.pi * flat * k * t) / k**2 for k in (1, 2, 3)) * np.exp(-1.5 * t)
+    digest = add_sample(conn, tmp_path / "lib", "One note.wav", [])
+    audio.write_float(
+        tmp_path / "lib" / "One note.wav",
+        np.concatenate([np.zeros(silence), 0.4 * tone]).astype(np.float32)[:, None],
+        rate,
+    )
+    loaded = tune(digest, 'root = "C5", cents = -11, start = 0.1')
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    try:
+        outcome = render.run(
+            loaded.id, cfg_for(tmp_path, rate=RATE), real, conn, engine="supercollider"
+        )
+    finally:
+        conn.close()
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []
+    stem, _ = audio.read(outcome.folder / "stems" / "kalimba.wav")
+    for event in score.events(loaded):
+        if event.tie:
+            continue  # it glides
+        first = round((event.time_s + 0.03) * RATE)
+        piece = audio.mono(stem[first : first + round(0.08 * RATE)])
+        wanted = sc.hz(event.pitch)
+        heard = audio.pitch_hz(piece, RATE, wanted * 0.8, wanted * 1.25)
+        assert heard is not None
+        if event.step != 1:  # the note slid into is still on its way
+            assert 1200 * math.log2(heard / wanted) == pytest.approx(0, abs=4), event
 
 
 # --- played, not programmed (REQ-BEN-20) -----------------------------------------------------

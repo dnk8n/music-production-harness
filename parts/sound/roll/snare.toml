@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "roll"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+why = "The kit's own snare, for a roll."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+
+[body]
+
+[body.sound]
+synth = "mph_snare"

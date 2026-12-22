@@ -11,7 +11,8 @@ sixteenths, and ``feel`` places triplets within their beat. ``events`` turns
 a score into hits at exact sample positions, so rendering and measuring both
 start from the same list. A voice's sound is a catalogue search, a synth, or
 one catalogue sound pinned by its hash with the reason it was picked
-(REQ-BEN-16).
+(REQ-BEN-16). A melodic voice plays a synth, or a pinned recording of one note
+as an instrument (REQ-BEN-25).
 
 A track (spec/components/tracks.md) adds sections that say which voices play
 in which bars (REQ-TRK-01), clip voices that play whole bars of a recording,
@@ -22,8 +23,9 @@ sample rate of its own (REQ-TRK-06).
 
 Rows can hold several bars, split by ``|`` (REQ-BEN-17), a melodic voice can
 play a chord shape on every note (REQ-BEN-18), and a ``syllables`` row makes
-it sing (REQ-BEN-19). A score can mix its voices through strips, sends and
-automation (spec/components/mix.md, ``mix.py``).
+it sing (REQ-BEN-19). Its ``knobs`` turn its synth's controls while it plays,
+as lanes over the bars (REQ-BEN-24). A score can mix its voices through strips,
+sends and automation (spec/components/mix.md, ``mix.py``).
 
 A voice can play like a person (REQ-BEN-20): ghost, maybe, double-tapped and
 fumbled notes in its grid, and chances to miss, double or fumble any note and
@@ -35,6 +37,7 @@ excerpt plays what its track plays.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import math
 import random
@@ -45,7 +48,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Any, TypeGuard
 
 from mph.bench import mix, projects
-from mph.bench.mix import MixError, Send, Strip
+from mph.bench.mix import Lane, MixError, Send, Strip
 from mph.renoise import surge
 
 STEPS = 16  # sixteenths in a bar: the usual grid
@@ -71,7 +74,13 @@ DEFAULT_TAIL_S = 1.0
 LEGACY_MAIN = "main"  # the variant of renders from before takes were equal
 ENGINE_NAMES = ("renoise", "supercollider")
 STANDARD_TAKES = ("renoise", "supercollider", "synth-kit")  # REQ-BEN-07
-SOUND_KEYS = ("role", "words", "synth", "pick", "hash", "why")
+# What a score says of the recording it pins, which is true of no other one (REQ-BEN-16).
+PINNED_KEYS = ("from", "start", "root", "cents", "bpm")
+SOUND_KEYS = ("role", "words", "synth", "pick", "hash", "why", *PINNED_KEYS)
+# Where a pinned sound came from, as a source and its id there: "freesound 331047".
+SOURCE = re.compile(r"[a-z]+ [A-Za-z0-9][A-Za-z0-9._/-]*")
+MAX_CENTS = 100.0  # how far a recording's note may be from the note it is nearest to
+KNOB_DIGITS = 4  # significant digits of a knob's value as a note starts (REQ-BEN-24)
 HASH = re.compile(r"[0-9a-f]{64}")  # a catalogue sound's content hash (BLAKE2b-256)
 CUE = ":"  # in a section's play list, "source:train" cues the clip "train" (REQ-TRK-02)
 EXCERPT_KEYS = frozenset({"id", "title", "hear", "project", "excerpt"})  # REQ-TRK-03
@@ -119,16 +128,26 @@ class Sound:
     pick: int = 1  # take the Nth best catalogue match
     hash: str = ""  # exactly this catalogue sound; the search above is its fallback
     why: str = ""  # why the sound or synth was picked, for people
+    source: str = ""  # where a pinned sound came from, to fetch it: "freesound 331047"
+    start: float = 0.0  # seconds into the recording that a pinned sound starts from
+    root: str = ""  # the note a recording sounds at, for a melodic voice (REQ-BEN-25)
+    cents: float = 0.0  # and how far above that note it is
+    bpm: float = 0.0  # a pinned break's own tempo, where the catalogue hasn't measured it
 
 
 def recorded(sound: Sound) -> dict[str, Any]:
-    """A sound as score hashes and reports record it. ``why`` is for people,
-    and a sound with no hash is recorded as before hashes could be pinned, so
-    renders and the requests passed takes keep (REQ-BEN-15) stay put."""
+    """A sound as score hashes and reports record it. ``why`` and where it came
+    from are for people and for fetching it, and what a sound doesn't use is
+    left out, so renders and the requests passed takes keep (REQ-BEN-15) stay
+    put: a sound with no hash is recorded as before hashes could be pinned."""
     found = asdict(sound)
     found.pop("why")
+    found.pop("source")
     if not sound.hash:
         found.pop("hash")
+    for key in ("start", "root", "cents", "bpm"):
+        if not found[key]:
+            found.pop(key)
     return found
 
 
@@ -273,6 +292,7 @@ class Voice:
     fumble: float = 0.0  # the chance a note is fumbled: late and soft
     nudge_ms: float = 0.0  # every note moves up to this early or late
     maybe: float = SURE_MAYBE  # the share of its bars a maybe note plays in
+    knobs: tuple[Lane, ...] = ()  # its synth's controls as they turn over the bars (REQ-BEN-24)
 
     @property
     def melodic(self) -> bool:
@@ -432,7 +452,12 @@ class Score:
     def supercollider_only(self) -> str:
         """Why only SuperCollider can render this score yet, or "" if Renoise can too.
         Renoise builds an arranged track's melodic parts, mix and sidechain
-        (REQ-BEN-07, REQ-REN-09 to REQ-REN-11); a benchmark's wait for #30 and #50."""
+        (REQ-BEN-07, REQ-REN-09 to REQ-REN-11); a benchmark's wait for #30 and #50.
+        Neither turns a synth's knobs, plays a tune on one recording, or has the
+        phaser, the drive and the settings only SuperCollider moves so far
+        (REQ-BEN-24, REQ-BEN-25, REQ-MIX-06)."""
+        if self.beyond_renoise:
+            return self.beyond_renoise
         if self.sections:
             return ""
         if self.melodic:
@@ -441,6 +466,21 @@ class Score:
             return "a sidechain"
         if self.mixed:
             return "a mix (strips, sends and automation)"
+        return ""
+
+    @property
+    def beyond_renoise(self) -> str:
+        """What the score asks for that no Renoise song of mph's plays yet, or ""."""
+        if any(v.knobs for v in self.voices):
+            return "knobs that turn while a voice plays"
+        if any(v.melodic and v.sound.root for v in self.voices):
+            return "a recording played as an instrument"
+        if kinds := [s.kind for s in self.sends if s.kind not in mix.RENOISE_KINDS]:
+            return f"a {kinds[0]} in its mix"
+        strips = [v.strip for v in self.voices] + [s.strip for s in self.sends] + [self.master]
+        moved = {lane.target for strip in strips if strip for lane in strip.lanes}
+        if any(s.lanes for s in self.sends) or moved & (set(mix.MOVABLE) - mix.RENOISE_MOVES):
+            return "effect settings that move"
         return ""
 
     def voice(self, name: str) -> Voice:
@@ -459,6 +499,8 @@ class Score:
         shape.pop("variants")  # other variants don't shape this render
         shape.pop("project")  # nor does the group it is listed in
         shape["voices"] = [_voice_shape(v) for v in self.voices]
+        for send in (s for s in shape["sends"] if not s["lanes"]):
+            send.pop("lanes")  # sends from before their settings moved keep their hashes
         if self.mastering is not None and self.mastering.true_peak is None:
             shape["mastering"].pop("true_peak")  # masters from before it keep their hashes
         if self.mastering is not None and not self.mastering.settle:
@@ -497,6 +539,7 @@ def _voice_shape(voice: Voice) -> dict[str, Any]:
         "fumble": not voice.fumble,
         "nudge_ms": not voice.nudge_ms,
         "maybe": voice.maybe == SURE_MAYBE,
+        "knobs": not voice.knobs,
     }
     for key in (k for k, empty in unused.items() if empty):
         shape.pop(key)
@@ -513,7 +556,7 @@ def clip_start_s(score: Score, voice: Voice, clip: Clip) -> float:
     return voice.bar_one_s + (clip.first - 1) * score.bar_s
 
 
-Kind = tuple[int, int, bool, str]  # slice, pitch, accent, syllable
+Kind = tuple[int, int, bool, str, Params]  # slice, pitch, accent, syllable, knobs
 
 
 @dataclass(frozen=True, slots=True)
@@ -532,11 +575,12 @@ class Event:
     offset_s: float = 0.0  # how far chance moved it from its step (REQ-BEN-20)
     strike: int = 0  # 1 for a double tap's second strike
     fumbled: bool = False
+    knobs: Params = ()  # where its voice's knobs stand as it starts (REQ-BEN-24)
 
     @property
     def kind(self) -> Kind:
         """What makes two hits of a voice sound alike, for templates."""
-        return self.slice, self.pitch, self.accent, self.syllable
+        return self.slice, self.pitch, self.accent, self.syllable, self.knobs
 
     def sample(self, rate: int) -> int:
         return round(self.time_s * rate)
@@ -620,8 +664,33 @@ def _sound(raw: dict[str, Any], where: str) -> Sound:
         int(raw.get("pick", 1)),
         str(raw.get("hash", "")),
         str(raw.get("why", "")).strip(),
+        source=str(raw.get("from", "")).strip(),
+        start=float(raw.get("start", 0.0)),
+        root=str(raw.get("root", "")),
+        cents=float(raw.get("cents", 0.0)),
+        bpm=float(raw.get("bpm", 0.0)),
     )
-    return _pinned(found, where) if found.hash else found
+    if found.hash:
+        return _pinned(found, where)
+    if found.source or found.start or found.root or found.cents or found.bpm:
+        raise ScoreError(
+            f"{where}: from, start, root, cents and bpm are about a sound pinned by hash"
+        )
+    return found
+
+
+def _sound_table(sound: Sound) -> dict[str, Any]:
+    """A sound as a score writes it, for a variant to change part of."""
+    found = asdict(sound)
+    return {**{k: v for k, v in found.items() if k != "source"}, "from": sound.source}
+
+
+def changed_sound(own: Mapping[str, Any], change: Mapping[str, Any]) -> dict[str, Any]:
+    """A voice's sound table as a variant changes it. What the score says of the
+    recording it pins goes when the variant plays something else (REQ-BEN-16)."""
+    pinned = own.get("hash", "")
+    same = change.get("hash", pinned) == pinned
+    return {**{k: v for k, v in own.items() if same or k not in PINNED_KEYS}, **change}
 
 
 def _pinned(found: Sound, where: str) -> Sound:
@@ -637,7 +706,27 @@ def _pinned(found: Sound, where: str) -> Sound:
         raise ScoreError(f"{where}: a pinned sound needs its role, for its level and fallback")
     if not found.why:
         raise ScoreError(f"{where}: a pinned sound needs a why, saying why it was picked")
+    _check_recording(found, where)
     return found
+
+
+def _check_recording(found: Sound, where: str) -> None:
+    """What a pinned sound says about its recording: where it came from, where
+    in it to start, and the note it sounds at (REQ-BEN-16, REQ-BEN-25)."""
+    if found.source and not SOURCE.fullmatch(found.source):
+        raise ScoreError(
+            f"{where}: from says where the sound came from as a source and its id there, "
+            f'like "freesound 331047", not {found.source!r}'
+        )
+    if found.start < 0 or found.bpm < 0 or abs(found.cents) > MAX_CENTS:
+        raise ScoreError(
+            f"{where}: start is seconds from 0 into the recording, bpm is a break's own tempo, "
+            f"and cents is how far it is above its root, up to {MAX_CENTS:g} either way"
+        )
+    if found.root:
+        midi(found.root)
+    elif found.cents:
+        raise ScoreError(f"{where}: cents is how far a recording is above its root: give one")
 
 
 def _grids(
@@ -665,8 +754,11 @@ def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Varian
     sounds = []
     for voice, change in changes.items():
         if "sound" in change:
-            merged = {**asdict(voices[voice].sound), **change["sound"]}
-            sounds.append((voice, _sound(merged, f"variant {name}, voice {voice}")))
+            where = f"variant {name}, voice {voice}"
+            changed = changed_sound(_sound_table(voices[voice].sound), change["sound"])
+            sound = _sound(changed, where)
+            _plays_notes(replace(voices[voice], sound=sound), where)
+            sounds.append((voice, sound))
     gains = [(v, float(c["gain_db"])) for v, c in changes.items() if "gain_db" in c]
     params = [(v, _params(c["params"])) for v, c in changes.items() if "params" in c]
     sidechain = raw.get("sidechain", {})
@@ -1033,10 +1125,12 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
         syllables=_tokens(raw.get("syllables", "")),
         phrases=_phrases(name, raw["phrases"]) if "phrases" in raw else (),
         renoise=_plugged(name, raw["renoise"]) if "renoise" in raw else None,
+        knobs=_voice_knobs(name, raw["knobs"]) if "knobs" in raw else (),
         **_chances(raw, f"voice {name}"),
     )
     _plays_plugin(voice)
     voice = _with_rows(voice, raw)
+    _plays_notes(voice, f"voice {name}")
     if voice.cues and not cueable(voice):
         raise ScoreError(f"voice {name}: cues cue clips or phrases, so the voice needs some")
     if sum(bool(x) for x in (voice.grid, voice.pulse, voice.slices, cueable(voice))) != 1:
@@ -1046,6 +1140,41 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
     if voice.slices and (voice.performed or _chances_set(voice)):
         raise ScoreError(f"voice {name}: a break plays its slices as chopped, with no chances")
     return _clip_voice(voice) if voice.clips else voice
+
+
+def _voice_knobs(name: str, raw: object) -> tuple[Lane, ...]:
+    """A voice's knobs as they turn: a lane of [bar, value] points for each of
+    its synth's controls that moves (REQ-BEN-24)."""
+    if not isinstance(raw, dict) or not raw:
+        raise ScoreError(
+            f"voice {name}: knobs turn a synth's controls, like "
+            "{ cutoff = [[1, 400], [9, 1800]] }"
+        )
+    try:
+        return tuple(mix.turned(str(k), v, f"voice {name}, knob {k}") for k, v in raw.items())
+    except MixError as exc:
+        raise ScoreError(str(exc)) from exc
+
+
+def _plays_notes(voice: Voice, where: str) -> None:
+    """A recording that plays notes says which one it sounds at (REQ-BEN-25). A
+    break's slices and a song's clips play their recording as it is: they have
+    starts of their own, and no knobs to turn (REQ-BEN-24)."""
+    if (voice.sound.start or voice.knobs) and (voice.slices or voice.clips):
+        what = "start" if voice.sound.start else "knobs"
+        raise ScoreError(
+            f"{where}: {what} can't be set on a break's slices or a song's clips, which play "
+            "their recording as it is"
+        )
+    if voice.sound.root and not voice.melodic:
+        raise ScoreError(f"{where}: a root is for a recording that plays notes")
+    if voice.sound.bpm and not voice.slices:
+        raise ScoreError(f"{where}: a sound's bpm is for a break that is chopped")
+    if voice.melodic and voice.sound.hash and not voice.sound.root:
+        raise ScoreError(
+            f"{where}: a recording that plays notes needs its root, the note it sounds at, "
+            'like root = "C4" (REQ-BEN-25)'
+        )
 
 
 def _with_rows(voice: Voice, raw: dict[str, Any]) -> Voice:
@@ -1395,18 +1524,63 @@ def _mixed(score: Score, raw: dict[str, Any]) -> Score:
             extra = {k: settings[k] for k in MASTERING_KEYS if k in settings}
             where = "the master"
             master = mix.strip(settings, table.get("automate"), where, extra=extra) or mix.Strip()
+        tables = raw["voices"]
+        score = replace(
+            score,
+            voices=tuple(_thrown(score, v, tables[v.name].get("throws")) for v in score.voices),
+        )
         strips = {v.name: v.strip for v in score.voices if v.strip is not None}
         mix.check(strips, sends, master, score.id)
     except MixError as exc:
         raise ScoreError(str(exc)) from exc
     for send in (s for s in sends if s.kind == mix.DELAY):
-        if send.setting("beats") * score.beat_s > mix.MAX_DELAY_S:
+        if (longest := send.highest("beats")) * score.beat_s > mix.MAX_DELAY_S:
             raise ScoreError(
-                f"{score.id}: send {send.name}'s echo comes after {send.setting('beats'):g} "
-                f"beats, longer than the {mix.MAX_DELAY_S:g} seconds a delay holds"
+                f"{score.id}: send {send.name}'s echo comes after {longest:g} beats, longer "
+                f"than the {mix.MAX_DELAY_S:g} seconds a delay holds"
             )
     mastering = _mastering(score.id, raw.get("master") or {})
     return replace(score, sends=sends, master=master, mastering=mastering)
+
+
+def _thrown(score: Score, voice: Voice, raw: object) -> Voice:
+    """The voice with each send its ``throws`` names open only on the steps its
+    row marks X, at the level the voice's mix gives it (REQ-MIX-07). A row
+    repeats from the track's first bar, as a pattern's do."""
+    if raw is None:
+        return voice
+    where = f"voice {voice.name}"
+    if not isinstance(raw, Mapping) or not raw:
+        raise ScoreError(
+            f"{where}: throws marks the steps a send opens on, like "
+            '{ echo = ". . . . . . . . . . . . X X X X" }'
+        )
+    strip = voice.strip or Strip()
+    for send, row in raw.items():
+        spans = _open_spans(score.bars, str(row), where)
+        strip = mix.thrown(strip, str(send), spans, bar_s=score.bar_s, where=where)
+    return replace(voice, strip=strip)
+
+
+def _open_spans(bars: int, row: str, where: str) -> list[tuple[float, float]]:
+    """The stretches of the track a throws row marks, in bars from 1."""
+    written = bars_of(row)
+    if any(len(bar) not in (STEPS, TRIPLETS) or set(bar) - set("X.") for bar in written):
+        raise ScoreError(
+            f"{where}: each bar of a throws row has {STEPS} steps (or {TRIPLETS} in triplets), "
+            f"X where the send is open and . where it isn't: {row!r}"
+        )
+    found = []
+    for bar in range(bars if written else 0):
+        cells = written[bar % len(written)]
+        first = 0
+        for open_, run in itertools.groupby(cells, key=lambda cell: cell == "X"):
+            size = len(list(run))
+            if open_:
+                start, end = first / len(cells), (first + size) / len(cells)
+                found.append((bar + 1 + start, bar + 1 + end))
+            first += size
+    return found
 
 
 def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
@@ -1559,7 +1733,8 @@ def excerpt(
 
 
 def _send_within(send: Send, first: int, last: int) -> Send:
-    return replace(send, strip=mix.cut(send.strip, first, last) or send.strip)
+    strip = mix.cut(send.strip, first, last) or send.strip
+    return replace(send, strip=strip, lanes=mix.cut_lanes(send.lanes, first, last))
 
 
 def _within(voice: Voice, first: int, last: int) -> Voice:
@@ -1567,7 +1742,8 @@ def _within(voice: Voice, first: int, last: int) -> Voice:
     the first of them."""
     lead = first - 1
     cues = tuple((bar - lead, clip) for bar, clip in voice.cues if first <= bar <= last)
-    return replace(voice, cues=cues, strip=mix.cut(voice.strip, first, last))
+    knobs = mix.cut_lanes(voice.knobs, first, last)
+    return replace(voice, cues=cues, strip=mix.cut(voice.strip, first, last), knobs=knobs)
 
 
 def _recue(section: Section, voice: str, clip: str) -> Section:
@@ -1792,7 +1968,7 @@ def first_note(score: Score, voice: Voice) -> Event:
     voices' levels on the same note."""
     line = sung_line(voice, voice.phrases[0]) if voice.phrases else voice
     pattern = replace(score, bars=line.length // STEPS, lead_bars=0, sections=())
-    return _melodic(pattern, line)[0]
+    return _melodic(pattern, line)[0]  # its knobs where its params leave them (REQ-BEN-24)
 
 
 def _beats(score: Score, index: int, voice: Voice) -> list[Event]:
@@ -1940,6 +2116,24 @@ def _in_place(score: Score, voice: Voice, found: list[Event]) -> list[Event]:
     return _untied(out)
 
 
+def _turned(voice: Voice, found: list[Event]) -> list[Event]:
+    """Each note with where its voice's knobs stand on the step it was written on
+    (REQ-BEN-24). A note is a sound of its own at each setting, so the value
+    keeps few digits: a knob at rest reads the same on every note."""
+    if not voice.knobs:
+        return found
+
+    def stands(lane: Lane, bar: float) -> float:
+        return float(f"{lane.at(bar):.{KNOB_DIGITS}g}")
+
+    return [
+        replace(
+            e, knobs=tuple((k.target, stands(k, 1 + e.step / voice.steps)) for k in voice.knobs)
+        )
+        for e in found
+    ]
+
+
 def _untied(found: list[Event]) -> list[Event]:
     """A note that would slide into one a section leaves out ends instead."""
     steps = {e.step for e in found}
@@ -2022,10 +2216,10 @@ def events(score: Score, *, chance: bool = True) -> list[Event]:
         if voice.clips:
             continue
         if voice.phrases:
-            found += _phrase_events(score, voice)
+            found += _turned(voice, _phrase_events(score, voice))
             continue
         own = _melodic(score, voice) if voice.melodic else _beats(score, index, voice)
-        found += _in_place(score, voice, _rolled(played, voice, own))
+        found += _turned(voice, _in_place(score, voice, _rolled(played, voice, own)))
     found += _clip_events(score)
     found.sort(key=lambda e: (e.time_s, e.voice, e.strike))
     return found
@@ -2076,7 +2270,9 @@ def bar_one(score: Score, voice: Voice) -> str:
 def standard_variants(score: Score) -> list[Variant]:
     """Equal takes, none of them "main" (REQ-BEN-07). No take repeats another:
     a score whose every voice is a synth already has no synth-kit take, and
-    nor does one with a break or clips, which no synth can play (REQ-TRK-02)."""
+    nor does one with a break or clips, which are about their recording: no
+    synth can play a clip (REQ-TRK-02), and one only stands in for a break
+    (REQ-BEN-05)."""
     supercollider = Variant("supercollider", "in SuperCollider", engine="supercollider")
     if score.supercollider_only:  # it always renders there (REQ-BEN-10, REQ-BEN-12)
         return [supercollider]
@@ -2110,7 +2306,7 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
     for voice in score.voices:
         sound = sounds.get(voice.name, voice.sound)
         if found.every_voice_synth and not sound.synth:  # a pinned sound gives way too
-            sound = replace(sound, synth="auto", hash="", why="")
+            sound = Sound(sound.role, sound.words, "auto", sound.pick)
         changed = _params({**dict(voice.params), **dict(params.get(voice.name, ()))})
         played: dict[str, Any] = dict(chances.get(voice.name, ()))
         voices.append(

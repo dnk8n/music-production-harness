@@ -96,12 +96,20 @@ or one the score marks as synth, uses a SuperCollider drum voice instead. A
 voice can instead pin one exact catalogue sound by its hash (REQ-BEN-16). The
 report names every sound used, with its hash and licence, and the score hash
 covers those choices.
+
+A break with no loop to chop plays mph's own drums: `mph_break` hits what a
+funk break has on each of its eight slices, kicks on 1 and 6, snares on 3 and
+7 and hats all through, so the score's order of slices is still heard. Only
+SuperCollider does this: in Renoise a break is a recording cut at its slice
+markers, so that take says it needs a loop and doesn't render.
 - **Why:** benchmarks should use Dean's own sounds, but still render on a
   machine without his library (CI, a fresh install). Dean failed seven drum
   benchmarks for one jarring hat (BHG2_Analogue_Hat_17, flatness 0.009,
   sharp peaks at 7.6, 8.9 and 10.1 kHz), where real hats measured 0.11 to
   0.17. Level matching can't fix a whistle, and EQ can't turn one into a
-  hiss, so the fix is in the choosing.
+  hiss, so the fix is in the choosing. A break was the one drum with nothing
+  to stand in for it, so without a sound library a score with one didn't
+  render at all, and an assembled track couldn't have one (2026-12-22).
 - **Verify:** test
 
 ### REQ-BEN-06: Render layout
@@ -132,7 +140,7 @@ standard variants:
 |---|---|
 | `renoise` | the score as written, rendered in Renoise |
 | `supercollider` | the score as written, rendered in SuperCollider (ADR-0009's fallback engine) |
-| `synth-kit` | every part a SuperCollider synth voice (not for scores with a break, nor for scores whose every part is a synth already) |
+| `synth-kit` | every part a SuperCollider synth voice (not for scores with a break, which mph's own drums only stand in for (REQ-BEN-05), nor for scores whose every part is a synth already) |
 
 A benchmark with a melodic voice, a sidechain or a mix has only
 `supercollider` as a standard variant, because it always renders there
@@ -186,6 +194,7 @@ templates get the same gain.
 | snare | -14 |
 | clap | -14 |
 | break | -14 |
+| vocal | -15 |
 | tom | -16 |
 | dunun | -16 |
 | conga | -17 |
@@ -194,8 +203,10 @@ templates get the same gain.
 | bell | -19 |
 | rim | -20 |
 | clave | -20 |
+| choir | -20 |
 | hat_open | -21 |
 | hat | -22 |
+| kalimba | -22 |
 | shaker | -24 |
 
 Roles not in the table aim for -18 dB. A synth of mph's own sounds loud
@@ -206,7 +217,10 @@ enough that its gain stays inside that range.
   table is the one place to change it. A synth that needs more than +12 dB
   is held there and sits under its target in every mix: on 2026-11-21 the
   first singing synths needed 24 to 29 dB, and their lines sat 12 to 17 dB
-  too quiet in the free remix's first block.
+  too quiet in the free remix's first block. A spoken line leads, so it sits
+  just under the snare. A choir and a thumb piano ring for longer than a drum
+  does, so at a drum's level they would cover the drums and fill the gaps the
+  sidechain opens (REQ-BEN-12, 2026-12-22).
 - **Verify:** test
 
 ### REQ-BEN-10: Renoise is the render engine
@@ -291,8 +305,9 @@ compare against it:
   looks at two windows after every hit where a target sounds: under the
   kick (5 to 35 ms) and after it (100 to 200 ms). A whole track's intro,
   with no targets yet, has nothing to pump. Vocals that aren't targets
-  are left out of both mixes: recordings, like a remix's vocals, and
-  voices that sing (REQ-BEN-19), like the free remix's. They ride on top
+  are left out of both mixes: recordings, like a remix's vocals or a voice
+  whose sound has the role `vocal`, and voices that sing (REQ-BEN-19), like
+  the free remix's. They ride on top
   of the pump, so it's measured in the music under them. After the kick, the median over the hits must
   be at least 2 dB down. That's about twice the smallest change in level
   people notice, so it's heard as pumping. The window under the kick is
@@ -423,6 +438,24 @@ search, and gives its reason. A sound pins a hash or asks for a synth, not
 both, and a synth can carry a `why` too. The `synth-kit` take ignores pins.
 A score's hash covers its pins, not their reasons.
 
+A pinned sound can say more about its recording:
+- `from`: where it came from, as its source and its id there, such as
+  `from = "freesound 331047"`. `mph projects fill` fetches it by that id
+  (REQ-PRJ-05). When the exact file isn't here but another file of the same
+  sound is, such as its public preview, that one plays before any search
+  does, and the report says so. The score's hash leaves `from` out, as it
+  does the reason, since neither is heard.
+- `start`: how many seconds into the recording the sound starts, such as one
+  word of a spoken line, or past the silence before a note. It fades in over
+  1 ms so it doesn't click, and its level is measured from there on.
+- `bpm`: a break's own tempo, which its slices are cut by and sped up from,
+  for a loop the catalogue hasn't measured or has read at half its speed.
+- `root` and `cents`: the note it sounds at, for a voice that plays notes on
+  it (REQ-BEN-25).
+
+They are true of that recording alone, so a sound the search finds in its
+place has none of them, and nor has one that a variant plays instead.
+
 A benchmark's `fresh-take` is the score as written, with sounds an agent
 picked by exploring the catalogue through the query channel (REQ-QRY-12)
 rather than the first hit of the fixed search the other takes use. It
@@ -436,7 +469,11 @@ the fresh take asks for it, with why.
   changes little (no take would pick other sounds on his catalogue). Pinning
   by hash keeps renders repeatable (REQ-AUD-05): the choice is made once,
   saved in the score with its reason, and Dean hears it next to the takes he
-  has rated. Issue #31 automates the picking later.
+  has rated. Issue #31 automates the picking later. A hash alone names a file
+  that only one computer has. With where it came from, a fresh clone can
+  fetch the sound and hear what Dean hears. A Freesound original and its
+  preview are two files with two hashes, and the original needs a sign-in
+  where the preview needs only a key, so either one counts (2026-12-22).
 - **Verify:** test, listen
 
 ### REQ-BEN-17: Patterns longer than a bar
@@ -703,6 +740,66 @@ written in the score.
   for bit, once rounded to 32-bit floats as mph writes it); measure (the
   free remix's code on Dean's Mac, 2026-12-13)
 
+### REQ-BEN-24: Knobs that turn
+A voice's `knobs` table turns its synth's controls over the track, as an
+`automate` table moves its strip's (REQ-MIX-03):
+`knobs = { cutoff = [[17, 300], [25, 2400]] }`. Each control it names gets a
+list of `[bar, value]` points. A frequency (`cutoff`, and any other control
+in Hz) turns evenly in octaves, and everything else evenly in its own units.
+Two points on one bar are a jump. An excerpt (REQ-TRK-03) plays the turns of
+its own bars.
+
+Each note starts with every knob where it stands on the note's step, and a
+note that is slid into takes them where they stand there. While a note is held
+its knobs keep still: what moves inside a long note is its strip. A control
+the synth hasn't got is an error that lists those it has, unless the synth is
+standing in for a recording that isn't here, which turns the ones it can. A
+note's pitch, its level and what else mph sets on every note are no knobs. A
+sample that is struck has its player's: `dur` (how many seconds of it play),
+`rate` (how fast), `attack` and `release`. A break's slices and a song's clips
+have none.
+
+mph checks a turning voice as it checks any other (REQ-BEN-01). Every setting
+a note starts at has a template of its own, rendered in a pass apart from the
+other voices', since one line can have hundreds. Its accents and its level
+are measured with the knobs at rest, at the score's `params`. A 303's `drive`
+is probed for aliasing at the line's own highest note and as far as its knobs
+go (REQ-AUD-04), beside the clean probe every synth has.
+
+Only SuperCollider turns knobs so far, so such a score has no `renoise` take.
+- **Why:** a 303 line is its knobs: the same sixteen notes are a different
+  part with the filter shut, open or screaming. Until now a track could only
+  move the filter after the synth, on its strip, so the acid itself stood
+  still. Dean, 2026-12-22, on Acid clave's first version: "We can get more
+  twisty with the effects and acid knobs too." Set note by note, the turns
+  repeat exactly and every note has a setting its template can match.
+- **Verify:** test (with the real SuperCollider: a 303 with every knob turning
+  passes every check), listen
+
+### REQ-BEN-25: A recording as an instrument
+A melodic voice can play its notes on one recording. Its sound pins the file
+(REQ-BEN-16) and gives its `root`, the note the recording sounds at, and its
+`cents`, how far above that note it really is (up to 100, negative when it is
+under it). SuperCollider plays the recording faster or slower for each note.
+Its params are `attack`, `release`, `cutoff` and `resonance` (a low-pass
+filter, open unless set), `accent`, `glide`, and `loop` (1 to go round for as
+long as a note is held). A slide glides, and a chord plays one copy for each
+of its notes.
+
+Without the recording, the voice plays its role's own synth. It isn't searched
+for, because no label says which note a sound plays. It has no aliasing
+probe: that looks for energy between one note's harmonics (REQ-AUD-04), and a
+recording has plenty of its own. Only SuperCollider plays one so far, so such
+a score has no `renoise` take.
+- **Why:** Dean, 2026-12-22: "include some vocals and a voice/instrument from
+  freesounds". A pack with a sample for every note is rare there, and one
+  good note is easy to find: Acid clave's thumb piano is one soft C5, and its
+  choir is one D#5 a singer holds. An acoustic note is rarely in tune to the
+  cent, and one that is 15 cents flat sounds wrong beside a synth, so its
+  pitch is measured once and written down.
+- **Verify:** test (with the real SuperCollider: a recording 11 cents flat
+  plays its tune within 4 cents), listen
+
 ## Drum patterns
 
 Grid notation: 16 steps per bar, `x` hit (80% velocity), `X` accent (100%),
@@ -845,7 +942,8 @@ re-sequenced: slice order 1 2 3 4 1 2 7 8 / 1 2 3 4 5 5 7 8.
 Hear: the original break's feel, with a repeated slice in bar 2 creating a
 stutter. No clicks at slice boundaries.
 Its fresh take (REQ-BEN-16) chops a 125 BPM funk break from another pack
-instead, which plays only 4% faster at 130 BPM.
+instead, which plays only 4% faster at 130 BPM. Without a sound library,
+SuperCollider plays the same slices on mph's own drums (REQ-BEN-05).
 - **Why:** tests onset slicing, re-sequencing and click-free edits (fades of
   1 ms or less at zero crossings).
 - **Verify:** measure, listen

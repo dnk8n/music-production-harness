@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "choir"
+styles = { electro = 1.0, acid-house = 0.8, afro-house = 0.8 }
+tags = ["breakdown"]
+why = "Three voices hold a minor chord for two bars and glide to two more, the fourth and the fifth: C, F and G minor."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+bars = 4
+
+[body]
+notes = "C5 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | F4 - - - - - - - - - - - - - - - | G4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - ."
+slide = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | S . . . . . . . . . . . . . . . | S . . . . . . . . . . . . . . ."
+chord = [0, 3, 7]

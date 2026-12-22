@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "hey"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["shout"]
+why = "A shout just before the bar turns, and two in the fourth bar that lead into the next section."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+bars = 4
+
+[body]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . X . | . . . . . . . . . . . . . . . . | . . . . . . X . . . . . X . . ."

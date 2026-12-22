@@ -1,23 +1,36 @@
 # What `mph assemble` made this project from (REQ-ASM-02): the brief and each part by
 # its hash, with the part's stars, and each file as it wrote it. It overwrites a file
 # only while it still has the hash here (REQ-ASM-07).
-brief = "c1c764bbd94bf4c0"
+brief = "f3028a2ad5696be2"
 level = 1
 seed = 6
 bpm = 128
-swing = 0.5
+swing = 0.514
+key = "C minor"
 block = [17, 48]
 
 [[part]]
-id = "mix/electro/room-and-echo"
-hash = "4c8ed22e0a50c2e8"
+id = "mix/electro/twisted-echoes"
+hash = "e998a2a251af1aea"
 plays = ["mix"]
 
 [[part]]
 id = "pattern/acid/bm-bass-01"
 hash = "7f1306f7e42d6ac2"
 stars = 5
-plays = ["acid", "acid_climb", "acid_air", "acid_drop"]
+plays = ["acid"]
+
+[[part]]
+id = "pattern/bell/bm-afro-01"
+hash = "1deb478a3188ec27"
+stars = 5
+plays = ["bell"]
+
+[[part]]
+id = "pattern/break/bm-drum-09"
+hash = "79bfd461a37ddac2"
+stars = 5
+plays = ["break"]
 
 [[part]]
 id = "pattern/chh/bm-drum-04"
@@ -29,21 +42,30 @@ plays = ["chh"]
 id = "pattern/chh/bm-drum-12"
 hash = "4a20c82feff49fda"
 stars = 5
-plays = ["chh's feel"]
-stand_in = true
+plays = ["chh's feel", "chh_twist"]
 
 [[part]]
 id = "pattern/chh/bm-drum-12-wild"
 hash = "149b8689ea9365bd"
 stars = 5
-plays = ["shaker's feel"]
+plays = ["shaker's feel", "shaker_air's feel"]
 stand_in = true
+
+[[part]]
+id = "pattern/choir/gliding-minors"
+hash = "613fa14baa4bd0b7"
+plays = ["choir"]
+
+[[part]]
+id = "pattern/chop/tightening-stutter"
+hash = "47ab45c08f187bfa"
+plays = ["chop"]
 
 [[part]]
 id = "pattern/clave/bm-drum-08"
 hash = "7a08635c8f406ffa"
 stars = 5
-plays = ["clave", "acid's rhythm", "acid_climb's rhythm", "acid_air's rhythm", "acid_drop's rhythm"]
+plays = ["clave", "acid's rhythm"]
 
 [[part]]
 id = "pattern/conga/bm-drum-08"
@@ -52,10 +74,33 @@ stars = 5
 plays = ["conga"]
 
 [[part]]
+id = "pattern/hey/on-the-way-round"
+hash = "2da4f7e9349bdb5d"
+plays = ["hey"]
+
+[[part]]
+id = "pattern/kalimba/in-the-claves-gaps"
+hash = "e552feff751919fd"
+plays = ["kalimba"]
+
+[[part]]
 id = "pattern/kick/bm-drum-04"
 hash = "629c255a4e41d028"
 stars = 5
 plays = ["kick"]
+
+[[part]]
+id = "pattern/ohh/bm-drum-12"
+hash = "fda176e81e2c4e27"
+stars = 5
+plays = ["ohh"]
+
+[[part]]
+id = "pattern/rim/bm-drum-12"
+hash = "f7df3c2e69b4df3d"
+stars = 5
+plays = ["tom's feel"]
+stand_in = true
 
 [[part]]
 id = "pattern/rim/bm-drum-12-wild"
@@ -63,6 +108,22 @@ hash = "84c2c3a6523337f4"
 stars = 5
 plays = ["conga's feel"]
 stand_in = true
+
+[[part]]
+id = "pattern/robot/asks-and-answers"
+hash = "c15c88f07263a2d8"
+plays = ["robot"]
+
+[[part]]
+id = "pattern/roll/last-bar"
+hash = "ae1060bd0b56dc05"
+plays = ["roll"]
+
+[[part]]
+id = "pattern/shaker/bm-afro-01"
+hash = "ebd7164c40723aab"
+stars = 5
+plays = ["shaker_air"]
 
 [[part]]
 id = "pattern/shaker/bm-drum-08"
@@ -77,16 +138,53 @@ stars = 5
 plays = ["snare"]
 
 [[part]]
+id = "pattern/tom/bm-drum-07"
+hash = "8b5c40f599455ae4"
+stars = 5
+plays = ["tom"]
+
+[[part]]
+id = "pattern/vocal/ask-once"
+hash = "4c6a2e0b406b21cd"
+plays = ["vocal", "vocal_twist"]
+
+[[part]]
+id = "pattern/vocal/ask-slowly"
+hash = "fa08592b18d98cc7"
+plays = ["vocal_air"]
+
+[[part]]
 id = "sound/acid/bm-bass-01"
 hash = "3107cf82bf4d535f"
 stars = 5
-plays = ["acid", "acid_climb", "acid_air", "acid_drop"]
+plays = ["acid"]
+
+[[part]]
+id = "sound/bell/bm-afro-01-fresh-take"
+hash = "4919183087a9bbe4"
+stars = 5
+plays = ["bell"]
+
+[[part]]
+id = "sound/break/live-kit"
+hash = "098eb20e0c12f259"
+plays = ["break"]
 
 [[part]]
 id = "sound/chh/bm-drum-04"
 hash = "ee125ecb4fc6a8ab"
 stars = 5
-plays = ["chh"]
+plays = ["chh", "chh_twist"]
+
+[[part]]
+id = "sound/choir/one-sung-note"
+hash = "907a9354f2f63b44"
+plays = ["choir"]
+
+[[part]]
+id = "sound/chop/dream-word"
+hash = "b7bc89687e6bdc90"
+plays = ["chop"]
 
 [[part]]
 id = "sound/clave/bm-drum-08-synth-kit"
@@ -101,16 +199,42 @@ stars = 5
 plays = ["conga"]
 
 [[part]]
+id = "sound/hey/low-hey"
+hash = "732aa8c0940be428"
+plays = ["hey"]
+
+[[part]]
+id = "sound/kalimba/sansula"
+hash = "ca8051435eae6669"
+plays = ["kalimba"]
+
+[[part]]
 id = "sound/kick/bm-drum-01-synth-kit"
 hash = "58555310443d2530"
 stars = 5
 plays = ["kick"]
 
 [[part]]
+id = "sound/ohh/bm-drum-02-synth-kit"
+hash = "1d8cd16db1dffdfd"
+stars = 5
+plays = ["ohh"]
+
+[[part]]
+id = "sound/robot/low-vocoder"
+hash = "2ef76c1a70086c77"
+plays = ["robot"]
+
+[[part]]
+id = "sound/roll/snare"
+hash = "39cdf5adf4422891"
+plays = ["roll"]
+
+[[part]]
 id = "sound/shaker/bm-drum-08-synth-kit"
 hash = "a7e04df195b0aa56"
 stars = 5
-plays = ["shaker"]
+plays = ["shaker", "shaker_air"]
 
 [[part]]
 id = "sound/snare/bm-drum-03-synth-kit"
@@ -118,7 +242,23 @@ hash = "af600a2d39771eff"
 stars = 5
 plays = ["snare"]
 
+[[part]]
+id = "sound/tom/bm-drum-07-synth-kit"
+hash = "7685906d41e251f3"
+stars = 5
+plays = ["tom"]
+
+[[part]]
+id = "sound/vocal/dream-question"
+hash = "92d00b0e85d3a0e6"
+plays = ["vocal", "vocal_twist"]
+
+[[part]]
+id = "sound/vocal/second-dream-question"
+hash = "bafcdf5f544fd6ef"
+plays = ["vocal_air"]
+
 [files]
-"BM-ACL-01.toml" = "b932bc8955761b10"
-"BM-ACL-05.toml" = "c48e82ce82ce2e3c"
-"project.toml" = "dac051a112d2e3a7"
+"BM-ACL-01.toml" = "5d89fcd6cd996965"
+"BM-ACL-05.toml" = "b7add89ca483bc55"
+"project.toml" = "9cf4235522cc5934"

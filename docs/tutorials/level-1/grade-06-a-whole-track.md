@@ -76,9 +76,10 @@ and [lessons-free-remix.md](../../lessons-free-remix.md#working-with-dean-on-a-t
 
 Each voice has a channel strip, `[voices.NAME.mix]`: high-pass and
 low-pass filters, resonance, level, pan, and what it sends to each send.
-The sends are shared effects under `[sends.NAME]`, a tempo-synced delay or
-a hall reverb. `[voices.NAME.automate]` moves a strip's controls over the
-bars, as `[bar, value]` points:
+The sends are shared effects under `[sends.NAME]`: a tempo-synced delay, a
+hall reverb, or, in SuperCollider, a phaser or a drive.
+`[voices.NAME.automate]` moves a strip's controls over the bars, as
+`[bar, value]` points:
 
 ```toml
 [voices.bass.mix]
@@ -91,10 +92,17 @@ lowpass = [[1, 250], [17, 250], [25, 1400], [33, 2000]]
 ```
 
 Try a longer echo: in `[sends.echo]`, raise `feedback` from 0.45 to 0.6,
-render the block again, and listen to the stabs' tails. Two points at the
-same bar make a jump, which is how an echo throw opens a send for one hit.
+render the block again, and listen to the stabs' tails.
 
-More: REQ-MIX-01 to REQ-MIX-03 in [mix.md](../../../spec/components/mix.md).
+To echo one word or one hit and leave the rest dry, throw it: a `throws` row
+on the voice opens a send only on the steps marked `X`. And in SuperCollider
+`[sends.NAME.automate]` moves an effect's own settings, such as an echo's
+`feedback` and `beats`.
+[Acid clave](../../../examples/projects/acid-clave/README.md) does both, and
+its README says in which bars.
+
+More: REQ-MIX-01 to REQ-MIX-03, REQ-MIX-06 and REQ-MIX-07 in
+[mix.md](../../../spec/components/mix.md).
 
 ## 5. Duck the bass under the kick
 

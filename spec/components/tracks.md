@@ -184,7 +184,10 @@ as in `[voices.lead.phrases.hook-a]`. Phrases are cued the way clips are
 last bar, at the voice's next cue, in a section that leaves the voice out,
 or at the end of the score. A note still held when it stops ends there.
 Between phrases the voice rests. The voice's synth, controls, chord
-(REQ-BEN-18) and mix are the same for all its phrases.
+(REQ-BEN-18) and mix are the same for all its phrases. In a track assembled
+from a brief, a voice with phrases plays them in turn, in the order its part
+gives them, from the first bar of each section that plays it until the
+section ends.
 
 Its level (REQ-BEN-09) is measured on the first note of its first phrase.
 An excerpt keeps that phrase and the phrases it cues, and leaves out the
@@ -198,5 +201,6 @@ as a pattern's is (REQ-TRK-03).
   and Dean can change any note. A pattern repeats in every bar it plays,
   which a sung line never does, and writing a line out over the whole
   track would bury it in rests. Measuring the level on one fixed note keeps
-  a track and its blocks at the same level.
+  a track and its blocks at the same level. A brief names roles and not lines,
+  so its robot asked one question a section and then said nothing (2026-12-22).
 - **Verify:** test

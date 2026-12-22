@@ -17,6 +17,7 @@ from mph.brief.brief import Brief, BriefError
 from mph.brief.check import Gap
 from mph.brief.choose import Choice, StarsOf
 from mph.brief.forms import Section
+from mph.brief.turns import Turns
 from mph.config import MasterTargets
 from mph.parts.registry import Part, Registry
 
@@ -47,6 +48,7 @@ class Work:
     targets: MasterTargets
     stars_of: StarsOf
     gaps: list[Gap] = field(default_factory=list)
+    bars: int = 0  # the whole track's, once its form is laid out
     triplets: bool = field(init=False)  # the grid it plays on; False: sixteenths
 
     def __post_init__(self) -> None:
@@ -83,6 +85,8 @@ class Voice:
     table: Mapping[str, Any]  # as the score writes it
     fitted: tuple[str, ...] = ()  # how the parts were fitted, in words
     rhythm: Choice | None = None  # the drum whose figure a line plays its notes in, if any
+    turns: Turns = field(default_factory=Turns)  # the brief's knobs for it, by section
+    left: tuple[str, ...] = ()  # those that aren't its own, for its strip
 
 
 def closest(voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]]:

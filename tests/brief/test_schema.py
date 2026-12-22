@@ -98,6 +98,20 @@ GOOD: list[dict[str, Any]] = [
     {
         "level": 1,
         "styles": {"house": 1},
+        "sounds": "free",
+        "parts": {
+            "bass": ["pattern/bass/rolling", "sound/bass/acid"],
+            "drop": {"bass": ["sound/bass/sub"]},
+        },
+        "knobs": {
+            "bass": {"cutoff": [300, 900.5, 400], "drive": [[1, 0], [16.5, 0.8]]},
+            "drop": {"bass": {"cutoff": [[1, 300], [1, 2000]]}, "echo": {"feedback": [0.3, 0.9]}},
+            "master": {"highpass": [[1, 20], [8, 400]]},
+        },
+    },
+    {
+        "level": 1,
+        "styles": {"house": 1},
         "form": ["intro 8: kick chh", "groove A 32:kick strings_a"],
     },
 ]
@@ -123,9 +137,16 @@ BAD: list[tuple[dict[str, Any], str]] = [
     ({"level": 1, "styles": {"house": 1}, "engines": ["renoise", "renoise"]}, "engines: lists"),
     ({"level": 1, "styles": {"house": 1}, "block": [1, 2, 3]}, "block: has 3 entries"),
     ({"level": 1, "styles": {"house": 1}, "parts": {"bass": 3}}, "parts.bass: must be"),
+    ({"level": 1, "styles": {"house": 1}, "parts": {"bass": []}}, "parts.bass: must be"),
+    ({"level": 1, "styles": {"house": 1}, "parts": {"a": {"bass": [3]}}}, "parts.a: must be"),
     ({"level": 1, "styles": {"house": 1}, "tags": {"bass": "dark"}}, "tags.bass: must be words"),
     ({"level": 1, "styles": {"house": 1}, "tags": {"bass": []}}, "tags.bass: must be words"),
     ({"level": 1, "styles": {"house": 1}, "knobs": {"bass": 3}}, "knobs.bass: must be a table"),
+    ({"level": 1, "styles": {"house": 1}, "knobs": {"bass": {"q": []}}}, "knobs.bass.q: must be"),
+    (
+        {"level": 1, "styles": {"house": 1}, "knobs": {"bass": {"q": [[1, 2, 3]]}}},
+        "knobs.bass.q: must be",
+    ),
     ({"level": 1, "styles": {"house": 1}, "colour": "red"}, "colour: isn't a field"),
     ({"level": 1, "styles": {"house": 1}, "code": "lt"}, "code: 'lt' isn't capital letters"),
 ]

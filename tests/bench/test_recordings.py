@@ -1,0 +1,325 @@
+"""Recordings a score plays: a tune on one recorded note (REQ-BEN-25), where in a
+recording a sound starts and where it came from (REQ-BEN-16), and a break chopped
+by the tempo its score gives, or by mph's own drums (REQ-BEN-05; all in
+spec/components/benchmarks.md).
+
+The choosing, the OSC mph sends and renders with the fake scsynth; the real
+sampler and break are measured in ``test_real_supercollider.py``.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mph.bench import audio, kit, render, sc, score
+from mph.catalogue import db
+from tests.bench.test_mix import args_of, started
+from tests.bench.test_render import add_sample, cfg_for, renoise_ready, runner
+
+RATE = 44100  # what add_sample writes
+GONE = "ab" * 32  # a hash no catalogue here has
+OTHER = "cd" * 32  # and another
+TUNE = """
+id = "BM-TUNE"
+title = "A tune on one recorded note"
+bpm = 120
+bars = 1
+
+[voices.kalimba]
+notes  = "C5 C5 D#5 C5 G5 C5 A#4 C5 C5 C5 C5 C5 C5 C5 C5 C5"
+accent = ".  .  .   .  X  .  .   .  .  .  .  .  .  .  .  ."
+slide  = "S  .  .   .  .  .  .   .  .  .  .  .  .  .  .  ."
+gate   = "x  x  x   .  x  .  x   .  x  .  .  .  x  .  .  ."
+params = { release = 0.2 }
+"""
+
+
+@pytest.fixture
+def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
+    connection = db.connect(tmp_path / "data" / db.FILENAME)
+    yield connection
+    connection.close()
+
+
+def fetched(conn: sqlite3.Connection, digest: str, remote_id: str) -> None:
+    """Record a catalogued sound as a download of a Freesound one."""
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO source VALUES ('freesound', 'remote', '', 'varies', 0)")
+        conn.execute(
+            "INSERT INTO download VALUES ('freesound', ?, ?, '', '', '', 'A thumb piano', 'maker', "
+            "'cc0', '', '')",
+            (remote_id, digest),
+        )
+
+
+def tune(digest: str, more: str = 'root = "C5"') -> score.Score:
+    return score.load_text(
+        f'{TUNE}sound = {{ role = "kalimba", hash = "{digest}", why = "one soft note", {more} }}\n'
+    )
+
+
+# --- a tune on one recorded note (REQ-BEN-25) ---------------------------------------------
+
+
+@pytest.mark.req("REQ-BEN-25")
+def test_a_recording_plays_the_notes_at_the_pitch_it_says_it_has(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    note = add_sample(conn, tmp_path / "lib", "Sansula.wav", [], freq=523.25)
+    loaded = tune(note, 'root = "C5", cents = -3, start = 0.01')
+    choices = kit.choose(loaded, conn, tmp_path / "data")
+    (choice,) = choices
+    assert (choice.synthdef, choice.is_sample, choice.in_place) == ("mph_sampler1", True, False)
+    assert choice.params["root"] == pytest.approx(523.25 * 2 ** (-3 / 1200), abs=0.01)
+    assert choice.params["start"] == 441  # frames of the recording
+    plan = sc.Plan(loaded, choices, 48000, tmp_path / "defs")
+    bundles = sc.build(plan, score.events(loaded))
+    first, *_ = notes = [args_of(m) for m in started(bundles, "mph_sampler1")]
+    assert (first["buf"], first["start"], first["release"]) == (0, 441.0, 0.2)
+    assert first["freq"] == pytest.approx(523.25, abs=0.01)  # the synth plays it freq/root as fast
+    assert max(n["freq"] for n in notes) == pytest.approx(783.99, abs=0.01)  # type: ignore[type-var]
+    slid = [m for b in bundles for m in b.messages if m.address == "/n_set" and "freq" in m.args]
+    assert len(slid) == 1  # the first note slides into the second, held on the same synth
+
+
+@pytest.mark.req("REQ-BEN-25")
+def test_a_tune_without_its_recording_plays_a_synth_and_never_searches(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    add_sample(conn, tmp_path / "lib", "Another Kalimba.wav", [("role", "kalimba")])  # who knows
+    (choice,) = kit.choose(tune(GONE), conn, tmp_path / "data")  # what note that one is
+    assert choice.synthdef == "mph_kalimba"
+    assert choice.reason.endswith(f"the picked sound {GONE[:12]} isn't in the catalogue")
+    assert not kit.covered(conn, tmp_path / "data", tune(GONE).voice("kalimba"))
+    (bare,) = kit.choose(tune(GONE), None, tmp_path)
+    assert bare.synthdef == "mph_kalimba" and bare.licence == kit.OWN
+
+
+@pytest.mark.req("REQ-BEN-25")
+@pytest.mark.parametrize(
+    ("more", "message"),
+    [
+        ("pick = 1", "needs its root, the note it sounds at"),
+        ('root = "H5"', "not a note: 'H5'"),
+        ('root = "C5", cents = 140', "up to 100 either way"),
+        ("cents = 20", "cents is how far a recording is above its root: give one"),
+        ('root = "C5", start = -1', "start is seconds from 0"),
+        ('root = "C5", from = "Freesound"', 'like "freesound 331047", not'),
+        ('root = "C5", bpm = 90', "a sound's bpm is for a break that is chopped"),
+    ],
+)
+def test_mistakes_with_a_recorded_note_are_explained(more: str, message: str) -> None:
+    with pytest.raises(score.ScoreError, match=message):
+        tune(GONE, more)
+
+
+@pytest.mark.req("REQ-BEN-25")
+def test_a_drum_has_no_root_and_a_synth_no_recording() -> None:
+    drum = 'id = "X"\nbpm = 120\nbars = 1\n[voices.tom]\ngrid = "x . . . x . . . x . . . x . . ."\n'
+    pinned = f'hash = "{GONE}", why = "it", root = "C3"'
+    with pytest.raises(score.ScoreError, match="a root is for a recording that plays notes"):
+        score.load_text(f'{drum}sound = {{ role = "tom", {pinned} }}\n')
+    with pytest.raises(score.ScoreError, match="are about a sound pinned by hash"):
+        score.load_text(f'{drum}sound = {{ role = "tom", start = 0.2 }}\n')
+
+
+@pytest.mark.req("REQ-BEN-25")
+def test_a_take_with_another_recording_says_which_note_that_one_is() -> None:
+    pinned = f'role = "kalimba", hash = "{GONE}", why = "it", root = "C5", cents = 8'
+    take = f'sound = {{ {pinned} }}\n[variants.low.voices.kalimba.sound]\nhash = "{OTHER}"\n'
+    with pytest.raises(score.ScoreError, match="variant low, voice kalimba: a recording that"):
+        score.load_text(f"{TUNE}{take}")
+    low, _ = score.variant_of(score.load_text(f'{TUNE}{take}root = "A4"\n'), "low")
+    # In tune as it is: it isn't the first one that was 8 cents sharp.
+    assert low.voice("kalimba").sound == score.Sound("kalimba", hash=OTHER, why="it", root="A4")
+
+
+@pytest.mark.req("REQ-BEN-25")
+@pytest.mark.req("REQ-BEN-09")
+def test_a_tune_on_a_recording_passes_its_checks(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    note = add_sample(conn, tmp_path / "lib", "Sansula.wav", [], freq=523.25, seconds=1.0)
+    monkeypatch.setattr(render, "load", lambda _: tune(note))
+    outcome = render.run("BM-TUNE", cfg_for(tmp_path), runner(), conn, engine="supercollider")
+    measured = {m["name"]: m for m in outcome.report["measurements"]}  # type: ignore[attr-defined]
+    assert [m for m in measured.values() if not m["passed"]] == []
+    assert "slide: kalimba pitch error once a glide settles (cents)" in measured
+    # It isn't made of one note's harmonics, so there is no aliasing to measure.
+    assert not [name for name in measured if name.startswith("aliasing")]
+    kalimba = outcome.report["kit"][0]  # type: ignore[index]
+    assert kalimba["gain_db"] != 0  # levelled on a note it plays
+
+
+@pytest.mark.req("REQ-BEN-25")
+@pytest.mark.req("REQ-BEN-10")
+def test_only_supercollider_plays_a_tune_on_a_recording_so_far() -> None:
+    track = score.load_text(
+        TUNE.replace("bars = 1\n", 'bars = 1\nsections = [{ name = "All", bars = [1, 1], '
+                     'play = ["kalimba"] }]\n')
+        + f'sound = {{ role = "kalimba", hash = "{GONE}", why = "it", root = "C5" }}\n'
+    )  # fmt: skip
+    assert track.supercollider_only == "a recording played as an instrument"
+
+
+# --- where a pinned sound starts and came from (REQ-BEN-16) -------------------------------
+
+
+SHOUT = """
+id = "BM-SHOUT"
+title = "A word from a sentence"
+bpm = 120
+bars = 1
+[voices.word]
+grid = "x . . . x . . . x . . . x . . ."
+"""
+
+
+def word(digest: str, more: str) -> score.Score:
+    return score.load_text(
+        f'{SHOUT}sound = {{ role = "vocal", hash = "{digest}", why = "its last word", {more} }}\n'
+    )
+
+
+@pytest.mark.req("REQ-BEN-16")
+def test_a_pinned_sound_can_start_partway_into_its_recording(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = add_sample(conn, tmp_path / "lib", "A question.wav", [], seconds=1.0)
+    loaded = word(line, "start = 0.25")
+    (choice,) = kit.choose(loaded, conn, tmp_path / "data")
+    assert choice.params == {"start": 11025.0, "attack": kit.START_FADE_S}  # no click
+    # Its level is measured on what plays of it.
+    cut = render._sound_file(choice, tmp_path / "staging")
+    whole, rate = audio.read(Path(choice.path))
+    heard, _ = audio.read(cut)
+    assert rate == RATE and len(heard) == len(whole) - 11025
+    assert np.allclose(heard[100:], whole[11125:], atol=1e-6) and abs(heard[0, 0]) < 1e-6
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run("BM-SHOUT", cfg_for(tmp_path), runner(), conn, engine="supercollider")
+    assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+    late = kit.choose(word(line, "start = 3"), conn, tmp_path / "data")[0]
+    with pytest.raises(
+        sc.RenderError, match=r"starts 3.00 s into its recording, which is only 1.0"
+    ):
+        render._sound_file(late, tmp_path / "staging")
+    assert loaded.digest() != word(line, "start = 0.5").digest()
+
+
+@pytest.mark.req("REQ-BEN-16")
+def test_another_file_of_the_same_sound_plays_before_any_search(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    lib, data = tmp_path / "lib", tmp_path / "data"
+    preview = add_sample(conn, lib, "A question.preview.ogg.wav", [], seconds=0.5)
+    add_sample(conn, lib, "Somebody else.wav", [("role", "vocal")])  # what a search would find
+    fetched(conn, preview, "610528")
+    loaded = word(GONE, 'from = "freesound 610528", start = 0.1')
+    (choice,) = kit.choose(loaded, conn, data)
+    assert choice.digest == preview and choice.licence == "cc0"
+    assert choice.params["start"] == 4410  # the pin's own details hold for the same sound
+    assert choice.reason == (
+        f"picked: its last word; the file it pins, {GONE[:12]}, isn't in the catalogue, "
+        "so another file of freesound 610528 plays"
+    )
+    assert kit.covered(conn, data, loaded.voice("word"))
+    # Where it came from is for fetching it: the score's hash is about its sound.
+    assert loaded.digest() == word(GONE, "start = 0.1").digest()
+    # Without either, a search finds another, which starts at its own beginning.
+    other = word(GONE, 'from = "freesound 4", start = 0.1')
+    (found,) = kit.choose(other, conn, data)
+    assert found.label == "Somebody else.wav" and found.params == {}
+    assert not kit.covered(conn, data, other.voice("word"))  # it isn't the sound it names
+    kept = {"word": kit.Kept(found.digest, found.label, "catalogue: best", "feedfacefeedface")}
+    (again,) = kit.choose(other, conn, data, keep=kept)
+    assert again.digest == found.digest and again.params == {}  # and so when it is kept
+
+
+@pytest.mark.req("REQ-BEN-16")
+def test_a_take_that_plays_another_sound_leaves_behind_what_the_first_one_was() -> None:
+    """Where it came from and where it starts are true of the score's recording alone."""
+    pinned = f'role = "vocal", hash = "{GONE}", why = "its last word"'
+    loaded = score.load_text(
+        f"""{SHOUT}sound = {{ {pinned}, from = "freesound 4", start = 0.5 }}
+[variants.another.voices.word.sound]
+hash = "{OTHER}"
+why = "another word"
+[variants.shouted.voices.word.sound]
+hash = ""
+synth = "mph_shout"
+[variants.later.voices.word.sound]
+start = 0.7
+"""
+    )
+
+    def plays(take: str) -> score.Sound:
+        return score.variant_of(loaded, take)[0].voice("word").sound
+
+    assert plays("another") == score.Sound("vocal", hash=OTHER, why="another word")
+    assert plays("shouted") == score.Sound("vocal", synth="mph_shout", why="its last word")
+    assert plays("synth-kit") == score.Sound("vocal", synth="auto")
+    same = plays("later")  # the same recording, from further in
+    assert (same.hash, same.source, same.start) == (GONE, "freesound 4", 0.7)
+
+
+# --- a break: its own tempo, and mph's own drums (REQ-BEN-05) -----------------------------
+
+
+CHOPPED = """
+id = "BM-CHOP"
+title = "A chopped break"
+bpm = 128
+bars = 1
+[voices.break]
+slices = [1, 2, 3, 4, 1, 6, 7, 8]
+"""
+
+
+@pytest.mark.req("REQ-BEN-05")
+@pytest.mark.req("REQ-BEN-16")
+def test_a_break_is_chopped_by_the_tempo_its_score_gives(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The catalogue may not have measured it, or may have read it at half its speed."""
+    loop = add_sample(conn, tmp_path / "lib", "Live kit.wav", [], form="loop", seconds=5.4)
+    pin = f'role = "break", hash = "{loop}", why = "a live kit"'
+    untimed = score.load_text(f"{CHOPPED}sound = {{ {pin} }}\n")
+    (choice,) = kit.choose(untimed, conn, tmp_path / "data")
+    assert choice.reason.endswith("has no known tempo to slice it by")
+    loaded = score.load_text(f"{CHOPPED}sound = {{ {pin}, bpm = 90 }}\n")
+    (choice,) = choices = kit.choose(loaded, conn, tmp_path / "data")
+    assert (choice.digest, choice.bpm) == (loop, 90.0)
+    slices, rate, native = render._slicing(loaded, choices)
+    assert len(slices) == 8 and rate == pytest.approx(128 / 90) and native == RATE
+    # An eighth at 90 bpm along, give or take the snap to an onset.
+    snap = (audio.ONSET_SNAP_S + 0.002) * RATE
+    assert slices[1].start == pytest.approx(60 / 90 / 2 * RATE, abs=snap)
+    slow = score.load_text(f"{CHOPPED}sound = {{ {pin}, bpm = 60 }}\n")
+    _, faster, _ = render._slicing(slow, kit.choose(slow, conn, tmp_path / "data"))
+    assert faster == pytest.approx(128 / 60)  # as it says, not doubled to sit near the track
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run("BM-CHOP", cfg_for(tmp_path), runner(), conn, engine="supercollider")
+    assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+
+
+@pytest.mark.req("REQ-BEN-05")
+def test_mphs_own_drums_stand_in_for_a_break_in_supercollider_only(tmp_path: Path) -> None:
+    loaded = score.load("BM-DRUM-09")
+    choices = kit.choose(loaded, None, tmp_path)
+    assert [c.synthdef for c in choices] == ["mph_break"]
+    assert choices[0].reason == "synth fallback: no catalogue"
+    bundles = sc.build(sc.Plan(loaded, choices, 48000, tmp_path / "d"), score.events(loaded))
+    hits = [args_of(m) for m in started(bundles, "mph_break")]
+    written = [e.slice for e in score.events(loaded)]
+    assert [h["slice"] for h in hits] == written and len(set(written)) > 4
+    assert {h["step"] for h in hits} == {loaded.step_s}
+    outcome = render.run("BM-DRUM-09", cfg_for(tmp_path), runner(), None, home=tmp_path)
+    assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+    cfg = cfg_for(tmp_path)
+    with pytest.raises(kit.KitError, match=r"needs a break loop in the catalogue, .* for Renoise"):
+        render.run("BM-DRUM-09", cfg, runner(), None, home=renoise_ready(tmp_path, cfg))

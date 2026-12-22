@@ -51,6 +51,44 @@ it.
 - A sound can have two analysis rows, so a `sql` join on `analysis` can list
   it twice; use DISTINCT.
 
+## A free sound from Freesound
+
+Dean asked for these, for voices and for an instrument
+(examples/projects/acid-clave, 2026-12-22). `mph catalogue fetch freesound
+WORDS --clear-only` finds them on Dean's Mac, where the keys are; a cloud copy
+hears their public previews once its network allows `cdn.freesound.org`.
+- **A licence tag says what the uploader claimed, not what they own.** Seven
+  "CC0" drum breaks fetched on 2026-12-22 were the Amen and the Apache, cut
+  from commercial records. Take a break or a phrase only when its page says
+  that the uploader played, sang or recorded it. Read the page for wishes
+  too: one asks that the samples aren't passed on as they are, and mph never
+  does (it keeps a hash and fetches).
+- **Pin the original, and say where it is:** `hash`, `from = "freesound
+  <id>"`, and in a part the `licence` and `credit` too (REQ-BEN-16,
+  REQ-PRT-01). The preview is another file with another hash, and it plays
+  where the original isn't.
+- **One good note is an instrument** (REQ-BEN-25). Look for a single clean
+  note, soft or held, with little room on it, and measure it, since a name
+  gives the note but not how far off it is:
+
+  ```sh
+  uv run python - note.wav 400 700 <<'PY'   # and the range to look in, in Hz
+  import math, sys
+  from mph.bench import audio
+  data, rate = audio.read(sys.argv[1])
+  held = data[rate // 10 : rate // 2]       # past its attack
+  hz = audio.pitch_hz(held, rate, float(sys.argv[2]), float(sys.argv[3]))
+  print(f"{69 + 12 * math.log2(hz / 440):.2f}")   # a MIDI note: 71.98 is C5, 2 cents flat
+  PY
+  ```
+
+  A hundredth of that number is a cent: the nearest whole note is the `root`,
+  and what is left over the `cents`.
+- **A loop's tempo** is its beats over its length: 8 beats in 5.332 s is
+  90.02 BPM. Write it as the sound's `bpm`, since the catalogue may read half
+  or twice that. A break plays at the track's tempo as a sped-up record does,
+  so at 128 BPM that one is 1.42 times as fast and six semitones higher.
+
 ## Pin what you pick
 
 A voice can pin one sound:

@@ -25,6 +25,7 @@ from tests.parts.samples import write_parts
 BRIEF = 'level = 1\nstyles = { detroit-techno = 1 }\ncode = "DEMOG"\n'
 TRACK, BLOCK = "BM-DEMOG-05", "BM-DEMOG-01"
 SC_ON_PATH = {"sclang": "/usr/bin/sclang", "scsynth": "/usr/bin/scsynth"}
+REPO_PARTS = registry.ROOT
 
 
 @pytest.fixture
@@ -85,19 +86,20 @@ def test_assemble_writes_the_project_and_says_what_to_do_next(
 
 @pytest.mark.req("REQ-ASM-01")
 def test_an_example_is_assembled_only_when_it_is_named(
-    tmp_path: Path, mine: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, mine: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     example = projects.EXAMPLES / "acid-clave"
     before = files(example)
     assert run(tmp_path, "assemble", examples=True) == 0  # from these parts it would differ
     out = capsys.readouterr().out
     assert "night-drive: level 1" in out and example.name not in out
-    assert run(tmp_path, "assemble", example.name, "--explain", examples=True) == 0
-    assert f"{example.name}: level 1" in capsys.readouterr().out
-    assert files(example) == before
     (mine / projects.BRIEF_FILE).unlink()
     assert run(tmp_path, "assemble", examples=True) == 0
     assert "no project of yours has a brief" in capsys.readouterr().out
+    monkeypatch.setattr(registry, "ROOT", REPO_PARTS)  # it pins parts of the repo's
+    assert run(tmp_path, "assemble", example.name, "--explain", examples=True) == 0
+    assert f"{example.name}: level 1" in capsys.readouterr().out
+    assert files(example) == before
 
 
 @pytest.mark.req("REQ-ASM-01")

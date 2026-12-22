@@ -27,6 +27,16 @@ def test_a_pattern_of_several_bars_turns_to_start_with_its_section() -> None:
 
 
 @pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-MIX-07")
+def test_what_a_pattern_throws_turns_with_it() -> None:
+    body = {"grid": FOUR, "throws": {"echo": f"{FOUR} | {LAST}", "hall": FOUR}}
+    assert fit.repeats_every(body) == 2  # one bar of notes, but its throws take two
+    turned = fit.rotated(body, 1)
+    assert turned == {"grid": FOUR, "throws": {"echo": f"{LAST} | {FOUR}", "hall": FOUR}}
+    assert body["throws"] == {"echo": f"{FOUR} | {LAST}", "hall": FOUR}  # the part is as it was
+
+
+@pytest.mark.req("REQ-ASM-09")
 def test_a_pulse_and_phrases_start_where_they_are_cued() -> None:
     for body in ({"pulse": 3}, {"phrases": {"call": {"notes": "A1 | B1", "gate": "x | x"}}}):
         assert fit.repeats_every(body) == 1
@@ -99,35 +109,3 @@ def test_a_closed_hat_rests_where_the_open_hat_plays() -> None:
     assert every_other["grid"] == f"{SIXTEENTHS} | {'x ' * 14}. x"
     assert fit.clear_of({"grid": FOUR}, [{"grid": OFFBEATS}]) == {"grid": FOUR}
     assert fit.clear_of(hat, []) == hat and fit.clear_of({"pulse": 2}, [hat]) == {"pulse": 2}
-
-
-# --- knobs -------------------------------------------------------------------------------
-
-
-@pytest.mark.req("REQ-ASM-09")
-def test_a_knob_sets_a_voices_field_or_its_synths_parameter() -> None:
-    voice = {"grid": FOUR, "sound": {"synth": "mph_kick"}, "params": {"decay": 0.3, "tune": 50}}
-    turned, lost = fit.with_knobs(voice, {"gain_db": -3, "decay": 0.5})
-    assert turned == {**voice, "gain_db": -3, "params": {"decay": 0.5, "tune": 50}}
-    assert lost == [] and voice["params"] == {"decay": 0.3, "tune": 50}  # the part stays as it was
-    sampled = {"grid": FOUR, "sound": {"role": "kick"}}
-    assert fit.with_knobs(sampled, {"decay": 0.5, "drop": 0.1}) == (
-        {**sampled, "drop": 0.1},
-        ["decay"],
-    )
-
-
-@pytest.mark.req("REQ-ASM-09")
-def test_the_briefs_knobs_go_into_the_voice_everywhere_or_in_one_section() -> None:
-    found = samples.assembled(
-        registry_of(*samples.groove()),
-        form=["groove 16", "drop 16"],
-        knobs={"bass": {"cutoff": 300, "gain_db": -2}, "drop": {"bass": {"cutoff": 900}}},
-    )
-    voices = found.track["voices"]
-    assert voices["bass"]["params"]["cutoff"] == 300
-    assert voices["bass_drop"]["params"]["cutoff"] == 900
-    assert voices["bass"]["gain_db"] == voices["bass_drop"]["gain_db"] == -2
-    assert "cutoff at 900" in " ".join(
-        next(v for v in found.voices if v.name == "bass_drop").fitted
-    )

@@ -84,12 +84,13 @@ uv run mph bench render --all
 ```
 
 Every take of every benchmark that is on and has something new. From a
-fresh clone with no samples and no Renoise it took 8 minutes in a cloud
-copy. It skips the Renoise takes, and six benchmarks say what they need
-instead and make the command exit 1: BM-DRUM-09 slices a breakbeat loop
-from your catalogue ([grade 4](grade-04-your-sounds.md) fetches one), and
-remix 1 (BM-LTDJ-01 to 05) plays stems of the song, which you make from
-your own copy ([grade 9](grade-09-stems-and-fitting.md)).
+fresh clone with no samples and no Renoise it takes about a quarter of an
+hour. It skips the Renoise takes, and five benchmarks say what they need
+instead and make the command exit 1: remix 1 (BM-LTDJ-01 to 05) plays stems
+of the song, which you make from your own copy
+([grade 9](grade-09-stems-and-fitting.md)). Drums you have no samples for
+play mph's synths, and so does the breakbeat that BM-DRUM-09 slices, until
+[grade 4](grade-04-your-sounds.md) finds you a loop.
 
 A take you resolved isn't rendered again; a take you haven't rated, or
 left unresolved, renders again once its score, the render code or its
@@ -107,7 +108,7 @@ More: [getting-started.md, "Then the rest"](../../getting-started.md#then-the-re
 | [north-star](../../../examples/projects/north-star/README.md) | a West African bell pattern on a triplet grid over a 909, and the uneven feel of jembe drumming |
 | [love-train-remix-1-free-synthesised](../../../examples/projects/love-train-remix-1-free-synthesised/README.md) | a whole 8-minute track and four blocks cut from it, every sound synthesised ([grade 6](grade-06-a-whole-track.md) works on it) |
 | [love-train-remix-1-detroit-x-jersey](../../../examples/projects/love-train-remix-1-detroit-x-jersey/README.md) | the same remix with the song's own vocals and horn, for your own listening only |
-| [acid-clave](../../../examples/projects/acid-clave/README.md) | a track mph put together itself, from a brief of a few lines and parts of the projects above ([grade 7](grade-07-briefs-and-parts.md) makes one) |
+| [acid-clave](../../../examples/projects/acid-clave/README.md) | what a SuperCollider take can do, in under two minutes, with the bars where you hear each: spoken words, a tune on one recorded note, a 303 with every knob turning, a phaser, echoes that bend. mph put it together itself from a brief and parts ([grade 7](grade-07-briefs-and-parts.md) makes one) |
 | effects, vocals, delivery-and-professional-qa | plans with no scores yet: `uv run mph projects show effects` |
 
 Each score names its spec item in its first line, where "Hear" says what

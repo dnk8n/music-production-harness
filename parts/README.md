@@ -9,7 +9,7 @@ is a TOML file, and its id is its path here without `.toml`:
 
 | Kind | Holds | Its `body` is written as |
 |---|---|---|
-| `pattern` | one role's notes | a score's voice table without its sound or mix |
+| `pattern` | one role's notes, and which of them are thrown into an effect | a score's voice table without its sound or mix, and its `throws` |
 | `sound` | how a role sounds | a voice's `sound`, `params`, `seconds`, `gain_db` and `renoise` |
 | `mix` | strips, automation, sends, sidechain, master | `voices.<role>.mix` and `.automate`, `sends`, `sidechain`, `master` |
 | `form` | sections and the roles in each | a score's `sections` |
@@ -32,6 +32,26 @@ stars = 5                           # Dean's stars for that take
 
 [body]
 grid = "X . . . X . . . X . . . X . . ."
+```
+
+A sound that plays a recording holds only its hash and what is true of it, and
+a free one also says where it is, its licence and whom to credit. A part with
+a recording from a free source doesn't load without both:
+
+```toml
+kind = "sound"
+role = "kalimba"
+pitched = true                      # it plays notes
+licence = "cc0"
+credit = "A name by its maker, https://freesound.org/s/12345/"
+
+[body.sound]
+role = "kalimba"
+hash = "<the file's 64 hex digits>"
+from = "freesound 12345"            # mph projects fill fetches it from there
+root = "C5"                         # the note it sounds at
+cents = -11                         # and how far above that it is, or below
+why = "one soft note"
 ```
 
 `mph parts backfill` makes them from the takes Dean passed (REQ-PRT-03), with

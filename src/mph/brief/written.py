@@ -20,11 +20,13 @@ from mph.brief.choose import Choice
 from mph.parts.write import key, value
 
 WIDTH = 88  # columns a comment wraps at
-SUBTABLES = frozenset({"renoise", "phrases"})  # a voice's tables written on lines of their own
+# Tables written on lines of their own, in a voice, a send or the master.
+SUBTABLES = frozenset({"renoise", "phrases", "knobs", "automate"})
 LAID_OUT = ("sections", "voices", "sends", "sidechain", "master")  # written after the rest
 NEEDS = {
     "synth": "Nothing the repo can't hold: every sound is synthesised.",
-    "free": "Nothing the repo can't hold: every sound is synthesised.",
+    "free": "A few free recordings, which `mph projects fill` fetches (REQ-PRJ-05): until then "
+    "mph's own synths play their parts. Every other sound is synthesised.",
     "library": "The sounds its parts name, from the catalogue (`mph catalogue scan`).",
 }
 
@@ -86,6 +88,8 @@ def _voice_comment(voice: Voice) -> list[str]:
         says.append("its sound is a stand-in, mph's own synth for its role")
     else:
         says.append(f"its sound is {came_from(voice.sound)}")
+        if credit := voice.sound.part.credit:
+            says.append(f"the recording is {credit} ({voice.sound.part.licence})")
     for choice, kind in ((voice.pattern, "pattern"), (voice.sound, "sound")):
         if choice is not None and choice.stand_in:
             says.append(f"its {kind} is a stand-in, since no {kind} fits the brief's styles")

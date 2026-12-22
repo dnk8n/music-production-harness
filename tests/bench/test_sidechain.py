@@ -244,6 +244,23 @@ sound = { synth = "mph_singer" }
 
 
 @pytest.mark.req("REQ-BEN-12")
+def test_a_spoken_line_rides_on_the_pump_and_a_chopped_word_is_part_of_the_music() -> None:
+    spoken = """
+[voices.asked]
+grid = "X . . . . . . . . . . . . . . ."
+sound = { role = "vocal", words = ["question"] }
+
+[voices.chop]
+grid = "X X . X X . X . X X . X X . X ."
+sound = { role = "hey", synth = "mph_shout" }
+"""
+    text = DUCKED + spoken
+    assert render.riding(score.load_text(text)) == {"asked"}
+    ducked = text.replace('targets = ["pad"]', 'targets = ["pad", "asked"]')
+    assert render.riding(score.load_text(ducked)) == set()
+
+
+@pytest.mark.req("REQ-BEN-12")
 def test_mix_levels_are_compared_in_windows_after_each_hit_weighted_as_loudness() -> None:
     t = np.arange(RATE) / RATE
     dry = (0.3 * np.sin(2 * np.pi * 220 * t))[:, None].repeat(2, axis=1)

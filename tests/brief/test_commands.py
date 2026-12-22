@@ -119,6 +119,19 @@ def test_a_brief_that_cant_be_assembled_writes_nothing_and_exits_1(
     assert files(mine) == before and not runs.path_of(tmp_path / "data").exists()
 
 
+@pytest.mark.req("REQ-ASM-13")
+@pytest.mark.parametrize("action", [("assemble",), ("brief", "check")])
+def test_a_knob_that_cant_be_read_stops_a_check_as_it_stops_an_assembly(
+    tmp_path: Path, mine: Path, capsys: pytest.CaptureFixture[str], action: tuple[str, ...]
+) -> None:
+    (mine / projects.BRIEF_FILE).write_text(f"{BRIEF}[knobs.bass]\ncutoff = [0, 900]\n")
+    before = files(mine)
+    assert run(tmp_path, *action, "night-drive") == 2
+    said = capsys.readouterr().err
+    assert "[knobs.bass] cutoff needs a frequency from 10 to 30000 Hz, not 0" in said
+    assert files(mine) == before
+
+
 @pytest.mark.req("REQ-ASM-04")
 def test_explain_writes_nothing_and_logs_nothing(
     tmp_path: Path, mine: Path, capsys: pytest.CaptureFixture[str]

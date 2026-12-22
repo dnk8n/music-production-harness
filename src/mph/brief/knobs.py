@@ -21,6 +21,7 @@ from typing import Any
 from mph.bench import kit, sc
 from mph.bench import mix as mixing
 from mph.bench.score import CHANCES
+from mph.brief import harmony
 from mph.brief.assembly import Voice, Work
 from mph.brief.forms import Section
 from mph.brief.turns import Knob, Turns, between, placed, said, written
@@ -35,12 +36,12 @@ def asked(work: Work, section: Section, role: str) -> dict[str, Knob]:
     """What the brief sets a role's knobs to in one section."""
     found: dict[str, Knob] = {}
     for name, raw in work.brief.knobs.get(role, {}).items():
-        whole = placed(raw, 1, work.bars, f"[knobs.{role}] {name}")
+        whole = placed(name, raw, 1, work.bars)
         found[name] = between(whole, name, section.first, section.last)
     key = f"{section.name}.{role}"
     own = next((k for k in work.brief.knobs if k.lower() == key.lower()), "")
     for name, raw in work.brief.knobs.get(own, {}).items():
-        found[name] = placed(raw, section.first, section.last, f"[knobs.{own}] {name}")
+        found[name] = placed(name, raw, section.first, section.last)
     return found
 
 
@@ -73,7 +74,7 @@ def controls(table: Mapping[str, Any], role: str) -> Mapping[str, float]:
     if not name or "slices" in table:
         return {}
     try:
-        return sc.knobs_of(name)
+        return sc.knobs_of(name, notes=harmony.pitched(table))
     except sc.RenderError:
         return {}
 

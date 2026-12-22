@@ -165,6 +165,7 @@ def test_generators_are_lent_one_per_sounding_note() -> None:
 def test_the_probes_quiet_a_singing_voice() -> None:
     assert {"breath", "waver", "hiss", "vibrato"} <= set(render.PROBE_PARAMS)
     assert all(render.PROBE_PARAMS[k] == 0.0 for k in ("breath", "waver", "hiss", "vibrato"))
+    assert render.PROBE_PARAMS["attack"] < 0.2  # up before it is measured, from 0.2 s on
     assert render.STEADY_PARAMS == {"vibrato": 0.0, "waver": 0.0}  # the glide probe's
     defs = sc.synthdef_source()
     for synth in ("mph_singer", "mph_vocoder"):

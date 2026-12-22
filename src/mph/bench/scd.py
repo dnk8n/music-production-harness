@@ -171,7 +171,7 @@ def runner_text(title: str, plan: Plan) -> str:
     }.
 // Change a synth, a note or a level, and run it again.
 (
-var here = thisProcess.nowExecutingPath.dirname;
+var here = File.realpath(thisProcess.nowExecutingPath).dirname;  // whole, however it was named
 var root = here.dirname;  // the take's bundle: sound files are named from it
 var defs = here +/+ "{DEFS}";
 var oscFile = here +/+ "score.osc";

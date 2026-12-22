@@ -114,7 +114,26 @@ def test_a_break_and_a_clip_have_no_knobs(plays: str) -> None:
         )
 
 
+@pytest.mark.req("REQ-BEN-24")
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_what_isnt_a_number_never_reaches_a_synth(value: str) -> None:
+    with pytest.raises(score.ScoreError, match=f"acid, params: drive needs a number, not {value}"):
+        turning("drive = 3", f"drive = {value}")
+
+
 # --- what SuperCollider is told -----------------------------------------------------------
+
+
+@pytest.mark.req("REQ-BEN-24")
+def test_a_bells_pitch_turns_in_octaves_since_it_plays_no_notes(tmp_path: Path) -> None:
+    bell = score.load_text(
+        'id = "X"\nbpm = 120\nbars = 2\n[voices.bell]\nsound = { synth = "mph_bell" }\n'
+        'grid = "x . . . . . . . . . . . . . . ."\nknobs = { freq = [[1, 400], [3, 1600]] }\n'
+    )
+    choices = kit.choose(bell, None, tmp_path)
+    sc.check_knobs(bell, choices)
+    bundles = sc.build(sc.Plan(bell, choices, 48000, tmp_path / "d"), score.events(bell))
+    assert [args_of(m)["freq"] for m in started(bundles, "mph_bell")] == [400, 800]
 
 
 @pytest.mark.req("REQ-BEN-24")
@@ -141,6 +160,9 @@ def test_a_knob_its_synth_hasnt_got_is_refused(tmp_path: Path) -> None:
     has = r"it has accent, cutoff, decay, drive, envmod, glide, resonance, square\)"
     with pytest.raises(sc.RenderError, match=f"acid turns amp, and mph_acid .*{has}"):
         sc.check_knobs(louder, kit.choose(louder, None, tmp_path))
+    higher = turning("square = [[1, 0], [3, 0], [3, 1]]", "freq = [[1, 65], [5, 130]]")
+    with pytest.raises(sc.RenderError, match=r"acid turns freq, and mph_acid has no such knob"):
+        sc.check_knobs(higher, kit.choose(higher, None, tmp_path))
     # A synth that stands in for a recording that isn't here takes what it can.
     away = score.load_text(
         'id = "X"\nbpm = 120\nbars = 1\n[voices.shout]\n'
@@ -149,6 +171,28 @@ def test_a_knob_its_synth_hasnt_got_is_refused(tmp_path: Path) -> None:
     )
     sc.check_knobs(away, kit.choose(away, None, tmp_path))
     assert sc.controls_of("mph_shout").get("rate") is None
+
+
+@pytest.mark.req("REQ-BEN-24")
+def test_a_stand_in_plays_as_short_as_the_recording_would(tmp_path: Path) -> None:
+    """A synth has no `dur`, the sampler's length: its gate closes instead."""
+    chopped = score.load_text(
+        'id = "BM-CHOP"\nbpm = 120\nbars = 2\n[voices.chop]\n'
+        'grid = "x . . . x . . . . . . . . . . ."\n'
+        "knobs = { dur = [[1, 0.25], [2, 0.25], [2, 0.1], [3, 0.1]] }\n"
+        f'sound = {{ role = "vocal", hash = "{"ab" * 32}", why = "a word" }}\n'
+    )
+    plan = plan_for(tmp_path, chopped)
+    bundles = sc.build(plan, score.events(chopped))
+    assert len(started(bundles, "mph_shout")) == 4
+    closed = [(b.time_s, m.args) for b in bundles for m in b.messages if m.address == "/n_set"]
+    assert [round(at, 6) for at, _ in closed] == [0.25, 0.75, 2.1, 2.6]
+    assert [args for _, args in closed] == [(sc.FIRST_NODE + n, "gate", 0) for n in range(4)]
+    # The recording itself has a `dur`, so nothing has to close its gate.
+    there = replace(plan.choices[0], path=str(tmp_path / "word.wav"), synthdef="mph_play1")
+    sampled = sc.build(replace(plan, choices=(there,)), score.events(chopped))
+    assert [args_of(m)["dur"] for m in started(sampled, "mph_play1")] == [0.25, 0.25, 0.1, 0.1]
+    assert not [m for b in sampled for m in b.messages if m.address == "/n_set"]
 
 
 @pytest.mark.req("REQ-BEN-24")

@@ -109,6 +109,8 @@ def test_a_tune_without_its_recording_plays_a_synth_and_never_searches(
         ('root = "C5", cents = 140', "up to 100 either way"),
         ("cents = 20", "cents is how far a recording is above its root: give one"),
         ('root = "C5", start = -1', "start is seconds from 0"),
+        ('root = "C5", start = inf', "start is seconds from 0"),
+        ('root = "C5", cents = nan', "up to 100 either way"),
         ('root = "C5", from = "Freesound"', 'like "freesound 331047", not'),
         ('root = "C5", bpm = 90', "a sound's bpm is for a break that is chopped"),
     ],
@@ -180,9 +182,9 @@ grid = "x . . . x . . . x . . . x . . ."
 """
 
 
-def word(digest: str, more: str) -> score.Score:
+def word(digest: str, more: str, why: str = "its last word") -> score.Score:
     return score.load_text(
-        f'{SHOUT}sound = {{ role = "vocal", hash = "{digest}", why = "its last word", {more} }}\n'
+        f'{SHOUT}sound = {{ role = "vocal", hash = "{digest}", why = "{why}", {more} }}\n'
     )
 
 
@@ -203,12 +205,12 @@ def test_a_pinned_sound_can_start_partway_into_its_recording(
     monkeypatch.setattr(render, "load", lambda _: loaded)
     outcome = render.run("BM-SHOUT", cfg_for(tmp_path), runner(), conn, engine="supercollider")
     assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
-    late = kit.choose(word(line, "start = 3"), conn, tmp_path / "data")[0]
-    with pytest.raises(
-        sc.RenderError, match=r"starts 3.00 s into its recording, which is only 1.0"
-    ):
-        render._sound_file(late, tmp_path / "staging")
     assert loaded.digest() != word(line, "start = 0.5").digest()
+    # Past its end there is nothing to play, whatever plays it.
+    for late in (word(line, "start = 3"), tune(line, 'root = "C5", start = 3')):
+        monkeypatch.setattr(render, "load", lambda _, late=late: late)
+        with pytest.raises(sc.RenderError, match=r"starts 3.00 s into .* which is only 1.00 s"):
+            render.run(late.id, cfg_for(tmp_path), runner(), conn, engine="supercollider")
 
 
 @pytest.mark.req("REQ-BEN-16")
@@ -228,6 +230,8 @@ def test_another_file_of_the_same_sound_plays_before_any_search(
         "so another file of freesound 610528 plays"
     )
     assert kit.covered(conn, data, loaded.voice("word"))
+    sentence = word(GONE, 'from = "freesound 610528", start = 0.1', why="Its last word.")
+    assert kit.choose(sentence, conn, data)[0].reason.startswith("picked: Its last word; the file")
     # Where it came from is for fetching it: the score's hash is about its sound.
     assert loaded.digest() == word(GONE, "start = 0.1").digest()
     # Without either, a search finds another, which starts at its own beginning.

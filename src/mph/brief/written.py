@@ -25,8 +25,8 @@ SUBTABLES = frozenset({"renoise", "phrases", "knobs", "automate"})
 LAID_OUT = ("sections", "voices", "sends", "sidechain", "master")  # written after the rest
 NEEDS = {
     "synth": "Nothing the repo can't hold: every sound is synthesised.",
-    "free": "A few free recordings, which `mph projects fill` fetches (REQ-PRJ-05): until then "
-    "mph's own synths play their parts. Every other sound is synthesised.",
+    "free": "A few free recordings, which `mph projects fill` fetches: until then mph's own "
+    "synths play their parts. Every other sound is synthesised.",
     "library": "The sounds its parts name, from the catalogue (`mph catalogue scan`).",
 }
 

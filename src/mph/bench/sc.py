@@ -71,11 +71,12 @@ WIRE_BUFFERS = 1024  # the acid voice's additive saw needs more than the default
 NOT_STARTED = ("FAILURE IN SERVER /s_new", "alloc failed")
 DONE = "compiled.ok"
 CHORD_NODE = 10_000_000  # a chord's other notes: 10,000,000 + 8 x its first note's node + k
-# The controls mph sets on every note or hit itself, so they are no knobs.
-SET_PER_NOTE = frozenset(
-    {"out", "buf", "amp", "gate", "freq", "acc", "seed", "rid", "part"}
-    | {"root", "start", "slice", "step"}
+# The controls mph sets on every hit itself, and those it sets on every note as well, so
+# they are no knobs. A drum plays no notes, so a bell's own pitch is one.
+SET_PER_HIT = frozenset(
+    {"out", "buf", "amp", "gate", "seed", "rid", "root", "start", "slice", "step"}
 )
+SET_PER_NOTE = SET_PER_HIT | {"freq", "acc", "part"}
 
 
 class RenderError(RuntimeError):
@@ -119,10 +120,11 @@ def controls_of(synthdef: str) -> Mapping[str, float]:
     return MappingProxyType(controls)
 
 
-def knobs_of(synthdef: str) -> Mapping[str, float]:
+def knobs_of(synthdef: str, *, notes: bool) -> Mapping[str, float]:
     """The controls of a synth that a knob can turn (REQ-BEN-24): all but those
-    mph sets on each note itself, such as its pitch and its level."""
-    return {k: v for k, v in controls_of(synthdef).items() if k not in SET_PER_NOTE}
+    mph sets on each hit or note itself, such as its level, and a note's pitch."""
+    own = SET_PER_NOTE if notes else SET_PER_HIT
+    return {k: v for k, v in controls_of(synthdef).items() if k not in own}
 
 
 def check_knobs(score: Score, choices: Sequence[Choice]) -> None:
@@ -130,14 +132,14 @@ def check_knobs(score: Score, choices: Sequence[Choice]) -> None:
     sample (REQ-BEN-24). A synth that stands in for a recording that isn't here
     takes what it can."""
     for voice, choice in zip(score.voices, choices, strict=True):
-        if not (choice.is_sample or voice.sound.synth):
+        if not (choice.is_sample or voice.sound.synth) or not voice.knobs:
             continue
+        has = knobs_of(choice.synthdef, notes=voice.melodic)
         for lane in voice.knobs:
-            if lane.target not in knobs_of(choice.synthdef):
-                has = ", ".join(sorted(knobs_of(choice.synthdef)))
+            if lane.target not in has:
                 raise RenderError(
                     f"{score.id}: {voice.name} turns {lane.target}, and {choice.synthdef} has "
-                    f"no such knob (it has {has})"
+                    f"no such knob (it has {', '.join(sorted(has))})"
                 )
 
 
@@ -241,6 +243,17 @@ def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, node: int) -> 
     elif voice.seconds:
         args += ["dur", voice.seconds]
     return args
+
+
+def _cut(plan: Plan, index: int, event: Event, node: int) -> list[Bundle]:
+    """The end of a hit by a synth that stands in for a recording whose ``dur``
+    knob says how long to play: a synth has no such control, so its gate closes
+    then (REQ-BEN-24)."""
+    seconds = dict(event.knobs).get("dur", 0.0)
+    if plan.choices[index].is_sample or not seconds:
+        return []
+    end = round((event.time_s + seconds) * plan.rate) / plan.rate
+    return [Bundle(end, (Message("/n_set", (node, "gate", 0)),))]
 
 
 def hz(pitch: int) -> float:
@@ -426,7 +439,7 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
         args = _hit_args(plan, n, voice, event, node)
         messages.append(Message("/s_new", (name, node, TAIL, VOICES_GROUP, *args)))
         messages += _duck(plan, event)
-        bundles.append(Bundle(at, tuple(messages)))
+        bundles += [Bundle(at, tuple(messages)), *_cut(plan, n, event, node)]
         # A double tap's second strike is the same note again (REQ-BEN-20), so a
         # choke cuts both strikes.
         latest[event.voice] = [*latest.get(event.voice, []), node] if event.strike else [node]

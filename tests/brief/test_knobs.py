@@ -77,6 +77,10 @@ def test_a_sound_picked_later_has_its_players_knobs() -> None:
     odd = {"grid": FOUR, "sound": {"synth": "mph_nothing"}}
     assert on(odd, decay=0.3).left == ["decay"]
     assert on(auto, amp=2.0, seed=4.0).left == ["amp", "seed"]  # mph's own, on every hit
+    bell = {"grid": FOUR, "sound": {"synth": "mph_bell"}}
+    assert on(bell, "bell", freq=600.0).table["params"] == {"freq": 600}  # a bell plays no notes
+    line = {"notes": "C2", "gate": "x", "sound": {"synth": "mph_acid"}}
+    assert on(line, "acid", freq=600.0).left == ["freq"]
 
 
 @pytest.mark.req("REQ-ASM-13")

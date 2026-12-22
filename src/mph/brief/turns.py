@@ -15,31 +15,27 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from mph.bench.mix import Lane
-from mph.brief.brief import BriefError
+from mph.brief.brief import Raw
 
 Points = tuple[tuple[float, float], ...]  # (bar of the track, value), as a lane has them
 Knob = float | Points  # held at a value, or turned
 DIGITS = 4  # of a bar or a value worked out here
 
 
-def placed(raw: object, first: int, last: int, where: str) -> Knob:
+def placed(name: str, raw: Raw, first: int, last: int) -> Knob:
     """A knob as a brief writes it, over the bars ``first`` to ``last``."""
-    if not isinstance(raw, list | tuple):
-        return float(str(raw))
-    end = last + 1
-    pairs = [isinstance(v, list | tuple) for v in raw]
-    if any(pairs) and not all(pairs):
-        raise BriefError(f"{where} mixes values with [bar, value] points: write one or the other")
-    if all(pairs):
-        points = [(first + float(bar) - 1, float(value)) for bar, value in raw]
-        if points != sorted(points, key=lambda p: p[0]) or points[0][0] < first:
-            raise BriefError(f"{where}: its points go in order of their bars, from bar 1")
-        points = [(first, points[0][1]), *points, (max(end, points[-1][0]), points[-1][1])]
-        return between(joined([(first, last, tuple(points))]), "", first, last)
-    if len(raw) == 1:
-        return float(raw[0])
-    gap = (end - first) / (len(raw) - 1)
-    return tuple((round(first + n * gap, DIGITS), float(v)) for n, v in enumerate(raw))
+    if isinstance(raw, float):
+        return raw
+    points = [(first + v[0] - 1, v[1]) for v in raw if isinstance(v, tuple)]
+    if points:
+        ends = max(last + 1, points[-1][0])
+        points = [(first, points[0][1]), *points, (ends, points[-1][1])]
+        return between(joined([(first, last, tuple(points))]), name, first, last)
+    values = [v for v in raw if isinstance(v, float)]
+    if len(values) == 1:
+        return values[0]
+    gap = (last + 1 - first) / (len(values) - 1)
+    return tuple((round(first + n * gap, DIGITS), v) for n, v in enumerate(values))
 
 
 def between(knob: Knob, name: str, first: int, last: int) -> Knob:

@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mph.bench import audio, kit, levels, limiter, projects, render, sc, score
+from mph.bench import audio, bundle, kit, levels, limiter, projects, render, sc, score
 from mph.brief import assemble, brief, project
 from mph.catalogue import db
 from mph.parts import registry
@@ -830,6 +830,33 @@ def test_an_unmixed_takes_code_renders_each_voice_and_their_sum(
     master, _ = audio.read(outcome.folder / "master.wav")
     assert mix.shape == master.shape
     assert float(np.abs(mix - master).max()) < 1e-6  # summed in 32 bits, not 64
+
+
+@pytest.mark.req("REQ-BEN-23")
+@pytest.mark.req("REQ-FBK-09")
+def test_a_saved_takes_code_run_in_its_own_folder_finds_its_recordings(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`sclang <id>.scd`, as the bundle's README says; the recordings are a folder up."""
+    conn = db.connect(tmp_path / "data" / db.FILENAME)
+    note = add_sample(conn, tmp_path / "lib", "One note.wav", [], freq=523.25, seconds=1.0)
+    loaded, cfg = tune(note), cfg_for(tmp_path, rate=RATE)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    try:
+        outcome = render.run(loaded.id, cfg, real, conn, engine="supercollider")
+        report = outcome.report
+        made = bundle.make(report, outcome.folder, runner=real, conn=conn, data_dir=cfg.data_dir)
+    finally:
+        conn.close()
+    saved = bundle.write_folder(made, tmp_path / "saved")
+    monkeypatch.chdir(saved / "supercollider")
+    tools = sc.find_tools(real)
+    assert tools is not None
+    ran = real.run([tools.sclang, f"{loaded.id}.scd"])
+    assert ran.ok, (ran.stdout + ran.stderr)[-2000:]
+    voices, _ = audio.read(Path("voices.wav"))
+    stem, _ = audio.read(saved / "stems" / "kalimba.wav")
+    assert np.array_equal(voices, stem) and float(np.abs(stem).max()) > 0.01
 
 
 # --- a track assembled from a brief (REQ-ASM-08) -----------------------------------------

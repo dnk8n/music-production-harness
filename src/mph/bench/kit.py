@@ -300,6 +300,11 @@ def root_hz(sound: Sound) -> float:
     return float(440.0 * 2 ** ((midi(sound.root) - 69 + sound.cents / 100) / 12))
 
 
+def _then(reason: str, more: str) -> str:
+    """A reason with more to say after it, which takes its full stop's place."""
+    return f"{reason.rstrip('.')}{more}" if more else reason
+
+
 def _kept(
     conn: sqlite3.Connection, data_dir: Path, voice: Voice, kept: Kept | None
 ) -> Choice | None:
@@ -314,7 +319,7 @@ def _kept(
     return Choice(
         voice=voice.name,
         synthdef=found.synthdef,
-        reason=f"{first}{KEPT}{kept.render}",
+        reason=_then(first, f"{KEPT}{kept.render}"),
         path=str(found.path),
         digest=kept.digest,
         label=kept.label,
@@ -360,7 +365,7 @@ def _picked(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | 
     return Choice(
         voice=voice.name,
         synthdef=found.synthdef,
-        reason=f"{PICKED}{voice.sound.why}{instead}",
+        reason=_then(f"{PICKED}{voice.sound.why}", instead),
         path=str(found.path),
         digest=found.digest,
         label=found.label,

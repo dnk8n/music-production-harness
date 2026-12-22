@@ -270,26 +270,35 @@ def cmd_fill(cfg: Config, args: argparse.Namespace, tools: Tools) -> int:
         if not path.exists():
             found = fill.plan(scores, None, cfg.data_dir)
             _show_plan(found, len(scores))
-            print("no catalogue yet, so every sound is missing: `mph catalogue scan` first")
+            print(
+                "no catalogue yet, so every sound is missing: `mph catalogue scan` first, "
+                "if you have samples of your own"
+            )
         else:
             with closing(db.connect(path)) as conn:
                 found = fill.plan(scores, conn, cfg.data_dir)
             _show_plan(found, len(scores))
         if found.needs or found.named:
-            print(
-                f"nothing downloaded: add --yes to fetch {_what(found, args.limit)} "
-                f"from {args.source}"
-            )
+            print(_offer(found, args.limit, args.source))
         return 0
     with closing(db.connect(path)) as conn:
         return _fetch_and_report(cfg, args, tools, conn, scores)
 
 
-def _what(found: fill.Plan, limit: int) -> str:
-    """What --yes would download, in words."""
+def _names(found: fill.Plan, source: str) -> bool:
+    """Whether the scores name a sound at this source."""
+    return any(n.source == source for n in found.named)
+
+
+def _offer(found: fill.Plan, limit: int, source: str) -> str:
+    """What --yes would download from the source, in words."""
     searched = f"up to {limit} for each search" if found.needs else ""
-    named = "the ones the scores name" if found.named else ""
-    return " and ".join(filter(None, (named, searched)))
+    named = "the ones the scores name" if _names(found, source) else ""
+    what = " and ".join(filter(None, (named, searched)))
+    if not what:
+        elsewhere = " and ".join(dict.fromkeys(n.source for n in found.named))
+        return f"nothing to fetch from {source}: the scores name sounds at {elsewhere}"
+    return f"nothing downloaded: add --yes to fetch {what} from {source}"
 
 
 def _show_report(what: str, report: remote.FetchReport) -> None:
@@ -313,7 +322,7 @@ def _fetch(
     print(f"fetching from {args.source} ({note}) ...")
     fetcher = remote.Fetcher(conn, tools.runner, tools.http, cfg.data_dir)
     named = fill.fetch_named(found.named, connector, fetcher)
-    if found.named:
+    if _names(found, connector.name):
         _show_report("the ones the scores name", named)
     filled = fill.fetch(found.needs, connector, fetcher, conn, limit=args.limit, filters=filters)
     for done in filled:

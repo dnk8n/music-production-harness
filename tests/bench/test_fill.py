@@ -295,9 +295,14 @@ def test_a_sound_named_at_one_source_isnt_looked_for_at_another(
     (folder / "BM-GRV-00.toml").write_text(text[:crash] + text[text.index("[voices.pad]") :])
     cfg = cfg_with(tmp_path, {"projects": {"examples": False, "folders": [str(mine)]}})
     http = FakeHttp()
+    assert fill_run(cfg, "--from", "archive", http=http) == 0
+    out = capsys.readouterr().out
+    assert "nothing to fetch from archive: the scores name sounds at freesound" in out
+    assert "add --yes" not in out
     assert fill_run(cfg, "--yes", "--from", "archive", http=http) == 1
     assert http.gets == [] and http.downloads == []
-    assert "still missing: freesound 7" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "still missing: freesound 7" in out and "the ones the scores name" not in out
 
 
 @pytest.mark.req("REQ-PRJ-05")

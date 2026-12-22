@@ -13,6 +13,7 @@ assembler's to choose, so they stay ``None`` here.
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from collections.abc import Mapping
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from mph.bench import projects
+from mph.bench.mix import HERTZ, HIGHEST_HZ, LOWEST_HZ
 from mph.brief import schema
 
 PROJECT_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # lower-case words joined by hyphens
@@ -151,20 +153,44 @@ def _by_role(raw: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
 
 def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, Raw]]:
     """Knobs by role, or by section and role as ``section.role``."""
-
-    def plain(value: Any) -> Raw:
-        if not isinstance(value, list):
-            return float(value)
-        return tuple(tuple(map(float, v)) if isinstance(v, list) else float(v) for v in value)
-
     found: dict[str, dict[str, Raw]] = {}
     for key, table in raw.items():
         for name, value in table.items():
             if isinstance(value, dict):
-                found[f"{key}.{name}"] = {k: plain(v) for k, v in value.items()}
+                own = f"{key}.{name}"
+                found[own] = {k: _knob(k, v, f"[knobs.{own}] {k}") for k, v in value.items()}
             else:
-                found.setdefault(key, {})[name] = plain(value)
+                found.setdefault(key, {})[name] = _knob(name, value, f"[knobs.{key}] {name}")
     return found
+
+
+def _knob(name: str, raw: Any, where: str) -> Raw:
+    """A knob as a brief writes it (REQ-ASM-13): a number, or a list of values or of
+    [bar, value] points, whose bars count from the section's first."""
+    if not isinstance(raw, list | tuple):
+        return _value(name, raw, where)
+    pairs = [isinstance(v, list | tuple) for v in raw]
+    if not any(pairs):
+        return tuple(_value(name, v, where) for v in raw)
+    if not all(pairs):
+        raise BriefError(f"{where} mixes values with [bar, value] points: write one or the other")
+    points = [(float(bar), _value(name, value, where)) for bar, value in raw]
+    bars = [bar for bar, _ in points]
+    if not all(map(math.isfinite, bars)) or bars != sorted(bars) or bars[0] < 1:
+        raise BriefError(f"{where}: its points go in order of their bars, from bar 1")
+    return tuple(points)
+
+
+def _value(name: str, raw: Any, where: str) -> float:
+    """A value a knob can have: a number, and for a frequency one that can be heard."""
+    value = float(raw)
+    if name in HERTZ and not LOWEST_HZ <= value <= HIGHEST_HZ:
+        raise BriefError(
+            f"{where} needs a frequency from {LOWEST_HZ:g} to {HIGHEST_HZ:g} Hz, not {value:g}"
+        )
+    if math.isnan(value) or value == math.inf:  # -inf is a send that is shut
+        raise BriefError(f"{where} needs a number, not {value:g}")
+    return value
 
 
 def stub(project_id: str) -> str:

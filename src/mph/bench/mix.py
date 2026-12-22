@@ -25,8 +25,8 @@ FREQUENCIES = ("highpass", "lowpass")  # move evenly in octaves; levels move in 
 LEVELS = ("level",)
 TURNED = ("resonance", "pan")  # and these evenly in their own units (REQ-MIX-06)
 MOVABLE = (*FREQUENCIES, *LEVELS, *TURNED)  # on any strip; a voice's or return's sends move too
-HERTZ = frozenset({*FREQUENCIES, "low", "high", "tone", "cutoff", "brass", "shine"})  # any
-# control in Hz, of a strip, an effect or a synth: heard, and so moved, in octaves
+HERTZ = frozenset({*FREQUENCIES, "low", "high", "tone", "cutoff", "brass", "shine", "freq"})
+# the controls in Hz, of a strip, an effect or a synth: heard, and so moved, in octaves
 STRIP_KEYS = frozenset({"highpass", "lowpass", "resonance", "level", "pan", "send"})
 SILENT_DB = -90.0  # at or below this, a level or send is silence (REQ-MIX-03)
 SMOOTH_S = 0.005  # how long mph_strip takes to move a control, so a jump doesn't click

@@ -637,8 +637,12 @@ def _row(text: str, allowed: str, name: str) -> str:
     return " ".join(symbols)
 
 
-def _params(raw: dict[str, Any]) -> Params:
-    return tuple(sorted((str(k), float(v)) for k, v in raw.items()))
+def _params(raw: Mapping[str, Any], where: str = "params") -> Params:
+    found = tuple(sorted((str(k), float(v)) for k, v in raw.items()))
+    for name, value in found:
+        if not math.isfinite(value):
+            raise ScoreError(f"{where}: {name} needs a number, not {value:g}")
+    return found
 
 
 def _feel(raw: object, where: str) -> tuple[float, ...]:
@@ -718,7 +722,8 @@ def _check_recording(found: Sound, where: str) -> None:
             f"{where}: from says where the sound came from as a source and its id there, "
             f'like "freesound 331047", not {found.source!r}'
         )
-    if found.start < 0 or found.bpm < 0 or abs(found.cents) > MAX_CENTS:
+    timed = min(found.start, found.bpm) >= 0 and math.isfinite(found.start + found.bpm)
+    if not timed or not abs(found.cents) <= MAX_CENTS:
         raise ScoreError(
             f"{where}: start is seconds from 0 into the recording, bpm is a break's own tempo, "
             f"and cents is how far it is above its root, up to {MAX_CENTS:g} either way"
@@ -760,7 +765,11 @@ def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Varian
             _plays_notes(replace(voices[voice], sound=sound), where)
             sounds.append((voice, sound))
     gains = [(v, float(c["gain_db"])) for v, c in changes.items() if "gain_db" in c]
-    params = [(v, _params(c["params"])) for v, c in changes.items() if "params" in c]
+    params = [
+        (v, _params(c["params"], f"variant {name}, voice {v}, params"))
+        for v, c in changes.items()
+        if "params" in c
+    ]
     sidechain = raw.get("sidechain", {})
     if unknown := set(sidechain) - set(SIDECHAIN_CHANGES):
         raise ScoreError(
@@ -1116,7 +1125,7 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
         notes=_tokens(raw.get("notes", "")),
         accents=_row(str(raw.get("accent", "")), "X.", name),
         slides=_row(str(raw.get("slide", "")), "S.", name),
-        params=_params(raw.get("params", {})),
+        params=_params(raw.get("params", {}), f"voice {name}, params"),
         clips=_clips(name, raw["clips"]) if "clips" in raw else (),
         bar_one_s=float(raw.get("bar_one_s", 0.0)),
         chord=_chord(name, raw["chord"]) if "chord" in raw else (),

@@ -109,8 +109,10 @@ GLIDE_SEARCH = 2**0.5  # look for the pitch within half an octave of the target
 # without its fifth or chorus, so the energy between harmonics is aliasing.
 # A singing voice (REQ-BEN-19) sings without breath, hiss or a waver in its pitch,
 # a horn without its air, its growl or the ground's reflection, a 303 without its
-# drive (probed at its furthest on its own) and a kalimba without its box.
+# drive (probed at its furthest on its own) and a kalimba without its box. A note
+# that swells is up before it is measured: its rise spreads each harmonic too.
 PROBE_PARAMS = {
+    "attack": 0.05,
     "cutoff": 8000.0,
     "resonance": 0.9,
     "envmod": 0.0,
@@ -1470,19 +1472,28 @@ def synth_oneshots(runner: Runner, tools: sc.Tools, plan: sc.Plan, folder: Path)
     return out
 
 
+def _starts_at(choice: kit.Choice) -> int:
+    """The frame of its recording that a sound starts from, which has to be one of
+    its own (REQ-BEN-16)."""
+    start = round(choice.params.get("start", 0.0)) if choice.is_sample else 0
+    if start:
+        rate, frames = audio.info(Path(choice.path))
+        if start >= frames:
+            raise sc.RenderError(
+                f"{choice.voice} starts {start / rate:.2f} s into its recording, which is only "
+                f"{frames / rate:.2f} s long"
+            )
+    return start
+
+
 def _sound_file(choice: kit.Choice, folder: Path) -> Path:
     """A sample where it lies, or, when it starts partway into its recording,
     what plays of it: its level is measured on that, and Renoise loads it
     (REQ-BEN-16)."""
-    path, start = Path(choice.path), round(choice.params.get("start", 0.0))
+    path, start = Path(choice.path), _starts_at(choice)
     if not start:
         return path
     data, rate = audio.read(path)
-    if start >= len(data):
-        raise sc.RenderError(
-            f"{choice.voice} starts {start / rate:.2f} s into its recording, which is only "
-            f"{len(data) / rate:.2f} s long"
-        )
     fade = np.linspace(0.0, 1.0, min(round(kit.START_FADE_S * rate), len(data) - start))
     cut = data[start:].copy()
     cut[: len(fade)] *= fade[:, None].astype(cut.dtype)
@@ -1679,6 +1690,8 @@ def _prepare(
     if needs_sc and tools is None:
         raise sc.RenderError("SuperCollider isn't installed: run `mph install supercollider`")
     sc.check_knobs(score, choices)
+    for choice in choices:
+        _starts_at(choice)  # or say that it is past the end, before anything renders
     if engine == "renoise" and any(
         v.slices and not c.is_sample for v, c in zip(score.voices, choices, strict=True)
     ):

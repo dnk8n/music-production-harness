@@ -567,9 +567,11 @@ in one section (`[knobs.climb.acid]`). A value is one of:
   `cutoff = [[1, 420], [5, 1300], [5, 500], [9, 2600]]`.
 
 Between two values a frequency turns evenly in octaves and anything else
-evenly in its own units, as in a score (REQ-BEN-24, REQ-MIX-03). In a section
-that says nothing of a knob it rests where its part left it, and while the
-voice doesn't play it stays where the last section left it.
+evenly in its own units, as in a score (REQ-BEN-24, REQ-MIX-03). So a
+frequency can't be 0: one that isn't from 10 to 30,000 Hz is an error that
+names the knob. In a section that says nothing of a knob it rests where its
+part left it, and while the voice doesn't play it stays where the last
+section left it.
 
 A knob goes to the first of these that has it:
 1. the voice's own field: `gain_db`, `seconds`, `humanise`, or a chance

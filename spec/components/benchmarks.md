@@ -523,7 +523,9 @@ seeded as a drum hit's is, and every sounding note has a random generator
 of its own, so every note of the same sound is the same and renders stay
 bit-identical (REQ-AUD-05). The probes of BM-BASS-01 turn a singing voice's
 breath, waver, hiss and vibrato off: the aliasing probe measures what is
-between its harmonics, and the glide probe the pitch a slide lands on.
+between its harmonics, and the glide probe the pitch a slide lands on. The
+aliasing probe's note also comes up in 50 ms, whatever the voice's `attack`,
+because a slow swell spreads each harmonic and would read as aliasing.
 - **Why:** the free version of remix 1 (issue #68) needs a soulful lead
   and group answers with no recording, and Dean asked for a formant lead
   and a vocoder lead (2026-11-15). Vowels are what make a synth line sound
@@ -708,14 +710,14 @@ renders the take in SuperCollider alone, without mph:
   and slide, and the mix's synths and automation. A sample file is named
   from the take's bundle, `samples/<voice>/<file name>`, and the synths'
   folder as `synthdefs`.
-- `<id>.scd`: run it in SuperCollider, or as `sclang <id>.scd`. It compiles
-  the synths into `supercollider/synthdefs`, reads the score, and renders it
-  with scsynth's non-realtime mode and the options mph uses into
-  `supercollider/mix.wav`. For a score with a mix that is the master before
-  mph's limiter and delivery, the take's `master.wav`. For a score without
-  one, scsynth writes each voice to its own pair of channels, into
-  `supercollider/voices.wav`, and `mix.wav` is their sum, as mph's master
-  is.
+- `<id>.scd`: run it in SuperCollider, or as `sclang <id>.scd` in its own
+  folder or from another. It compiles the synths into
+  `supercollider/synthdefs`, reads the score, and renders it with scsynth's
+  non-realtime mode and the options mph uses into `supercollider/mix.wav`.
+  For a score with a mix that is the master before mph's limiter and
+  delivery, the take's `master.wav`. For a score without one, scsynth writes
+  each voice to its own pair of channels, into `supercollider/voices.wav`,
+  and `mix.wav` is their sum, as mph's master is.
 
 The score holds the master's own pass: for a mix, the second pass, which
 renders the master alone (REQ-MIX-04). mph's limiter (REQ-MST-08) and
@@ -735,7 +737,9 @@ written in the score.
 - **Verify:** test (the score read back is mph's score, path for path;
   with the real SuperCollider, `sclang <id>.scd` renders a mixed take's
   `mix.wav` equal to its `master.wav`, sample for sample, and an unmixed
-  take's voices equal to its stems; for a take mph's limiter mastered, the
+  take's voices equal to its stems, also when it plays a recording and is
+  run in its own folder, where until 2026-12-22 it didn't find the recording
+  and played silence; for a take mph's limiter mastered, the
   limiter at the take's settings turns `mix.wav` into its `master.wav` bit
   for bit, once rounded to 32-bit floats as mph writes it); measure (the
   free remix's code on Dean's Mac, 2026-12-13)
@@ -744,10 +748,10 @@ written in the score.
 A voice's `knobs` table turns its synth's controls over the track, as an
 `automate` table moves its strip's (REQ-MIX-03):
 `knobs = { cutoff = [[17, 300], [25, 2400]] }`. Each control it names gets a
-list of `[bar, value]` points. A frequency (`cutoff`, and any other control
-in Hz) turns evenly in octaves, and everything else evenly in its own units.
-Two points on one bar are a jump. An excerpt (REQ-TRK-03) plays the turns of
-its own bars.
+list of `[bar, value]` points. A frequency (`cutoff`, `tone`, `low`, `high`,
+`brass`, `shine` and a bell's `freq`) turns evenly in octaves, and everything
+else evenly in its own units. Two points on one bar are a jump. An excerpt
+(REQ-TRK-03) plays the turns of its own bars.
 
 Each note starts with every knob where it stands on the note's step, and a
 note that is slid into takes them where they stand there. While a note is held
@@ -756,8 +760,8 @@ the synth hasn't got is an error that lists those it has, unless the synth is
 standing in for a recording that isn't here, which turns the ones it can. A
 note's pitch, its level and what else mph sets on every note are no knobs. A
 sample that is struck has its player's: `dur` (how many seconds of it play),
-`rate` (how fast), `attack` and `release`. A break's slices and a song's clips
-have none.
+`rate` (how fast), `attack` and `release`. A synth standing in for one is cut
+off after `dur` too. A break's slices and a song's clips have none.
 
 mph checks a turning voice as it checks any other (REQ-BEN-01). Every setting
 a note starts at has a template of its own, rendered in a pass apart from the

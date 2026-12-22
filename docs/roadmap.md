@@ -53,6 +53,14 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
    new|check`, parts as files, and `mph parts backfill`, with the styles
    each of Dean's scores fits. Before slice 3, Dean asked for step-by-step
    tutorials for each level (2026-12-21): [tutorials/](tutorials/README.md).
+   Slice 3 (2026-12-22) is `mph assemble`, with `--explain` and `mph brief
+   log`, and the first project made from a brief,
+   [detroit-jersey-groove](../examples/projects/detroit-jersey-groove/README.md),
+   whose block Dean is to rate (REQ-ASM-08). Slice 4 is next: parts from the
+   free remix (its fitted 909 kit, its mix), once Dean has rated its blocks;
+   forms other than the remix's; and a mix whose automation can follow a form
+   it didn't come with, so the `new-track` skill can write every track as a
+   brief (REQ-BRF-06).
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet

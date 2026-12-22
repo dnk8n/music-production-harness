@@ -15,9 +15,7 @@ come back byte-identical.
 - **librivox:** the Internet Archive's LibriVox collection: public-domain
   spoken word, which Dean's library lacks.
 
-Licences are normalised to short names. ``CLEAR`` lists the ones that allow
-publishing a track (attribution is fine; non-commercial and share-alike are
-not), which is what the reserved ``licence:clear`` label depends on.
+Licences are normalised to short names (``licences.py``).
 """
 
 from __future__ import annotations
@@ -34,13 +32,13 @@ from typing import Any, Protocol
 
 from mph import secrets
 from mph.catalogue import embedded, names
+from mph.catalogue.licences import CLEAR, short_licence
 from mph.catalogue.probe import probe
 from mph.catalogue.scanner import blake2b_file, utc_now
 from mph.net import Http, HttpError, with_query
 from mph.proc import Runner
 
 DOWNLOADS = "downloads"
-CLEAR = frozenset({"cc0", "public-domain", "cc-by"})
 DEFAULT_MAX_BYTES = 200_000_000
 SAFE = re.compile(r"[^A-Za-z0-9._ -]+")
 
@@ -65,22 +63,6 @@ ARCHIVE_FORMATS = (
 
 class RemoteError(ValueError):
     pass
-
-
-def short_licence(text: str) -> str:
-    """'http://creativecommons.org/licenses/by/4.0/' -> 'cc-by', and so on."""
-    t = text.lower()
-    if "publicdomain/zero" in t or "creative commons 0" in t:
-        return "cc0"
-    if "publicdomain" in t or "public domain" in t:
-        return "public-domain"
-    if "sampling+" in t or "sampling-plus" in t:
-        return "sampling-plus"
-    match = re.search(r"licenses/(by(?:-nc)?(?:-sa|-nd)?)/", t)
-    if match:
-        return f"cc-{match.group(1)}"
-    words = {"attribution noncommercial": "cc-by-nc", "attribution": "cc-by"}
-    return next((short for word, short in words.items() if word in t), "unknown")
 
 
 def safe_name(text: str) -> str:

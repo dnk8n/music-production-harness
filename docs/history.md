@@ -349,6 +349,31 @@ read-only tools. A test now reads every Markdown file in the repo and fails
 on a link that leads nowhere or an `mph` command that doesn't parse
 (REQ-ENG-11), so the tutorials can't quietly go stale.
 
+## 2026-12-22: a track from a brief
+
+#79's third slice is `mph assemble`: a brief of a few lines and the parts
+from Dean's passed takes become a whole project, with no AI model. The
+first is [Detroit Jersey groove](../examples/projects/detroit-jersey-groove/README.md),
+drums and a rolling bass that blend Detroit techno with a splash of Jersey
+garage; its 32-bar block is the one Dean rates to say whether the slice is
+right (REQ-ASM-08).
+
+Trial tracks from a dozen briefs and seeds, rendered in SuperCollider in a
+cloud copy, set most of the rules in
+[briefs.md](../spec/components/briefs.md): parts that were played together
+move key together, a track keeps to one grid, hats and shakers written
+straight borrow a feel Dean has passed, the production duck is the default,
+and a master stops where the limiter would only squash it. They also found
+three faults nobody had noticed. SuperCollider cut the working file of an
+8-minute track short at 4 GB and said nothing, so such a render now stops
+before it starts (REQ-TRK-06). A master made at 96 kHz read 0.4 LU louder
+than the file it became, for hiss nobody hears, so loudness is measured on
+what is delivered (REQ-MST-05). And for that same hiss mph's own hats play
+about 4 dB under their level in a take at 96 kHz. An assembled track
+renders at 48 kHz, as the remixes do, where they don't (REQ-ASM-01);
+whether the benchmarks Dean has rated change too is Dean's call (issue
+#103).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

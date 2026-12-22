@@ -25,7 +25,7 @@ import soundfile
 from numpy.typing import NDArray
 
 from mph.catalogue import grid
-from mph.catalogue.names import SHARP_NAMES
+from mph.catalogue.keys import estimate_key
 from mph.catalogue.probe import probe
 from mph.proc import Runner, SubprocessRunner
 
@@ -48,12 +48,6 @@ TONAL_MAX_PERCUSSIVE = 0.7  # above this the pitch content is too thin for a key
 PERCUSSIVE_SPLIT = 0.5
 BPM_TAG_MIN_CONFIDENCE = 0.6
 KEY_TAG_MIN_MARGIN = 0.05
-
-# Temperley (Kostka-Payne) key profiles, index 0 = tonic. On 50 labelled loops
-# from Dean's library they matched the pack's key (or its relative) on 25,
-# against 18 for the Krumhansl-Kessler profiles used in v1.
-MAJOR_PROFILE = np.array([5.0, 2.0, 3.5, 2.0, 4.5, 4.0, 2.0, 4.5, 2.0, 3.5, 1.5, 4.0])
-MINOR_PROFILE = np.array([5.0, 2.0, 3.5, 4.5, 2.0, 4.0, 2.0, 4.5, 3.5, 2.0, 1.5, 4.0])
 
 Signal = NDArray[np.float32]
 
@@ -114,21 +108,6 @@ def decode_with_ffmpeg(path: Path, runner: Runner) -> tuple[Signal, int]:
 
 def _db(value: float) -> float:
     return round(20 * math.log10(value), 2) if value > 0 else SILENCE_DBFS
-
-
-def estimate_key(chroma_mean: NDArray[np.float64]) -> tuple[str | None, float]:
-    """Best-correlating key and its margin over the runner-up (0 = ambiguous)."""
-    if not np.any(chroma_mean > 0):
-        return None, 0.0
-    scores: list[tuple[float, str]] = []
-    for tonic in range(12):
-        rotated = np.roll(chroma_mean, -tonic)
-        for quality, profile in (("major", MAJOR_PROFILE), ("minor", MINOR_PROFILE)):
-            scores.append(
-                (float(np.corrcoef(rotated, profile)[0, 1]), f"{SHARP_NAMES[tonic]}:{quality}")
-            )
-    scores.sort(reverse=True)
-    return scores[0][1], round(max(scores[0][0] - scores[1][0], 0.0), 3)
 
 
 def refine_loop_bpm(estimate: float, duration_s: float) -> tuple[float, float]:

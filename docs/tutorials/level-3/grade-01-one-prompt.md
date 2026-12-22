@@ -65,10 +65,15 @@ of your own. Your ratings live in mph's catalogue in its data folder, so
 back that up. Dean's example projects come back whenever you want them,
 with `examples = true` in the config.
 
-**Coming:** once `mph assemble` exists, Claude first writes your prompt as
-a level-3 brief, assembles what mph already knows and writes by hand only
-what the gap report lists, each as a part. A second track in the same
-genre then needs no agent at all (REQ-BRF-06).
+A genre mph's parts already cover, such as Detroit techno or Jersey garage,
+needs no writing: Claude puts your prompt in a brief, and mph makes the
+track from its parts. You can do that without Claude too (level 1,
+[grade 7](../level-1/grade-07-briefs-and-parts.md)).
+
+**Coming** (issue #79): for any other genre, Claude writes the brief too,
+assembles what mph already knows and writes by hand only what the gap
+report lists, each as a part. A second track in the same genre then needs
+no agent at all (REQ-BRF-06).
 
 ## You can now
 

@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "kick"
-styles = { chicago-house = 0.5, detroit-techno = 0.8 }
+styles = { acid-house = 0.5, chicago-house = 0.5, detroit-techno = 1.0 }
 why = "catalogue: best kick oneshot"
 bpm = 124.0
 

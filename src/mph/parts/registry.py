@@ -40,6 +40,7 @@ ROLED = (PATTERN, SOUND)  # kinds that are one role's
 METER = "4/4"  # mph plays four beats to the bar (spec/components/briefs.md, REQ-BRF-03)
 DEFAULT_BPM = 120.0
 STRAIGHT = 0.5  # swing: none
+PRODUCTION = "production"  # the tag of a mix made for a whole track (REQ-PRT-03)
 ID = re.compile(r"(pattern|sound|mix|form)/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*")
 ROLE = re.compile(r"[A-Za-z0-9_]+")  # a voice's name in a score
 STYLE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -153,6 +154,12 @@ class Part:
         """The most stars a take it came from earned, or None if none was rated."""
         rated = [s.stars for s in self.sources if s.stars is not None]
         return max(rated) if rated else None
+
+    @property
+    def takes(self) -> frozenset[tuple[str, str]]:
+        """The takes it came from, each a benchmark and its render's score hash:
+        parts that share one were played together."""
+        return frozenset((s.benchmark, s.score) for s in self.sources)
 
     @property
     def digest(self) -> str:

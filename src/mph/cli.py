@@ -400,7 +400,7 @@ def dispatch(
                 open_page=not args.no_open,
                 made_up=args.demo,
             )
-        case "catalogue" | "mcp" | "projects" | "brief" | "parts":
+        case "catalogue" | "mcp" | "projects" | "brief" | "assemble" | "parts":
             return _library_commands(args, cfg, ctx, store)
         case "bench" | "match" | "renoise" | "prune":
             return _audio_commands(args, cfg, ctx)
@@ -419,7 +419,7 @@ def _health(
 def _library_commands(
     args: argparse.Namespace, cfg: config.Config, ctx: Context, store: secrets.SecretStore | None
 ) -> int:
-    if args.command == "brief":
+    if args.command in ("brief", "assemble"):
         return brief_commands.dispatch(args, cfg, ctx)
     if args.command == "parts":
         return parts_commands.dispatch(args, cfg)

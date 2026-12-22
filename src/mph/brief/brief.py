@@ -57,6 +57,7 @@ class Brief:
     played: bool = True
     block: tuple[int, int] | None = None
     parts: Mapping[str, str] = field(default_factory=dict)  # "role" or "section.role" -> id
+    tags: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # same keys -> words
     knobs: Mapping[str, Mapping[str, float]] = field(default_factory=dict)  # same keys
 
     @property
@@ -122,6 +123,7 @@ def parse(project_id: str, raw: Mapping[str, Any]) -> Brief:
         played=bool(raw.get("played", True)),
         block=(int(block[0]), int(block[1])) if block else None,
         parts=_flat(raw.get("parts", {})),
+        tags=_words(raw.get("tags", {})),
         knobs=_knobs(raw.get("knobs", {})),
     )
 
@@ -137,6 +139,17 @@ def _flat(raw: Mapping[str, Any]) -> dict[str, str]:
     return found
 
 
+def _words(raw: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
+    """Tags by role, or by section and role as ``section.role``."""
+    found: dict[str, tuple[str, ...]] = {}
+    for key, value in raw.items():
+        if isinstance(value, dict):
+            found.update({f"{key}.{role}": tuple(words) for role, words in value.items()})
+        else:
+            found[key] = tuple(value)
+    return found
+
+
 def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, float]]:
     found: dict[str, dict[str, float]] = {}
     for key, table in raw.items():
@@ -146,6 +159,11 @@ def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, float]]:
             else:
                 found.setdefault(key, {})[name] = float(value)
     return found
+
+
+def stub(project_id: str) -> str:
+    """The project.toml a new brief's project starts with, until it is assembled."""
+    return f'name = "{project_id}"\n'
 
 
 def new(
@@ -167,10 +185,10 @@ def new(
     if found := schema.problems(raw):
         raise BriefError("\n".join(found))
     folder = root / project_id
-    if folder.exists():
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
         raise BriefError(f"{folder} is already there: pick another id")
-    folder.mkdir(parents=True)
-    (folder / projects.PROJECT_FILE).write_text(f'name = "{project_id}"\n', "utf-8")
+    folder.mkdir(parents=True, exist_ok=True)  # an empty one is as good as new
+    (folder / projects.PROJECT_FILE).write_text(stub(project_id), "utf-8")
     path_of(folder).write_text(_written(raw), "utf-8")
     return folder
 

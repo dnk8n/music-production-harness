@@ -55,6 +55,8 @@ RETURN_NODE = 800  # and its return strip node 800 + j
 MASTER_NODE = 900
 MAX_VOICES = (SEND_BUS - VOICE_BUS) // 2  # voices a mixed render has room for
 MAX_SENDS = (MASTER_BUS - SEND_BUS) // 4
+SAMPLE_BYTES = 4  # a render's working file is 32-bit float
+MAX_WAV_BYTES = 2**32 - 2**16  # a WAV counts its bytes in 32 bits, its header's included
 BLOCK = 64  # samples in a control block (scsynth's default)
 EFFECTS = {mix.DELAY: "mph_delay", mix.REVERB: "mph_reverb"}
 VOICE_MEMORY_KB = 65536  # scsynth's real-time memory for the voices: 8 times its default
@@ -100,6 +102,14 @@ class Layout:
         if not self.mixed:
             return 2 * len(self.score.voices)
         return self.master_out + 2
+
+    def wav_bytes(self, rate: int) -> int:
+        """The size of the file this pass writes at a sample rate."""
+        return round(self.score.length_s * rate) * self.channels * SAMPLE_BYTES
+
+    def fits(self, rate: int) -> bool:
+        """Whether a WAV holds what this pass writes at a sample rate (REQ-TRK-06)."""
+        return self.wav_bytes(rate) <= MAX_WAV_BYTES
 
 
 def check(score: Score) -> None:

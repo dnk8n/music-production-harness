@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from mph.bench import audio, checks, ideas, kit, render, sc, score
+from mph.bench import audio, checks, ideas, kit, render, sc, scmix, score
 from mph.bench.score import Clip, Play, Section
 from mph.catalogue import db
 from mph.renoise import bridge, luadata
@@ -870,6 +870,28 @@ def test_a_take_at_the_tracks_rate_needs_no_conversion(
     assert outcome.report["production_rate"] == 48000
     assert audio.info(outcome.folder / "master.wav")[0] == 48000
     assert [m for m in _measured(outcome.report).values() if not m["passed"]] == []
+
+
+@pytest.mark.req("REQ-TRK-06")
+def test_a_render_too_long_for_one_file_stops_before_it_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """scsynth cuts a WAV short at 4 GB without a word (Linux, 2026-12-22)."""
+    long = score.load_text("""
+id = "BM-TT"
+bpm = 120
+bars = 1500
+sections = [{ name = "On", bars = [1, 1500], play = ["kick", "hat"] }]
+voices.kick = { grid = "X . . . X . . . X . . . X . . .", sound = { role = "kick" } }
+voices.hat = { grid = "x . x . x . x . x . x . x . x .", sound = { role = "hat" } }
+""")
+    monkeypatch.setattr(render, "load", lambda _: long)
+    cfg = cfg_for(tmp_path, rate=96000)
+    says = "too long to render at 96000 Hz: its 4 channels need 4.6 GB and a WAV holds 4.3"
+    with pytest.raises(sc.RenderError, match=says):
+        render.run("BM-TT", cfg, runner(), None, engine="supercollider")
+    assert not list(tmp_path.rglob("render.wav"))
+    assert scmix.Layout(long).fits(48000)
 
 
 # --- cues inside a section (REQ-TRK-07) ---------------------------------------------------

@@ -77,8 +77,9 @@ CUE = ":"  # in a section's play list, "source:train" cues the clip "train" (REQ
 EXCERPT_KEYS = frozenset({"id", "title", "hear", "project", "excerpt"})  # REQ-TRK-03
 BAR = "|"  # between the bars of a row that holds several (REQ-BEN-17)
 MAX_CHORD = 8  # notes in one chord shape (REQ-BEN-18)
-MASTERING_KEYS = ("maximizer", "loudness", "true_peak")  # in [master], besides its strip
-# (REQ-MST-01, 05, 06)
+VARIANT_MASTERING_KEYS = ("maximizer", "loudness", "true_peak")  # a variant's own master's
+MASTERING_KEYS = (*VARIANT_MASTERING_KEYS, "settle")  # in [master], besides its strip
+# (REQ-MST-01, 05, 06, 08)
 BOOST_DB = (0.0, 18.0)  # what Renoise 3.5.4's Maximizer shows (renoise-check, 2026-12-12)
 CEILING_DB = (-6.0, 0.0)  # it goes to +3 dB, which would clip
 LOUDNESS_LUFS = (-40.0, 0.0)
@@ -339,6 +340,7 @@ class Mastering:
     ceiling: float  # dB it holds sample peaks under
     loudness: float | None = None  # LUFS; None: unchecked, as in an excerpt
     true_peak: float | None = None  # dBTP the delivery holds; None: -1 (REQ-MST-05)
+    settle: bool = False  # mph's limiter stops short where it saturates (REQ-MST-08)
 
 
 @dataclass(frozen=True, slots=True)
@@ -459,6 +461,8 @@ class Score:
         shape["voices"] = [_voice_shape(v) for v in self.voices]
         if self.mastering is not None and self.mastering.true_peak is None:
             shape["mastering"].pop("true_peak")  # masters from before it keep their hashes
+        if self.mastering is not None and not self.mastering.settle:
+            shape["mastering"].pop("settle")  # and so do those from before this
         unused = {
             "sidechain": self.sidechain is None,
             "feel": self.feel == EVEN,
@@ -701,9 +705,9 @@ def _variant_master(name: str, engine: str, raw: object) -> Mastering:
             f"{where}: its master is {{ maximizer = {{ boost = dB, ceiling = dB }}, "
             f"loudness = LUFS, true_peak = dBTP }}, not {raw!r}"
         )
-    if unknown := sorted(set(raw) - set(MASTERING_KEYS)):
+    if unknown := sorted(set(raw) - set(VARIANT_MASTERING_KEYS)):
         raise ScoreError(
-            f"{where}: its master takes {', '.join(MASTERING_KEYS)}; the strip stays the "
+            f"{where}: its master takes {', '.join(VARIANT_MASTERING_KEYS)}; the strip stays the "
             f"score's, so not {', '.join(unknown)}"
         )
     if engine != "renoise":
@@ -1406,8 +1410,13 @@ def _mixed(score: Score, raw: dict[str, Any]) -> Score:
 
 
 def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
-    """The master's Maximizer, the loudness it reaches and the true peaks the
-    delivery holds (REQ-MST-01, REQ-MST-05)."""
+    """The master's Maximizer, the loudness it reaches, whether it may settle
+    under it, and the true peaks the delivery holds (REQ-MST-01, 05 and 08)."""
+    settle = (
+        _flag(table["settle"], "settle", f"{score_id}: the master") if "settle" in table else False
+    )
+    if settle and "loudness" not in table:
+        raise ScoreError(f"{score_id}: the master settles under a loudness, so it needs one")
     if "maximizer" not in table:
         if "loudness" in table:
             raise ScoreError(f"{score_id}: the master's loudness needs a maximizer to reach it")
@@ -1426,7 +1435,7 @@ def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
         found[key] = float(value)
     loudness = _target(table, "loudness", "integrated LUFS", LOUDNESS_LUFS, score_id)
     true_peak = _target(table, "true_peak", "dBTP", TRUE_PEAK_DBTP, score_id)
-    return Mastering(found["boost"], found["ceiling"], loudness, true_peak)
+    return Mastering(found["boost"], found["ceiling"], loudness, true_peak, settle)
 
 
 def _target(
@@ -1545,7 +1554,7 @@ def excerpt(
         master=mix.cut(track.master, first, last),
         # An excerpt sounds as it does in the master, but the loudness is the
         # whole track's to reach (REQ-MST-05).
-        mastering=track.mastering and replace(track.mastering, loudness=None),
+        mastering=track.mastering and replace(track.mastering, loudness=None, settle=False),
     )
 
 

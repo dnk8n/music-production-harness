@@ -73,7 +73,7 @@ def test_a_two_line_brief_makes_a_track_with_mphs_defaults(tmp_path: Path) -> No
 
 
 @pytest.mark.req("REQ-BRF-01")
-def test_a_brief_reads_pins_and_knobs_by_role_and_section(tmp_path: Path) -> None:
+def test_a_brief_reads_pins_tags_and_knobs_by_role_and_section(tmp_path: Path) -> None:
     text = """level = 2
 styles = { house = 1 }
 bpm = [124, 130]
@@ -81,6 +81,9 @@ form = "form/house/dj-tool"
 [parts]
 bass = "pattern/bass/rolling"
 drop.lead = "sound/lead/acid"
+[tags]
+bass = ["rolling", "dark"]
+drop.lead = ["squelchy"]
 [knobs]
 bass = { cutoff = 400 }
 drop.lead = { drive = 0.5 }
@@ -88,6 +91,7 @@ drop.lead = { drive = 0.5 }
     found = brief.load(write_brief(tmp_path, "pins", text))
     assert found.bpm == (124.0, 130.0) and found.form_part == "form/house/dj-tool"
     assert found.parts == {"bass": "pattern/bass/rolling", "drop.lead": "sound/lead/acid"}
+    assert found.tags == {"bass": ("rolling", "dark"), "drop.lead": ("squelchy",)}
     assert found.knobs == {"bass": {"cutoff": 400.0}, "drop.lead": {"drive": 0.5}}
 
 
@@ -133,6 +137,7 @@ def test_brief_new_makes_a_folder_for_its_project(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     mine = tmp_path / "mine"
+    (mine / "night-drive").mkdir(parents=True)  # an empty folder may be there already
     cfg = cfg_with(tmp_path, projects={"folders": [str(mine)]})
     ctx = context(tmp_path)
     made = args(
@@ -143,7 +148,7 @@ def test_brief_new_makes_a_folder_for_its_project(
     assert found.styles == {"detroit-techno": 0.6, "jersey-garage": 0.4} and found.level == 1
     assert projects.read(mine / "night-drive", example=False).problem == ""
     assert "mph brief check night-drive" in capsys.readouterr().out
-    assert brief_commands.dispatch(made, cfg, ctx) == 2  # it's already there
+    assert brief_commands.dispatch(made, cfg, ctx) == 2  # now it has something in it
     assert "already there" in capsys.readouterr().err
     assert brief_commands.dispatch(args("new", "Night Drive", "--style", "house"), cfg, ctx) == 2
     assert brief_commands.dispatch(args("new", "no-style"), cfg, ctx) == 2
@@ -184,7 +189,13 @@ clap = "pattern/clap/two-and-four"
     }
     assert all(g.fill for g in found.gaps)
     assert "mph parts backfill" in said["no part fits the style jersey-garage"].fill
-    assert "stand-in" in said["no pattern for clap in 4/4"].fill  # at level 1
+    # at level 1 nobody makes a part, so each says what happens instead
+    assert {what: g.fill.rpartition("at level 1 ")[2] for what, g in said.items()} == {
+        **{what: g.fill for what, g in said.items()},
+        "no part fits the style jersey-garage": "the nearest part it has stands in",
+        "no pattern for clap in 4/4": "clap is left out",
+        "no sound for clap synthesised": "clap is left out",
+    }
     assert [g.what for g in found.gaps if g.blocking] == [
         "the part pinned for clap, pattern/clap/two-and-four, doesn't exist"
     ]
@@ -197,6 +208,7 @@ def test_the_brief_says_who_makes_a_missing_part_at_its_level(tmp_path: Path) ->
     assert [g.what for g in found.gaps] == [
         "no part fits the style jersey-garage",
         "no form fits jersey-garage",
+        "no mix fits jersey-garage",
     ]
     assert all("Claude makes it" in g.fill for g in found.gaps)
     assert not found.blocked  # a stand-in plays, or a form is written out
@@ -226,18 +238,47 @@ def test_the_brief_sounds_rule_which_sounds_count(tmp_path: Path) -> None:
         "no sound for bass from the catalogue (it has 1 the brief's sounds rule out)",
         "no sound for kick from the catalogue (it has 1 the brief's sounds rule out)",
     ]
+    assert all(g.fill.endswith("at level 1 mph's own synth stands in") for g in found.gaps)
 
 
 @pytest.mark.req("REQ-BRF-03")
-def test_a_written_out_form_asks_for_no_form_part(tmp_path: Path) -> None:
-    found = checked(tmp_path, 'level = 1\nstyles = { jersey-garage = 1 }\nform = ["intro 16"]\n')
-    assert [g.what for g in found.gaps] == ["no part fits the style jersey-garage"]
-    assert found.roles == ()
+def test_a_written_out_form_asks_for_its_roles_and_no_form_part(tmp_path: Path) -> None:
+    text = 'level = 1\nstyles = {{ jersey-garage = 1 }}\nform = ["intro 16: kick", "{}"]\n'
+    found = checked(tmp_path / "a", text.format("groove 32: kick bass"))
+    assert [g.what for g in found.gaps] == [
+        "no part fits the style jersey-garage",
+        "no mix fits jersey-garage",
+    ]
+    assert found.roles == ("bass", "kick")
+    # a section that names no roles plays a drum and bass groove
+    groove = checked(tmp_path / "b", text.format("groove 32"))
+    assert groove.roles == ("bass", "chh", "clap", "kick", "ohh")
+    assert "no pattern for ohh in 4/4" in [g.what for g in groove.gaps]
+
+
+@pytest.mark.req("REQ-BRF-03")
+def test_a_tag_no_part_of_its_role_carries_is_a_gap(tmp_path: Path) -> None:
+    text = """level = 2
+styles = { detroit-techno = 1 }
+[tags]
+kick = ["mechanical", "sloppy"]
+bass = ["four-to-the-floor"]
+mix = ["gentle"]
+"""
+    found = checked(tmp_path, text)
+    assert [g.what for g in found.gaps] == [
+        "no bass part carries the tag four-to-the-floor",  # a kick's
+        "no kick part carries the tag sloppy",
+        "no mix part carries the tag gentle",
+    ]
+    assert "a kick part tagged sloppy" in found.gaps[1].fill and not found.blocked
+    alone = checked(tmp_path / "alone", text.replace("level = 2", "level = 1"))
+    assert alone.gaps[1].fill.endswith("at level 1 the part is chosen without it")
 
 
 @pytest.mark.req("REQ-BRF-03")
 def test_a_source_the_catalogue_hasnt_got_blocks(tmp_path: Path) -> None:
-    text = f'level = 3\nsource = {{ hash = "{HASH}" }}\nform = ["intro 16"]\n'
+    text = f'level = 3\nsource = {{ hash = "{HASH}" }}\nform = ["intro 16: kick bass"]\n'
     assert checked(tmp_path / "a", text, sounds={HASH}).gaps == ()
     missing = checked(tmp_path / "b", text, sounds=set())
     assert [g.what for g in missing.gaps] == [f"the catalogue hasn't got the song {HASH[:12]}"]

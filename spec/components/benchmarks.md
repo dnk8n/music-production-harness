@@ -52,7 +52,9 @@ names the voices it leaves out.
 
 ### REQ-BEN-02: Every benchmark has a written expectation
 A benchmark can't render until its description, tempo, length and
-measurements are in this file.
+measurements are in this file. The brief of a project that `mph assemble`
+made is the expectation of its scores instead (REQ-PRC-01), and REQ-ASM-08
+says what they must pass.
 - **Why:** writing the expectation first is what makes the listening test honest.
 - **Verify:** test
 
@@ -74,7 +76,8 @@ its id (spec/components/projects.md; the benchmarks in this file are in
 their grids, velocity rules and chances (REQ-BEN-20), and the seed that
 humanising and chance are drawn from.
 A test checks every score's tempo, swing and bar-1 grid against the grid
-written here, so the score can't drift from the description.
+written here, so the score can't drift from the description, and that an
+example made from a brief was made from the brief as it is now.
 - **Why:** this file stays the source of truth (ADR-0001), and the renderer
   reads plain data, not prose.
 - **Verify:** test

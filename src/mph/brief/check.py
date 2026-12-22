@@ -2,11 +2,12 @@
 (spec/components/briefs.md: REQ-BRF-03).
 
 ``check`` lists each gap and what would fill it: a style no part fits, a role
-the brief's forms ask for with no pattern or no sound it allows, a pinned part
-that doesn't exist or is for something else, a source the catalogue hasn't
-got, an engine that isn't installed. A gap that stops the brief from being
-assembled at all is ``blocking``; any other gets a stand-in or leaves a role
-out when it is assembled (REQ-ASM-05).
+the brief's forms ask for with no pattern or no sound it allows, a form or a
+mix that fits none of its styles, a tag no part of its role carries, a pinned
+part that doesn't exist or is for something else, a source the catalogue
+hasn't got, an engine that isn't installed. A gap that stops the brief from
+being assembled at all is ``blocking``; any other gets a stand-in or leaves a
+role out when it is assembled (REQ-ASM-05).
 
 It calls no model, makes no network request and writes nothing: it reads the
 brief, the parts, and what it is told about the catalogue and the engines.
@@ -18,15 +19,17 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from mph.bench.score import CUE
+from mph.brief import choose, forms
 from mph.brief.brief import Brief
 from mph.parts.registry import FORM, METER, MIX, PATTERN, ROLED, SOUND, Part, Registry
 
 MAKES = {
-    1: "at level 1 the assembler plays a stand-in",
     2: "at level 2 a local agent loop may make it",
     3: "at level 3 Claude makes it, as a part",
 }
 BACKFILL = "Dean passing a take that has it, then `mph parts backfill`"
+OWN_SYNTH = "mph's own synth stands in"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,22 +74,25 @@ def check(
 ) -> Checked:
     """The brief's gaps. ``has_sound`` says whether the catalogue has a sound by
     its hash (None: there is no catalogue yet); ``installed`` whether an engine is."""
-    forms = _forms(brief, registry)
-    roles = sorted({r for f in forms for r in f.roles()} | _pinned_roles(brief))
+    found = _forms(brief, registry)
+    roles = sorted(_form_roles(brief, found) | _pinned_roles(brief))
     gaps = [
         *_nothing_to_play(registry),
         *_pins(brief, registry),
         *_styles(brief, registry),
-        *_form(brief, forms),
+        *_form(brief, found),
+        *_mix(brief, registry),
         *(gap for role in roles for gap in _role(brief, registry, role)),
+        *_tags(brief, registry),
         *_source(brief, has_sound),
         *_engines(brief, installed),
     ]
-    return Checked(brief, tuple(gaps), tuple(f.id for f in forms), tuple(roles))
+    return Checked(brief, tuple(gaps), tuple(f.id for f in found), tuple(roles))
 
 
-def _later(brief: Brief) -> str:
-    return MAKES[brief.level]
+def _later(brief: Brief, instead: str = "the nearest part it has stands in") -> str:
+    """Who may make what is missing, or at level 1 what happens instead (REQ-ASM-05)."""
+    return MAKES.get(brief.level) or f"at level 1 {instead}"
 
 
 def _nothing_to_play(registry: Registry) -> Iterable[Gap]:
@@ -96,6 +102,13 @@ def _nothing_to_play(registry: Registry) -> Iterable[Gap]:
             f"parts: {BACKFILL}, or a level-3 brief that makes some",
             blocking=True,
         )
+
+
+def _form_roles(brief: Brief, parts: list[Part]) -> set[str]:
+    """The roles the brief's form asks for: a written-out form's, or its form parts'."""
+    if isinstance(brief.form, tuple):
+        return set(forms.roles(forms.written(brief.form)))
+    return {name.partition(CUE)[0] for part in parts for name in part.roles()}
 
 
 def _pinned_roles(brief: Brief) -> set[str]:
@@ -164,27 +177,42 @@ def _form(brief: Brief, forms: list[Part]) -> Iterable[Gap]:
         )
 
 
-def _allowed(brief: Brief, part: Part) -> bool:
-    """Whether a sound part is one the brief's ``sounds`` allows."""
-    sound = part.body.get("sound", {})
-    synthesised = bool(sound.get("synth")) or "renoise" in part.body
-    return not synthesised if brief.sounds == "library" else synthesised
+def _mix(brief: Brief, registry: Registry) -> Iterable[Gap]:
+    fitting = any(m.fit(s) > 0 for m in registry.of(MIX) for s in brief.styles)
+    if brief.styles and MIX not in brief.parts and not fitting:
+        yield Gap(
+            f"no mix fits {', '.join(brief.styles)}",
+            f"a mix part: a whole track in one of them, passed and backfilled; {_later(brief)}",
+        )
+
+
+def _tags(brief: Brief, registry: Registry) -> Iterable[Gap]:
+    for key, words in sorted(brief.tags.items()):
+        role = key.rpartition(".")[2]
+        carried = choose.carried(choose.of_role(registry, role), words)
+        for word in (w for w in words if w not in carried):
+            yield Gap(
+                f"no {role} part carries the tag {word}",
+                f"a {role} part tagged {word}, or the tag taken out; "
+                f"{_later(brief, 'the part is chosen without it')}",
+            )
 
 
 def _role(brief: Brief, registry: Registry, role: str) -> Iterable[Gap]:
-    patterns = [p for p in registry.of(PATTERN, role) if p.meter == METER]
-    if not patterns:
+    silent = OWN_SYNTH
+    if not choose.patterns(registry, role):
+        silent = f"{role} is left out"
         yield Gap(
             f"no pattern for {role} in {METER}",
-            f"a pattern part for {role}: {BACKFILL}; {_later(brief)}",
+            f"a pattern part for {role}: {BACKFILL}; {_later(brief, silent)}",
         )
     sounds = registry.of(SOUND, role)
-    if not [p for p in sounds if _allowed(brief, p)]:
+    if not choose.sounds(registry, role, brief):
         rule = {"synth": "synthesised", "free": "synthesised", "library": "from the catalogue"}
         had = f" (it has {len(sounds)} the brief's sounds rule out)" if sounds else ""
         yield Gap(
             f"no sound for {role} {rule[brief.sounds]}{had}",
-            f"a sound part for {role}: {BACKFILL}; {_later(brief)}",
+            f"a sound part for {role}: {BACKFILL}; {_later(brief, silent)}",
         )
 
 

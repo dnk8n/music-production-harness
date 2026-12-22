@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from mph import cli, config, retention
-from mph.bench import projects, score
+from mph.bench import kit, projects, score
 from mph.catalogue import db
 from mph.parts import backfill, registry, scores, write
 from mph.parts import commands as parts_commands
@@ -109,6 +109,46 @@ def test_the_same_body_gains_the_take_instead_of_a_second_part(
 
 
 @pytest.mark.req("REQ-PRT-03")
+def test_a_part_fits_what_every_take_that_played_it_fits(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    """A four to the floor that passed in a garage take and a techno one fits both."""
+    renders, conn = rated
+    for benchmark in ("BM-DRUM-02", "BM-DRUM-12", "BM-DRUM-01"):
+        render(renders, conn, benchmark, "supercollider", 4)
+    takes = backfill.passed_takes(renders, conn)
+    folder = tmp_path / "parts"
+    backfill.backfill(takes, folder)
+    clap = registry.discover(root=folder).parts["pattern/clap/bm-drum-01"]
+    of = {t.benchmark: t.raw["styles"] for t in takes}
+    assert [s.benchmark for s in clap.sources] == ["BM-DRUM-01", "BM-DRUM-02"]
+    assert clap.styles == {**of["BM-DRUM-01"], **of["BM-DRUM-02"]}
+    # where two takes fit a style unlike, the part fits it as well as the better of them
+    assert backfill._most({"a": 0.5, "b": 1.0}, {"a": 0.8}) == {"a": 0.8, "b": 1.0}
+
+
+@pytest.mark.req("REQ-PRT-03")
+@pytest.mark.req("REQ-BEN-05")
+def test_a_synth_kits_open_hat_keeps_ringing(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    """The kit plays an open hat with the closed one's synth, left to ring longer."""
+    renders, conn = rated
+    digest = render(renders, conn, "BM-DRUM-02", "synth-kit", 4)
+    report = renders / "BM-DRUM-02" / digest / "report.json"
+    said = json.loads(report.read_text())
+    said["kit"] = [{"voice": v, "sound": "mph_hat"} for v in ("chh", "ohh")]
+    report.write_text(json.dumps(said))
+    folder = tmp_path / "parts"
+    backfill.backfill(backfill.passed_takes(renders, conn), folder)
+    found = registry.discover(root=folder).parts
+    closed, opened = (found[f"sound/{v}/bm-drum-02"].body for v in ("chh", "ohh"))
+    assert opened["sound"] == closed["sound"] == {"synth": "mph_hat"}
+    assert opened["params"] == kit.SYNTHS["hat_open"][1] == {"decay": 0.45}
+    assert closed["params"] == kit.SYNTHS["hat"][1] == {"decay": 0.06}
+
+
+@pytest.mark.req("REQ-PRT-03")
 def test_a_variant_is_applied_so_a_part_is_what_dean_heard(
     tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
 ) -> None:
@@ -119,11 +159,14 @@ def test_a_variant_is_applied_so_a_part_is_what_dean_heard(
     backfill.backfill(backfill.passed_takes(renders, conn, ["sidechain"]), folder)
     found = registry.discover(root=folder).parts
     duck = found["mix/detroit-techno/bm-sc-01"]
+    assert duck.tags == (registry.PRODUCTION,)  # its variant's: Dean's pick for production
+    assert found["pattern/kick/bm-sc-01"].tags == ()  # which says nothing of a kick
     raw = score.load("BM-SC-01")
     exaggerated = next(v for v in raw.variants if v.name == "exaggerated")
     assert duck.body["sidechain"]["depth_db"] == dict(exaggerated.sidechain)["depth_db"]
     picked = found["sound/kick/bm-sc-01-fresh-take"]
     assert picked.body["sound"]["role"] == "kick" and "hash" in picked.body["sound"]
+    assert found["mix/detroit-techno/bm-sc-01-fresh-take"].tags == ()  # its score's
 
 
 @pytest.mark.req("REQ-PRT-03")
@@ -142,6 +185,7 @@ def test_a_track_gives_its_form_and_mix_and_its_excerpts_share_them(
     assert form.styles == {"detroit-techno": 0.6, "jersey-garage": 0.4}
     mix = found["mix/detroit-techno/bm-ltfs-05"]
     assert [s.benchmark for s in mix.sources] == ["BM-LTFS-05", "BM-LTFS-01"]
+    assert mix.tags == (registry.PRODUCTION,) and form.tags == ()  # made to carry a track
     assert not [d for d in done if d.part.endswith("bm-ltfs-01")]  # named after the track
     assert "renoise" not in found["sound/bass/bm-ltfs-05"].body  # a SuperCollider take
     assert found["sound/bass/bm-ltfs-05"].pitched

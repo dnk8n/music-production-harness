@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "clap"
-styles = { detroit-techno = 1.0 }
+styles = { chicago-house = 1.0, detroit-techno = 1.0, jersey-garage = 1.0 }
 why = "The clap sound of BM-DRUM-01, Detroit four-to-the-floor."
 bpm = 130.0
 

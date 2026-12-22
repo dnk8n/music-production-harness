@@ -1,0 +1,205 @@
+"""Choosing the parts for a brief (spec/components/briefs.md: REQ-ASM-03, REQ-ASM-05)."""
+
+from __future__ import annotations
+
+from collections import Counter
+
+import pytest
+
+from mph.brief import choose, voices
+from mph.brief.forms import Section
+from mph.parts import registry
+from tests.brief import samples
+from tests.brief.samples import BOTH, DETROIT, JERSEY, grid, registry_of, sound
+
+BLEND = {"detroit-techno": 0.6, "jersey-garage": 0.4}
+
+
+def drawn(candidates: list[registry.Part], seed: int = 1, **asked: object) -> choose.Choice:
+    styles = asked.pop("styles", DETROIT)
+    found = choose.choose(candidates, styles=styles, draw=choose.seeded(seed, "x"), **asked)  # type: ignore[arg-type]
+    assert found is not None
+    return found
+
+
+# --- how a part scores -------------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-03")
+@pytest.mark.parametrize(
+    ("styles", "score"),
+    [
+        (BOTH, 1.0),  # it fits every style of the blend
+        (BLEND, 1.0),  # it comes from a take in the same blend
+        (DETROIT, 0.6),  # it covers Detroit's share, and no more
+        ({"detroit-techno": 0.3, "jersey-garage": 0.4}, 0.7),
+    ],
+)
+def test_a_part_scores_by_how_much_of_the_blend_it_covers(
+    styles: dict[str, float], score: float
+) -> None:
+    assert drawn([grid("kick", "a", styles=styles)], styles=BLEND).score == pytest.approx(score)
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_a_part_scores_by_its_stars_and_an_unrated_one_counts_as_a_pass() -> None:
+    scores = {stars: drawn([grid("kick", "a", stars=stars)]).score for stars in (5, 4, 3, None)}
+    assert scores == {5: 1.0, 4: 0.8, 3: 0.6, None: 0.6}
+    # the catalogue's stars count before the ones the part recorded
+    rated = drawn([grid("kick", "a", stars=5)], stars_of=lambda _: 4)
+    assert (rated.score, rated.stars) == (0.8, 4)
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_a_part_scores_by_the_tags_asked_for_that_it_carries() -> None:
+    both = grid("kick", "both", tags=("dark", "rolling"))
+    one = grid("kick", "one", tags=("dark",))
+    none = grid("kick", "none")
+    found = drawn([both, one, none], tags=("dark", "rolling"))
+    scores = {found.part.id: found.score, **{o.part.id: o.score for o in found.others}}
+    # a part that carries none of them isn't a candidate
+    assert scores == {"pattern/kick/both": 1.0, "pattern/kick/one": 0.75}
+
+
+# --- the draw ----------------------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_the_seed_draws_from_the_best_few_the_better_the_likelier() -> None:
+    parts = [
+        grid("kick", "best", styles=BOTH, stars=5),
+        grid("kick", "good", styles=BOTH, stars=4),
+        grid("kick", "half", styles=DETROIT, stars=5),  # 0.6 of the blend: over half the best
+        grid("kick", "poor", styles=JERSEY, stars=5),  # 0.4 of it: under half
+    ]
+    picks = Counter(drawn(parts, seed, styles=BLEND).part.id for seed in range(400))
+    assert set(picks) == {"pattern/kick/best", "pattern/kick/good", "pattern/kick/half"}
+    assert picks["pattern/kick/best"] > picks["pattern/kick/half"] > 40
+    many = [grid("kick", f"k{n}") for n in range(9)]
+    assert len({drawn(many, seed).part.id for seed in range(400)}) == choose.BEST_FEW
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_the_same_seed_draws_the_same_part_and_names_the_best_of_the_rest() -> None:
+    parts = [grid("kick", f"k{n}", stars=5 - n % 3) for n in range(6)]
+    first, again = drawn(parts, 7), drawn(list(reversed(parts)), 7)
+    assert first == again  # whatever order the parts came in
+    assert len(first.others) == choose.OTHERS and first.part not in [o.part for o in first.others]
+    assert [o.score for o in first.others] == sorted((o.score for o in first.others), reverse=True)
+    assert len({drawn(parts, seed).part.id for seed in range(20)}) > 1  # another seed, another one
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_changing_one_slot_leaves_the_others_alone() -> None:
+    kicks = [grid("kick", f"k{n}") for n in range(4)]
+    claps = [grid("clap", f"c{n}") for n in range(4)]
+    sounds = [sound("kick", "s", "mph_kick"), sound("clap", "s", "mph_clap")]
+    section = (Section("groove", 1, 8, ("kick", "clap")),)
+
+    def claps_of(seed: int, *more: registry.Part) -> str:
+        work = samples.work(registry_of(*kicks, *claps, *sounds, *more), seed=seed)
+        return next(s for s in voices.slots(work, section) if s.role == "clap").pattern.part.id
+
+    for seed in range(1, 9):
+        assert claps_of(seed) == claps_of(seed, grid("kick", "k9", stars=5))
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_a_pinned_part_is_taken_as_it_is() -> None:
+    parts = [
+        *samples.groove(),
+        grid("kick", "unlikely", samples.BACKBEAT, styles={"dub-techno": 1.0}, stars=None),
+    ]
+    found = samples.assembled(
+        registry_of(*parts), form=["groove 16"], parts={"kick": "pattern/kick/unlikely"}
+    )
+    kick = next(v for v in found.voices if v.role == "kick")
+    assert kick.pattern.pinned and kick.pattern.part.id == "pattern/kick/unlikely"
+    assert not kick.pattern.stand_in and found.gaps == ()
+    assert kick.sound is not None and not kick.sound.pinned  # its sound is still chosen
+
+
+# --- what may be chosen ------------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_a_track_plays_on_one_grid() -> None:
+    """A shaker in triplets isn't drawn for a groove in sixteenths, nor the other way."""
+    straight = grid("shaker", "straight", samples.EIGHTHS, styles={"west-african": 0.5})
+    triplet = grid("shaker", "triplet", samples.TRIPLETS, styles={"west-african": 1.0})
+    bells = [
+        grid("bell", f"b{n}", samples.TRIPLETS, styles={"west-african": 1.0}) for n in range(3)
+    ]
+    sixteenths = [grid(r, "a", styles={"west-african": 1.0}) for r in ("kick", "clap", "chh")]
+    section = (Section("groove", 1, 8, ("shaker",)),)
+
+    def shaker(*parts: registry.Part) -> set[str]:
+        ids = set()
+        for seed in range(1, 21):
+            work = samples.work(registry_of(*parts), styles={"west-african": 1}, seed=seed)
+            ids |= {s.pattern.part.id for s in voices.slots(work, section)}
+        return ids
+
+    assert shaker(straight, triplet, *sixteenths) == {"pattern/shaker/straight"}
+    assert shaker(straight, triplet, *bells) == {"pattern/shaker/triplet"}
+    assert shaker(triplet, *sixteenths) == {"pattern/shaker/triplet"}  # there is no other
+
+
+@pytest.mark.req("REQ-ASM-03")
+@pytest.mark.parametrize(
+    ("allowed", "ids"),
+    [
+        ("synth", {"sound/kick/made", "sound/kick/surge"}),
+        ("free", {"sound/kick/made", "sound/kick/surge"}),
+        ("library", {"sound/kick/sampled"}),
+    ],
+)
+def test_a_sound_is_one_the_brief_allows(allowed: str, ids: set[str]) -> None:
+    surge = {"sound": {"role": "kick"}, "renoise": {"plugin": "Surge XT"}}
+    parts = registry_of(
+        sound("kick", "made", "mph_kick"),
+        sound("kick", "sampled"),
+        samples.part("sound", "kick", "surge", surge),
+    )
+    found = choose.sounds(parts, "kick", samples.brief_of(sounds=allowed))
+    assert {p.id for p in found} == ids
+
+
+# --- stand-ins (REQ-ASM-05) --------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-05")
+def test_a_stand_in_carries_the_tags_asked_for_whatever_its_styles() -> None:
+    dub = grid("bass", "dub", styles={"dub-techno": 1.0}, tags=("deep",))
+    acid = grid("bass", "acid", styles={"acid-house": 1.0}, stars=4)
+    for seed in range(30):
+        nearest = drawn([dub, acid], seed, tags=("deep",))
+        assert nearest.part is dub and nearest.stand_in
+    # a tag that none of them carries doesn't count
+    drawn_without = [drawn([dub, acid], seed, tags=("squelchy",)) for seed in range(30)]
+    assert {c.part.id for c in drawn_without} == {"pattern/bass/dub", "pattern/bass/acid"}
+    assert not drawn([dub], styles={"dub-techno": 1.0}, tags=("squelchy",)).stand_in
+    assert choose.choose([], styles=DETROIT, draw=choose.seeded(1)) is None
+
+
+@pytest.mark.req("REQ-ASM-03")
+@pytest.mark.req("REQ-ASM-05")
+def test_a_tag_counts_for_the_kind_of_part_that_carries_it() -> None:
+    """A rolling bass is a pattern's word, a dark one a sound's: ask for both."""
+    parts = registry_of(
+        *samples.groove(),
+        samples.line("bass", "busy", "A1 " * 15 + "A1", "x " * 15 + "x", tags=("rolling",)),
+        sound("bass", "deep", "mph_bass", tags=("dark",), pitched=True),
+    )
+    for seed in range(1, 11):
+        found = samples.assembled(
+            parts, form=["groove 16"], tags={"bass": ["rolling", "dark"]}, seed=seed
+        )
+        bass = next(v for v in found.voices if v.role == "bass")
+        assert bass.pattern.part.id == "pattern/bass/busy"
+        assert bass.sound is not None and bass.sound.part.id == "sound/bass/deep"
+        assert found.gaps == ()
+    odd = samples.assembled(parts, form=["groove 16"], tags={"bass": ["rolling", "purple"]})
+    assert [(g.what, g.fill) for g in odd.gaps] == [
+        ("no bass part carries the tag purple", "chosen without it")
+    ]

@@ -2,7 +2,7 @@
 
 Everything mph does on its own, with no AI model anywhere: it renders,
 measures, masters and delivers tracks, catalogues your samples, plays and
-rates takes, and checks briefs against the music it already knows. This is
+rates takes, and makes tracks from briefs and the music it already knows. This is
 how mph is meant to run day to day. AI comes in only for what mph doesn't
 know yet, at levels 2 and 3 ([ADR-0017](../../../spec/decisions/ADR-0017-projects-assembled-from-briefs.md)).
 
@@ -14,7 +14,7 @@ know yet, at levels 2 and 3 ([ADR-0017](../../../spec/decisions/ADR-0017-project
 | [4. Bring your own sounds](grade-04-your-sounds.md) | catalogue your sample folders, search them, and fill what they lack with free sounds | grade 3; a sample folder |
 | [5. Write your own groove](grade-05-your-first-score.md) | write a score from nothing, add takes, play it like a person and pin the sounds you like | grade 3 |
 | [6. Arrange, mix and master a track](grade-06-a-whole-track.md) | change a whole track's sections, mix, ducking and master, hearing each change in a block | grade 5 |
-| [7. Briefs and parts](grade-07-briefs-and-parts.md) | write a brief, check what mph can and can't make of it, and turn your passed takes into parts | grade 5 |
+| [7. Briefs and parts](grade-07-briefs-and-parts.md) | write a brief, have mph make a track from it, steer it, and turn your passed takes into parts | grade 5 |
 | [8. Renoise and Surge XT](grade-08-renoise.md) | render Renoise takes, open and change them in Renoise, and play Surge XT voices | grade 3; a Renoise licence |
 | [9. Stems, fitted synths and disk](grade-09-stems-and-fitting.md) | separate a song into stems, fit a synth to a recording, and keep disk use in check | grade 4 |
 | [10. Change mph itself](grade-10-change-mph.md) | change the spec and the code, run every check, and open a pull request | grade 3 |

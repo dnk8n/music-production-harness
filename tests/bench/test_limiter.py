@@ -10,7 +10,7 @@ import pyloudnorm
 import pytest
 
 from mph.bench import audio, checks, limiter, render, score
-from tests.bench.test_mastering import CLUB_FIRST, mastered
+from tests.bench.test_mastering import CLUB_FIRST, SC, mastered
 from tests.bench.test_render import cfg_for, runner
 
 RATE = 48000
@@ -91,6 +91,57 @@ def test_out_of_reach_it_keeps_the_most_boost_and_too_loud_is_turned_down() -> N
 
 
 @pytest.mark.req("REQ-MST-08")
+@pytest.mark.req("REQ-MST-05")
+def test_the_boost_is_measured_at_the_rate_the_file_is_delivered_at() -> None:
+    """Hiss goes on above 24 kHz in a 96 kHz master, where a meter counts it, and the
+    delivery takes it out."""
+    hiss = 0.1 * np.random.default_rng(1).standard_normal((4 * 2 * RATE, 2))
+    made = limiter.to_loudness(
+        hiss, 2 * RATE, target=-20.0, ceiling_db=-1.0, true_peak=-0.3, to_rate=RATE
+    )
+    delivered = audio.resample(made.audio, 2 * RATE, RATE) * 10 ** (made.trim_db / 20)
+    assert audio.integrated_lufs(delivered, RATE) == pytest.approx(-20.0, abs=0.06)
+    assert audio.integrated_lufs(made.audio, 2 * RATE) > -18.0
+
+
+@pytest.mark.req("REQ-MST-08")
+@pytest.mark.req("REQ-MST-06")
+def test_a_master_that_may_settle_stops_where_a_db_more_adds_a_third_of_a_lu() -> None:
+    t = np.arange(8 * RATE) / RATE
+    full = beat() + 0.2 * np.sin(2 * np.pi * 440 * t)[:, None]  # a pad the ceiling soon holds
+
+    def to(target: float, *, settle: bool, true_peak: float = -0.3) -> limiter.Mastered:
+        return limiter.to_loudness(
+            full,
+            RATE,
+            target=target,
+            ceiling_db=-2.1,
+            true_peak=true_peak,
+            to_rate=RATE,
+            settle=settle,
+        )
+
+    def at(boost: float) -> float:
+        return audio.integrated_lufs(limiter.limit(full, RATE, boost, -2.1), RATE)
+
+    settled, pressed = to(-3.0, settle=True), to(-3.0, settle=False)
+    boost = settled.boost_db
+    assert settled.settled and not pressed.settled
+    assert (boost, pressed.boost_db) == (10.0, limiter.BOOST_DB[1])
+    assert at(boost + 1) - at(boost) <= limiter.SATURATED_LU < at(boost) - at(boost - 1)
+    assert settled.limited_loudness == pytest.approx(at(boost))
+    assert pressed.loudness - settled.loudness < 0.5  # 8 dB more bought next to nothing
+    # However much the delivery's trim takes off afterwards, the limiter saturates there.
+    trimmed = to(-3.0, settle=True, true_peak=-3.0)
+    assert trimmed.boost_db == boost and trimmed.trim_db < -0.9
+    assert trimmed.loudness == pytest.approx(at(boost) + trimmed.trim_db)
+    # A loudness it reaches before that is reached as it would be without settling.
+    reached = to(-8.0, settle=True)
+    assert not reached.settled
+    assert reached.boost_db == to(-8.0, settle=False).boost_db < boost
+
+
+@pytest.mark.req("REQ-MST-08")
 @pytest.mark.req("REQ-AUD-05")
 def test_a_mastered_tracks_supercollider_take_is_mastered_to_its_loudness(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -127,6 +178,28 @@ def test_an_excerpt_and_an_unmastered_score_render_as_they_are_in_supercollider(
         ).report
         names = {m["name"] for m in report["measurements"]}  # type: ignore[attr-defined]
         assert "integrated loudness as delivered (LUFS)" not in names, loaded.id
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_a_settled_take_passes_under_its_loudness_and_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def loudness(master: str, benchmark: str = "BM-MIX") -> dict[str, object]:
+        monkeypatch.setattr(render, "load", lambda _: mastered(master))
+        report = render.run(benchmark, cfg_for(tmp_path), runner(), None, engine=SC).report
+        found = {m["name"]: m for m in report["measurements"]}  # type: ignore[attr-defined]
+        return found["integrated loudness as delivered (LUFS)"]  # type: ignore[no-any-return]
+
+    club = CLUB_FIRST.replace("loudness = -8", "loudness = -1")  # out of reach
+    pressed, settled = loudness(club), loudness(f"{club}settle = true\n")
+    assert (pressed["limit"], pressed["passed"]) == ("-1 +/- 0.5", False)
+    assert (settled["limit"], settled["passed"]) == ("up to -1 +/- 0.5", True)
+    assert str(settled["note"]).endswith(
+        "settled where the limiter saturates: more boost would only squash it"
+    )
+    # Settled over its loudness, which only a track that starts too loud could do, it fails.
+    hot = checks.loudness({"integrated_lufs": -5.0}, 0.0, -8.0, -0.3, boost_db=0.0, settled=True)
+    assert not hot.passed
 
 
 @pytest.mark.req("REQ-MST-08")

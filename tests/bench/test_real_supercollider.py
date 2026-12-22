@@ -6,6 +6,7 @@ CI skips these: unit tests never touch real apps (REQ-ENG-03, REQ-ENG-06).
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mph.bench import audio, kit, levels, limiter, render, sc, score
+from mph.bench import audio, kit, levels, limiter, projects, render, sc, score
+from mph.brief import assemble, brief, project
 from mph.catalogue import db
+from mph.parts import registry
 from mph.proc import SubprocessRunner
 from tests.bench import test_phrases as phrases
 from tests.bench.test_render import cfg_for
@@ -552,3 +555,23 @@ def test_an_unmixed_takes_code_renders_each_voice_and_their_sum(
     master, _ = audio.read(outcome.folder / "master.wav")
     assert mix.shape == master.shape
     assert float(np.abs(mix - master).max()) < 1e-6  # summed in 32 bits, not 64
+
+
+# --- a track assembled from a brief (REQ-ASM-08) -----------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-08")
+def test_a_block_assembled_from_the_repos_parts_passes_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    """The first example made from a brief, assembled from the parts as they are now."""
+    cfg = cfg_for(tmp_path, rate=96000)
+    folder = tmp_path / "mine" / "detroit-jersey-groove"
+    folder.mkdir(parents=True)
+    shutil.copy(projects.EXAMPLES / folder.name / projects.BRIEF_FILE, folder)
+    found = assemble.assemble(brief.load(folder), registry.discover(), cfg.master, cfg.audio)
+    project.write(folder, found)
+    projects.use(projects.Settings(examples=False, folders=(folder.parent,)))
+    outcome = render.run(found.block_id, cfg, real, None, engine="supercollider")
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []

@@ -363,7 +363,15 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
 def render(runner: Runner, tools: Tools, plan: Plan, events: Sequence[Event], out: Path) -> Path:
     """Run scsynth NRT; returns the multichannel 32-bit float WAV: two channels a
     voice, then in a mix two for each sidechain target and two for the master
-    (or only the master's two, in a mix's second pass)."""
+    (or only the master's two, in a mix's second pass). scsynth cuts a longer
+    file than a WAV holds short without a word, so one stops here (REQ-TRK-06)."""
+    if not plan.layout.fits(plan.rate):
+        raise RenderError(
+            f"{plan.score.id} is too long to render at {plan.rate} Hz: its {plan.channels} "
+            f"channels need {plan.layout.wav_bytes(plan.rate) / 1e9:.1f} GB and a WAV holds "
+            f"{scmix.MAX_WAV_BYTES / 1e9:.1f}; give the score a lower rate of its own, such as "
+            "rate = 48000"
+        )
     out.parent.mkdir(parents=True, exist_ok=True)
     score_file = out.with_suffix(".osc")
     score_file.write_bytes(encode_score(build(plan, events)))

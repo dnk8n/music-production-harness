@@ -1498,7 +1498,8 @@ def _limited(
     rendered: Rendered, mastering: Mastering, rate: int, settings: AudioPolicy
 ) -> tuple[Rendered, limiter.Mastered]:
     """A SuperCollider take's master through mph's own limiter, at the boost
-    that brings it to the score's loudness as delivered (REQ-MST-08). The null
+    that brings it to the score's loudness as delivered, or where the limiter
+    saturates if the score lets it settle there (REQ-MST-08). The null
     test keeps the master from before it, as a Renoise take's keeps the master
     from before the Maximizer (REQ-AUD-05)."""
     assert mastering.loudness is not None  # noqa: S101 - only a whole track is mastered here
@@ -1509,6 +1510,7 @@ def _limited(
         ceiling_db=mastering.ceiling,
         true_peak=DELIVERY_CEILING_DBTP if mastering.true_peak is None else mastering.true_peak,
         to_rate=settings.delivery_sample_rate,
+        settle=mastering.settle,
     )
     steady = rendered.master if rendered.steady is None else rendered.steady
     return replace(rendered, master=made.audio, steady=steady), made
@@ -1651,15 +1653,18 @@ def run(
             before=_limiter_of(score, chosen, limited),
         )
     )
-    measured = audio.levels(rendered.master, rate)
-    found_checks.append(checks.lead_in(measured))
     a = cfg.audio
+    # The levels are the delivered file's, but for its trim: changing the rate takes
+    # out what only the production rate holds, like a hat's noise over 24 kHz.
+    at_delivery = audio.resample(rendered.master, rate, a.delivery_sample_rate)
+    measured = audio.levels(at_delivery, a.delivery_sample_rate)
+    found_checks.append(checks.lead_in(measured))
     mastered = chosen == "renoise" or limited is not None  # REQ-MST-01, REQ-MST-08
     mastering = score.mastering if mastered else None
     ceiling = DELIVERY_CEILING_DBTP
     if mastering is not None and mastering.true_peak is not None:
         ceiling = mastering.true_peak  # a club master's, say (REQ-MST-06)
-    gain_db = _ceiling_gain(rendered.master, rate, a.delivery_sample_rate, ceiling)
+    gain_db = _ceiling_gain(at_delivery, a.delivery_sample_rate, a.delivery_sample_rate, ceiling)
     if mastering is not None and mastering.loudness is not None:
         found_checks.append(
             checks.loudness(
@@ -1668,6 +1673,7 @@ def run(
                 mastering.loudness,
                 ceiling,
                 boost_db=None if limited is None else limited.boost_db,
+                settled=limited is not None and limited.settled,
             )
         )
     delivered = deliver(

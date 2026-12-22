@@ -1,0 +1,162 @@
+"""A track's key, and how its pitched parts move to it
+(spec/components/briefs.md, REQ-ASM-09).
+
+Parts of one take were played together, so they stay in tune with each other:
+``families`` groups the patterns that share a take, and each family moves as
+one. The track's key is the brief's. Without one, the family that has the
+bass sets it and stays where it is, its key estimated from how long each of
+its pitches sounds (``mph.catalogue.keys``); a track with a single family
+needs none, and plays as it was written. A family moves by the semitones that
+fit it to the key best, weighed against how far it moves (``MOVE_COST``), so
+one that already fits stays too.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from mph.bench.score import BAR, HOLD, VELOCITY, bars_of
+from mph.catalogue import keys
+from mph.catalogue.names import SHARP_NAMES
+from mph.parts.registry import Part
+
+HOME = "bass"  # the role whose family sets the key when the brief names none
+NOTE = re.compile(r"([A-G])([#b]?)(-?\d)")
+OCTAVE = 12  # semitones, and pitch classes
+FARTHEST = 6  # semitones: a tritone either way reaches every key
+MOVE_COST = 0.02  # correlation a semitone's move must earn, so a line moves only for a clear fit
+
+
+@dataclass(frozen=True, slots=True)
+class Harmony:
+    """The key a track's pitched patterns agree on, and how each gets there."""
+
+    key: str | None = None  # None: they play as they were written
+    moves: Mapping[str, int] = field(default_factory=dict)  # a pattern part's id -> semitones
+
+
+def of(key: str | None, patterns: Sequence[Part]) -> Harmony:
+    """The key of a track and its patterns' moves, from the brief's key, if it
+    names one, and the patterns in the order they first play."""
+    found = families([p for p in patterns if pitched(p.body)])
+    if key is None:
+        if len(found) < 2:  # noqa: PLR2004 - one family has nothing to agree with
+            return Harmony()
+        home = next((f for f in found if any(p.role == HOME for p in f)), found[0])
+        key = key_of(_sounding(home))
+    if key is None:
+        return Harmony()
+    return Harmony(key, {p.id: move_to(_sounding(f), key) for f in found for p in f})
+
+
+def families(patterns: Sequence[Part]) -> list[list[Part]]:
+    """The patterns in groups that were played together: those that share a take,
+    directly or through another pattern."""
+    found: list[tuple[set[tuple[str, str]], list[Part]]] = []
+    for part in {p.id: p for p in patterns}.values():
+        joined = [f for f in found if f[0] & part.takes]
+        apart = [f for f in found if not f[0] & part.takes]
+        takes = set(part.takes).union(*(f[0] for f in joined))
+        found = [*apart, (takes, [*(p for f in joined for p in f[1]), part])]
+    return [parts for _, parts in found]
+
+
+# --- pitches ----------------------------------------------------------------------------
+
+
+def _semitone(note: str) -> int | None:
+    match = NOTE.fullmatch(note)
+    if match is None:
+        return None
+    letter, sign, octave = match.groups()
+    pitch = SHARP_NAMES.index(letter) + {"#": 1, "b": -1}.get(sign, 0)
+    return pitch + OCTAVE * (int(octave) + 1)
+
+
+def _note(semitone: int) -> str:
+    return f"{SHARP_NAMES[semitone % OCTAVE]}{semitone // OCTAVE - 1}"
+
+
+def _lines(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The tables that hold a voice's rows: its own, or each of its phrases."""
+    phrases = body.get("phrases")
+    return list(phrases.values()) if phrases else [body]
+
+
+def pitched(body: Mapping[str, Any]) -> bool:
+    return any("notes" in line for line in _lines(body))
+
+
+def pitches(body: Mapping[str, Any]) -> list[float]:
+    """How many sixteenths of a bar each pitch class sounds for, on average, in a
+    voice's line, its chord shape included, from C."""
+    sounding = [0] * OCTAVE
+    chord = [int(c) for c in body.get("chord", ())] or [0]
+    bars = 0
+    for line in _lines(body):
+        if "notes" not in line:
+            continue
+        rows = bars_of(str(line.get("gate", "")))
+        bars += len(rows)
+        notes = str(line["notes"]).replace(BAR, " ").split()
+        held: int | None = None
+        for note, symbol in zip(notes, (s for row in rows for s in row), strict=False):
+            if symbol in VELOCITY:
+                held = _semitone(note)
+            elif symbol != HOLD:
+                held = None
+            if held is not None:
+                for interval in chord:
+                    sounding[(held + interval) % OCTAVE] += 1
+    return [sixteenths / max(bars, 1) for sixteenths in sounding]
+
+
+def _sounding(family: Sequence[Part]) -> list[float]:
+    return [sum(each) for each in zip(*(pitches(p.body) for p in family), strict=True)]
+
+
+# --- keys -------------------------------------------------------------------------------
+
+
+def key_of(sounding: Sequence[float]) -> str | None:
+    """The key the pitches are most likely in, or None when nothing sounds."""
+    found, _ = keys.estimate_key(sounding)
+    return None if found is None else found.replace(":", " ")
+
+
+def move_to(sounding: Sequence[float], key: str) -> int:
+    """The semitones, down or up, that fit pitches to a key best for how far they move."""
+    if min(sounding) == max(sounding):  # silent, or every pitch alike: no key fits it better
+        return 0
+
+    def worth(move: int) -> float:
+        moved = [sounding[(pitch - move) % OCTAVE] for pitch in range(OCTAVE)]
+        return keys.fit(moved, key) - MOVE_COST * abs(move)
+
+    # an even contest goes to the smaller move, and between up and down, to down
+    return max(range(-FARTHEST, FARTHEST + 1), key=lambda m: (round(worth(m), 6), -abs(m), -m))
+
+
+def transposed(body: Mapping[str, Any], semitones: int) -> dict[str, Any]:
+    """The body with every note moved."""
+    if semitones == 0:
+        return dict(body)
+
+    def shift(row: str) -> str:
+        return " ".join(
+            token if (at := _semitone(token)) is None else _note(at + semitones)
+            for token in row.split()
+        )
+
+    found = dict(body)
+    if "notes" in found:
+        found["notes"] = shift(str(found["notes"]))
+    if found.get("phrases"):
+        found["phrases"] = {
+            name: {**line, "notes": shift(str(line["notes"]))} if "notes" in line else dict(line)
+            for name, line in found["phrases"].items()
+        }
+    return found

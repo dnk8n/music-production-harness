@@ -107,11 +107,13 @@ More: [getting-started.md, "Then the rest"](../../getting-started.md#then-the-re
 | [north-star](../../../examples/projects/north-star/README.md) | a West African bell pattern on a triplet grid over a 909, and the uneven feel of jembe drumming |
 | [love-train-remix-1-free-synthesised](../../../examples/projects/love-train-remix-1-free-synthesised/README.md) | a whole 8-minute track and four blocks cut from it, every sound synthesised ([grade 6](grade-06-a-whole-track.md) works on it) |
 | [love-train-remix-1-detroit-x-jersey](../../../examples/projects/love-train-remix-1-detroit-x-jersey/README.md) | the same remix with the song's own vocals and horn, for your own listening only |
+| [detroit-jersey-groove](../../../examples/projects/detroit-jersey-groove/README.md) | a track mph put together itself, from a brief of a few lines and parts of the projects above ([grade 7](grade-07-briefs-and-parts.md) makes one) |
 | effects, vocals, delivery-and-professional-qa | plans with no scores yet: `uv run mph projects show effects` |
 
 Each score names its spec item in its first line, where "Hear" says what
 to listen for, such as BM-SC-01 in
 [benchmarks.md](../../../spec/components/benchmarks.md#bm-sc-01-kick-triggered-ducking).
+A score that mph made from a brief says it in its own `hear` line instead.
 
 ## 7. Choose which examples are on
 

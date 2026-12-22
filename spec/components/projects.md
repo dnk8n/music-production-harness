@@ -145,8 +145,8 @@ takes it from nothing to a rendered track of the user's own:
   it as a bundle (REQ-FBK-09) to the user's Documents and ask them to
   listen, rate and say what to change.
 
-Once `mph assemble` is built, the skill makes the project through a brief
-and writes by hand only what the brief's parts can't supply (REQ-BRF-06).
+Where mph's parts cover the genre, the skill makes the track from a brief
+instead, with nothing written by hand (REQ-BRF-06).
 
 "Default settings" mean mph's defaults: no samples (every sound
 synthesised), SuperCollider, the club master, 48 kHz / 24-bit AIFF.

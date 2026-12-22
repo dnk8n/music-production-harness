@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "chh"
-styles = { detroit-techno = 1.0 }
+styles = { chicago-house = 1.0, detroit-techno = 1.0, dub-techno = 1.0, jersey-garage = 1.0, speed-garage = 1.0, tribal-techno = 1.0, uk-garage = 1.0, west-african = 1.0 }
 why = "The chh sound of BM-DRUM-01, Detroit four-to-the-floor."
 bpm = 130.0
 
@@ -73,3 +73,6 @@ seconds = 0.25
 
 [body.sound]
 synth = "mph_hat"
+
+[body.params]
+decay = 0.06

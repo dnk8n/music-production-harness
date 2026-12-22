@@ -61,12 +61,13 @@ def raw_score(part: Part) -> dict[str, Any]:
 
 def _pattern(role: str, body: Mapping[str, Any]) -> dict[str, Any]:
     pitched = "notes" in body or "phrases" in body
-    found = {**body, "sound": _sound(role, pitched=pitched)}
+    found = {**body, "sound": stand_in_sound(role, pitched=pitched)}
     found.pop("chokes", None)  # the voices it chokes aren't here
     return found
 
 
-def _sound(role: str, *, pitched: bool) -> dict[str, str]:
+def stand_in_sound(role: str, *, pitched: bool) -> dict[str, str]:
+    """mph's own synth for a role: one that plays notes, or one for its drum."""
     if pitched:
         return {"synth": NOTE_SYNTH}
     return {"role": role, "synth": kit.AUTO if role in kit.SYNTHS else HIT_SYNTH}
@@ -78,4 +79,4 @@ def _stand_in_notes(pitched: bool) -> dict[str, str]:
 
 def stand_in(role: str, *, pitched: bool = False) -> dict[str, Any]:
     """A voice for a role a part names but doesn't hold."""
-    return {"sound": _sound(role, pitched=pitched), **_stand_in_notes(pitched)}
+    return {"sound": stand_in_sound(role, pitched=pitched), **_stand_in_notes(pitched)}

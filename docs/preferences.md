@@ -56,7 +56,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 
 | Preference | Where |
 |---|---|
-| Sidechain: `exaggerated` (24 dB, 430 ms) is the production duck; over-the-top for short moments around build-ups and drops | BM-SC-01 in spec/components/benchmarks.md, examples/projects/sidechain/README.md |
+| Sidechain: `exaggerated` (24 dB, 430 ms) is the production duck; over-the-top for short moments around build-ups and drops | BM-SC-01 in spec/components/benchmarks.md, examples/projects/sidechain/README.md; the default mix of an assembled track (REQ-ASM-11) |
 | Drum patterns: the synth-kit BM-DRUM-03 was "too mechanical"; patterns like it want breakbeats or chopped samples | examples/projects/drum-patterns/README.md |
 | A remix keeps only the vocals and a signature sound, and builds the rest new, with real sound design | spec/tracks/love-train.md, the `remix` skill |
 | A remix runs at the source's tempo, so the vocals are never stretched; nobody quotes the lyrics | the `remix` skill |
@@ -71,7 +71,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Fitting a synth to a given sound runs on Dean's Mac, with no cloud credits | examples/projects/love-train-remix-1-free-synthesised/README.md (its own spec to come) |
 | Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
 | Syncopation in every instrument, each class in its own way, from research (2026-12-12) | REQ-BEN-22, docs/research/syncopation-by-instrument.md, the `remix` skill |
-| Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, the `remix` skill |
+| Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, REQ-ASM-10 for tracks made from a brief, the `remix` skill |
 
 ## Working with agents
 

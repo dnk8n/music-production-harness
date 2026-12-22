@@ -7,17 +7,20 @@ sample peaks at or under the score's ceiling, the same in both channels.
 The gain starts to fall ``LOOKAHEAD_S`` before a peak, and after it the
 reduction fades away with a time constant of ``RELEASE_S``, so a deeper
 reduction comes back faster and more boost always makes the master louder.
-The boost into the limiter isn't the score's,
-which was set for Renoise's Maximizer and would land somewhere else through
-another limiter. Measurement finds it instead: it is the boost that brings
-the master to the score's loudness as delivered, after the trim that keeps
-its true peaks under their limit (REQ-MST-05).
+The boost into the limiter isn't the score's, which was set for Renoise's
+Maximizer and would land somewhere else through another limiter. Measurement
+finds it instead: it is the boost that brings the master to the score's
+loudness as delivered, at the delivery's rate and after the trim that keeps
+its true peaks under their limit (REQ-MST-05). A master that may settle
+stops short of that loudness where the limiter saturates: where a dB more
+boost adds ``SATURATED_LU`` or less to what comes out of it.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -27,6 +30,7 @@ LOOKAHEAD_S = 0.005  # the gain falls over this long, reaching its lowest on the
 RELEASE_S = 0.02  # then the reduction fades by e every this long: see REQ-MST-08's Why
 BOOST_DB = (-18.0, 18.0)  # as far as Renoise's Maximizer boosts (REQ-MST-01), either way
 TOLERANCE_LU = 0.05  # a tenth of the loudness check's
+SATURATED_LU = 1 / 3  # what a dB more boost adds, or less, once the limiter saturates
 TRIES = 24
 FLOOR = 1e-12  # a gain or peak treated as silence
 
@@ -39,6 +43,12 @@ class Mastered:
     boost_db: float  # the gain into the limiter
     loudness: float  # integrated, as delivered: after the trim (LUFS)
     trim_db: float  # the delivery's trim that holds true peaks under their limit (<= 0)
+    settled: bool = False  # it stopped short of its loudness, where the limiter saturates
+
+    @property
+    def limited_loudness(self) -> float:
+        """The loudness as it leaves the limiter, before the trim (LUFS)."""
+        return self.loudness - self.trim_db
 
 
 def limit(data: audio.Audio, rate: int, boost_db: float, ceiling_db: float) -> audio.Audio:
@@ -91,19 +101,46 @@ def to_loudness(
     ceiling_db: float,
     true_peak: float,
     to_rate: int,
+    settle: bool = False,
 ) -> Mastered:
     """``data`` through the limiter at the boost that brings it within
     ``TOLERANCE_LU`` of ``target`` as delivered at ``to_rate``, or as near
-    as ``BOOST_DB`` reaches."""
+    as ``BOOST_DB`` reaches; or, if it may ``settle``, at the boost where the
+    limiter saturates, when that comes first."""
 
     def made(boost: float) -> Mastered:
         limited = limit(data, rate, boost, ceiling_db)
         delivered = audio.resample(limited, rate, to_rate)
         trim = min(0.0, true_peak - audio.true_peak_dbtp(delivered, to_rate))
-        loudness = audio.integrated_lufs(limited, rate) + trim
+        loudness = audio.integrated_lufs(delivered, to_rate) + trim
         return Mastered(limited, boost, loudness, trim)
 
-    return _search(made, target)
+    found = _search(made, target)
+    return _settled(made, found) if settle else found
+
+
+def _settled(made: Callable[[float], Mastered], reached: Mastered) -> Mastered:
+    """The master at the least whole dB of boost where the limiter saturates, or
+    ``reached`` when it got there first. The more the boost, the less a dB more
+    adds to what the limiter puts out, so halving the range finds it. The trim
+    has no say, since one peak can move it by a dB at any boost. Only loudnesses
+    are kept on the way: a whole track's audio is too big to keep several of."""
+    loudness: dict[int, float] = {}
+
+    def at(boost: int) -> float:
+        if boost not in loudness:
+            loudness[boost] = made(float(boost)).limited_loudness
+        return loudness[boost]
+
+    low = 0
+    high = last = math.floor(reached.boost_db)
+    while low < high:
+        middle = (low + high) // 2
+        if at(middle + 1) - at(middle) <= SATURATED_LU:
+            high = middle
+        else:
+            low = middle + 1
+    return replace(made(float(low)), settled=True) if low < last else reached
 
 
 def _search(made: Callable[[float], Mastered], target: float) -> Mastered:

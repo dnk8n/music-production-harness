@@ -55,9 +55,11 @@ table: the integrated loudness (LUFS) the take is mastered to. It may set
 -6 to 0; -1 if it sets none). A Renoise take of it, and a SuperCollider take
 mastered by mph's limiter (REQ-MST-08), passes only if its
 integrated loudness as delivered is within 0.5 LU of that, after the
-delivery's trim, if any, that keeps true peaks at or under that limit. The
-trim is measured at the rate the file is delivered at, 4x oversampled,
-since changing the rate can move true peaks. The check's note says which
+delivery's trim, if any, that keeps true peaks at or under that limit; a
+master that may settle passes under it too (REQ-MST-08). The loudness and
+the trim are measured at the rate the file is delivered at, peaks 4x
+oversampled, and so are every report's levels: changing the rate takes out
+what only a higher one holds, and can move true peaks. The check's note says which
 way to move the boost, by about how much, and when the trim asks for a
 lower ceiling. An excerpt doesn't check loudness: a few bars of a track
 aren't the track.
@@ -70,7 +72,10 @@ aren't the track.
   (REQ-MST-06), and once Dean had heard both, the free remix's too
   (2026-12-13). The trim moved to the delivery rate with the club master's
   -0.3 dBTP limit, which leaves too little room for a rate change to move
-  peaks unseen (2026-12-12).
+  peaks unseen (2026-12-12). The loudness followed with the first track to
+  be mastered at 96 kHz, a trial of BM-DJG-05: the hiss of its hats went on
+  above 24 kHz, where nobody hears it but a meter counts it, so its master
+  read 0.38 LU louder than the file it became (2026-12-22).
 - **Verify:** test
 
 ### REQ-MST-06: A track is mastered for the club
@@ -172,6 +177,16 @@ were, and the null test compares the master from before the limiter
 excerpt: its boost would come from the whole track's search, which a block
 doesn't run, so a SuperCollider block plays unmastered where a Renoise block
 keeps its track's Maximizer (REQ-MST-01).
+
+A master may let the limiter stop short of its loudness where it saturates,
+as REQ-MST-06 has a club master do: `settle = true` in `[master]`, beside
+its `loudness`. The boost is then the least whole dB at which a dB more
+would add a third of a LU or less to what leaves the limiter, when that
+comes before the loudness; the delivery's trim, which a single peak sets,
+has no say in it. The check passes there, its limit reading "up to", and
+says why the take is quieter than it asked for. Every track `mph assemble` makes settles
+(REQ-ASM-11). A Renoise take isn't changed by it, since the Maximizer's
+boost is the score's.
 - **Why:** Dean, 2026-12-13: a new user without a Renoise licence should
   get a free remix "as close to identical as the club mastered, syncopated
   final result as is practical, without adding complexity or limiting
@@ -188,6 +203,13 @@ keeps its track's Maximizer (REQ-MST-01).
   -0.3 dBTP after a 0.11 dB trim, its loudest 3 s at -9.67 LUFS and a range
   of 2.6 LU; the Renoise club master has -10.81, -8.57 and 5.0, so the
   SuperCollider take is the flatter of the two (2026-12-13).
+  A person sets each of those masters by ear and measurement, but nobody
+  does for an assembled track, and at the club's -8 LUFS the limiter only
+  pressed it flat. The first one, BM-DJG-05, is -15.9 LUFS before the
+  limiter. The first dB of boost adds 0.90 LU, the sixth 0.66 and the
+  eleventh 0.30, and the last 8 dB of the 18 add 1.6 LU between them. So it
+  settles at 10 dB, -9.6 LUFS, which its trim makes -10.9 as delivered (a
+  cloud copy, 2026-12-22).
 - **Verify:** test, listen
 
 ### REQ-MST-04: Licence marker

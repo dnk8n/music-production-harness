@@ -127,13 +127,13 @@
     },
     "key": {
       "description": "such as `\"A minor\"`",
-      "x-default": "the styles' keys, by seed",
+      "x-default": "the key its bass plays in",
       "type": "string",
       "pattern": "^[A-G][#b]? (major|minor)$",
       "title": "a key such as \"A minor\" or \"F# major\""
     },
     "form": {
-      "description": "a form part's id, or sections written out, such as `[\"intro 16\", \"groove 32\"]`",
+      "description": "a form part's id, or sections written out, each with the roles that play in it, such as `[\"intro 8: kick chh\", \"groove 32: kick clap chh ohh bass\"]`; a section that names no roles plays a drum and bass groove (kick, clap, chh, ohh and bass)",
       "x-default": "the styles' forms, by weight",
       "oneOf": [
         {
@@ -142,12 +142,12 @@
           "pattern": "^form/"
         },
         {
-          "title": "sections such as [\"intro 16\", \"groove 32\"]",
+          "title": "sections such as [\"intro 8: kick chh\", \"groove 32\"]",
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "string",
-            "pattern": "^\\S.* [1-9][0-9]*$"
+            "pattern": "^\\S.* [1-9][0-9]*(: *[A-Za-z0-9_]+( +[A-Za-z0-9_]+)*)?$"
           }
         }
       ]
@@ -242,6 +242,37 @@
             "additionalProperties": {
               "type": "string",
               "minLength": 1
+            }
+          }
+        ]
+      }
+    },
+    "tags": {
+      "description": "words a role's parts should carry, everywhere or in one section (`bass = [\"rolling\"]`, `intro.kick = [\"sparse\"]`), or the mix or the form",
+      "x-default": "none",
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "title": "words such as [\"rolling\", \"dark\"]",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "title": "a section's roles and their words",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         ]

@@ -1,0 +1,11 @@
+# What to make (spec/components/briefs.md): the first project made from a brief
+# (#79). `mph assemble detroit-jersey-groove` writes the rest from mph's parts.
+level = 1
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+name = "Detroit Jersey groove"
+about = "Drums and a rolling bass that blend two styles, Detroit techno with a splash of Jersey garage, put together by mph from parts Dean has already passed, with no AI model."
+form = [
+  "intro 8: kick chh rim",
+  "groove 32: kick clap chh ohh rim shaker bass",
+  "outro 8: kick chh rim",
+]

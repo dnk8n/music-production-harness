@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from mph.bench import score
+from mph.bench import projects, score
 from mph.bench.score import ScoreError
 
 SPEC_DIR = Path(__file__).resolve().parents[2] / "spec"
@@ -21,6 +21,13 @@ def spec_sections() -> dict[str, str]:
     }
 
 
+def specced() -> list[str]:
+    """The benchmarks the spec describes: all but those `mph assemble` made, which
+    their project's brief does (REQ-PRC-01; tests/brief/test_examples.py)."""
+    chosen = projects.current()
+    return [b for b in chosen.available() if chosen.owner(b).spec != projects.BRIEF_FILE]
+
+
 def spec_grid(section: str) -> dict[str, str]:
     block = re.search(r"```\n(.*?)```", section, re.DOTALL)
     rows = {}
@@ -31,7 +38,7 @@ def spec_grid(section: str) -> dict[str, str]:
 
 
 @pytest.mark.req("REQ-BEN-04")
-@pytest.mark.parametrize("benchmark_id", score.available())
+@pytest.mark.parametrize("benchmark_id", specced())
 def test_scores_match_the_spec(benchmark_id: str) -> None:
     section = spec_sections()[benchmark_id]
     loaded = score.load(benchmark_id)
@@ -53,7 +60,7 @@ def test_scores_match_the_spec(benchmark_id: str) -> None:
 @pytest.mark.req("REQ-BEN-02")
 def test_every_score_has_a_written_expectation() -> None:
     sections = spec_sections()
-    for benchmark_id in score.available():
+    for benchmark_id in specced():
         section = sections[benchmark_id]
         assert "Hear:" in section and "**Why:**" in section and "**Verify:**" in section
 
@@ -378,7 +385,7 @@ def test_melodic_variants_change_synth_controls() -> None:
 
 
 @pytest.mark.req("REQ-BEN-11")
-@pytest.mark.parametrize("benchmark_id", score.available())
+@pytest.mark.parametrize("benchmark_id", specced())
 def test_every_score_names_the_project_it_is_written_under(benchmark_id: str) -> None:
     text = next(
         s.read_text("utf-8") for s in SPECS if f"### {benchmark_id}:" in s.read_text("utf-8")

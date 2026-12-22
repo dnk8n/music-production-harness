@@ -28,7 +28,7 @@ from pathlib import Path
 from mph.bench import audio
 from mph.bench.score import Score, Voice, recorded
 from mph.catalogue import provenance, search
-from mph.catalogue.remote import CLEAR
+from mph.catalogue.licences import CLEAR
 
 READABLE = frozenset({"wav", "aiff", "flac", "ogg"})  # libsndfile, inside scsynth
 SEARCH_DEPTH = 25

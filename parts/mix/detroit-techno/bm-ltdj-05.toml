@@ -1,6 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "mix"
 styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+tags = ["production"]
 why = "The mix of BM-LTDJ-05, Remix 1, the whole track (renoise)."
 bars = 240
 

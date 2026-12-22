@@ -56,6 +56,24 @@ projects list` that it's the only project on, once it has a score.
 
 ## 3. Learn the genre
 
+First see whether mph knows it already. `uv run mph parts list` names the
+styles its parts fit. When the genre is one of them, or a blend of a few,
+a brief makes the track with nothing written by hand (REQ-BRF-06):
+
+```sh
+uv run mph brief new night-bus --level 1 --style detroit-techno=0.6 --style jersey-garage=0.4
+uv run mph brief check night-bus
+uv run mph assemble night-bus
+```
+
+with the track's own id for `night-bus`. The last one says which block to
+render first. Render it and let them hear it, and steer it in the brief
+(`form`, `seed`, pinned parts, knobs), not in the scores;
+`docs/tutorials/level-1/grade-07-briefs-and-parts.md` has every step. Then
+render the whole track and go on at step 6. The rest of this step, and
+steps 4 and 5, are for a genre the parts don't cover, or for what they
+can't do yet.
+
 Research it before writing a note: tempo, form and its section lengths,
 the kick and bass pattern, the other parts and their roles, typical
 sounds and how they move, the mix (what sits where, sends, sidechain) and

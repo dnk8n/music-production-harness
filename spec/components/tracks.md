@@ -142,11 +142,20 @@ stem with its recording's licence.
 A track can render at a rate of its own, `rate = 48000`, in place of the
 production rate (REQ-AUD-02), but never below the delivery rate. Its stems,
 master and checks use that rate, and its delivery needs no conversion.
+
+SuperCollider writes a pass to one WAV, with two channels for each voice, two
+for each voice the sidechain ducks and two for the master, and a WAV holds
+4 GB. A render that would need more stops before it starts, and says to give
+the score a lower rate. A track that `mph assemble` makes has the delivery
+rate as its own (REQ-ASM-01).
 - **Why:** an 8-minute track with 14 voices writes about 2.6 GB of stems at
   48 kHz and twice that at 96 kHz, and Dean's Mac had about 9 GB free
   (2026-11-14). The new synths are band-limited (REQ-AUD-04), so they don't
   need the higher rate to keep aliasing down, and the clips play from
-  recordings at 44.1 kHz.
+  recordings at 44.1 kHz. scsynth cuts a WAV that is too long short, and
+  says nothing: an assembled 8-minute track of 12 voices needed 6.2 GB at
+  96 kHz, lost its last 143 s, and failed seven checks that didn't say why;
+  at 48 kHz it passed (2026-12-22).
 - **Verify:** test
 
 ### REQ-TRK-07: Cues inside a section

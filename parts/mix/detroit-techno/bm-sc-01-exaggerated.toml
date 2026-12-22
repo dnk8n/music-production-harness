@@ -1,6 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "mix"
 styles = { acid-house = 0.5, detroit-techno = 1.0 }
+tags = ["production"]
 why = "The mix of BM-SC-01, Kick-triggered ducking (exaggerated)."
 bpm = 130.0
 bars = 8

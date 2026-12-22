@@ -14,12 +14,15 @@ A take's variant is applied first, so a part is what Dean heard. A voice
 that plays a recording's clips gives no parts: they are the recording's.
 A score says which styles its takes fit, and words for them, with its own
 top-level ``styles`` and ``tags`` (an excerpt with its track's), which only
-parts read.
+parts read; a variant's ``tags`` stand in for the score's in its take. The
+mix of a whole track has the tag ``production`` too: it was made for one.
 
 A part whose body is already in the folder isn't written twice: the take is
-added to its sources. Whole scores go first, so a part a track and its
-excerpts share is named after the track. It writes only into the folder it is given (``parts/``
-in the repo, or the user's first parts folder) and returns what it did.
+added to its sources, and what it fits to the part's styles and tags, since a
+kick that passed in a techno take and a garage one fits both. Whole scores go
+first, so a part a track and its excerpts share is named after the track. It
+writes only into the folder it is given (``parts/`` in the repo, or the
+user's first parts folder) and returns what it did.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from mph.bench import feedback, projects, score
+from mph.bench import feedback, kit, projects, score
 from mph.bench.ratings import PASS, Rating
 from mph.parts import write
 from mph.parts.registry import (
@@ -40,6 +43,7 @@ from mph.parts.registry import (
     KIND_KEYS,
     MIX,
     PATTERN,
+    PRODUCTION,
     SOUND,
     STRIP_KEYS,
     Part,
@@ -139,7 +143,7 @@ def applied_variant(
     for key in ("sidechain", "master"):
         if key in changes and key in raw:
             found[key] = {**raw[key], **changes[key]}
-    found.update({key: changes[key] for key in ("swing", "feel") if key in changes})
+    found.update({key: changes[key] for key in ("swing", "feel", "tags") if key in changes})
     return found
 
 
@@ -153,7 +157,12 @@ def _as_played(
     if report.get("engine") != RENOISE:
         voice.pop("renoise", None)
     if variant == SYNTH_KIT and not voice.get("sound", {}).get("synth"):
-        voice["sound"] = {"synth": str(heard.get("sound", "auto"))}
+        role = str(voice.get("sound", {}).get("role") or heard.get("voice", ""))
+        synth = str(heard.get("sound", kit.AUTO))
+        voice["sound"] = {"synth": synth}
+        chosen, settings = kit.SYNTHS.get(role, ("", {}))
+        if synth == chosen and settings:  # an open hat is the closed one's, left to ring
+            voice["params"] = {**settings, **voice.get("params", {})}
     if changes.get("chance") is False:
         for chance in CHANCE_KEYS:
             voice.pop(chance, None)
@@ -177,7 +186,8 @@ def _changed(voice: Mapping[str, Any], change: Mapping[str, Any]) -> dict[str, A
 def parts_of(take: Take) -> list[Part]:
     """The parts one passed take gives, before they are named."""
     styles = _styles(take.raw)
-    tags = tuple(str(t) for t in take.raw.get("tags", ()))
+    said = tuple(str(t) for t in take.raw.get("tags", ()))
+    tags = tuple(t for t in said if t != PRODUCTION)  # which says something of a mix alone
     common: dict[str, Any] = {"styles": styles, "tags": tags, "bpm": float(take.raw["bpm"])}
     found = []
     for role, voice in take.raw["voices"].items():
@@ -185,13 +195,17 @@ def parts_of(take: Take) -> list[Part]:
             continue  # a recording's: not a part
         found.append(_pattern(take, role, voice, common))
         found.append(_sound(take, role, voice, common))
+    track = take.whole and bool(take.raw.get("sections"))
     if mixed := _mix_body(take.raw):
-        bars = int(take.raw["bars"])
         why = f"The mix of {take.benchmark}, {take.title} ({take.variant})."
+        made_for = {
+            "bars": int(take.raw["bars"]),
+            "tags": tuple(dict.fromkeys((*said, PRODUCTION))) if track else said,
+        }
         found.append(
-            _part(MIX, "", mixed, source=take.source(), why=why, common={**common, "bars": bars})
+            _part(MIX, "", mixed, source=take.source(), why=why, common={**common, **made_for})
         )
-    if take.whole and take.raw.get("sections"):
+    if track:
         why = f"The form of {take.benchmark}, {take.title}."
         found.append(
             _part(FORM, "", _form_body(take.raw), source=take.source(), why=why, common=common)
@@ -305,7 +319,12 @@ def _one(made: Part, take: Take, folder: Path, by_body: dict[str, Part], taken: 
         source = made.sources[0]
         if any(_same_take(s, source) for s in known.sources):
             return Done(known.id, label, "already had")
-        known = replace(known, sources=(*known.sources, source))
+        known = replace(
+            known,
+            sources=(*known.sources, source),
+            styles=_most(known.styles, made.styles),
+            tags=tuple(dict.fromkeys((*known.tags, *made.tags))),
+        )
         _save(known, folder)
         by_body[digest] = known
         return Done(known.id, label, "added the take to")
@@ -315,6 +334,11 @@ def _one(made: Part, take: Take, folder: Path, by_body: dict[str, Part], taken: 
     by_body[digest] = named
     taken.add(part_id)
     return Done(part_id, label, "wrote")
+
+
+def _most(a: Mapping[str, float], b: Mapping[str, float]) -> dict[str, float]:
+    """Each style at the better of its two fits."""
+    return {style: max(a.get(style, 0.0), b.get(style, 0.0)) for style in sorted({*a, *b})}
 
 
 def _same_take(a: Source, b: Source) -> bool:

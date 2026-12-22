@@ -1,0 +1,116 @@
+# What `mph assemble` made this project from (REQ-ASM-02): the brief and each part by
+# its hash, with the part's stars, and each file as it wrote it. It overwrites a file
+# only while it still has the hash here (REQ-ASM-07).
+brief = "c5bb9c15dd55709a"
+level = 1
+seed = 1
+bpm = 122
+swing = 0.554
+block = [9, 40]
+
+[[part]]
+id = "mix/detroit-techno/bm-ltdj-05"
+hash = "4ec4a0ea5246c4f5"
+stars = 5
+plays = ["mix"]
+
+[[part]]
+id = "pattern/bass/bm-ltdj-05"
+hash = "1c9d5f546099e5df"
+stars = 5
+plays = ["bass"]
+
+[[part]]
+id = "pattern/chh/bm-drum-12"
+hash = "4a20c82feff49fda"
+stars = 5
+plays = ["chh's feel"]
+
+[[part]]
+id = "pattern/chh/bm-drum-12-tight"
+hash = "a31b4ba978b62bbf"
+stars = 5
+plays = ["chh"]
+
+[[part]]
+id = "pattern/chh/bm-drum-12-wild"
+hash = "149b8689ea9365bd"
+stars = 5
+plays = ["shaker's feel"]
+
+[[part]]
+id = "pattern/clap/bm-drum-01"
+hash = "32e079fad39e4817"
+stars = 5
+plays = ["clap"]
+
+[[part]]
+id = "pattern/kick/bm-ltdj-05"
+hash = "c3188a36e06167d4"
+stars = 5
+plays = ["kick"]
+
+[[part]]
+id = "pattern/ohh/bm-drum-02"
+hash = "c3ba3a80211de4b7"
+stars = 5
+plays = ["ohh"]
+
+[[part]]
+id = "pattern/rim/bm-drum-12"
+hash = "f7df3c2e69b4df3d"
+stars = 5
+plays = ["rim"]
+
+[[part]]
+id = "pattern/shaker/bm-ltdj-05"
+hash = "428e9a84eaf261ff"
+stars = 5
+plays = ["shaker"]
+
+[[part]]
+id = "sound/bass/bm-ltdj-05"
+hash = "ac8c58ed40524735"
+stars = 5
+plays = ["bass"]
+
+[[part]]
+id = "sound/chh/bm-drum-01-synth-kit"
+hash = "ad1384dd04733e17"
+stars = 5
+plays = ["chh"]
+
+[[part]]
+id = "sound/clap/bm-drum-01-synth-kit"
+hash = "5cf3f7a775308151"
+stars = 5
+plays = ["clap"]
+
+[[part]]
+id = "sound/kick/bm-drum-01-synth-kit"
+hash = "58555310443d2530"
+stars = 5
+plays = ["kick"]
+
+[[part]]
+id = "sound/ohh/bm-drum-02-synth-kit"
+hash = "1d8cd16db1dffdfd"
+stars = 5
+plays = ["ohh"]
+
+[[part]]
+id = "sound/rim/bm-drum-05-synth-kit"
+hash = "49e86239ff4144f0"
+stars = 5
+plays = ["rim"]
+
+[[part]]
+id = "sound/shaker/bm-drum-08-synth-kit"
+hash = "a7e04df195b0aa56"
+stars = 5
+plays = ["shaker"]
+
+[files]
+"BM-DJG-01.toml" = "1d84594be1c071e4"
+"BM-DJG-05.toml" = "5df3b54c645c8a83"
+"project.toml" = "326961675d499b2c"

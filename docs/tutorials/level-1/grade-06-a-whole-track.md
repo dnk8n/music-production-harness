@@ -171,8 +171,9 @@ and master are a template. Two more things a track can do:
   by section and never stretched (REQ-TRK-02). They need the recording in
   your catalogue: [grade 9](grade-09-stems-and-fitting.md).
 
-**Coming:** [grade 7](grade-07-briefs-and-parts.md)'s `mph assemble` will
-write a track's scores from a short brief, with no model.
+Or start from a brief of a few lines: `mph assemble` writes a track's
+scores from it and the parts mph knows, with no model, and what it writes
+is yours to change as above ([grade 7](grade-07-briefs-and-parts.md)).
 
 ## You can now
 

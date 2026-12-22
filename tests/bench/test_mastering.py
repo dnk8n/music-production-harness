@@ -9,19 +9,22 @@ it, are in ``tests/renoise/test_mixer.py``.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from mph.bench import audio, checks, render, score
+from mph.bench import audio, checks, render, sc, score
 from mph.bench.mix import Strip
+from mph.proc import Runner
 from mph.renoise import bridge
 from tests.bench.fake_renoise import FakeRenoise
 from tests.bench.test_mix import MIXED
 from tests.bench.test_render import cfg_for, renoise_ready, runner
 from tests.renoise.test_mixer import ARRANGED
 
+SC = "supercollider"
 MASTERED = """
 [master]
 highpass = 25
@@ -95,6 +98,11 @@ def test_the_master_carries_a_maximizer_and_the_loudness_it_reaches() -> None:
             'maximizer = { boost = 2, ceiling = -1 }\ntrue_peak = "-1"',
             "true_peak is dBTP, from -6 to 0, not '-1'",
         ),
+        (
+            "maximizer = { boost = 2, ceiling = -1 }\nsettle = true",
+            "the master settles under a loudness, so it needs one",
+        ),
+        ("maximizer = { boost = 2, ceiling = -1 }\nloudness = -8\nsettle = 1", "settle is"),
     ],
 )
 def test_mastering_mistakes_are_explained(master: str, message: str) -> None:
@@ -111,6 +119,23 @@ def test_a_master_may_set_the_true_peaks_its_delivery_holds() -> None:
     assert mastered().digest() == "6cec9d8a1a9cbb90"
 
 
+@pytest.mark.req("REQ-MST-08")
+def test_a_master_may_settle_under_its_loudness() -> None:
+    loaded = mastered(MASTERED + "settle = true\n")
+    assert loaded.mastering == score.Mastering(4.5, -1.5, -14.0, settle=True)
+    assert loaded.digest() != mastered().digest()
+    # Off is what every master was before there was a choice, so it keeps its hash.
+    assert mastered(MASTERED + "settle = false\n").digest() == mastered().digest()
+    # An excerpt has no loudness to settle under (REQ-MST-05).
+    assert score.excerpt(loaded, 2, 3, id="BM-MIX-X").mastering == score.Mastering(4.5, -1.5)
+    # A variant's master is a Renoise take's own, and only mph's limiter settles.
+    with pytest.raises(score.ScoreError, match="its master takes maximizer, loudness, true_peak;"):
+        score.load_text(
+            MIXED.format(master=CLUB_FIRST)
+            + STREAMING.replace("true_peak", "settle = true, true_peak")
+        )
+
+
 @pytest.mark.req("REQ-MST-05")
 def test_the_delivery_trim_holds_true_peaks_at_the_rate_delivered() -> None:
     rate = 96000
@@ -120,6 +145,35 @@ def test_the_delivery_trim_holds_true_peaks_at_the_rate_delivered() -> None:
     trim = render._ceiling_gain(tone, rate, 48000, -0.3)
     assert trim == pytest.approx(-0.3 - peak) and trim < 0
     assert render._ceiling_gain(tone / 2, rate, 48000, -0.3) == 0.0  # under it: left alone
+
+
+@pytest.mark.req("REQ-MST-05")
+@pytest.mark.req("REQ-FBK-01")
+def test_a_reports_levels_are_the_delivered_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tone at 30 kHz is in a 96 kHz master and not in the file that is played."""
+    real = render._render_supercollider
+
+    def whistling(runner: Runner, tools: sc.Tools, setup: render.Setup) -> render.Rendered:
+        rendered = real(runner, tools, setup)
+        seconds = np.arange(len(rendered.master)) / setup.rate
+        return replace(
+            rendered,
+            master=rendered.master + 0.5 * np.sin(2 * np.pi * 30000 * seconds)[:, None],
+        )
+
+    monkeypatch.setattr(render, "_render_supercollider", whistling)
+    outcome = render.run("BM-DRUM-01", cfg_for(tmp_path, rate=96000), runner(), None, engine=SC)
+    trim, levels = outcome.report["delivery_gain_db"], outcome.report["levels"]
+    played, rate = audio.read(outcome.folder / "BM-DRUM-01.aiff")
+    heard = levels["integrated_lufs"] + trim  # type: ignore[index]
+    assert heard == pytest.approx(audio.integrated_lufs(played, rate), abs=0.02)
+    peak = levels["true_peak_dbtp"] + trim  # type: ignore[index]
+    assert peak == pytest.approx(audio.true_peak_dbtp(played, rate), abs=0.02)
+    master, own = audio.read(outcome.folder / "master.wav")
+    assert (rate, own) == (48000, 96000)
+    assert audio.integrated_lufs(master, own) > heard + 1.0
 
 
 @pytest.mark.req("REQ-MST-06")
@@ -206,8 +260,8 @@ def test_a_mastered_renoise_take_checks_its_loudness_as_delivered(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     line = "maximizer = { boost = 4.5, ceiling = -1.5 }"
-    assert line in ARRANGED
-    loaded = score.load_text(ARRANGED.replace(line, f"{line}\nloudness = -14"))
+    assert line in ARRANGED  # settling is for mph's own limiter: the Maximizer's boost is set
+    loaded = score.load_text(ARRANGED.replace(line, f"{line}\nloudness = -14\nsettle = true"))
     monkeypatch.setattr(render, "load", lambda _: loaded)
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)

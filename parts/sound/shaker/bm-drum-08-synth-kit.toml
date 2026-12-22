@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "shaker"
-styles = { afro-house = 1.0 }
+styles = { afro-house = 1.0, detroit-techno = 0.6, west-african = 1.0 }
 why = "The shaker sound of BM-DRUM-08, Afro house clave."
 bpm = 122.0
 

@@ -77,6 +77,26 @@ def test_references_checked_beyond_code(tmp_path: Path, where: str) -> None:
 
 
 @pytest.mark.req("REQ-PRC-01")
+def test_an_example_projects_brief_defines_its_benchmarks(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, GOOD_ITEM, MARK)
+    folder = repo / "examples" / "projects" / "night-drive"
+    folder.mkdir(parents=True)
+    track, block, other = (f"BM-{'NGT'}-{n}" for n in ("05", "01", "02"))
+    (folder / "README.md").write_text(f"{track}, and its block {block}.\n{other} isn't its own.\n")
+    unread = [f"examples/projects/night-drive/README.md:{n} unknown ref" for n in (1, 1, 2)]
+    refs = (track, block, other)
+    without = [f"{where} {ref}" for where, ref in zip(unread, refs, strict=True)]
+    assert speccheck.check(repo).errors == without
+    brief = folder / "brief.toml"
+    brief.write_text('level = 1\ncode = "NGT"\nstyles = { detroit-techno = 1 }\n')
+    assert speccheck.check(repo).errors == without[2:]
+    brief.write_text("level = 9\n")
+    broken = speccheck.check(repo).errors
+    assert broken[0].startswith("examples/projects/night-drive/brief.toml: brief.toml: ")
+    assert broken[1:] == without
+
+
+@pytest.mark.req("REQ-PRC-01")
 def test_placeholder_refs_allowed(tmp_path: Path) -> None:
     report = speccheck.check(make_repo(tmp_path, GOOD_ITEM + "Format: REQ-XXX-00\n", MARK))
     assert report.ok, report.errors

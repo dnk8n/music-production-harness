@@ -273,12 +273,14 @@ def loudness(
     ceiling: float,
     *,
     boost_db: float | None = None,
+    settled: bool = False,
 ) -> Check:
     """A mastered take's integrated loudness as delivered: after the trim, if
     any, that keeps its true peaks under ``ceiling`` (REQ-MST-05). The note
     says which way to move the Maximizer. ``boost_db`` is mph's own limiter's,
     where it mastered a SuperCollider take (REQ-MST-08): it found its boost
-    for ``target``, so the note says what that took instead."""
+    for ``target``, or ``settled`` under it where it saturates, so the note
+    says what that took instead."""
     value = round(levels["integrated_lufs"] + gain_db, 2)
     off = value - target
     passed = abs(off) <= LOUDNESS_TOLERANCE_LU
@@ -286,9 +288,9 @@ def loudness(
         return Check(
             "integrated loudness as delivered (LUFS)",
             value,
-            f"{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
-            passed,
-            _limited_note(boost_db, gain_db, ceiling, off),
+            f"{'up to ' if settled else ''}{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
+            passed or (settled and off < 0),
+            _limited_note(boost_db, gain_db, ceiling, off, settled=settled),
         )
     notes = []
     if gain_db < 0:
@@ -308,14 +310,18 @@ def loudness(
     )
 
 
-def _limited_note(boost_db: float, gain_db: float, ceiling: float, off: float) -> str:
+def _limited_note(
+    boost_db: float, gain_db: float, ceiling: float, off: float, *, settled: bool
+) -> str:
     """What mph's limiter did, and, when the take missed its loudness ``off``
     LU, which way the score's loudness has to go: the limiter's boost reached
     the end of its range first (limiter.BOOST_DB)."""
     notes = [f"mastered by mph's limiter, {boost_db:.2f} dB of boost (REQ-MST-08)"]
     if gain_db < 0:
         notes.append(f"then down {-gain_db:.2f} dB to keep true peaks under {ceiling:g} dBTP")
-    if abs(off) > LOUDNESS_TOLERANCE_LU:
+    if settled:
+        notes.append("settled where the limiter saturates: more boost would only squash it")
+    elif abs(off) > LOUDNESS_TOLERANCE_LU:
         notes.append(
             "as loud as it goes: ask the score for less loudness"
             if off < 0

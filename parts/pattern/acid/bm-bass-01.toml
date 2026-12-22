@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "acid"
-styles = { acid-house = 1.0, detroit-techno = 0.6 }
+styles = { acid-house = 1.0, detroit-techno = 1.0 }
 why = "The acid of BM-BASS-01, Acid line (supercollider)."
 bpm = 130.0
 

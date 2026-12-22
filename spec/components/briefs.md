@@ -1,7 +1,8 @@
 # Briefs: projects assembled from a brief
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
-03 and REQ-PRT-01 to 03 built)
+05, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, and REQ-ASM-01 to 05, 07
+and 09 to 11 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -41,7 +42,8 @@ examples or one of the user's own. It needs only a `level`, and `styles`
 or a `source`; every other field has mph's default (REQ-BRF-02), so a brief
 of two lines makes a track. A new brief, written in Booth or with
 `mph brief new <id>`, makes a folder for its project in the first of
-`[projects].folders`, its id lower-case words joined by hyphens.
+`[projects].folders`, its id lower-case words joined by hyphens. A folder
+of that name with anything in it is left alone.
 - **Why:** Dean, 2026-12-04: the user gives the system a brief that reuses
   existing skills and built features to assemble a project. A brief kept
   with the project it makes travels, is reviewed and is turned on or off
@@ -58,8 +60,8 @@ of two lines makes a track. A new brief, written in Booth or with
 | `name`, `about` | the track's name, and what Dean wants, in Dean's words | the folder's name; empty |
 | `code` | the letters of its benchmark ids, `BM-<CODE>-NN` | made from the project's id |
 | `bpm` | a tempo, or a range such as `[124, 130]` | the styles' tempos, by weight; a source's own |
-| `key` | such as `"A minor"` | the styles' keys, by seed |
-| `form` | a form part's id, or sections written out, such as `["intro 16", "groove 32"]` | the styles' forms, by weight |
+| `key` | such as `"A minor"` | the key its bass plays in |
+| `form` | a form part's id, or sections written out, each with the roles that play in it, such as `["intro 8: kick chh", "groove 32: kick clap chh ohh bass"]`; a section that names no roles plays a drum and bass groove (kick, clap, chh, ohh and bass) | the styles' forms, by weight |
 | `length` | bars, or minutes such as `"6:30"` | the form's |
 | `sounds` | `synth` (every sound synthesised), `library` (the catalogue's) or `free` (cleared placeholders only, REQ-PRJ-05) | `synth` |
 | `engines` | `supercollider`, `renoise` | `["supercollider"]` |
@@ -67,6 +69,7 @@ of two lines makes a track. A new brief, written in Booth or with
 | `played` | played, not programmed (REQ-BEN-20) | `true` |
 | `block` | the bars of the first block | the form's first full groove, 16 to 32 bars |
 | `[parts]` | pinned parts: a part's id for a role, everywhere or in one section (`bass = "..."`, `drop.lead = "..."`) | none |
+| `[tags]` | words a role's parts should carry, everywhere or in one section (`bass = ["rolling"]`, `intro.kick = ["sparse"]`), or the mix or the form | none |
 | `[knobs]` | knob values Dean kept (REQ-PRT-04), by role and parameter, everywhere or in one section | none |
 
 mph keeps these fields as a schema (JSON Schema, `src/mph/brief/schema.json`),
@@ -84,9 +87,12 @@ the schema itself and on good and bad briefs.
 ### REQ-BRF-03: Check a brief
 `mph brief check [project]` reads a brief, validates it against the schema
 and lists what the parts can't supply for it: a style no part is tagged
-with, a role the form needs that has no part in the brief's meter, a pinned
-part that doesn't exist, a source the catalogue hasn't got, an engine that
-isn't installed. Each gap says what would fill it. It calls no model, makes
+with, a role the form needs that has no part in the brief's meter, a form
+or a mix that fits none of its styles, a tag no part of its role carries, a
+pinned part that doesn't exist, a source the catalogue hasn't got, an engine
+that isn't installed. The roles are those its form names, written out or in
+a form part, and those it pins. Each gap says what would fill it. It calls
+no model, makes
 no network request and writes nothing, and it exits non-zero only when the
 brief can't be assembled at all: it breaks the schema, a pinned part
 doesn't exist or is of another kind or role, its source isn't in the
@@ -123,8 +129,9 @@ every level `mph assemble` writes the project, and a model only adds parts
   and 2 only analyse, choose and fit, so the vision stays as it is. With the
   assembler writing every project, a part made at level 3 serves a level-1
   brief.
-- **Verify:** test (with fakes: a level-1 run imports no HTTP client and
-  calls no model; a level-2 run refuses an endpoint off the computer)
+- **Verify:** test (with fakes: the assembler imports no HTTP client, and a
+  level-1 run opens no connection and starts no other program; a level-2 run
+  refuses an endpoint off the computer)
 
 ### REQ-BRF-05: Each run is logged
 Each `mph assemble`, and each step an agent takes for a brief at level 2 or
@@ -132,20 +139,25 @@ Each `mph assemble`, and each step an agent takes for a brief at level 2 or
 project, its level and seed, the parts chosen (by id and hash), the gaps,
 and for an agent's step what it was for, which model took it and the
 tokens it used where they are known. `mph brief log [project]` prints them.
+`mph assemble --explain` makes nothing, so it adds none.
 - **Why:** #79 is judged by agent steps per brief (none at levels 1 and 2),
   tokens per rated block and the time from a brief to its first render, and
   those need a record. It stays out of git, as the catalogue does.
 - **Verify:** test
 
 ### REQ-BRF-06: One prompt goes through a brief
-Once `mph assemble` is built, the `new-track` skill (REQ-PRJ-08) first
-writes the person's prompt as a brief at level 3, then runs `mph brief
-check` and `mph assemble`, and writes by hand only what the gap report
-lists, each as a part. Its research on the genre goes into those parts
-(their styles, tags and why) as well as into the project's README.
-- **Why:** today the skill writes each project by hand, so every track
-  costs a whole conversation. Through a brief, a second track in the same
-  genre needs no agent at all.
+The `new-track` skill (REQ-PRJ-08) first sees whether mph's parts cover the
+genre a person names. When they do, it writes the prompt as a brief, and
+`mph assemble` makes the track. For any other genre it still writes the
+project by hand, until parts can hold all that a track by hand does (slice 4
+of #79: a mix whose automation follows a form it didn't come with). Then it
+writes a brief at level 3 there too, runs `mph brief check` and `mph
+assemble`, and writes by hand only what the gap report lists, each as a
+part. Its research on the genre goes into those parts (their styles, tags
+and why) as well as into the project's README.
+- **Why:** when the skill writes each project by hand, every track costs a
+  whole conversation. Through a brief, a second track in the same genre
+  needs no agent at all.
 - **Verify:** inspect
 
 ## Parts
@@ -212,11 +224,24 @@ take, and the sound the take actually played, pinned by its hash when it
 came from the catalogue (REQ-BEN-16). A voice that plays a recording's
 clips gives no parts. A part takes its styles and tags from its score's
 `styles` and `tags`, top-level keys that only parts read (an excerpt's from
-its track), so each of Dean's scores says the styles its takes fit.
+its track), so each of Dean's scores says the styles its takes fit. A part
+that more than one take played fits what each of them does: it has every
+style of theirs, at the most any of them gives it, and every tag.
+
+The mix of a whole track is tagged `production`, since it was made to carry
+a track (REQ-ASM-11). A variant's own `tags` stand in for its score's in its
+take, so a take can be tagged that way too: the sidechain's `exaggerated`
+take, Dean's pick for production, is. Only its mix carries that tag, which
+says nothing of a pattern or a sound. A sound played by the synth kit
+(REQ-BEN-05) keeps the settings the kit played it with, such as an open
+hat's longer decay, since the synth alone plays a closed one.
 - **Why:** the library is half built already: each take Dean passed is a
   small, tested pattern, kit or mix with Dean's stars on it, and a
   remix's whole-track score is a form. Dean passing a take is what makes it
-  worth reusing.
+  worth reusing. The styles of every take count: slice 2 kept only the first
+  take's, so the four to the floor that Dean passed in takes of nine styles
+  fitted Detroit techno alone, and 19 of the 222 parts said too little
+  (2026-12-22).
 - **Verify:** test
 
 ### REQ-PRT-04: Parts declare their knobs
@@ -237,13 +262,40 @@ and changes no file (REQ-UX-17); a value Dean keeps goes into the brief's
 `mph assemble [project]` reads the project's brief and writes, beside it,
 `project.toml` (REQ-PRJ-01), the whole track as `BM-<CODE>-05.toml` and its
 first block as `BM-<CODE>-01.toml`, an excerpt of the track (REQ-TRK-03),
-as the `new-track` skill lays a project out. For each section and role the
-form asks for, it takes a part of each kind it needs, fits it (REQ-ASM-03)
-and writes it into the score, with a comment that names the part and its
-hash. It calls no model and makes no network request, at any level.
+as the `new-track` skill lays a project out. The brief describes both, so
+`project.toml` names it as their `spec`. With no project named it
+assembles every brief in the user's own projects that are on; an example is
+assembled only when it is named, since it stays as Dean left it
+(REQ-PRJ-04). For each section
+and role the form asks for, it takes a part of each kind it needs
+(REQ-ASM-03), fits it (REQ-ASM-09 to REQ-ASM-11) and writes it into the
+score, with a comment that names the part, its hash, the take it came from
+and its stars, and says how it was fitted. The files load as scores before
+any is written. It calls no model and makes no network request, at any
+level.
+
+The sections are the brief's own, written out, or its form part's, and
+with no form part at all a groove of 32 bars stands in. A `length` shorter
+than the form ends it early; a longer one makes its fullest section, the
+first where the most roles play, last longer. The first block is the start
+of the fullest section, 16 to 32 bars of it, and it runs on into the
+sections after when that one is shorter. A role plays one voice through the
+track. A section that pins its own part for a role, asks for its own tags or
+sets its own knobs has a voice of its own for it, named after the role and
+the section. A track renders at the delivery rate (`rate`, REQ-TRK-06), as
+the remixes its mixes come from do.
+
+A brief that remixes a song (`source`) isn't assembled yet, and says so: the
+`remix` skill makes remixes, at level 3.
 - **Why:** the project comes out the same whoever chose its parts, so it
   renders, is checked and plays in Booth as any score does, and a part made
-  later fits in without an agent.
+  later fits in without an agent. One voice for a role keeps a track's
+  score as short as one written by hand, and its sound the same from start
+  to end, unless the brief asks for a change. A voice's level is set by its
+  loudness at the rate it renders at (REQ-BEN-09), and at 96 kHz more than
+  half the hiss of mph's own hats is above hearing: the first example's hats
+  and shaker came out 4 dB under the levels its mix was made for
+  (2026-12-22).
 - **Verify:** test
 
 ### REQ-ASM-02: The same brief gives the same project
@@ -251,34 +303,56 @@ The same brief, seed, parts and stars give the same files, byte for byte.
 Another seed gives another project that still meets the brief.
 `assembled.toml`, beside the brief, records the parts (by hash) and stars
 the files were made from, and each file's hash, so an assembly that comes
-out different later says what changed: a part, a star or the brief.
+out different later says what changed: a part, a star or the brief, or else
+mph itself or its config.
 - **Why:** repeatable by default (ADR-0016): comparing two assemblies hears
   the change, not chance, and "another one" is a seed anyone can see and
   undo.
 - **Verify:** test
 
-### REQ-ASM-03: How a part is chosen and fitted
+### REQ-ASM-03: How a part is chosen
 For each slot the candidates are the parts of the right kind, role and
-meter. Each is scored by how well its styles fit the brief's blend, by its
-stars (the catalogue's stars for takes that played it, where there are any,
-or else the stars it recorded) and by the tags the brief or the form asks
-for. A pinned part is taken as it is. The choice is drawn by seed from the
-best few, weighted by their scores, so parts that fit equally well take
-turns. The chosen part is then fitted: moved to the brief's key, played at
-the brief's tempo, cut or repeated to the section's bars, with its knobs set
-from the brief. At level 1 mph's own methods may also vary a part
-(statistics or evolutionary search over its notes, seeded, scored against
-the measurements and the stars), and the score names each variation as one.
+meter, with the sounds the brief allows, on the track's grid. A track plays
+on one grid, sixteenths or triplets: the one most of the patterns that fit
+its styles are written on (REQ-BEN-13). A role that has nothing on it keeps
+the other. Each candidate has a score from 0 to 1, three things multiplied:
+- how much of the brief's blend its styles cover, each style counted up to
+  its weight in the brief;
+- its stars out of five: the best of the standing ratings in the catalogue
+  of the takes it came from, or of the stars it recorded where there are
+  none. A part nobody has rated counts as 3, a pass and no more
+  (REQ-ASM-06);
+- the tags the brief asks for (`[tags]`): a part with all of them counts in
+  full, one with some of them for less, and one with none isn't a candidate.
+  A tag counts for the kinds of part that carry it, so
+  `bass = ["rolling", "dark"]` can ask for a rolling pattern and a dark sound.
+
+The choice is drawn by seed from the best few: up to four parts that score
+at least half as much as the best, each as likely as its score. So parts
+that fit equally well take turns, and a part that fits only one of two
+styles gets a turn now and then. Each draw has random numbers of its own,
+made from the seed and the slot, so a change to one slot leaves the others
+as they were. A pinned part is taken as it is. A form is chosen the same
+way, when the brief names none.
+
+At level 1 mph's own methods may also vary a part (statistics or
+evolutionary search over its notes, seeded, scored against the measurements
+and the stars), and the score names each variation as one.
 - **Why:** styles, stars and tags are what Dean and the backfill know about
   a part. Drawing from the best few gives variety without straying from
-  what Dean passed, and the seed makes it repeat.
+  what Dean passed, and the seed makes it repeat. Counting how much of the
+  blend a part covers puts one from a take in the brief's own blend level
+  with one that fits every style of it. With no rule on the grid, 2 of 12
+  seeds of the first two-style brief drew a shaker in triplets over hats in
+  sixteenths (2026-12-22).
 - **Verify:** test
 
 ### REQ-ASM-04: Explain the choices
-`mph assemble --explain` prints, for each section and role, the part it
-chose, the take that part came from and its stars, its score against the
-brief and the runners-up; and for each gap, what was asked for and what
-stands in. It writes nothing.
+`mph assemble --explain` prints, for each voice and the sections it plays
+in, the parts it chose, the take each came from and its stars, its score
+against the brief and up to three others that scored best, and how each was
+fitted; the same for the form and the mix; and for each gap, what was asked
+for and what stands in. It writes nothing.
 - **Why:** Dean can see why a track sounds as it does and pin a part or turn
   a knob, and an agent reads the gaps instead of working the reasons out
   again.
@@ -287,12 +361,14 @@ stands in. It writes nothing.
 ### REQ-ASM-05: Gaps and stand-ins
 A gap is a slot that no part fits: a style no part is tagged with, a role
 or meter with no parts, a sound the brief's `sounds` rules out. The
-assembler fills it with the nearest part it has, letting go of the styles
-first and the tags next, and names it as a stand-in in the score's comment,
-in `--explain` and in the log (REQ-BRF-05). A slot with no part of its kind
-and role at all leaves that role out, and says so. A level-1 brief stops
-there; at level 2 a local agent loop, and at level 3 Claude, may make the
-missing part (REQ-ASM-06).
+assembler fills it with the nearest part it has: one with the tags asked
+for, whatever its styles. It names the part as a stand-in in the score's
+comment, in `--explain` and in the log (REQ-BRF-05). A role with a pattern
+but no sound the brief allows plays mph's own synth for it, and a role with
+no pattern at all is left out. A tag that no part of its role carries doesn't
+count. Each says so, and so does a pin, a tag or a knob for a section or a
+role the form hasn't got. A level-1 brief stops there; at level 2 a local
+agent loop, and at level 3 Claude, may make the missing part (REQ-ASM-06).
 - **Why:** a level-1 brief always gives something to hear, and the gaps say
   exactly what mph doesn't know yet, which is all that is left for a model
   to do.
@@ -315,8 +391,9 @@ stars until Dean rates a take that plays it.
 `mph assemble` overwrites only the files it wrote that nobody has changed
 since; their hashes are in `assembled.toml` (REQ-ASM-02). A file someone
 edited is left as it is, and the assembler says which and how to keep the
-change: as a pin or a knob in the brief, or as a part. `--force` overwrites
-it.
+change: as a pin, a tag or a knob in the brief, or as a part. `--force`
+overwrites it. The `project.toml` that `mph brief new` starts a project with
+counts as one of its own.
 - **Why:** Dean or an agent may fix a score by hand, and assembling again
   must never lose that unseen; the brief and the parts are where such a
   change lasts.
@@ -331,6 +408,83 @@ two styles, made from existing parts only (#79, slice 3).
 - **Why:** the assembler is worth having only if what it makes passes, by
   the checks and by ear.
 - **Verify:** measure, listen
+
+### REQ-ASM-09: Parts are fitted to each other
+The chosen parts were made for different tracks. They are fitted to play as
+one:
+- **Tempo:** the brief's. Without one it is the styles', by weight: each
+  style's is the mean tempo of the patterns that fit it, each counted by that
+  style's share of all it fits, to a whole bpm. A range in the brief holds
+  it.
+- **Key:** patterns that were played together, in one take or through
+  another pattern they share takes with, stay in tune with each other: they
+  move as one. The track's key is the brief's. Without one, patterns that
+  were all played together stay as they were written; otherwise those played
+  with the bass set the key, by how long each of their notes sounds (the
+  profiles the catalogue finds a loop's key with), and stay as they are. The
+  rest move to it by up to six semitones either way, and only as far as
+  fitting it better is worth.
+- **Bars:** a pattern repeats from the track's first bar to each section's
+  end, which cuts it. For a section that starts partway through a repeat its
+  bars are turned, so that it starts with the section, in a voice of its own.
+- **Swing:** the track's one swing (REQ-BEN-13) is its patterns' own, each
+  weighed by the notes it plays on the sixteenths that swing moves.
+- **Knobs:** the brief's values go in last (REQ-PRT-04): a voice's own
+  field, such as `gain_db` or `drop`, or a parameter of its synth.
+- **Why:** each part was right in its own take, at that take's tempo, key and
+  swing. In the first trial each pattern moved on its own, and the remix's
+  stabs and strings ended up a semitone above the bass they were written with
+  (2026-12-22). Four to the floor fits most styles, so counted in full it
+  would pull every style's tempo towards the same number, and a straight kick
+  would pull a swung hat straight.
+- **Verify:** test
+
+### REQ-ASM-10: An assembled track is played
+Unless the brief says `played = false`, a pattern of the classes that are
+first to play by chance (REQ-BEN-22: closed hats and shakers, then rims,
+toms, congas and the like) that was written without any chance borrows it:
+the `drop`, `double`, `fumble` and `nudge_ms` (REQ-BEN-20) of a passed
+pattern of its class that was played, its own role's where there is one,
+drawn by the seed as every part is. A pattern with a feel of its own keeps
+it. Kick, clap, snare and bass stay as they were written, and so do a bell
+and a clave: they hold the time for the others to pull against. One pair of
+hands plays the hats, so a closed hat with a feel rests on each step where
+the open hat it chokes plays. With `played = false` the score says
+`chance = false`, and every note plays as it was written (REQ-BEN-20).
+- **Why:** Dean, 2026-12-12: played and syncopated by default. Most passed
+  patterns were written before mph could play by chance, so a track of them
+  alone sounds programmed; a feel Dean has passed says how loose each class
+  may be. A closed hat played a few milliseconds late on the open hat's own
+  step cut it off as it started, and the take failed its level and choke
+  checks (2026-12-22); a drummer wouldn't play both there either.
+- **Verify:** test
+
+### REQ-ASM-11: The mix and the master fit the track
+A track's mix is a mix part tagged `production` (REQ-PRT-03), chosen as every
+part is (REQ-ASM-03); the brief can ask for other tags or pin one. One that
+doesn't fit the styles stands in (REQ-ASM-05) before a mix that was only a
+trial, and with no mix part at all each voice plays at its role's level. The
+mix is fitted to the voices there are:
+- a role's strip goes to each of its voices, and a send is kept when one of
+  them, or another send that is kept, feeds it;
+- the sidechain's trigger is its role's voice in the fullest section, and it
+  ducks its targets, or every voice that plays notes when none of them is
+  here;
+- its automation follows the bars of the track it came from. In a track with
+  that take's form, no longer than it was, it moves as it did there. In any
+  other, each control it moves is held at the middle (the median) of the
+  values it had.
+
+The master has the mix's own strip and Maximizer, where it has them, at the
+config's club or streaming targets (REQ-MST-06), and it settles where the
+limiter saturates (REQ-MST-08).
+- **Why:** the `exaggerated` duck is Dean's pick for production, "above all
+  else" (examples/projects/sidechain/README.md). Drawn from every mix that
+  fits, one of the first six trial blocks took the 12 dB duck instead, and
+  moved the whole mix by 1.84 dB where its check asks for 2 (REQ-BEN-12). A
+  filter that opens over 240 bars means nothing in a track of 48, but the
+  levels, echo and filter the remix spends its time at do.
+- **Verify:** test
 
 ## Later in #79
 

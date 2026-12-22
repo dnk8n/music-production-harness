@@ -55,7 +55,7 @@ JUSTIFIED = {
     "librosa": {"catalogue/analysis.py", "catalogue/grid.py"}
     | {"match/describe.py", "match/views.py"},  # ADR-0008, ADR-0014
     "numpy": AUDIO_IO
-    | {"bench/render.py", "bench/levels.py", "catalogue/grid.py"}  # ADR-0008
+    | {"bench/render.py", "bench/levels.py", "catalogue/grid.py", "catalogue/keys.py"}  # ADR-0008
     | {"bench/limiter.py"}  # ADR-0008: the master's own limiter (REQ-MST-08)
     | MATCHING
     | {"match/search.py", "match/commands.py"},  # ADR-0014 (commands: only for its types)

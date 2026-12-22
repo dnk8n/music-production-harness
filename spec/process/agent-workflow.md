@@ -32,11 +32,16 @@ them is an ID named anywhere in the repo's text (the spec, code, tests,
 docs, example projects, skills and scripts) that the spec doesn't define;
 a made-up ID in an example or a test ends in `-00`. The demo library's
 made-up benchmarks (REQ-APP-25) are in areas that start with `DEMO`
-(`BM-DEMO-01`, `BM-DEMOT-05`), which need not exist either.
+(`BM-DEMO-01`, `BM-DEMOT-05`), which need not exist either. The benchmarks
+`mph assemble` makes in an example project are defined by the project's
+brief (REQ-ASM-01), and need no entry in the spec.
 - **Why:** the spec is the product, so it gets the same regression guard as
   code. Docs and examples name IDs too (2026-11-21), and a reader who follows
   one must find it. The demo library needs many made-up benchmarks, which
-  its tests and pictures name, and `-00` can mark only one per area.
+  its tests and pictures name, and `-00` can mark only one per area. A brief
+  already says what its project is for, and REQ-ASM-08 what its block must
+  pass, so an entry in the spec would repeat them and need an agent to write
+  it for each project, which briefs are there to avoid (#79).
 - **Verify:** test
 
 ### REQ-PRC-02: Traceability

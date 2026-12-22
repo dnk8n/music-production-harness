@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "rim"
-styles = { dub-techno = 1.0 }
+styles = { chicago-house = 0.5, detroit-techno = 0.8, dub-techno = 1.0 }
 why = "The rim sound of BM-DRUM-05, Dub techno with ghost notes."
 bpm = 124.0
 

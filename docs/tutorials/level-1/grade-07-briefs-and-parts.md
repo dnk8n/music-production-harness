@@ -3,12 +3,11 @@
 A brief says in a few lines what to make: a blend of styles, and anything
 else you care about, such as the tempo or the length. Parts are the music
 mph already knows: patterns, sounds, mixes and forms taken from the takes
-Dean passed. mph will assemble a project from a brief and the parts with
-no AI model at all; today it can check a brief, list the parts and make
-new parts from your passed takes.
+Dean passed. `mph assemble` makes a track from a brief and the parts, with
+no AI model at all.
 
 **You need:** [grade 5](grade-05-your-first-score.md) (a projects folder
-in your config), and for step 5 some takes you rated 3 stars or more.
+in your config), and for step 9 some takes you rated 3 stars or more.
 
 ## 1. See how the pieces fit
 
@@ -25,9 +24,16 @@ What you need to know:
   model, at level 3 Claude (REQ-BRF-04).
 - Whatever fills a gap makes a part, so the next brief that needs it finds
   it (REQ-PRC-08).
-- **Coming:** `mph assemble` itself, slice 3 of issue #79: the same brief,
-  seed and parts give the same files, and `--explain` says why it chose
-  each part (REQ-ASM-01 to REQ-ASM-05).
+- The same brief and parts always give the same track. Another `seed` is
+  "another one" (REQ-ASM-02).
+
+Dean's first is an example project,
+[detroit-jersey-groove](../../../examples/projects/detroit-jersey-groove/README.md):
+its brief, and everything mph made from it. To hear it, render its block:
+
+```sh
+uv run mph bench render BM-DJG-01
+```
 
 More: [spec/components/briefs.md](../../../spec/components/briefs.md) and
 [ADR-0017](../../../spec/decisions/ADR-0017-projects-assembled-from-briefs.md).
@@ -64,24 +70,33 @@ uv run mph brief new night-bus --level 1 --style detroit-techno=0.6 --style jers
 
 makes a project folder, `night-bus`, in the first of your
 `[projects].folders`, with a `brief.toml` of a few lines. Only `level` and
-`styles` (or a song to remix, `source`) are needed; every other field has
-mph's default. Add what you care about:
+`styles` are needed; every other field has mph's default. Add what you care
+about:
 
 ```toml
 level = 1
 styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
 name = "Night bus"
 about = "Detroit drive with a Jersey lift, for the last hour of a set."
+code = "DEMOB"            # its scores are BM-DEMOB-05 and BM-DEMOB-01
 bpm = [124, 128]          # a tempo, or a range
 key = "A minor"
-length = "6:30"           # minutes, or bars
-sounds = "synth"          # synth, library or free
+form = [                  # each section, its bars and the roles that play in it
+  "intro 16: kick chh rim",
+  "groove 32: kick clap chh ohh rim shaker bass",
+  "break 8: rim shaker bass",
+  "drop 32: kick clap chh ohh rim shaker bass stabs",
+  "outro 16: kick chh rim",
+]
 master = "club"           # or streaming
 seed = 3                  # another seed is "another one"
 
 [parts]
 bass = "pattern/bass/bm-ltdj-05"   # pin a part for a role
 ```
+
+With no `form`, mph takes one from the parts that fit the styles, and a
+`length` (bars, or minutes such as `"6:30"`) makes it shorter or longer.
 
 More: every field and its default, REQ-BRF-02 in
 [briefs.md](../../../spec/components/briefs.md#req-brf-02-the-briefs-fields),
@@ -104,7 +119,100 @@ checks every brief; `--json` gives the same for scripts.
 
 More: REQ-BRF-03 in [briefs.md](../../../spec/components/briefs.md#req-brf-03-check-a-brief).
 
-## 5. Make parts from your passed takes
+## 5. Assemble it, and hear the first block
+
+```sh
+uv run mph assemble night-bus
+```
+
+writes four files beside the brief: `project.toml`; the whole track,
+`BM-DEMOB-05.toml`; its first block, `BM-DEMOB-01.toml`, up to 32 bars from the
+fullest section; and `assembled.toml`, the record of the parts it used. It
+says which bars the block is, and any gaps. Render the block, check it and
+listen in Booth:
+
+```sh
+uv run mph bench render BM-DEMOB-01 --variant supercollider
+uv run mph bench report BM-DEMOB-01
+uv run mph app
+```
+
+Get the block right first. When you like it, render the whole track, which
+mph masters as loud as it goes without flattening it (REQ-MST-08):
+
+```sh
+uv run mph bench render BM-DEMOB-05 --variant supercollider
+```
+
+With no `code` in the brief the scores are named after the project's id:
+`night-bus` gives `BM-NB`.
+
+More: REQ-ASM-01 in
+[briefs.md](../../../spec/components/briefs.md#req-asm-01-assemble-writes-the-project).
+
+## 6. See why it chose what it chose
+
+```sh
+uv run mph assemble night-bus --explain
+```
+
+writes nothing, and says for each voice which pattern and sound plays it:
+
+```
+  chh: in intro, groove, drop, outro
+    pattern  pattern/chh/bm-drum-01  (0.60, 5 stars, BM-DRUM-01 renoise and 22 more)
+             others: pattern/chh/bm-drum-06 1.00, pattern/chh/bm-drum-12 0.60, pattern/chh/bm-drum-12-tight 0.60
+    sound    sound/chh/bm-drum-01-synth-kit  (1.00, 5 stars, BM-DRUM-01 synth-kit and 8 more)
+    fitted   played with the feel of pattern/chh/bm-drum-12 (drop 0.1, double 0.05, fumble 0.05, nudge_ms 3)
+```
+
+The number is a part's score, from 0 to 1: how much of your blend it
+covers, times its stars, times how many of your tags it carries. The seed
+draws from the best few, and the better a part scores the more often it is
+drawn. `fitted` says what mph did to make the parts play as one: moved to the
+key, played loosely instead of on the grid, or a control of the mix held
+still.
+
+More: REQ-ASM-03 (choosing), REQ-ASM-09 (tempo, key and swing), REQ-ASM-10
+(how it is played) and REQ-ASM-11 (the mix) in
+[briefs.md](../../../spec/components/briefs.md#req-asm-03-how-a-part-is-chosen).
+
+## 7. Steer it
+
+Change the brief, assemble again and render the block again. What was only
+drawn by chance changes with the seed; what you pin stays:
+
+| To | Write in the brief |
+|---|---|
+| hear another one | `seed = 4` |
+| keep a part you like | `chh = "pattern/chh/bm-drum-06"` under `[parts]`, with the id from `--explain` |
+| change one section only | `drop.kick = "pattern/kick/bm-ltdj-05"` under `[parts]` |
+| turn something up, down or brighter | `kick = { gain_db = -1 }` or `drop.stabs = { cutoff = 900 }` under `[knobs]` |
+| ask for a kind of part | `mix = ["production"]` under `[tags]`, a word the parts carry |
+| play every note as written | `played = false` |
+
+`mph assemble` then says what is different since the last time, and `mph
+brief log` lists every run:
+
+```sh
+uv run mph brief log night-bus
+```
+
+More: REQ-BRF-02 for the fields and REQ-BRF-05 for the log in
+[briefs.md](../../../spec/components/briefs.md#req-brf-05-each-run-is-logged).
+
+## 8. Change a score by hand
+
+The files it writes are scores like any other: you can edit `BM-DEMOB-05.toml`
+as in [grade 5](grade-05-your-first-score.md), and its block follows. mph
+never writes over a file you changed: the next `mph assemble` keeps it and
+says so. To have both your change and a new assembly, put the change in the
+brief (step 7) or in a part of your own (step 9). `--force` writes over it.
+
+More: REQ-ASM-07 in
+[briefs.md](../../../spec/components/briefs.md#req-asm-07-hand-edits-are-kept).
+
+## 9. Make parts from your passed takes
 
 Every take you pass (3 stars or more) can become parts: each voice's
 pattern and sound, the take's mix and a track's form. Make a folder for
@@ -127,25 +235,27 @@ one of Dean's is used instead of it. Without `--own` it writes into the
 repo's `parts/`: that's how Dean's parts are made, on Dean's Mac, and they
 reach the repo by pull request.
 
+A score's `styles`, at its top, say which briefs its parts are for; the
+scores `mph assemble` writes carry the brief's.
+
 More: REQ-PRT-03 in
 [briefs.md](../../../spec/components/briefs.md#req-prt-03-a-passed-take-becomes-parts).
 
-## 6. What comes next for briefs
+## What comes next for briefs
 
-All in issue #79, in this order:
-- `mph assemble` writes `project.toml`, the whole track and its first
-  block from the brief and the parts, beside the brief, and keeps any file
-  you changed by hand (REQ-ASM-07).
-- Knobs: a part declares the parameters worth turning (swing, a voice's
+**Coming**, all in issue #79:
+- more forms and mixes, from the remixes;
+- knobs: a part declares the parameters worth turning (swing, a voice's
   drop, a filter's cutoff), Booth renders a take with a knob turned, and a
-  value you keep goes into the brief's `[knobs]` (REQ-PRT-04, REQ-UX-17).
-- Booth's brief form, drawn from the same schema (REQ-UX-16), and a log of
-  every run (REQ-BRF-05).
+  value you keep goes into the brief's `[knobs]` (REQ-PRT-04, REQ-UX-17);
+- Booth's brief form, drawn from the same schema (REQ-UX-16).
 
 ## You can now
 
 - read and list parts, and say where each came from
-- write a brief and see exactly what mph can and can't make of it
+- write a brief, make a track from it with no model, and say why it sounds
+  as it does
+- steer it with seeds, pins and knobs, and keep what you change by hand
 - turn the takes you passed into parts of your own
 
 Next: [grade 8, Renoise and Surge XT](grade-08-renoise.md), or

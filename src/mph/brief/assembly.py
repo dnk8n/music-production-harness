@@ -82,6 +82,19 @@ class Voice:
     sections: tuple[int, ...]  # which of the form's sections it plays in
     table: Mapping[str, Any]  # as the score writes it
     fitted: tuple[str, ...] = ()  # how the parts were fitted, in words
+    rhythm: Choice | None = None  # the drum whose figure a line plays its notes in, if any
+
+
+def closest(voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]]:
+    """The benchmark that plays the most of these roles' patterns together, and
+    those roles (REQ-ASM-12). A line in a rhythm of its own is nobody else's."""
+    found: dict[str, dict[str, None]] = {}
+    for voice in voices:
+        if voice.rhythm is None:
+            for benchmark, _ in voice.pattern.part.takes:
+                found.setdefault(benchmark, {})[voice.role] = None
+    name = max(sorted(found), key=lambda n: len(found[n]), default="")
+    return name, tuple(found.get(name, ()))
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,7 +136,10 @@ class Assembly:
         choices = [(self.form, "sections"), (self.mix, "mix")]
         for voice in self.voices:
             choices += [(voice.pattern, voice.name), (voice.sound, voice.name)]
-            choices.append((voice.feel, f"{voice.name}'s feel"))
+            choices += [
+                (voice.feel, f"{voice.name}'s feel"),
+                (voice.rhythm, f"{voice.name}'s rhythm"),
+            ]
         for choice, plays in choices:
             if choice is None:
                 continue

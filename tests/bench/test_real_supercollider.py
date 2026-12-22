@@ -564,9 +564,9 @@ def test_an_unmixed_takes_code_renders_each_voice_and_their_sum(
 def test_a_block_assembled_from_the_repos_parts_passes_with_real_supercollider(
     real: SubprocessRunner, tmp_path: Path
 ) -> None:
-    """The first example made from a brief, assembled from the parts as they are now."""
+    """The example made from a brief, assembled from the parts as they are now."""
     cfg = cfg_for(tmp_path, rate=96000)
-    folder = tmp_path / "mine" / "detroit-jersey-groove"
+    folder = tmp_path / "mine" / "acid-clave"
     folder.mkdir(parents=True)
     shutil.copy(projects.EXAMPLES / folder.name / projects.BRIEF_FILE, folder)
     found = assemble.assemble(brief.load(folder), registry.discover(), cfg.master, cfg.audio)

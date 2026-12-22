@@ -232,6 +232,19 @@ bass = "mix/detroit-techno/ducked"
 
 
 @pytest.mark.req("REQ-BRF-03")
+@pytest.mark.req("REQ-ASM-12")
+def test_a_drums_pattern_may_be_pinned_to_a_bass_line(tmp_path: Path) -> None:
+    """As the rhythm it plays in: its notes, and its sound, still come from its own."""
+    text = "level = 1\nstyles = { detroit-techno = 1 }\n[parts]\n"
+    found = checked(tmp_path, f'{text}bass = "pattern/kick/four-floor"\n')
+    assert found.gaps == ()
+    sound = checked(tmp_path / "sound", f'{text}bass = "sound/kick/909"\n')
+    assert [g.what for g in sound.gaps if g.blocking] == [
+        "the part pinned for bass, sound/kick/909, is a sound for kick, not bass"
+    ]
+
+
+@pytest.mark.req("REQ-BRF-03")
 def test_the_brief_sounds_rule_which_sounds_count(tmp_path: Path) -> None:
     found = checked(tmp_path, 'level = 1\nstyles = { detroit-techno = 1 }\nsounds = "library"\n')
     assert [g.what for g in found.gaps] == [

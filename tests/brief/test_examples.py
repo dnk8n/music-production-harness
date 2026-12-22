@@ -1,6 +1,7 @@
-"""The examples made from a brief: each assembles from the repo's own parts, and its
-scores are its brief's (spec/components/briefs.md: REQ-ASM-01, REQ-ASM-08; REQ-BEN-02,
-REQ-BEN-04). tests/bench/test_real_supercollider.py renders a block."""
+"""The examples made from a brief: each assembles from the repo's own parts, its scores
+are its brief's, and it is no copy of a take there is already (spec/components/briefs.md:
+REQ-ASM-01, REQ-ASM-08, REQ-ASM-12; REQ-BEN-02, REQ-BEN-04).
+tests/bench/test_real_supercollider.py renders a block."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from mph.bench import projects, score
-from mph.brief import assemble, brief, check, project, written
+from mph.brief import assemble, brief, check, figures, project, written
 from mph.parts import registry
 from tests.brief.samples import AUDIO, TARGETS
 
@@ -17,7 +18,7 @@ EXAMPLES = sorted(p.parent for p in projects.EXAMPLES.glob(f"*/{projects.BRIEF_F
 
 
 def test_there_is_an_example_made_from_a_brief() -> None:
-    assert "detroit-jersey-groove" in {folder.name for folder in EXAMPLES}
+    assert "acid-clave" in {folder.name for folder in EXAMPLES}
 
 
 @pytest.mark.req("REQ-BEN-02")
@@ -44,5 +45,18 @@ def test_an_examples_brief_assembles_from_the_repos_own_parts(folder: Path) -> N
     assert checked.gaps == ()
     found = assemble.assemble(asked, parts, TARGETS, AUDIO)
     assert found.gaps == ()
-    assert not any(used.stand_in for used in found.used())
+    heard = [(v.pattern, v.sound, v.rhythm) for v in found.voices]
+    choices = [choice for each in [*heard, (found.form, found.mix)] for choice in each]
+    assert not any(choice.stand_in for choice in choices if choice)  # only a feel may be one
     assert set(written.texts(found)) <= {p.name for p in folder.iterdir()}  # they load as scores
+
+
+@pytest.mark.req("REQ-ASM-08")
+@pytest.mark.req("REQ-ASM-12")
+@pytest.mark.parametrize("folder", EXAMPLES, ids=lambda folder: folder.name)
+def test_an_example_plays_nothing_of_the_remix_dean_has(folder: Path) -> None:
+    """Dean, 2026-12-22, on the first one: too similar to the free remix."""
+    found = assemble.assemble(brief.load(folder), registry.discover(), TARGETS, AUDIO)
+    takes = {benchmark for used in found.used() for benchmark, _ in used.part.takes}
+    assert takes and not [t for t in takes if t.startswith(("BM-LTDJ-", "BM-LTFS-"))]
+    assert all(v.rhythm for v in found.voices if v.role in figures.LINES)

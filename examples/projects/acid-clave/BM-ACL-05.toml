@@ -1,0 +1,179 @@
+# Assembled by `mph assemble` from brief.toml at level 1, seed 6 (REQ-ASM-01). Each part
+# is named with its hash and stars. To change it, change the brief or a part and
+# assemble again: a file someone edited is kept as it is (REQ-ASM-07).
+id = "BM-ACL-05"
+title = "Acid clave, the whole track"
+hear = "Electro (60%), Acid house (20%) and Afro house (20%) at 128 bpm, from parts mph knows: the kick of BM-DRUM-04, the snare of BM-DRUM-03, the shaker of BM-DRUM-08, the conga of BM-DRUM-08, the clave of BM-DRUM-08, the acid of BM-BASS-01 in the rhythm of the clave of BM-DRUM-08 and the closed hat of BM-DRUM-04. Played, not programmed: the shaker, the conga and the closed hat. The kick ducks the acid."
+project = "Acid clave"
+styles = { acid-house = 0.2, afro-house = 0.2, electro = 0.6 }
+bpm = 128
+bars = 60
+rate = 48000
+seed = 6
+
+# The form is written out in the brief.
+sections = [
+  { name = "beat", bars = [1, 8], play = ["kick", "snare", "shaker"] },
+  { name = "hands", bars = [9, 16], play = ["kick", "snare", "shaker", "conga", "clave"] },
+  { name = "acid", bars = [17, 24], play = ["kick", "snare", "shaker", "conga", "acid"] },
+  { name = "climb", bars = [25, 32], play = ["kick", "snare", "chh", "shaker", "conga", "clave", "acid_climb"] },
+  { name = "air", bars = [33, 36], play = ["shaker", "conga", "clave", "acid_air"] },
+  { name = "drop", bars = [37, 52], play = ["kick", "snare", "chh", "shaker", "conga", "clave", "acid_drop"] },
+  { name = "outro", bars = [53, 60], play = ["kick", "snare", "chh", "shaker", "clave"] },
+]
+
+# kick: pattern/kick/bm-drum-04 (629c255a4e41d028, 5 stars, from BM-DRUM-04's renoise
+# take and 2 more takes); its sound is sound/kick/bm-drum-01-synth-kit
+# (58555310443d2530, 5 stars, from BM-DRUM-01's synth-kit take and 12 more takes).
+[voices.kick]
+grid = "X . . x . . x . . . X . . x . ."
+sound = { synth = "mph_kick" }
+mix = { highpass = 28 }
+
+# snare: pattern/snare/bm-drum-03 (e471d89dd2f5946c, 5 stars, from BM-DRUM-03's renoise
+# take and 6 more takes); its sound is sound/snare/bm-drum-03-synth-kit
+# (af600a2d39771eff, 5 stars, from BM-DRUM-03's synth-kit take and 3 more takes).
+[voices.snare]
+grid = ". . . . X . . . . . . . X . . ."
+sound = { synth = "mph_snare" }
+mix = { highpass = 130, send = { room = -14 } }
+
+# shaker: pattern/shaker/bm-drum-08 (3d35a49bde0bb9ea, 5 stars, from BM-DRUM-08's
+# renoise take and 3 more takes); its sound is sound/shaker/bm-drum-08-synth-kit
+# (a7e04df195b0aa56, 5 stars, from BM-DRUM-08's synth-kit take and 2 more takes);
+# fitted: played with the feel of pattern/chh/bm-drum-12-wild (drop 0.25, double 0.15,
+# fumble 0.12, nudge_ms 6).
+[voices.shaker]
+grid = "x x x x x x x x x x x x x x x x"
+humanise = 0.1
+drop = 0.25
+double = 0.15
+fumble = 0.12
+nudge_ms = 6.0
+seconds = 0.2
+sound = { synth = "mph_shaker" }
+mix = { highpass = 600, pan = 0.35, level = -2, send = { room = -20 } }
+
+# conga: pattern/conga/bm-drum-08 (f32902e51016a15a, 5 stars, from BM-DRUM-08's renoise
+# take and 3 more takes); its sound is sound/conga/bm-drum-08-synth-kit
+# (166c96f2f4e2136c, 5 stars, from BM-DRUM-08's synth-kit take); fitted: played with the
+# feel of pattern/rim/bm-drum-12-wild (fumble 0.2, nudge_ms 4).
+[voices.conga]
+grid = ". . x . . x . x . . x . . . x x"
+fumble = 0.2
+nudge_ms = 4.0
+sound = { synth = "mph_conga" }
+mix = { highpass = 90, pan = 0.25, send = { room = -14 } }
+
+# clave: pattern/clave/bm-drum-08 (7a08635c8f406ffa, 5 stars, from BM-DRUM-08's renoise
+# take and 3 more takes); its sound is sound/clave/bm-drum-08-synth-kit
+# (b4434aa6d078e020, 5 stars, from BM-DRUM-08's synth-kit take).
+[voices.clave]
+grid = "x . . x . . x . . . x . x . . ."
+sound = { synth = "mph_clave" }
+mix = { highpass = 400, pan = -0.35, level = -2, send = { room = -14 } }
+
+# acid: pattern/acid/bm-bass-01 (7f1306f7e42d6ac2, 5 stars, from BM-BASS-01's
+# supercollider take and 8 more takes); its sound is sound/acid/bm-bass-01
+# (3107cf82bf4d535f, 5 stars, from BM-BASS-01's supercollider take and 5 more takes);
+# fitted: its notes in the rhythm of pattern/clave/bm-drum-08, an eighth later (6
+# eighths later every fourth bar).
+[voices.acid]
+notes = "- - C2 - - C2 - - C3 - - D#2 C2 - G2 - | - - C2 - - C2 - A#2 C3 - - - C2 - F2 - | - - C2 - - G2 - - C2 - - - C2 - C3 - | - D#2 C2 - - - G2 - C2 - - - C2 - A#2 C3"
+accent = ". . . . . . . . X . . . . . X . | . . . . . . . . X . . . . . . . | . . . . . X . . . . . . . . X . | . . . . . . X . . . . . . . . X"
+slide = ". . . . . . . . . . . S . . . . | . . . . . . . S . . . . . . . . | . . . . . . . . . . . . . . . . | . S . . . . . . . . . . . . S ."
+gate = "- . x - . x - . x - . x x . x - | - . x - . x . x x - - . x . x - | - . x - . x - . x - - . x . x - | . x x - - . x . x - - . x . x x"
+sound = { synth = "mph_acid" }
+params = { cutoff = 420.0, resonance = 0.6, envmod = 0.6, decay = 0.3, accent = 0.6 }
+mix = { highpass = 32, level = 1, send = { echo = -12 } }
+
+# chh: pattern/chh/bm-drum-04 (d098ea23cf6ed88c, 5 stars, from BM-DRUM-04's renoise take
+# and 2 more takes); its sound is sound/chh/bm-drum-04 (ee125ecb4fc6a8ab, 5 stars, from
+# BM-DRUM-04's renoise take and 1 more take); fitted: played with the feel of
+# pattern/chh/bm-drum-12 (drop 0.1, double 0.05, fumble 0.05, nudge_ms 3).
+[voices.chh]
+grid = "x . x . x . x . x . x . x . x ."
+drop = 0.1
+double = 0.05
+fumble = 0.05
+nudge_ms = 3.0
+sound = { synth = "mph_hat" }
+mix = { highpass = 350, pan = 0.12, level = -1 }
+
+# acid_climb: pattern/acid/bm-bass-01 (7f1306f7e42d6ac2, 5 stars, from BM-BASS-01's
+# supercollider take and 8 more takes); its sound is sound/acid/bm-bass-01
+# (3107cf82bf4d535f, 5 stars, from BM-BASS-01's supercollider take and 5 more takes);
+# fitted: its notes in the rhythm of pattern/clave/bm-drum-08, an eighth later (6
+# eighths later every fourth bar), the brief's knobs: cutoff at 560.
+[voices.acid_climb]
+notes = "- - C2 - - C2 - - C3 - - D#2 C2 - G2 - | - - C2 - - C2 - A#2 C3 - - - C2 - F2 - | - - C2 - - G2 - - C2 - - - C2 - C3 - | - D#2 C2 - - - G2 - C2 - - - C2 - A#2 C3"
+accent = ". . . . . . . . X . . . . . X . | . . . . . . . . X . . . . . . . | . . . . . X . . . . . . . . X . | . . . . . . X . . . . . . . . X"
+slide = ". . . . . . . . . . . S . . . . | . . . . . . . S . . . . . . . . | . . . . . . . . . . . . . . . . | . S . . . . . . . . . . . . S ."
+gate = "- . x - . x - . x - . x x . x - | - . x - . x . x x - - . x . x - | - . x - . x - . x - - . x . x - | . x x - - . x . x - - . x . x x"
+sound = { synth = "mph_acid" }
+params = { cutoff = 560.0, resonance = 0.6, envmod = 0.6, decay = 0.3, accent = 0.6 }
+mix = { highpass = 32, level = 1, send = { echo = -12 } }
+
+# acid_air: pattern/acid/bm-bass-01 (7f1306f7e42d6ac2, 5 stars, from BM-BASS-01's
+# supercollider take and 8 more takes); its sound is sound/acid/bm-bass-01
+# (3107cf82bf4d535f, 5 stars, from BM-BASS-01's supercollider take and 5 more takes);
+# fitted: its notes in the rhythm of pattern/clave/bm-drum-08, an eighth later (6
+# eighths later every fourth bar), the brief's knobs: cutoff at 760.
+[voices.acid_air]
+notes = "- - C2 - - C2 - - C3 - - D#2 C2 - G2 - | - - C2 - - C2 - A#2 C3 - - - C2 - F2 - | - - C2 - - G2 - - C2 - - - C2 - C3 - | - D#2 C2 - - - G2 - C2 - - - C2 - A#2 C3"
+accent = ". . . . . . . . X . . . . . X . | . . . . . . . . X . . . . . . . | . . . . . X . . . . . . . . X . | . . . . . . X . . . . . . . . X"
+slide = ". . . . . . . . . . . S . . . . | . . . . . . . S . . . . . . . . | . . . . . . . . . . . . . . . . | . S . . . . . . . . . . . . S ."
+gate = "- . x - . x - . x - . x x . x - | - . x - . x . x x - - . x . x - | - . x - . x - . x - - . x . x - | . x x - - . x . x - - . x . x x"
+sound = { synth = "mph_acid" }
+params = { cutoff = 760.0, resonance = 0.6, envmod = 0.6, decay = 0.3, accent = 0.6 }
+mix = { highpass = 32, level = 1, send = { echo = -12 } }
+
+# acid_drop: pattern/acid/bm-bass-01 (7f1306f7e42d6ac2, 5 stars, from BM-BASS-01's
+# supercollider take and 8 more takes); its sound is sound/acid/bm-bass-01
+# (3107cf82bf4d535f, 5 stars, from BM-BASS-01's supercollider take and 5 more takes);
+# fitted: its notes in the rhythm of pattern/clave/bm-drum-08, an eighth later (6
+# eighths later every fourth bar), the brief's knobs: cutoff at 1000, resonance at 0.7.
+[voices.acid_drop]
+notes = "- - C2 - - C2 - - C3 - - D#2 C2 - G2 - | - - C2 - - C2 - A#2 C3 - - - C2 - F2 - | - - C2 - - G2 - - C2 - - - C2 - C3 - | - D#2 C2 - - - G2 - C2 - - - C2 - A#2 C3"
+accent = ". . . . . . . . X . . . . . X . | . . . . . . . . X . . . . . . . | . . . . . X . . . . . . . . X . | . . . . . . X . . . . . . . . X"
+slide = ". . . . . . . . . . . S . . . . | . . . . . . . S . . . . . . . . | . . . . . . . . . . . . . . . . | . S . . . . . . . . . . . . S ."
+gate = "- . x - . x - . x - . x x . x - | - . x - . x . x x - - . x . x - | - . x - . x - . x - - . x . x - | . x x - - . x . x - - . x . x x"
+sound = { synth = "mph_acid" }
+params = { cutoff = 1000.0, resonance = 0.7, envmod = 0.6, decay = 0.3, accent = 0.6 }
+mix = { highpass = 32, level = 1, send = { echo = -12 } }
+
+# The mix is mix/electro/room-and-echo (4c8ed22e0a50c2e8, not rated yet, made: by an
+# agent at level 3, for BM-ACL-05 (PR #104)).
+
+[sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.4
+lowpass = 3000
+pingpong = true
+highpass = 400
+level = -2
+send = { room = -12 }
+
+[sends.room]
+kind = "reverb"
+decay_s = 0.9
+damping = 7000
+predelay_ms = 12
+highpass = 250
+level = -3
+
+[sidechain]
+trigger = "kick"
+targets = ["acid", "acid_climb", "acid_air", "acid_drop"]
+depth_db = 24.0
+attack_ms = 2.0
+release_ms = 430.0
+
+# Mastered at the config's club targets (REQ-MST-06).
+[master]
+highpass = 25
+maximizer = { boost = 10.0, ceiling = -1.0 }
+loudness = -8.0
+true_peak = -0.3
+settle = true

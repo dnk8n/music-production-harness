@@ -72,6 +72,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
 | Syncopation in every instrument, each class in its own way, from research (2026-12-12) | REQ-BEN-22, docs/research/syncopation-by-instrument.md, the `remix` skill |
 | Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, REQ-ASM-10 for tracks made from a brief, the `remix` skill |
+| A new track doesn't sound like one Dean already has: it uses mph's parts "completely differently" (2026-12-22) | REQ-ASM-12, examples/projects/acid-clave/README.md |
 
 ## Working with agents
 
@@ -84,5 +85,6 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | One branch per PR from the latest main, no stacking; Dean merges | CLAUDE.md rule 4, REQ-PRC-05 |
 | A thread stays open until Dean has approved its results, its PR is merged and nothing is left outstanding | here (Dean, 2026-12-12) |
 | Changes to Dean's checkout need Dean's own go-ahead, typed in the thread and naming the action; mph's data folder may be managed with judgement | the `mac-work` skill |
+| Long runs (the whole test suite, a build, anything over 10 minutes) go on Dean's Mac, not in the cloud (2026-12-22) | the `mac-work` skill |
 | Don't offer to clear caches outside mph's data folder | the `mac-work` skill |
 | mph quits the Renoise it started once its renders are done | REQ-REN-03, the `mac-work` skill |

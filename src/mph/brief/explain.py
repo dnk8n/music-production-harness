@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from mph.brief.assembly import Assembly, Voice
+from mph.brief.assembly import Assembly, Voice, closest
 from mph.brief.choose import Choice
 from mph.brief.forms import Section
 
@@ -47,6 +47,8 @@ def _voice(voice: Voice, sections: tuple[Section, ...]) -> Iterator[str]:
         yield "    sound    mph's own synth stands in: no part has a sound the brief allows"
     else:
         yield from _choice("sound", voice.sound)
+    if voice.rhythm is not None:
+        yield from _choice("rhythm", voice.rhythm)
     for fitted in voice.fitted:
         yield f"    fitted   {fitted}"
 
@@ -69,6 +71,11 @@ def lines(found: Assembly) -> Iterator[str]:
         yield f"  key      {found.key}{'' if brief.key else ', the key its bass plays in'}"
     first, last = found.block
     yield f"  block    {found.block_id}: bars {first} to {last} of {found.track_id}"
+    benchmark, shared = closest(found.voices)
+    if shared:
+        roles = len({voice.role for voice in found.voices})
+        of = f"{len(shared)} of its {roles} parts: {', '.join(shared)}"
+        yield f"  closest  {benchmark}, which plays {of}"
     for voice in found.voices:
         yield from _voice(voice, found.sections)
     if found.mix is not None:

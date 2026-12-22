@@ -61,6 +61,17 @@ def test_a_part_scores_by_the_tags_asked_for_that_it_carries() -> None:
     assert scores == {"pattern/kick/both": 1.0, "pattern/kick/one": 0.75}
 
 
+@pytest.mark.req("REQ-ASM-12")
+def test_what_else_matters_in_a_slot_counts_towards_the_score() -> None:
+    parts = [grid("rim", "a", stars=5), grid("rim", "b", stars=5), grid("rim", "c", stars=5)]
+    worth = {"pattern/rim/a": 1.0, "pattern/rim/b": 0.5, "pattern/rim/c": 0.4}
+    choices = [drawn(parts, seed, worth=lambda p: worth[p.id]) for seed in range(40)]
+    assert {c.part.id for c in choices} == {"pattern/rim/a", "pattern/rim/b"}
+    for found in choices:
+        scores = {found.part.id: found.score, **{o.part.id: o.score for o in found.others}}
+        assert scores == worth
+
+
 # --- the draw ----------------------------------------------------------------------------
 
 

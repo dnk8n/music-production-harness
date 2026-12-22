@@ -1,0 +1,23 @@
+# What to make (spec/components/briefs.md): the example of a project made from a
+# brief (#79). `mph assemble acid-clave` writes the rest from mph's parts.
+level = 1
+styles = { electro = 0.6, afro-house = 0.2, acid-house = 0.2 }
+name = "Acid clave"
+about = "An electro beat with a broken kick, Afro house hand percussion and a 303 that plays in the clave's rhythm, put together by mph with no AI model, and nothing in it from remix 1."
+code = "ACL"
+seed = 6
+form = [
+  "beat 8: kick snare shaker",
+  "hands 8: kick snare shaker conga clave",
+  "acid 8: kick snare shaker conga acid",
+  "climb 8: kick snare chh shaker conga clave acid",
+  "air 4: shaker conga clave acid",
+  "drop 16: kick snare chh shaker conga clave acid",
+  "outro 8: kick snare chh shaker clave",
+]
+block = [17, 48]  # from where the 303 comes in to twelve bars into the drop
+
+[knobs]  # the 303's filter opens a little further in each section
+climb.acid = { cutoff = 560 }
+air.acid = { cutoff = 760 }
+drop.acid = { cutoff = 1000, resonance = 0.7 }

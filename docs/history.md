@@ -353,10 +353,18 @@ on a link that leads nowhere or an `mph` command that doesn't parse
 
 #79's third slice is `mph assemble`: a brief of a few lines and the parts
 from Dean's passed takes become a whole project, with no AI model. The
-first is [Detroit Jersey groove](../examples/projects/detroit-jersey-groove/README.md),
-drums and a rolling bass that blend Detroit techno with a splash of Jersey
-garage; its 32-bar block is the one Dean rates to say whether the slice is
-right (REQ-ASM-08).
+first was Detroit Jersey groove, drums and a rolling bass that blended
+Detroit techno with a splash of Jersey garage. It passed every check, and
+Dean heard the free remix in it: "too similar", so "use parts completely
+differently for a new example". Its bass line and sound, its mix and four of
+its other six patterns were indeed the remix's, and mph's parts held no other
+bass line to choose. So a bass line now plays in a rhythm of its own, the
+notes of one part where a drum from another would play, and mph says which
+take a track is closest to and warns when it is mostly that one (REQ-ASM-12).
+[Acid clave](../examples/projects/acid-clave/README.md) took its place: an
+electro beat, Afro house hand percussion and a 303 that plays in the clave's
+rhythm, with nothing from the remix. Its 32-bar block is the one Dean rates
+to say whether the slice is right (REQ-ASM-08).
 
 Trial tracks from a dozen briefs and seeds, rendered in SuperCollider in a
 cloud copy, set most of the rules in
@@ -372,7 +380,10 @@ what is delivered (REQ-MST-05). And for that same hiss mph's own hats play
 about 4 dB under their level in a take at 96 kHz. An assembled track
 renders at 48 kHz, as the remixes do, where they don't (REQ-ASM-01);
 whether the benchmarks Dean has rated change too is Dean's call (issue
-#103).
+#103). Acid clave's trials found two more. A conga that borrowed double taps
+struck again while it still rang, so a drum that rings borrows none
+(REQ-ASM-10); and the check on levels compared a short 303 note with the ring
+of a long one, and read it as half as loud (REQ-BEN-01).
 
 ## Outside the repo
 

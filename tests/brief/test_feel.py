@@ -8,7 +8,16 @@ from mph.brief import feel
 from mph.parts import registry
 from mph.parts.registry import PATTERN, Part
 from tests.brief import samples
-from tests.brief.samples import EIGHTHS, FOUR, OFFBEATS, PLAYED, SIXTEENTHS, grid, registry_of
+from tests.brief.samples import (
+    EIGHTHS,
+    FOUR,
+    OFFBEATS,
+    PLAYED,
+    SIXTEENTHS,
+    grid,
+    registry_of,
+    sound,
+)
 
 
 def borrowed(pattern: Part, *others: Part, **fields: object) -> str | None:
@@ -39,6 +48,19 @@ def test_a_pattern_that_was_played_keeps_its_own_feel() -> None:
 def test_the_parts_that_hold_the_time_stay_as_they_were_written(role: str) -> None:
     played = [grid(r, "played", FOUR, **PLAYED) for r in ("chh", "rim", role)]
     assert borrowed(grid(role, "programmed", FOUR), *played) is None
+
+
+@pytest.mark.req("REQ-ASM-10")
+@pytest.mark.parametrize("role", ["tom", "conga", "cowbell", "tone"])
+def test_a_drum_that_rings_borrows_no_double_taps(role: str) -> None:
+    """Its second strike would land on the first while it still sounds."""
+    lender = grid("rim", "played", SIXTEENTHS, double=0.15, fumble=0.2, nudge_ms=4.0)
+    assert feel.lent(lender, role) == {"fumble": 0.2, "nudge_ms": 4.0}
+    assert feel.lent(lender, "slap") == {"double": 0.15, "fumble": 0.2, "nudge_ms": 4.0}
+    parts = [*samples.groove(), grid(role, "programmed", OFFBEATS), sound(role, "a", "mph_conga")]
+    found = samples.assembled(registry_of(*parts, lender), form=[f"groove 16: kick {role}"])
+    table = found.track["voices"][role]
+    assert table["fumble"] == 0.2 and "double" not in table
 
 
 @pytest.mark.req("REQ-ASM-10")

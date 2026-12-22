@@ -2,7 +2,7 @@
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
 05, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, and REQ-ASM-01 to 05, 07
-and 09 to 11 built)
+and 09 to 12 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -68,7 +68,7 @@ of that name with anything in it is left alone.
 | `master` | `club` (REQ-MST-06) or `streaming` | `club` |
 | `played` | played, not programmed (REQ-BEN-20) | `true` |
 | `block` | the bars of the first block | the form's first full groove, 16 to 32 bars |
-| `[parts]` | pinned parts: a part's id for a role, everywhere or in one section (`bass = "..."`, `drop.lead = "..."`) | none |
+| `[parts]` | pinned parts: a part's id for a role, everywhere or in one section (`bass = "..."`, `drop.lead = "..."`); a drum's pattern pinned to a bass line is the rhythm it plays in (REQ-ASM-12) | none |
 | `[tags]` | words a role's parts should carry, everywhere or in one section (`bass = ["rolling"]`, `intro.kick = ["sparse"]`), or the mix or the form | none |
 | `[knobs]` | knob values Dean kept (REQ-PRT-04), by role and parameter, everywhere or in one section | none |
 
@@ -92,13 +92,13 @@ or a mix that fits none of its styles, a tag no part of its role carries, a
 pinned part that doesn't exist, a source the catalogue hasn't got, an engine
 that isn't installed. The roles are those its form names, written out or in
 a form part, and those it pins. Each gap says what would fill it. It calls
-no model, makes
-no network request and writes nothing, and it exits non-zero only when the
-brief can't be assembled at all: it breaks the schema, a pinned part
-doesn't exist or is of another kind or role, its source isn't in the
-catalogue, none of its engines is installed, or there isn't a single part
-to play. Any other gap gets a stand-in or leaves a role out (REQ-ASM-05).
-mph plays four beats to the bar, so a brief's meter is 4/4.
+no model, makes no network request and writes nothing, and it exits non-zero
+only when the brief can't be assembled at all: it breaks the schema, a pinned
+part doesn't exist or is of another kind or role (but for a drum's pattern
+pinned to a bass line, REQ-ASM-12), its source isn't in the catalogue, none
+of its engines is installed, or there isn't a single part to play. Any other
+gap gets a stand-in or leaves a role out (REQ-ASM-05). mph plays four beats
+to the bar, so a brief's meter is 4/4.
 - **Why:** Dean sees what a brief asks of mph that it doesn't know yet
   before anything is made, in the terminal or in Booth (REQ-UX-16, step 4),
   and a gap found early costs nothing.
@@ -337,7 +337,8 @@ way, when the brief names none.
 
 At level 1 mph's own methods may also vary a part (statistics or
 evolutionary search over its notes, seeded, scored against the measurements
-and the stars), and the score names each variation as one.
+and the stars), and the score names each variation as one. The first of them
+gives a bass line a rhythm of its own (REQ-ASM-12).
 - **Why:** styles, stars and tags are what Dean and the backfill know about
   a part. Drawing from the best few gives variety without straying from
   what Dean passed, and the seed makes it repeat. Counting how much of the
@@ -351,8 +352,9 @@ and the stars), and the score names each variation as one.
 `mph assemble --explain` prints, for each voice and the sections it plays
 in, the parts it chose, the take each came from and its stars, its score
 against the brief and up to three others that scored best, and how each was
-fitted; the same for the form and the mix; and for each gap, what was asked
-for and what stands in. It writes nothing.
+fitted; the same for the form, the mix and the rhythm a bass line plays in;
+the take the track is closest to (REQ-ASM-12); and for each gap, what was
+asked for and what stands in. It writes nothing.
 - **Why:** Dean can see why a track sounds as it does and pin a part or turn
   a knob, and an agent reads the gaps instead of working the reasons out
   again.
@@ -367,7 +369,8 @@ comment, in `--explain` and in the log (REQ-BRF-05). A role with a pattern
 but no sound the brief allows plays mph's own synth for it, and a role with
 no pattern at all is left out. A tag that no part of its role carries doesn't
 count. Each says so, and so does a pin, a tag or a knob for a section or a
-role the form hasn't got. A level-1 brief stops there; at level 2 a local
+role the form hasn't got, and a track that mostly plays what one take
+already plays (REQ-ASM-12). A level-1 brief stops there; at level 2 a local
 agent loop, and at level 3 Claude, may make the missing part (REQ-ASM-06).
 - **Why:** a level-1 brief always gives something to hear, and the gaps say
   exactly what mph doesn't know yet, which is all that is left for a model
@@ -404,9 +407,11 @@ A block assembled from parts renders in SuperCollider, and in Renoise when
 the brief asks for it, passes every check its takes have (REQ-BEN-03:
 timing, levels, chokes, the sidechain's dip, loudness), and earns 3 stars
 or more from Dean. The first is a 32-bar drum and bass block in a blend of
-two styles, made from existing parts only (#79, slice 3).
+styles, made from parts alone, that doesn't sound like a track Dean already
+has (#79, slice 3).
 - **Why:** the assembler is worth having only if what it makes passes, by
-  the checks and by ear.
+  the checks and by ear. The first block Dean heard passed every check and
+  was turned down by ear (2026-12-22), which is where REQ-ASM-12 comes from.
 - **Verify:** measure, listen
 
 ### REQ-ASM-09: Parts are fitted to each other
@@ -428,7 +433,8 @@ one:
   end, which cuts it. For a section that starts partway through a repeat its
   bars are turned, so that it starts with the section, in a voice of its own.
 - **Swing:** the track's one swing (REQ-BEN-13) is its patterns' own, each
-  weighed by the notes it plays on the sixteenths that swing moves.
+  weighed by the notes it plays, as it plays them here, on the sixteenths
+  that swing moves.
 - **Knobs:** the brief's values go in last (REQ-PRT-04): a voice's own
   field, such as `gain_db` or `drop`, or a parameter of its synth.
 - **Why:** each part was right in its own take, at that take's tempo, key and
@@ -446,8 +452,9 @@ toms, congas and the like) that was written without any chance borrows it:
 the `drop`, `double`, `fumble` and `nudge_ms` (REQ-BEN-20) of a passed
 pattern of its class that was played, its own role's where there is one,
 drawn by the seed as every part is. A pattern with a feel of its own keeps
-it. Kick, clap, snare and bass stay as they were written, and so do a bell
-and a clave: they hold the time for the others to pull against. One pair of
+it. A drum that rings (a tom, a conga, a cowbell, an open tone) borrows no
+double taps. A kick, clap, snare or bass borrows nothing, and nor does a bell
+or a clave: they hold the time for the others to pull against. One pair of
 hands plays the hats, so a closed hat with a feel rests on each step where
 the open hat it chokes plays. With `played = false` the score says
 `chance = false`, and every note plays as it was written (REQ-BEN-20).
@@ -456,7 +463,9 @@ the open hat it chokes plays. With `played = false` the score says
   alone sounds programmed; a feel Dean has passed says how loose each class
   may be. A closed hat played a few milliseconds late on the open hat's own
   step cut it off as it started, and the take failed its level and choke
-  checks (2026-12-22); a drummer wouldn't play both there either.
+  checks (2026-12-22); a drummer wouldn't play both there either. A conga's
+  second tap, half a step later, landed on the first while it still rang,
+  and was heard 2.7 ms off (2026-12-22): a double tap is a hat's or a rim's.
 - **Verify:** test
 
 ### REQ-ASM-11: The mix and the master fit the track
@@ -485,6 +494,45 @@ limiter saturates (REQ-MST-08).
   filter that opens over 240 bars means nothing in a track of 48, but the
   levels, echo and filter the remix spends its time at do.
 - **Verify:** test
+
+### REQ-ASM-12: A track of its own
+An assembled track plays a bass line of its own, and mph says which take the
+track is closest to.
+- **The line:** a bass line (the roles `bass` and `acid`) keeps the notes of
+  the pattern chosen for it, in their order and each with its accent, and
+  plays them in the rhythm of a drum: the figure of a bell, clave, conga,
+  cowbell, dunun, rim, slap, tom or tone pattern in sixteenths that plays 3
+  to 9 notes in every bar, not counting its ghost and maybe notes. With no
+  such pattern among the parts, the line plays as it was written.
+- **The rhythm:** the figure is drawn by the seed as every part is
+  (REQ-ASM-03), and its score also counts how well it answers the kick: a
+  note on a kick counts for nothing, one a sixteenth after it for half, and
+  any later one in full. It is turned by whole eighth notes to where it
+  answers the kick best without playing what a drum of the track already
+  plays, and in every fourth bar to the next best place, so that a phrase
+  comes round. A line has one rhythm wherever the track plays it.
+- **The notes:** each bar of the line keeps its own notes, so a chord stays
+  in its bar. A note rings until a sixteenth before the next. In a line that
+  slides, a note that slid leads into the next one from the sixteenth before
+  it, and notes that touch slide.
+- **Pins:** a line that the brief pins plays as it was written. A drum's
+  pattern pinned to a bass line, such as `bass = "pattern/clave/bm-drum-08"`,
+  is the rhythm it plays in.
+- **The closest take** is the benchmark that plays the most of the track's
+  patterns together, not counting a line in a rhythm of its own. When it
+  plays at least four of them and more than half, that is a gap
+  (REQ-ASM-05), and it says what takes the track further away: another seed,
+  another blend or a pinned pattern.
+- **Why:** Dean, 2026-12-22, on the first track made from a brief: it "sounds
+  too similar to the free remix, use parts completely differently". Its bass
+  line and sound, its mix and four of its other six patterns were remix 1's,
+  and nothing had said so. A track is known by its bass line, and mph's parts
+  hold only two; the figures of drums that Dean has passed make many more of
+  them. Notes that keep their order stay in the line's key, and in a figure
+  turned by whole eighths a note between two eighths stays between two.
+  Three patterns in common are anybody's kick, clap and hats, but four of the
+  five in a drum and bass groove are one take's groove.
+- **Verify:** test, listen
 
 ## Later in #79
 

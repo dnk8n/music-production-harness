@@ -5,9 +5,10 @@ A brief's track is played, not programmed, unless it says otherwise. A hat, a
 shaker or a piece of percussion whose pattern was written as programmed
 borrows its feel, the chance of a note being missed, doubled, fumbled or
 nudged, from a pattern of its class that was played: a passed part, drawn by
-seed as every part is, its own role's first. The other parts stay as they
-were written, since a kick, a backbeat and a bass hold the time for the rest
-to pull against, and a pattern that has a feel keeps it.
+seed as every part is, its own role's first. A drum that rings borrows no
+double taps. The other parts borrow nothing, since a kick, a backbeat and a
+bass hold the time for the rest to pull against, and a pattern that has a
+feel keeps it.
 """
 
 from __future__ import annotations
@@ -25,6 +26,13 @@ LOOSE = (  # the classes that play by chance first (REQ-BEN-22), by their roles
     frozenset({"chh", "hat", "shaker"}),
     frozenset({"rim", "tom", "conga", "cowbell", "slap", "tone"}),  # not a clave or a bell: they
 )  # keep the time for the others
+RINGING = frozenset({"tom", "conga", "cowbell", "tone"})  # still sounding when a double tap lands
+
+
+def lent(lender: Part, role: str) -> dict[str, float]:
+    """The feel a played pattern lends a role: no double taps for a drum that rings."""
+    found = of(lender.body)
+    return {k: v for k, v in found.items() if k != "double" or role not in RINGING}
 
 
 def of(body: Mapping[str, Any]) -> dict[str, float]:

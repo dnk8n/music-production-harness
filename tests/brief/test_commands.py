@@ -87,7 +87,7 @@ def test_assemble_writes_the_project_and_says_what_to_do_next(
 def test_an_example_is_assembled_only_when_it_is_named(
     tmp_path: Path, mine: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    example = projects.EXAMPLES / "detroit-jersey-groove"
+    example = projects.EXAMPLES / "acid-clave"
     before = files(example)
     assert run(tmp_path, "assemble", examples=True) == 0  # from these parts it would differ
     out = capsys.readouterr().out

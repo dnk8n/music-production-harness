@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from mph.bench.score import CUE
-from mph.brief import choose, forms
+from mph.brief import choose, figures, forms
 from mph.brief.brief import Brief
 from mph.parts.registry import FORM, METER, MIX, PATTERN, ROLED, SOUND, Part, Registry
 
@@ -131,7 +131,7 @@ def _pins(brief: Brief, registry: Registry) -> Iterable[Gap]:
             )
             continue
         role = key.rpartition(".")[2]
-        if part.kind in ROLED and part.role != role:
+        if part.kind in ROLED and part.role != role and not figures.for_line(part, role):
             yield Gap(
                 f"{where}, {part_id}, is a {part.kind} for {part.role}, not {role}",
                 f"a {part.kind} part for {role}",

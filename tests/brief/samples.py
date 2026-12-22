@@ -28,6 +28,11 @@ PLAYED = {"drop": 0.1, "nudge_ms": 3.0}
 CODE = "DEMOG"  # ids in an area that starts with DEMO are made up
 
 
+def benchmark(take: str) -> str:
+    """The made-up benchmark a take is of, such as BM-KICKFOUR-00 for kick-four."""
+    return f"BM-{''.join(c for c in take.upper() if c.isalpha())}-00"
+
+
 def part(
     kind: str,
     group: str,
@@ -39,10 +44,9 @@ def part(
     take: str = "",
     **fields: Any,
 ) -> Part:
-    """A part from one take: a take of its own, unless it says which."""
-    source = Source(
-        "BM-GRV-00", take or f"{group}-{name}", f"{take or group + name:0<16}", "", stars
-    )
+    """A part from one take: a benchmark's of its own, unless it says which."""
+    played = take or f"{group}-{name}"
+    source = Source(benchmark(played), played, f"{played:0<16}", "", stars)
     return Part(
         id=f"{kind}/{group.replace('_', '-')}/{name}",
         kind=kind,

@@ -27,12 +27,12 @@ What you need to know:
 - The same brief and parts always give the same track. Another `seed` is
   "another one" (REQ-ASM-02).
 
-Dean's first is an example project,
-[detroit-jersey-groove](../../../examples/projects/detroit-jersey-groove/README.md):
-its brief, and everything mph made from it. To hear it, render its block:
+One of the example projects is made this way,
+[acid-clave](../../../examples/projects/acid-clave/README.md): its brief, and
+everything mph made from it. To hear it, render its block:
 
 ```sh
-uv run mph bench render BM-DJG-01
+uv run mph bench render BM-ACL-01
 ```
 
 More: [spec/components/briefs.md](../../../spec/components/briefs.md) and
@@ -92,7 +92,7 @@ master = "club"           # or streaming
 seed = 3                  # another seed is "another one"
 
 [parts]
-bass = "pattern/bass/bm-ltdj-05"   # pin a part for a role
+rim = "pattern/rim/bm-drum-12"   # pin a part for a role
 ```
 
 With no `form`, mph takes one from the parts that fit the styles, and a
@@ -173,9 +173,25 @@ drawn. `fitted` says what mph did to make the parts play as one: moved to the
 key, played loosely instead of on the grid, or a control of the mix held
 still.
 
+A bass line gets one more part, its rhythm, so your track doesn't sound like
+the one its notes came from: mph plays them, in their order, where a drum
+would play.
+
+```
+  bass: in groove, break, drop
+    pattern  pattern/bass/bm-ltdj-05  (1.00, 5 stars, BM-LTDJ-05 renoise and 9 more)
+    rhythm   pattern/rim/bm-ltdj-05  (0.93, 5 stars, BM-LTDJ-05 renoise and 9 more)
+    fitted   its notes in the rhythm of pattern/rim/bm-ltdj-05, 4 eighths later (as written every fourth bar)
+```
+
+And the line that starts with `closest`, near the top, names the take that
+already plays the most of your track's patterns together. When that is most
+of them, `mph assemble` warns you, and says what takes the track further
+away.
+
 More: REQ-ASM-03 (choosing), REQ-ASM-09 (tempo, key and swing), REQ-ASM-10
-(how it is played) and REQ-ASM-11 (the mix) in
-[briefs.md](../../../spec/components/briefs.md#req-asm-03-how-a-part-is-chosen).
+(how it is played), REQ-ASM-11 (the mix) and REQ-ASM-12 (a track of its own)
+in [briefs.md](../../../spec/components/briefs.md#req-asm-03-how-a-part-is-chosen).
 
 ## 7. Steer it
 
@@ -187,6 +203,8 @@ drawn by chance changes with the seed; what you pin stays:
 | hear another one | `seed = 4` |
 | keep a part you like | `chh = "pattern/chh/bm-drum-06"` under `[parts]`, with the id from `--explain` |
 | change one section only | `drop.kick = "pattern/kick/bm-ltdj-05"` under `[parts]` |
+| give the bass line another rhythm | a drum's pattern, such as `bass = "pattern/clave/bm-drum-08"`, under `[parts]` |
+| play a bass line as it was written | `bass = "pattern/bass/bm-ltdj-05"` under `[parts]` |
 | turn something up, down or brighter | `kick = { gain_db = -1 }` or `drop.stabs = { cutoff = 900 }` under `[knobs]` |
 | ask for a kind of part | `mix = ["production"]` under `[tags]`, a word the parts carry |
 | play every note as written | `played = false` |

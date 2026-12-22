@@ -1,6 +1,0 @@
-# Assembled by `mph assemble` from brief.toml: BM-DJG-05's first block (REQ-ASM-01).
-id = "BM-DJG-01"
-title = "Detroit Jersey groove, bars 9 to 40: groove"
-hear = "Detroit techno (60%) and Jersey garage (40%) at 122 bpm, from parts mph knows: the kick of BM-LTDJ-05, the closed hat of BM-DRUM-12, the rim of BM-DRUM-12, the clap of BM-DRUM-01, the open hat of BM-DRUM-02, the shaker of BM-LTDJ-05 and the bass of BM-LTDJ-05. Played, not programmed: the closed hat, the rim and the shaker. The kick ducks the bass."
-project = "Detroit Jersey groove"
-excerpt = { of = "BM-DJG-05", bars = [9, 40] }

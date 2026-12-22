@@ -1,0 +1,124 @@
+# What `mph assemble` made this project from (REQ-ASM-02): the brief and each part by
+# its hash, with the part's stars, and each file as it wrote it. It overwrites a file
+# only while it still has the hash here (REQ-ASM-07).
+brief = "c1c764bbd94bf4c0"
+level = 1
+seed = 6
+bpm = 128
+swing = 0.5
+block = [17, 48]
+
+[[part]]
+id = "mix/electro/room-and-echo"
+hash = "4c8ed22e0a50c2e8"
+plays = ["mix"]
+
+[[part]]
+id = "pattern/acid/bm-bass-01"
+hash = "7f1306f7e42d6ac2"
+stars = 5
+plays = ["acid", "acid_climb", "acid_air", "acid_drop"]
+
+[[part]]
+id = "pattern/chh/bm-drum-04"
+hash = "d098ea23cf6ed88c"
+stars = 5
+plays = ["chh"]
+
+[[part]]
+id = "pattern/chh/bm-drum-12"
+hash = "4a20c82feff49fda"
+stars = 5
+plays = ["chh's feel"]
+stand_in = true
+
+[[part]]
+id = "pattern/chh/bm-drum-12-wild"
+hash = "149b8689ea9365bd"
+stars = 5
+plays = ["shaker's feel"]
+stand_in = true
+
+[[part]]
+id = "pattern/clave/bm-drum-08"
+hash = "7a08635c8f406ffa"
+stars = 5
+plays = ["clave", "acid's rhythm", "acid_climb's rhythm", "acid_air's rhythm", "acid_drop's rhythm"]
+
+[[part]]
+id = "pattern/conga/bm-drum-08"
+hash = "f32902e51016a15a"
+stars = 5
+plays = ["conga"]
+
+[[part]]
+id = "pattern/kick/bm-drum-04"
+hash = "629c255a4e41d028"
+stars = 5
+plays = ["kick"]
+
+[[part]]
+id = "pattern/rim/bm-drum-12-wild"
+hash = "84c2c3a6523337f4"
+stars = 5
+plays = ["conga's feel"]
+stand_in = true
+
+[[part]]
+id = "pattern/shaker/bm-drum-08"
+hash = "3d35a49bde0bb9ea"
+stars = 5
+plays = ["shaker"]
+
+[[part]]
+id = "pattern/snare/bm-drum-03"
+hash = "e471d89dd2f5946c"
+stars = 5
+plays = ["snare"]
+
+[[part]]
+id = "sound/acid/bm-bass-01"
+hash = "3107cf82bf4d535f"
+stars = 5
+plays = ["acid", "acid_climb", "acid_air", "acid_drop"]
+
+[[part]]
+id = "sound/chh/bm-drum-04"
+hash = "ee125ecb4fc6a8ab"
+stars = 5
+plays = ["chh"]
+
+[[part]]
+id = "sound/clave/bm-drum-08-synth-kit"
+hash = "b4434aa6d078e020"
+stars = 5
+plays = ["clave"]
+
+[[part]]
+id = "sound/conga/bm-drum-08-synth-kit"
+hash = "166c96f2f4e2136c"
+stars = 5
+plays = ["conga"]
+
+[[part]]
+id = "sound/kick/bm-drum-01-synth-kit"
+hash = "58555310443d2530"
+stars = 5
+plays = ["kick"]
+
+[[part]]
+id = "sound/shaker/bm-drum-08-synth-kit"
+hash = "a7e04df195b0aa56"
+stars = 5
+plays = ["shaker"]
+
+[[part]]
+id = "sound/snare/bm-drum-03-synth-kit"
+hash = "af600a2d39771eff"
+stars = 5
+plays = ["snare"]
+
+[files]
+"BM-ACL-01.toml" = "b932bc8955761b10"
+"BM-ACL-05.toml" = "c48e82ce82ce2e3c"
+"project.toml" = "dac051a112d2e3a7"

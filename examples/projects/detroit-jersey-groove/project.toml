@@ -1,5 +1,0 @@
-# Assembled by `mph assemble` from brief.toml (REQ-ASM-01).
-name = "Detroit Jersey groove"
-about = "Drums and a rolling bass that blend two styles, Detroit techno with a splash of Jersey garage, put together by mph from parts Dean has already passed, with no AI model."
-spec = "brief.toml"
-needs = "Nothing the repo can't hold: every sound is synthesised."

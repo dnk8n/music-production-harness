@@ -73,9 +73,9 @@ aren't the track.
   (2026-12-13). The trim moved to the delivery rate with the club master's
   -0.3 dBTP limit, which leaves too little room for a rate change to move
   peaks unseen (2026-12-12). The loudness followed with the first track to
-  be mastered at 96 kHz, a trial of BM-DJG-05: the hiss of its hats went on
-  above 24 kHz, where nobody hears it but a meter counts it, so its master
-  read 0.38 LU louder than the file it became (2026-12-22).
+  be mastered at 96 kHz, a trial of the first one made from a brief: the hiss
+  of its hats went on above 24 kHz, where nobody hears it but a meter counts
+  it, so its master read 0.38 LU louder than the file it became (2026-12-22).
 - **Verify:** test
 
 ### REQ-MST-06: A track is mastered for the club
@@ -205,11 +205,11 @@ boost is the score's.
   SuperCollider take is the flatter of the two (2026-12-13).
   A person sets each of those masters by ear and measurement, but nobody
   does for an assembled track, and at the club's -8 LUFS the limiter only
-  pressed it flat. The first one, BM-DJG-05, is -15.9 LUFS before the
-  limiter. The first dB of boost adds 0.90 LU, the sixth 0.66 and the
-  eleventh 0.30, and the last 8 dB of the 18 add 1.6 LU between them. So it
-  settles at 10 dB, -9.6 LUFS, which its trim makes -10.9 as delivered (a
-  cloud copy, 2026-12-22).
+  pressed it flat. The first one, Detroit Jersey groove, was -15.9 LUFS
+  before the limiter. The first dB of boost added 0.90 LU, the sixth 0.66 and
+  the eleventh 0.30, and the last 8 dB of the 18 added 1.6 LU between them.
+  So it settled at 10 dB, -9.6 LUFS, which its trim made -10.9 as delivered
+  (a cloud copy, 2026-12-22).
 - **Verify:** test, listen
 
 ### REQ-MST-04: Licence marker

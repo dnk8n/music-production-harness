@@ -38,6 +38,7 @@ CLOSE = 0.5  # those whose score is at least this share of the best
 OTHERS = 3  # how many of the parts it wasn't are named
 
 StarsOf = Callable[[Part], int | None]
+Worth = Callable[[Part], float]
 
 
 def recorded_stars(part: Part) -> int | None:
@@ -131,6 +132,7 @@ def _scored(
     styles: Mapping[str, float] | None,
     tags: Sequence[str],
     stars_of: StarsOf,
+    worth: Worth,
 ) -> list[Scored]:
     """The candidates that fit the styles (None: whatever theirs) and carry a tag
     asked for, the best first."""
@@ -142,7 +144,8 @@ def _scored(
             continue
         stars = stars_of(part)
         rated = (UNRATED if stars is None else stars) / MOST_STARS
-        found.append(Scored(part, round(by_style * rated * (1 + by_tag) / 2, 4), stars))
+        score = by_style * rated * (1 + by_tag) / 2 * worth(part)
+        found.append(Scored(part, round(score, 4), stars))
     return sorted(found, key=lambda s: (-s.score, s.part.id))
 
 
@@ -153,12 +156,14 @@ def choose(
     draw: random.Random,
     tags: Sequence[str] = (),
     stars_of: StarsOf = recorded_stars,
+    worth: Worth = lambda part: 1.0,
 ) -> Choice | None:
     """A part drawn from the best few of those that fit, or a stand-in when none
-    fits the styles; None when there is nothing to choose from."""
+    fits the styles; None when there is nothing to choose from. ``worth`` counts
+    what else matters in this slot, from 0 to 1."""
     asked = carried(candidates, tags)
-    fitting = _scored(candidates, styles, asked, stars_of)
-    ranked = fitting or _scored(candidates, None, asked, stars_of)
+    fitting = _scored(candidates, styles, asked, stars_of, worth)
+    ranked = fitting or _scored(candidates, None, asked, stars_of, worth)
     if not ranked:
         return None
     best = ranked[0].score

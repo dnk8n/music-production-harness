@@ -110,6 +110,30 @@ def test_a_match_never_reaches_into_the_next_note() -> None:
     assert [round(m.error_ms, 3) for m in found] == [0.0] * 8
 
 
+@pytest.mark.req("REQ-BEN-01")
+def test_a_short_note_isnt_matched_with_a_long_ones_ring() -> None:
+    """A line holds one C2 for a beat and cuts the next at half a step: both are at full
+    level, though what they share is only the start."""
+    long_s, short_s, release_s = 0.47, 0.06, 0.005
+    t = np.arange(round((long_s + release_s) * RATE)) / RATE
+
+    def note(seconds: float) -> np.ndarray:
+        held = np.interp(t, [0, seconds, seconds + release_s, t[-1] + 1], [1, 1, 0, 0])
+        wave = np.sin(2 * np.pi * 65.4 * t) * held
+        return np.stack([wave, wave], axis=1).astype(np.float32)
+
+    stem = np.concatenate([note(long_s), note(short_s), note(long_s)])
+    starts = [n * len(t) / RATE for n in range(3)]
+    lengths = [long_s, short_s, long_s]
+    events = [
+        Event("acid", n, at, 1.0, pitch=36, length_s=length)
+        for n, (at, length) in enumerate(zip(starts, lengths, strict=True))
+    ]
+    found = audio.match_hits(stem, note(long_s), events, RATE, voice_times=starts)
+    assert [round(m.level, 2) for m in found] == [1.0, 1.0, 1.0]
+    assert [round(m.error_ms, 2) for m in found] == [0.0, 0.0, 0.0]
+
+
 def test_swing_is_measured_from_the_hits() -> None:
     step = 0.1
     events = [Event("v", 0, 0.0, 1.0), Event("v", 1, 0.116, 1.0)]

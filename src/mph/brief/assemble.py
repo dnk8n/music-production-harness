@@ -17,14 +17,15 @@ from typing import Any
 from mph.bench import score
 from mph.bench.score import CUE
 from mph.brief import choose, feel, fit, forms, harmony, mixdown, voices
-from mph.brief.assembly import TRACK, Assembly, Voice, Work, benchmark_id
+from mph.brief.assembly import TRACK, Assembly, Voice, Work, benchmark_id, closest
 from mph.brief.brief import Brief, BriefError
 from mph.brief.choose import Choice, StarsOf, seeded
 from mph.brief.forms import Section
 from mph.config import AudioPolicy, MasterTargets
-from mph.parts.registry import DEFAULT_BPM, FORM, MIX, PATTERN, Registry
+from mph.parts.registry import DEFAULT_BPM, FORM, MIX, PATTERN, Part, Registry
 
 SPOKEN = {"uk": "UK"}  # style words that aren't written as plain words
+A_FEW = 4  # fewer parts than this in common are anybody's beat
 ROLES = {"chh": "closed hat", "ohh": "open hat", "strings_a": "strings", "strings_b": "strings"}
 
 
@@ -48,10 +49,11 @@ def assemble(
     slots = voices.slots(work, sections)
     if not slots:
         raise BriefError(f"{brief.project}: no part plays any of the roles its form asks for")
-    patterns = {s.pattern.part.id: s.pattern.part for s in slots}
-    keyed = harmony.of(brief.key, list(patterns.values()))
+    patterns = {s.pattern.part.id: s for s in slots}
+    keyed = harmony.of(brief.key, [s.pattern.part for s in patterns.values()])
     playing = voices.voices(work, sections, slots, keyed)
-    swing = fit.swing(patterns.values())
+    _like_another(work, playing)
+    swing = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values())
     rate = audio.delivery_sample_rate  # where a mix's levels hold (REQ-ASM-01)
     track = _track(work, sections, playing, bpm=bpm, swing=swing, rate=rate)
     mix = mixdown.chosen(work)
@@ -143,6 +145,18 @@ def _form_part(work: Work) -> Choice | None:
     return found
 
 
+def _like_another(work: Work, playing: Sequence[Voice]) -> None:
+    """A gap when most of a track is what one take already plays (REQ-ASM-12)."""
+    benchmark, shared = closest(playing)
+    roles = {voice.role for voice in playing}
+    if len(shared) >= A_FEW and len(shared) * 2 > len(roles):
+        work.gap(
+            f"{len(shared)} of its {len(roles)} parts play together in {benchmark} already",
+            "it may sound like that one: another seed, another blend or a pinned pattern "
+            "takes it further away",
+        )
+
+
 # --- the track -------------------------------------------------------------------------------
 
 
@@ -201,13 +215,13 @@ def _hear(brief: Brief, playing: Sequence[Voice], bpm: float, track: Mapping[str
     first = [v for v in playing if v.name == v.role]
     came = []
     for voice in first:
-        sources = voice.pattern.part.sources
+        notes = _from(voice.role, voice.pattern.part)
+        rhythm = None if voice.rhythm is None else voice.rhythm.part
         came.append(
-            f"the {_said(voice.role)} of {sources[0].benchmark}"
-            if sources
-            else f"a new {_said(voice.role)}"
+            notes if rhythm is None else f"{notes} in the rhythm of {_from(rhythm.role, rhythm)}"
         )
-    blend = " and ".join(f"{spoken(s)} ({w:.0%})" for s, w in brief.styles.items())
+    most = sorted(brief.styles.items(), key=lambda style: -style[1])
+    blend = _listed([f"{spoken(style)} ({weight:.0%})" for style, weight in most])
     says = f"{blend} at {bpm:g} bpm, from parts mph knows: {_listed(came)}."
     loose = [f"the {_said(v.role)}" for v in first if brief.played and feel.of(v.table)]
     if loose:
@@ -217,6 +231,13 @@ def _hear(brief: Brief, playing: Sequence[Voice], bpm: float, track: Mapping[str
         ducked = dict.fromkeys(f"the {_said(roles[name])}" for name in chain["targets"])
         says += f" The {_said(roles[chain['trigger']])} ducks {_listed(list(ducked))}."
     return says
+
+
+def _from(role: str, part: Part) -> str:
+    """'the clave of BM-DRUM-08', or 'a new clave' for a part with no take of its own."""
+    if not part.sources:
+        return f"a new {_said(role)}"
+    return f"the {_said(role)} of {part.sources[0].benchmark}"
 
 
 def _said(role: str) -> str:

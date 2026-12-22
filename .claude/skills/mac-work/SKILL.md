@@ -8,8 +8,11 @@ description: Run checks, renders, Renoise, Demucs or the catalogue on Dean's Mac
 Code is changed and checked in a cloud copy of the repo, on its own branch
 (REQ-PRC-06). Anything that needs Renoise, Demucs, SuperCollider with Dean's
 plugins, the Keychain or Dean's samples runs on Dean's Mac over Remote Control, after
-the branch is pushed. To Dean, Remote Control is "a Claude Code session on your
-Mac, started from the thread".
+the branch is pushed. So does a long run that needs none of them, such as the
+whole test suite or anything over 10 minutes: Dean chose the Mac over the cloud
+for those (2026-12-22). If the Mac can't be reached, run it in the cloud and
+say so. To Dean, Remote Control is "a Claude Code session on your Mac, started
+from the thread".
 
 ## Where things are
 
@@ -114,10 +117,10 @@ Mac, started from the thread".
   keeps its sounds in `data_dir/matches/PROJECT/MATCH/TIME/` (two to five
   short WAVs) and, once a newer run finishes, only its `report.json`. A
   reference may be private: never copy `reference.wav` anywhere.
-- **Disk.** The Mac's disk is nearly full (98 to 100% in November 2026, with
-  3.8 GiB free on 2026-11-22). Check `df -h ~` before any long render or
-  mac-check, and stop and tell Dean the numbers if a job won't fit. Sizes at
-  96 kHz float:
+- **Disk.** The Mac's disk was nearly full through November 2026 (3.8 GiB free
+  on 2026-11-22) and had 49 GiB free on 2026-12-22. Check `df -h ~` before any
+  long render or mac-check, and stop and tell Dean the numbers if a job won't
+  fit. Sizes at 96 kHz float:
   - a block of about a minute peaks under 1.1 GB;
   - a whole 8-minute track keeps about 0.37 GB per stem plus the master, and
     a SuperCollider take peaks near twice that, with three 10-channel work

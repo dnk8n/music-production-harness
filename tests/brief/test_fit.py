@@ -55,14 +55,25 @@ def test_a_section_partway_through_a_repeat_has_its_own_turned_voice() -> None:
 
 @pytest.mark.req("REQ-ASM-09")
 def test_a_straight_kick_doesnt_pull_a_swung_hat_straight() -> None:
-    kick = grid("kick", "four", FOUR, swing=0.5)
-    hat = grid("chh", "swung", SIXTEENTHS, swing=0.58)
-    bass = line("bass", "pushed", "A1 A1 A1 A1", "x x x x", swing=0.54)  # four steps: no bar's
+    kick, hat = ({"grid": FOUR}, 0.5), ({"grid": SIXTEENTHS}, 0.58)
+    bass = ({"notes": "A1 A1 A1 A1", "gate": "x x x x"}, 0.54)  # four steps: no bar's
     assert fit.swing([kick]) == 0.5
     assert fit.swing([kick, hat]) == 0.58
     assert fit.swing([kick, hat, bass]) == 0.58
-    shaker = grid("shaker", "offs", ". x . . . x . . . x . . . x . .", swing=0.5)
+    shaker = ({"grid": ". x . . . x . . . x . . . x . ."}, None)  # its take was straight
     assert fit.swing([hat, shaker]) == pytest.approx((8 * 0.58 + 4 * 0.5) / 12, abs=0.001)
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-ASM-12")
+def test_a_bass_line_swings_the_track_by_the_notes_it_plays_here() -> None:
+    """Its rolling sixteenths swung it before; in a rim's offbeats it has none left."""
+    parts = [p for p in samples.groove() if p.role != "bass" or p.kind != "pattern"]
+    notes, gate = " ".join(["A1"] * 16), " ".join(["x"] * 16)
+    bass, offs = line("bass", "rolling", notes, gate, swing=0.58), grid("rim", "offs", OFFBEATS)
+    found = registry_of(*parts, bass, offs)
+    pinned = samples.assembled(found, form=["groove 16"], parts={"bass": bass.id})
+    assert (pinned.swing, samples.assembled(found, form=["groove 16"]).swing) == (0.58, 0.5)
 
 
 @pytest.mark.req("REQ-ASM-09")

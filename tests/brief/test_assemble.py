@@ -68,7 +68,8 @@ def test_each_voice_says_which_parts_it_plays_and_how_they_were_fitted(tmp_path:
     text = (folder / f"{TRACK}.toml").read_text("utf-8")
     said = " ".join(text.replace("#", " ").split())
     kick, hat = (next(v for v in found.voices if v.name == n) for n in ("kick", "chh"))
-    assert f"{kick.pattern.part.id} ({kick.pattern.part.digest}, 5 stars, from BM-GRV-00's" in said
+    part = kick.pattern.part
+    assert f"{part.id} ({part.digest}, 5 stars, from BM-KICKFOUR-00's" in said
     assert kick.sound is not None and f"its sound is {kick.sound.part.id}" in said
     assert "fitted: played with the feel of pattern/shaker/played" in said
     assert hat.feel is not None
@@ -188,12 +189,13 @@ def test_explain_says_why_each_part_was_chosen() -> None:
     assert "written out in the brief: intro 1-8, groove 9-24" in text
     assert "kick: in intro, groove" in text
     assert f"pattern  {kick.pattern.part.id}  ({kick.pattern.score:.2f}, " in text
-    assert "BM-GRV-00 kick-" in text  # the take it came from
+    take = kick.pattern.part.sources[0]
+    assert f"5 stars, {take.benchmark} {take.variant})" in text  # the take it came from
     other = kick.pattern.others[0]
     assert f"others: {other.part.id} {other.score:.2f}" in text
     assert "played with the feel of pattern/shaker/played (drop 0.1, nudge_ms 3)" in text
     assert "moved by +3 semitones, to fit C minor" in text
-    assert "mix      mix/house/plain  (1.00, 5 stars, BM-GRV-00 house-plain)" in text
+    assert "mix      mix/house/plain  (1.00, 5 stars, BM-HOUSEPLAIN-00 house-plain)" in text
     assert "24 bars, 0:48" in text  # at 120 bpm
 
 
@@ -272,14 +274,16 @@ def test_every_style_deans_parts_fit_assembles_into_a_track() -> None:
         assert made.track["bars"] == 16, style
     for seed in range(1, 11):
         made = samples.assembled(found, styles=BLEND, seed=seed, form=["groove 32"])
-        assert made.gaps == (), seed
+        # mph has few grooves of these styles, so a seed may draw most of one (REQ-ASM-12)
+        assert all("parts play together in BM-" in gap.what for gap in made.gaps), seed
         assert made.block == (1, 32)
         assert {v.role for v in made.voices} == {"kick", "clap", "chh", "ohh", "bass"}
 
 
 @pytest.mark.req("REQ-ASM-09")
 def test_the_remixs_own_parts_stay_in_tune_together() -> None:
-    """The bass, stabs and strings of one take play in its key, whoever else plays."""
+    """The bass, stabs and strings of one take play in its key, whoever else plays, the
+    bass in a rhythm of its own (REQ-ASM-12)."""
     found = registry.discover()
     made = samples.assembled(found, styles=BLEND, length="4:00")
     tunes = [v for v in made.voices if "notes" in v.table]
@@ -287,7 +291,9 @@ def test_the_remixs_own_parts_stay_in_tune_together() -> None:
     assert len(tunes) > 2 and frozenset.intersection(*takes)  # all from the remix
     assert made.key is None
     for voice in tunes:
-        assert voice.table["notes"] == voice.pattern.part.body["notes"]
+        written = str(voice.pattern.part.body["notes"])
+        assert set(voice.table["notes"].split()) <= {*written.split(), "-"}, voice.name
+        assert (voice.table["notes"] == written) == (voice.rhythm is None), voice.name
 
 
 @pytest.mark.req("REQ-ASM-09")

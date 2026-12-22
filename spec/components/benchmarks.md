@@ -22,9 +22,10 @@ and after any nudge or fumble chance gave them, REQ-BEN-20), for every drum
 hit in the benchmark, the second strike of a double tap included.
 A hit is found by matching the voice's own sound, rendered alone, within
 ±5 ms of where the hit belongs. The match uses the sound from its start
-through its loudest point (at least 20 ms, at most 250 ms, and never into
-the voice's next note), and it compares shape, not loudness. So a sound that
-swells in is found where it starts, not pulled late toward its louder part.
+through its loudest point (at least 20 ms, at most 250 ms, and never past a
+short note's own end or into the voice's next note), and it compares shape,
+not loudness. So a sound that swells in is found where it starts, not pulled
+late toward its louder part.
 Each sound is rendered alone, held as scored but for at most 0.75 s, and
 the voice's next sound starts once its release has died away: 2 s later,
 or later for a synth whose release is longer than 1.25 s. The check names
@@ -47,7 +48,9 @@ names the voices it leaves out.
   loud, with every note on time, whatever its attack, release or scoop.
   On 2026-11-30 the free remix's strings (a 1.4 s release) and its horn
   (1.9 s) outlasted the 2 s: a strings chord held 0.75 s was still fading
-  as the next began.
+  as the next began. On 2026-12-22 a 303 line held some notes of a pitch and
+  cut others at half a step: a short one, matched with a long one's ring,
+  read half as loud as it was.
 - **Verify:** measure, test
 
 ### REQ-BEN-02: Every benchmark has a written expectation

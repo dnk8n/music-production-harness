@@ -225,7 +225,7 @@
       }
     },
     "parts": {
-      "description": "pinned parts: a part's id for a role, everywhere or in one section (`bass = \"...\"`, `drop.lead = \"...\"`)",
+      "description": "pinned parts: a part's id for a role, everywhere or in one section (`bass = \"...\"`, `drop.lead = \"...\"`); a drum's pattern pinned to a bass line is the rhythm it plays in (REQ-ASM-12)",
       "x-default": "none",
       "type": "object",
       "additionalProperties": {

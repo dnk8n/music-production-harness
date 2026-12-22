@@ -169,7 +169,8 @@ def match_hits(
         at = event.sample(rate)
         later = bisect.bisect_right(starts, at)
         room = starts[later] - at - reach if later < len(starts) else longest
-        tpl = sound[: max(shortest, min(loudest, room, longest))]
+        sounding = round(event.length_s * rate) if event.pitch else longest
+        tpl = sound[: max(shortest, min(loudest, room, sounding, longest))]
         energy = float(np.dot(tpl, tpl))
         segment = _window(signal, at - reach, 2 * reach + len(tpl))
         lag = _best_fit(segment, tpl, energy) - reach

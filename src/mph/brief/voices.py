@@ -1,10 +1,11 @@
 """The voices of an assembled track (spec/components/briefs.md: REQ-ASM-01,
-REQ-ASM-03, REQ-ASM-05, REQ-ASM-09, REQ-ASM-10).
+REQ-ASM-03, REQ-ASM-05, REQ-ASM-09, REQ-ASM-10, REQ-ASM-12).
 
 ``slots`` chooses a pattern and a sound for each role each section names
-(``choose.py``), and a feel for a pattern that was only programmed
-(``feel.py``). ``voices`` turns them into the voices of a score, fitted to
-their sections (``fit.py``) and to the track's key (``harmony.py``).
+(``choose.py``), a feel for a pattern that was only programmed (``feel.py``)
+and a rhythm for a bass line (``lines.py``). ``voices`` turns them into the
+voices of a score, fitted to their sections (``fit.py``) and to the track's
+key (``harmony.py``).
 
 A role plays one voice through the track. A section that pins its own part,
 asks for its own tags or sets its own knobs has a voice of its own for that
@@ -19,13 +20,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from mph.brief import choose, feel, fit, harmony
+from mph.brief import choose, feel, figures, fit, harmony, lines
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice, seeded
 from mph.brief.forms import Section
 from mph.brief.harmony import Harmony
 from mph.parts import scores
-from mph.parts.registry import PATTERN, SOUND
+from mph.parts.registry import PATTERN, SOUND, Part
 
 SLUG = re.compile(r"[^a-z0-9]+")
 MISSING_SOUND = {"synth": "synthesised", "free": "synthesised", "library": "catalogue"}
@@ -36,18 +37,31 @@ class Slot:
     """What one role plays in one section."""
 
     section: int
+    first: int  # the section's first bar
     role: str
     pattern: Choice
     sound: Choice | None  # None: mph's own synth stands in
     feel: Choice | None  # the played pattern it borrows its feel from, if any
     knobs: tuple[tuple[str, float], ...]
-    turn: int  # bars its pattern turns by, to start on the section's first bar
+    rhythm: lines.Rhythm | None = None  # the drum's figure a line plays its notes in
 
     @property
     def same(self) -> tuple[Any, ...]:
         """Slots with the same of these play one voice."""
         sound = self.sound.part.id if self.sound else ""
-        return (self.role, self.pattern.part.id, sound, self.knobs, self.turn)
+        rhythm = self.rhythm.said if self.rhythm else ""
+        return (self.role, self.pattern.part.id, sound, self.knobs, rhythm, self.turn)
+
+    @property
+    def body(self) -> Mapping[str, Any]:
+        """Its pattern as it plays here, before it is fitted."""
+        body = self.pattern.part.body
+        return body if self.rhythm is None else lines.played(body, self.rhythm)
+
+    @property
+    def turn(self) -> int:
+        """The bars it turns by, to start on the section's first bar."""
+        return (self.first - 1) % fit.repeats_every(self.body)
 
 
 # --- a pattern, a sound and a feel for each role of each section --------------------------
@@ -55,7 +69,10 @@ class Slot:
 
 def slots(work: Work, sections: Sequence[Section]) -> list[Slot]:
     found = [_slot(work, n, s, role) for n, s in enumerate(sections) for role in s.roles]
-    return [slot for slot in found if slot is not None]
+    kept = [slot for slot in found if slot is not None]
+    return [
+        replace(slot, rhythm=_rhythm(work, slot, sections[slot.section], kept)) for slot in kept
+    ]
 
 
 def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
@@ -63,7 +80,8 @@ def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
     brief = work.brief
     pin = _for_role(brief.parts, section, role)
     tags = work.tagged(role, _for_role(brief.tags, section, role) or ())
-    pattern = _pick(work, PATTERN, role, tags, pin)
+    figure = _pinned_figure(work, section, role)
+    pattern = _pick(work, PATTERN, role, tags, None if figure else pin)
     if pattern is None:
         work.gap(f"no {role} pattern among the parts", f"{role} is left out")
         return None
@@ -74,13 +92,33 @@ def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
     knobs = {**brief.knobs.get(role, {}), **(_for_role(brief.knobs, section, role) or {})}
     return Slot(
         section=index,
+        first=section.first,
         role=role,
         pattern=pattern,
         sound=sound,
         feel=feel.borrowed(work, pattern.part),
         knobs=tuple(sorted(knobs.items())),
-        turn=(section.first - 1) % fit.repeats_every(pattern.part.body),
     )
+
+
+def _pinned_figure(work: Work, section: Section, role: str) -> Part | None:
+    """The drum's pattern a brief pins to a line, for it to play its notes in."""
+    pin = _for_role(work.brief.parts, section, role)
+    part = work.registry.get(pin) if pin else None
+    return part if part is not None and figures.for_line(part, role) else None
+
+
+def _rhythm(work: Work, slot: Slot, section: Section, every: Sequence[Slot]) -> lines.Rhythm | None:
+    """The rhythm of its own that a line plays in (REQ-ASM-12), unless the brief pins
+    the line as it was written. It is the same wherever the track plays that line,
+    so it is drawn against every drum it plays with."""
+    line = slot.pattern.part
+    if slot.role not in figures.LINES or slot.pattern.pinned or "gate" not in line.body:
+        return None
+    alike = {s.section for s in every if s.role == slot.role and s.pattern.part.id == line.id}
+    others = {s.pattern.part.id: s.pattern.part for s in every if s.section in alike}
+    pin = _pinned_figure(work, section, slot.role)
+    return lines.rhythm(work, slot.role, list(others.values()), pin)
 
 
 def _for_role(found: Mapping[str, Any], section: Section, role: str) -> Any:
@@ -187,7 +225,15 @@ def _voice(
             fitted.append(f"the brief's knobs: {', '.join(turned)}")
     sections = tuple(s.section for s in group)
     return Voice(
-        name, slot.role, slot.pattern, slot.sound, slot.feel, sections, table, tuple(fitted)
+        name,
+        slot.role,
+        slot.pattern,
+        slot.sound,
+        slot.feel,
+        sections,
+        table,
+        tuple(fitted),
+        None if slot.rhythm is None else slot.rhythm.figure,
     )
 
 
@@ -195,7 +241,9 @@ def _pattern(slot: Slot, keyed: Harmony) -> tuple[dict[str, Any], list[str]]:
     """A pattern turned to its section, moved to the track's key and played with
     the feel it borrows, and each of those in words."""
     part = slot.pattern.part
-    body, fitted = dict(part.body), []
+    body, fitted = dict(slot.body), []
+    if slot.rhythm is not None:
+        fitted.append(slot.rhythm.said)
     if slot.turn:
         body = fit.rotated(body, slot.turn)
         bars = "bar" if slot.turn == 1 else "bars"
@@ -205,7 +253,7 @@ def _pattern(slot: Slot, keyed: Harmony) -> tuple[dict[str, Any], list[str]]:
         semitones = "semitone" if abs(move) == 1 else "semitones"
         fitted.append(f"moved by {move:+d} {semitones}, to fit {keyed.key}")
     if slot.feel is not None:
-        lent = feel.of(slot.feel.part.body)
+        lent = feel.lent(slot.feel.part, slot.role)
         body.update(lent)
         said = ", ".join(f"{k} {v:g}" for k, v in lent.items())
         fitted.append(f"played with the feel of {slot.feel.part.id} ({said})")

@@ -23,7 +23,6 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from mph.bench.score import BAR, CHANCES, STEPS, STRAIGHT, VELOCITY, bars_of
-from mph.parts.registry import Part
 
 ROWS = ("notes", "gate", "grid", "accent", "slide", "syllables")  # a voice's rows, bar by bar
 VOICE_FIELDS = frozenset({"gain_db", "seconds", "humanise", *CHANCES})  # knobs a voice has itself
@@ -93,10 +92,10 @@ def offbeats(body: Mapping[str, Any]) -> float:
     return found / bars if bars else 0.0
 
 
-def swing(patterns: Iterable[Part]) -> float:
-    """One swing for the patterns that play together: each one's own, weighed by
-    the notes it plays where swing moves them."""
-    weighed = [(offbeats(p.body), STRAIGHT if p.swing is None else p.swing) for p in patterns]
+def swing(played: Iterable[tuple[Mapping[str, Any], float | None]]) -> float:
+    """One swing for the patterns that play together, each a body and the swing of
+    its take: each one's own, weighed by the notes it plays where swing moves them."""
+    weighed = [(offbeats(body), STRAIGHT if own is None else own) for body, own in played]
     total = sum(weight for weight, _ in weighed)
     if total == 0:
         return STRAIGHT

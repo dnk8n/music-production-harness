@@ -7,7 +7,10 @@ short version: six commands to a rendered track. With an AI agent such as
 Claude Code, one prompt can do it all instead, and make a track of your own
 in a genre you name: see the README's "Or ask your agent" and the
 [`new-track` skill](../.claude/skills/new-track/SKILL.md) it follows
-(REQ-PRJ-08).
+(REQ-PRJ-08). To learn mph one step at a time, take the
+[tutorials](tutorials/README.md): a suite for each level, in grades that
+start where this guide does and go on to briefs, Renoise, stems, Claude and
+changing mph itself.
 
 It assumes a Mac like Dean's ([reference-mac.md](reference-mac.md)): Apple
 Silicon, macOS and some free disk space. mph runs on macOS; its code checks

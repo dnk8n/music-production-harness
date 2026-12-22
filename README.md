@@ -52,6 +52,9 @@ and saves it in Documents.
 - [docs/getting-started.md](docs/getting-started.md): the whole guide.
   Install and connect the rest (Renoise, your samples, Freesound, Claude),
   render the other example projects, and start projects of your own.
+- [docs/tutorials/](docs/tutorials/README.md): step-by-step tutorials,
+  one suite per level (you and mph; local models; Claude), in grades from a
+  first track to changing mph.
 - [spec/README.md](spec/README.md): the spec is the product, and the code is
   regenerable from it.
 - [docs/README.md](docs/README.md): a map of the rest, from the roadmap to

@@ -123,6 +123,10 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
 - **#52** Search ranking when no tempo is given, and one-shots tagged as
   loops. Dean hasn't decided; don't build it unasked.
 - **#63** A bug: the derivatives page on the site doesn't open.
+- **Finalize, next** (Dean, 2026-12-23: "future issues, don't do now"): **#107**,
+  stems only when the form asks for them, so a release needs no render in full;
+  then **#108**, a version continued by hand kept as a version of its track, with
+  words, a cover, stems and lineage of its own.
 - **Feel, after #88** (Dean, 2026-12-12: lean into syncopation, and into
   missed, double-tapped and fumbled notes, across the board). #88 gave
   scores seeded chance (REQ-BEN-20) and every report a syncopation number

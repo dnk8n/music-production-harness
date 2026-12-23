@@ -324,7 +324,9 @@ What takes longer than a page may (finalizing a track, drawing covers) runs as a
 command of its own, started by the app and never twice at once: the next one waits. The
 page asks every second how it goes and shows the command's own words. Leaving the page
 stops nothing. What came of it is read from the files the command leaves in
-`data_dir/releases/`, so it is there after the app starts again.
+`data_dir/releases/`, so it is there after the app starts again. A page looks at whether
+the work goes on before it reads those files: work can end while a page is made, and what
+the page shows must never be older than what it says of the work.
 - **Why:** a release renders 38 parts and draws at full size, which takes minutes, and a
   page that hangs looks broken. The same command in a terminal does the same, so there is
   one way to release a track.

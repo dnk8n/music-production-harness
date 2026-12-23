@@ -16,7 +16,7 @@ from pathlib import Path
 from mph import __version__, components, config, doctor, retention, secrets, speccheck
 from mph.app import commands as app_commands
 from mph.bench import commands as bench_commands
-from mph.bench import handover, project_commands, projects
+from mph.bench import covers, handover, project_commands, projects
 from mph.brief import commands as brief_commands
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import provenance
@@ -268,6 +268,7 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         help="save just each take's delivered file, not its bundle",
     )
     _add_deliver(sub)
+    _add_cover(sub)
 
 
 def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -292,9 +293,56 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
         default=Path("~/Documents"),
         help="the folder to save into, made if it isn't there (default: ~/Documents)",
     )
-    found.add_argument(
+    how = found.add_mutually_exclusive_group()
+    how.add_argument(
+        "--zip", action="store_true", help="save it all as one compressed file, named for the track"
+    )
+    how.add_argument(
         "--audio-only", action="store_true", help="save just the finished file, not its bundle"
     )
+    found.add_argument("--no-stems", action="store_true", help="leave each voice alone out of it")
+    found.add_argument(
+        "--own",
+        type=Path,
+        metavar="FILE",
+        help="release this WAV, AIFF or FLAC, which you finished from the take, in its place",
+    )
+    found.add_argument(
+        "--project-file", type=Path, metavar="FILE", help="with --own: the song or code it is from"
+    )
+
+
+def _add_cover(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    found = sub.add_parser(
+        "cover",
+        help="draw a track's cover from the track itself, with Setart",
+        description="Draws six covers to choose from with Setart, which mph fetches the first "
+        "time from https://github.com/dnk8n/setart, or your fork (`[artwork]` in the config).",
+    )
+    found.add_argument("id", metavar="BM-ID", help="a track, e.g. BM-ACL-05")
+    what = found.add_mutually_exclusive_group()
+    what.add_argument(
+        "--from",
+        dest="start",
+        type=_number,
+        default=0,
+        metavar="N",
+        help="draw six more, from this one on (default: 0)",
+    )
+    what.add_argument(
+        "--pick", type=_number, metavar="N", help="make cover N the track's artwork, at full size"
+    )
+    what.add_argument(
+        "--offer",
+        action="store_true",
+        help="send the picked cover's album to Setart as a pull request, from your GitHub login",
+    )
+
+
+def _number(text: str) -> int:
+    if not text.isdecimal():
+        raise argparse.ArgumentTypeError(f"{text!r} isn't the number of a cover")
+    return int(text)
 
 
 def _add_match(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -391,7 +439,7 @@ def _add_mcp(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
 
 
 def _timeout_s(args: argparse.Namespace) -> float:
-    if args.command in ("bench", "deliver", "match"):
+    if args.command in ("bench", "cover", "deliver", "match"):
         return RENDER_TIMEOUT_S
     if args.command == "catalogue" and args.action in ("derive", "refresh"):
         return RECIPE_TIMEOUT_S
@@ -436,7 +484,7 @@ def dispatch(
             )
         case "catalogue" | "mcp" | "projects" | "brief" | "assemble" | "parts":
             return _library_commands(args, cfg, ctx, store)
-        case "bench" | "deliver" | "match" | "renoise" | "prune":
+        case "bench" | "cover" | "deliver" | "match" | "renoise" | "prune":
             return _audio_commands(args, cfg, ctx)
         case _:
             return cmd_secrets(store, args.action, getattr(args, "name", None))
@@ -475,6 +523,8 @@ def _audio_commands(args: argparse.Namespace, cfg: config.Config, ctx: Context) 
         return match_commands.dispatch(args, cfg, ctx.runner)
     if args.command == "deliver":
         return handover.dispatch(args, cfg, ctx.runner, ctx.host.home)
+    if args.command == "cover":
+        return covers.dispatch(args, cfg, ctx.runner)
     return bench_commands.dispatch(args, cfg, ctx.runner, ctx.host.home)
 
 

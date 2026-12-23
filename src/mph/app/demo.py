@@ -64,6 +64,10 @@ class DemoRunner:
         self.calls.append(tuple(argv))
         return Result(1, stderr="the demo decodes nothing: its audio is WAV")
 
+    def follow(self, argv: Sequence[str], said: Callable[[str], None]) -> Result:
+        self.calls.append(tuple(argv))
+        return Result(0)
+
     def which(self, name: str) -> str | None:
         return None
 

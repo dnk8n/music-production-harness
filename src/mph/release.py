@@ -2,10 +2,11 @@
 
 A ``[release]`` table holds what only a person can say: the artist, the label, the
 cover. It is in the user's config for all their music, in a project (or its brief) for
-that project, and in ``[release.<benchmark id>]`` there for one track; the nearest one
-wins. What mph knows it fills in itself: the tempo, the year, which take it is.
-``said`` puts them together, each value with where it came from, and ``texts`` writes
-them as a tag's frames.
+that project, in ``[release.<benchmark id>]`` there for one track, and in what was typed
+for that track in Booth (REQ-REL-05); the nearest one wins. What mph knows it fills in
+itself: the tempo, the year, which take it is. An empty value says that a field doesn't
+apply. ``said`` puts them together, each value with where it came from, and ``texts``
+writes them as a tag's frames.
 """
 
 from __future__ import annotations
@@ -32,18 +33,18 @@ FRAMES: Mapping[str, str] = {  # a field, and the ID3 frame a player reads it fr
     "comment": "COMM",
 }
 MIX, ARTWORK = "mix", "artwork"  # the mix goes in the title, the artwork is a file
-FIELDS = (*FRAMES, MIX, ARTWORK)
+ABOUT, TAGS, CREDITS = "about", "tags", "credits"
+PAGE = (ABOUT, TAGS, CREDITS)  # for the track's page (REQ-REL-02), not in its file
+FIELDS = (*FRAMES, MIX, ARTWORK, *PAGE)
 NUMBERS = {"year": (1000, 9999), "bpm": (20, 400), "track": (1, 999)}
 KEY = re.compile(r"([A-G][#b]?) (major|minor)")  # as a brief writes it
-NOBODY = "Unknown Artist"  # it looks unfinished, so that nobody ships it by accident
-WANTED = ("artist", "album", "label", "genre", "key", ARTWORK)  # what only a person can say
-DERIVED, UNSET = "mph", ""
+WANTED = ("artist", "genre", "key", ARTWORK)  # what every track has, and mph may not know
 
 
 @dataclass(frozen=True, slots=True)
 class Said:
-    value: str
-    where: str  # which table it is from, or how mph knows it; "" when nobody has said
+    value: str  # "" when it doesn't apply
+    where: str  # which table it is from, or how mph knows it
 
 
 def problems(raw: object, where: str = "[release]", tracks: Sequence[str] = ()) -> list[str]:
@@ -63,33 +64,38 @@ def problems(raw: object, where: str = "[release]", tracks: Sequence[str] = ()) 
 
 
 def _wrong(name: str, value: object) -> str:
-    if name in NUMBERS:
-        low, high = NUMBERS[name]
-        number = isinstance(value, int | float) and not isinstance(value, bool)
-        if not number or not low <= float(value) <= high:  # type: ignore[arg-type]
-            return f"is a number from {low} to {high}"
+    """What is wrong with a field's value; an empty one only says that it doesn't apply."""
+    if value == "":
         return ""
+    if name in NUMBERS:
+        return _wrong_number(value, *NUMBERS[name])
     if not isinstance(value, str):
         return "is a text"
-    if name == "key" and not KEY.fullmatch(value):
-        return 'is one such as "A minor" or "F# major"'
-    return ""
+    if "\n" in value and name not in PAGE:
+        return "is one line"
+    wrong = name == "key" and not KEY.fullmatch(value)
+    return 'is one such as "A minor" or "F# major"' if wrong else ""
+
+
+def _wrong_number(value: object, low: int, high: int) -> str:
+    number = isinstance(value, int | float) and not isinstance(value, bool)
+    right = number and low <= float(value) <= high  # type: ignore[arg-type]
+    return "" if right else f"is a number from {low} to {high}"
 
 
 def said(
     tables: Sequence[tuple[str, Mapping[str, Any]]], known: Mapping[str, Said]
 ) -> dict[str, Said]:
     """Each field's value, from the first of ``tables`` that has it (the nearest to the
-    track first, each with its name), or else as mph knows it."""
+    track first, each with its name), or else as mph knows it. Only a title always
+    applies, so an empty one is one that nobody gave."""
     found = dict(known)
     for name in FIELDS:
         for where, table in tables:
-            if name in table:
+            if name in table and (table[name] != "" or name != "title"):
                 found[name] = Said(_written(table[name]), where)
                 break
-    if not found.get("artist", Said("", "")).value:
-        found["artist"] = Said(NOBODY, UNSET)
-    return {name: found[name] for name in FIELDS if name in found and found[name].value}
+    return {name: found[name] for name in FIELDS if name in found}
 
 
 def _written(value: object) -> str:
@@ -99,12 +105,12 @@ def _written(value: object) -> str:
 def title(found: Mapping[str, Said]) -> str:
     """The title as a player shows it, its mix in parentheses."""
     own, mix = found["title"].value, found.get(MIX)
-    return f"{own} ({mix.value})" if mix is not None else own
+    return f"{own} ({mix.value})" if mix is not None and mix.value else own
 
 
 def texts(found: Mapping[str, Said]) -> dict[str, str]:
     """The tag's frames, in the order of ``FRAMES``."""
-    values = {name: said.value for name, said in found.items() if name in FRAMES}
+    values = {name: said.value for name, said in found.items() if name in FRAMES and said.value}
     values["title"] = title(found)
     if "key" in values:
         values["key"] = short_key(values["key"])
@@ -118,5 +124,5 @@ def short_key(key: str) -> str:
 
 
 def missing(found: Mapping[str, Said]) -> list[str]:
-    """What nobody has said, that only a person can."""
-    return [name for name in WANTED if name not in found or found[name].where == UNSET]
+    """What nobody has said of what every track has."""
+    return [name for name in WANTED if name not in found]

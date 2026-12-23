@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-from collections.abc import Sequence
+import threading
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -32,6 +33,11 @@ class Runner(Protocol):
 
     def capture(self, argv: Sequence[str]) -> Result:
         """Run and keep stdout as raw bytes in ``Result.data`` (e.g. decoded audio)."""
+        ...
+
+    def follow(self, argv: Sequence[str], said: Callable[[str], None]) -> Result:
+        """Run and hand on each line of its output as it comes, its errors among them.
+        ``Result.stdout`` is all of it."""
         ...
 
     def which(self, name: str) -> str | None: ...
@@ -76,6 +82,43 @@ class SubprocessRunner:
             return Result(124, stderr=f"timed out after {self._timeout_s}s: {argv[0]}")
         stderr = completed.stderr.decode("utf-8", "replace")
         return Result(completed.returncode, stderr=stderr, data=completed.stdout)
+
+    def follow(self, argv: Sequence[str], said: Callable[[str], None]) -> Result:
+        try:
+            process = subprocess.Popen(
+                list(argv),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except FileNotFoundError:
+            return Result(127, stderr=f"not found: {argv[0]}")
+        late = threading.Event()
+
+        def stop() -> None:
+            late.set()
+            process.kill()
+
+        timer = threading.Timer(self._timeout_s, stop)
+        timer.start()
+        lines = []
+        with process:
+            try:
+                for line in process.stdout or ():
+                    lines.append(line)
+                    said(line.rstrip("\n"))
+                code = process.wait()
+            except BaseException:  # ``said`` failed, or somebody pressed Ctrl-C
+                process.kill()
+                raise
+            finally:
+                timer.cancel()
+        if late.is_set():
+            return Result(124, "".join(lines), f"timed out after {self._timeout_s}s: {argv[0]}")
+        return Result(code, "".join(lines))
 
     def which(self, name: str) -> str | None:
         return shutil.which(name)

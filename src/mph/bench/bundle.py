@@ -8,6 +8,10 @@ them from; its project as it was rendered; and a README that says what each
 is. ``mph bench export`` writes it as a folder, and the listening page sends it
 as one zip, written as it is sent (``storedzip``).
 
+A finished track's bundle (REQ-MST-02, REQ-REL-01) has its own file and what goes with it
+in front of all that, or, when the user finished it by hand (REQ-REL-10), the take it
+started from in a folder of its own. ``write_zip_file`` saves one as a compressed zip.
+
 Sources are only read (REQ-CAT-01). Git runs through the ``Runner`` seam.
 """
 
@@ -16,8 +20,9 @@ from __future__ import annotations
 import re
 import shutil
 import sqlite3
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+import zipfile
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -33,6 +38,11 @@ README = "README.md"
 PROJECT = "project"
 WORK = "work"
 PARTIAL = ".mph-partial"  # a bundle being written, renamed when it is whole
+STEMS, SOUNDS, MASTER = "stems", "sounds", "master.wav"
+RENDERED = (STEMS, SOUNDS, MASTER)  # the audio of a render, but for its delivered file
+STARTED_FROM = "started-from"  # the take that the user finished by hand (REQ-REL-10)
+SMALL_ALREADY = {".jpg", ".flac", ".ogg", ".mp3", ".m4a", ".xrns", ".zip"}
+FASTEST = 1  # deflate's: audio shrinks about as much as at its best, many times sooner
 ASSET_HASH = re.compile(r"[0-9a-f]{64}\Z")  # a catalogue sound's hash (BLAKE2b-256)
 REPO = "https://github.com/dnk8n/music-production-harness"
 SURGE = "https://surge-synthesizer.github.io"
@@ -55,6 +65,7 @@ class Finished:
     name: str
     path: Path
     says: str  # what it says about itself, in a line
+    beside: tuple[tuple[Entry, str], ...] = ()  # what goes with it, and what each file is
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,18 +85,39 @@ def make(
     conn: sqlite3.Connection | None,
     data_dir: Path,
     finished: Finished | None = None,
+    without: Collection[str] = (),
 ) -> Bundle:
     """The bundle of the take rendered into ``folder``, with its finished file in
-    place of the delivered one when it has one."""
+    place of the delivered one when it has one, and ``without`` the files and folders
+    named (``stems``)."""
     sounds, said = _sounds(report, conn, data_dir)
     project, about = _project(report, runner)
     entries = [*_rendered(folder), *sounds, *project]
+    entries = [e for e in entries if e.name.split("/")[0] not in without]
     if finished is not None:
         old = str(report["files"]["delivery"])
-        entries = [Entry(finished.name, finished.path), *(e for e in entries if e.name != old)]
+        own = [Entry(finished.name, finished.path), *(e for e, _ in finished.beside)]
+        entries = [*own, *(e for e in entries if e.name != old)]
     text = readme(report, entries, Notes(tuple(said), about, finished))
     name = feedback.saved_name(dict(report), "")
     return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report))
+
+
+def by_hand(whole: Bundle, finished: Finished) -> Bundle:
+    """The bundle of a version that the user finished by hand, from that of the take it
+    started from, which goes into a folder of its own (REQ-REL-10)."""
+    rows = [(finished.name, f"the finished track: {finished.says}")]
+    rows += [(entry.name, what) for entry, what in finished.beside]
+    rows.append((f"{STARTED_FROM}/", f"the take it started from, {whole.name}, with its README"))
+    title = finished.name.rsplit(".", 1)[0]
+    text = f"# {title}\n\nFinished by hand from a take that mph rendered.\n\n{_rows(rows)}\n"
+    entries = [
+        Entry(README, data=text.encode()),
+        Entry(finished.name, finished.path),
+        *(entry for entry, _ in finished.beside),
+        *(replace(e, name=f"{STARTED_FROM}/{e.name}") for e in whole.entries),
+    ]
+    return Bundle(title, tuple(entries), whole.made)
 
 
 def _made(report: Mapping[str, Any]) -> datetime:
@@ -254,16 +286,17 @@ def _summary(report: Mapping[str, Any]) -> str:
 
 def _table(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) -> str:
     files = report.get("files", {})
-    own = (str(files.get("delivery", "")), "the take as delivered")
-    if notes.finished is not None:
-        own = (notes.finished.name, f"the finished track: {notes.finished.says}")
+    own = [(str(files.get("delivery", "")), "the take as delivered")]
+    if (done := notes.finished) is not None:
+        own = [(done.name, f"the finished track: {done.says}")]
+        own += [(entry.name, what) for entry, what in done.beside]
     have = {e.name.split("/")[0] for e in entries}
     rate = report.get("production_rate", "?")
     rows = [
-        own,
-        ("master.wav", f"the master before delivery: 32-bit float, {rate} Hz"),
-        ("stems/", "each voice alone"),
-        ("sounds/", "each sound alone, as the listening page plays it"),
+        *own,
+        (MASTER, f"the master before delivery: 32-bit float, {rate} Hz"),
+        (f"{STEMS}/", "each voice alone"),
+        (f"{SOUNDS}/", "each sound alone, as the listening page plays it"),
         ("report.json", "every check and measurement, and each sound the take used"),
         (files.get("project", ""), "the Renoise song (below)"),
         (files.get("renoise_devices", ""), "what each Renoise device was set to"),
@@ -271,8 +304,11 @@ def _table(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
         ("samples/", "the sound files the take played (below)"),
         (PROJECT + "/", "its mph project, to render it again (below)"),
     ]
-    shown = [(n, what) for n, what in rows if n and n.rstrip("/") in have]
-    return "| File | What it is |\n|---|---|\n" + "\n".join(f"| `{n}` | {w} |" for n, w in shown)
+    return _rows([(n, what) for n, what in rows if n and n.rstrip("/") in have])
+
+
+def _rows(rows: Sequence[tuple[str, str]]) -> str:
+    return "| File | What it is |\n|---|---|\n" + "\n".join(f"| `{n}` | {w} |" for n, w in rows)
 
 
 def _renoise(report: Mapping[str, Any]) -> str:
@@ -396,14 +432,18 @@ def write_folder(bundle: Bundle, target: Path) -> Path:
     partial = target.with_name(target.name + PARTIAL)
     shutil.rmtree(partial, ignore_errors=True)  # an export that stopped half way
     for entry in bundle.entries:
-        out = partial / entry.name
-        out.parent.mkdir(parents=True, exist_ok=True)
-        if entry.path is None:
-            out.write_bytes(entry.data)
-        else:
-            shutil.copyfile(entry.path, out)
+        write_entry(entry, partial)
     partial.rename(target)
     return target
+
+
+def write_entry(entry: Entry, folder: Path) -> None:
+    out = folder / entry.name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if entry.path is None:
+        out.write_bytes(entry.data)
+    else:
+        shutil.copyfile(entry.path, out)
 
 
 def _members(bundle: Bundle) -> list[Entry]:
@@ -421,3 +461,24 @@ def write_zip(bundle: Bundle, stream: storedzip.Sink) -> int:
     """Writes the bundle to ``stream`` as one zip, as it goes: the stream
     needn't seek, so a web page can save it as it arrives."""
     return storedzip.write(_members(bundle), stream, bundle.made)
+
+
+def write_zip_file(bundle: Bundle, target: Path) -> Path:
+    """Writes the bundle as one compressed zip, under a temporary name first and renamed
+    when it is whole. ``target`` must not exist yet (REQ-REL-01)."""
+    partial = target.with_name(target.name + PARTIAL)
+    try:
+        with zipfile.ZipFile(partial, "w", strict_timestamps=False) as whole:
+            for entry in _members(bundle):
+                small = PurePosixPath(entry.name).suffix.lower() in SMALL_ALREADY
+                how = zipfile.ZIP_STORED if small else zipfile.ZIP_DEFLATED
+                if entry.path is not None:
+                    whole.write(entry.path, entry.name, how, FASTEST)
+                else:
+                    when = zipfile.ZipInfo(entry.name, bundle.made.timetuple()[:6])
+                    when.external_attr = storedzip.FILE_MODE
+                    whole.writestr(when, entry.data, how, FASTEST)
+        partial.rename(target)
+    finally:
+        partial.unlink(missing_ok=True)
+    return target

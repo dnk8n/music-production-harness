@@ -1,8 +1,10 @@
-"""A cover for a DJ's player (spec/components/mastering.md, REQ-MST-12 and REQ-MST-13).
+"""A cover for a DJ's player (spec/components/mastering.md, REQ-MST-12 and REQ-MST-13),
+and one for a page (spec/components/release.md, REQ-REL-06).
 
 The first CDJ-2000 shows a JPEG of up to 800 x 800 pixels, and older players are said
 to fail on a progressive one. ``cover`` makes any image into a square that is safe on
-them, with ffmpeg; ``unsafe`` reads a JPEG's own header to say whether it is.
+them, with ffmpeg; ``unsafe`` reads a JPEG's own header to say whether it is. ``large``
+is the same square at its full size, for Bandcamp.
 """
 
 from __future__ import annotations
@@ -18,6 +20,15 @@ MOST_PIXELS = 800
 MOST_BYTES = 500_000
 QUALITY = "2"  # ffmpeg's scale, 2 (best) to 31
 SQUARE = f"crop='min(iw,ih)':'min(iw,ih)',scale={SIDE}:{SIDE}:flags=lanczos"
+LARGEST = 3000  # pixels: a page's cover, no larger than it was
+SMALLEST = 1400  # and the least that Bandcamp takes
+LARGE = (
+    f"crop='min(iw,ih)':'min(iw,ih)',scale='min({LARGEST},iw)':'min({LARGEST},ih)':flags=lanczos"
+)
+AS_LARGE = (
+    *("-vf", LARGE, "-frames:v", "1", "-pix_fmt", "yuvj444p", "-q:v", QUALITY),
+    *("-c:v", "mjpeg", "-f", "mjpeg"),
+)
 AS_COVER = (
     *("-vf", SQUARE, "-frames:v", "1", "-pix_fmt", "yuvj420p", "-q:v", QUALITY),
     *("-c:v", "mjpeg", "-f", "mjpeg"),
@@ -43,12 +54,34 @@ class Frame:
 
 def cover(runner: Runner, image: Path) -> bytes:
     """The middle square of an image as a baseline JPEG, 600 x 600."""
+    return _made(runner, image, AS_COVER)
+
+
+def large(runner: Runner, image: Path) -> bytes:
+    """The middle square of an image as a JPEG at the size it has, up to 3000 x 3000. One
+    that is such a JPEG already is left as it is."""
+    if image.is_file() and _is_large(data := image.read_bytes()):
+        return data
+    return _made(runner, image, AS_LARGE)
+
+
+def _is_large(data: bytes) -> bool:
+    frame = frame_of(data)
+    return (
+        frame is not None
+        and frame.width == frame.height <= LARGEST
+        and frame.marker in BASELINE
+        and frame.colours in COLOURS
+    )
+
+
+def _made(runner: Runner, image: Path, how: tuple[str, ...]) -> bytes:
     if not image.is_file():
         raise CoverError(f"there's no artwork at {image}")
     if runner.which("ffmpeg") is None:
         raise CoverError("making the artwork needs ffmpeg: run `mph install ffmpeg`")
     read = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(image), "-map_metadata", "-1"]
-    made = runner.capture([*read, *AS_COVER, "pipe:1"])
+    made = runner.capture([*read, *how, "pipe:1"])
     if not made.ok or not made.data:
         raise CoverError(f"ffmpeg can't read {image.name} as an image: {made.stderr.strip()[:200]}")
     return made.data

@@ -454,14 +454,14 @@ in the user's config for all their music:
 | `comment` | COMM | which take it is, and that mph made it |
 | `remixer`, `original_artist`, `original_title` | TPE4, TOPE, TOAL | none |
 | `album_artist`, `track` | TPE2, TRCK | none |
-| `about`, `tags`, `credits` | not in the file: for its Bandcamp page (REQ-REL-02) | the project's `about`; its genre and styles; none |
+| `about`, `tags`, `credits` | not in the file: for its Bandcamp page (REQ-REL-02) | the project's `about`; its genre; none |
 
 An empty value says that the field doesn't apply, and a field without a value has no frame.
 `artwork` is an image of any sort: its middle square becomes a baseline JPEG of
 600 x 600 pixels, by ffmpeg. An assembled project's table is written from its brief,
 which may hold a `[release]` of its own (REQ-BRF-02): the title is the brief's name, the
-genre its heaviest style and the key the track's (REQ-ASM-09). A value a person sets
-always wins and outlives every render, since the file is tagged afresh each time. The
+genre its heaviest style, the tags all of them and the key the track's (REQ-ASM-09). A
+value a person sets always wins and outlives every render, since the file is tagged afresh each time. The
 sound's bytes are copied as they are, and an older tag is replaced.
 - **Why:** an export with no tags shows a CDJ's user a file name (issue #94). Nothing has a
   stand-in: Dean, 2026-12-23, "I don't want placeholders when the info is not applicable",

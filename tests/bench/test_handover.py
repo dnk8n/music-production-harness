@@ -102,7 +102,7 @@ def test_a_track_is_rendered_in_full_tagged_and_saved_with_all_that_made_it(
     assert f"| `{file}` | {line} player |" in readme and f"`{ID}.aiff`" not in readme
     out = capsys.readouterr().out
     assert "Night bus (Club master)" in out and "([release.BM-MIX] in its project)" in out
-    assert "nobody has said its label, genre, artwork" in out
+    assert "nobody has said its genre, artwork" in out
     assert "✓ every CDJ since the first CDJ-2000 can play it" in out
 
 
@@ -120,7 +120,7 @@ def test_a_new_title_needs_no_render_and_takes_the_old_files_place(
     files = sorted(p.name for p in folder.glob("*.aiff"))
     assert files == ["Last bus.aiff", "mine.aiff"]
     assert "Last bus" in (folder / "README.md").read_text()
-    assert str(by_mutagen(folder / "Last bus.aiff").tags.getall("TPE1")[0]) == "Unknown Artist"
+    assert not by_mutagen(folder / "Last bus.aiff").tags.getall("TPE1")  # nobody said, so nor do we
 
 
 @pytest.mark.req("REQ-MST-02")
@@ -192,7 +192,7 @@ def test_artwork_comes_from_the_project_and_the_rest_from_the_users_config(
     cfg = replace(cfg_for(tmp_path), release={"artist": "Someone", "artwork": "/no/such.png"})
     fake = runner(ffmpeg=Result(0, data=frame_header()))
     fake.on_path["ffmpeg"] = "/bin/ffmpeg"
-    assert deliver(tmp_path, ID, fake=fake, cfg=cfg) == 1
+    assert deliver(tmp_path, ID, fake=fake, cfg=cfg) == 2 and passes(fake) == 0
     assert f"there's no artwork at {music / 'cover.png'}" in capsys.readouterr().err
     (music / "cover.png").write_bytes(b"an image")
     assert deliver(tmp_path, ID, fake=fake, cfg=cfg) == 0

@@ -41,7 +41,7 @@ track, not how it was made. In this order, each part only when there is somethin
 3. every recording in it (REQ-REL-03), one line each;
 4. its synths: what they play, and where their code is (REQ-REL-04); for a Renoise take,
    Renoise's version, and each plug-in with the names of its patches;
-5. where the track itself can be read: its brief, its score and its project (REQ-REL-04);
+5. where the track itself can be read: its brief and its score (REQ-REL-04);
 6. its cover, when Setart drew it (REQ-REL-07).
 
 It is plain text that is also Markdown: headings are lines of their own, lists start with
@@ -76,8 +76,10 @@ and by `mph deliver`, before anything else is said.
 The text links into mph's code and the track's project on GitHub, at the commit the take was
 rendered from, so that it shows the track as it was. A link is given only when the
 checkout knows that GitHub has that commit (a branch it has fetched holds it) and that the
-file is in it, and it names the user's own fork when the checkout is of one. Otherwise the
-text says the same without a link.
+file is in it, and it names the user's own fork when the checkout is of one. A take that was
+rendered with changes that weren't committed gets none, as the files there may not be the
+ones it played. Without its link a synth is still named, and a line that would only have
+been a link is left out.
 - **Why:** Dean, 2026-12-23: "you can link back to relevant part in mph codebase, including
   Supercollider code, and briefs, etc." A link to a branch changes under the reader, and
   one to a commit that was never pushed is a 404.

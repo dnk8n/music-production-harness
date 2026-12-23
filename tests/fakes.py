@@ -34,6 +34,12 @@ class FakeRunner:
     def capture(self, argv: Sequence[str]) -> Result:
         return self.run(argv)
 
+    def follow(self, argv: Sequence[str], said: Callable[[str], None]) -> Result:
+        found = self.run(argv)
+        for line in found.stdout.splitlines():
+            said(line)
+        return found
+
     def which(self, name: str) -> str | None:
         return self.on_path.get(name)
 

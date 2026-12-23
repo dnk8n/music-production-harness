@@ -223,7 +223,7 @@
   <label for="{{ f.key }}">{{ f.label }}</label>
   <span class="path">
     <input type="text" id="{{ f.key }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="1000" autocomplete="off" spellcheck="false"{{ described(f) }}>
-    {% if chooser %}<button type="submit" name="do" value="choose:{{ f.name }}" aria-label="Choose: {{ f.label }}">Choose…</button>{% endif %}
+    {% if chooser %}<button type="submit" name="do" value="choose:{{ f.name }}" aria-label="Choose: {{ f.label }}" data-says="Choose it in the window that macOS opens.">Choose…</button>{% endif %}
   </span>
   {{ beside(f) }}
 </div>

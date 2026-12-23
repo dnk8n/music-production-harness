@@ -23,6 +23,11 @@ function player() {
   return document.querySelector("booth-player");
 }
 
+// The element that an attribute names, or null when there is no such attribute.
+function named(id) {
+  return id ? document.getElementById(id) : null;
+}
+
 function stored(key) {
   if (unstored.has(key)) return unstored.get(key);
   try {
@@ -278,7 +283,7 @@ async function saveCopy(link) {
 // --- copying a command, or a text of its own (REQ-UX-18) -------------------------------
 
 async function copy(button) {
-  const box = document.getElementById(button.dataset.copyFrom ?? "");
+  const box = named(button.dataset.copyFrom);
   const [words, name] = box ? [box.value, box.labels[0].textContent] : [button.dataset.copy, button.dataset.copy];
   try {
     await navigator.clipboard.writeText(words);
@@ -424,7 +429,7 @@ function busy() {
 }
 
 function sayWhyOff(button) {
-  say(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent ?? "");
+  say(named(button.getAttribute("aria-describedby"))?.textContent ?? "");
 }
 
 function here() {
@@ -465,7 +470,9 @@ document.addEventListener("htmx:before:request", (event) => {
   }
   done += 1;
   from.setAttribute?.("aria-busy", "true");
-  ctx?.request?.submitter?.setAttribute("data-pressed", "");
+  const pressed = ctx?.request?.submitter;
+  pressed?.setAttribute("data-pressed", "");
+  if (pressed?.dataset.says) say(pressed.dataset.says); // what Dean has to do elsewhere now
   if (from.matches?.("form[data-draft]")) sent.set(ctx, valuesOf(from));
 });
 

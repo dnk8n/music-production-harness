@@ -86,13 +86,15 @@ class Served:
 
 
 @pytest.fixture(scope="session")
-def chrome() -> Iterator[Browser]:
+def engine() -> Iterator[Browser]:
+    """The browser to test in."""
     with sync_playwright() as playwright:
         found = browser.launched(playwright)
         if found is None:
+            why = f"no {browser.NAMED} for Booth's browser tests: {browser.HOW[browser.NAMED]}"
             if os.environ.get("MPH_BROWSER_REQUIRED"):  # in CI: a skip would pass unseen
-                pytest.fail(browser.HOW)
-            pytest.skip(browser.HOW)
+                pytest.fail(why)
+            pytest.skip(why)
         yield found
         found.close()
 
@@ -109,10 +111,10 @@ def console() -> browser.Console:
 
 
 @pytest.fixture
-def page(chrome: Browser, served: Served, console: browser.Console) -> Iterator[Page]:
+def page(engine: Browser, served: Served, console: browser.Console) -> Iterator[Page]:
     """A desktop window on Booth, light, with reduced motion; the test fails if
     the page logs anything it shouldn't (REQ-APP-24)."""
-    context = chrome.new_context(
+    context = engine.new_context(
         base_url=served.url,
         viewport=browser.DESKTOP,
         color_scheme="light",

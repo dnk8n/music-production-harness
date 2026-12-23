@@ -9,11 +9,12 @@ import threading
 from collections.abc import Iterator
 
 import pytest
-from playwright.sync_api import FilePayload, Locator, Page, Route, expect
+from playwright.sync_api import Browser, FilePayload, Locator, Page, Route, expect
 
 from mph import jpeg
 from mph.app.demo_release import picture
 from mph.bench import releases
+from tests.app import browser
 from tests.app.browser import Console
 from tests.app.conftest import Served
 
@@ -58,6 +59,20 @@ def press(page: Page, name: str) -> None:
 
 def said(page: Page) -> Locator:
     return page.get_by_role("status")
+
+
+@pytest.mark.req("REQ-APP-17")
+def test_the_form_is_saved_without_the_pages_script_too(engine: Browser, served: Served) -> None:
+    # The browser sends the form itself then, and says "Origin: null" in any browser.
+    context = engine.new_context(base_url=served.url, java_script_enabled=False)
+    form = context.new_page()
+    form.goto(ADDRESS)
+    field(form, "Title").fill("By the browser")
+    form.get_by_role("button", name="Save for later").last.click()
+    expect(form.get_by_role("heading", level=1)).to_have_text(re.compile("^Finalize"))
+    expect(field(form, "Title")).to_have_value("By the browser")
+    assert typed(served).said["title"] == "By the browser"
+    context.close()
 
 
 @pytest.mark.req("REQ-APP-12")
@@ -195,7 +210,8 @@ def test_covers_appear_while_the_user_types_and_picks(
 def test_booth_that_doesnt_answer_is_said_once(
     form: Page, held: threading.Semaphore, console: Console
 ) -> None:
-    console.allow(r"finalize/progress/covers|net::ERR_FAILED|Failed to fetch")
+    console.allow(r"finalize/progress/covers|net::ERR_FAILED")
+    console.allow(r"Failed to fetch|NetworkError when attempting|Load failed")  # each browser's
     form.get_by_label("Draw one from the track").check()
     form.evaluate(
         """() => { window.told = []; const status = document.getElementById('status');
@@ -258,6 +274,15 @@ def test_what_is_chosen_shows_only_what_belongs_to_it(form: Page) -> None:
     expect(form.get_by_label("With its stems")).to_be_hidden()
 
 
+@pytest.mark.req("REQ-APP-13")
+def test_the_page_says_where_the_folder_is_chosen(form: Page, held: threading.Semaphore) -> None:
+    # macOS's window may open on another desktop, or behind the browser.
+    form.get_by_role("button", name="Choose: Save it in").click()
+    expect(said(form)).to_have_text("Choose it in the window that macOS opens.")
+    held.release()
+    expect(said(form)).to_have_text(re.compile(r"^Chose "))
+
+
 def test_finalize_is_off_while_it_runs_and_says_why(form: Page, held: threading.Semaphore) -> None:
     form.get_by_label("No cover").check()
     press(form, "Finalize")
@@ -273,10 +298,10 @@ def test_finalize_is_off_while_it_runs_and_says_why(form: Page, held: threading.
 
 @pytest.mark.req("REQ-APP-11")
 def test_a_text_is_copied_whole(page: Page, served: Served) -> None:
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=served.url)
+    browser.may_copy(page, served.url)
     page.goto("/components")
     button = page.get_by_role("button", name="Copy: Description").first
     button.click()
     expect(said(page)).to_have_text("Copied: Description")
     whole = page.locator(f"#{button.get_attribute('data-copy-from')}").input_value()
-    assert "\n" in whole and page.evaluate("navigator.clipboard.readText()") == whole
+    assert "\n" in whole and browser.copied(page) == whole

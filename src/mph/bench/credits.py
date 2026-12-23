@@ -157,7 +157,7 @@ def _download(conn: sqlite3.Connection, digest: str) -> Recording | None:
     ).fetchone()
     if row is None:
         return None
-    source, number, title, by, licence, terms, page = (str(value or "") for value in row)
+    source, number, title, by, licence, terms, page = (str(value or "").strip() for value in row)
     link = f"https://freesound.org/s/{number}/" if source == "freesound" else page
     return Recording(
         (), title, by, SITES.get(source, source), link, licence, terms.replace("http:", "https:")

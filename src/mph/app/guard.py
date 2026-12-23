@@ -12,7 +12,8 @@ before any route sees it.
   browser's word that they came from Booth: ``Sec-Fetch-Site: same-origin``,
   or Booth's own ``Origin`` from a browser too old to send Fetch Metadata.
   A request with neither comes from a program, which may only use the API
-  (REQ-APP-17).
+  (REQ-APP-17). Beside ``Sec-Fetch-Site``, ``Origin: null`` says nothing:
+  a browser holds the origin back because ``HEADERS`` ask it to.
 - Every response carries the same strict headers (REQ-APP-18).
 - Bodies and query strings are bounded (REQ-APP-19).
 """
@@ -38,6 +39,8 @@ CSP = (
     "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
     "form-action 'self'"
 )
+HELD_BACK = "null"  # the Origin of a page with "Referrer-Policy: no-referrer" when it changes
+# something: always in Firefox, and in Chrome for a form that the page's script didn't send
 HEADERS: Mapping[str, str] = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
@@ -90,6 +93,8 @@ def check(
 def _write(method: str, path: str, headers: Mapping[str, str], port: int) -> Refusal | None:
     site = headers.get("sec-fetch-site")
     origin = headers.get("origin")
+    if site is not None and origin == HELD_BACK:
+        origin = None
     if (site is not None and site != "same-origin") or (
         origin is not None and origin not in origins(port)
     ):

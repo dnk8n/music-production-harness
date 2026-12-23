@@ -223,9 +223,9 @@ what Dean entered. A wait longer than a second shows progress.
 ### REQ-APP-14: Any window, light or dark
 Every view works from 360 pixels wide, a phone's width, to a wide screen,
 without sideways scrolling. It follows the system's light or dark setting
-and its reduced motion setting. It is tested in Chrome (or Chromium,
-REQ-APP-23) and uses only web features that are Baseline widely available,
-so it should work in Safari and Firefox too.
+and its reduced motion setting. It works in Chrome, Firefox and Safari: it is
+tested in all three engines (REQ-APP-23), and uses only web features that are
+Baseline widely available.
 - **Why:** the app is used on whatever screen is at hand, and the old page's
   dark mode and narrow layout are kept. Baseline features keep the app off
   anything one browser alone supports.
@@ -262,14 +262,20 @@ changes (ratings, ideas, renders, opening Renoise) also need the browser's
 word that they came from the app: `Sec-Fetch-Site: same-origin`, or, from a
 browser too old to send it, the app's own `Origin`. A request with neither
 comes from a program, not a page, and may only use the API (REQ-API-03,
-REQ-API-04).
+REQ-API-04). Beside `Sec-Fetch-Site`, `Origin: null` counts as no `Origin`:
+it is how a browser says that a page keeps its address to itself, which the
+app's own pages do (`Referrer-Policy: no-referrer`, REQ-APP-18). Firefox sends
+it with every change, and any browser with a form that the page's script didn't
+send.
 - **Why:** this stops another website from rating a take or starting a
   render in Dean's name (cross-site request forgery) without a token in
   every form: every major browser has sent Fetch Metadata since 2023, and
   Go's standard library guards the same way since Go 1.25. A program on the
   Mac could fake the headers, as it could write the catalogue's file
   directly; the rule keeps scripts and agents to the API, whose writes are
-  capabilities Dean turns on.
+  capabilities Dean turns on. Dean, 2026-12-23, in Firefox: "when I tried to
+  choose a location for the export it went to a blank or another page". The app
+  had taken that `null` for another site, and refused each of its own buttons.
 - **Verify:** test
 
 ### REQ-APP-18: Headers and errors that give nothing away
@@ -592,7 +598,8 @@ Built with #79's knobs (its slice 6).
    go back to, and Bandcamp's tags and credits.
 6. "What to export" says which version: mph's own render or a file the user finished
    (REQ-REL-10), with the stems or without them, and into which folder. On a Mac, "Choose"
-   opens the system's own window for a folder or a file.
+   opens the system's own window for a folder or a file, and the page says so: the window may
+   open on another desktop than a browser that fills the screen.
 7. "Finalize" saves the form and starts. A field that can't be used is named beside it and
    gets the focus, and nothing starts. While it runs the page says what mph is doing, also
    after it is closed and opened again, and a second release waits its turn.
@@ -698,10 +705,13 @@ Linux (browser tests in a job of their own, on the pinned image of
 REQ-ENG-06) and on the Mac by `scripts/mac-check`, and the Python layers
 count towards coverage (REQ-ENG-01). Browser tests drive Google Chrome where
 it is installed and Playwright's Chromium elsewhere; `mph doctor` says how
-to get one when neither is there.
+to get one when neither is there. CI runs them in Firefox and in WebKit,
+Safari's engine, as well: `MPH_BROWSER=firefox` or `webkit` does the same
+elsewhere, once `uv run playwright install` has fetched that browser.
 - **Why:** Dean, 2026-12-05: equal attention to unit and functional tests in
   the backend and the frontend. One test runner keeps every test traceable
-  to the spec.
+  to the spec. The app opens in its user's own browser, and Dean's is Firefox:
+  a fault that only Firefox showed (REQ-APP-17) passed every test in Chrome.
 - **Verify:** inspect (the test suite and CI)
 
 ### REQ-APP-24: A clean browser console

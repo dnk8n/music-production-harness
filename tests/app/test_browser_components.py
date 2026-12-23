@@ -12,6 +12,7 @@ import pytest
 from playwright.sync_api import Locator, Page, Route, expect
 
 from mph.bench import ratings
+from tests.app import browser
 from tests.app.conftest import Served
 
 pytestmark = [pytest.mark.browser, pytest.mark.req("REQ-APP-23")]
@@ -286,12 +287,12 @@ def test_plus_time_adds_the_players_time_where_the_caret_was(page: Page) -> None
 
 
 def test_copy_puts_a_command_on_the_clipboard(page: Page, served: Served) -> None:
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=served.url)
+    browser.may_copy(page, served.url)
     components(page)
     page.get_by_role("button", name="Copy").first.click()
     said = "Copied: mph bench render BM-DEMO-01 --variant renoise"
     expect(page.get_by_role("status")).to_have_text(said)
-    assert page.evaluate("navigator.clipboard.readText()") == said.removeprefix("Copied: ")
+    assert browser.copied(page) == said.removeprefix("Copied: ")
 
 
 @pytest.mark.req("REQ-UX-03")

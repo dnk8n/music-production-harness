@@ -39,7 +39,7 @@ class Tools:
     root: Path
     cfg: Config
     home: Path
-    pace: Callable[[], object] = lambda: None
+    pace: Callable[[], object] = lambda: None  # what each long step waits for
     closes_windows: bool = False  # as a person who changes their mind
     signed_in: bool = True  # to GitHub
 
@@ -150,6 +150,7 @@ class Tools:
 
     def _window(self, kind: str) -> Result:
         """Somebody at once chooses a folder, or a mix of their own, that is made for it."""
+        self.pace()
         if self.closes_windows:
             return Result(1, stderr=CLOSED)
         music = self.home / "Music"

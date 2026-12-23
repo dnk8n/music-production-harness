@@ -14,6 +14,7 @@ from playwright.sync_api import Locator, Page, expect
 
 from mph.app.demo_release import PULL
 from mph.bench import ratings
+from tests.app import browser
 from tests.app.browser import Console
 from tests.app.conftest import Served
 
@@ -456,7 +457,7 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
     expect(done).to_contain_text("Night rain (Club master).zip is in ~/Music")
     expect(done).to_contain_text("Every CDJ since the first CDJ-2000 can play it.")
     expect(done.get_by_role("link", name=PULL)).to_be_visible()
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=served.url)
+    browser.may_copy(page, served.url)
     for name, words in (
         ("Description", mine),
         ("Tags", "house, demo"),
@@ -464,7 +465,7 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
     ):
         done.get_by_role("button", name=f"Copy: {name}").click()
         expect(status).to_have_text(f"Copied: {name}")
-        assert page.evaluate("navigator.clipboard.readText()") == words
+        assert browser.copied(page) == words
     press(page, "Show in Finder")
     expect(status).to_have_text("Showing Night rain (Club master).zip in the Finder.")
     made = served.library.home / "Music" / "Night rain (Club master).zip"

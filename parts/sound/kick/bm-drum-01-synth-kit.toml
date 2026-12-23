@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "kick"
-styles = { detroit-techno = 1.0 }
+styles = { afro-house = 1.0, chicago-house = 1.0, detroit-techno = 1.0, dub-techno = 1.0, electro = 1.0, jersey-garage = 1.0, speed-garage = 1.0, tribal-techno = 1.0, uk-garage = 1.0, west-african = 1.0 }
 why = "The kick sound of BM-DRUM-01, Detroit four-to-the-floor."
 bpm = 130.0
 

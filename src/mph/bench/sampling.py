@@ -25,6 +25,9 @@ RELEASE_DEFAULT_S = {  # the `release` control
     "mph_vocoder": 0.15,
     "mph_talkbox": 0.12,
     "mph_horn": 0.6,
+    "mph_kalimba": 0.12,
+    "mph_sampler1": 0.12,
+    "mph_sampler2": 0.12,
 }
 GLIDE_DEFAULT_S = {  # the `glide` control
     "mph_acid": 0.06,
@@ -33,6 +36,9 @@ GLIDE_DEFAULT_S = {  # the `glide` control
     "mph_singer": 0.07,
     "mph_vocoder": 0.04,
     "mph_talkbox": 0.06,
+    "mph_kalimba": 0.02,
+    "mph_sampler1": 0.05,
+    "mph_sampler2": 0.05,
 }
 OTHER_RELEASE_S = 0.1  # a synth not listed here
 

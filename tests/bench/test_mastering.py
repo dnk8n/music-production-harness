@@ -9,19 +9,22 @@ it, are in ``tests/renoise/test_mixer.py``.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from mph.bench import audio, checks, render, score
+from mph.bench import audio, checks, render, sc, score
 from mph.bench.mix import Strip
+from mph.proc import Runner
 from mph.renoise import bridge
 from tests.bench.fake_renoise import FakeRenoise
 from tests.bench.test_mix import MIXED
 from tests.bench.test_render import cfg_for, renoise_ready, runner
 from tests.renoise.test_mixer import ARRANGED
 
+SC = "supercollider"
 MASTERED = """
 [master]
 highpass = 25
@@ -95,6 +98,11 @@ def test_the_master_carries_a_maximizer_and_the_loudness_it_reaches() -> None:
             'maximizer = { boost = 2, ceiling = -1 }\ntrue_peak = "-1"',
             "true_peak is dBTP, from -6 to 0, not '-1'",
         ),
+        (
+            "maximizer = { boost = 2, ceiling = -1 }\nsettle = true",
+            "the master settles under a loudness, so it needs one",
+        ),
+        ("maximizer = { boost = 2, ceiling = -1 }\nloudness = -8\nsettle = 1", "settle is"),
     ],
 )
 def test_mastering_mistakes_are_explained(master: str, message: str) -> None:
@@ -111,6 +119,69 @@ def test_a_master_may_set_the_true_peaks_its_delivery_holds() -> None:
     assert mastered().digest() == "6cec9d8a1a9cbb90"
 
 
+@pytest.mark.req("REQ-MST-08")
+def test_a_master_may_settle_under_its_loudness() -> None:
+    loaded = mastered(MASTERED + "settle = true\n")
+    assert loaded.mastering == score.Mastering(4.5, -1.5, -14.0, settle=True)
+    assert loaded.digest() != mastered().digest()
+    # Off is what every master was before there was a choice, so it keeps its hash.
+    assert mastered(MASTERED + "settle = false\n").digest() == mastered().digest()
+    # An excerpt has no loudness to settle under (REQ-MST-05).
+    assert score.excerpt(loaded, 2, 3, id="BM-MIX-X").mastering == score.Mastering(4.5, -1.5)
+    # A variant's master is a Renoise take's own, and only mph's limiter settles.
+    with pytest.raises(score.ScoreError, match=r"its master takes maximizer, .*; the strip"):
+        score.load_text(
+            MIXED.format(master=CLUB_FIRST)
+            + STREAMING.replace("true_peak", "settle = true, true_peak")
+        )
+
+
+@pytest.mark.req("REQ-MST-01")
+def test_a_renoise_masters_report_says_what_the_maximizer_took_off() -> None:
+    rate = 48000
+    at = np.arange(8 * rate) / rate
+    quiet = np.repeat(0.05 * np.sin(2 * np.pi * 440 * at)[:, None], 2, axis=1)
+    into = np.where(at[:, None] >= 4, 4 * quiet, quiet)  # its second half is the loud one
+    out = np.where(at[:, None] >= 4, into * 10 ** (3 / 20), into * 10 ** (5 / 20))
+    own = score.Mastering(6.0, -1.0, compressor=score.Compressor(-18.0, 2.0, 30.0, 250.0, 0.0))
+    made = render.Rendered(master=out, steady=into)
+    held = render._held_in_renoise(made, own, rate)
+    # Of its 6 dB, where the track is loudest: the ceiling turned 1 dB of them down again.
+    assert held == pytest.approx(2.0, abs=0.05)
+    did = render._by_renoise(own, render.Worked(held_db=held))
+    assert (did["maximizer_db"], did["held_db"]) == (6.0, 2.0)
+    assert did["compressor"] == {
+        **{"threshold": -18.0, "ratio": 2.0, "attack_ms": 30.0, "release_ms": 250.0, "makeup": 0.0}
+    }
+    # A trial has no render from before the Maximizer, and one that leaves out a voice that
+    # plays by chance isn't what went into it.
+    assert render._held_in_renoise(replace(made, steady=None), own, rate) is None
+    assert render._held_in_renoise(replace(made, chance=("bells",)), own, rate) is None
+
+
+@pytest.mark.req("REQ-MST-03")
+def test_a_delivered_file_is_checked_for_clipping_dc_and_a_wide_low_end() -> None:
+    rate = 48000
+    at = np.arange(2 * rate) / rate
+    bass, tune = 0.4 * np.sin(2 * np.pi * 50 * at), 0.2 * np.sin(2 * np.pi * 700 * at)
+
+    def failed(left: np.ndarray, right: np.ndarray) -> list[str]:
+        data = np.stack([left, right], axis=1)
+        found = checks.delivered(data, rate, 24, -0.3)
+        assert len(found) == 4
+        return [c.name.split(" (")[0] for c in found if not c.passed]
+
+    assert failed(bass + tune, bass - tune) == []  # wide above the bass is as it should be
+    assert failed(bass + tune, 0.3 * bass + tune) == []  # a bass a little to one side
+    turned = 0.4 * np.sin(2 * np.pi * 50 * at + np.pi / 2)
+    assert failed(bass + tune, turned + tune) == ["channels alike below 120 Hz"]
+    assert failed(bass + 0.01, bass) == ["DC offset as delivered"]
+    clipped = np.clip(3 * bass, -1, 1)
+    assert failed(clipped, clipped) == ["true peak as delivered", "samples at full scale"]
+    silent = np.zeros(rate)
+    assert failed(silent, silent) == []
+
+
 @pytest.mark.req("REQ-MST-05")
 def test_the_delivery_trim_holds_true_peaks_at_the_rate_delivered() -> None:
     rate = 96000
@@ -120,6 +191,37 @@ def test_the_delivery_trim_holds_true_peaks_at_the_rate_delivered() -> None:
     trim = render._ceiling_gain(tone, rate, 48000, -0.3)
     assert trim == pytest.approx(-0.3 - peak) and trim < 0
     assert render._ceiling_gain(tone / 2, rate, 48000, -0.3) == 0.0  # under it: left alone
+
+
+@pytest.mark.req("REQ-MST-05")
+@pytest.mark.req("REQ-FBK-01")
+def test_a_reports_levels_are_the_delivered_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tone at 30 kHz is in a 96 kHz master and not in the file that is played."""
+    real = render._render_supercollider
+
+    def whistling(
+        runner: Runner, tools: sc.Tools, setup: render.Setup, *, stems: bool = True
+    ) -> render.Rendered:
+        rendered = real(runner, tools, setup, stems=stems)
+        seconds = np.arange(len(rendered.master)) / setup.rate
+        return replace(
+            rendered,
+            master=rendered.master + 0.5 * np.sin(2 * np.pi * 30000 * seconds)[:, None],
+        )
+
+    monkeypatch.setattr(render, "_render_supercollider", whistling)
+    outcome = render.run("BM-DRUM-01", cfg_for(tmp_path, rate=96000), runner(), None, engine=SC)
+    trim, levels = outcome.report["delivery_gain_db"], outcome.report["levels"]
+    played, rate = audio.read(outcome.folder / "BM-DRUM-01.aiff")
+    heard = levels["integrated_lufs"] + trim  # type: ignore[index]
+    assert heard == pytest.approx(audio.integrated_lufs(played, rate), abs=0.02)
+    peak = levels["true_peak_dbtp"] + trim  # type: ignore[index]
+    assert peak == pytest.approx(audio.true_peak_dbtp(played, rate), abs=0.02)
+    master, own = audio.read(outcome.folder / "master.wav")
+    assert (rate, own) == (48000, 96000)
+    assert audio.integrated_lufs(master, own) > heard + 1.0
 
 
 @pytest.mark.req("REQ-MST-06")
@@ -149,6 +251,23 @@ def test_a_tracks_own_master_is_for_the_club_and_streaming_is_a_variant() -> Non
     # A block cut from it goes through the club master; the loudness is the track's.
     part = score.excerpt(loaded, 2, 3, id="BM-MIX-X")
     assert part.mastering == score.Mastering(11.0, -1.2, None, true_peak=-0.3)
+
+
+@pytest.mark.req("REQ-MST-01")
+@pytest.mark.req("REQ-MST-06")
+def test_a_variants_master_has_a_compressor_only_when_it_says_so() -> None:
+    # The two are measured together, so one that names its Maximizer alone means it alone.
+    glued = CLUB_FIRST + "compressor = { threshold = -16 }\nmono_below = 120\n"
+    own = "compressor = { threshold = -12 }, maximizer = { boost = 5, ceiling = -2 }"
+    also = '[variants.gentle]\nengine = "renoise"\nmaster = { ' + own + " }\n"
+    loaded = score.load_text(MIXED.format(master=glued) + STREAMING + also)
+    assert loaded.mastering is not None and loaded.mastering.compressor is not None
+    streaming = score.variant_of(loaded, "streaming")[0].mastering
+    assert streaming is not None and streaming.compressor is None
+    assert streaming.mono_below == 120.0  # its low end is the track's (REQ-MST-09)
+    gentle = score.variant_of(loaded, "gentle")[0].mastering
+    assert gentle is not None and gentle.compressor is not None
+    assert gentle.compressor.threshold == -12.0
 
 
 @pytest.mark.req("REQ-MST-06")
@@ -206,8 +325,8 @@ def test_a_mastered_renoise_take_checks_its_loudness_as_delivered(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     line = "maximizer = { boost = 4.5, ceiling = -1.5 }"
-    assert line in ARRANGED
-    loaded = score.load_text(ARRANGED.replace(line, f"{line}\nloudness = -14"))
+    assert line in ARRANGED  # settling is for mph's own limiter: the Maximizer's boost is set
+    loaded = score.load_text(ARRANGED.replace(line, f"{line}\nloudness = -14\nsettle = true"))
     monkeypatch.setattr(render, "load", lambda _: loaded)
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
@@ -243,3 +362,7 @@ def test_a_club_master_renders_to_its_own_loudness_and_reports_its_shape(
     assert measured["integrated loudness as delivered (LUFS)"]["limit"] == "-8 +/- 0.5"
     levels = report["levels"]
     assert {"max_short_term_lufs", "loudness_range_lu"} <= set(levels)  # type: ignore[call-overload]
+    # The fake has no Maximizer, so all of the boost reads as held off, but for what the
+    # ceiling would have turned down (REQ-MST-01).
+    did = report["mastering"]
+    assert did == {"maximizer_db": 11.0, "held_db": pytest.approx(11.0 - 1.2, abs=0.1)}

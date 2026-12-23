@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "vocal"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "A whisper, close: you know your life is just a dream, don't you?"
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Just a dream.wav by carmsie, https://freesound.org/s/339625/"
+bpm = 128.0
+
+[body]
+gain_db = -1
+
+[body.sound]
+hash = "22e70c0cae1788a1619a2dd80571f45404db19d3f59a76a0aeb0946d87a7e5a9"
+from = "freesound 339625"
+role = "vocal"
+start = 0.35
+why = "A whisper, close: you know your life is just a dream, don't you?"

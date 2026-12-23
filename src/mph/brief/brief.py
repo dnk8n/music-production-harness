@@ -13,6 +13,7 @@ assembler's to choose, so they stay ``None`` here.
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from collections.abc import Mapping
@@ -21,10 +22,15 @@ from pathlib import Path
 from typing import Any
 
 from mph.bench import projects
+from mph.bench.mix import HERTZ, HIGHEST_HZ, LOWEST_HZ
 from mph.brief import schema
 
 PROJECT_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # lower-case words joined by hyphens
 MAX_CODE = 6
+
+
+# A knob as a brief writes it: a number, or a list of values or of [bar, value] points.
+Raw = float | tuple[float | tuple[float, ...], ...]
 
 
 class BriefError(ValueError):
@@ -49,15 +55,21 @@ class Brief:
     about: str = ""
     bpm: float | tuple[float, float] | None = None  # None: the styles' tempos
     key: str | None = None
+    swing: float | None = None  # None: its patterns' own
     form: str | tuple[str, ...] | None = None  # a form part's id, or sections written out
     length: int | str | None = None  # bars, or "M:SS"
     sounds: str = "synth"
     engines: tuple[str, ...] = ("supercollider",)
     master: str = "club"
+    release: Mapping[str, Any] = field(default_factory=dict)  # what the finished track says
+    # about itself (REQ-MST-12)
     played: bool = True
     block: tuple[int, int] | None = None
-    parts: Mapping[str, str] = field(default_factory=dict)  # "role" or "section.role" -> id
-    knobs: Mapping[str, Mapping[str, float]] = field(default_factory=dict)  # same keys
+    parts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # "role" or
+    # "section.role" -> the ids of the parts it pins, one of each kind at most
+    tags: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # same keys -> words
+    knobs: Mapping[str, Mapping[str, Raw]] = field(default_factory=dict)  # same keys, and the
+    # mix's sends and "master" where a role would be
 
     @property
     def form_part(self) -> str:
@@ -114,38 +126,81 @@ def parse(project_id: str, raw: Mapping[str, Any]) -> Brief:
         about=str(raw.get("about", "")),
         bpm=(float(bpm[0]), float(bpm[1])) if isinstance(bpm, list) else bpm,
         key=raw.get("key"),
+        swing=raw.get("swing"),
         form=tuple(form) if isinstance(form, list) else form,
         length=raw.get("length"),
         sounds=str(raw.get("sounds", "synth")),
         engines=tuple(raw.get("engines", ("supercollider",))),
         master=str(raw.get("master", "club")),
+        release=dict(raw.get("release", {})),
         played=bool(raw.get("played", True)),
         block=(int(block[0]), int(block[1])) if block else None,
-        parts=_flat(raw.get("parts", {})),
+        parts=_by_role(raw.get("parts", {})),
+        tags=_by_role(raw.get("tags", {})),
         knobs=_knobs(raw.get("knobs", {})),
     )
 
 
-def _flat(raw: Mapping[str, Any]) -> dict[str, str]:
-    """Pins by role, or by section and role as ``section.role``."""
-    found: dict[str, str] = {}
+def _by_role(raw: Mapping[str, Any]) -> dict[str, tuple[str, ...]]:
+    """Pins or tags by role, or by section and role as ``section.role``."""
+
+    def listed(value: Any) -> tuple[str, ...]:
+        return (value,) if isinstance(value, str) else tuple(value)
+
+    found: dict[str, tuple[str, ...]] = {}
     for key, value in raw.items():
         if isinstance(value, dict):
-            found.update({f"{key}.{role}": str(part) for role, part in value.items()})
+            found.update({f"{key}.{role}": listed(own) for role, own in value.items()})
         else:
-            found[key] = str(value)
+            found[key] = listed(value)
     return found
 
 
-def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, float]]:
-    found: dict[str, dict[str, float]] = {}
+def _knobs(raw: Mapping[str, Any]) -> dict[str, dict[str, Raw]]:
+    """Knobs by role, or by section and role as ``section.role``."""
+    found: dict[str, dict[str, Raw]] = {}
     for key, table in raw.items():
         for name, value in table.items():
             if isinstance(value, dict):
-                found[f"{key}.{name}"] = {k: float(v) for k, v in value.items()}
+                own = f"{key}.{name}"
+                found[own] = {k: _knob(k, v, f"[knobs.{own}] {k}") for k, v in value.items()}
             else:
-                found.setdefault(key, {})[name] = float(value)
+                found.setdefault(key, {})[name] = _knob(name, value, f"[knobs.{key}] {name}")
     return found
+
+
+def _knob(name: str, raw: Any, where: str) -> Raw:
+    """A knob as a brief writes it (REQ-ASM-13): a number, or a list of values or of
+    [bar, value] points, whose bars count from the section's first."""
+    if not isinstance(raw, list | tuple):
+        return _value(name, raw, where)
+    pairs = [isinstance(v, list | tuple) for v in raw]
+    if not any(pairs):
+        return tuple(_value(name, v, where) for v in raw)
+    if not all(pairs):
+        raise BriefError(f"{where} mixes values with [bar, value] points: write one or the other")
+    points = [(float(bar), _value(name, value, where)) for bar, value in raw]
+    bars = [bar for bar, _ in points]
+    if not all(map(math.isfinite, bars)) or bars != sorted(bars) or bars[0] < 1:
+        raise BriefError(f"{where}: its points go in order of their bars, from bar 1")
+    return tuple(points)
+
+
+def _value(name: str, raw: Any, where: str) -> float:
+    """A value a knob can have: a number, and for a frequency one that can be heard."""
+    value = float(raw)
+    if name in HERTZ and not LOWEST_HZ <= value <= HIGHEST_HZ:
+        raise BriefError(
+            f"{where} needs a frequency from {LOWEST_HZ:g} to {HIGHEST_HZ:g} Hz, not {value:g}"
+        )
+    if math.isnan(value) or value == math.inf:  # -inf is a send that is shut
+        raise BriefError(f"{where} needs a number, not {value:g}")
+    return value
+
+
+def stub(project_id: str) -> str:
+    """The project.toml a new brief's project starts with, until it is assembled."""
+    return f'name = "{project_id}"\n'
 
 
 def new(
@@ -167,10 +222,10 @@ def new(
     if found := schema.problems(raw):
         raise BriefError("\n".join(found))
     folder = root / project_id
-    if folder.exists():
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
         raise BriefError(f"{folder} is already there: pick another id")
-    folder.mkdir(parents=True)
-    (folder / projects.PROJECT_FILE).write_text(f'name = "{project_id}"\n', "utf-8")
+    folder.mkdir(parents=True, exist_ok=True)  # an empty one is as good as new
+    (folder / projects.PROJECT_FILE).write_text(stub(project_id), "utf-8")
     path_of(folder).write_text(_written(raw), "utf-8")
     return folder
 

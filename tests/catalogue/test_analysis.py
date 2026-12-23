@@ -12,15 +12,14 @@ import soundfile
 
 from mph.catalogue import analysis, db
 from mph.catalogue.analysis import (
-    MINOR_PROFILE,
     DecodeError,
     Features,
     analyse_signal,
     decode,
-    estimate_key,
     refine_loop_bpm,
     tags_from,
 )
+from mph.catalogue.keys import PROFILES, estimate_key, fit
 from mph.proc import Result, SubprocessRunner
 from tests.fakes import FakeRunner
 
@@ -86,11 +85,21 @@ def test_silence() -> None:
 
 @pytest.mark.req("REQ-CAT-04")
 def test_estimate_key_from_profile() -> None:
-    a_minor = np.roll(MINOR_PROFILE, 9)  # tonic moved to A
+    a_minor = np.roll(PROFILES["minor"], 9)  # tonic moved to A
     key, confidence = estimate_key(a_minor)
     assert key == "A:minor"
     assert confidence > 0
     assert estimate_key(np.zeros(12)) == (None, 0.0)
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_how_well_pitches_fit_a_key_named_either_way() -> None:
+    e_flat = [float(v) for v in np.roll(PROFILES["major"], 3)]
+    assert fit(e_flat, "Eb major") == fit(e_flat, "D# major") == pytest.approx(1.0)
+    assert fit(e_flat, "C minor") < 1.0  # its relative
+    for wrong in ("H minor", "A", "A dorian"):
+        with pytest.raises(ValueError, match="not a key"):
+            fit(e_flat, wrong)
 
 
 @pytest.mark.parametrize(

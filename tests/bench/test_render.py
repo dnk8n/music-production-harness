@@ -125,9 +125,7 @@ def test_kit_prefers_the_catalogue_and_falls_back_to_synths(
     assert kit.choose(score.load("BM-DRUM-04"), conn, tmp_path)[0].reason.startswith("the score")
 
 
-def test_kit_errors(tmp_path: Path) -> None:
-    with pytest.raises(kit.KitError, match="needs a break loop"):
-        kit.choose(score.load("BM-DRUM-09"), None, tmp_path)
+def test_a_role_with_no_synth_of_its_own_needs_a_sound(tmp_path: Path) -> None:
     odd = score.load_text(
         'id = "BM-X"\nbpm = 120\nbars = 1\n[voices.zz]\ngrid = "x . . . . . . . . . . . . . . ."'
     )
@@ -340,6 +338,26 @@ def test_templates_cover_every_distinct_sound() -> None:
 
 
 @pytest.mark.req("REQ-BEN-01")
+def test_a_bed_that_fades_in_under_itself_is_timed_by_its_first_hit() -> None:
+    def timed(rules: str) -> list[float]:
+        bed = score.load_text(
+            f'id = "X"\nbpm = 120\nbars = 3\n[voices.rain]\ngrid = "X{" ." * 15}"\n{rules}\n'
+            f'sound = {{ role = "place", hash = "{"ab" * 32}", why = "rain" }}\n'
+        )
+        return [e.time_s for e in render._timed(bed.voice("rain"), score.events(bed), 0.0)]
+
+    every_bar = [0.0, 2.0, 4.0]
+    assert timed("seconds = 2\nparams = { attack = 1, release = 1 }") == [0.0]
+    assert timed("params = { attack = 1 }") == [0.0]  # it may play for as long as it lasts
+    # One that is over by then starts in silence, and one that starts at once is heard.
+    assert timed("seconds = 1\nparams = { attack = 1, release = 1 }") == every_bar
+    assert timed("seconds = 2\nparams = { attack = 0.1, release = 1 }") == every_bar
+    # A knob may be what fades it in (REQ-BEN-24): here from the third bar on.
+    fading = "seconds = 2\nparams = { release = 1 }\nknobs = { attack = [[1, 0], [3, 0], [3, 1]] }"
+    assert timed(fading) == [0.0, 2.0]
+
+
+@pytest.mark.req("REQ-BEN-01")
 def test_a_template_holds_a_long_note_only_briefly() -> None:
     # A pad held for a bar would still be ringing out when the next template starts.
     held = score.load_text(
@@ -389,7 +407,7 @@ def test_cli_render_list_and_report(
 ) -> None:
     assert run_cli(tmp_path, "report", "BM-DRUM-01") == 1
     assert "hasn't been rendered" in capsys.readouterr().out
-    assert run_cli(tmp_path, "render", "BM-DRUM-01") == 0
+    assert run_cli(tmp_path, "render", "BM-DRUM-01", "--stems") == 0
     out = capsys.readouterr().out
     assert "BM-DRUM-01 Detroit four-to-the-floor [supercollider]: pass" in out
     assert "✓ timing" in out and "files" in out
@@ -482,6 +500,7 @@ def test_renoise_render_builds_a_song_and_measures_it(
 
     def measure(*args: Any, **kwargs: Any) -> list[checks.Check]:
         measured.update(kwargs)
+        measured["reference"] = dict(kwargs["reference"])  # read while its files are there
         return real_measure(*args, **kwargs)
 
     monkeypatch.setattr(render, "measure", measure)

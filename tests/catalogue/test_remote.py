@@ -11,6 +11,7 @@ import pytest
 
 from mph import cli, config
 from mph.catalogue import commands, db, embedded, remote, search
+from mph.catalogue.licences import short_licence
 from mph.catalogue.remote import Archive, Fetcher, Freesound, RemoteError
 from mph.catalogue.scanner import Scanner
 from mph.proc import Result
@@ -322,7 +323,7 @@ def test_failed_download_is_reported(conn: sqlite3.Connection, tmp_path: Path) -
     ],
 )
 def test_short_licence(text: str, short: str) -> None:
-    assert remote.short_licence(text) == short
+    assert short_licence(text) == short
 
 
 @pytest.mark.parametrize(

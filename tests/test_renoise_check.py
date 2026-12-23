@@ -629,6 +629,7 @@ def test_the_check_reads_what_renoise_shows_as_the_tool_does(renoise_check: Modu
         -float("inf"),
     )
     assert (shown("40.000 %", "%"), shown("6", "number")) == (40.0, 6.0)
+    assert (shown("2.500 :1", "ratio"), shown("2.500 :1", "number")) == (2.5, None)
     assert shown("Lowpass", "Hz") is None
     assert shown("40.000 %", "dB") is None  # a share is no level
     assert shown("-INF dB", "%") is None
@@ -643,6 +644,9 @@ def test_the_check_reads_what_renoise_shows_as_the_tool_does(renoise_check: Modu
     lines = {"names": ["T1 L Sync Time"], "value": 6, "unit": "number"}
     assert mismatch(lines, {"T1 L Sync Time": "6"}) == ""
     assert mismatch(lines, {"T1 L Sync Time": "-1"}) == "T1 L Sync Time shows '-1', not 6"
+    ratio = {"names": ["Ratio"], "value": 2.5, "unit": "ratio"}
+    assert mismatch(ratio, {"Ratio": "2.500 :1"}) == mismatch(ratio, {"Ratio": "2.499 :1"}) == ""
+    assert mismatch(ratio, {"Ratio": "1.250 :1"}) == "Ratio shows '1.250 :1', not 2.5"
     model = {"names": ["Model"], "value": "Butterworth 4n", "unit": "preset", "optional": True}
     assert mismatch(model, {"Model": "Butterworth 4n"}) == mismatch(model, {}) == ""
     assert mismatch(model, {"Model": "Biquad"}) == "Model shows 'Biquad', not Butterworth 4n"

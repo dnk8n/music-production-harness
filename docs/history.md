@@ -349,6 +349,117 @@ read-only tools. A test now reads every Markdown file in the repo and fails
 on a link that leads nowhere or an `mph` command that doesn't parse
 (REQ-ENG-11), so the tutorials can't quietly go stale.
 
+## 2026-12-22: a track from a brief
+
+#79's third slice is `mph assemble`: a brief of a few lines and the parts
+from Dean's passed takes become a whole project, with no AI model. The
+first was Detroit Jersey groove, drums and a rolling bass that blended
+Detroit techno with a splash of Jersey garage. It passed every check, and
+Dean heard the free remix in it: "too similar", so "use parts completely
+differently for a new example". Its bass line and sound, its mix and four of
+its other six patterns were indeed the remix's, and mph's parts held no other
+bass line to choose. So a bass line now plays in a rhythm of its own, the
+notes of one part where a drum from another would play, and mph says which
+take a track is closest to and warns when it is mostly that one (REQ-ASM-12).
+[Acid clave](../examples/projects/acid-clave/README.md) took its place: an
+electro beat, Afro house hand percussion and a 303 that plays in the clave's
+rhythm, with nothing from the remix. Its 32-bar block is the one Dean rates
+to say whether the slice is right (REQ-ASM-08).
+
+Trial tracks from a dozen briefs and seeds, rendered in SuperCollider in a
+cloud copy, set most of the rules in
+[briefs.md](../spec/components/briefs.md): parts that were played together
+move key together, a track keeps to one grid, hats and shakers written
+straight borrow a feel Dean has passed, the production duck is the default,
+and a master stops where the limiter would only squash it. They also found
+three faults nobody had noticed. SuperCollider cut the working file of an
+8-minute track short at 4 GB and said nothing, so such a render now stops
+before it starts (REQ-TRK-06). A master made at 96 kHz read 0.4 LU louder
+than the file it became, for hiss nobody hears, so loudness is measured on
+what is delivered (REQ-MST-05). And for that same hiss mph's own hats play
+about 4 dB under their level in a take at 96 kHz. An assembled track
+renders at 48 kHz, as the remixes do, where they don't (REQ-ASM-01);
+whether the benchmarks Dean has rated change too is Dean's call (issue
+#103). Acid clave's trials found two more. A conga that borrowed double taps
+struck again while it still rang, so a drum that rings borrows none
+(REQ-ASM-10); and the check on levels compared a short 303 note with the ring
+of a long one, and read it as half as loud (REQ-BEN-01).
+
+Dean heard Acid clave's block the same evening: "It's great", but it should
+have vocals and "a voice/instrument from freesounds", show off everything mph
+does, and "get more twisty with the effects and acid knobs". mph couldn't do
+most of that yet: a synth's settings were fixed for a whole track, its two
+effects stood still, and a recording played only as a drum, a break or bars
+of a song. Now a score turns any knob of a synth (REQ-BEN-24) and plays a
+tune on one recorded note (REQ-BEN-25); the mix has a phaser and a drive, and
+effects that move (REQ-MIX-06); a line throws single words into the echo
+(REQ-MIX-07); and a brief says which knob turns when, section by section
+(REQ-ASM-13). A sound says where it came from, so `mph projects fill` fetches
+the very recordings Dean heard. The second Acid clave plays all of it, and
+[its README](../examples/projects/acid-clave/README.md) says in which bars.
+
+Two things worth keeping came out of it. Seven drum breaks tagged CC0 on
+Freesound were the Amen and the Apache, cut from commercial records: a
+licence tag is a claim, so a break now comes from someone who says they
+played it. And tests with the real SuperCollider found what the fake one
+couldn't: the echo of a thrown hit lost its attack, since a strip takes 5 ms
+to open a send, so a throw now opens that much early.
+
+## 2026-12-23: warmth, a story, and a finished file
+
+Dean on the second Acid clave: "The core is there and approved". The rest was a
+list. "In general the tracks sound cold, one dimensional and empty even though the
+beat is good"; the voice that looped and climbed before a drop was "cheesey", with
+"less EDM vibes and more timeless rave classic" wanted; no robot choir, "rather focus
+on real samples, tell a story and extend the somg to at least 5 minutes"; and the open
+mastering and delivery issues (#10, #91, #94, #105) solved in the same pull request.
+Soon after: "except for final delivery don't render stems/parts because they are so
+time consuming."
+
+**What cold was.** Measured beside both remixes, which Dean loves, and a record Dean
+plays, Acid clave fell 23 dB between its hits where they fall 15 to 17, in every
+octave, and had the narrowest mids: it had drums and a 303, and nothing held. Its low
+end was as light as the remixes' Renoise masters, so that wasn't it
+([research/warmth-and-depth.md](research/warmth-and-depth.md), with what the makers of
+"Chime", "Pacific State" and others say they did). So part of the answer is in the parts:
+a brief's track says when its fullest section has no floor, nothing held or nothing on
+top (REQ-ASM-14). The rest is in the mix and the master: a chorus and a strip's width
+(REQ-MIX-08), a duck that makes room without a pump (REQ-BEN-12), a low end summed to
+mono, and warmth, glue and a clipper that take a little each before the limiter
+(REQ-MST-09, REQ-MST-10). Every render's report now says in a word what its master is
+short of, against lines that go round the masters Dean loves (REQ-MST-11).
+
+**The third Acid clave** is one night in 5:30, from rain on a street to a blackbird.
+Strings, an upright bass, a soprano sax, an electric piano, congas and somebody's hummed
+lullaby come from Freesound, a woman asks whether you remember your dreams, and the 303
+wakes, flies and falls asleep. The robot, the choir, the climbing word and the snare roll
+are out of the parts too.
+
+**A finished track is one command.** `mph deliver` renders a mastered take once in full,
+stops if a check fails, writes what the track is into its AIFF for a DJ's player, and
+saves its bundle (REQ-MST-02, REQ-MST-03, REQ-MST-12). Every other render is a trial, the
+master alone (REQ-BEN-26). BM-MST-01, two minutes made to be mastered, tries it all in
+both engines, and paid for itself at once: a hard-limited kick left mph's limiter with
+the middle of its wave off zero, 2 dB from the limit, and Renoise's Maximizer with it
+8 dB past, which no track had shown. mph centres both now. A second meter found the last
+fault: Acid clave's hats were as loud over 20 kHz as under it, and that made its finished
+file read 0.6 dB higher on ffmpeg's true-peak meter than on mph's. What nobody hears is
+taken off before the limiter now (REQ-MST-08).
+
+**Two ways out of Renoise measure the same** (BM-MST-03, Dean's Mac): one song through
+mph from 96 kHz float, and straight to 48 kHz / 24-bit by Renoise, came to the same
+loudness and the same tone up to 11 kHz. Tracks keep leaving through mph, which needs
+the unrounded master for its mono low end, so ADR-0003 is accepted after six weeks as a
+bet. That day's curves also showed that the ceiling of Renoise's Maximizer only turns
+the finished master down, which mph had been counting as limiting (REQ-MST-01). A
+compressor before it (#91) spares the free remix's Maximizer a dB of work at the same
+loudness, and buys no more loudness: its `club-glued` take waits for Dean's ear.
+
+**A long track of many voices renders in full.** Acid clave's 38 voices over 5:30 need
+5.6 GB in one pass, more than a WAV holds, and that first full render also caught two
+hits sharing one source of noise. A pass is an RF64 now, its parts are measured one at a
+time, and every hit has a random generator of its own (REQ-TRK-06, REQ-AUD-05).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

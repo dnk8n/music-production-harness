@@ -382,10 +382,11 @@ journey changes here first, and its test changes with it.
    catalogue's sample, or for a synth or plug-in voice the one its render
    made (`sounds/<voice>.wav`).
 5. A take, sound or part that isn't on disk says so, with the command that
-   makes it again: a forced render (`--force-rerender`) for what the render
-   made, a scan for a sample that moved, a refresh for a sound mph
-   downloaded or made. Its play button is off, and says the same when
-   pressed. A take that plays by chance says to save a copy first. Coming
+   makes it again: a forced render (`--force-rerender`, with `--stems` for a
+   part) for what the render made, a scan for a sample that moved, a refresh
+   for a sound mph downloaded or made. Its play button is off, and says the
+   same when pressed. A trial (REQ-BEN-26) says that it is one, and how to
+   render its parts. A take that plays by chance says to save a copy first. Coming
    back to Booth, to its window or its tab, looks again, and turns each
    button on once its sound is there, changing nothing else (REQ-APP-12).
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take

@@ -11,7 +11,8 @@ tool, then, in one Renoise that mph starts:
    job must keep it as a copy in mph's scratch folder before it builds C;
 3. a third job builds M, a song with a mix and sampled synths (REQ-REN-09 to
    REQ-REN-11), one of them sung, with an instrument for each syllable
-   (REQ-BEN-19), its master ending in Renoise's Maximizer (REQ-MST-01):
+   (REQ-BEN-19), its master ending in Renoise's Bus Compressor and its
+   Maximizer (REQ-MST-01):
    every planned parameter must show what the plan asks for,
    the duck (the remix's own: 24 dB in 2 ms, back over 430 ms) must pass
    REQ-BEN-12's own checks at every kick on a steady tone and on the bass,
@@ -98,7 +99,7 @@ QUIT = bridge.QUIT
 LAG_LIMIT = 2400  # samples: how far apart two renders are looked for
 FIRST_WINDOWS = 4  # the half-millisecond windows printed from the song's start
 SHAPE_MS = (-30, -25, -20, -15, -10, -5, -2.5, 0, 2.5, 5, 10, 20, 50, 100, 200, 300, 400, 430, 440)
-SHOWN_SLACK = {"Hz": 0.03, "ms": 0.03}  # a share of the value asked for
+SHOWN_SLACK = {"Hz": 0.03, "ms": 0.03, "ratio": 0.01}  # a share of the value asked for
 SHOWN_SLACK_DB = 0.25
 SHOWN_SLACK_PERCENT = 0.5
 UNITS = {  # what may follow a number in each unit, and its scale, as mixer.lua reads them
@@ -106,6 +107,7 @@ UNITS = {  # what may follow a number in each unit, and its scale, as mixer.lua 
     "ms": {"ms": 1.0, "s": 1000.0, "sec": 1000.0, "secs": 1000.0},
     "dB": {"db": 1.0},
     "%": {"%": 1.0},
+    "ratio": {":1": 1.0},
     "number": {"": 1.0},
 }
 ON, OFF = {"on", "enabled", "yes", "true"}, {"off", "disabled", "no", "false"}  # as mixer.lua
@@ -195,6 +197,7 @@ level = -3
 [master]
 highpass = 25
 maximizer = { boost = 1.5, ceiling = -1.5 }
+compressor = { threshold = -12, ratio = 2.5, attack_ms = 40, makeup = 1 }
 
 [master.automate]
 level = [[2, 0], [3, -6]]
@@ -414,7 +417,7 @@ def mismatch(setting: dict[str, Any], shows: dict[str, str]) -> str:
         ok = same_choice(str(wanted), text)
     elif unit == "send":  # Renoise shows the send track's number, from 0
         ok = same_choice(str(wanted), text) or text.strip() == str(value["index"])
-    elif unit in ("Hz", "ms", "%", "number"):
+    elif unit in ("Hz", "ms", "%", "ratio", "number"):
         found = shown_number(text, unit)
         slack = max(
             SHOWN_SLACK.get(unit, 0.0) * abs(value),

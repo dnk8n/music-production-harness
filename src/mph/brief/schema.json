@@ -127,13 +127,20 @@
     },
     "key": {
       "description": "such as `\"A minor\"`",
-      "x-default": "the styles' keys, by seed",
+      "x-default": "the key its bass plays in",
       "type": "string",
       "pattern": "^[A-G][#b]? (major|minor)$",
       "title": "a key such as \"A minor\" or \"F# major\""
     },
+    "swing": {
+      "description": "how late every second sixteenth plays, from `0.5` (straight) to `0.75` (REQ-BEN-13)",
+      "x-default": "its patterns' own, by how much each plays there",
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 0.75
+    },
     "form": {
-      "description": "a form part's id, or sections written out, such as `[\"intro 16\", \"groove 32\"]`",
+      "description": "a form part's id, or sections written out, each with the roles that play in it, such as `[\"intro 8: kick chh\", \"groove 32: kick clap chh ohh bass\"]`; a section that names no roles plays a drum and bass groove (kick, clap, chh, ohh and bass)",
       "x-default": "the styles' forms, by weight",
       "oneOf": [
         {
@@ -142,12 +149,12 @@
           "pattern": "^form/"
         },
         {
-          "title": "sections such as [\"intro 16\", \"groove 32\"]",
+          "title": "sections such as [\"intro 8: kick chh\", \"groove 32\"]",
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "string",
-            "pattern": "^\\S.* [1-9][0-9]*$"
+            "pattern": "^\\S.* [1-9][0-9]*(: *[A-Za-z0-9_]+( +[A-Za-z0-9_]+)*)?$"
           }
         }
       ]
@@ -206,6 +213,86 @@
         "streaming"
       ]
     },
+    "release": {
+      "description": "what the finished track says about itself: `artist`, `label`, `artwork` and the other fields of REQ-MST-12",
+      "x-default": "the brief's `name` as its title, its heaviest style as its genre, and the track's key",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "description": "its title, without the mix",
+          "type": "string"
+        },
+        "artist": {
+          "description": "who made it, as an artist is named",
+          "type": "string"
+        },
+        "album": {
+          "description": "the release, EP or single it is on",
+          "type": "string"
+        },
+        "album_artist": {
+          "description": "whose album that is, when it isn't the artist's",
+          "type": "string"
+        },
+        "track": {
+          "description": "its number there",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "genre": {
+          "description": "one word or two, from a small set that a DJ sorts by",
+          "type": "string"
+        },
+        "label": {
+          "description": "who puts it out",
+          "type": "string"
+        },
+        "year": {
+          "description": "the year it came out",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 9999
+        },
+        "bpm": {
+          "description": "its tempo, when it isn't the score's",
+          "type": "number",
+          "minimum": 20,
+          "maximum": 400
+        },
+        "key": {
+          "description": "its key, such as `\"A minor\"`",
+          "type": "string",
+          "pattern": "^[A-G][#b]? (major|minor)$",
+          "title": "a key such as \"A minor\" or \"F# major\""
+        },
+        "remixer": {
+          "description": "who remixed it",
+          "type": "string"
+        },
+        "original_artist": {
+          "description": "who made what it remixes",
+          "type": "string"
+        },
+        "original_title": {
+          "description": "and what that is called",
+          "type": "string"
+        },
+        "comment": {
+          "description": "a note for whoever plays it",
+          "type": "string"
+        },
+        "mix": {
+          "description": "which mix it is, shown in parentheses after the title",
+          "type": "string"
+        },
+        "artwork": {
+          "description": "an image, by its path from the project's folder or from `~`",
+          "type": "string"
+        }
+      }
+    },
     "played": {
       "description": "played, not programmed (REQ-BEN-20)",
       "x-default": "`true`",
@@ -225,7 +312,7 @@
       }
     },
     "parts": {
-      "description": "pinned parts: a part's id for a role, everywhere or in one section (`bass = \"...\"`, `drop.lead = \"...\"`)",
+      "description": "pinned parts: a part's id for a role, or a list of its pattern and its sound, everywhere or in one section (`bass = \"...\"`, `drop.lead = [\"pattern/...\", \"sound/...\"]`); a drum's pattern pinned to a bass line is the rhythm it plays in (REQ-ASM-12)",
       "x-default": "none",
       "type": "object",
       "additionalProperties": {
@@ -236,19 +323,73 @@
             "minLength": 1
           },
           {
+            "title": "a list of the role's parts",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
             "title": "a section's roles and their parts' ids",
             "type": "object",
             "minProperties": 1,
             "additionalProperties": {
+              "oneOf": [
+                {
+                  "title": "a part's id for the role",
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "title": "a list of the role's parts",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "tags": {
+      "description": "words a role's parts should carry, everywhere or in one section (`bass = [\"rolling\"]`, `intro.kick = [\"sparse\"]`), or the mix or the form",
+      "x-default": "none",
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "title": "words such as [\"rolling\", \"dark\"]",
+            "type": "array",
+            "minItems": 1,
+            "items": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "title": "a section's roles and their words",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         ]
       }
     },
     "knobs": {
-      "description": "knob values Dean kept (REQ-PRT-04), by role and parameter, everywhere or in one section",
+      "description": "knob values by role and parameter, everywhere or in one section: a number holds, a list of values turns evenly through the section, and [bar, value] points turn as they say (REQ-ASM-13); the mix's sends and `master` have knobs too, and values Dean keeps go here (REQ-PRT-04)",
       "x-default": "none",
       "type": "object",
       "additionalProperties": {
@@ -262,11 +403,60 @@
               "type": "number"
             },
             {
+              "title": "values it turns through, or [bar, value] points",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "oneOf": [
+                  {
+                    "title": "a value",
+                    "type": "number"
+                  },
+                  {
+                    "title": "a point: [bar, value]",
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                ]
+              }
+            },
+            {
               "title": "a role's knobs in this section",
               "type": "object",
               "minProperties": 1,
               "additionalProperties": {
-                "type": "number"
+                "oneOf": [
+                  {
+                    "title": "a knob's value",
+                    "type": "number"
+                  },
+                  {
+                    "title": "values it turns through, or [bar, value] points",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "title": "a value",
+                          "type": "number"
+                        },
+                        {
+                          "title": "a point: [bar, value]",
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
               }
             }
           ]

@@ -1,0 +1,17 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "sub"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["warm"]
+why = "A sine with a little filtered saw on top: the weight under a bass that is played by hand."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+pitched = true
+
+[body]
+params = { cutoff = 130, resonance = 0.0, envmod = 0.25, sub = 1.1, glide = 0.03, accent = 0.4 }
+
+[body.sound]
+role = "sub"
+synth = "mph_bass"
+why = "a sine with a little filtered saw on top"

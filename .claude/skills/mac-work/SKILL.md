@@ -8,8 +8,11 @@ description: Run checks, renders, Renoise, Demucs or the catalogue on Dean's Mac
 Code is changed and checked in a cloud copy of the repo, on its own branch
 (REQ-PRC-06). Anything that needs Renoise, Demucs, SuperCollider with Dean's
 plugins, the Keychain or Dean's samples runs on Dean's Mac over Remote Control, after
-the branch is pushed. To Dean, Remote Control is "a Claude Code session on your
-Mac, started from the thread".
+the branch is pushed. So does a long run that needs none of them, such as the
+whole test suite or anything over 10 minutes: Dean chose the Mac over the cloud
+for those (2026-12-22). If the Mac can't be reached, run it in the cloud and
+say so. To Dean, Remote Control is "a Claude Code session on your Mac, started
+from the thread".
 
 ## Where things are
 
@@ -42,10 +45,16 @@ Mac, started from the thread".
   (a fetch run with `-C <checkout>` writes FETCH_HEAD in the checkout, where
   the worktree can't see it). A restart empties `/tmp`, so recreate it when
   it's gone.
+- Dean can hear and rate a branch's takes before it is merged: render them
+  from the worktree, then give Dean `cd /tmp/mph-<name> && uv run mph app
+  --port 8770`. That Booth uses Dean's own library and keeps the ratings in
+  it, beside any Booth from the checkout, which doesn't know a new project
+  yet. Don't do it for a branch that changes the catalogue's tables
+  (`src/mph/catalogue/db.py`), which the checkout has to read afterwards.
 - The scripts take a ref and make their own temporary worktree:
   - `scripts/mac-check [REF]`: doctor, every pre-commit hook, then every test,
     those marked `tools` and `macos` too. Any skip fails it (REQ-ENG-08). It
-    takes about 5 minutes. Run it before merging anything that touches
+    takes about 15 minutes. Run it before merging anything that touches
     renders, the Renoise bridge or the Keychain. If Dean merged before it
     ran, run it on `origin/main`. It runs Booth's browser tests in Google
     Chrome too (or Playwright's Chromium, which `uv run playwright install
@@ -79,8 +88,22 @@ Mac, started from the thread".
 ## Rendering
 
 - `uv run mph bench render BM-ID ... [--engine renoise|supercollider] [--variant
-  TAKE] [--force-rerender]`, from the checkout or worktree whose code should
-  render. A passed take with nothing changed is skipped (REQ-BEN-14).
+  TAKE] [--stems] [--force-rerender]`, from the checkout or worktree whose code
+  should render. A passed take with nothing changed is skipped (REQ-BEN-14).
+- Render trials: without `--stems` a render is its master alone (REQ-BEN-26).
+  Dean, 2026-12-23: "except for final delivery don't render stems/parts because
+  they are so time consuming." `--stems` is for a benchmark's own measurements;
+  a finished track is rendered in full once, by `uv run mph deliver BM-ID
+  [--variant TAKE]`, which stops if a check fails, tags the file for a CDJ and saves
+  the bundle in `~/Documents` (REQ-MST-02).
+- Two scripts measure Renoise masters, with Renoise closed and this code's bridge
+  installed: `scripts/renoise_master.py BM-ID` finds the Bus Compressor's threshold
+  and the Maximizer's boost in one run, and prints the lines for `[master]`
+  (REQ-MST-01); `scripts/delivery_paths.py` renders BM-MST-01 out of Renoise two
+  ways and compares them (BM-MST-03, ADR-0003). Each setting tried is one more
+  render of the take, so give a whole track two or three of each
+  (`--thresholds=-24,-16 --boosts=9,12`; the `=` keeps the minus from being read as
+  an option).
 - A Renoise take needs that code's bridge tool. Close Renoise, run `uv run mph
   renoise install` from the worktree, render, then put back the tool Dean's
   checkout uses (run `uv run mph renoise install` from that checkout), as
@@ -114,14 +137,18 @@ Mac, started from the thread".
   keeps its sounds in `data_dir/matches/PROJECT/MATCH/TIME/` (two to five
   short WAVs) and, once a newer run finishes, only its `report.json`. A
   reference may be private: never copy `reference.wav` anywhere.
-- **Disk.** The Mac's disk is nearly full (98 to 100% in November 2026, with
-  3.8 GiB free on 2026-11-22). Check `df -h ~` before any long render or
-  mac-check, and stop and tell Dean the numbers if a job won't fit. Sizes at
-  96 kHz float:
+- **Disk.** The Mac's disk was nearly full through November 2026 (3.8 GiB free
+  on 2026-11-22) and had 49 GiB free on 2026-12-22. Check `df -h ~` before any
+  long render or mac-check, and stop and tell Dean the numbers if a job won't
+  fit. Sizes at 96 kHz float:
   - a block of about a minute peaks under 1.1 GB;
   - a whole 8-minute track keeps about 0.37 GB per stem plus the master, and
     a SuperCollider take peaks near twice that, with three 10-channel work
     files;
+  - Acid clave, 38 voices over 5:30 at 48 kHz, peaks near 11.4 GB in full and
+    keeps 5, and `mph deliver` puts as much again in its bundle. A render in
+    SuperCollider that the disk has no room for says so before it starts
+    (REQ-TRK-06);
   - estimate from the newest render folder of the same benchmark.
 - A mac-check of a branch older than PR #62 leaves about 2.5 GB in
   `$TMPDIR/pytest-of-dean`; clear it afterwards.

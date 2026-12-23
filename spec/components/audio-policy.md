@@ -45,8 +45,12 @@ stems from SuperCollider NRT. For Renoise renders, the null test of two
 renders is below -120 dBFS. A mastered take's two renders for it leave the
 Maximizer off (REQ-MST-01), so the test holds the mix before the limiter,
 and its note says so; a SuperCollider take mastered by mph's limiter
-(REQ-MST-08) compares its master from before the limiter, and says so too. A score's own chance (REQ-BEN-20) and its humanised
-velocities are drawn from its seed, so they repeat too.
+(REQ-MST-08) compares its master from before the limiter, and says so too. A
+score's own chance (REQ-BEN-20) and its humanised velocities are drawn from its
+seed, so they repeat too.
+
+A synth's noise repeats wherever it plays: each hit and each note seeds a random
+generator that no other sound uses until it has died away.
 
 A voice whose sound plays by chance that can't be seeded (a plug-in that
 seeds its randomness from the clock, say, REQ-REN-15) may still be used when it is the
@@ -66,9 +70,15 @@ fresh audio (REQ-RET-08).
   samples differing, and at -60.4 dBFS through the club master's (boost
   12 dB), with 1,196,495 (Dean's Mac, 2026-12-12). What the test is for,
   that a difference between two versions is the change, is the mix's to
-  keep; Renoise's Maximizer is the same device in every take.
+  keep; Renoise's Maximizer is the same device in every take. Two synths on
+  one random generator each get every other number, so neither sounds as it
+  does alone: drum hits shared 64 between them, and in Acid clave, whose 38
+  voices start 64 sounds in about a second, shaker hits drew from the ride's
+  and the rain's before those had died away. They no longer matched their
+  template: one was 0.78 of its level off (2026-12-23).
 - **Verify:** measure (and a test that a mastered take's null renders leave
-  the Maximizer off)
+  the Maximizer off, and one that no hit shares a generator with a sound that
+  still rings)
 
 ### REQ-AUD-06: No empty bytes
 Deliverables carry no padding beyond the spec. A render starts at the first

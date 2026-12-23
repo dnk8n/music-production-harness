@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from mph.bench import score
+from mph.bench import projects, score
 from mph.bench.score import ScoreError
 
 SPEC_DIR = Path(__file__).resolve().parents[2] / "spec"
@@ -21,6 +21,13 @@ def spec_sections() -> dict[str, str]:
     }
 
 
+def specced() -> list[str]:
+    """The benchmarks the spec describes: all but those `mph assemble` made, which
+    their project's brief does (REQ-PRC-01; tests/brief/test_examples.py)."""
+    chosen = projects.current()
+    return [b for b in chosen.available() if chosen.owner(b).spec != projects.BRIEF_FILE]
+
+
 def spec_grid(section: str) -> dict[str, str]:
     block = re.search(r"```\n(.*?)```", section, re.DOTALL)
     rows = {}
@@ -31,7 +38,7 @@ def spec_grid(section: str) -> dict[str, str]:
 
 
 @pytest.mark.req("REQ-BEN-04")
-@pytest.mark.parametrize("benchmark_id", score.available())
+@pytest.mark.parametrize("benchmark_id", specced())
 def test_scores_match_the_spec(benchmark_id: str) -> None:
     section = spec_sections()[benchmark_id]
     loaded = score.load(benchmark_id)
@@ -53,7 +60,7 @@ def test_scores_match_the_spec(benchmark_id: str) -> None:
 @pytest.mark.req("REQ-BEN-02")
 def test_every_score_has_a_written_expectation() -> None:
     sections = spec_sections()
-    for benchmark_id in score.available():
+    for benchmark_id in specced():
         section = sections[benchmark_id]
         assert "Hear:" in section and "**Why:**" in section and "**Verify:**" in section
 
@@ -337,7 +344,10 @@ def test_a_melodic_voice_plays_notes_with_303_slides() -> None:
     # A slide before a rest just holds; so does one on the last step of the score.
     assert not found[9].tie and found[9].length_s == pytest.approx(step)
     assert not found[15].tie and found[15].length_s == pytest.approx(step)
-    assert {e.kind for e in (found[2], found[0])} == {(0, 48, True, ""), (0, 36, False, "")}
+    assert {e.kind for e in (found[2], found[0])} == {
+        (0, 48, True, "", ()),
+        (0, 36, False, "", ()),
+    }
 
 
 @pytest.mark.parametrize(
@@ -378,7 +388,7 @@ def test_melodic_variants_change_synth_controls() -> None:
 
 
 @pytest.mark.req("REQ-BEN-11")
-@pytest.mark.parametrize("benchmark_id", score.available())
+@pytest.mark.parametrize("benchmark_id", specced())
 def test_every_score_names_the_project_it_is_written_under(benchmark_id: str) -> None:
     text = next(
         s.read_text("utf-8") for s in SPECS if f"### {benchmark_id}:" in s.read_text("utf-8")
@@ -451,14 +461,18 @@ def test_variants_can_change_a_drum_grid_or_the_feel() -> None:
 @pytest.mark.req("REQ-TRK-01")
 @pytest.mark.parametrize(
     ("benchmark_id", "digest"),
-    [("BM-DRUM-01", "a04d3a85636c9254"), ("BM-BASS-01", "e7de9642d67aaa1b")],
+    [
+        ("BM-DRUM-01", "a04d3a85636c9254"),
+        ("BM-BASS-01", "e7de9642d67aaa1b"),
+        ("BM-LTFS-05", "a6050cd4482b9877"),  # a track, with sends and automation
+    ],
 )
 def test_score_hashes_stay_put_when_a_new_field_keeps_its_default(
     benchmark_id: str, digest: str
 ) -> None:
     # Renders and Dean's verdicts are filed under these hashes, so a new score
-    # field (feel, sidechain, sections, clips, an excerpt's lead) must leave
-    # scores that don't use it hashed as before.
+    # field (feel, sidechain, sections, clips, an excerpt's lead, knobs, a send's
+    # settings that move) must leave scores that don't use it hashed as before.
     assert score.load(benchmark_id).digest() == digest
 
 

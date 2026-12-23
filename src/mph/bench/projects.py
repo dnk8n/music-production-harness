@@ -26,6 +26,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from mph import release
 from mph.bench import ideas
 from mph.config import Config
 
@@ -36,6 +37,7 @@ BRIEF_FILE = "brief.toml"  # what to make (spec/components/briefs.md, REQ-BRF-01
 ASSEMBLED_FILE = "assembled.toml"  # what mph assemble made it from (REQ-ASM-02)
 NOT_SCORES = frozenset({PROJECT_FILE, BRIEF_FILE, ASSEMBLED_FILE})
 TEXT_KEYS = ("name", "about", "spec", "needs")
+RELEASE = "release"  # what its finished tracks say about themselves (REQ-MST-12)
 SUFFIX = ".toml"
 
 
@@ -55,6 +57,7 @@ class Project:
     needs: str = ""  # what it needs that the repo can't hold
     scores: tuple[str, ...] = ()  # benchmark ids, from the file names
     problem: str = ""  # why it can't be used, or ""
+    release: Mapping[str, Any] = field(default_factory=dict)  # with a table for a benchmark
 
     def path(self, benchmark_id: str) -> Path:
         return self.folder / f"{benchmark_id}{SUFFIX}"
@@ -168,15 +171,19 @@ def read(folder: Path, *, example: bool, on: bool = True) -> Project:
     plain = Project(folder.name, folder.name, folder, example, on, scores=scores)
     try:
         raw = tomllib.loads((folder / PROJECT_FILE).read_text("utf-8"))
-        unknown = sorted(set(raw) - set(TEXT_KEYS))
+        unknown = sorted(set(raw) - {*TEXT_KEYS, RELEASE})
         if unknown:
-            raise ProjectError(f"{PROJECT_FILE}: unknown keys {unknown} (it takes {TEXT_KEYS})")
+            takes = (*TEXT_KEYS, RELEASE)
+            raise ProjectError(f"{PROJECT_FILE}: unknown keys {unknown} (it takes {takes})")
+        if wrong := release.problems(raw.get(RELEASE, {}), tracks=scores):
+            raise ProjectError(f"{PROJECT_FILE}: {'; '.join(wrong)}")
         return replace(
             plain,
             name=_text(raw, "name") or plain.name,
             about=_text(raw, "about"),
             spec=_text(raw, "spec"),
             needs=_text(raw, "needs"),
+            release=raw.get(RELEASE, {}),
         )
     except (OSError, tomllib.TOMLDecodeError, ProjectError) as exc:
         return replace(plain, problem=f"has a {PROJECT_FILE} mph can't use: {exc}")

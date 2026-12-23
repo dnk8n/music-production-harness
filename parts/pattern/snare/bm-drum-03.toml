@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "snare"
-styles = { uk-garage = 1.0 }
+styles = { electro = 1.0, uk-garage = 1.0 }
 why = "The snare of BM-DRUM-03, UK garage 2-step (renoise)."
 bpm = 132.0
 swing = 0.62

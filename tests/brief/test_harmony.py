@@ -1,0 +1,145 @@
+"""A track's key, and how its pitched parts move to it (spec/components/briefs.md:
+REQ-ASM-09)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from mph.brief import harmony
+from mph.catalogue.names import SHARP_NAMES
+from mph.parts.registry import Part
+from tests.brief import samples
+from tests.brief.samples import grid, line, registry_of, sound
+
+ALL = " ".join(["x"] * 16)
+HELD = "x" + " -" * 15
+
+
+def scale(root: str) -> str:
+    """Sixteen notes that say plainly which minor key they are in."""
+    notes = {
+        "A": "A2 A2 A2 C3 E3 E3 A2 D3 F3 E3 C3 A2 G2 A2 E3 A2",
+        "C": "C3 C3 C3 D#3 G3 G3 C3 F3 G#3 G3 D#3 C3 A#2 C3 G3 C3",
+        "D": "D3 D3 D3 F3 A3 A3 D3 G3 A#3 A3 F3 D3 C3 D3 A3 D3",
+    }
+    return notes[root]
+
+
+def tune(role: str, root: str, take: str) -> Part:
+    return line(role, f"in-{root.lower()}-{take}", scale(root), ALL, take=take)
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_parts_played_together_play_as_they_were_written() -> None:
+    bass, stabs = tune("bass", "A", "one"), tune("stabs", "A", "one")
+    assert harmony.of(None, [bass, stabs]) == harmony.Harmony()
+    kick = samples.grid("kick", "four")
+    assert harmony.of("A minor", [kick]) == harmony.Harmony("A minor")  # a drum has no key
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_the_bass_sets_the_key_and_the_rest_move_to_it() -> None:
+    bass, stabs, organ = (
+        tune("bass", "A", "one"),
+        tune("stabs", "C", "two"),
+        tune("organ", "D", "x"),
+    )
+    found = harmony.of(None, [stabs, bass, organ])
+    assert found.key == "A minor"
+    assert dict(found.moves) == {bass.id: 0, stabs.id: -3, organ.id: -5}
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_parts_of_one_take_move_as_one() -> None:
+    """The stabs alone fit the key best where they are, but they go with their bass."""
+    bass = tune("bass", "C", "two")
+    stabs = line("stabs", "one-chord", " ".join(["C3"] * 16), ALL, take="two")
+    joined = tune("organ", "C", "three")
+    linked = samples.part("pattern", "strings", "x", dict(joined.body), take="three")
+    assert [len(f) for f in harmony.families([bass, joined, stabs, linked])] == [2, 2]
+    found = harmony.of("A minor", [bass, stabs, joined, linked])
+    assert len(set(found.moves.values())) == 1 and found.moves[stabs.id] == -3
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_patterns_that_share_a_take_through_another_are_one_family() -> None:
+    a, b, c = (tune(r, "A", t) for r, t in (("bass", "one"), ("stabs", "two"), ("organ", "two")))
+    both = replace(a, id="pattern/pad/both", sources=(*a.sources, *b.sources))
+    assert len(harmony.families([a, b, c])) == 2
+    assert len(harmony.families([a, b, c, both])) == 1
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_the_briefs_key_moves_every_family_no_further_than_a_tritone() -> None:
+    bass = tune("bass", "A", "one")
+    for key, move in (("A minor", 0), ("C minor", 3), ("D# minor", -6), ("Eb minor", -6)):
+        assert harmony.of(key, [bass]).moves[bass.id] == move, key
+    with pytest.raises(ValueError, match="not a key"):
+        harmony.of("H minor", [bass])
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-PRT-01")
+def test_a_pattern_that_says_its_key_moves_from_it() -> None:
+    """An E flat triad fits A flat's key better than C minor's, but was written in it."""
+    held = " ".join(["D#4"] * 16)
+    guessed = line("strings", "held", held, HELD, take="one")
+    written = replace(guessed, id="pattern/strings/written", key="C minor", sources=())
+    chords = [replace(p, body={**p.body, "chord": [0, 4, 7]}) for p in (guessed, written)]
+    moves = harmony.of("C minor", chords).moves
+    assert moves[guessed.id] != 0 and moves[written.id] == 0
+    for key, move in (("D minor", 2), ("F# minor", -6), ("G minor", -5), ("Eb major", 0)):
+        assert harmony.of(key, chords[1:]).moves[written.id] == move, key
+    home = harmony.of(None, [replace(chords[1], role="bass"), chords[0]])
+    assert home.key == "C minor"  # the bass's own word for it
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_a_pitch_moves_to_the_nearest_note_of_its_keys_chord() -> None:
+    assert harmony.to_chord(440.0, "A minor") == (0, "A")
+    assert harmony.to_chord(440.0, "F major") == (0, "A")  # its third
+    assert harmony.to_chord(440.0, "F minor") == (-1, "G#")
+    assert harmony.to_chord(466.16, "D minor") == (-1, "A")  # its fifth
+    assert harmony.to_chord(125.0, "C minor") == (0.79, "C")  # between two notes
+    for hz in (55.0, 71.0, 320.0, 1000.0):  # never as far as half the widest gap, a fourth
+        assert all(abs(harmony.to_chord(hz, f"{t} minor")[0]) <= 2.5 for t in SHARP_NAMES)
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_a_synth_drum_that_rings_is_tuned_to_the_track() -> None:
+    drums = [grid(role, "four", take="one") for role in ("conga", "tom", "rim")]
+    synths = [sound(r, "synth", f"mph_{r}", take="one") for r in ("conga", "tom", "rim")]
+    asked = {"form": ["groove 16: conga tom rim"], "key": "C minor"}
+    found = {v.name: v for v in samples.assembled(registry_of(*drums, *synths), **asked).voices}
+    assert found["conga"].table["params"] == {"tune": -0.49}
+    assert found["tom"].table["params"] == {"tune": 0.79}
+    assert "params" not in found["rim"].table  # a click has no pitch
+    assert "tuned by -0.49 of a semitone, to the D# of C minor" in found["conga"].fitted
+    own = sound("conga", "synth", "mph_conga", take="one", body={"params": {"tune": 3}})
+    kept = samples.assembled(registry_of(drums[0], own), form=["groove 16: conga"], key="C minor")
+    assert kept.voices[0].table["params"] == {"tune": 3}
+    keyless = samples.assembled(registry_of(drums[0], synths[0]), form=["groove 16: conga"])
+    assert "params" not in keyless.voices[0].table
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_a_pitch_counts_for_as_long_as_it_sounds_with_its_whole_chord() -> None:
+    body = {"notes": " ".join(["A2"] * 16), "gate": HELD, "chord": [0, 3, 7]}
+    sounding = harmony.pitches(body)
+    assert [n for n, value in enumerate(sounding) if value] == [0, 4, 9]  # C, E and A
+    assert sounding[9] == 16  # a whole bar of sixteenths
+    twice = {**body, "gate": f"{HELD} | {'. ' * 15}.", "notes": " ".join(["A2"] * 32)}
+    assert harmony.pitches(twice)[9] == 8  # a bar, on average
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_moving_a_line_moves_every_note_and_nothing_else() -> None:
+    body = {"notes": "A1 C#2 | Bb3 B3", "gate": "x . | x x", "chord": [0, 3]}
+    assert harmony.transposed(body, 3)["notes"] == "C2 E2 | C#4 D4"
+    assert harmony.transposed(body, -2) == {**body, "notes": "G1 B1 | G#3 A3"}
+    assert harmony.transposed(body, 0) == body
+    sung = {"phrases": {"call": {"notes": "C3 D3", "gate": "x x"}, "rest": {"gate": ". ."}}}
+    moved = harmony.transposed(sung, 2)["phrases"]
+    assert moved == {"call": {"notes": "D3 E3", "gate": "x x"}, "rest": {"gate": ". ."}}

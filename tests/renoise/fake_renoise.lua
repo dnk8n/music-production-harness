@@ -64,6 +64,12 @@ local function decibels(value) -- already in dB, as the Maximizer's are
   return string.format("%.3f dB", value)
 end
 
+local function rounded(format) -- as the Bus Compressor shows its own
+  return function(value)
+    return string.format(format, value)
+  end
+end
+
 local function plain_ms(value) -- already in ms
   return string.format("%.3f ms", value)
 end
@@ -193,6 +199,17 @@ local DEVICES = {
       found[#found + 1] = { t .. "R Sync Time", 0, 255, 3, 1, whole }
     end
     return found
+  end,
+  -- As Renoise 3.5.4 lists it (Dean's Mac, 2026-12-23).
+  ["Audio/Effects/Native/Bus Compressor"] = function()
+    return {
+      { "Threshold", -60, 0, -12, 0, rounded("%.2f dB") },
+      { "Ratio", 1, 20, 1.25, 0, rounded("%.3f :1") },
+      { "Attack", 0.1, 1000, 0.5, 0, rounded("%.2f ms") },
+      { "Release", 1, 2000, 50, 0, rounded("%.2f ms") },
+      { "Makeup", 0, 30, 0, 0, rounded("%.2f dB") },
+      { "Knee", 0, 30, 10, 0, rounded("%.2f dB") },
+    }
   end,
   -- As Renoise 3.5.4 lists it (renoise-check, 2026-12-12).
   ["Audio/Effects/Native/Maximizer"] = function()
@@ -946,7 +963,13 @@ function fake.new_song(file_name)
     end
     fake.play_blocks(true)
     fake.renders[#fake.renders + 1] =
-      { file = file, active = active, rate = options.sample_rate, devices_on = on }
+      {
+        file = file,
+        active = active,
+        rate = options.sample_rate,
+        bits = options.bit_depth,
+        devices_on = on,
+      }
     local handle = assert(io.open(file, "w"))
     handle:write(table.concat(active, ","))
     handle:close()

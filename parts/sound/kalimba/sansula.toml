@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "kalimba"
+styles = { electro = 0.8, acid-house = 0.8, afro-house = 1.0 }
+tags = ["recording"]
+why = "One soft note of a sansula, a thumb piano on a frame drum, which plays the whole tune."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Sansula by cabled_mess, https://freesound.org/s/380731/"
+bpm = 128.0
+pitched = true
+
+[body]
+params = { release = 0.4 }
+
+[body.sound]
+hash = "421e1c88168dcfcb20fd1a09225aa0457c16dd050e0c5aa3bf186270671e4568"
+from = "freesound 380731"
+role = "kalimba"
+root = "C5"
+cents = -3
+why = "One soft note of a sansula, a thumb piano on a frame drum, which plays the whole tune."

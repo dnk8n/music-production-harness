@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "sax_b"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "The same soprano sax answers itself."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "08010701.wav by uauaua, https://freesound.org/s/46683/"
+bpm = 128.0
+
+[body]
+seconds = 2.2
+params = { rate = 1.0293, attack = 0.004, release = 0.12 }
+
+[body.sound]
+hash = "cfa4402c9f52d0340ef6ff4de631dbed14700b2b6dc4d467adbd9bdc5f84c4da"
+from = "freesound 46683"
+role = "sax"
+start = 2.033
+why = "The same soprano sax answers itself."

@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "vocal"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "The same woman's longer question about dreams."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Dream Female Spoken Word by Sample_Me, https://freesound.org/s/610527/"
+bpm = 128.0
+
+[body]
+
+[body.sound]
+hash = "ee87fd7126562c703564a7ce5ac667d9b576902c947fd9af8b02d376f978340d"
+from = "freesound 610527"
+role = "vocal"
+why = "The same woman's longer question about dreams."

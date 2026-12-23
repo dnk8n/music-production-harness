@@ -1,0 +1,72 @@
+"""Whether a track's fullest section is full (spec/components/briefs.md, REQ-ASM-14).
+
+A beat by itself leaves the room empty between its hits, however good it is. What
+fills it is a floor under it, something held in the middle and something fine on
+top. ``thin`` looks for the three in the section where the most voices play, and
+says which of them nobody there plays.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from mph.bench.score import HOLD, STEPS, VELOCITY, bars_of
+from mph.brief import harmony
+from mph.brief.assembly import Voice
+from mph.brief.forms import Section
+
+LOW = 48  # C3: a line that goes under it is a floor, and one that goes over it a middle
+HELD = STEPS // 2  # sixteenths: longer than a beat leaves empty
+FINE = STEPS // 2  # hits a bar: eighths, at least
+TOPS = frozenset({"chh", "ohh", "hat", "shaker", "ride", "tamb", "cymbal"})
+LOOP = "loop"  # the tag of a pattern that strikes a played loop
+MISSING = {
+    "floor": "there's no bass under the beat: a bass, a sub or an 808's line would carry it",
+    "middle": "nothing is held between the hits: a pad, strings or a long recording would "
+    "fill the room there",
+    "top": "nothing fine plays on top: a hat, a shaker or a ride in eighths or sixteenths would "
+    "keep it moving",
+}
+
+
+def thin(voices: Sequence[Voice], sections: Sequence[Section], bpm: float) -> tuple[str, ...]:
+    """What nobody plays in the track's fullest section, in words."""
+    counts = [sum(n in voice.sections for voice in voices) for n in range(len(sections))]
+    fullest = counts.index(max(counts))
+    here = sections[fullest]
+    has = {part for v in voices if fullest in v.sections for part in _gives(v, bpm)}
+    where = f"{here.name} (bars {here.first} to {here.last}), its fullest section"
+    return tuple(f"in {where}, {words}" for part, words in MISSING.items() if part not in has)
+
+
+def _gives(voice: Voice, bpm: float) -> set[str]:
+    """Which of a floor, a middle and a top a voice is."""
+    table, found = voice.table, set[str]()
+    lines = [line for line in harmony.lines(table) if "notes" in line]
+    if lines:
+        low, high = harmony.reach(table)
+        found |= {"floor"} if low < LOW else set()
+        found |= {"middle"} if high >= LOW and max(map(_held, lines)) >= HELD else set()
+    elif float(table.get("seconds", 0.0)) >= HELD * 60 / bpm / 4:  # a long recording
+        found.add("middle")
+    if voice.role in TOPS and (LOOP in voice.pattern.part.tags or _hits(table) >= FINE):
+        found.add("top")
+    return found
+
+
+def _held(line: Mapping[str, Any]) -> int:
+    """The longest a line holds a note, in sixteenths."""
+    longest = run = 0
+    for symbol in (s for bar in bars_of(str(line.get("gate", ""))) for s in bar):
+        run = run + 1 if symbol == HOLD and run else int(symbol in VELOCITY)
+        longest = max(longest, run)
+    return longest
+
+
+def _hits(table: Mapping[str, Any]) -> float:
+    """How often a drum plays in a bar, its ghost and maybe notes too."""
+    if pulse := int(table.get("pulse", 0)):
+        return STEPS / pulse
+    bars = bars_of(str(table.get("grid", "")))
+    return sum(symbol != "." for bar in bars for symbol in bar) / max(len(bars), 1)

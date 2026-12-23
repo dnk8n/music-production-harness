@@ -8,3 +8,11 @@ Renoise song."""
 spec = "spec/tracks/love-train.md"
 needs = """Nothing the repo can't hold: SuperCollider for the supercollider takes and Renoise \
 for the renoise takes. No samples, recordings or keys."""
+
+# What the finished track says about itself (spec/components/mastering.md, REQ-MST-12).
+[release]
+title = "Loco Motion"  # Dean's name for it, on the file tagged by hand on 2026-12-13 (#94)
+genre = "Detroit techno"
+key = "C major"
+original_title = "Love Train"
+original_artist = "PillowTalk x Soul Clap"

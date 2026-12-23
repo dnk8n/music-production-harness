@@ -190,8 +190,7 @@ def test_deans_examples_need_only_free_sounds_and_his_two_stems(tmp_path: Path) 
     every = [score.load(b) for b in score.available()]
     found = fill.plan(every, None, tmp_path)
     assert {r.hash[:12] for r in found.recordings} == {"c2b24168a2cb", "4ed4ea4d21f7"}
-    unrenderable = {(n.role, n.form) for n in found.needs if not n.meanwhile}
-    assert unrenderable == {("break", "loop")}  # a 909-style synth stands in for the ride
+    assert [n.role for n in found.needs if not n.meanwhile] == []  # a synth stands in for each
     breaks = next(n for n in found.needs if n.role == "break")
     assert breaks.query == "breakbeat loop" and breaks.filters == ("duration:[1 TO 30]",)
     assert found.voices == found.synths + found.covered + found.missing
@@ -213,7 +212,97 @@ def test_a_pinned_sound_or_recording_that_is_here_covers_its_voice(tmp_path: Pat
         conn.close()
 
 
+PIN = "ab" * 32  # the hash a score pins, which no test's catalogue has
+NAMED = f""", hash = "{PIN}", why = "it knocks", from = "freesound {{}}\""""
+
+
+@pytest.mark.req("REQ-PRJ-05")
+def test_a_sound_the_score_names_is_listed_by_its_id_not_searched_for(tmp_path: Path) -> None:
+    projects.use(projects.Settings(examples=False, folders=(tmp_path / "mine",)))
+    groove(tmp_path / "mine", NAMED.format(7))
+    loaded = [score.load("BM-GRV-00")]
+    conn = db.connect(tmp_path / "data" / db.FILENAME)
+    try:
+        add_sample(conn, tmp_path / "lib", "Kick.wav", [("role", "kick")])  # any other kick
+        found = fill.plan(loaded, conn, tmp_path / "data")
+    finally:
+        conn.close()
+    assert [n.role for n in found.needs] == ["crash"]
+    assert found.named == (fill.Named("freesound", "7", ("BM-GRV-00 kick",), "mph_kick"),)
+    assert (found.covered, found.missing) == (0, 2)  # another kick isn't the one it names
+    assert json.loads(json.dumps(found.to_dict()))["named"] == [
+        {"source": "freesound", "id": "7", "voices": ["BM-GRV-00 kick"], "meanwhile": "mph_kick"}
+    ]
+
+
+@pytest.mark.req("REQ-PRJ-05")
+def test_the_acid_clave_track_names_every_sound_it_needs() -> None:
+    """A fresh clone hears what Dean heard: nothing is left to a search."""
+    tracks = [score.load("BM-ACL-05"), score.load("BM-ACL-01")]
+    found = fill.plan(tracks, None, Path("/nowhere"))
+    assert found.needs == () and found.recordings == ()
+    assert len(found.named) >= 5 and all(n.source == "freesound" for n in found.named)
+    assert all(n.meanwhile for n in found.named)  # and it plays without them
+
+
 # --- fetching (REQ-PRJ-05) -----------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-PRJ-05")
+@pytest.mark.req("REQ-CAT-07")
+def test_fill_fetches_the_named_sounds_by_id_in_one_search(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mine = tmp_path / "mine"
+    folder = groove(mine, NAMED.format(7))
+    other = GROOVE.format(words=NAMED.format(8)).replace("BM-GRV-00", "BM-GRW-00")
+    (folder / "BM-GRW-00.toml").write_text(other)
+    cfg = cfg_with(tmp_path, {"projects": {"examples": False, "folders": [str(mine)]}})
+    assert fill_run(cfg) == 0
+    out = capsys.readouterr().out
+    assert "the score says where to get it" in out
+    assert "freesound 7        plays mph_kick meanwhile: BM-GRV-00 kick" in out
+    assert "fetch the ones the scores name and up to 2 for each search from freesound" in out
+    http = freesound_http()
+    calls, analyse = analysed_as("oneshot")
+    store = FakeStore(dict(KEYS))
+    assert fill_run(cfg, "--yes", "--limit", "1", store=store, http=http, analyse=analyse) == 1
+    named, crash = [parse_qs(urlsplit(url).query, keep_blank_values=True) for url in http.gets]
+    assert named["query"] == [""] and "id:(7 OR 8)" in named["filter"][0]
+    assert '"Creative Commons 0" OR "Attribution"' in named["filter"][0]  # only free ones
+    assert "duration" not in named["filter"][0]  # it is the sound, however long
+    assert crash["query"] == ["crash cymbal"]
+    out = capsys.readouterr().out
+    assert "the ones the scores name: 1 found, 0 failed" in out
+    assert "still missing: freesound 8" in out and "still missing: freesound 7" not in out
+    assert len(calls) == 1
+    conn = db.connect(tmp_path / "data" / db.FILENAME)
+    try:  # the preview isn't the file the score pins: it plays, and the kit says so
+        voice = score.load_text((folder / "BM-GRV-00.toml").read_text()).voice("kick")
+        assert kit.covered(conn, tmp_path / "data", voice)
+    finally:
+        conn.close()
+
+
+@pytest.mark.req("REQ-PRJ-05")
+def test_a_sound_named_at_one_source_isnt_looked_for_at_another(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mine = tmp_path / "mine"
+    folder = groove(mine, NAMED.format(7))
+    text = (folder / "BM-GRV-00.toml").read_text()
+    crash = text.index("[voices.crash]")
+    (folder / "BM-GRV-00.toml").write_text(text[:crash] + text[text.index("[voices.pad]") :])
+    cfg = cfg_with(tmp_path, {"projects": {"examples": False, "folders": [str(mine)]}})
+    http = FakeHttp()
+    assert fill_run(cfg, "--from", "archive", http=http) == 0
+    out = capsys.readouterr().out
+    assert "nothing to fetch from archive: the scores name sounds at freesound" in out
+    assert "add --yes" not in out
+    assert fill_run(cfg, "--yes", "--from", "archive", http=http) == 1
+    assert http.gets == [] and http.downloads == []
+    out = capsys.readouterr().out
+    assert "still missing: freesound 7" in out and "the ones the scores name" not in out
 
 
 @pytest.mark.req("REQ-PRJ-05")

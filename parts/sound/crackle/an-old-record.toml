@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "crackle"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "The crackle of an old record, quiet enough to be felt more than heard."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "CRACKLE (7).wav by DefySolipsis, https://freesound.org/s/531437/"
+bpm = 128.0
+
+[body]
+seconds = 15
+gain_db = -5
+params = { attack = 0.005, release = 1.5 }
+
+[body.sound]
+hash = "2810ee33b0bba27e306cfc41b1ed5823600488d05387f6f1333a727451466d36"
+from = "freesound 531437"
+role = "place"
+start = 1
+why = "The crackle of an old record, quiet enough to be felt more than heard."

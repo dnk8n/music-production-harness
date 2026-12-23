@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2026-12-19. GitHub issues
+Where the work stands and what comes next, as of 2026-12-23. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -12,7 +12,7 @@ when an item ships or the order changes.
 | 1 | Spec, config, Keychain secrets, doctor and installers, CI | done |
 | 2 | Sample catalogue and search engine | done |
 | 3 | Benchmark kit and the listening page | most benchmarks built; effects, vocals and the rest of the north star to go |
-| 4 | Renoise bridge and mastering | bridge built for drums and arranged tracks; melodic parts in Renoise (#30) and mastering (#10) to go |
+| 4 | Renoise bridge and mastering | bridge built for drums and arranged tracks; mastering and delivery done (#10, 2026-12-23); melodic parts in Renoise (#30) to go |
 | 5 | The first track, a 13-minute piece in the north star palette | waits for step 3 |
 | later | Live performance from the laptop keyboard, then MIDI controllers | after full tracks render |
 
@@ -53,13 +53,33 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
    new|check`, parts as files, and `mph parts backfill`, with the styles
    each of Dean's scores fits. Before slice 3, Dean asked for step-by-step
    tutorials for each level (2026-12-21): [tutorials/](tutorials/README.md).
+   Slice 3 (2026-12-22) is `mph assemble`, with `--explain` and `mph brief
+   log`, and a project made from a brief,
+   [acid-clave](../examples/projects/acid-clave/README.md), whose block Dean
+   is to rate (REQ-ASM-08). Dean turned down the first one, which sounded too
+   much like the free remix, so a bass line now plays in a rhythm of its own
+   (REQ-ASM-12). Dean called acid-clave great and asked for vocals, a sound
+   from Freesound and more twisted effects, so a brief now turns knobs section
+   by section (REQ-ASM-13). Then Dean heard that mph's tracks "sound cold, one
+   dimensional and empty", and asked for a story told with real samples: so every
+   assembled track now gets a warm master made in stages, with a mono low end, and a
+   word when its fullest section has a hole in it (REQ-ASM-11, REQ-ASM-14), and
+   acid-clave is a finished track of 5:30 (2026-12-23). Slice 4 is next: parts
+   from the free remix (its fitted 909
+   kit, its mix), once Dean has rated its blocks; more bass lines, since the
+   parts hold three; forms other than the remix's; and a mix whose automation
+   can follow a form it didn't come with, so the `new-track` skill can write
+   every track as a brief (REQ-BRF-06).
 2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
 3. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).
 4. **#50** Effects benchmarks: delay throw, filter build, reverb wash, beat
-   repeat. Then **#30**: Renoise takes for the acid line and the sidechain.
+   repeat. Then **#30**: Renoise takes for the acid line and the sidechain,
+   and for what only SuperCollider plays so far: knobs that turn, a tune on a
+   recording, a strip's width, the chorus, the phaser, the drive and effects that
+   move.
 5. **#68** Remix 1 for everyone: a free version with no private sounds, so a
    fresh install can render the remix. Dean's answers (2026-11-15): CC-BY is
    fine, and two variants. Three PRs, in order:
@@ -75,9 +95,9 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
       clone renders it in SuperCollider, mastered, in about 3 minutes. Its
       follow-ups have their own issues: Renoise's own devices and automation
       toward the Detroit note, then the other blocks in Renoise (#82); the
-      lab's three missing picks (#81); kick 3 as a lead (#83); voices built
-      from Init Saw in the lab (#87); and a compressor before the
-      Maximizer (#91);
+      lab's three missing picks (#81); kick 3 as a lead (#83); and voices
+      built from Init Saw in the lab (#87). A compressor before the Maximizer
+      (#91) is built: its `club-glued` take waits for Dean's ear;
    2. the cleared-samples variant: vocal samples from Freesound and other
       free sources, with a command that fetches them and a track-analysis
       command;
@@ -91,12 +111,10 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
   own `scripts/kit-diff` on the Mac.
 - **#67** Resample samples with libsoxr instead of SuperCollider's cubic
   interpolation? Research, and Dean's call.
-- **#10** Mastering and delivery: one conversion and dither, loudness and
-  true-peak checks.
-- **#94** Tags in final AIFF exports that club CDJs (the CDJ-2000 and
-  CDJ-900) can read, filled in by mph where it knows them, with a form in
-  Booth to change them. Not now: the issue holds the context and the
-  research to do.
+- **#94** A form in Booth for what a finished file says about itself. The tags
+  are done (2026-12-23): `mph deliver` writes what mph knows and what `[release]`
+  says, and checks that every CDJ since the first CDJ-2000 can play the file
+  (REQ-MST-12, REQ-MST-13).
 - **#41** The sermon and talking drum benchmarks (blocked on #7 and #30).
 - **#9** Renoise plug-ins with an install check, and other ways to drive
   Renoise.

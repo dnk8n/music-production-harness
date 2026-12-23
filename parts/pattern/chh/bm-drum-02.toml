@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "chh"
-styles = { jersey-garage = 1.0 }
+styles = { jersey-garage = 1.0, speed-garage = 1.0 }
 why = "The chh of BM-DRUM-02, Jersey garage shuffle (renoise)."
 bpm = 122.0
 swing = 0.58

@@ -25,8 +25,10 @@ uv run mph brief check local-blend
 ```
 
 Each gap now ends "at level 2 a local agent loop may make it", where a
-level-1 brief's says a stand-in plays. The gaps are the agent's whole
-job: what mph already knows comes from the parts, at every level.
+level-1 brief's says what plays instead. The gaps are the agent's whole
+job: what mph already knows comes from the parts, at every level. Until the
+loop is built, `uv run mph assemble local-blend` makes what it would at
+level 1, stand-ins and all.
 
 ## 3. Know what the loop will do
 
@@ -53,8 +55,8 @@ refuses an endpoint that isn't on it, so only 127.0.0.1, ::1 or a local
 socket (REQ-BRF-04). The loop's parts and renders stay on your Mac like
 everything else mph makes.
 
-**Coming** in issue #79: `mph assemble` is slice 3, then forms and mixes
-from the remixes, the runner on Dean's Mac, knobs in Booth, and gap
+**Coming** in issue #79: forms and mixes from the remixes, the runner on
+Dean's Mac, knobs in Booth, and gap
 reports with Booth's brief form. The local agent loop, and decision models
 such as Jev choosing what to try next, come later in #79, each with spec
 items of its own ([briefs.md, "Later in #79"](../../../spec/components/briefs.md#later-in-79)).

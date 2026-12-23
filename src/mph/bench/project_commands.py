@@ -230,6 +230,11 @@ def _show_plan(found: fill.Plan, benchmarks: int) -> None:
         what = f"{need.role} {'loops' if need.form == fill.LOOP else 'one-shots'}"
         meanwhile = f"plays {need.meanwhile} meanwhile" if need.meanwhile else "can't render"
         print(f'  {what:<20} "{need.query}", {meanwhile}: {_named(need.voices)}')
+    if found.named:
+        print("missing, and the score says where to get it (free CC0, public domain or CC-BY):")
+    for sound in found.named:
+        meanwhile = f"plays {sound.meanwhile} meanwhile" if sound.meanwhile else "can't render"
+        print(f"  {sound.source} {sound.remote_id:<8} {meanwhile}: {_named(sound.voices)}")
     if found.recordings:
         print("recordings no placeholder can stand in for (scan your own copy):")
     for rec in found.recordings:
@@ -265,19 +270,64 @@ def cmd_fill(cfg: Config, args: argparse.Namespace, tools: Tools) -> int:
         if not path.exists():
             found = fill.plan(scores, None, cfg.data_dir)
             _show_plan(found, len(scores))
-            print("no catalogue yet, so every sound is missing: `mph catalogue scan` first")
+            print(
+                "no catalogue yet, so every sound is missing: `mph catalogue scan` first, "
+                "if you have samples of your own"
+            )
         else:
             with closing(db.connect(path)) as conn:
                 found = fill.plan(scores, conn, cfg.data_dir)
             _show_plan(found, len(scores))
-        if found.needs:
-            print(
-                f"nothing downloaded: add --yes to fetch up to {args.limit} for each "
-                f"from {args.source}"
-            )
+        if found.needs or found.named:
+            print(_offer(found, args.limit, args.source))
         return 0
     with closing(db.connect(path)) as conn:
         return _fetch_and_report(cfg, args, tools, conn, scores)
+
+
+def _names(found: fill.Plan, source: str) -> bool:
+    """Whether the scores name a sound at this source."""
+    return any(n.source == source for n in found.named)
+
+
+def _offer(found: fill.Plan, limit: int, source: str) -> str:
+    """What --yes would download from the source, in words."""
+    searched = f"up to {limit} for each search" if found.needs else ""
+    named = "the ones the scores name" if _names(found, source) else ""
+    what = " and ".join(filter(None, (named, searched)))
+    if not what:
+        elsewhere = " and ".join(dict.fromkeys(n.source for n in found.named))
+        return f"nothing to fetch from {source}: the scores name sounds at {elsewhere}"
+    return f"nothing downloaded: add --yes to fetch {what} from {source}"
+
+
+def _show_report(what: str, report: remote.FetchReport) -> None:
+    print(f"  {what}: {len(report.hashes)} found, {len(report.failed)} failed")
+    for line in report.failed[:SHOWN]:
+        print(f"    ! {line}")
+
+
+def _fetch(
+    cfg: Config,
+    args: argparse.Namespace,
+    tools: Tools,
+    conn: sqlite3.Connection,
+    found: fill.Plan,
+) -> list[str]:
+    """Download what the plan lacks and say how it went; the sounds' hashes."""
+    if args.source == "freesound":
+        connector, filters, note = _freesound(tools.store, tools.http)
+    else:
+        connector, filters, note = remote.Archive(tools.http), (), "whole items"
+    print(f"fetching from {args.source} ({note}) ...")
+    fetcher = remote.Fetcher(conn, tools.runner, tools.http, cfg.data_dir)
+    named = fill.fetch_named(found.named, connector, fetcher)
+    if _names(found, connector.name):
+        _show_report("the ones the scores name", named)
+    filled = fill.fetch(found.needs, connector, fetcher, conn, limit=args.limit, filters=filters)
+    for done in filled:
+        _show_report(f"{done.need.role} {done.need.form}", done.report)
+    return sorted({h for r in (named, *(f.report for f in filled)) for h in r.hashes})
 
 
 def _fetch_and_report(
@@ -289,33 +339,21 @@ def _fetch_and_report(
 ) -> int:
     found = fill.plan(scores, conn, cfg.data_dir)
     _show_plan(found, len(scores))
-    if not found.needs:
+    if not (found.needs or found.named):
         return 0
     try:
-        if args.source == "freesound":
-            connector, filters, note = _freesound(tools.store, tools.http)
-        else:
-            connector, filters, note = remote.Archive(tools.http), (), "whole items"
-        print(f"fetching from {args.source} ({note}) ...")
-        fetcher = remote.Fetcher(conn, tools.runner, tools.http, cfg.data_dir)
-        filled = fill.fetch(
-            found.needs, connector, fetcher, conn, limit=args.limit, filters=filters
-        )
+        hashes = _fetch(cfg, args, tools, conn, found)
     except remote.RemoteError as exc:
         print(exc, file=sys.stderr)
         return 2
-    hashes = sorted({h for f in filled for h in f.report.hashes})
-    for done in filled:
-        got = len(done.report.hashes)
-        print(f"  {done.need.role} {done.need.form}: {got} found, {len(done.report.failed)} failed")
-        for line in done.report.failed[:SHOWN]:
-            print(f"    ! {line}")
     if hashes:
         print(f"analysing {len(hashes)} sounds so the kit can find them ...")
         tools.analyse(conn, hashes)
-    still = fill.plan(scores, conn, cfg.data_dir).needs
-    for need in still:
-        print(f'  still missing: {need.role} {need.form} ("{need.query}")')
+    left = fill.plan(scores, conn, cfg.data_dir)
+    still = [f'{n.role} {n.form} ("{n.query}")' for n in left.needs]
+    still += [f"{n.source} {n.remote_id}" for n in left.named]
+    for what in still:
+        print(f"  still missing: {what}")
     print(
         "`mph catalogue credits` says who made each sound; CC-BY ones need that credit "
         "if you publish a render"

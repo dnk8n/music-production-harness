@@ -17,10 +17,12 @@ uv run mph bench render BM-DRUM-02              # every take of one pattern
 uv run mph bench serve                          # listen and rate
 ```
 
-Without a sample library every drum falls back to a SuperCollider synth,
-except BM-DRUM-09, which slices a breakbeat and needs a break loop with a
-known tempo. The fresh takes pin sounds from Dean's packs; elsewhere they
-search the catalogue instead and say so in the report.
+Without a sample library every drum falls back to a SuperCollider synth.
+BM-DRUM-09 slices a breakbeat: until your catalogue has a break loop with a
+known tempo, mph's own drums play its slices in SuperCollider, and its
+Renoise take waits for the loop (REQ-BEN-05). The fresh takes pin sounds
+from Dean's packs; elsewhere they search the catalogue instead and say so in
+the report.
 
 ## What Dean thought
 

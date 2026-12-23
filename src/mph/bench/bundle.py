@@ -49,11 +49,21 @@ class Bundle:
 
 
 @dataclass(frozen=True, slots=True)
+class Finished:
+    """A track's own file as `mph deliver` leaves it, named and tagged (REQ-MST-02)."""
+
+    name: str
+    path: Path
+    says: str  # what it says about itself, in a line
+
+
+@dataclass(frozen=True, slots=True)
 class Notes:
     """What the README says about the parts found while gathering them."""
 
     sounds: tuple[str, ...] = ()
     project: str = ""
+    finished: Finished | None = None
 
 
 def make(
@@ -63,12 +73,17 @@ def make(
     runner: Runner,
     conn: sqlite3.Connection | None,
     data_dir: Path,
+    finished: Finished | None = None,
 ) -> Bundle:
-    """The bundle of the take rendered into ``folder``."""
+    """The bundle of the take rendered into ``folder``, with its finished file in
+    place of the delivered one when it has one."""
     sounds, said = _sounds(report, conn, data_dir)
     project, about = _project(report, runner)
     entries = [*_rendered(folder), *sounds, *project]
-    text = readme(report, entries, Notes(tuple(said), about))
+    if finished is not None:
+        old = str(report["files"]["delivery"])
+        entries = [Entry(finished.name, finished.path), *(e for e in entries if e.name != old)]
+    text = readme(report, entries, Notes(tuple(said), about, finished))
     name = feedback.saved_name(dict(report), "")
     return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report))
 
@@ -206,7 +221,7 @@ def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     title = f"{named} ({take})"
     files = report.get("files", {})
     parts = [
-        f"# {title}\n\n{_summary(report)}\n\n## What's here\n\n{_table(report, entries)}",
+        f"# {title}\n\n{_summary(report)}\n\n## What's here\n\n{_table(report, entries, notes)}",
         _renoise(report) if files.get("project") else "",
         _supercollider(report) if files.get("supercollider") else "",
         "## Sound files\n\n" + "\n".join(notes.sounds) if notes.sounds else "",
@@ -222,6 +237,8 @@ def _summary(report: Mapping[str, Any]) -> str:
     checks = report.get("measurements", [])
     failed = sum(not c["passed"] for c in checks)
     verdict = "every check passed" if not failed else f"{failed} of {len(checks)} checks failed"
+    if report.get("trial"):  # REQ-BEN-26
+        verdict += " (it is a trial, its master alone, so nothing else was checked)"
     levels = report.get("levels", {})
     trim = float(report.get("delivery_gain_db") or 0.0)
     after = f", then {trim:+g} dB on the way out" if trim else ""
@@ -235,12 +252,15 @@ def _summary(report: Mapping[str, Any]) -> str:
     )
 
 
-def _table(report: Mapping[str, Any], entries: Sequence[Entry]) -> str:
+def _table(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) -> str:
     files = report.get("files", {})
+    own = (str(files.get("delivery", "")), "the take as delivered")
+    if notes.finished is not None:
+        own = (notes.finished.name, f"the finished track: {notes.finished.says}")
     have = {e.name.split("/")[0] for e in entries}
     rate = report.get("production_rate", "?")
     rows = [
-        (files.get("delivery", ""), "the take as delivered"),
+        own,
         ("master.wav", f"the master before delivery: 32-bit float, {rate} Hz"),
         ("stems/", "each voice alone"),
         ("sounds/", "each sound alone, as the listening page plays it"),
@@ -273,9 +293,13 @@ def _renoise(report: Mapping[str, Any]) -> str:
         if chancy
         else ""
     )
+    finished = ""
+    if report.get("mastering"):  # what mph does once Renoise is done (REQ-MST-01, REQ-MST-09)
+        did = " and ".join(filter(None, (_stages(report), "put the middle of its wave on zero")))
+        finished = f" It renders the master as it was before mph {did}."
     return (
         f"## Open it in Renoise\n\nOpen `{song}` in Renoise 3.5 or later to play it, change "
-        f"it by hand and render it. Its samples are inside the song.{needs}{chance}"
+        f"it by hand and render it. Its samples are inside the song.{needs}{chance}{finished}"
     )
 
 
@@ -284,6 +308,24 @@ def _delivered(report: Mapping[str, Any]) -> str:
     trim = float(report.get("delivery_gain_db") or 0.0)
     turned = f", turned {trim:+g} dB to keep its true peaks under the ceiling" if trim else ""
     return f"mph delivered it as a 48 kHz / 24-bit AIFF{turned}"
+
+
+# What each stage before the limiter did to a master (REQ-MST-09, REQ-MST-10), by
+# its key in the report.
+STAGES = (
+    ("mono_below_hz", "summed what is under {:g} Hz to mono"),
+    ("warmth_db", "bent its highest peaks {:g} dB down over a soft curve"),
+    ("glue_db", "turned its loudest three seconds down {:g} dB with a slow compressor"),
+)
+
+
+def _stages(report: Mapping[str, Any]) -> str:
+    """The stages a take's master went through before mph's limiter, or ""."""
+    worked = report.get("mastering") or {}
+    did = [said.format(worked[key]) for key, said in STAGES if worked.get(key)]
+    if len(did) > 1:
+        did[-1] = f"and {did[-1]}"
+    return (", " if len(did) > 2 else " ").join(did)  # noqa: PLR2004 - three or more take commas
 
 
 def limited(report: Mapping[str, Any]) -> str:
@@ -295,8 +337,9 @@ def limited(report: Mapping[str, Any]) -> str:
         if str(check["name"]).startswith(LOUDNESS) and LIMITER in note and boost:
             trim = float(report.get("delivery_gain_db") or 0.0)
             turned = f", turned {trim:+g} dB on the way out," if trim else ""
+            first = f"mph {before}. " if (before := _stages(report)) else ""
             return (
-                f"mph's own limiter then mastered it into `master.wav` with {boost[1]} dB of"
+                f"{first}mph's own limiter then mastered it into `master.wav` with {boost[1]} dB of"
                 f" boost{turned} to {check['value']} LUFS as delivered"
             )
     return ""
@@ -313,12 +356,14 @@ NOISE = (
 
 def _supercollider(report: Mapping[str, Any]) -> str:
     runner = PurePosixPath(str(report["files"]["supercollider"])).name
-    mastered = limited(report)
-    made = (
-        f"the master as it was before mph's limiter. {mastered}, a 48 kHz / 24-bit AIFF."
-        if mastered
-        else f"the take's `master.wav`, sample for sample. {_delivered(report)}."
-    )
+    mastered, stages = limited(report), _stages(report)
+    if mastered:
+        before = "mastering" if stages else "limiter"
+        made = f"the master as it was before mph's {before}. {mastered}, a 48 kHz / 24-bit AIFF."
+    elif stages:
+        made = f"the master as it was before mph {stages}. {_delivered(report)}."
+    else:
+        made = f"the take's `master.wav`, sample for sample. {_delivered(report)}."
     return (
         "## Run it in SuperCollider\n\n"
         f"Open `{code.FOLDER}/{runner}` in SuperCollider 3.13 or later and run it (click"
@@ -337,7 +382,8 @@ def _again(report: Mapping[str, Any], project: str) -> str:
         f"## Render it again with mph\n\n`{PROJECT}/` holds the take's project, {project}. "
         f"With mph ({REPO}, or a fork), put it in a folder of your projects "
         "(`[projects].folders` in mph's config, docs/getting-started.md) and run "
-        f"`uv run mph bench render {report['id']} --variant {take}`."
+        f"`uv run mph bench render {report['id']} --variant {take}`, with `--stems` for each"
+        " voice alone and every check."
     )
 
 

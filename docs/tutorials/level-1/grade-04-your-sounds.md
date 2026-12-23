@@ -150,6 +150,14 @@ was found for, and analyses it. The Internet Archive (`--from archive`)
 needs no keys. Recordings, such as a song's stems, can't be replaced by a
 placeholder.
 
+A score can also name the very sound it wants
+([grade 5, step 7](grade-05-your-first-score.md#7-pin-a-sound-you-like)).
+Those need no search: `mph projects fill acid-clave --yes` fetches the
+spoken words, the strings, the upright bass, the saxophone and the rest of
+[Acid clave](../../../examples/projects/acid-clave/README.md)'s recordings by
+their numbers on Freesound, so you hear the ones it was made with. Until then
+mph's own synths play their parts.
+
 More: REQ-PRJ-05 in
 [projects.md](../../../spec/components/projects.md#req-prj-05-placeholder-sounds-from-free-sources).
 

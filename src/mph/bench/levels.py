@@ -26,6 +26,7 @@ TARGETS_DB: dict[str, float] = {
     "snare": -14.0,
     "clap": -14.0,
     "break": -14.0,
+    "vocal": -15.0,
     "tom": -16.0,
     "dunun": -16.0,
     "conga": -17.0,
@@ -34,9 +35,17 @@ TARGETS_DB: dict[str, float] = {
     "bell": -19.0,
     "rim": -20.0,
     "clave": -20.0,
+    "choir": -20.0,
+    "kalimba": -22.0,
     "hat_open": -21.0,
     "hat": -22.0,
     "shaker": -24.0,
+    "sub": -16.0,
+    "sax": -19.0,
+    "keys": -21.0,
+    "strings": -24.0,
+    "tambourine": -25.0,
+    "place": -30.0,
 }
 
 

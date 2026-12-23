@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "tamb"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "Four bars of tambourine sixteenths, played by hand, leaning on the off beats."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Tambourine_Loop_120bpm.wav by radiopassiveboy, https://freesound.org/s/219255/"
+bpm = 128.0
+
+[body]
+seconds = 7.49
+params = { rate = 1.0667, release = 0.02 }
+
+[body.sound]
+hash = "72c8620dbdc27ef0596ac7fb8116e7c1ead9c92d02e7cd6c398bd7a895789aa5"
+from = "freesound 219255"
+role = "tambourine"
+why = "Four bars of tambourine sixteenths, played by hand, leaning on the off beats."

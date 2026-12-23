@@ -1,0 +1,140 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "mix"
+styles = { electro = 1.0, afro-house = 1.0, acid-house = 1.0, west-african = 1.0 }
+tags = ["production"]
+why = "A broken kick, hand drums left and right in a short room, and a 303 with a ping-pong echo between its notes."
+made = "by an agent at level 3, for BM-ACL-05 (PR #104)"
+bpm = 127.0
+bars = 32
+
+[body.voices.kick.mix]
+highpass = 28
+
+[body.voices.snare.mix]
+highpass = 130
+
+[body.voices.snare.mix.send]
+room = -14
+
+[body.voices.clap.mix]
+highpass = 180
+
+[body.voices.clap.mix.send]
+room = -14
+
+[body.voices.chh.mix]
+highpass = 350
+pan = 0.12
+level = -1
+
+[body.voices.ohh.mix]
+highpass = 400
+pan = -0.15
+level = -2
+
+[body.voices.ohh.mix.send]
+room = -22
+
+[body.voices.shaker.mix]
+highpass = 600
+pan = 0.35
+level = -2
+
+[body.voices.shaker.mix.send]
+room = -20
+
+[body.voices.clave.mix]
+highpass = 400
+pan = -0.35
+level = -2
+
+[body.voices.clave.mix.send]
+room = -14
+
+[body.voices.rim.mix]
+highpass = 300
+pan = -0.3
+level = -3
+
+[body.voices.rim.mix.send]
+echo = -14
+
+[body.voices.bell.mix]
+highpass = 300
+pan = 0.4
+level = -3
+
+[body.voices.bell.mix.send]
+room = -14
+
+[body.voices.conga.mix]
+highpass = 90
+pan = 0.25
+
+[body.voices.conga.mix.send]
+room = -14
+
+[body.voices.tom.mix]
+highpass = 70
+pan = -0.25
+
+[body.voices.tom.mix.send]
+room = -14
+
+[body.voices.slap.mix]
+highpass = 150
+pan = 0.3
+
+[body.voices.slap.mix.send]
+room = -14
+
+[body.voices.tone.mix]
+highpass = 100
+pan = -0.2
+
+[body.voices.tone.mix.send]
+room = -14
+
+[body.voices.dunun.mix]
+highpass = 40
+
+[body.voices.acid.mix]
+highpass = 32
+level = 1
+
+[body.voices.acid.mix.send]
+echo = -12
+
+[body.voices.bass.mix]
+highpass = 30
+level = 1
+
+[body.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.4
+lowpass = 3000
+pingpong = true
+highpass = 400
+level = -2
+
+[body.sends.echo.send]
+room = -12
+
+[body.sends.room]
+kind = "reverb"
+decay_s = 0.9
+damping = 7000
+predelay_ms = 12
+highpass = 250
+level = -3
+
+[body.master]
+highpass = 25
+
+[body.sidechain]
+trigger = "kick"
+targets = ["acid", "bass"]
+depth_db = 24.0
+attack_ms = 2.0
+release_ms = 430.0

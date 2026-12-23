@@ -21,7 +21,8 @@ plug-in plays its lead-in first (REQ-REN-13), an empty stretch every render
 starts with. A render applies each track's Choke and Duck automation
 (REQ-REN-13, REQ-REN-11) where the plan's modes leave them on, as the tool
 switches devices by role; the fake has no other mixer, so a mix's master is
-its tracks' sum, without the tracks a render mutes.
+its tracks' sum, without the tracks a render mutes, unless a test asks for its
+Bus Compressor and Maximizer too (``masters``).
 Its result lists one device kind's parameters, and each mixed song (with no
 devices shown), as the real tool's does, and each plug-in's preset data: the
 patch it was given, or its own state framed as an Audio Unit's (REQ-REN-15).
@@ -42,10 +43,11 @@ import soundfile
 import soxr
 
 from mph.bench import audio, mix
-from mph.renoise import bridge, surge
+from mph.renoise import bridge, mixplan, surge
 from tests.renoise import lua
 
 FULL = 0x80
+FLOAT_BITS = 32
 GAINER = "Audio/Effects/Native/Gainer"
 PLUGIN_LEVEL = 0.25  # the fake Surge XT's peak at full velocity and unit volume
 PLUGIN_DECAY = 3.0  # per second
@@ -223,15 +225,52 @@ def _heard(
     return track
 
 
-def perform(job: dict[str, Any]) -> list[str]:
+def _steady(song: dict[str, Any]) -> tuple[int, list[np.ndarray | None], list[dict[str, Any]]]:
+    """How long a render of the song is, its tracks that play the same every time, and
+    each track's automated gains."""
+    line_s = 60.0 / song["bpm"] / song["lpb"]
+    frames = _lead_in(song) + round(song["lines"] * line_s * song["rate"])
+    steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
+    return frames, steady, [_automated(song, n, frames) for n in range(len(steady))]
+
+
+def _write(path: Path, data: np.ndarray, rate: int, bits: int) -> None:
+    """A render's file: 32-bit float, or whole numbers of fewer bits."""
+    if bits == FLOAT_BITS:
+        audio.write_float(path, data, rate)
+    else:
+        soundfile.write(str(path), data, rate, subtype=f"PCM_{bits}")
+
+
+def _mastered(master: np.ndarray, song: dict[str, Any], mode: str | None) -> np.ndarray:
+    """The master through its Bus Compressor and Maximizer where the render's mode leaves
+    them on: the first turns the whole of it down by what is over its threshold, at its
+    ratio, and the second turns it up, cuts it off at full scale and turns all of it down
+    to its ceiling, as the real one does (REQ-MST-01)."""
+    on = song["modes"][mode or "mix"]
+    for device in song["mix"]["master"]["devices"]:
+        value = {p["names"][0]: p["value"] for p in device["params"]}
+        if device["role"] not in on:
+            continue
+        if device["path"] == mixplan.COMPRESSOR:
+            over = 20 * np.log10(np.sqrt((master**2).mean())) - value["Threshold"]
+            master = master * 10 ** (-max(over, 0.0) * (1 - 1 / value["Ratio"]) / 20)
+        elif device["path"] == mixplan.MAXIMIZER:
+            master = np.clip(master * 10 ** (value["Boost"] / 20), -1.0, 1.0)
+            master = master * 10 ** (value["Ceiling"] / 20)
+    return master
+
+
+def perform(job: dict[str, Any], *, masters: bool = False) -> list[str]:
     files = []
-    for song in job["songs"]:
-        line_s = 60.0 / song["bpm"] / song["lpb"]
-        frames = _lead_in(song) + round(song["lines"] * line_s * song["rate"])
-        steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
-        automated = [_automated(song, n, frames) for n in range(len(steady))]
-        Path(song["save"]).write_bytes(b"fake xrns")
-        for wanted in song["renders"]:
+    for built in job["songs"]:
+        Path(built["save"]).write_bytes(b"fake xrns")
+        played = {built["rate"]: _steady(built)}
+        for wanted in built["renders"]:
+            song = {**built, "rate": wanted.get("rate", built["rate"])}  # its own, if it names one
+            if song["rate"] not in played:
+                played[song["rate"]] = _steady(song)
+            frames, steady, automated = played[song["rate"]]
             chance = np.random.default_rng(next(CHANCE))
             tracks = [
                 _heard(
@@ -247,7 +286,9 @@ def perform(job: dict[str, Any]) -> list[str]:
                 t for n, t in enumerate(tracks, start=1) if n not in muted and solo in (None, n)
             ]
             master = np.sum(heard, axis=0) if heard else np.zeros((frames, 2), np.float32)
-            audio.write_float(Path(wanted["file"]), master, song["rate"])
+            if masters:
+                master = _mastered(master, song, wanted.get("mode"))
+            _write(Path(wanted["file"]), master, song["rate"], wanted.get("bits", FLOAT_BITS))
             files.append(wanted["file"])
     return files
 
@@ -282,9 +323,10 @@ def _shown(job: dict[str, Any]) -> list[dict[str, Any]]:
 class FakeRenoise:
     """The clock mph waits on, doing the tool's work when first asked to sleep."""
 
-    def __init__(self, jobs: Path, *, broken: bool = False) -> None:
+    def __init__(self, jobs: Path, *, broken: bool = False, masters: bool = False) -> None:
         self.jobs = jobs
         self.broken = broken
+        self.masters = masters
         self.performed: list[dict[str, Any]] = []
         self.waited = 0.0
 
@@ -298,7 +340,8 @@ class FakeRenoise:
             job_file.unlink()
             result: dict[str, Any] = {"ok": False, "error": "could not load the kick"}
             if not self.broken:
-                result = {"ok": True, "renoise": "3.5.4 (fake)", "files": perform(job)}
+                files = perform(job, masters=self.masters)
+                result = {"ok": True, "renoise": "3.5.4 (fake)", "files": files}
                 if any("mix" in song for song in job["songs"]):
                     result["devices"] = DESCRIBED
                 if shown := _shown(job):

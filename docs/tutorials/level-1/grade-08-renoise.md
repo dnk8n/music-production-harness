@@ -55,8 +55,9 @@ supercollider`. A take is measured the same way in either engine.
 
 What you need to know:
 - A whole track's Renoise take takes much longer than its SuperCollider
-  one: about 40 minutes for the free remix with Surge XT on Dean's Mac.
-  Keep the Mac awake, lid open and on the charger.
+  one: about 40 minutes in full for the free remix with Surge XT on Dean's Mac, and
+  a trial (without `--stems`) a fraction of that. Keep the Mac awake, lid open
+  and on the charger.
 - Benchmarks with a sidechain or a melodic voice render in SuperCollider
   only, until issues #30 and #50 build their Renoise takes; an arranged
   track always has a Renoise take (REQ-BEN-07).
@@ -121,10 +122,47 @@ More: REQ-REN-14 in
 and how Dean's picks went, in
 [lessons-free-remix.md](../../lessons-free-remix.md#building-sounds-in-surge-xt).
 
+## 7. Master a Renoise take
+
+A Renoise take is mastered in Renoise, by two devices at the end of its master track
+that you can open and turn: the Bus Compressor, which holds the loudest parts
+together, then the Maximizer, which makes it loud.
+
+```toml
+[master]
+mono_below = 120                      # mph does this one, on the finished render
+compressor = { threshold = -16 }      # Renoise's Bus Compressor: 2 to 1, before the Maximizer
+maximizer = { boost = 12.0, ceiling = -0.8 }
+loudness = -8
+true_peak = -0.3
+```
+
+The boost makes the master loud, and the ceiling then turns all of it down, by just
+enough to keep the peaks between samples under `true_peak`. The right threshold,
+boost and ceiling depend on the mix, and one run finds them. Save and quit Renoise,
+then:
+
+```sh
+uv run python scripts/renoise_master.py BM-MST-01
+```
+
+It renders the take's song through a row of each device, one setting at a time,
+prints what every setting did to the loudness, the range and the peaks, and ends with
+the lines to put in `[master]`. A long track takes its own length several times
+over, so give it fewer settings to try, such as
+`--thresholds=-24,-16 --boosts=9,12`, or find the threshold on a block.
+
+A render in full says how much the Maximizer takes off the loudest three seconds
+(`held_db` in its report): the less, the better a hit keeps its shape.
+
+More: REQ-MST-01 in
+[mastering.md](../../../spec/components/mastering.md#req-mst-01-mastering-in-renoise-first).
+
 ## You can now
 
 - render takes in Renoise beside SuperCollider ones, and compare them
 - open a take in Renoise and keep your changes in the score
 - give a voice a Surge XT patch, and find patches with the lab
+- master a take with Renoise's own compressor and Maximizer
 
 Next: [grade 9, stems, fitted synths and disk](grade-09-stems-and-fitting.md).

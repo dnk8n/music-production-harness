@@ -11,7 +11,7 @@ import statistics
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 
-from mph.bench import audio
+from mph.bench import audio, shape
 from mph.bench.audio import Audio, Match
 from mph.bench.score import Event, Score, Sidechain, events, feel_shares
 
@@ -42,6 +42,10 @@ MIX_AUDIBLE_DB = 2.0  # quieter than bypass after the kick: twice a just-noticea
 CLIP_OFFSET_LIMIT_MS = 1.0  # REQ-TRK-02
 CLIP_LEFT_LIMIT_DB = -20.0  # what may be left of a clip after cancelling the recording from it
 LOUDNESS_TOLERANCE_LU = 0.5  # how far a mastered take may land from its loudness (REQ-MST-05)
+PEAK_SLACK_DB = 0.05  # what the dither may move a true peak by (REQ-MST-03)
+DC_LIMIT_DBFS = -60.0
+LOW_END_HZ = 120.0
+LOW_END_AGREES = 0.9  # a correlation
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,6 +270,35 @@ def lead_in(levels: Mapping[str, float]) -> Check:
     )
 
 
+def delivered(data: Audio, rate: int, bits: int, ceiling: float) -> list[Check]:
+    """What a mastered take's own file is held to beside its loudness (REQ-MST-03)."""
+    peak = audio.true_peak_dbtp(data, rate)
+    full, offset = audio.at_full_scale(data, bits), audio.offset_db(data)
+    alike = shape.agreement(data, rate, LOW_END_HZ)
+    return [
+        Check(
+            "true peak as delivered (dBTP)",
+            round(peak, 2),
+            f"<= {ceiling:g}",
+            peak <= ceiling + PEAK_SLACK_DB,
+        ),
+        Check("samples at full scale", full, "0", full == 0),
+        Check(
+            "DC offset as delivered (dBFS)",
+            round(offset, 1),
+            f"< {DC_LIMIT_DBFS:g}",
+            offset < DC_LIMIT_DBFS,
+        ),
+        Check(
+            f"channels alike below {LOW_END_HZ:g} Hz (correlation)",
+            round(alike, 3),
+            f">= {LOW_END_AGREES:g}",
+            alike >= LOW_END_AGREES,
+            "" if alike >= LOW_END_AGREES else "sum the low end: `mono_below` in [master]",
+        ),
+    ]
+
+
 def loudness(
     levels: Mapping[str, float],
     gain_db: float,
@@ -273,12 +306,14 @@ def loudness(
     ceiling: float,
     *,
     boost_db: float | None = None,
+    settled: bool = False,
 ) -> Check:
     """A mastered take's integrated loudness as delivered: after the trim, if
     any, that keeps its true peaks under ``ceiling`` (REQ-MST-05). The note
     says which way to move the Maximizer. ``boost_db`` is mph's own limiter's,
     where it mastered a SuperCollider take (REQ-MST-08): it found its boost
-    for ``target``, so the note says what that took instead."""
+    for ``target``, or ``settled`` under it where it saturates, so the note
+    says what that took instead."""
     value = round(levels["integrated_lufs"] + gain_db, 2)
     off = value - target
     passed = abs(off) <= LOUDNESS_TOLERANCE_LU
@@ -286,9 +321,9 @@ def loudness(
         return Check(
             "integrated loudness as delivered (LUFS)",
             value,
-            f"{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
-            passed,
-            _limited_note(boost_db, gain_db, ceiling, off),
+            f"{'up to ' if settled else ''}{target:g} +/- {LOUDNESS_TOLERANCE_LU:g}",
+            passed or (settled and off < 0),
+            _limited_note(boost_db, gain_db, ceiling, off, settled=settled),
         )
     notes = []
     if gain_db < 0:
@@ -308,14 +343,18 @@ def loudness(
     )
 
 
-def _limited_note(boost_db: float, gain_db: float, ceiling: float, off: float) -> str:
+def _limited_note(
+    boost_db: float, gain_db: float, ceiling: float, off: float, *, settled: bool
+) -> str:
     """What mph's limiter did, and, when the take missed its loudness ``off``
     LU, which way the score's loudness has to go: the limiter's boost reached
     the end of its range first (limiter.BOOST_DB)."""
     notes = [f"mastered by mph's limiter, {boost_db:.2f} dB of boost (REQ-MST-08)"]
     if gain_db < 0:
         notes.append(f"then down {-gain_db:.2f} dB to keep true peaks under {ceiling:g} dBTP")
-    if abs(off) > LOUDNESS_TOLERANCE_LU:
+    if settled:
+        notes.append("settled where the limiter saturates: more boost would only squash it")
+    elif abs(off) > LOUDNESS_TOLERANCE_LU:
         notes.append(
             "as loud as it goes: ask the score for less loudness"
             if off < 0

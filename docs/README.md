@@ -16,6 +16,7 @@ where a page here and the spec differ, the spec wins.
 | [preferences.md](preferences.md) | Dean's standing choices, and where each one is written down |
 | [research/love-train-remix-practice.md](research/love-train-remix-practice.md) | how remixes are made, and a plan for six Love Train remixes |
 | [research/club-mastering.md](research/club-mastering.md) | how to master for a competent DJ playing out on a CDJ-2000 and a Xone:92, and for streaming, each claim checked against its sources |
+| [research/warmth-and-depth.md](research/warmth-and-depth.md) | how producers make club tracks warm, full and human, what ours lacked against two records Dean loves, and what mph does about it |
 | [research/syncopation-by-instrument.md](research/syncopation-by-instrument.md) | how to syncopate each class of instrument, from groove studies, dance-music theory and practice |
 | [images/](images/) | the screenshots these pages show |
 

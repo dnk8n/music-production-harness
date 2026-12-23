@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "chh"
-styles = { detroit-techno = 1.0 }
+styles = { acid-house = 0.5, detroit-techno = 1.0, dub-techno = 1.0, tribal-techno = 1.0, west-african = 1.0 }
 why = "The chh of BM-DRUM-01, Detroit four-to-the-floor (renoise)."
 bpm = 130.0
 

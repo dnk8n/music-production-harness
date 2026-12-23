@@ -31,6 +31,29 @@ syllables = "o  -  -  -  -  -  -  -  ye -  la -  -  -  m  -"
 sound = {{ synth = "{synth}" }}
 chord = [0, 4]
 """
+BAR_OFF = " | " + " ".join(["."] * 16)
+UNDER_RAIN = f"""
+id = "BM-RAIN"
+title = "Hits under 14 s of rain"
+bpm = 130
+bars = 8
+
+[voices.rain]
+grid = "X{" ." * 15}{BAR_OFF * 7}"
+sound = {{ role = "place" }}
+
+[voices.ride]
+grid = "X . . . X . . . X . . . X . . ."
+sound = {{ role = "ride" }}
+
+[voices.hat]
+grid = "x x x x x x x x x x x x x x x x"
+sound = {{ role = "hat" }}
+
+[voices.shaker]
+grid = "x x x x x x x x x x x x x x x x"
+sound = {{ role = "shaker" }}
+"""
 
 
 def line(synth: str = "mph_singer") -> score.Score:
@@ -137,7 +160,7 @@ def test_every_note_seeds_a_random_generator_of_its_own(tmp_path: Path) -> None:
     ]
     assert {a["seed"] for a in sung} == {1}  # the voice's seed: every note of a sound is the same
     rids = [int(a["rid"]) for a in sung]  # type: ignore[call-overload]
-    assert min(rids) >= sc.RANDOM_GENERATORS  # above the drums' 64
+    assert min(rids) >= sc.FIRST_GENERATOR  # 0 is for a synth that doesn't pick one
     assert len(set(rids)) == len(rids)  # notes that sound together each have their own
 
 
@@ -146,25 +169,48 @@ def test_generators_are_lent_one_per_sounding_note() -> None:
     generators = sc.Generators()
     first = generators.take(1000, 0.0)
     second = generators.take(1001, 0.0)
-    assert (first, second) == (sc.RANDOM_GENERATORS, sc.RANDOM_GENERATORS + 1)
+    assert (first, second) == (sc.FIRST_GENERATOR, sc.FIRST_GENERATOR + 1)
     generators.give_back(1000, 1.0)
-    assert generators.take(1002, 1.0 + sc.NOTE_ROOM_S - 0.01) == sc.RANDOM_GENERATORS + 2
-    assert generators.take(1003, 1.0 + sc.NOTE_ROOM_S) == first  # free again
-    # A release longer than NOTE_ROOM_S keeps the generator until the note falls silent.
+    assert generators.take(1002, 1.0 + sc.ROOM_S - 0.01) == sc.FIRST_GENERATOR + 2
+    assert generators.take(1003, 1.0 + sc.ROOM_S) == first  # free again
+    # A release longer than ROOM_S keeps the generator until the note falls silent.
     generators.give_back(1001, 2.0, release=6.0)
-    assert generators.take(1004, 2.0 + sc.NOTE_ROOM_S) != second
+    assert generators.take(1004, 2.0 + sc.ROOM_S) != second
     assert generators.take(1005, 8.0) == second
     crowd = sc.Generators()
-    for node in range(sc.GENERATORS - sc.RANDOM_GENERATORS):
+    for node in range(sc.GENERATORS - sc.FIRST_GENERATOR):
         crowd.take(node, 0.0)
-    with pytest.raises(sc.RenderError, match=r"more than 960 notes sound at once at 0\.00 s"):
+    says = r"more than 1023 hits and notes sound at once at 0\.00 s"
+    with pytest.raises(sc.RenderError, match=says):
         crowd.take(5000, 0.0)
+
+
+@pytest.mark.req("REQ-AUD-05")
+def test_no_hit_shares_a_generator_with_a_sound_that_still_rings(tmp_path: Path) -> None:
+    """Each of two synths on one generator gets every other number, so neither sounds as
+    it does alone: Acid clave's shaker under its ride, 64 hits later (2026-12-23)."""
+    loaded = score.load_text(UNDER_RAIN)
+    choices = kit.choose(loaded, None, tmp_path)
+    assert choices[0].synthdef == "mph_weather"
+    plan = sc.Plan(loaded, choices, 48000, tmp_path / "defs")
+    hits = [
+        (b.time_s, str(m.args[0]), int(str(_args(m)["rid"])))
+        for b in sc.build(plan, score.events(loaded))
+        for m in b.messages
+        if m.address == "/s_new"
+    ]
+    assert {name for _, name, _ in hits} == {"mph_weather", "mph_ride909", "mph_hat", "mph_shaker"}
+    assert len(hits) > 4 * 64  # as many as wrapped round to the rain's generator four times
+    for n, (at, name, rid) in enumerate(hits):
+        sounds_s = 14.0 if name == "mph_weather" else sc.ROOM_S
+        assert rid not in [other for later, _, other in hits[n + 1 :] if later < at + sounds_s]
 
 
 @pytest.mark.req("REQ-BEN-19")
 def test_the_probes_quiet_a_singing_voice() -> None:
     assert {"breath", "waver", "hiss", "vibrato"} <= set(render.PROBE_PARAMS)
     assert all(render.PROBE_PARAMS[k] == 0.0 for k in ("breath", "waver", "hiss", "vibrato"))
+    assert render.PROBE_PARAMS["attack"] < 0.2  # up before it is measured, from 0.2 s on
     assert render.STEADY_PARAMS == {"vibrato": 0.0, "waver": 0.0}  # the glide probe's
     defs = sc.synthdef_source()
     for synth in ("mph_singer", "mph_vocoder"):

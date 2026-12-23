@@ -10,16 +10,18 @@ against the whole track.
 from __future__ import annotations
 
 import math
+import shutil
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import soundfile
 
-from mph.bench import audio, checks, ideas, kit, render, sc, score
+from mph.bench import audio, checks, ideas, kit, render, sc, scmix, score
 from mph.bench.score import Clip, Play, Section
 from mph.catalogue import db
 from mph.renoise import bridge, luadata
@@ -27,6 +29,7 @@ from mph.renoise import plan as song_plan
 from tests.bench.fake_renoise import FakeRenoise
 from tests.bench.fake_sc import _playbuf
 from tests.bench.test_render import add_sample, cfg_for, renoise_ready, runner
+from tests.fakes import FakeRunner
 from tests.renoise import lua
 
 FAKE_HASH = "ab" * 32  # a recording that only has to be pinned, not found
@@ -870,6 +873,52 @@ def test_a_take_at_the_tracks_rate_needs_no_conversion(
     assert outcome.report["production_rate"] == 48000
     assert audio.info(outcome.folder / "master.wav")[0] == 48000
     assert [m for m in _measured(outcome.report).values() if not m["passed"]] == []
+
+
+def _headers(made: FakeRunner) -> dict[str, str]:
+    """Each scsynth pass's file, and the kind of file it asked for."""
+    runs = [argv for argv, _ in made.calls if "-N" in argv]
+    return {Path(argv[argv.index("-N") + 3]).name: argv[-2] for argv in runs}
+
+
+@pytest.mark.req("REQ-TRK-06")
+def test_a_pass_that_a_wav_cant_hold_is_an_rf64(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """scsynth cuts a WAV short at 4 GB without a word (Linux, 2026-12-22)."""
+    acid_clave = score.load("BM-ACL-05")  # 38 voices for 5:30
+    layout = scmix.Layout(acid_clave)
+    assert not layout.fits(48000)
+    assert layout.wav_bytes(48000) == pytest.approx(5.6e9, rel=0.01)
+    assert replace(layout, master_only=True).fits(48000)
+    # The same take, with room for its passes in a WAV and without: the same files.
+    made = {}
+    for holds in (scmix.MAX_WAV_BYTES, 10_000_000):  # a pass of BM-SC-01 is 30 MB
+        monkeypatch.setattr(scmix, "MAX_WAV_BYTES", holds)
+        ran = runner()
+        cfg = cfg_for(tmp_path / str(holds))
+        outcome = render.run("BM-SC-01", cfg, ran, None, variant="supercollider")
+        assert outcome.passed
+        made[holds] = (_headers(ran), sorted(outcome.folder.rglob("*.wav")))
+    (small, whole), (big, apart) = made.values()
+    assert set(small.values()) == {"WAV"}
+    assert {name for name, kind in big.items() if kind == "RF64"} >= {"render.wav", "dry.wav"}
+    assert big["probe-acid.wav"] == "WAV"
+    assert [f.name for f in whole] == [f.name for f in apart]
+    assert {"acid.wav", "pad.wav", "kick.wav", "master.wav"} <= {f.name for f in whole}
+    assert all(a.read_bytes() == b.read_bytes() for a, b in zip(whole, apart, strict=True))
+
+
+@pytest.mark.req("REQ-TRK-06")
+def test_a_pass_the_disk_has_no_room_for_stops_before_it_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=50_000_000))
+    ran = runner()
+    says = r"BM-SC-01 needs 0\.1 GB of disk to render its 10 channels at 48000 Hz, and 0\.1 GB is"
+    with pytest.raises(sc.RenderError, match=says):  # 60 MB: its pass, and its parts beside it
+        render.run("BM-SC-01", cfg_for(tmp_path), ran, None, variant="supercollider")
+    assert "render.wav" not in _headers(ran)
 
 
 # --- cues inside a section (REQ-TRK-07) ---------------------------------------------------

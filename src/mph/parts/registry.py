@@ -40,9 +40,11 @@ ROLED = (PATTERN, SOUND)  # kinds that are one role's
 METER = "4/4"  # mph plays four beats to the bar (spec/components/briefs.md, REQ-BRF-03)
 DEFAULT_BPM = 120.0
 STRAIGHT = 0.5  # swing: none
+PRODUCTION = "production"  # the tag of a mix made for a whole track (REQ-PRT-03)
 ID = re.compile(r"(pattern|sound|mix|form)/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*")
 ROLE = re.compile(r"[A-Za-z0-9_]+")  # a voice's name in a score
 STYLE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+KEY = re.compile(r"[A-G][#b]? (major|minor)")  # as a brief writes its own
 
 # What a part's body may hold, as a score writes it (REQ-PRT-02).
 KIND_KEYS: Mapping[str, frozenset[str]] = {
@@ -67,6 +69,7 @@ KIND_KEYS: Mapping[str, frozenset[str]] = {
             "fumble",
             "nudge_ms",
             "maybe",
+            "throws",
         }
     ),
     SOUND: frozenset({"sound", "params", "seconds", "gain_db", "renoise"}),
@@ -96,6 +99,9 @@ PART_KEYS = frozenset(
         "syncopation",
         "pitched",
         "swing",
+        "key",
+        "licence",
+        "credit",
     }
 )
 SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars")
@@ -147,12 +153,21 @@ class Part:
     syncopation: str = ""  # a pattern's class (REQ-BEN-22)
     pitched: bool = False  # a sound that plays notes
     swing: float | None = None  # a pattern's swing as its take played it (REQ-BEN-13)
+    key: str = ""  # the key a pattern was written in, such as "C minor", if it says one
+    licence: str = ""  # a recording's, as the catalogue writes it: cc0, cc-by (REQ-CAT-07)
+    credit: str = ""  # and its name, who made it and where it is from
 
     @property
     def stars(self) -> int | None:
         """The most stars a take it came from earned, or None if none was rated."""
         rated = [s.stars for s in self.sources if s.stars is not None]
         return max(rated) if rated else None
+
+    @property
+    def takes(self) -> frozenset[tuple[str, str]]:
+        """The takes it came from, each a benchmark and its render's score hash:
+        parts that share one were played together."""
+        return frozenset((s.benchmark, s.score) for s in self.sources)
 
     @property
     def digest(self) -> str:
@@ -251,6 +266,12 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
     kind = _kind(part_id, raw)
     role = _role(part_id, kind, raw)
     body = _body(kind, raw.get("body"))
+    licence, credit = _text(raw, "licence"), _text(raw, "credit")
+    if "from" in body.get("sound", {}) and not (licence and credit):
+        raise PartError(
+            "a sound that says where its recording is from needs its licence (such as cc0) "
+            "and its credit: its name, who made it, and its page"
+        )
     return Part(
         id=part_id,
         kind=kind,
@@ -269,6 +290,9 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
         syncopation=_text(raw, "syncopation"),
         pitched=_flag(raw.get("pitched", False), "pitched"),
         swing=_swing(raw.get("swing")),
+        key=_key(raw),
+        licence=licence,
+        credit=credit,
     )
 
 
@@ -416,6 +440,13 @@ def _swing(raw: object) -> float | None:
     if swing < STRAIGHT:
         raise PartError("swing is from 0.5 (straight) to under 1, as a score's is")
     return swing
+
+
+def _key(raw: Mapping[str, Any]) -> str:
+    key = _text(raw, "key")
+    if key and not KEY.fullmatch(key):
+        raise PartError('key is one such as "A minor" or "F# major"')
+    return key
 
 
 def _flag(raw: object, key: str) -> bool:

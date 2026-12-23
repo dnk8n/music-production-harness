@@ -34,6 +34,8 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Keep only fresh renders; make old ones again when needed, but keep the delivered file of a render that played by chance | ADR-0010, REQ-RET-08, spec/components/retention.md |
 | Repeatability is welcome, never at the cost of options: renders repeat by default, and a sound that plays by chance is still used when it is the better sound (2026-12-12) | ADR-0016, REQ-AUD-05 |
 | A track's main master is its club master, true to its dynamic range and quality when a competent DJ plays it out on gear such as a CDJ-2000 and a Xone:92 MK2: -8 LUFS and no louder (-9 rather than squashed, and less where the limiter saturates first: the free remix's settled at about -11), true peaks at or under -0.3 dBTP, 48 kHz / 24-bit AIFF. Streaming comes second: a streaming master (-14 LUFS, -1 dBTP) only for a track that goes to streaming services. The free remix of Love Train keeps both (2026-12-12), and once Dean had heard both, the club master "sounds far superior": it is the default going forward (2026-12-13) | REQ-MST-06, docs/research/club-mastering.md |
+| A track is warm and full, not "cold, one dimensional and empty": low frequencies summed to mono, a bass under the kick, something held between the hits, width in the mids, and a master that shares its work out (2026-12-23) | REQ-ASM-11, REQ-ASM-14, REQ-MST-09 to REQ-MST-11, docs/research/warmth-and-depth.md |
+| "except for final delivery don't render stems/parts because they are so time consuming": a render is a trial, the master alone, until the track is delivered (2026-12-23) | REQ-BEN-26, REQ-MST-02 |
 | Hats and cymbals hiss: tonal ones are passed over | REQ-BEN-05 |
 | Passwords and keys live in the Keychain, and setup asks for every field and says where it is | ADR-0005, REQ-SEC-05 |
 
@@ -56,13 +58,14 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 
 | Preference | Where |
 |---|---|
-| Sidechain: `exaggerated` (24 dB, 430 ms) is the production duck; over-the-top for short moments around build-ups and drops | BM-SC-01 in spec/components/benchmarks.md, examples/projects/sidechain/README.md |
+| Sidechain: `exaggerated` (24 dB, 430 ms) is the production duck; over-the-top for short moments around build-ups and drops | BM-SC-01 in spec/components/benchmarks.md, examples/projects/sidechain/README.md; the default mix of an assembled track (REQ-ASM-11) |
 | Drum patterns: the synth-kit BM-DRUM-03 was "too mechanical"; patterns like it want breakbeats or chopped samples | examples/projects/drum-patterns/README.md |
 | A remix keeps only the vocals and a signature sound, and builds the rest new, with real sound design | spec/tracks/love-train.md, the `remix` skill |
 | A remix runs at the source's tempo, so the vocals are never stretched; nobody quotes the lyrics | the `remix` skill |
 | The first track's palette: spoken word, Detroit techno, a Jersey garage twist, West African drums | spec/components/benchmarks.md (North star) |
 | Synth vocals own being machines, with soul and high energy (talk box, vocoder, gospel shouts), rather than imitate a singer | spec/tracks/love-train.md, examples/projects/love-train-remix-1-free-synthesised/README.md |
-| No synthesised voices until they convince Dean: the free remix is instrumental, and a session on making convincing ones comes later (2026-11-29) | spec/tracks/love-train.md, issue #78 |
+| No synthesised voices until they convince Dean: the free remix is instrumental, and a session on making convincing ones comes later (2026-11-29). Acid clave's robot and choir didn't either: "rather focus on real samples" (2026-12-23) | spec/tracks/love-train.md, issue #78, examples/projects/acid-clave/README.md |
+| "less EDM vibes and more timeless rave classic": no voice that loops and climbs into a drop ("cheesey"), and no duck you can hear unless the style wants it. A track tells a story, over at least 5 minutes (2026-12-23) | examples/projects/acid-clave/README.md, REQ-BEN-12, docs/research/warmth-and-depth.md |
 | Get one block right in every engine before the rest of a track; the whole track renders only once Dean approves the block (2026-12-12) | examples/projects/love-train-remix-1-free-synthesised/README.md, the `remix` skill |
 | A Renoise take is built as a Renoise programmer would (chosen plug-ins, Renoise's own devices) and doesn't rely on SuperCollider | examples/projects/love-train-remix-1-free-synthesised/README.md, issue #30 |
 | Each engine is approached on its own terms: don't hold one back to match another's take; explore Surge XT freely (2026-11-29) | REQ-REN-14, examples/projects/love-train-remix-1-free-synthesised/README.md |
@@ -71,7 +74,9 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Fitting a synth to a given sound runs on Dean's Mac, with no cloud credits | examples/projects/love-train-remix-1-free-synthesised/README.md (its own spec to come) |
 | Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
 | Syncopation in every instrument, each class in its own way, from research (2026-12-12) | REQ-BEN-22, docs/research/syncopation-by-instrument.md, the `remix` skill |
-| Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, the `remix` skill |
+| Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, REQ-ASM-10 for tracks made from a brief, the `remix` skill |
+| A new track doesn't sound like one Dean already has: it uses mph's parts "completely differently" (2026-12-22) | REQ-ASM-12, examples/projects/acid-clave/README.md |
+| An example shows what mph can do: vocals, a voice or an instrument from Freesound, and effects and acid knobs that get "twisty" (2026-12-22) | examples/projects/acid-clave/README.md, REQ-BEN-24, REQ-MIX-06, REQ-ASM-13 |
 
 ## Working with agents
 
@@ -84,5 +89,6 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | One branch per PR from the latest main, no stacking; Dean merges | CLAUDE.md rule 4, REQ-PRC-05 |
 | A thread stays open until Dean has approved its results, its PR is merged and nothing is left outstanding | here (Dean, 2026-12-12) |
 | Changes to Dean's checkout need Dean's own go-ahead, typed in the thread and naming the action; mph's data folder may be managed with judgement | the `mac-work` skill |
+| Long runs (the whole test suite, a build, anything over 10 minutes) go on Dean's Mac, not in the cloud (2026-12-22) | the `mac-work` skill |
 | Don't offer to clear caches outside mph's data folder | the `mac-work` skill |
 | mph quits the Renoise it started once its renders are done | REQ-REN-03, the `mac-work` skill |

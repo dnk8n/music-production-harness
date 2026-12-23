@@ -10,6 +10,7 @@ from typing import Any
 import jsonschema
 import pytest
 
+from mph import release
 from mph.brief import schema
 
 SPEC = Path(__file__).resolve().parents[2] / "spec" / "components" / "briefs.md"
@@ -65,6 +66,17 @@ def test_the_schema_and_the_spec_table_agree() -> None:
 
 
 @pytest.mark.req("REQ-BRF-02")
+@pytest.mark.req("REQ-MST-12")
+def test_a_briefs_release_takes_what_every_release_takes() -> None:
+    fields = schema.brief_schema()["properties"]["release"]["properties"]
+    assert set(fields) == set(release.FIELDS)
+    for name, (low, high) in release.NUMBERS.items():
+        assert (fields[name]["minimum"], fields[name]["maximum"]) == (low, high)
+    texts = set(release.FIELDS) - set(release.NUMBERS)
+    assert {fields[name]["type"] for name in texts} == {"string"}
+
+
+@pytest.mark.req("REQ-BRF-02")
 def test_the_schema_is_valid_json_schema_and_uses_only_what_mph_checks() -> None:
     found = schema.brief_schema()
     jsonschema.Draft202012Validator.check_schema(found)
@@ -88,12 +100,33 @@ GOOD: list[dict[str, Any]] = [
         "sounds": "library",
         "engines": ["supercollider", "renoise"],
         "master": "streaming",
+        "release": {"artist": "Someone", "year": 2027, "key": "F# minor", "mix": ""},
         "played": False,
         "block": [17, 48],
         "parts": {"bass": "pattern/bass/rolling", "drop": {"lead": "sound/lead/acid"}},
+        "tags": {"bass": ["rolling", "dark"], "drop": {"lead": ["squelchy"]}, "mix": ["gentle"]},
         "knobs": {"bass": {"cutoff": 400}, "drop": {"lead": {"drive": 0.5}}},
     },
     {"level": 1, "styles": {"house": 1}, "bpm": 128, "form": "form/house/dj-tool", "length": 256},
+    {
+        "level": 1,
+        "styles": {"house": 1},
+        "sounds": "free",
+        "parts": {
+            "bass": ["pattern/bass/rolling", "sound/bass/acid"],
+            "drop": {"bass": ["sound/bass/sub"]},
+        },
+        "knobs": {
+            "bass": {"cutoff": [300, 900.5, 400], "drive": [[1, 0], [16.5, 0.8]]},
+            "drop": {"bass": {"cutoff": [[1, 300], [1, 2000]]}, "echo": {"feedback": [0.3, 0.9]}},
+            "master": {"highpass": [[1, 20], [8, 400]]},
+        },
+    },
+    {
+        "level": 1,
+        "styles": {"house": 1},
+        "form": ["intro 8: kick chh", "groove A 32:kick strings_a"],
+    },
 ]
 BAD: list[tuple[dict[str, Any], str]] = [
     ({"styles": {"house": 1}}, "the brief: needs level"),
@@ -109,13 +142,24 @@ BAD: list[tuple[dict[str, Any], str]] = [
     ({"level": 1, "styles": {"house": 1}, "bpm": [120]}, "bpm: must be a tempo"),
     ({"level": 1, "styles": {"house": 1}, "key": "H minor"}, "key: 'H minor' isn't a key"),
     ({"level": 1, "styles": {"house": 1}, "form": ["intro"]}, "form: must be a form part's id"),
+    ({"level": 1, "styles": {"house": 1}, "form": ["intro 8:"]}, "form: must be a form part's id"),
+    ({"level": 1, "styles": {"house": 1}, "form": ["a 8: hi-hat"]}, "form: must be a form part's"),
     ({"level": 1, "styles": {"house": 1}, "length": "6m"}, "length: must be bars"),
     ({"level": 1, "styles": {"house": 1}, "sounds": "samples"}, "sounds: must be one of"),
     ({"level": 1, "styles": {"house": 1}, "engines": []}, "engines: has 0 entries"),
     ({"level": 1, "styles": {"house": 1}, "engines": ["renoise", "renoise"]}, "engines: lists"),
     ({"level": 1, "styles": {"house": 1}, "block": [1, 2, 3]}, "block: has 3 entries"),
     ({"level": 1, "styles": {"house": 1}, "parts": {"bass": 3}}, "parts.bass: must be"),
+    ({"level": 1, "styles": {"house": 1}, "parts": {"bass": []}}, "parts.bass: must be"),
+    ({"level": 1, "styles": {"house": 1}, "parts": {"a": {"bass": [3]}}}, "parts.a: must be"),
+    ({"level": 1, "styles": {"house": 1}, "tags": {"bass": "dark"}}, "tags.bass: must be words"),
+    ({"level": 1, "styles": {"house": 1}, "tags": {"bass": []}}, "tags.bass: must be words"),
     ({"level": 1, "styles": {"house": 1}, "knobs": {"bass": 3}}, "knobs.bass: must be a table"),
+    ({"level": 1, "styles": {"house": 1}, "knobs": {"bass": {"q": []}}}, "knobs.bass.q: must be"),
+    (
+        {"level": 1, "styles": {"house": 1}, "knobs": {"bass": {"q": [[1, 2, 3]]}}},
+        "knobs.bass.q: must be",
+    ),
     ({"level": 1, "styles": {"house": 1}, "colour": "red"}, "colour: isn't a field"),
     ({"level": 1, "styles": {"house": 1}, "code": "lt"}, "code: 'lt' isn't capital letters"),
 ]

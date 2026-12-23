@@ -470,7 +470,7 @@ def test_only_benchmark_folders_with_reports_count(full: Library) -> None:
 def test_benchmarks_by_project(full: Library) -> None:
     found = ask(full, "benchmarks", project="bass")
     assert [b["id"] for b in found["benchmarks"]] == ["BM-BASS-01"]
-    with pytest.raises(Unanswerable, match="no project 'Pads'; projects: Bass, Drum patterns"):
+    with pytest.raises(Unanswerable, match=r"no project 'Pads'; projects: .*Bass, .*Drum patterns"):
         ask(full, "benchmarks", project="Pads")
 
 

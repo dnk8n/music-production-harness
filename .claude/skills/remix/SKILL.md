@@ -123,8 +123,11 @@ Write the parts so they pull against the beat, then loosen them:
    (REQ-MST-06, docs/research/club-mastering.md): a competent DJ will play
    it out on CDJs into a club mixer such as a Xone:92, so the score's own
    `[master]` is the club master, `loudness = -8` and no louder,
-   `true_peak = -0.3`. Set the Maximizer's boost from measurement and its
-   ceiling about a dB under the true-peak limit (it holds sample peaks).
+   `true_peak = -0.3`, `mono_below = 120`. In Renoise, a Bus Compressor that
+   takes about 2 dB off the loudest part comes before the Maximizer, whose
+   ceiling turns the whole master down until its true peaks fit (it holds
+   sample peaks); `scripts/renoise_master.py ID` finds the threshold, the boost
+   and the ceiling in one run on the Mac (REQ-MST-01).
    Read the report's loudest three seconds and loudness range (REQ-MST-07):
    loudest three seconds much past -6 LUFS short-term, or true peaks more
    than a dB over the Maximizer's ceiling, means it is squashing the
@@ -133,25 +136,27 @@ Write the parts so they pull against the beat, then loosen them:
    limiting the loudness rises less than a dB for each dB of boost; once a
    dB of boost adds a third of a LU or less, the Maximizer has saturated:
    stay at the boost where it began to and take the loudness it reaches
-   (the free remix's club master: about -11 LUFS at boost 12), since more
-   needs a compressor before it (issue #91). Add a `streaming` variant with its own
+   (the free remix's club master: about -11 LUFS at boost 12). Add a
+   `streaming` variant with its own
    `master` table (-14 LUFS, `true_peak = -1`) only for a track that goes
    to streaming services. The free remix of Love Train came first: it was
    mastered for streaming, then for the club, and once Dean had heard both,
    the club master "sounds far superior" (2026-12-13), so its own
    `[master]` is the club master and its `streaming` variant the streaming
-   one. Its SuperCollider take is mastered too, by mph's own limiter, to
-   the same loudness (REQ-MST-08): no Maximizer settings to set, but check
-   its loudness range against the Renoise take's, since it comes out
-   flatter (2.6 LU against 5.0 on the free remix).
+   one. A SuperCollider take is mastered by mph itself, to the same loudness:
+   `warmth`, `glue` and `clipper`, each asked for in the dB it takes off, share the
+   work before mph's limiter, which finds its own boost (REQ-MST-08, REQ-MST-10).
+   Check its loudness range against the Renoise take's.
 9. Make sure a fresh clone still renders the track, if it is meant to
    (REQ-PRJ-07): with no config, no samples and no Renoise, `uv run mph
    bench render ID` in a cloud copy (HOME set to an empty folder) must
    pass every check, and the README's commands must still work as written.
-   Save a take Dean wants kept with `mph bench export` (REQ-FBK-09): mph
-   keeps only the newest render of each take. It saves a bundle (the take,
-   its stems, its Renoise song or SuperCollider code, its samples and
-   project); `--render HASH` saves a render the score has moved past, while
+   Hand the finished track over with `mph deliver ID` (REQ-MST-02): it renders
+   it once in full, needs every check to pass, tags the file for a DJ's player and
+   saves a bundle (the file, its stems, its Renoise song or SuperCollider
+   code, its samples and project). To keep any other take, `mph bench export`
+   saves it as it stands (REQ-FBK-09), since mph keeps only the newest render of
+   each; `--render HASH` saves a render the score has moved past, while
    its folder is kept.
 
 ## What went wrong before

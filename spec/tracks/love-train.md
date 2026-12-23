@@ -407,7 +407,9 @@ them: the score's own master for the club (aiming at -11 LUFS, true peaks at
 or under -0.3 dBTP, REQ-MST-06) and the `streaming` take for streaming
 (-14 LUFS, -1 dBTP). Dean preferred the played block, and its `as-written`
 take stays as a reference (2026-12-12); the club master "sounds far superior
-to the Streaming one" and is the default (2026-12-13). It is the track a
+to the Streaming one" and is the default (2026-12-13). Its `club-glued` take is
+the club master at the same loudness with a compressor before the Maximizer
+(REQ-MST-01), for Dean to hear beside it. It is the track a
 fresh clone renders first: without Renoise, its SuperCollider take, which
 mph's limiter masters to the same loudness (REQ-MST-08, REQ-PRJ-07).
 

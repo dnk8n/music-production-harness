@@ -156,7 +156,8 @@ made fresh on your Mac.
 ### Start with the free remix
 
 ```sh
-uv run mph bench render BM-LTFS-05
+uv run mph bench render BM-LTFS-05    # its master, to listen to
+uv run mph deliver BM-LTFS-05         # the finished file, checked and tagged, with all that made it
 ```
 
 BM-LTFS-05 is the whole of
@@ -170,21 +171,25 @@ playing it out on club gear, at about -11 LUFS with true peaks under
 -0.3 dBTP (REQ-MST-06): Dean found that master "far superior" to the
 streaming one.
 
-Without Renoise you get its `supercollider` take, which mph's own limiter
-masters to the same loudness (REQ-MST-08). On Dean's Mac, the README's
-commands took about 3 minutes from the clone to the file in Documents,
-Python's packages included; the take came to -10.95 LUFS with true peaks at
--0.3 dBTP, and passed every check, as in a cloud copy. With Renoise
+Without Renoise you get its `supercollider` take, which mph
+masters itself to the same loudness (REQ-MST-08). In full, stems and checks and
+all, that took about 3 minutes on Dean's Mac from the clone to the file in
+Documents, Python's packages included. With Renoise
 and Surge XT you also get its Renoise takes: `renoise` (the club master,
-with Dean's Surge XT voices), `streaming` (-14 LUFS) and `as-written` (the
-parts as written, for reference). A Renoise take of the whole track takes
-about 40 minutes on Dean's Mac. Keep the Mac awake and its lid open, on the
-charger: sleep pauses a render ([reference-mac.md](reference-mac.md)).
+with Dean's Surge XT voices), `club-glued` (the same with a compressor before
+the limiter), `streaming` (-14 LUFS) and `as-written` (the parts as written, for
+reference). A Renoise take of the whole track takes about 40 minutes in full on
+Dean's Mac. Keep the Mac awake and its lid open, on the charger: sleep pauses a
+render ([reference-mac.md](reference-mac.md)).
 
-Each render is measured (timing to the millisecond, swing, chokes,
-loudness, a second render that must match bit for bit, leaving out any
-sound that plays by chance), and delivered as a 48 kHz / 24-bit AIFF. The
-command prints every measurement and where the files are.
+`bench render` makes a **trial**: the master alone, as a 48 kHz / 24-bit AIFF,
+with the checks a master can answer (its loudness, its true peaks, nothing
+clipped, a mono low end) and a line on its shape. `--stems` renders the take in
+full: each voice alone too, and every check (timing to the millisecond, swing,
+chokes, a second render that must match bit for bit, leaving out any sound that
+plays by chance). `mph deliver` does that once, at the end, and refuses a track that
+fails (REQ-BEN-26, REQ-MST-02). Each command prints its measurements and where the
+files are.
 
 ### Then the rest
 
@@ -193,12 +198,13 @@ uv run mph projects list
 uv run mph bench list
 uv run mph bench render --all        # everything that's on; skips resolved takes
 uv run mph bench render BM-DRUM-01   # every take of one benchmark
-uv run mph bench render BM-DRUM-01 --variant synth-kit   # just one take
+uv run mph bench render BM-DRUM-01 --variant synth-kit --stems   # just one take, with every check
 ```
 
 ```text
+  on     acid-clave                            2 benchmarks  Acid clave  (example)
   on     bass                                  1 benchmark  Bass  (example)
-  on     delivery-and-professional-qa          0 benchmarks  Delivery and professional QA  (example)
+  on     delivery-and-professional-qa          1 benchmark  Delivery and professional QA  (example)
   on     drum-patterns                        11 benchmarks  Drum patterns  (example)
   on     effects                               0 benchmarks  Effects  (example)
   on     love-train-remix-1-detroit-x-jersey   5 benchmarks  Love Train remix 1: Detroit x Jersey  (example)
@@ -206,18 +212,17 @@ uv run mph bench render BM-DRUM-01 --variant synth-kit   # just one take
   on     north-star                            2 benchmarks  North star  (example)
   on     sidechain                             1 benchmark  Sidechain  (example)
   on     vocals                                0 benchmarks  Vocals  (example)
-25 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
+28 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
 ```
 
 From a fresh clone with no samples and no Renoise, `render --all` took
-8 minutes in a cloud copy (2026-12-13): 53 SuperCollider takes of 19
-benchmarks passed every check, and the 33 Renoise takes were skipped.
-Six benchmarks said what they need instead, and the command exited 1 for
-them: BM-DRUM-09 needs breakbeat loops in your catalogue (step 5), and
-remix 1 itself (BM-LTDJ-01 to 05) plays stems of the song, which you make
-from your own copy (its README says how). Drums with no samples play
-SuperCollider's synths, so they sound like a drum machine until you add
-yours.
+12 minutes in a cloud copy that was busy with other work (2026-12-23): 59
+SuperCollider takes of 23 benchmarks passed every check of a trial, and the 35
+Renoise takes were skipped. Five benchmarks say what they need instead, and
+the command exits 1 for them: remix 1 itself (BM-LTDJ-01 to 05) plays stems of
+the song, which you make from your own copy (its README says how). Drums with
+no samples play SuperCollider's synths, the breakbeat of BM-DRUM-09 too, so
+they sound like a drum machine until you add yours.
 
 A project with no benchmarks yet holds a plan: `mph projects show` lists
 the benchmarks its spec section describes that have no score yet.
@@ -259,9 +264,22 @@ uv run mph bench export BM-LTFS-05 --render c30ef53ad294e80f   # any render stil
 uv run mph bench export BM-LTFS-05 --audio-only           # just each take's AIFF
 ```
 
-A bundle holds the take as it was made (the AIFF, its master and stems,
-each sound alone, its report), what made it, and what it takes to change it
-(REQ-FBK-09):
+A finished track is delivered instead, which saves the same bundle once every
+check has passed, with its file named for its title and tagged for a DJ's player:
+
+```sh
+uv run mph deliver BM-LTFS-05
+```
+
+What the file says about itself comes from `[release]` in the project's
+`project.toml`, then `[release]` in your config, where your artist name, label
+and cover go; mph fills in the tempo and the year, and says what nobody has set
+(REQ-MST-02, REQ-MST-12;
+[the tutorial](tutorials/level-1/grade-06-a-whole-track.md#7-deliver-it)).
+
+A bundle holds the take as it was made (the AIFF, its master, its stems if it was
+rendered in full, each sound alone, its report), what made it, and what it takes to
+change it (REQ-FBK-09):
 
 | In the bundle | What it is |
 |---|---|

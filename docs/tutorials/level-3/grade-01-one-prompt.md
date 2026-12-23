@@ -38,7 +38,8 @@ all on your computer:
    its Why, overridden only where the genre says otherwise;
 5. renders the block until every check passes, asks you to listen, then
    renders the whole track;
-6. saves it as a bundle in `~/Documents` and tells you where it is, how
+6. asks what name to put on it, delivers it, checked and tagged for a DJ's
+   player, as a bundle in `~/Documents`, and tells you where it is, how
    loud it came out, and what the genre changed from mph's defaults.
 
 Claude asks only what it can't decide. Say at the start if it should go
@@ -65,10 +66,15 @@ of your own. Your ratings live in mph's catalogue in its data folder, so
 back that up. Dean's example projects come back whenever you want them,
 with `examples = true` in the config.
 
-**Coming:** once `mph assemble` exists, Claude first writes your prompt as
-a level-3 brief, assembles what mph already knows and writes by hand only
-what the gap report lists, each as a part. A second track in the same
-genre then needs no agent at all (REQ-BRF-06).
+A genre mph's parts already cover, such as Detroit techno or Jersey garage,
+needs no writing: Claude puts your prompt in a brief, and mph makes the
+track from its parts. You can do that without Claude too (level 1,
+[grade 7](../level-1/grade-07-briefs-and-parts.md)).
+
+**Coming** (issue #79): for any other genre, Claude writes the brief too,
+assembles what mph already knows and writes by hand only what the gap
+report lists, each as a part. A second track in the same genre then needs
+no agent at all (REQ-BRF-06).
 
 ## You can now
 

@@ -3,15 +3,18 @@
 ``plan`` walks every take of the scores it is given and asks, voice by voice,
 whether the catalogue has a sound the kit would play (``kit.covered``). What
 is missing is grouped by role and form, such as "kick one-shots" or "break
-loops": each group is one search of a free source. A voice that plays a
-recording (a clip, REQ-TRK-02) can't take a stand-in, so the plan names the
-recording instead.
+loops": each group is one search of a free source. A pinned sound that says
+where it came from (``from = "freesound 331047"``, REQ-BEN-16) needs no
+search: the plan lists it by its id there. A voice that plays a recording (a
+clip, REQ-TRK-02) can't take a stand-in, so the plan names the recording
+instead.
 
 ``fetch`` downloads up to ``limit`` sounds for each group, only CC0, public
 domain and CC-BY (REQ-CAT-07), of a length that fits a one-shot or a loop.
 It labels each with the role it was found for, because a source's own words
 may say "ride cymbal" where a score asks for a "ride", and leaves analysing
 them to the caller, after which the kit's search can find them (REQ-BEN-05).
+``fetch_named`` downloads the very sounds the scores name.
 """
 
 from __future__ import annotations
@@ -78,6 +81,24 @@ class Need:
 
 
 @dataclass(frozen=True, slots=True)
+class Named:
+    """A sound that voices pin by its hash and say where to get, and that isn't here."""
+
+    source: str  # "freesound"
+    remote_id: str  # its id there
+    voices: tuple[str, ...]  # "BM-ACL-05 vocal"
+    meanwhile: str  # the synth they play until then, or "" when they can't render
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "source": self.source,
+            "id": self.remote_id,
+            "voices": list(self.voices),
+            "meanwhile": self.meanwhile,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class Recording:
     """A recording clip voices play, which no stand-in can replace."""
 
@@ -91,6 +112,7 @@ class Plan:
     """Voices are counted once per benchmark, whichever takes they play in."""
 
     needs: tuple[Need, ...] = ()
+    named: tuple[Named, ...] = ()
     recordings: tuple[Recording, ...] = ()
     voices: int = 0  # every voice looked at
     synths: int = 0  # synths on purpose in every take
@@ -106,6 +128,7 @@ class Plan:
             "synths": self.synths,
             "covered": self.covered,
             "needs": [n.to_dict() for n in self.needs],
+            "named": [n.to_dict() for n in self.named],
             "recordings": [
                 {"hash": r.hash, "why": r.why, "voices": list(r.voices)} for r in self.recordings
             ],
@@ -118,7 +141,7 @@ def _form(voice: Voice) -> str:
 
 def _meanwhile(voice: Voice) -> str:
     """The synth a voice falls back to without a sound (REQ-BEN-05), or ""."""
-    if voice.slices or voice.sound.role not in kit.SYNTHS:
+    if voice.sound.role not in kit.SYNTHS:
         return ""
     return kit.SYNTHS[voice.sound.role][0]
 
@@ -126,7 +149,8 @@ def _meanwhile(voice: Voice) -> str:
 def _request(voice: Voice) -> tuple[object, ...]:
     """What decides whether the catalogue covers a voice, for asking once."""
     sound = voice.sound
-    return (sound.role, _form(voice), bool(voice.clips), sound.words, sound.pick, sound.hash)
+    plays = (_form(voice), bool(voice.clips), voice.melodic)
+    return (*plays, sound.role, sound.words, sound.pick, sound.hash, sound.source)
 
 
 def _add(found: dict[tuple[str, str], list[str]], key: tuple[str, str], label: str) -> None:
@@ -146,6 +170,7 @@ class _Walk:
     missing: set[str] = field(default_factory=set)
     meanwhile: dict[tuple[str, str], str] = field(default_factory=dict)
     groups: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (role, form)
+    sources: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (source, id)
     recorded: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (hash, why)
 
     def covered(self, voice: Voice) -> bool:
@@ -173,8 +198,12 @@ class _Walk:
             _add(self.recorded, (voice.sound.hash, voice.sound.why), label)
             return
         group = (voice.sound.role, _form(voice))
+        into = self.groups
+        if voice.sound.source:
+            source, remote_id = voice.sound.source.split(" ", 1)
+            group, into = (source, remote_id), self.sources
         self.meanwhile.setdefault(group, _meanwhile(voice))
-        _add(self.groups, group, label)
+        _add(into, group, label)
 
 
 def plan(scores: Iterable[Score], conn: sqlite3.Connection | None, data_dir: Path) -> Plan:
@@ -189,13 +218,17 @@ def plan(scores: Iterable[Score], conn: sqlite3.Connection | None, data_dir: Pat
         Need(role, form, tuple(labels), walk.meanwhile[(role, form)])
         for (role, form), labels in sorted(walk.groups.items())
     )
+    named = tuple(
+        Named(source, remote_id, tuple(labels), walk.meanwhile[(source, remote_id)])
+        for (source, remote_id), labels in sorted(walk.sources.items())
+    )
     recordings = tuple(
         Recording(digest, why, tuple(labels))
         for (digest, why), labels in sorted(walk.recorded.items())
     )
     synths = len(walk.named - walk.sampled)
     covered = len(walk.sampled - walk.missing)
-    return Plan(needs, recordings, len(walk.named), synths, covered)
+    return Plan(needs, named, recordings, len(walk.named), synths, covered)
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,3 +272,25 @@ def fetch(
         label(conn, report.hashes, need.role)
         filled.append(Filled(need, report))
     return filled
+
+
+def fetch_named(
+    named: Iterable[Named],
+    connector: remote.Connector,
+    fetcher: remote.Fetcher,
+    *,
+    max_bytes: int = remote.DEFAULT_MAX_BYTES,
+) -> remote.FetchReport:
+    """The very sounds the scores name, by their ids at the source, in one search.
+    One that isn't free to publish any more isn't taken."""
+    ids = [n.remote_id for n in named if n.source == connector.name]
+    if not ids:
+        return remote.FetchReport()
+    return fetcher.fetch(
+        connector,
+        "",
+        len(ids),
+        clear_only=True,
+        max_bytes=max_bytes,
+        filters=(f"id:({' OR '.join(ids)})",),
+    )

@@ -6,8 +6,9 @@
 -- the open song if it's mph's. Then, for each song, it starts a new song,
 -- builds it (build.lua), saves it, renders each WAV, checks that its
 -- plug-ins' knobs still show what the plan says, and saves it again. A
--- render can solo a track, mute others, and switch the mixer to a kind of
--- render ("stem" or "dry", mixer.lua); the song is saved with nothing muted
+-- render can solo a track, mute others, switch the mixer to a kind of
+-- render ("stem" or "dry", mixer.lua), and name a sample rate and bit depth
+-- other than the song's and 32; the song is saved with nothing muted
 -- and every device as built. Last it saves the open song as mph's scratch song and
 -- writes `<name>.result.json`, with the error if anything failed, the
 -- parameters of every kind of mixer device the songs used, and what each
@@ -167,8 +168,8 @@ local function next_render()
   build.switch(song, plan, wanted.mode)
   job.phase = "rendering"
   local options = {
-    sample_rate = plan.rate,
-    bit_depth = 32,
+    sample_rate = wanted.rate or plan.rate,
+    bit_depth = wanted.bits or 32, -- 32 is float
     interpolation = "precise",
     priority = "high",
   }

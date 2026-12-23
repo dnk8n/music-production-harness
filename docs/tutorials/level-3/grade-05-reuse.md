@@ -32,7 +32,7 @@ uv run mph parts backfill
 
 writes each passed take's patterns, sounds, mix and form into the repo's
 [parts/](../../../parts/README.md) (or `--own` for your own folder,
-level 1, [grade 7](../level-1/grade-07-briefs-and-parts.md#5-make-parts-from-your-passed-takes)),
+level 1, [grade 7](../level-1/grade-07-briefs-and-parts.md#9-make-parts-from-your-passed-takes)),
 and Claude takes them to the repo in a pull request, like any change
 (REQ-PRT-03).
 
@@ -62,15 +62,16 @@ styles at level 1, and check it:
 ```sh
 uv run mph brief new garage-roller-2 --level 1 --style uk-garage=0.7 --style detroit-techno=0.3
 uv run mph brief check garage-roller-2
+uv run mph assemble garage-roller-2
 ```
 
 Every gap Claude filled for the first brief is gone from the second's
-list: mph can now make it with no model.
+list, and mph makes the track with no model. `uv run mph brief log` lists
+each run, with the gaps it had.
 
-**Coming** (issue #79): `mph assemble`, which writes the project from the
-brief and the parts at every level; the run log, where each agent step
-records its model and tokens (REQ-BRF-05); and gap reports written as
-GitHub issues, so a gap becomes work any agent can pick up.
+**Coming** (issue #79): the steps an agent takes in the same log, each with
+its model and tokens (REQ-BRF-05), and gap reports written as GitHub
+issues, so a gap becomes work any agent can pick up.
 
 ## You can now
 

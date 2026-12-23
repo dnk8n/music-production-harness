@@ -353,6 +353,23 @@ def test_the_tool_runs_a_job_from_the_folder_to_a_result(tmp_path: Path) -> None
 
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-03")
+def test_a_render_can_name_a_rate_and_a_bit_depth_of_its_own(tmp_path: Path) -> None:
+    # BM-MST-03 renders one song both ways out: at the production rate in float, and
+    # straight to the delivery's rate and bits.
+    cfg, installed, sample = _setup_tool(tmp_path)
+    job = _job(tmp_path, sample)
+    out = tmp_path / "out"
+    job["songs"][0]["renders"] = [  # type: ignore[index]
+        {"file": str(out / "float.wav")},
+        {"file": str(out / "direct.wav"), "rate": 44100, "bits": 24},
+    ]
+    bridge.submit(cfg, "BM-1", job)
+    seen = lua.run("job", str(installed), "14")
+    assert [(r["rate"], r["bits"]) for r in seen["renders"]] == [(48000, 32), (44100, 24)]
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-03")
 @pytest.mark.req("REQ-REN-15")
 def test_a_render_can_mute_tracks_and_the_song_is_saved_with_none_muted(tmp_path: Path) -> None:
     # A take leaves the voices that play by chance out of its second pair of

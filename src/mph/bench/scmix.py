@@ -1,5 +1,5 @@
 """The synth graph of a SuperCollider render, and the mix in it
-(spec/components/mix.md, REQ-MIX-01 to REQ-MIX-04).
+(spec/components/mix.md, REQ-MIX-01 to REQ-MIX-04 and REQ-MIX-06 to REQ-MIX-08).
 
 A render's synths run in groups, in this order: automation, the voices, taps
 of the sidechain's targets before their dip, the sidechain (REQ-BEN-12), the
@@ -9,18 +9,20 @@ output channels, as before.
 
 In a mixed render each voice writes to a private pair of buses instead. Its
 strip (``mph_strip``) takes the pair after the sidechain and feeds the master
-bus and the send buses. Each send's effect (``mph_delay`` or ``mph_reverb``)
-reads its bus and returns through a strip of its own, which may feed sends
-listed after it, and the master strip writes the master to the output. In
+bus and the send buses. Each send's effect (``mph_delay``, ``mph_reverb``,
+``mph_phaser``, ``mph_drive`` or ``mph_chorus``) reads its bus and returns
+through a strip of its own, which may feed sends listed after it, and the master strip writes the
+master to the output. In
 the first pass, taps (``mph_tap``) also copy each voice as it enters its
 strip (its stem) and each sidechain target before its dip to output channels
 of their own. The second pass writes the master alone, for the determinism
 check (REQ-AUD-05).
 
-A moving control reads a control bus (``/n_map``). ``/c_set`` sets the bus at
-the start and at each jump, and ``mph_line`` (levels, in dB) or ``mph_xline``
-(frequencies, evenly in octaves) moves it from one point to the next. Each
-line ends one control block early, so it never overwrites a jump.
+A moving control reads a control bus (``/n_map``), a strip's or an effect's.
+``/c_set`` sets the bus at the start and at each jump, and ``mph_line`` (levels
+in dB, and settings such as a feedback) or ``mph_xline`` (frequencies, evenly in
+octaves) moves it from one point to the next. Each line ends one control block
+early, so it never overwrites a jump.
 """
 
 from __future__ import annotations
@@ -55,8 +57,18 @@ RETURN_NODE = 800  # and its return strip node 800 + j
 MASTER_NODE = 900
 MAX_VOICES = (SEND_BUS - VOICE_BUS) // 2  # voices a mixed render has room for
 MAX_SENDS = (MASTER_BUS - SEND_BUS) // 4
+SAMPLE_BYTES = 4  # a render's working file is 32-bit float
+MAX_WAV_BYTES = 2**32 - 2**16  # a WAV counts its bytes in 32 bits, its header's included
 BLOCK = 64  # samples in a control block (scsynth's default)
-EFFECTS = {mix.DELAY: "mph_delay", mix.REVERB: "mph_reverb"}
+EFFECTS = {
+    mix.DELAY: "mph_delay",
+    mix.REVERB: "mph_reverb",
+    mix.PHASER: "mph_phaser",
+    mix.DRIVE: "mph_drive",
+    mix.CHORUS: "mph_chorus",
+}
+# What an effect's synth calls a setting, where that isn't the score's word for it.
+CONTROLS = {"beats": "time", "decay_s": "decay", "sweep_ms": "sweep"}
 VOICE_MEMORY_KB = 65536  # scsynth's real-time memory for the voices: 8 times its default
 # The longest delay of each delay line in a send's effect (s): mph_delay's two
 # channels each have a first echo and a loop; mph_reverb has a predelay per
@@ -64,6 +76,9 @@ VOICE_MEMORY_KB = 65536  # scsynth's real-time memory for the voices: 8 times it
 DELAY_LINES = {
     mix.DELAY: (mix.MAX_DELAY_S,) * 4,
     mix.REVERB: (0.5,) * 2 + (0.05,) * 8 + (0.1,) * 8,
+    mix.PHASER: (),
+    mix.DRIVE: (),
+    mix.CHORUS: (0.05,) * 2,
 }
 
 
@@ -100,6 +115,14 @@ class Layout:
         if not self.mixed:
             return 2 * len(self.score.voices)
         return self.master_out + 2
+
+    def wav_bytes(self, rate: int) -> int:
+        """The size of the file this pass writes at a sample rate."""
+        return round(self.score.length_s * rate) * self.channels * SAMPLE_BYTES
+
+    def fits(self, rate: int) -> bool:
+        """Whether a WAV holds what this pass writes at a sample rate (REQ-TRK-06)."""
+        return self.wav_bytes(rate) <= MAX_WAV_BYTES
 
 
 def check(score: Score) -> None:
@@ -146,7 +169,9 @@ def strip_args(own: Strip, names: Sequence[str]) -> list[Arg]:
     for control in mix.FREQUENCIES:
         if own.uses(control):
             args += [control, own.start(control)]
-    args += ["resonance", own.resonance, "level", _db(own.start("level")), "pan", own.pan]
+    args += ["wd", 1, "width", own.start("width")] if own.widens else []
+    args += ["resonance", own.start("resonance"), "level", _db(own.start("level"))]
+    args += ["pan", own.start("pan")]
     for k, (name, _) in enumerate(own.sends, start=1):
         args += [f"bus{k}", SEND_BUS + 4 * names.index(name), f"send{k}", _db(own.start(name))]
     return args
@@ -159,6 +184,14 @@ def effect_args(send: Send, beat_s: float) -> list[Arg]:
             *("time", send.setting("beats") * beat_s, "feedback", send.setting("feedback")),
             *("lowpass", send.setting("lowpass"), "pingpong", int(send.setting("pingpong"))),
         ]
+    if send.kind == mix.PHASER:
+        edges = ("low", send.setting("low"), "high", send.setting("high"))
+        return ["time", send.setting("beats") * beat_s, *edges]
+    if send.kind == mix.DRIVE:
+        return ["drive", send.setting("drive"), "tone", send.setting("tone")]
+    if send.kind == mix.CHORUS:
+        sweep = send.setting("sweep_ms") / 1000
+        return ["rate", send.setting("rate"), "sweep", sweep, "tone", send.setting("tone")]
     return [
         *("decay", send.setting("decay_s"), "damping", send.setting("damping")),
         *("predelay", send.setting("predelay_ms") / 1000),
@@ -215,6 +248,14 @@ def _value(lane: Lane, value: float) -> float:
     return value if lane.in_octaves else _db(value)
 
 
+def _in_seconds(lane: Lane, beat_s: float) -> Lane:
+    """A time as its synth takes it: seconds, not beats or milliseconds."""
+    one = {"beats": beat_s, "sweep_ms": 0.001}.get(lane.target)
+    if one is None:
+        return lane
+    return Lane(lane.target, tuple((bar, value * one) for bar, value in lane.points))
+
+
 def _when(bar: float, bar_s: float, rate: int) -> float:
     """Where a place in the track falls, on a whole sample."""
     return round((bar - 1) * bar_s * rate) / rate
@@ -240,22 +281,32 @@ def moves(lane: Lane, bus: int, bar_s: float, rate: int) -> list[Bundle]:
     return found
 
 
-def automation(layout: Layout, rate: int) -> tuple[list[Message], list[Bundle]]:
-    """Each lane of each strip: setting and mapping its control bus at the start,
-    and its moves later."""
-    now: list[Message] = []
-    later: list[Bundle] = []
-    bus = CONTROL_BUS
+def _moving(layout: Layout) -> list[tuple[int, str, Lane]]:
+    """Each lane in the mix, with the node it moves and what that node calls it:
+    the strips' controls, then the effects' settings (REQ-MIX-06)."""
+    found = []
     for node, own in _strips(layout):
         sends = [name for name, _ in own.sends]
         for lane in own.lanes:
-            control = (
-                lane.target if lane.target in mix.MOVABLE else f"send{sends.index(lane.target) + 1}"
-            )
-            now += [
-                Message("/c_set", (bus, _value(lane, lane.points[0][1]))),
-                Message("/n_map", (node, control, bus)),
-            ]
-            later += moves(lane, bus, layout.score.bar_s, rate)
-            bus += 1
+            strip = lane.target in mix.MOVABLE
+            control = lane.target if strip else f"send{sends.index(lane.target) + 1}"
+            found.append((node, control, lane))
+    for n, send in enumerate(layout.score.sends):
+        for lane in send.lanes:
+            control = CONTROLS.get(lane.target, lane.target)
+            found.append((EFFECT_NODE + n, control, _in_seconds(lane, layout.score.beat_s)))
+    return found
+
+
+def automation(layout: Layout, rate: int) -> tuple[list[Message], list[Bundle]]:
+    """Each lane of each strip and effect: setting and mapping its control bus at
+    the start, and its moves later."""
+    now: list[Message] = []
+    later: list[Bundle] = []
+    for bus, (node, control, lane) in enumerate(_moving(layout), start=CONTROL_BUS):
+        now += [
+            Message("/c_set", (bus, _value(lane, lane.points[0][1]))),
+            Message("/n_map", (node, control, bus)),
+        ]
+        later += moves(lane, bus, layout.score.bar_s, rate)
     return now, later

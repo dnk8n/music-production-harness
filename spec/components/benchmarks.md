@@ -22,9 +22,10 @@ and after any nudge or fumble chance gave them, REQ-BEN-20), for every drum
 hit in the benchmark, the second strike of a double tap included.
 A hit is found by matching the voice's own sound, rendered alone, within
 ±5 ms of where the hit belongs. The match uses the sound from its start
-through its loudest point (at least 20 ms, at most 250 ms, and never into
-the voice's next note), and it compares shape, not loudness. So a sound that
-swells in is found where it starts, not pulled late toward its louder part.
+through its loudest point (at least 20 ms, at most 250 ms, and never past a
+short note's own end or into the voice's next note), and it compares shape,
+not loudness. So a sound that swells in is found where it starts, not pulled
+late toward its louder part.
 Each sound is rendered alone, held as scored but for at most 0.75 s, and
 the voice's next sound starts once its release has died away: 2 s later,
 or later for a synth whose release is longer than 1.25 s. The check names
@@ -33,10 +34,12 @@ A note that starts while the voice's note before it still sounds, held
 into it or in its release (a legato line, or a pad's next chord), isn't
 matched: the note before covers its start, and a steady pitch looks the
 same one period later. A line's first note, and every note after a rest,
-is. A plug-in voice that plays by chance (REQ-REN-15) isn't matched either:
-each of its notes starts at a point in its cycle that no other render
-shares, so its sound rendered alone can't fit it to the sample. The check
-names the voices it leaves out.
+is. Nor is a hit of a recording that fades in for a quarter of a second or more
+(its `attack`) while the voice's hit before it still plays, as a bed of rain that
+crosses into itself does: the first of them is. A plug-in voice that plays by
+chance (REQ-REN-15) isn't matched either: each of its notes starts at a point in
+its cycle that no other render shares, so its sound rendered alone can't fit it
+to the sample. The check names the voices it leaves out.
 - **Why:** a quantised groove that drifts sounds sloppy. We need to know the
   pipeline is sample-accurate before blaming the music. On 2026-11-13,
   BM-DRUM-02's fresh take failed at 5 ms with every hit on time. Its kick
@@ -47,12 +50,19 @@ names the voices it leaves out.
   loud, with every note on time, whatever its attack, release or scoop.
   On 2026-11-30 the free remix's strings (a 1.4 s release) and its horn
   (1.9 s) outlasted the 2 s: a strings chord held 0.75 s was still fading
-  as the next began.
+  as the next began. On 2026-12-22 a 303 line held some notes of a pitch and
+  cut others at half a step: a short one, matched with a long one's ring,
+  read half as loud as it was. On 2026-12-23 Acid clave's rain, 15 s of it every
+  8 bars and 2 s of each fading into the next, read 1.3 ms late and its blackbird
+  three times as loud as they were: their first quarter of a second was the
+  last one's end.
 - **Verify:** measure, test
 
 ### REQ-BEN-02: Every benchmark has a written expectation
 A benchmark can't render until its description, tempo, length and
-measurements are in this file.
+measurements are in this file. The brief of a project that `mph assemble`
+made is the expectation of its scores instead (REQ-PRC-01), and REQ-ASM-08
+says what they must pass.
 - **Why:** writing the expectation first is what makes the listening test honest.
 - **Verify:** test
 
@@ -74,7 +84,8 @@ its id (spec/components/projects.md; the benchmarks in this file are in
 their grids, velocity rules and chances (REQ-BEN-20), and the seed that
 humanising and chance are drawn from.
 A test checks every score's tempo, swing and bar-1 grid against the grid
-written here, so the score can't drift from the description.
+written here, so the score can't drift from the description, and that an
+example made from a brief was made from the brief as it is now.
 - **Why:** this file stays the source of truth (ADR-0001), and the renderer
   reads plain data, not prose.
 - **Verify:** test
@@ -90,19 +101,28 @@ or one the score marks as synth, uses a SuperCollider drum voice instead. A
 voice can instead pin one exact catalogue sound by its hash (REQ-BEN-16). The
 report names every sound used, with its hash and licence, and the score hash
 covers those choices.
+
+A break with no loop to chop plays mph's own drums: `mph_break` hits what a
+funk break has on each of its eight slices, kicks on 1 and 6, snares on 3 and
+7 and hats all through, so the score's order of slices is still heard. Only
+SuperCollider does this: in Renoise a break is a recording cut at its slice
+markers, so that take says it needs a loop and doesn't render.
 - **Why:** benchmarks should use Dean's own sounds, but still render on a
   machine without his library (CI, a fresh install). Dean failed seven drum
   benchmarks for one jarring hat (BHG2_Analogue_Hat_17, flatness 0.009,
   sharp peaks at 7.6, 8.9 and 10.1 kHz), where real hats measured 0.11 to
   0.17. Level matching can't fix a whistle, and EQ can't turn one into a
-  hiss, so the fix is in the choosing.
+  hiss, so the fix is in the choosing. A break was the one drum with nothing
+  to stand in for it, so without a sound library a score with one didn't
+  render at all, and an assembled track couldn't have one (2026-12-22).
 - **Verify:** test
 
 ### REQ-BEN-06: Render layout
 `mph bench render BM-...` writes to `data_dir/renders/<id>/<score hash>/`:
-one stem per voice and a `master.wav` (32-bit float at the production rate,
-REQ-AUD-02), the delivered `<id>.aiff` (48 kHz / 24-bit through the single
-SRC and dither, REQ-AUD-03) and `report.json`. Benchmarks aren't mastered,
+a `master.wav` (32-bit float at the production rate, REQ-AUD-02), the
+delivered `<id>.aiff` (48 kHz / 24-bit through the single SRC and dither,
+REQ-AUD-03) and `report.json`; and when it is asked for `--stems`, one stem
+per voice too (REQ-BEN-26). Benchmarks aren't mastered,
 so if the master's true peak is above -1 dBTP, the delivered file is turned
 down to it, and `report.json` gives that trim as `delivery_gain_db`. A
 Renoise render (REQ-BEN-10)
@@ -116,6 +136,36 @@ files go in `work/`, which is deleted when the render finishes (REQ-RET-03).
   render in one folder, keyed by exactly what was rendered.
 - **Verify:** test
 
+### REQ-BEN-26: A trial renders its master alone
+`mph bench render` makes a trial: the take's master, delivered as any other,
+with its report and the project that makes it (the Renoise song, or the
+SuperCollider code). Besides the master, only each synth's sound is rendered,
+once, since its level is set by it (REQ-BEN-09): no stems, no voice without its
+duck and no second render to compare. A trial runs the checks its master can
+answer, the lead-in (REQ-AUD-06) and the loudness (REQ-MST-05), and its report
+says `trial`, as the command line, the listening page and the bundle's README
+do.
+
+`--stems` renders the take in full: every voice alone, and every check
+(REQ-BEN-01 to REQ-BEN-03, REQ-AUD-05). That is what a delivery needs
+(REQ-MST-02), and what a benchmark's measurements are (REQ-BEN-02), so a take
+whose newest render is a trial renders again when its stems are asked for,
+whatever its rating: the sound is the same. A trial isn't made in the place of
+a render in full that is still current (REQ-BEN-14), and one that is forced
+there takes the old stems away, since they are another render's. The listening
+page's Render button makes trials (REQ-RET-06).
+
+A track is tried out whole. Blocks cut from it (REQ-TRK-03) are for getting
+one passage right, and are rendered when somebody wants to hear them.
+- **Why:** Dean, 2026-12-23: "except for final delivery don't render
+  stems/parts because they are so time consuming." A trial is there to be
+  heard, and only the master is.
+  Rendering Acid clave's 1:52 version in a cloud copy took 45 seconds as a trial
+  and 3 minutes 12 in full (2026-12-23), and its report and master were the
+  same but for the checks.
+- **Verify:** test (a trial in each engine renders its master alone, keeps no
+  stems and says so; its master is the one a render in full makes)
+
 ### REQ-BEN-07: Variants of a benchmark
 A variant (a *take*) is one way of making a benchmark: an engine (Renoise
 or SuperCollider), a sound recipe for each part, and levels. All variants
@@ -126,7 +176,7 @@ standard variants:
 |---|---|
 | `renoise` | the score as written, rendered in Renoise |
 | `supercollider` | the score as written, rendered in SuperCollider (ADR-0009's fallback engine) |
-| `synth-kit` | every part a SuperCollider synth voice (not for scores with a break, nor for scores whose every part is a synth already) |
+| `synth-kit` | every part a SuperCollider synth voice (not for scores with a break, which mph's own drums only stand in for (REQ-BEN-05), nor for scores whose every part is a synth already) |
 
 A benchmark with a melodic voice, a sidechain or a mix has only
 `supercollider` as a standard variant, because it always renders there
@@ -180,6 +230,7 @@ templates get the same gain.
 | snare | -14 |
 | clap | -14 |
 | break | -14 |
+| vocal | -15 |
 | tom | -16 |
 | dunun | -16 |
 | conga | -17 |
@@ -188,9 +239,17 @@ templates get the same gain.
 | bell | -19 |
 | rim | -20 |
 | clave | -20 |
+| choir | -20 |
 | hat_open | -21 |
 | hat | -22 |
+| kalimba | -22 |
 | shaker | -24 |
+| sub | -16 |
+| sax | -19 |
+| keys | -21 |
+| strings | -24 |
+| tambourine | -25 |
+| place | -30 |
 
 Roles not in the table aim for -18 dB. A synth of mph's own sounds loud
 enough that its gain stays inside that range.
@@ -200,7 +259,10 @@ enough that its gain stays inside that range.
   table is the one place to change it. A synth that needs more than +12 dB
   is held there and sits under its target in every mix: on 2026-11-21 the
   first singing synths needed 24 to 29 dB, and their lines sat 12 to 17 dB
-  too quiet in the free remix's first block.
+  too quiet in the free remix's first block. A spoken line leads, so it sits
+  just under the snare. A choir and a thumb piano ring for longer than a drum
+  does, so at a drum's level they would cover the drums and fill the gaps the
+  sidechain opens (REQ-BEN-12, 2026-12-22).
 - **Verify:** test
 
 ### REQ-BEN-10: Renoise is the render engine
@@ -251,8 +313,10 @@ a half-cosine curve over the release. Overlapping dips add up, but never
 past the depth; in Renoise the deeper of the two wins (REQ-REN-11). A
 declared variant can change the depth, attack, hold and
 release, such as `sidechain = { depth_db = 24, release_ms = 430 }`.
-A depth of 0 dB bypasses it. In SuperCollider a ducker after each target's
-synths applies the gain. In Renoise, a Gainer on each target's track is
+A depth of 0 dB bypasses it. With `pumps = false` the sidechain is only there
+to make room for its trigger, not to be heard: its targets are measured as any
+others are, and the whole mix below isn't. In SuperCollider a ducker after each
+target's synths applies the gain. In Renoise, a Gainer on each target's track is
 automated at every hit (REQ-REN-11). Sidechained benchmarks render in
 SuperCollider for now (asking for Renoise is refused with a plain reason);
 an arranged track's `renoise` take ducks in Renoise.
@@ -285,8 +349,9 @@ compare against it:
   looks at two windows after every hit where a target sounds: under the
   kick (5 to 35 ms) and after it (100 to 200 ms). A whole track's intro,
   with no targets yet, has nothing to pump. Vocals that aren't targets
-  are left out of both mixes: recordings, like a remix's vocals, and
-  voices that sing (REQ-BEN-19), like the free remix's. They ride on top
+  are left out of both mixes: recordings, like a remix's vocals or a voice
+  whose sound has the role `vocal`, and voices that sing (REQ-BEN-19), like
+  the free remix's. They ride on top
   of the pump, so it's measured in the music under them. After the kick, the median over the hits must
   be at least 2 dB down. That's about twice the smallest change in level
   people notice, so it's heard as pumping. The window under the kick is
@@ -323,7 +388,14 @@ compare against it:
   next dip, whose speed is checked on its own. Counted as the last dip's way
   back, it failed the remix's Renoise takes at the kick pushed onto the last
   eighth: a 3.7 dB step half a millisecond before the next kick, with the
-  bass's own level steady (2026-11-21).
+  bass's own level steady (2026-11-21). Pumping stays Dean's production
+  sound, and it isn't every track's: Dean wants Acid clave to have "less EDM
+  vibes and more timeless rave classic" (2026-12-23), and producers name an
+  obvious pump as what makes a track "sound like an EDM record"
+  (docs/research/warmth-and-depth.md). Its kicks also come 350 to 470 ms apart,
+  so 24 dB over 430 ms never let its bass back up: 24 of 120 dips ran their
+  course. There only the low end ducks, by less and for as long as the kick
+  lasts.
 - **Verify:** test
 
 ### REQ-BEN-13: Triplet grids and feel
@@ -351,7 +423,8 @@ feel go in the delay column, where Dean can see and change them.
 ### REQ-BEN-14: A pass is a pass
 `mph bench render` (named benchmarks or `--all`) renders a take only when a
 render could come out different and its rating (REQ-FBK-06) doesn't hold it:
-- it has never been rendered;
+- it has never been rendered, or its stems are asked for and its newest
+  render is a trial (REQ-BEN-26);
 - or it isn't resolved, and since its newest render something that shapes
   it has changed: the take's score, the engine, the audio settings, or the
   code that renders and measures it (every module a render runs but those
@@ -417,6 +490,24 @@ search, and gives its reason. A sound pins a hash or asks for a synth, not
 both, and a synth can carry a `why` too. The `synth-kit` take ignores pins.
 A score's hash covers its pins, not their reasons.
 
+A pinned sound can say more about its recording:
+- `from`: where it came from, as its source and its id there, such as
+  `from = "freesound 331047"`. `mph projects fill` fetches it by that id
+  (REQ-PRJ-05). When the exact file isn't here but another file of the same
+  sound is, such as its public preview, that one plays before any search
+  does, and the report says so. The score's hash leaves `from` out, as it
+  does the reason, since neither is heard.
+- `start`: how many seconds into the recording the sound starts, such as one
+  word of a spoken line, or past the silence before a note. It fades in over
+  1 ms so it doesn't click, and its level is measured from there on.
+- `bpm`: a break's own tempo, which its slices are cut by and sped up from,
+  for a loop the catalogue hasn't measured or has read at half its speed.
+- `root` and `cents`: the note it sounds at, for a voice that plays notes on
+  it (REQ-BEN-25).
+
+They are true of that recording alone, so a sound the search finds in its
+place has none of them, and nor has one that a variant plays instead.
+
 A benchmark's `fresh-take` is the score as written, with sounds an agent
 picked by exploring the catalogue through the query channel (REQ-QRY-12)
 rather than the first hit of the fixed search the other takes use. It
@@ -430,7 +521,11 @@ the fresh take asks for it, with why.
   changes little (no take would pick other sounds on his catalogue). Pinning
   by hash keeps renders repeatable (REQ-AUD-05): the choice is made once,
   saved in the score with its reason, and Dean hears it next to the takes he
-  has rated. Issue #31 automates the picking later.
+  has rated. Issue #31 automates the picking later. A hash alone names a file
+  that only one computer has. With where it came from, a fresh clone can
+  fetch the sound and hear what Dean hears. A Freesound original and its
+  preview are two files with two hashes, and the original needs a sign-in
+  where the preview needs only a key, so either one counts (2026-12-22).
 - **Verify:** test, listen
 
 ### REQ-BEN-17: Patterns longer than a bar
@@ -480,7 +575,9 @@ seeded as a drum hit's is, and every sounding note has a random generator
 of its own, so every note of the same sound is the same and renders stay
 bit-identical (REQ-AUD-05). The probes of BM-BASS-01 turn a singing voice's
 breath, waver, hiss and vibrato off: the aliasing probe measures what is
-between its harmonics, and the glide probe the pitch a slide lands on.
+between its harmonics, and the glide probe the pitch a slide lands on. The
+aliasing probe's note also comes up in 50 ms, whatever the voice's `attack`,
+because a slow swell spreads each harmonic and would read as aliasing.
 - **Why:** the free version of remix 1 (issue #68) needs a soulful lead
   and group answers with no recording, and Dean asked for a formant lead
   and a vocoder lead (2026-11-15). Vowels are what make a synth line sound
@@ -665,14 +762,14 @@ renders the take in SuperCollider alone, without mph:
   and slide, and the mix's synths and automation. A sample file is named
   from the take's bundle, `samples/<voice>/<file name>`, and the synths'
   folder as `synthdefs`.
-- `<id>.scd`: run it in SuperCollider, or as `sclang <id>.scd`. It compiles
-  the synths into `supercollider/synthdefs`, reads the score, and renders it
-  with scsynth's non-realtime mode and the options mph uses into
-  `supercollider/mix.wav`. For a score with a mix that is the master before
-  mph's limiter and delivery, the take's `master.wav`. For a score without
-  one, scsynth writes each voice to its own pair of channels, into
-  `supercollider/voices.wav`, and `mix.wav` is their sum, as mph's master
-  is.
+- `<id>.scd`: run it in SuperCollider, or as `sclang <id>.scd` in its own
+  folder or from another. It compiles the synths into
+  `supercollider/synthdefs`, reads the score, and renders it with scsynth's
+  non-realtime mode and the options mph uses into `supercollider/mix.wav`.
+  For a score with a mix that is the master before mph's limiter and
+  delivery, the take's `master.wav`. For a score without one, scsynth writes
+  each voice to its own pair of channels, into `supercollider/voices.wav`,
+  and `mix.wav` is their sum, as mph's master is.
 
 The score holds the master's own pass: for a mix, the second pass, which
 renders the master alone (REQ-MIX-04). mph's limiter (REQ-MST-08) and
@@ -692,10 +789,83 @@ written in the score.
 - **Verify:** test (the score read back is mph's score, path for path;
   with the real SuperCollider, `sclang <id>.scd` renders a mixed take's
   `mix.wav` equal to its `master.wav`, sample for sample, and an unmixed
-  take's voices equal to its stems; for a take mph's limiter mastered, the
+  take's voices equal to its stems, also when it plays a recording and is
+  run in its own folder, where until 2026-12-22 it didn't find the recording
+  and played silence; for a take mph's limiter mastered, the
   limiter at the take's settings turns `mix.wav` into its `master.wav` bit
   for bit, once rounded to 32-bit floats as mph writes it); measure (the
   free remix's code on Dean's Mac, 2026-12-13)
+
+### REQ-BEN-24: Knobs that turn
+A voice's `knobs` table turns its synth's controls over the track, as an
+`automate` table moves its strip's (REQ-MIX-03):
+`knobs = { cutoff = [[17, 300], [25, 2400]] }`. Each control it names gets a
+list of `[bar, value]` points. A frequency (`cutoff`, `tone`, `low`, `high`,
+`brass`, `shine` and a bell's `freq`) turns evenly in octaves, and everything
+else evenly in its own units. Two points on one bar are a jump. An excerpt
+(REQ-TRK-03) plays the turns of its own bars.
+
+Each note starts with every knob where it stands on the note's step, and a
+note that is slid into takes them where they stand there. While a note is held
+its knobs keep still: what moves inside a long note is its strip. A control
+the synth hasn't got is an error that lists those it has, unless the synth is
+standing in for a recording that isn't here, which turns the ones it can. A
+note's pitch, its level and what else mph sets on every note are no knobs. A
+sample that is struck has its player's: `dur` (how many seconds of it play),
+`rate` (how fast), `attack` and `release`. A break's slices and a song's clips
+have none.
+
+A struck sample's voice can also set `rate`, `attack` and `release` once, in
+its `params`: a loop recorded at another tempo is on the beat at the track's
+tempo over its own, and it plays that much higher or lower. A struck voice's
+`seconds` is `dur` set once: the most that each of its hits plays. A synth keeps to
+both as a recording does, whether it stands in for one or not, in either engine.
+
+mph checks a turning voice as it checks any other (REQ-BEN-01). Every setting
+a note starts at has a template of its own, rendered in a pass apart from the
+other voices', since one line can have hundreds. Its accents and its level
+are measured with the knobs at rest, at the score's `params`. A 303's `drive`
+is probed for aliasing at the line's own highest note and as far as its knobs
+go (REQ-AUD-04), beside the clean probe every synth has.
+
+Only SuperCollider turns knobs so far, so such a score has no `renoise` take.
+- **Why:** a 303 line is its knobs: the same sixteen notes are a different
+  part with the filter shut, open or screaming. Until now a track could only
+  move the filter after the synth, on its strip, so the acid itself stood
+  still. Dean, 2026-12-22, on Acid clave's first version: "We can get more
+  twisty with the effects and acid knobs too." Set note by note, the turns
+  repeat exactly and every note has a setting its template can match. A
+  sample's speed as a knob had to be written point by point for something that
+  never turns: Acid clave plays a saxophone, a conga and a shaker that were
+  each recorded at their own tempo (2026-12-23). Its electric piano's stabs last
+  0.28 s, and for someone without the recording mph's own rang for 1.2 s, one
+  chord over the next, until a synth kept to `seconds` too (2026-12-23).
+- **Verify:** test (with the real SuperCollider: a 303 with every knob turning
+  passes every check), listen
+
+### REQ-BEN-25: A recording as an instrument
+A melodic voice can play its notes on one recording. Its sound pins the file
+(REQ-BEN-16) and gives its `root`, the note the recording sounds at, and its
+`cents`, how far above that note it really is (up to 100, negative when it is
+under it). SuperCollider plays the recording faster or slower for each note.
+Its params are `attack`, `release`, `cutoff` and `resonance` (a low-pass
+filter, open unless set), `accent`, `glide`, and `loop` (1 to go round for as
+long as a note is held). A slide glides, and a chord plays one copy for each
+of its notes.
+
+Without the recording, the voice plays its role's own synth. It isn't searched
+for, because no label says which note a sound plays. It has no aliasing
+probe: that looks for energy between one note's harmonics (REQ-AUD-04), and a
+recording has plenty of its own. Only SuperCollider plays one so far, so such
+a score has no `renoise` take.
+- **Why:** Dean, 2026-12-22: "include some vocals and a voice/instrument from
+  freesounds". A pack with a sample for every note is rare there, and one
+  good note is easy to find: Acid clave's thumb piano is one soft C5, and its
+  strings are one long note each of a cello, a viola and a violin section. An
+  acoustic note is rarely in tune to the cent, and one that is 15 cents flat
+  sounds wrong beside a synth, so its pitch is measured once and written down.
+- **Verify:** test (with the real SuperCollider: a recording 11 cents flat
+  plays its tune within 4 cents), listen
 
 ## Drum patterns
 
@@ -839,7 +1009,8 @@ re-sequenced: slice order 1 2 3 4 1 2 7 8 / 1 2 3 4 5 5 7 8.
 Hear: the original break's feel, with a repeated slice in bar 2 creating a
 stutter. No clicks at slice boundaries.
 Its fresh take (REQ-BEN-16) chops a 125 BPM funk break from another pack
-instead, which plays only 4% faster at 130 BPM.
+instead, which plays only 4% faster at 130 BPM. Without a sound library,
+SuperCollider plays the same slices on mph's own drums (REQ-BEN-05).
 - **Why:** tests onset slicing, re-sequencing and click-free edits (fades of
   1 ms or less at zero crossings).
 - **Verify:** measure, listen
@@ -1271,9 +1442,15 @@ when it pauses, and the echo carries the last word into the next bar.
 ## Delivery and professional QA
 
 ### BM-MST-01: Mastered delivery
-A 2-minute mini-arrangement of BM-DRUM-02, BM-BASS-01, BM-SC-01 and BM-VOX-01,
-mastered and delivered. BM-SC-01's part ducks as its `exaggerated` take
-does (24 dB, 430 ms release), Dean's pick for the production sound.
+A 2-minute mini-arrangement (64 bars at 128 BPM, swing 58%: an intro, a groove, a
+break, a drop and an outro) of BM-DRUM-02's shuffle, BM-BASS-01's acid line and
+BM-SC-01's pad, mastered and delivered. A spoken line that anyone can fetch stands
+in for BM-VOX-01, whose vocal comes from the reader's own library, and the pad is
+two, panned apart, so the middle is the voice's. The pad and the bass duck as
+BM-SC-01's `exaggerated` take does (24 dB, 430 ms release), Dean's pick for the
+production sound. Its takes are the club master in SuperCollider, through mph's own
+stages and limiter (REQ-MST-08 to REQ-MST-10), the club master in Renoise, through
+its Bus Compressor and Maximizer (REQ-MST-01), and the streaming master in Renoise.
 Measurements, for its club master and its streaming master (REQ-MST-06):
 - integrated loudness within ±0.5 LU of `master.target_lufs_integrated`
   (default -8 LUFS), or of `master.streaming_lufs_integrated` (-14 LUFS),
@@ -1284,8 +1461,9 @@ Measurements, for its club master and its streaming master (REQ-MST-06):
 - file is 48 kHz / 24-bit AIFF and lead-in is 10 ms or less (REQ-AUD-06),
 - loudness range (LRA) and the loudest short-term loudness reported, not
   gated (REQ-MST-07).
-Hear: loud and punchy but not squashed. The kick still has transient snap,
-and nothing distorts on a big system.
+Hear: two minutes that build, breathe and drop, loud and punchy but not
+squashed. The kick keeps its snap in the last bars as in the first, the voice is
+as clear in the drop as in the break, and nothing distorts on a big system.
 - **Why:** club systems punish phasey sub and clipped masters. These are the
   numbers mastering engineers check. Dean chose the exaggerated duck for
   production on 2026-11-11. The two masters and their targets come from
@@ -1296,7 +1474,8 @@ and nothing distorts on a big system.
 ### BM-MST-02: Render determinism
 BM-MST-01 rendered twice gives bit-identical SuperCollider stems, and the
 Renoise master null-tests below -120 dBFS (REQ-AUD-05), with any voice that
-plays by chance left out of the comparison and named.
+plays by chance left out of the comparison and named. Both are in the report of
+its takes rendered in full (`mph bench render BM-MST-01 --stems`, REQ-BEN-26).
 - **Why:** an A/B compares two versions of a score, and if renders didn't
   repeat, a difference could be chance rather than the change. Where a voice
   plays by chance on purpose (ADR-0016), leaving it out keeps the rest
@@ -1304,9 +1483,13 @@ plays by chance left out of the comparison and named.
 - **Verify:** measure
 
 ### BM-MST-03: Delivery path comparison
-The same Renoise song delivered two ways: (a) Renoise renders 96 kHz float,
+BM-MST-01's Renoise song delivered two ways: (a) Renoise renders 96 kHz float,
 then libsoxr SRC plus TPDF dither (ADR-0003), and (b) Renoise renders 48 kHz /
-24-bit directly. Report the null difference and spectra, and Dean does a
-blind A/B.
-- **Why:** ADR-0003 is a reasoned bet. This benchmark settles it with evidence.
+24-bit directly. `scripts/delivery_paths.py` renders both in one Renoise and
+reports, beside each file's loudness and true peak, how far apart they are octave
+by octave, what is left when one is taken from the other, the same for (a) rendered
+twice, and what Renoise's own step to 24 bits adds. Its `--pair` writes both, at one
+loudness and in an order drawn by chance, for Dean's blind A/B.
+- **Why:** ADR-0003 was a reasoned bet, and this benchmark settled it with evidence
+  (2026-12-23).
 - **Verify:** measure, listen

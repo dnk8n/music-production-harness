@@ -78,12 +78,19 @@ each round and what Dean heard, and the spec holds each rule with its Why.
   the Streaming one" (2026-12-13), so it is the default.
 - **Renoise's Maximizer saturates.** Pushed for -8 LUFS, the free remix's
   stopped near -9.9 LUFS, with only its true peaks still rising. Dean kept
-  it where the Maximizer alone puts it, about -11 LUFS; more needs a
-  compressor before it (issue #91).
-- **Set the ceiling under the true-peak limit.** The Maximizer holds sample
-  peaks, so its true peaks run a dB or two over the ceiling, and the
-  delivery trims what's left at the rate it delivers at (REQ-MST-01,
-  REQ-MST-05).
+  it where the Maximizer alone puts it, about -11 LUFS.
+- **A compressor before it saves its sound, not its loudness.** With 2 dB of
+  glue first, the Maximizer had about 2.6 dB to hold at -11 LUFS where it had
+  3.5, but peaks between samples still went over 2 dB past its ceiling when
+  pushed, so the ceiling had to give back what more boost brought (the
+  `club-glued` take, #91). A SuperCollider take's master has a clipper for those
+  peaks, and a limiter that reads between the samples (REQ-MST-08, REQ-MST-10).
+- **The ceiling is a turn-down, so set it last.** The Maximizer holds sample
+  peaks at full scale and then lowers the whole master by its ceiling, and
+  true peaks run over that, by a dB or two on this track. So the ceiling goes
+  under the true-peak limit by as much as they do and no more: a lower one only
+  asks for more boost. The delivery trims what's left at the rate it delivers at
+  (REQ-MST-01, REQ-MST-05).
 - **A limiter working hard magnifies tiny differences.** The same parts
   nulled at -130 dBFS through the streaming master and -60 through the club
   master, so the null test takes its renders before the limiter
@@ -91,7 +98,16 @@ each round and what Dean heard, and the spec holds each rule with its Why.
 - **A SuperCollider take is mastered too.** mph's own limiter brings it to
   the club master's loudness (REQ-MST-08), so a user without Renoise hears
   the track as it is meant to be heard; its range comes out flatter than
-  the Renoise master's (2.6 LU against 5.0).
+  the Renoise master's (2.6 LU against 5.0). Holding true peaks where they are,
+  rather than turning the whole file down for them, gave it 1 LU of that back
+  (3.6, 2026-12-23).
+- **Warmth is in the parts before it is in the master.** Dean loves the free
+  remix, and heard Acid clave's second version, a good beat with a 303 over it, as
+  "cold, one dimensional and empty". Measured side by side, the remix fell 15 dB between
+  its hits where that fell 23, in every octave, and its mids were 5 dB wider: a bass
+  under the kick, strings that hold and a ride on top
+  (docs/research/warmth-and-depth.md). The report's `shape` line now says when one
+  of those is missing (REQ-MST-11).
 
 ## Rendering on a Mac
 

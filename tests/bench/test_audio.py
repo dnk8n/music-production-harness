@@ -110,6 +110,30 @@ def test_a_match_never_reaches_into_the_next_note() -> None:
     assert [round(m.error_ms, 3) for m in found] == [0.0] * 8
 
 
+@pytest.mark.req("REQ-BEN-01")
+def test_a_short_note_isnt_matched_with_a_long_ones_ring() -> None:
+    """A line holds one C2 for a beat and cuts the next at half a step: both are at full
+    level, though what they share is only the start."""
+    long_s, short_s, release_s = 0.47, 0.06, 0.005
+    t = np.arange(round((long_s + release_s) * RATE)) / RATE
+
+    def note(seconds: float) -> np.ndarray:
+        held = np.interp(t, [0, seconds, seconds + release_s, t[-1] + 1], [1, 1, 0, 0])
+        wave = np.sin(2 * np.pi * 65.4 * t) * held
+        return np.stack([wave, wave], axis=1).astype(np.float32)
+
+    stem = np.concatenate([note(long_s), note(short_s), note(long_s)])
+    starts = [n * len(t) / RATE for n in range(3)]
+    lengths = [long_s, short_s, long_s]
+    events = [
+        Event("acid", n, at, 1.0, pitch=36, length_s=length)
+        for n, (at, length) in enumerate(zip(starts, lengths, strict=True))
+    ]
+    found = audio.match_hits(stem, note(long_s), events, RATE, voice_times=starts)
+    assert [round(m.level, 2) for m in found] == [1.0, 1.0, 1.0]
+    assert [round(m.error_ms, 2) for m in found] == [0.0, 0.0, 0.0]
+
+
 def test_swing_is_measured_from_the_hits() -> None:
     step = 0.1
     events = [Event("v", 0, 0.0, 1.0), Event("v", 1, 0.116, 1.0)]
@@ -188,6 +212,35 @@ def test_float_stems_are_plain_and_reproducible(tmp_path: Path) -> None:
     assert rate == 96000 and np.array_equal(back, stem)
     stems = audio.split(np.hstack([stem, stem * 2]), ["a", "b"])
     assert np.allclose(audio.mixdown(stems), stem * 3)
+
+
+@pytest.mark.req("REQ-TRK-06")
+def test_a_passs_parts_go_into_files_of_their_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audio, "APART_FRAMES", 1000)  # in many pieces, the last one short
+    noise = np.random.default_rng(1).uniform(-1, 1, (48_123, 6)).astype(np.float32)
+    whole = tmp_path / "whole.wav"
+    soundfile.write(str(whole), noise, 48000, format="RF64", subtype="FLOAT")
+    parts = audio.in_folder(tmp_path / "parts", ["kick", "bass"])
+    audio.apart(whole, [*parts.paths, tmp_path / "master.wav"])
+    assert not whole.exists()  # they hold all of it
+    for n, path in enumerate([*parts.paths, tmp_path / "master.wav"]):
+        audio.write_float(tmp_path / "as.wav", noise[:, 2 * n : 2 * n + 2], 48000)
+        assert path.read_bytes() == (tmp_path / "as.wav").read_bytes()
+    # They read as a mapping, each from its file when it is asked for.
+    assert (list(parts), len(parts), "bass" in parts) == (["kick", "bass"], 2, True)
+    assert np.array_equal(parts["bass"], noise[:, 2:4])
+    assert np.array_equal(audio.mixdown(parts), noise[:, :2] + noise[:, 2:4])
+    assert np.array_equal(audio.mixdown(parts, ["bass"]), parts["bass"])
+    ducked = audio.kept([("bass", noise[:, 4:6])], tmp_path / "ducked", 48000)
+    over = ducked.over(parts)
+    assert list(over) == ["kick", "bass"]
+    assert np.array_equal(over["bass"], noise[:, 4:6])
+    assert np.array_equal(over["kick"], parts["kick"])
+    soundfile.write(str(whole), noise, 48000, format="WAV", subtype="FLOAT")
+    with pytest.raises(ValueError, match=r"whole\.wav has 6 channels, not 4"):
+        audio.apart(whole, parts.paths)
 
 
 # --- delivery -------------------------------------------------------------------------

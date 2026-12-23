@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "far"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "A train passes a long way off: it swells after four seconds and is gone after sixteen."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "ANVSN0006 AMBIANCE. TRAIN IN THE DISTANCE. by Anarcovision, https://freesound.org/s/815038/"
+bpm = 128.0
+
+[body]
+seconds = 14
+gain_db = 1
+params = { attack = 1, release = 2 }
+
+[body.sound]
+hash = "a9188b488edba47ffaebdcbf3b3a326673cfdf45c209ca3f3af366c9a890423d"
+from = "freesound 815038"
+role = "place"
+start = 3
+why = "A train passes a long way off: it swells after four seconds and is gone after sixteen."

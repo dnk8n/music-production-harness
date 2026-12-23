@@ -17,7 +17,7 @@ from mph.catalogue import browse, db
 from mph.catalogue import commands as catalogue_commands
 from mph.proc import Result
 from tests.bench.test_render import cfg_for, run_cli
-from tests.bench.test_score import spec_sections
+from tests.bench.test_score import spec_sections, specced
 from tests.fakes import FakeRunner
 
 PORT = 8765
@@ -255,7 +255,7 @@ def test_bench_serve_opens_the_benchmarks_tab(
 
 
 @pytest.mark.req("REQ-BEN-02")
-@pytest.mark.parametrize("benchmark_id", score.available())
+@pytest.mark.parametrize("benchmark_id", specced())
 def test_the_page_shows_the_spec_description(benchmark_id: str) -> None:
     section = " ".join(spec_sections()[benchmark_id].split())
     assert f"Hear: {score.load(benchmark_id).hear}" in section

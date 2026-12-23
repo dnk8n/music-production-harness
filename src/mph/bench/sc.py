@@ -9,9 +9,8 @@ accent, released by ``/n_set gate 0``; a slide is an ``/n_set`` of the held
 note's pitch, so nothing retriggers (BM-BASS-01).
 
 A sung note (REQ-BEN-19) also gives its vowel and consonant as numbers.
-Every hit and every note seeds its own random generator, so its noise is
-the same wherever it plays: a drum hit takes one of scsynth's first 64, and
-a note takes one of its own above them for as long as it sounds.
+Every hit and every note seeds a random generator that no other sound uses
+while it sounds, so its noise is the same wherever it plays (REQ-AUD-05).
 
 A clip (spec/components/tracks.md, REQ-TRK-02) is a ``/s_new`` that plays
 the voice's whole recording from the clip's first frame, for as long as the
@@ -31,10 +30,15 @@ from __future__ import annotations
 
 import hashlib
 import heapq
+import itertools
+import re
+import shutil
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import cache
 from importlib import resources
 from pathlib import Path
+from types import MappingProxyType
 
 from mph.bench import sampling, scmix
 from mph.bench.kit import Choice
@@ -55,9 +59,9 @@ from mph.proc import Runner
 MAC_SCSYNTH = f"{SC_APP}/Contents/Resources/scsynth"
 MAC_SCLANG = f"{SC_APP}/Contents/MacOS/sclang"
 FIRST_NODE = 1000
-RANDOM_GENERATORS = 64  # the drums' share: concurrent noisy hits stay well under it
-GENERATORS = 1024  # scsynth's -r: the notes' generators are those above the drums'
-NOTE_ROOM_S = 4.0  # a released note keeps its generator at least this long, for its release
+FIRST_GENERATOR = 1  # generator 0 is the one a synth has that doesn't pick one
+GENERATORS = 1024  # scsynth's -r
+ROOM_S = 4.0  # a hit keeps its generator at least this long, and a note once it is released
 SLICE_FADE_S = 0.001  # click-free slice edges (BM-DRUM-09)
 CLIP_FADE_S = 0.002  # click-free clip cuts (REQ-TRK-02)
 WIRE_BUFFERS = 1024  # the acid voice's additive saw needs more than the default 64
@@ -67,6 +71,12 @@ WIRE_BUFFERS = 1024  # the acid voice's additive saw needs more than the default
 NOT_STARTED = ("FAILURE IN SERVER /s_new", "alloc failed")
 DONE = "compiled.ok"
 CHORD_NODE = 10_000_000  # a chord's other notes: 10,000,000 + 8 x its first note's node + k
+# The controls mph sets on every hit itself, and those it sets on every note as well, so
+# they are no knobs. A drum plays no notes, so a bell's own pitch is one.
+SET_PER_HIT = frozenset(
+    {"out", "buf", "amp", "gate", "seed", "rid", "root", "start", "slice", "step"}
+)
+SET_PER_NOTE = SET_PER_HIT | {"freq", "acc", "part"}
 
 
 class RenderError(RuntimeError):
@@ -92,6 +102,45 @@ def find_tools(runner: Runner) -> Tools | None:
 
 def synthdef_source() -> str:
     return resources.files("mph.bench").joinpath("synthdefs.scd").read_text("utf-8")
+
+
+@cache
+def controls_of(synthdef: str) -> Mapping[str, float]:
+    """A synth's controls and their defaults, read from synthdefs.scd. A synth
+    made once for each number of channels ends in it: mph_sampler2."""
+    each = re.escape(synthdef.rstrip("12"))
+    name = rf'(?:\\{re.escape(synthdef)}|\("{each}" \+\+ channels\)\.asSymbol)'
+    found = re.search(rf"SynthDef\({name},\s*\{{\s*\|([^|]*)\|", synthdef_source())
+    if not found:
+        raise RenderError(f"synthdefs.scd has no SynthDef called {synthdef}")
+    controls = {}
+    for part in found.group(1).split(","):
+        key, _, value = part.partition("=")
+        controls[key.strip()] = float(value) if value.strip() else 0.0
+    return MappingProxyType(controls)
+
+
+def knobs_of(synthdef: str, *, notes: bool) -> Mapping[str, float]:
+    """The controls of a synth that a knob can turn (REQ-BEN-24): all but those
+    mph sets on each hit or note itself, such as its level, and a note's pitch."""
+    own = SET_PER_NOTE if notes else SET_PER_HIT
+    return {k: v for k, v in controls_of(synthdef).items() if k not in own}
+
+
+def check_knobs(score: Score, choices: Sequence[Choice]) -> None:
+    """A knob turns one of its synth's own controls, or of the player of a
+    sample (REQ-BEN-24). A synth that stands in for a recording that isn't here
+    takes what it can."""
+    for voice, choice in zip(score.voices, choices, strict=True):
+        if not (choice.is_sample or voice.sound.synth) or not voice.knobs:
+            continue
+        has = knobs_of(choice.synthdef, notes=voice.melodic)
+        for lane in voice.knobs:
+            if lane.target not in has:
+                raise RenderError(
+                    f"{score.id}: {voice.name} turns {lane.target}, and {choice.synthdef} has "
+                    f"no such knob (it has {', '.join(sorted(has))})"
+                )
 
 
 def compile_synthdefs(runner: Runner, tools: Tools, data_dir: Path) -> Path:
@@ -133,6 +182,7 @@ class Plan:
     break_rate: int = 0  # the break file's own sample rate
     gains: Sequence[float] = ()  # linear, one per voice (REQ-BEN-09); empty means 1
     clip_rates: Mapping[str, int] = field(default_factory=dict)  # clip voice -> recording rate
+    seeds: Sequence[int] = ()  # each voice's noise seed; empty means its place in the score
     master_only: bool = False  # a mix's second pass: the master alone (REQ-MIX-04)
 
     @property
@@ -143,17 +193,41 @@ class Plan:
     def channels(self) -> int:
         return self.layout.channels
 
+    def seed(self, index: int) -> int:
+        """The seed of a voice's noise, which a voice rendered alone keeps."""
+        return self.seeds[index] if self.seeds else index + 1
 
-def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, node: int) -> list[Arg]:
+    def alone(self, name: str) -> Plan:
+        """This plan with one voice and nothing else, making its noise the same."""
+        index = next(n for n, v in enumerate(self.score.voices) if v.name == name)
+        return replace(
+            self,
+            score=replace(self.score, voices=(self.score.voices[index],)),
+            choices=(self.choices[index],),
+            gains=(self.gains[index],) if self.gains else (),
+            seeds=(self.seed(index),),
+        )
+
+    def controls(self, index: int, event: Event | None = None) -> dict[str, float]:
+        """A voice's synth controls: its synth's own for its role, the score's
+        params, and where its knobs stand at a note (REQ-BEN-24)."""
+        own = {**self.choices[index].params, **dict(self.score.voices[index].params)}
+        return {**own, **dict(event.knobs)} if event else own
+
+
+def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, rid: int) -> list[Arg]:
     choice = plan.choices[index]
     gain = plan.gains[index] if plan.gains else 1.0
     args: list[Arg] = ["out", plan.layout.out(index), "amp", event.velocity * gain]
-    # A synth voice also takes the score's params for it, such as a djembe's stroke.
-    params = choice.params if choice.is_sample else {**choice.params, **dict(voice.params)}
-    for name, value in sorted(params.items()):
+    # A synth voice also takes the score's params for it, such as a djembe's stroke,
+    # and either takes its knobs where they stand (REQ-BEN-24).
+    params = choice.params if choice.is_sample else plan.controls(index)
+    for name, value in sorted({**params, **dict(event.knobs)}.items()):
         args += [name, float(value)]
     if not choice.is_sample:
-        return [*args, "seed", index + 1, "rid", node % RANDOM_GENERATORS]
+        if event.slice:  # a break mph plays itself (REQ-BEN-05)
+            args += ["slice", event.slice, "step", plan.score.step_s]
+        return [*args, "seed", plan.seed(index), "rid", rid]
     args += ["buf", index]
     if event.clip:
         clip = voice.clips[event.clip - 1]
@@ -169,6 +243,24 @@ def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, node: int) -> 
     elif voice.seconds:
         args += ["dur", voice.seconds]
     return args
+
+
+def _dies_away_s(plan: Plan, index: int, event: Event) -> float:
+    """How long a synth's hit may sound, if its synth has a knob for that."""
+    controls = plan.controls(index, event)
+    return max(controls.get("length", 0.0), controls.get("decay", 0.0))
+
+
+def _cut(plan: Plan, index: int, event: Event, node: int) -> list[Bundle]:
+    """The end of a synth's hit where the score says how long one plays, with the
+    voice's ``seconds`` or a ``dur`` knob, which a recording's player has as a
+    control: a synth hasn't, so its gate closes then (REQ-BEN-24)."""
+    limit = 0.0 if event.slice else plan.score.voices[index].seconds
+    seconds = dict(event.knobs).get("dur", limit)
+    if plan.choices[index].is_sample or not seconds:
+        return []
+    end = round((event.time_s + seconds) * plan.rate) / plan.rate
+    return [Bundle(end, (Message("/n_set", (node, "gate", 0)),))]
 
 
 def hz(pitch: int) -> float:
@@ -189,12 +281,13 @@ def syllable_args(syllable: str) -> list[Arg]:
 def _note_args(
     plan: Plan, index: int, event: Event, *, pitch: int, part: int, rid: int
 ) -> list[Arg]:
-    voice = plan.score.voices[index]
     gain = plan.gains[index] if plan.gains else 1.0
     args: list[Arg] = ["out", plan.layout.out(index), "amp", event.velocity * gain]
-    for name, value in sorted({**plan.choices[index].params, **dict(voice.params)}.items()):
+    if plan.choices[index].is_sample:  # a recording played as an instrument (REQ-BEN-25)
+        args += ["buf", index]
+    for name, value in sorted(plan.controls(index, event).items()):
         args += [name, float(value)]
-    args += ["freq", hz(pitch), "acc", int(event.accent), "seed", index + 1, "rid", rid]
+    args += ["freq", hz(pitch), "acc", int(event.accent), "seed", plan.seed(index), "rid", rid]
     return [*args, "part", part, *syllable_args(event.syllable)]
 
 
@@ -204,13 +297,13 @@ def chord_nodes(node: int, size: int) -> tuple[int, ...]:
 
 
 class Generators:
-    """A random generator of its own for every sounding note, above the drums'
-    (REQ-BEN-19, REQ-AUD-05): taken when the note starts, and free again once
-    its release has ended: NOTE_ROOM_S after its gate closes, or its release
-    if that is longer."""
+    """A random generator of its own for every hit and every note that sounds
+    (REQ-BEN-19, REQ-AUD-05): taken when it starts, and free again once it has died
+    away: ROOM_S after a hit starts or a note's gate closes, or longer if its synth
+    says that it sounds for longer."""
 
     def __init__(self) -> None:
-        self._free = list(range(RANDOM_GENERATORS, GENERATORS))  # a heap
+        self._free = list(range(FIRST_GENERATOR, GENERATORS))  # a heap
         self._later: list[tuple[float, int]] = []  # (free from, generator), a heap
         self._taken: dict[int, int] = {}  # node -> its generator
 
@@ -219,7 +312,7 @@ class Generators:
             heapq.heappush(self._free, heapq.heappop(self._later)[1])
         if not self._free:
             raise RenderError(
-                f"more than {GENERATORS - RANDOM_GENERATORS} notes sound at once at "
+                f"more than {GENERATORS - FIRST_GENERATOR} hits and notes sound at once at "
                 f"{at:.2f} s, and each needs a random generator of its own"
             )
         self._taken[node] = heapq.heappop(self._free)
@@ -227,7 +320,13 @@ class Generators:
 
     def give_back(self, node: int, end: float, release: float = 0.0) -> None:
         """``node``'s gate closes at ``end``, and its sound ``release`` s later."""
-        heapq.heappush(self._later, (end + max(NOTE_ROOM_S, release), self._taken.pop(node)))
+        heapq.heappush(self._later, (end + max(ROOM_S, release), self._taken.pop(node)))
+
+    def lend(self, node: int, at: float, seconds: float) -> int:
+        """A generator for a hit, which sounds for up to ``seconds`` from ``at``."""
+        rid = self.take(node, at)
+        self.give_back(node, at, seconds)
+        return rid
 
 
 def _note(
@@ -247,8 +346,11 @@ def _note(
     shape = voice.chord or (0,)
     if event.voice in held:  # slid into: no retrigger
         nodes = held.pop(event.voice)
+        turned: tuple[Arg, ...] = tuple(itertools.chain.from_iterable(event.knobs))
         now = [
-            Message("/n_set", (n, "freq", hz(event.pitch + step), "acc", int(event.accent)))
+            Message(
+                "/n_set", (n, "freq", hz(event.pitch + step), "acc", int(event.accent), *turned)
+            )
             for n, step in zip(nodes, shape, strict=True)
         ]
     else:
@@ -264,8 +366,7 @@ def _note(
         held[event.voice] = nodes
         return now, []
     end = round((event.time_s + event.length_s) * plan.rate) / plan.rate
-    choice = plan.choices[index]
-    release = sampling.release_s(choice.synthdef, {**choice.params, **dict(voice.params)})
+    release = sampling.release_s(plan.choices[index].synthdef, plan.controls(index, event))
     for n in nodes:
         generators.give_back(n, end, release)
     return now, [Bundle(end, tuple(Message("/n_set", (n, "gate", 0)) for n in nodes))]
@@ -348,10 +449,11 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
             for struck in latest.get(target, ())
         ]
         name = plan.choices[n].synthdef
-        args = _hit_args(plan, n, voice, event, node)
+        rid = generators.lend(node, at, _dies_away_s(plan, n, event))
+        args = _hit_args(plan, n, voice, event, rid)
         messages.append(Message("/s_new", (name, node, TAIL, VOICES_GROUP, *args)))
         messages += _duck(plan, event)
-        bundles.append(Bundle(at, tuple(messages)))
+        bundles += [Bundle(at, tuple(messages)), *_cut(plan, n, event, node)]
         # A double tap's second strike is the same note again (REQ-BEN-20), so a
         # choke cuts both strikes.
         latest[event.voice] = [*latest.get(event.voice, []), node] if event.strike else [node]
@@ -361,17 +463,21 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
 
 
 def render(runner: Runner, tools: Tools, plan: Plan, events: Sequence[Event], out: Path) -> Path:
-    """Run scsynth NRT; returns the multichannel 32-bit float WAV: two channels a
+    """Run scsynth NRT; returns the multichannel 32-bit float file: two channels a
     voice, then in a mix two for each sidechain target and two for the master
-    (or only the master's two, in a mix's second pass)."""
+    (or only the master's two, in a mix's second pass). scsynth cuts a longer WAV
+    than a WAV can be short without a word, so such a pass is an RF64, which counts
+    in 64 bits (REQ-TRK-06)."""
     out.parent.mkdir(parents=True, exist_ok=True)
+    _has_room(plan, out.parent)
     score_file = out.with_suffix(".osc")
     score_file.write_bytes(encode_score(build(plan, events)))
     memory = scmix.memory_kb(plan.score, plan.rate)
     argv = [tools.scsynth, "-o", str(plan.channels), "-w", str(WIRE_BUFFERS), "-m", str(memory)]
     argv += ["-r", str(GENERATORS)]
     argv += ["-N", str(score_file), "_", str(out)]
-    result = runner.run([*argv, str(plan.rate), "WAV", "float"])
+    kind = "WAV" if plan.layout.fits(plan.rate) else "RF64"
+    result = runner.run([*argv, str(plan.rate), kind, "float"])
     if not result.ok or not out.is_file():
         detail = (result.stderr or result.stdout).strip()[-500:]
         raise RenderError(f"scsynth render failed: {detail}")
@@ -383,6 +489,18 @@ def render(runner: Runner, tools: Tools, plan: Plan, events: Sequence[Event], ou
             f"would be missing sounds; the first said: {missed[0]}"
         )
     return out
+
+
+def _has_room(plan: Plan, folder: Path) -> None:
+    """Whether the disk has room for a pass, and for its parts in files of their own
+    beside it, said before it starts (REQ-TRK-06)."""
+    needed, free = 2 * plan.layout.wav_bytes(plan.rate), shutil.disk_usage(folder).free
+    if needed > free:
+        raise RenderError(
+            f"{plan.score.id} needs {needed / 1e9:.1f} GB of disk to render its {plan.channels} "
+            f"channels at {plan.rate} Hz, and {free / 1e9:.1f} GB is free: make some room first "
+            "(`mph prune` lists the renders that can go)"
+        )
 
 
 def version(runner: Runner, tools: Tools) -> str:

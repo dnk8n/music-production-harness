@@ -78,6 +78,14 @@ load. See [companion-app.md](companion-app.md) (REQ-APP-01, REQ-APP-19).
   at once, not when the app starts.
 - **Verify:** test
 
+### REQ-CFG-11: What finished tracks say is validated
+`[release]` holds what a delivered file says about itself, for all the user's music
+(REQ-MST-12): `artist`, `label` and the other fields there. An unknown field or a value
+of the wrong sort fails at load, and so does a relative `artwork` path, `~/...` aside.
+- **Why:** an artist's name is the same on every track and private until a track is
+  out, so it belongs in the user's config, not in each project.
+- **Verify:** test
+
 ### REQ-CFG-06: No secrets in config
 Config files never hold secrets. Secret values live only in the Keychain
 (see [secrets.md](secrets.md)).

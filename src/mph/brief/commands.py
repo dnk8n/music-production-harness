@@ -1,23 +1,32 @@
-"""`mph brief ...` (spec/components/briefs.md). Rendering only: a brief is
-``brief.py``, its gaps ``check.py`` and the parts ``mph.parts.registry``.
+"""`mph brief ...` and `mph assemble` (spec/components/briefs.md). Rendering
+only: a brief is ``brief.py``, its gaps ``check.py``, the parts
+``mph.parts.registry`` and what they make ``assemble.py``.
 
-- ``new``: a new project's folder with its brief (REQ-BRF-01).
-- ``check``: what a brief asks of mph that the parts can't supply (REQ-BRF-03).
-  Exit 1 only when a brief can't be assembled at all; 2 for a brief that
-  can't be read or a project that isn't there (REQ-CLI-03).
+- ``brief new``: a new project's folder with its brief (REQ-BRF-01).
+- ``brief check``: what a brief asks of mph that the parts can't supply
+  (REQ-BRF-03).
+- ``brief log``: the runs made for briefs (REQ-BRF-05).
+- ``assemble``: the project a brief asks for, written beside it (REQ-ASM-01),
+  or with ``--explain`` why it is what it is, writing nothing (REQ-ASM-04).
+
+Exit 1 only when a brief can't be assembled at all; 2 for a brief that can't
+be read or a project that isn't there (REQ-CLI-03).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from collections.abc import Callable
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
-from mph.bench import projects, sc
-from mph.brief import brief, check
+from mph.bench import projects, ratings, sc
+from mph.brief import assemble, brief, check, choose, explain, project, runs
+from mph.brief.assembly import Assembly
 from mph.brief.brief import BriefError
 from mph.catalogue import db
 from mph.components import Context
@@ -49,13 +58,31 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     )
     checked.add_argument("project", nargs="?", help="a project's id or name (default: every brief)")
     checked.add_argument("--json", action="store_true", help="machine-readable output")
+    logged = found_sub.add_parser("log", help="the runs made for briefs, newest last")
+    logged.add_argument("project", nargs="?", help="a project's id (default: every project)")
+    made = sub.add_parser(
+        "assemble", help="make a project from its brief and the parts, with no AI model"
+    )
+    made.add_argument(
+        "project", nargs="?", help="a project's id or name (default: every brief of your own)"
+    )
+    made.add_argument(
+        "--explain", action="store_true", help="say why each part was chosen, and write nothing"
+    )
+    made.add_argument(
+        "--force", action="store_true", help="overwrite files someone changed since it wrote them"
+    )
 
 
 def dispatch(args: argparse.Namespace, cfg: Config, ctx: Context) -> int:
     projects.use(projects.settings_of(cfg))
     try:
+        if args.command == "assemble":
+            return cmd_assemble(cfg, ctx, args.project, why=args.explain, force=args.force)
         if args.action == "new":
             return cmd_new(cfg, args.id, args.level, args.style, args.source)
+        if args.action == "log":
+            return cmd_log(cfg, args.project)
         return cmd_check(cfg, ctx, args.project, as_json=args.json)
     except (BriefError, projects.ProjectError) as exc:
         print(exc, file=sys.stderr)
@@ -82,11 +109,12 @@ def cmd_new(cfg: Config, project_id: str, level: int, styles: list[str], source:
     return 0
 
 
-def _folders(ref: str | None) -> list[Path]:
+def _folders(ref: str | None, *, examples: bool = True) -> list[Path]:
     chosen = projects.current()
     if ref is not None:
         return [chosen.find(ref).folder]
-    return [p.folder for p in chosen.on() if brief.path_of(p.folder).is_file()]
+    on = [p for p in chosen.on() if examples or not p.example]
+    return [p.folder for p in on if brief.path_of(p.folder).is_file()]
 
 
 def cmd_check(cfg: Config, ctx: Context, ref: str | None, *, as_json: bool) -> int:
@@ -107,6 +135,107 @@ def _checked(cfg: Config, ctx: Context, folder: Path, parts: registry.Registry) 
         has_sound=_catalogue(cfg),
         installed=lambda engine: _installed(ctx, engine),
     )
+
+
+def cmd_log(cfg: Config, ref: str | None) -> int:
+    project_id = projects.current().find(ref).id if ref else ""
+    found = list(runs.read(cfg.data_dir, project_id))
+    if not found:
+        print(f"no runs yet{f' for {ref}' if ref else ''}: `mph assemble` adds one each time")
+    for run in found:
+        when = datetime.fromisoformat(run["time"]).astimezone().strftime("%Y-%m-%d %H:%M")
+        gaps = run.get("gaps", [])
+        said = f", {len(gaps)} gap{'' if len(gaps) == 1 else 's'}" if gaps else ""
+        made = f"level {run['level']}, seed {run['seed']}, {len(run.get('parts', []))} parts{said}"
+        print(f"{when}  {run['project']}: {run['by']}, {made}")
+    return 0
+
+
+def cmd_assemble(cfg: Config, ctx: Context, ref: str | None, *, why: bool, force: bool) -> int:
+    parts = registry.discover(cfg.parts.folders)
+    folders = _folders(ref, examples=False)
+    if not folders:
+        print(
+            "no project of yours has a brief: `mph brief new <id>` writes one "
+            "(an example is assembled only when you name it)"
+        )
+    made = [_assembled(cfg, ctx, folder, parts, why=why, force=force) for folder in folders]
+    for problem in parts.problems:
+        print(f"! part {problem}")
+    return 0 if all(made) else 1
+
+
+def _assembled(
+    cfg: Config, ctx: Context, folder: Path, parts: registry.Registry, *, why: bool, force: bool
+) -> bool:
+    """Assemble one project, or explain it; False when its brief can't be."""
+    checked = _checked(cfg, ctx, folder, parts)
+    if checked.blocked:
+        _show_one(checked)
+        return False
+    found = assemble.assemble(checked.brief, parts, cfg.master, cfg.audio, stars_of=_stars(cfg))
+    if why:
+        print("\n".join(explain.lines(found)))
+        print("  nothing written: `mph assemble` without --explain writes it")
+        return True
+    outcome = project.write(folder, found, force=force)
+    runs.append(cfg.data_dir, runs.of_assembly(found, datetime.now(UTC)))
+    _show_made(folder, found, outcome)
+    return True
+
+
+def _show_made(folder: Path, found: Assembly, outcome: project.Outcome) -> None:
+    b, bars = found.brief, int(found.track["bars"])
+    first, last = found.block
+    lasts = explain.length(bars, found.bpm)
+    print(f"{b.project}: level {b.level}, seed {b.seed}: {found.track_id}, {bars} bars ({lasts})")
+    print(f"  its first block is {found.block_id}, bars {first} to {last}")
+    wrote = [name for name, state in outcome.files.items() if state != project.KEPT]
+    print(f"  in {folder}: {', '.join([*wrote, projects.ASSEMBLED_FILE])}")
+    for name in outcome.kept:
+        print(
+            f"  ! {name} was changed since it was assembled, so it is kept: put the change in "
+            "the brief ([parts], [tags] or [knobs]) or in a part and assemble again, or add "
+            "--force to overwrite it"
+        )
+    for change in outcome.changes:
+        print(f"  since the last time: {change}")
+    for line in explain.gaps(found):
+        print(line)
+    engine = b.engines[0]
+    print(
+        f"  next: `mph bench render {found.block_id} --variant {engine}`, then "
+        f"`mph bench report {found.block_id}`; `mph assemble {b.project} --explain` says why"
+    )
+
+
+def _stars(cfg: Config) -> choose.StarsOf:
+    """A part's stars: the catalogue's standing rating for each take it came from
+    (REQ-FBK-02), or else the stars it recorded."""
+    path = cfg.data_dir / db.FILENAME
+    if not path.is_file():
+        return choose.recorded_stars
+    rated: dict[str, list[ratings.Rating]] = {}
+
+    def history(benchmark: str) -> list[ratings.Rating]:
+        if benchmark not in rated:
+            try:
+                with closing(readonly.connect(path)) as conn:
+                    rated[benchmark] = ratings.history(conn, benchmark)
+            except (Unanswerable, sqlite3.Error):
+                rated[benchmark] = []
+        return rated[benchmark]
+
+    def stars_of(part: registry.Part) -> int | None:
+        found = []
+        for source in part.sources:
+            own = [r for r in history(source.benchmark) if r.score_hash == source.score]
+            stands = next((r for s in ("take", "all") for r in own if r.scope == s), None)
+            stars = source.stars if stands is None or stands.cleared else stands.stars
+            found += [] if stars is None else [stars]
+        return max(found, default=None)
+
+    return stars_of
 
 
 def _installed(ctx: Context, engine: str) -> bool:

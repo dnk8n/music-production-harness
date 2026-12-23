@@ -12,7 +12,7 @@ difference in your takes might come from. Checked with `mph doctor` and
 | Model | MacBook Pro 14-inch (2021) |
 | Chip and memory | Apple M1 Pro, 16 GB |
 | System | macOS 26.5.2 (build 25F84), arm64 (2026-11-21) |
-| Disk | 460 GiB, nearly full: 4 to 8 GiB free through November 2026 (3.8 GiB on 2026-11-22, after the free remix's Renoise take) |
+| Disk | 460 GiB: 49 GiB free on 2026-12-22, after 4 to 8 GiB through November 2026 (3.8 GiB on 2026-11-22, after the free remix's Renoise take) |
 | Checkout | `/Users/dean/src/music-production-harness` |
 | Data folder | `~/Library/Application Support/mph`: renders took 13.8 GB on 2026-11-21 |
 | Config | `~/.config/mph/config.toml`, as in [examples/config/dean.toml](../examples/config/dean.toml) |
@@ -77,13 +77,17 @@ What the labels can be trusted for:
 
 | Job | Time | Disk |
 |---|---|---|
-| `scripts/mac-check` | about 5 minutes | about 2.5 GB of test files, deleted when tests pass |
+| `scripts/mac-check` | 14.5 minutes for 2,196 tests, on battery (2026-12-22) | about 2.5 GB of test files, deleted when tests pass |
 | Demucs stems of a 5.5-minute song | about 9 minutes on the CPU | about 0.5 GB for four float stems |
 | Four 1-minute remix blocks in Renoise | 735 s in one command | under 1.1 GB each at peak |
 | The 8-minute remix in Renoise | 26.5 minutes | peaks near 3.9 GB, keeps about 3 GB; needs about 6 GB free |
 | The 8-minute remix in SuperCollider | | peaks near 7.7 GB, keeps about 2.2 GB |
 | The 8-minute free remix in Renoise (16 voices) | 12.75 minutes | keeps about 3.1 GB; took 3.2 GiB of free space |
 | The 8-minute free remix in Renoise, Surge XT voices, mastered | 39.6 minutes (2026-12-12) | |
+| The same as a trial, its master alone | 11.75 minutes (2026-12-23) | |
+| `scripts/renoise_master.py` on it, three thresholds and three boosts | 39 minutes (2026-12-23) | |
+| The 2-minute BM-MST-01 in Renoise | under 2 minutes as a trial, 6 in full (2026-12-23) | |
+| The 5.5-minute Acid clave in SuperCollider (38 voices), in full | 10 minutes in a cloud copy with 4 cores (2026-12-23) | peaks near 11.4 GB, keeps about 5 GB, and its bundle as much again |
 
 Renoise renders this fast only when it's awake: started in the background
 with nobody at the Mac, macOS put it in App Nap, and each full-length

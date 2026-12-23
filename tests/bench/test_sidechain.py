@@ -103,6 +103,27 @@ def test_a_variant_can_change_the_depth_attack_hold_and_release() -> None:
 
 
 @pytest.mark.req("REQ-BEN-12")
+def test_a_duck_that_only_makes_room_isnt_measured_as_a_pump(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each target's dip is checked as ever; the whole mix has nothing to show."""
+    quiet = DUCKED.replace('targets = ["pad"]', 'targets = ["pad"]\npumps = false')
+    loaded = score.load_text(quiet)
+    assert loaded.sidechain == Sidechain("kick", ("pad",), pumps=False)
+    assert loaded.digest() != score.load_text(DUCKED).digest()
+    said = DUCKED.replace('targets = ["pad"]', 'targets = ["pad"]\npumps = true')
+    assert score.load_text(said).digest() == score.load_text(DUCKED).digest()
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    cfg = cfg_for(tmp_path)
+    outcome = render.run("BM-TEST-SC", cfg, runner(), None, engine="supercollider")
+    names = [m["name"] for m in outcome.report["measurements"]]  # type: ignore[attr-defined]
+    assert "sidechain: pad dip (dB)" in names
+    assert not [name for name in names if name.startswith("sidechain: whole mix")]
+    with pytest.raises(ScoreError, match="pumps is true or false"):
+        score.load_text(quiet.replace("pumps = false", "pumps = 0"))
+
+
+@pytest.mark.req("REQ-BEN-12")
 def test_held_notes_last_through_their_hold_steps() -> None:
     loaded = score.load_text(DUCKED)
     pad = [e for e in score.events(loaded) if e.voice == "pad"]
@@ -244,6 +265,23 @@ sound = { synth = "mph_singer" }
 
 
 @pytest.mark.req("REQ-BEN-12")
+def test_a_spoken_line_rides_on_the_pump_and_a_chopped_word_is_part_of_the_music() -> None:
+    spoken = """
+[voices.asked]
+grid = "X . . . . . . . . . . . . . . ."
+sound = { role = "vocal", words = ["question"] }
+
+[voices.chop]
+grid = "X X . X X . X . X X . X X . X ."
+sound = { role = "hey", synth = "mph_shout" }
+"""
+    text = DUCKED + spoken
+    assert render.riding(score.load_text(text)) == {"asked"}
+    ducked = text.replace('targets = ["pad"]', 'targets = ["pad", "asked"]')
+    assert render.riding(score.load_text(ducked)) == set()
+
+
+@pytest.mark.req("REQ-BEN-12")
 def test_mix_levels_are_compared_in_windows_after_each_hit_weighted_as_loudness() -> None:
     t = np.arange(RATE) / RATE
     dry = (0.3 * np.sin(2 * np.pi * 220 * t))[:, None].repeat(2, axis=1)
@@ -279,14 +317,15 @@ def test_bm_sc_01_ducks_the_pad_and_acid_under_every_kick(tmp_path: Path) -> Non
         assert "median of 32 of 32 hits" in mix["note"]
         changes[take] = mix["value"]
         assert [m for m in measured.values() if not m["passed"]] == []
-        assert (outcome.folder / "work" / "dry.wav").is_file()
+        dry = outcome.folder / "work" / "dry"
+        assert {"pad.wav", "acid.wav"} <= {f.name for f in dry.iterdir()}
     assert changes["exaggerated"] < changes["supercollider"] <= -checks.MIX_AUDIBLE_DB
     assert changes["over-the-top"] < changes["exaggerated"]  # past exaggerated, for contrast
     bypass = render.run("BM-SC-01", cfg, runner(), None, home=home, variant="bypass")
     names = [m["name"] for m in bypass.report["measurements"]]  # type: ignore[attr-defined]
     assert bypass.passed and not any(n.startswith("sidechain") for n in names)
     assert "accent: acid brighter (centroid ratio)" in names  # its acid plays as scored
-    assert not (bypass.folder / "work" / "dry.wav").exists()
+    assert not (bypass.folder / "work" / "dry").exists()
     with pytest.raises(sc.RenderError, match="only SuperCollider can play"):
         render.run("BM-SC-01", cfg, runner(), None, home=home, engine="renoise")
     assert commands._cannot("BM-SC-01", "supercollider", home) == ""

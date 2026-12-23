@@ -176,8 +176,9 @@ bundle: a folder named for its benchmark, title and take, like
 any character a file name can't hold made a hyphen. A bundle holds what it
 takes to hear the take, open it in the software that made it, change it
 there and render it again:
-- the take's render folder as it was made (its delivered file, master,
-  stems, each sound alone and its report, REQ-BEN-06), without work files;
+- the take's render folder as it was made (its delivered file, master, each
+  sound alone and its report, REQ-BEN-06, and, for a render in full, its stems,
+  REQ-BEN-26), without work files;
 - a Renoise take's song, `<id>.xrns`, with its samples and its plug-ins'
   settings inside;
 - a SuperCollider take's code, `supercollider/` (REQ-BEN-23);

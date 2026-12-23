@@ -21,7 +21,8 @@ applies its level, pan and sends, read from its control buses where
 buses), but not its filters, which only the real synths have. The delay
 repeats its input every ``time`` seconds, ``feedback`` times as loud each
 time, and the hall is a train of faint echoes 50 ms apart that dies away
-over ``decay`` seconds.
+over ``decay`` seconds. The phaser passes its input on as loud as it was, as
+the real one's allpasses do, and the drive bends it.
 """
 
 from __future__ import annotations
@@ -228,12 +229,12 @@ def _hit_message(
     message: osc.Message, at: int, rate: int, buses: _Buses, playing: _Playing
 ) -> None:
     """A drum hit or a clip starts (/s_new), or a hit is choked (/n_set gate 0).
-    A clip is a buffer played from a start frame at its own speed: a break's
-    slice sets a playback rate too."""
+    A clip is a buffer played from a start frame for a time, at its own speed:
+    a break's slice sets a playback rate too, and a one-shot plays to its end."""
     if message.address == "/s_new":
         args = _args(message)
         buffer = playing.buffers.get(int(args.get("buf", -1)), "")
-        if buffer and "start" in args and "rate" not in args:
+        if buffer and {"start", "dur"} <= args.keys() and "rate" not in args:
             wave = _clip(buffer, args, rate)
         else:
             wave = np.repeat(_hit(str(message.args[0]), args, rate)[:, None], 2, axis=1)
@@ -305,11 +306,16 @@ class _Controls:
 
 
 def _strip(synth: _Synth, buses: _Buses, controls: _Controls) -> None:
-    """Level, balance and sends; the filters are left to the real synth."""
-    pan = synth.args.get("pan", 0.0)
+    """Width, level, balance and sends; the filters are left to the real synth."""
+    pan = controls.of(synth, "pan", 0.0)
     level = _gain(controls.of(synth, "level", 0.0))
-    sides = np.stack([level * min(1.0, 1 - pan), level * min(1.0, 1 + pan)], axis=1)
-    out = buses.pair(int(synth.args["in"])) * sides
+    sides = np.stack([level * np.minimum(1.0, 1 - pan), level * np.minimum(1.0, 1 + pan)], axis=1)
+    source = buses.pair(int(synth.args["in"]))
+    if synth.args.get("wd"):
+        mid = source.mean(axis=1)
+        side = (source[:, 0] - source[:, 1]) / 2 * controls.of(synth, "width", 1.0)
+        source = np.stack([mid + side, mid - side], axis=1)
+    out = source * sides
     buses.pair(int(synth.args["out"]))[:] += out
     for k in range(1, mix.MAX_SENDS + 1):
         if f"bus{k}" in synth.args:
@@ -354,6 +360,36 @@ def _reverb(synth: _Synth, buses: _Buses, rate: int) -> None:
         count += 1
 
 
+def _phaser(synth: _Synth, buses: _Buses, rate: int) -> None:
+    buses.pair(int(synth.args["out"]))[:] += buses.pair(int(synth.args["in"]))
+
+
+def _drive(synth: _Synth, buses: _Buses, rate: int) -> None:
+    pushed = buses.pair(int(synth.args["in"])) * 10 ** (synth.args["drive"] / 20)
+    buses.pair(int(synth.args["out"]))[:] += np.tanh(pushed) * 0.5
+
+
+def _chorus(synth: _Synth, buses: _Buses, rate: int) -> None:
+    source = buses.pair(int(synth.args["in"]))
+    out = buses.pair(int(synth.args["out"]))
+    angle = 2 * np.pi * synth.args["rate"] * np.arange(len(source)) / rate
+    turn = np.arcsin(np.sin(angle)) * 2 / np.pi  # a triangle
+    for side, way in enumerate((1, -1)):
+        back = (0.0016 + synth.args["sweep"] * (0.5 + way * turn / 2)) * rate
+        out[:, side] += np.interp(
+            np.arange(len(source)) - back, np.arange(len(source)), source[:, side], left=0.0
+        )
+
+
+EFFECTS = {
+    "mph_delay": _delay,
+    "mph_reverb": _reverb,
+    "mph_phaser": _phaser,
+    "mph_drive": _drive,
+    "mph_chorus": _chorus,
+}
+
+
 def _mixed(playing: _Playing, buses: _Buses, rate: int) -> None:
     """The strips, sends and master, as they were created (after the duckers)."""
     length = len(buses.data)
@@ -365,10 +401,8 @@ def _mixed(playing: _Playing, buses: _Buses, rate: int) -> None:
             buses.pair(int(synth.args["out"]))[:] += buses.pair(int(synth.args["in"]))
         elif synth.name == "mph_strip":
             _strip(synth, buses, controls)
-        elif synth.name == "mph_delay":
-            _delay(synth, buses, rate)
         else:
-            _reverb(synth, buses, rate)
+            EFFECTS[synth.name](synth, buses, rate)
 
 
 def fake_scsynth(argv: Sequence[str]) -> Result:
@@ -377,6 +411,7 @@ def fake_scsynth(argv: Sequence[str]) -> Result:
     channels = int(argv[argv.index("-o") + 1])
     score_file = Path(argv[argv.index("-N") + 1])
     out, rate = Path(argv[argv.index("-N") + 3]), int(argv[argv.index("-N") + 4])
+    kind = argv[argv.index("-N") + 5]  # "WAV", or "RF64" for a pass a WAV can't hold
     bundles = osc.decode_score(score_file.read_bytes())
     length = round(bundles[-1].time_s * rate)
     buses = _Buses(np.zeros((length, channels), dtype=np.float32))
@@ -394,7 +429,10 @@ def fake_scsynth(argv: Sequence[str]) -> Result:
         gain = (1 - np.clip(taken, 0, args["depth"])).astype(np.float32)
         buses.pair(int(args["out"]))[:] *= gain[:, None]
     _mixed(playing, buses, rate)
-    audio.write_float(out, buses.data, rate)
+    if kind == "WAV":
+        audio.write_float(out, buses.data, rate)
+    else:
+        soundfile.write(str(out), buses.data, rate, format=kind, subtype="FLOAT")
     return Result(0)
 
 

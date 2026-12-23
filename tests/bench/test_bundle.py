@@ -166,6 +166,7 @@ def report_in(folder: Path) -> dict[str, Any]:
 
 
 @pytest.mark.req("REQ-FBK-09")
+@pytest.mark.req("REQ-MST-01")
 def test_a_renoise_takes_readme_says_what_to_install_and_what_plays_by_chance(
     tmp_path: Path,
 ) -> None:
@@ -184,6 +185,16 @@ def test_a_renoise_takes_readme_says_what_to_install_and_what_plays_by_chance(
     assert "| `BM-DRUM-02.xrns` | the Renoise song (below) |" in readme
     assert "then -0.4 dB on the way out" in readme
     assert not any(n.startswith("samples/") for n in names(made))  # a plug-in's patch isn't a file
+    # mph finishes a master that Renoise made, which the song itself plays without.
+    assert "It renders the master" not in readme  # and this one has none
+    for low, first in (
+        ({}, ""),
+        ({"mono_below_hz": 120.0}, "summed what is under 120 Hz to mono and "),
+    ):
+        report = report_in(folder) | {"mastering": {**low, "maximizer_db": 12.0}}
+        made = bundle.make(report, folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
+        said = f"as it was before mph {first}put the middle of its wave on zero."
+        assert f"It renders the master {said}" in made.entries[0].data.decode()
 
 
 @pytest.mark.req("REQ-FBK-09")
@@ -207,6 +218,23 @@ def test_a_mastered_supercollider_takes_code_renders_the_master_before_the_limit
     cut = [{**checks[0], "note": note.replace("9.13", "-4.20")}]
     report = report_in(folder) | {"measurements": cut}
     assert "with -4.20 dB of boost" in bundle.limited(report)
+    # The stages before the limiter are named, in their order (REQ-MST-10).
+    worked = {"mono_below_hz": 120.0, "warmth_db": 1.5, "glue_db": 2.02, "boost_db": 9.13}
+    staged = report_in(folder) | {"mastering": worked}
+    assert bundle.limited(staged).startswith(
+        "mph summed what is under 120 Hz to mono, bent its highest peaks 1.5 dB down over a"
+        " soft curve, and turned its loudest three seconds down 2.02 dB with a slow compressor."
+        " mph's own limiter then mastered it"
+    )
+    made = bundle.make(staged, folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
+    assert (
+        "the master as it was before mph's mastering. mph summed" in made.entries[0].data.decode()
+    )
+    # With no loudness to reach, its low end alone was summed (REQ-MST-09).
+    low = report_in(folder) | {"mastering": {"mono_below_hz": 90.0}, "measurements": []}
+    made = bundle.make(low, folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
+    readme = made.entries[0].data.decode()
+    assert "the master as it was before mph summed what is under 90 Hz to mono." in readme
 
 
 @pytest.mark.req("REQ-FBK-09")

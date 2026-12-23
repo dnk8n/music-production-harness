@@ -6,7 +6,8 @@ LLM review or a human. It checks structure, not taste:
 * every requirement/benchmark ID is defined exactly once,
 * every one states a **Why** and a **Verify** method,
 * every ID referenced anywhere (spec, code, tests, docs, example projects,
-  skills, scripts) is defined,
+  skills, scripts) is defined, in the spec or, for a benchmark that ``mph
+  assemble`` made in an example project, by the project's brief,
 * every ADR declares a valid status,
 * every ``Verify: test`` requirement in a ``built`` spec file is linked from a
   test (elsewhere it is reported as a warning, or an error with ``--strict``),
@@ -21,6 +22,9 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from mph.brief import brief as briefs
+from mph.brief.assembly import BLOCK, TRACK, benchmark_id
 
 ITEM_ID = r"(?:REQ|BM)-[A-Z]{2,5}-\d{2}"
 HEADING = re.compile(rf"^#{{2,4}} ({ITEM_ID})\b[:\s]*(.*)$", re.MULTILINE)
@@ -44,6 +48,7 @@ TEXT_FILES = (
     "examples/**/*.md",
     "examples/**/*.toml",
 )
+BRIEFS = ("examples/projects/*/brief.toml",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,9 +140,23 @@ def _check_adrs(repo: Path, report: SpecReport) -> None:
             report.errors.append(f"{path.name}: needs **Status:** one of {sorted(VALID_STATUS)}")
 
 
+def _briefed(repo: Path, report: SpecReport) -> set[str]:
+    """The benchmarks of the example projects that come from a brief: it says what
+    they are for, so the spec needs no entry for them (REQ-PRC-01)."""
+    found = set()
+    for path in _files(repo, BRIEFS):
+        try:
+            brief = briefs.load(path.parent)
+        except briefs.BriefError as exc:
+            report.errors.append(f"{path.relative_to(repo)}: {exc}")
+            continue
+        found |= {benchmark_id(brief, number) for number in (TRACK, BLOCK)}
+    return found
+
+
 def _check_references(repo: Path, spec_files: list[Path], report: SpecReport) -> None:
     code_files = _files(repo, TEXT_FILES)
-    known = report.items.keys() | report.adrs
+    known = report.items.keys() | report.adrs | _briefed(repo, report)
     for path in [*spec_files, *code_files]:
         for line_no, line in enumerate(path.read_text("utf-8").splitlines(), start=1):
             for ref in REFERENCE.findall(line):

@@ -56,7 +56,8 @@ Without Renoise, each benchmark renders its `supercollider` take, and the
 whole track's is mastered by mph's own limiter to the club master's
 loudness (REQ-MST-08). With Renoise set up (`mph renoise install`) and
 Surge XT installed, the Renoise takes render too, as songs you can open and
-change: `renoise`, the club master; `streaming`, mastered for streaming;
+change: `renoise`, the club master; `club-glued`, the same with a compressor
+before the limiter, to hear beside it; `streaming`, mastered for streaming;
 and `as-written`, the parts without their played feel, kept as a reference.
 In a Linux cloud copy, each block took 70 to 115 seconds to render in
 SuperCollider, and the whole track about 4 minutes. On Dean's Mac, a
@@ -768,3 +769,40 @@ approved it (fa83e074c4069c8b, rendered at 29fcb13), and the SuperCollider
 take rendered again (c30ef53ad294e80f), whose code renders the whole track
 in SuperCollider alone in under a minute. Every voice of both takes is a
 synth, mph's own or Surge XT, so neither bundle holds sample files.
+
+### The limiters, looked at again
+
+Finishing Acid clave's master (2026-12-23) turned up two things about this
+track's. The club master Dean approved is as it was.
+
+**mph's limiter** held peaks on the samples but not between them, so one hat
+turned the whole SuperCollider take down by 2.57 dB, and the limiter had to press
+the rest to make that up (issue #105). It holds true peaks now, and the
+range it had pressed out of the track is partly back:
+
+| SuperCollider take | boost | as delivered | loudest 3 s | range |
+|---|---|---|---|---|
+| before | 8.38 dB | -10.95 LUFS | -9.67 LUFS | 2.6 LU |
+| now | 6.58 dB | -11.0 LUFS | -9.47 LUFS | 3.6 LU |
+
+**Renoise's Maximizer** can have Renoise's Bus Compressor before it now
+(issue #91). `scripts/renoise_master.py` tried both on Dean's Mac, with the
+ceiling at -2.1 dB; a threshold of -18.5 dB takes 2 dB off the loudest part.
+What the Maximizer holds is read where each came out loudest:
+
+| Maximizer's boost | compressor | loudness | loudest 3 s | range | true peak | the Maximizer holds |
+|---|---|---|---|---|---|---|
+| 9 dB | yes | -13.5 LUFS | -11.5 LUFS | 3.7 LU | -1.2 dBTP | 0.7 dB |
+| 12 dB | yes | -11.8 LUFS | -9.7 LUFS | 4.2 LU | -0.5 dBTP | 1.4 dB |
+| 15 dB | yes | -10.4 LUFS | -8.3 LUFS | 4.4 LU | +0.1 dBTP | 3.0 dB |
+| 9 dB | no | -12.1 LUFS | -9.9 LUFS | 4.6 LU | -0.9 dBTP | 2.4 dB |
+| 12 dB, the club master | no | -10.8 LUFS | -8.6 LUFS | 5.0 LU | -0.4 dBTP | 3.8 dB |
+| 15 dB | no | -9.9 LUFS | -7.6 LUFS | 5.1 LU | +0.3 dBTP | 5.3 dB |
+
+So at one loudness, -11 LUFS, the compressor leaves the Maximizer about 2.6 dB
+to hold in the loudest part where it holds 3.5 alone, for half a LU of range. It
+makes no louder master: true peaks run over 2 dB past the ceiling at 15 dB
+either way, and holding them takes back what the boost brought. The
+`club-glued` take is that master, to hear beside the club master, which stays
+the default until Dean says otherwise. Rendered on Dean's Mac it passes every
+check: -10.98 LUFS, -0.3 dBTP, its loudest 3 s at -8.9 LUFS and a range of 4.4 LU.

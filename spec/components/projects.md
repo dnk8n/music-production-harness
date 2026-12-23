@@ -24,7 +24,8 @@ A project is a folder that holds a `project.toml` and the score of each of
 its benchmarks, one `<benchmark id>.toml` each (REQ-BEN-04). `project.toml`
 gives the project's `name`, which the listening page groups by (REQ-BEN-11),
 and may say what the project is (`about`), where its benchmarks are
-described (`spec`) and what it needs that the repo can't hold (`needs`). The
+described (`spec`), what it needs that the repo can't hold (`needs`) and what its
+finished tracks say about themselves (`[release]`, REQ-MST-12). The
 folder's name is the project's id. Its brief, `brief.toml`, and
 `assembled.toml` (spec/components/briefs.md) are not scores. A score may leave out its `project`, and
 then it belongs to its folder's. A score that names another project is
@@ -79,11 +80,17 @@ sounds for each from a free source: Freesound with the user's keys, or the
 Internet Archive. It takes only CC0, public domain and CC-BY sounds
 (REQ-CAT-07) of the right length for a one-shot or a loop, labels each with
 the role it was found for, analyses them, and says what is still missing.
+A sound whose score says where it came from (`from`, REQ-BEN-16) needs no
+search: it is listed by its id there and fetched by that id, whatever its
+length, as long as its licence is still one of those. `--limit` doesn't count
+it.
 A voice that plays a recording (a clip, REQ-TRK-02) can't be filled, so the
 list names the recording it needs.
 - **Why:** a demo of Dean's projects should render from a fresh install with
   real sounds, not only synths, without Dean's sample packs. Free,
   publishable placeholders do that, and the user can swap in their own later.
+  A track made of free sounds should play the very ones Dean heard, and any
+  spoken line of the right length is no stand-in for its words (2026-12-22).
 - **Verify:** test
 
 ### REQ-PRJ-06: Doctor and status see the projects
@@ -145,8 +152,8 @@ takes it from nothing to a rendered track of the user's own:
   it as a bundle (REQ-FBK-09) to the user's Documents and ask them to
   listen, rate and say what to change.
 
-Once `mph assemble` is built, the skill makes the project through a brief
-and writes by hand only what the brief's parts can't supply (REQ-BRF-06).
+Where mph's parts cover the genre, the skill makes the track from a brief
+instead, with nothing written by hand (REQ-BRF-06).
 
 "Default settings" mean mph's defaults: no samples (every sound
 synthesised), SuperCollider, the club master, 48 kHz / 24-bit AIFF.

@@ -782,6 +782,8 @@ def _take_badges(take: Mapping[str, Any]) -> tuple[Badge, ...]:
     found = []
     if not take.get("in_checkout", True):
         found.append(Badge("none", "retired" if take["state"] == feedback.RETIRED else "elsewhere"))
+    if report.get("trial"):
+        found.append(Badge("none", "trial", "its master alone, without its parts"))
     rating = take["rating"]
     if rating is None or rating["state"] == ratings.UNRATED:
         found.append(Badge("none", "to rate", "not rated yet"))
@@ -919,7 +921,7 @@ def _panel(
         history,
         earlier,
         missing,
-        _gone(sounds, report, again, pruned=pruned),
+        _gone(sounds, report, _render(bench, take, again=True, parts=True), pruned=pruned),
     )
 
 
@@ -990,15 +992,20 @@ def _alone(
     return None, REFRESH if row and row[0] != "source" else SCAN
 
 
-def _render(bench: Mapping[str, Any], take: Mapping[str, Any], *, again: bool = False) -> str:
+def _render(
+    bench: Mapping[str, Any], take: Mapping[str, Any], *, again: bool = False, parts: bool = False
+) -> str:
     """The command that renders a take, or "" when this checkout can't: its
     score isn't here, or no longer makes it. A take that was rendered is
     skipped unless something changed since (REQ-BEN-14), so making its files
-    again needs ``--force-rerender``."""
+    again needs ``--force-rerender``. Its ``parts`` need ``--stems``, which is
+    enough for a trial, since it never had them (REQ-BEN-26)."""
     if not take.get("in_checkout", True) or take["state"] == feedback.RETIRED:
         return ""
-    forced = " --force-rerender" if again else ""
-    return f"mph bench render {bench['id']} --variant {take['name']}{forced}"
+    in_full = " --stems" if parts else ""
+    tried = parts and bool((take["report"] or {}).get("trial"))
+    forced = " --force-rerender" if again and not tried else ""
+    return f"mph bench render {bench['id']} --variant {take['name']}{in_full}{forced}"
 
 
 def _count(n: int, thing: str) -> str:
@@ -1010,13 +1017,17 @@ def _gone(
 ) -> tuple[Gone, ...]:
     """The sounds and parts a rendered take needs that aren't on disk now, by
     what makes them again. A pruned take's own note already says to render it
-    again. A take that plays by chance is a new performance each time it
-    renders (REQ-RET-08), so the note says to save a copy first."""
+    again, and a trial never had any (REQ-BEN-26). A take that plays by chance
+    is a new performance each time it renders (REQ-RET-08), so the note says to
+    save a copy first."""
     can = command and "Render the take again"
     found = []
     made = sum(r.alone_gone == RENDER for r in rows)
     parts = sum(r.stem_gone for r in rows)
-    if (made or parts) and not pruned:
+    if report.get("trial") and not pruned:
+        said = _said("This is a trial: its master alone.", can and "Render its parts too:")
+        found.append(Gone(RENDER, said, command))
+    elif (made or parts) and not pruned:
         one = made + parts == 1
         what = listed([_count(n, w) for n, w in ((made, "sound"), (parts, "part")) if n])
         said = f"{what[0].upper()}{what[1:]} {'is' if one else 'are'}n't on disk now."

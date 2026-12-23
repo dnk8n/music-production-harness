@@ -93,11 +93,15 @@ depth_db = 12
 release_ms = 300
 """
 
+MAXIMIZED = "maximizer = { boost = 4.5, ceiling = -1.5 }\n"
+GLUED = ARRANGED.replace(MAXIMIZED, f"{MAXIMIZED}compressor = {{ threshold = -18, makeup = 1 }}\n")
+
 FILTER = "Audio/Effects/Native/Digital Filter"
 GAINER = "Audio/Effects/Native/Gainer"
 SEND = "Audio/Effects/Native/#Send"
 MULTITAP = "Audio/Effects/Native/Multitap"
 REVERB = "Audio/Effects/Native/mpReverb 2"
+COMPRESSOR = "Audio/Effects/Native/Bus Compressor"
 MAXIMIZER = "Audio/Effects/Native/Maximizer"
 AHDSR = "Modulation/AHDSR"
 
@@ -123,9 +127,9 @@ def _synth(folder: Path, loaded: score.Score, voice: str) -> song_plan.Synth:
     )
 
 
-def planned(tmp_path: Path, *, plugged: bool = False) -> dict[str, Any]:
+def planned(tmp_path: Path, *, plugged: bool = False, text: str = ARRANGED) -> dict[str, Any]:
     """ARRANGED's song; ``plugged`` plays its stab on Surge XT (REQ-REN-13)."""
-    loaded = score.load_text(ARRANGED)
+    loaded = score.load_text(text)
     kick = tmp_path / "kick.wav"
     kick.write_bytes(b"x")
     stab = (
@@ -262,6 +266,24 @@ def test_the_tool_builds_the_mixer(tmp_path: Path) -> None:
     assert number(reverb["Predelay"]) == pytest.approx(20, abs=1)
     assert (reverb["Dry Mix"], reverb["Wet Mix"]) == ("0.000 %", "100.000 %")  # fully wet
     assert shows(built, 6, "Level")["Gain"] == "-3.000 dB"
+
+
+@pytest.mark.req("REQ-MST-01")
+def test_the_bus_compressor_sits_between_the_strip_and_the_maximizer(tmp_path: Path) -> None:
+    built = build(tmp_path, planned(tmp_path, text=GLUED))
+    assert devices(built, 4) == [
+        ("Highpass", FILTER, True),
+        ("Bus Compressor", COMPRESSOR, True),
+        ("Maximizer", MAXIMIZER, True),
+    ]
+    glue = shows(built, 4, "Bus Compressor")
+    assert (glue["Threshold"], glue["Makeup"]) == ("-18.00 dB", "1.00 dB")
+    assert glue["Ratio"].endswith(" :1")  # as Renoise shows it: read as no plain number
+    assert number(glue["Ratio"]) == pytest.approx(2.0, abs=0.01)  # what it has unless set
+    assert number(glue["Attack"]) == pytest.approx(30.0, abs=0.5)
+    assert number(glue["Release"]) == pytest.approx(250.0, abs=1.0)
+    assert glue["Knee"] == "10.00 dB"  # Renoise's own
+    assert shows(built, 4, "Maximizer")["Boost"] == "4.500 dB"
 
 
 @pytest.mark.req("REQ-REN-03")
@@ -428,30 +450,22 @@ def test_melodic_voices_play_sampled_synths(tmp_path: Path) -> None:
     assert built["tracks"][1]["effect_columns"] == 1
 
 
+MIXED = {"Level", "Duck", "Highpass", "Lowpass", "Send to echo", "Send to hall", "echo", "hall"}
+
+
 @pytest.mark.req("REQ-REN-03")
+@pytest.mark.req("REQ-MST-01")
 @pytest.mark.parametrize(
     ("mode", "on"),
     [
-        (
-            "mix",
-            {
-                "Level",
-                "Duck",
-                "Highpass",
-                "Lowpass",
-                "Send to echo",
-                "Send to hall",
-                "echo",
-                "hall",
-                "Maximizer",
-            },
-        ),
+        ("mix", MIXED | {"Bus Compressor", "Maximizer"}),
+        ("null", MIXED | {"Bus Compressor"}),  # what goes into the Maximizer (REQ-AUD-05)
         ("stem", {"Duck"}),
         ("dry", set()),
     ],
 )
 def test_renders_switch_devices_by_role(tmp_path: Path, mode: str, on: set[str]) -> None:
-    built = build(tmp_path, planned(tmp_path), mode)
+    built = build(tmp_path, planned(tmp_path, text=GLUED), mode)
     switched = {
         (track["name"], device["display_name"]): device["active"]
         for track in built["switched"]

@@ -142,12 +142,25 @@ stem with its recording's licence.
 A track can render at a rate of its own, `rate = 48000`, in place of the
 production rate (REQ-AUD-02), but never below the delivery rate. Its stems,
 master and checks use that rate, and its delivery needs no conversion.
+
+SuperCollider writes a pass to one file, with two channels for each voice, two
+for each voice the sidechain ducks and two for the master. A WAV holds 4 GB, so
+a pass that needs more is written as an RF64, a WAV that counts in 64 bits.
+Each part then goes into a file of its own, and is read from there when it is
+measured, one at a time: a long track of many voices takes disk, not memory.
+A pass that the disk has no room for, with its parts beside it, stops before it
+starts and says what it needs. A track that `mph assemble` makes has the
+delivery rate as its own (REQ-ASM-01).
 - **Why:** an 8-minute track with 14 voices writes about 2.6 GB of stems at
   48 kHz and twice that at 96 kHz, and Dean's Mac had about 9 GB free
   (2026-11-14). The new synths are band-limited (REQ-AUD-04), so they don't
   need the higher rate to keep aliasing down, and the clips play from
-  recordings at 44.1 kHz.
-- **Verify:** test
+  recordings at 44.1 kHz. scsynth cuts a WAV that is too long short, and
+  says nothing: an assembled 8-minute track of 12 voices needed 6.2 GB at
+  96 kHz, lost its last 143 s, and failed seven checks that didn't say why
+  (2026-12-22). A lower rate isn't always the way out: Acid clave's 38 voices
+  need 5.6 GB for 5:30 at 48 kHz, on a Mac with 16 GB of memory (2026-12-23).
+- **Verify:** test (with the real SuperCollider: the same sound in either file)
 
 ### REQ-TRK-07: Cues inside a section
 A clip voice can cue clips at the start of any bar, not only where a
@@ -175,7 +188,10 @@ as in `[voices.lead.phrases.hook-a]`. Phrases are cued the way clips are
 last bar, at the voice's next cue, in a section that leaves the voice out,
 or at the end of the score. A note still held when it stops ends there.
 Between phrases the voice rests. The voice's synth, controls, chord
-(REQ-BEN-18) and mix are the same for all its phrases.
+(REQ-BEN-18) and mix are the same for all its phrases. In a track assembled
+from a brief, a voice with phrases plays them in turn, in the order its part
+gives them, from the first bar of each section that plays it until the
+section ends.
 
 Its level (REQ-BEN-09) is measured on the first note of its first phrase.
 An excerpt keeps that phrase and the phrases it cues, and leaves out the
@@ -189,5 +205,6 @@ as a pattern's is (REQ-TRK-03).
   and Dean can change any note. A pattern repeats in every bar it plays,
   which a sung line never does, and writing a line out over the whole
   track would bury it in rests. Measuring the level on one fixed note keeps
-  a track and its blocks at the same level.
+  a track and its blocks at the same level. A brief names roles and not lines,
+  so its robot asked one question a section and then said nothing (2026-12-22).
 - **Verify:** test

@@ -166,6 +166,8 @@ def test_the_runner_renders_as_mph_does(tmp_path: Path, benchmark_id: str, mixed
     assert f'Server.program + "{flags}"' in text
     assert '+ "96000 WAV float"' in text
     assert "4294967296.0" in text  # a Float: the Integer literal would overflow
+    # `sclang <id>.scd` names no folder, and the sound files are in the one above it.
+    assert "File.realpath(thisProcess.nowExecutingPath).dirname" in text
     assert ("mixdown" in text) is not mixed
     assert ('"voices.wav"' in text) is not mixed
     assert text.count("(") == text.count(")") and text.count("{") == text.count("}")

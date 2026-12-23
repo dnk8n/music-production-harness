@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "place"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "Light rain on a street, recorded from a window at night: the first thing you hear."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Light rain on street.wav by BonnyOrbit, https://freesound.org/s/380651/"
+bpm = 128.0
+
+[body]
+seconds = 15
+params = { attack = 2, release = 2 }
+
+[body.sound]
+hash = "adaace1d891159a7ae6f21af7c2d76dde87f597f429da4630565dad2ea5666f8"
+from = "freesound 380651"
+role = "place"
+start = 4
+why = "Light rain on a street, recorded from a window at night: the first thing you hear."

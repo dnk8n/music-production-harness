@@ -149,7 +149,7 @@ def test_a_job_that_breaks_says_so_and_the_next_one_runs(caplog: pytest.LogCaptu
 @pytest.mark.req("REQ-APP-26")
 def test_the_command_is_a_real_one_that_says_what_it_does() -> None:
     talks = "for n in range(20): print('line', n)\nraise SystemExit('why')"
-    jobs = Jobs(SubprocessRunner(20), (sys.executable, "-c", talks))
+    jobs = Jobs(SubprocessRunner(20), (sys.executable, "-u", "-c", talks))  # as Booth runs mph
     jobs.start(A, [step("deliver")])
     found = ended(jobs, A)
     assert found.failed and len(found.said) == SHOWN and found.last == "why"

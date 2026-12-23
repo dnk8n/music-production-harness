@@ -354,6 +354,7 @@ class FinalizeView:
 
 def view(desk: Desk, track: Score, variant: str, went: Went | None = None) -> FinalizeView:
     went = went or Went()
+    going = _going(desk, track, variant)
     found = known(desk, track, variant)
     mphs, unreleasable = words(desk, found)
     saved = values(desk, found, (found.typed.text or mphs).strip())
@@ -391,25 +392,22 @@ def view(desk: Desk, track: Score, variant: str, went: Went | None = None) -> Fi
         tuple(unreleasable),
         tuple(_field(found, name, held, went) for name in ON_PLAYER),
         tuple(_field(found, name, held, went) for name in MORE),
-        cover(desk, found, held, went),
+        cover(desk, found, held, went, going.get(COVERS)),
         Field("text", "Description", held.get("text", ""), lines=_rows(held.get("text", ""))),
         bool(found.typed.text) or release.ABOUT in found.typed.said,
         bool(found.report),
         tuple(_field(found, name, held, went) for name in ON_PAGE),
         _export(desk, found, held, went),
-        _work(desk, found, RELEASE),
+        going.get(RELEASE),
         _failed(desk, (RELEASE, found.id)),
         _result(desk, found),
-        _work(desk, found, OFFER),
+        going.get(OFFER),
         _wrong(went, RELEASE),
-        _status(desk, track, went),
+        # Long work that has ended by now says how it went, not that it has started.
+        ended(desk, track, went.started)
+        if went.started and went.started not in going
+        else went.said,
     )
-
-
-def _status(desk: Desk, track: Score, went: Went) -> str:
-    """What the last button did; of long work that has ended by now, how it went."""
-    going = desk.jobs.look((went.started, track.id)) if went.started else None
-    return ended(desk, track, went.started) if going and going.ended else went.said
 
 
 def _rows(text: str) -> int:
@@ -456,7 +454,9 @@ def _where(found: Known, name: str) -> str:
 # --- the cover -------------------------------------------------------------------------------
 
 
-def cover(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Cover:
+def cover(
+    desk: Desk, found: Known, held: Mapping[str, str], went: Went, drawing: Work | None
+) -> Cover:
     cfg, typed = desk.cfg, found.typed
     small = _small(cfg, found, held.get("cover", ""))
     outdated = bool(small) and covers.outdated(cfg, found.track)
@@ -478,7 +478,7 @@ def cover(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Cove
             for name, why in went.errors.items()
             if name in ("cover_from", "cover", "picture")
         },
-        _work(desk, found, COVERS),
+        drawing,
         "" if typed.said.get(release.ARTWORK) == "" else _failed(desk, (COVERS, found.id)),
     )
 
@@ -575,17 +575,27 @@ class Part:
 
 def progress(desk: Desk, track: Score, variant: str, kind: str) -> Part | None:
     """How work of a kind goes, or None when it has ended, or there is none."""
-    found = known(desk, track, variant)
-    work = _work(desk, found, kind)
+    work = _going(desk, track, variant).get(kind)
     if work is None:
         return None
+    if kind != COVERS:
+        return Part(work)
+    found = known(desk, track, variant)
     picked = found.typed.drawn
     held = {"cover_from": DRAWN, "cover": str(picked.seed) if picked else ""}
-    return Part(work, cover(desk, found, held, Went()) if kind == COVERS else None)
+    return Part(work, cover(desk, found, held, Went(), work))
 
 
-def _work(desk: Desk, found: Known, kind: str) -> Work | None:
-    going = desk.jobs.look((kind, found.id))
+def _going(desk: Desk, track: Score, variant: str) -> dict[str, Work]:
+    """The long work that goes on for a track now, by its kind. A page looks at this before
+    anything that the work leaves. The other way round, work could end in between, and the
+    page would show what was there before and not ask again."""
+    found = {kind: _work(desk, track, variant, kind) for kind in (COVERS, RELEASE, OFFER)}
+    return {kind: work for kind, work in found.items() if work is not None}
+
+
+def _work(desk: Desk, track: Score, variant: str, kind: str) -> Work | None:
+    going = desk.jobs.look((kind, track.id))
     if going is None or going.ended:
         return None
     ahead = f"Waiting for {going.before} other job{'s' if going.before > 1 else ''} to end"
@@ -593,7 +603,7 @@ def _work(desk: Desk, found: Known, kind: str) -> Work | None:
         kind,
         going.doing or (ahead if going.before else "Starting"),
         "" if going.last.endswith(PICTURES) else going.last,
-        f"/benchmarks/{quote(found.id)}/finalize/progress/{kind}?take={quote(found.variant)}",
+        f"/benchmarks/{quote(track.id)}/finalize/progress/{kind}?take={quote(variant)}",
     )
 
 

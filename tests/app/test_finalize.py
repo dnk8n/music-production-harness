@@ -590,6 +590,32 @@ def test_work_that_ended_at_once_says_how_it_went(
     assert "Not finalized: the demo saves only in its own folder" in answer.text
 
 
+@pytest.mark.req("REQ-APP-26")
+@pytest.mark.parametrize("address", ["", "/progress/covers"])
+def test_work_that_ends_while_a_page_is_made_is_asked_about_again(
+    desk: Desk, held: threading.Semaphore, monkeypatch: pytest.MonkeyPatch, address: str
+) -> None:
+    """The last cover came after the page had listed them and before it looked at the work, so
+    it said that all were drawn, showed one too few and never asked again (CI, 2026-12-23)."""
+    held.release(6)  # its first word, and five covers
+    desk.press("covers:0", cover_from="drawn")
+    list_them = covers.drawn
+
+    def then_the_last_one_comes(data_dir: Path, benchmark_id: str) -> dict[int, Path]:
+        listed = list_them(data_dir, benchmark_id)
+        held.release(10)
+        desk.ended("covers")
+        return listed
+
+    asks = f"{ADDRESS}/progress/covers?take=renoise"
+    with monkeypatch.context() as while_it_is_made:
+        while_it_is_made.setattr(covers, "drawn", then_the_last_one_comes)
+        found = desk.client.get(f"{ADDRESS}{address}?take=renoise").text
+    assert f'hx-get="{asks}"' in found and "Draw six more" not in found
+    whole = desk.client.get(asks)
+    assert whole.headers["HX-Retarget"] == "#main" and "Cover 5" in whole.text
+
+
 def test_what_is_kept_is_a_file_that_a_person_can_read(desk: Desk) -> None:
     desk.press("save", title="Zwölf")
     text = (desk.folder / releases.FILE).read_text("utf-8")

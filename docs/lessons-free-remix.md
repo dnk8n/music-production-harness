@@ -78,8 +78,13 @@ each round and what Dean heard, and the spec holds each rule with its Why.
   the Streaming one" (2026-12-13), so it is the default.
 - **Renoise's Maximizer saturates.** Pushed for -8 LUFS, the free remix's
   stopped near -9.9 LUFS, with only its true peaks still rising. Dean kept
-  it where the Maximizer alone puts it, about -11 LUFS; more needs a
-  compressor before it (issue #91).
+  it where the Maximizer alone puts it, about -11 LUFS.
+- **A compressor before it saves its sound, not its loudness.** With 2 dB of
+  glue first, the Maximizer had about 2.6 dB to hold at -11 LUFS where it had
+  3.5, but peaks between samples still went over 2 dB past its ceiling when
+  pushed, so the ceiling had to give back what more boost brought (the
+  `club-glued` take, #91). A SuperCollider take's master has a clipper for those
+  peaks, and a limiter that reads between the samples (REQ-MST-08, REQ-MST-10).
 - **The ceiling is a turn-down, so set it last.** The Maximizer holds sample
   peaks at full scale and then lowers the whole master by its ceiling, and
   true peaks run over that, by a dB or two on this track. So the ceiling goes

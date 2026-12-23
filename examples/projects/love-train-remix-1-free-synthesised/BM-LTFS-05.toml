@@ -1298,9 +1298,10 @@ level = -4
 # boost 12 / ceiling -1.2 made -9.90 LUFS with true peaks 1.64 dB over the
 # ceiling, and boost 14.8 / ceiling -2.1 made -9.87 with 2.26 dB, so more
 # boost adds only distortion. It stays at boost 12, with the ceiling lowered
-# 0.9 dB to hold its true peaks: -10.81 LUFS, -0.37 dBTP. More loudness needs
-# a compressor before the Maximizer (#91). The SuperCollider take has no
-# Maximizer: mph's own limiter takes it to the same loudness (REQ-MST-08).
+# 0.9 dB to hold its true peaks: -10.81 LUFS, -0.37 dBTP. A compressor before
+# the Maximizer makes it no louder either (the `club-glued` take). The
+# SuperCollider take has no Maximizer: mph's own limiter takes it to the same
+# loudness (REQ-MST-08).
 [master]
 highpass = 25
 maximizer = { boost = 12.0, ceiling = -2.1 }
@@ -1340,3 +1341,15 @@ chance = false
 title = "in Renoise, mastered for streaming"
 engine = "renoise"
 master = { maximizer = { boost = 5.2, ceiling = -2.0 }, loudness = -14 }
+
+# The club master with a gentle compressor before the Maximizer (REQ-MST-01), to
+# hear beside the default (#91). Renoise's Bus Compressor takes 2 dB off the
+# loudest part, so at the same loudness the Maximizer holds 2.6 dB there, where it
+# holds 3.5 alone, and the loudness range comes to 4.4 LU where it is 4.9 (Dean's
+# Mac, 2026-12-23). It buys no loudness: this track's true peaks run over 2 dB past
+# the ceiling by boost 15 either way, so a lower ceiling takes back what more boost
+# brings. Which of the two sounds better is for Dean's ear.
+[variants.club-glued]
+title = "in Renoise, mastered for the club with a compressor first"
+engine = "renoise"
+master = { compressor = { threshold = -18.5 }, maximizer = { boost = 14.3, ceiling = -2.4 }, loudness = -11, true_peak = -0.3 }

@@ -95,9 +95,9 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
       clone renders it in SuperCollider, mastered, in about 3 minutes. Its
       follow-ups have their own issues: Renoise's own devices and automation
       toward the Detroit note, then the other blocks in Renoise (#82); the
-      lab's three missing picks (#81); kick 3 as a lead (#83); voices built
-      from Init Saw in the lab (#87); and a compressor before the
-      Maximizer (#91);
+      lab's three missing picks (#81); kick 3 as a lead (#83); and voices
+      built from Init Saw in the lab (#87). A compressor before the Maximizer
+      (#91) is built: its `club-glued` take waits for Dean's ear;
    2. the cleared-samples variant: vocal samples from Freesound and other
       free sources, with a command that fetches them and a track-analysis
       command;

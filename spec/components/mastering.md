@@ -166,9 +166,10 @@ true peaks, and a DJ's trim makes up the dB. If the Maximizer saturates
 before that, so that a dB more boost adds a third of a LU or less and
 only true peaks, the master stays at the boost where it began to, its
 ceiling lowered to hold its true peaks, and takes the loudness it reaches
-there; more loudness needs a compressor or a clipper before the limiter
-(REQ-MST-01, REQ-MST-10). It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
-AIFF, which every CDJ from the 2000 on plays as it comes.
+there. A compressor before it (REQ-MST-01) takes over some of its work, but
+brings more loudness only while true peaks stay near the ceiling. The master is
+delivered as REQ-AUD-03 says, 48 kHz / 24-bit AIFF, which every CDJ from the
+2000 on plays as it comes.
 
 A streaming master is optional, for a track that goes to streaming
 services: a variant with `engine = "renoise"` whose `master` table replaces
@@ -190,7 +191,14 @@ Maximizer saturated: at boost 12 dB and ceiling -1.2 dB the master came to
 -9.90 LUFS with true peaks 1.64 dB over the ceiling, and at 14.8 dB and
 -2.1 dB to -9.87 LUFS with 2.26 dB (Dean's Mac, 2026-12-12). So its club
 master stays at boost 12 with the ceiling at -2.1 dB: -10.81 LUFS, -0.37 dBTP
-before the trim.
+before the trim. (Part of that was the ceiling's own turn-down: at one ceiling,
+3 dB more boost adds 0.96 LU, still under a third of a LU for each.) With a
+compressor taking 2 dB off its loudest part first, the Maximizer holds about
+2.6 dB there at -11 LUFS where it holds 3.5 alone, and the range comes to 4.4 LU
+where it is 4.9. It is no louder for it: at a boost of 15 dB true peaks go 2.2 dB
+over the ceiling with the compressor and 2.4 without, so held at -0.3 dBTP the
+master comes to -10.9 LUFS with it and -10.5 without (Dean's Mac, 2026-12-23).
+The compressed master is the `club-glued` take.
 - **Why:** Dean, 2026-12-12: "in future we should opt for syncopated and
   whatever mastering stays true to the final dynamic range and quality
   output when played by a knowledgable and competent DJ at club through

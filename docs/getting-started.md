@@ -176,10 +176,11 @@ masters itself to the same loudness (REQ-MST-08). In full, stems and checks and
 all, that took about 3 minutes on Dean's Mac from the clone to the file in
 Documents, Python's packages included. With Renoise
 and Surge XT you also get its Renoise takes: `renoise` (the club master,
-with Dean's Surge XT voices), `streaming` (-14 LUFS) and `as-written` (the
-parts as written, for reference). A Renoise take of the whole track takes
-about 40 minutes in full on Dean's Mac. Keep the Mac awake and its lid open, on
-the charger: sleep pauses a render ([reference-mac.md](reference-mac.md)).
+with Dean's Surge XT voices), `club-glued` (the same with a compressor before
+the limiter), `streaming` (-14 LUFS) and `as-written` (the parts as written, for
+reference). A Renoise take of the whole track takes about 40 minutes in full on
+Dean's Mac. Keep the Mac awake and its lid open, on the charger: sleep pauses a
+render ([reference-mac.md](reference-mac.md)).
 
 `bench render` makes a **trial**: the master alone, as a 48 kHz / 24-bit AIFF,
 with the checks a master can answer (its loudness, its true peaks, nothing

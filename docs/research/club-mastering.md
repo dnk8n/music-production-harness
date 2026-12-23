@@ -216,7 +216,11 @@ keeps both, as Dean asked. Its Maximizer saturated short of -9 (at a 12 dB
 boost the master came to -9.90 LUFS with true peaks 1.64 dB over the
 ceiling, at 14.8 dB to -9.87 with 2.26 dB), so its club master stays at a
 12 dB boost, about -11 LUFS, inside the measured spread of dance releases
-(-6.2 to -11.3 [1]); a compressor before the Maximizer is issue #91.
+(-6.2 to -11.3 [1]). A compressor taking 2 dB off its loudest part before the
+Maximizer left that about 2.6 dB to hold at -11 LUFS where it held 3.5 alone,
+and half a LU less range, but no more loudness: at 15 dB of boost true peaks
+still went 2.2 dB over the ceiling, so the ceiling had to give back what the
+boost brought (Dean's Mac, 2026-12-23, REQ-MST-01).
 
 ## The file: what a club player reads
 

@@ -446,7 +446,9 @@ mph from 96 kHz float, and straight to 48 kHz / 24-bit by Renoise, came to the s
 loudness and the same tone up to 11 kHz. Tracks keep leaving through mph, which needs
 the unrounded master for its mono low end, so ADR-0003 is accepted after six weeks as a
 bet. That day's curves also showed that the ceiling of Renoise's Maximizer only turns
-the finished master down, which mph had been counting as limiting (REQ-MST-01).
+the finished master down, which mph had been counting as limiting (REQ-MST-01). A
+compressor before it (#91) spares the free remix's Maximizer a dB of work at the same
+loudness, and buys no more loudness: its `club-glued` take waits for Dean's ear.
 
 **A long track of many voices renders in full.** Acid clave's 38 voices over 5:30 need
 5.6 GB in one pass, more than a WAV holds, and that first full render also caught two

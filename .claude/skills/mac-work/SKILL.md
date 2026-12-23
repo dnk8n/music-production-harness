@@ -145,6 +145,10 @@ from the thread".
   - a whole 8-minute track keeps about 0.37 GB per stem plus the master, and
     a SuperCollider take peaks near twice that, with three 10-channel work
     files;
+  - Acid clave, 38 voices over 5:30 at 48 kHz, peaks near 11.4 GB in full and
+    keeps 5, and `mph deliver` puts as much again in its bundle. A render in
+    SuperCollider that the disk has no room for says so before it starts
+    (REQ-TRK-06);
   - estimate from the newest render folder of the same benchmark.
 - A mac-check of a branch older than PR #62 leaves about 2.5 GB in
   `$TMPDIR/pytest-of-dean`; clear it afterwards.

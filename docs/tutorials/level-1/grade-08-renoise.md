@@ -131,14 +131,16 @@ together, then the Maximizer, which makes it loud.
 ```toml
 [master]
 mono_below = 120                      # mph does this one, on the finished render
-compressor = { threshold = -14 }      # Renoise's Bus Compressor: 2 to 1, before the Maximizer
-maximizer = { boost = 9.0, ceiling = -1.5 }
+compressor = { threshold = -16 }      # Renoise's Bus Compressor: 2 to 1, before the Maximizer
+maximizer = { boost = 12.0, ceiling = -0.7 }
 loudness = -8
 true_peak = -0.3
 ```
 
-The right threshold and boost depend on the mix, and one run finds them. Save and
-quit Renoise, then:
+The boost makes the master loud, and the ceiling then turns all of it down, by just
+enough to keep the peaks between samples under `true_peak`. The right threshold,
+boost and ceiling depend on the mix, and one run finds them. Save and quit Renoise,
+then:
 
 ```sh
 uv run python scripts/renoise_master.py BM-MST-01

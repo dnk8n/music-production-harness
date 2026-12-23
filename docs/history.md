@@ -441,6 +441,18 @@ master alone (REQ-BEN-26). BM-MST-01, two minutes made to be mastered, tries it 
 both engines, and paid for itself at once: a hard-limited kick left the limiter with the
 middle of its wave off zero, 2 dB from the limit, which no track had shown.
 
+**Two ways out of Renoise measure the same** (BM-MST-03, Dean's Mac): one song through
+mph from 96 kHz float, and straight to 48 kHz / 24-bit by Renoise, came to the same
+loudness and the same tone up to 11 kHz. Tracks keep leaving through mph, which needs
+the unrounded master for its mono low end, so ADR-0003 is accepted after six weeks as a
+bet. That day's curves also showed that the ceiling of Renoise's Maximizer only turns
+the finished master down, which mph had been counting as limiting (REQ-MST-01).
+
+**A long track of many voices renders in full.** Acid clave's 38 voices over 5:30 need
+5.6 GB in one pass, more than a WAV holds, and that first full render also caught two
+hits sharing one source of noise. A pass is an RF64 now, its parts are measured one at a
+time, and every hit has a random generator of its own (REQ-TRK-06, REQ-AUD-05).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

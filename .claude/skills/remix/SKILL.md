@@ -125,9 +125,9 @@ Write the parts so they pull against the beat, then loosen them:
    `[master]` is the club master, `loudness = -8` and no louder,
    `true_peak = -0.3`, `mono_below = 120`. In Renoise, a Bus Compressor that
    takes about 2 dB off the loudest part comes before the Maximizer, whose
-   ceiling sits about a dB under the true-peak limit (it holds sample peaks);
-   `scripts/renoise_master.py ID` finds the threshold, the boost and the
-   ceiling in one run on the Mac (REQ-MST-01).
+   ceiling turns the whole master down until its true peaks fit (it holds
+   sample peaks); `scripts/renoise_master.py ID` finds the threshold, the boost
+   and the ceiling in one run on the Mac (REQ-MST-01).
    Read the report's loudest three seconds and loudness range (REQ-MST-07):
    loudest three seconds much past -6 LUFS short-term, or true peaks more
    than a dB over the Maximizer's ceiling, means it is squashing the

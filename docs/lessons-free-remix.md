@@ -80,10 +80,12 @@ each round and what Dean heard, and the spec holds each rule with its Why.
   stopped near -9.9 LUFS, with only its true peaks still rising. Dean kept
   it where the Maximizer alone puts it, about -11 LUFS; more needs a
   compressor before it (issue #91).
-- **Set the ceiling under the true-peak limit.** The Maximizer holds sample
-  peaks, so its true peaks run a dB or two over the ceiling, and the
-  delivery trims what's left at the rate it delivers at (REQ-MST-01,
-  REQ-MST-05).
+- **The ceiling is a turn-down, so set it last.** The Maximizer holds sample
+  peaks at full scale and then lowers the whole master by its ceiling, and
+  true peaks run over that, by a dB or two on this track. So the ceiling goes
+  under the true-peak limit by as much as they do and no more: a lower one only
+  asks for more boost. The delivery trims what's left at the rate it delivers at
+  (REQ-MST-01, REQ-MST-05).
 - **A limiter working hard magnifies tiny differences.** The same parts
   nulled at -130 dBFS through the streaming master and -60 through the club
   master, so the null test takes its renders before the limiter

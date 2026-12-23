@@ -87,8 +87,11 @@ Renoise shows them.
 - **Maximizer** (the master's limiter, REQ-MST-01): Boost 0 to 18 dB
   (default 0), Threshold -60 to 0 dB (default -0.02), "Peak Rel." 1 to
   160 ms (default 1), "Slow Rel." 60 to 400 ms (default 80), Ceiling -6 to
-  +3 dB (default 0); the dots are part of the names. It holds sample peaks,
-  not true peaks, so its ceiling sits under the true-peak limit. Its role
+  +3 dB (default 0); the dots are part of the names. It holds sample peaks
+  at its threshold, then turns the whole signal down by its ceiling, so the
+  ceiling isn't limiting: a master at -2 dB measured exactly 0.5 dB under the
+  same one at -1.5, at every boost. True peaks go over the ceiling (0.1 to 2.3 dB,
+  more with more boost), so it sits under the true-peak limit by that. Its role
   is `limit`, and the null test's two renders (mode `null`) leave it off:
   working hard, it turns the tiny differences between two renders into
   large ones (the free remix's club master nulled at -60.4 dBFS at boost

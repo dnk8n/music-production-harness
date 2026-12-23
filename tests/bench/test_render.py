@@ -387,7 +387,7 @@ def test_cli_render_list_and_report(
 ) -> None:
     assert run_cli(tmp_path, "report", "BM-DRUM-01") == 1
     assert "hasn't been rendered" in capsys.readouterr().out
-    assert run_cli(tmp_path, "render", "BM-DRUM-01") == 0
+    assert run_cli(tmp_path, "render", "BM-DRUM-01", "--stems") == 0
     out = capsys.readouterr().out
     assert "BM-DRUM-01 Detroit four-to-the-floor [supercollider]: pass" in out
     assert "✓ timing" in out and "files" in out

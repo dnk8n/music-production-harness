@@ -42,6 +42,7 @@ CODE = (
     "bench/checks.py",
     "bench/levels.py",
     "bench/limiter.py",
+    "bench/mastering.py",
     "bench/mix.py",
     "bench/osc.py",
     "bench/render.py",
@@ -156,15 +157,17 @@ def decide(
     *,
     sounds: Callable[[], str] | None = None,
     force: bool = False,
+    stems: bool = False,
 ) -> Decision:
     """Whether a take renders, from its newest render, the rating that stands for
     it and its ``inputs`` now (REQ-BEN-14). ``sounds`` says which sounds it would
     choose differently now (``changed_sounds``); it is asked only when the
-    answer matters, because choosing searches the catalogue."""
+    answer matters, because choosing searches the catalogue. Asked for its
+    ``stems``, a take whose newest render is a trial renders (REQ-BEN-26)."""
     if force:
         return Decision(True, "asked to (--force-rerender)")
-    if report is None:
-        return Decision(True, "never rendered")
+    if report is None or (stems and report.get("trial")):
+        return Decision(True, "never rendered with its stems" if report else "never rendered")
     if rating is not None and rating.state == ratings.RESOLVED:
         return Decision(False, f"resolved ({_stars(rating)}), so only --force-rerender renders it")
     if why := _what_changed(report, current):

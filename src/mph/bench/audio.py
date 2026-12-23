@@ -17,7 +17,7 @@ from __future__ import annotations
 import bisect
 import math
 import struct
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,6 +35,7 @@ SEARCH_S = 0.005
 QUIET = 1e-12  # of the template's energy: below this, the stem counts as silent
 SILENCE = 10 ** (-60 / 20)  # -60 dBFS
 TRUE_PEAK_OVERSAMPLING = 4
+PIECE_S, PIECE_MARGIN_S = 10.0, 0.25  # what ``in_pieces`` works on at a time
 SHORT_TERM_S = 3.0  # EBU Tech 3341's short-term window
 SHORT_TERM_HOP_S = 0.1  # and ten of them a second, as a loudness meter updates
 LRA_ABSOLUTE_GATE_LUFS = -70.0  # EBU Tech 3342: windows this quiet don't count
@@ -570,6 +571,22 @@ def resample(data: Audio, rate: int, to_rate: int) -> Audio:
     return data if rate == to_rate else np.asarray(soxr.resample(data, rate, to_rate, "VHQ"))
 
 
+def in_pieces(data: Audio, rate: int, work: Callable[[Audio], Audio]) -> Audio:
+    """``work`` done on ``data`` a piece at a time, each with a margin either side
+    that is thrown away, and joined up again: oversampled, or filtered, a whole
+    track would take gigabytes at once. ``work`` gives back as many frames as
+    it takes."""
+    size, margin = round(PIECE_S * rate), round(PIECE_MARGIN_S * rate)
+    if len(data) <= size + 2 * margin:
+        return work(data)
+    pieces = []
+    for start in range(0, len(data), size):
+        first = max(start - margin, 0)
+        piece = work(data[first : start + size + margin])
+        pieces.append(piece[start - first : start - first + size])
+    return np.concatenate(pieces)
+
+
 def true_peak_dbtp(data: Audio, rate: int) -> float:
     """The highest level between samples as well as on them, 4x oversampled
     (ITU-R BS.1770-4)."""
@@ -589,6 +606,16 @@ def short_term(data: Audio, rate: int) -> np.ndarray:
     mean = (power[starts + window] - power[starts]) / window
     with np.errstate(divide="ignore"):
         return np.asarray(-0.691 + 10 * np.log10(mean), dtype=np.float64)
+
+
+def louder_by(before: Audio, after: Audio, rate: int) -> float:
+    """How much louder ``after``'s loudest three seconds are than the same three
+    seconds of ``before`` (LU)."""
+    was, now = short_term(before, rate), short_term(after, rate)
+    if not now.size:
+        return 0.0
+    loudest = int(now.argmax())
+    return float(now[loudest] - was[loudest])
 
 
 def loudness_range(short: np.ndarray) -> float:

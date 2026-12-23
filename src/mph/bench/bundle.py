@@ -222,6 +222,8 @@ def _summary(report: Mapping[str, Any]) -> str:
     checks = report.get("measurements", [])
     failed = sum(not c["passed"] for c in checks)
     verdict = "every check passed" if not failed else f"{failed} of {len(checks)} checks failed"
+    if report.get("trial"):  # REQ-BEN-26
+        verdict += " (it is a trial, its master alone, so nothing else was checked)"
     levels = report.get("levels", {})
     trim = float(report.get("delivery_gain_db") or 0.0)
     after = f", then {trim:+g} dB on the way out" if trim else ""
@@ -286,6 +288,24 @@ def _delivered(report: Mapping[str, Any]) -> str:
     return f"mph delivered it as a 48 kHz / 24-bit AIFF{turned}"
 
 
+# What each stage before the limiter did to a master (REQ-MST-09, REQ-MST-10), by
+# its key in the report.
+STAGES = (
+    ("mono_below_hz", "summed what is under {:g} Hz to mono"),
+    ("warmth_db", "bent its highest peaks {:g} dB down over a soft curve"),
+    ("glue_db", "turned its loudest three seconds down {:g} dB with a slow compressor"),
+)
+
+
+def _stages(report: Mapping[str, Any]) -> str:
+    """The stages a take's master went through before mph's limiter, or ""."""
+    worked = report.get("mastering") or {}
+    did = [said.format(worked[key]) for key, said in STAGES if worked.get(key)]
+    if len(did) > 1:
+        did[-1] = f"and {did[-1]}"
+    return (", " if len(did) > 2 else " ").join(did)  # noqa: PLR2004 - three or more take commas
+
+
 def limited(report: Mapping[str, Any]) -> str:
     """What mph's own limiter did to a SuperCollider take's master (REQ-MST-08),
     from the take's loudness check, or "" when it didn't master the take."""
@@ -295,8 +315,9 @@ def limited(report: Mapping[str, Any]) -> str:
         if str(check["name"]).startswith(LOUDNESS) and LIMITER in note and boost:
             trim = float(report.get("delivery_gain_db") or 0.0)
             turned = f", turned {trim:+g} dB on the way out," if trim else ""
+            first = f"mph {before}. " if (before := _stages(report)) else ""
             return (
-                f"mph's own limiter then mastered it into `master.wav` with {boost[1]} dB of"
+                f"{first}mph's own limiter then mastered it into `master.wav` with {boost[1]} dB of"
                 f" boost{turned} to {check['value']} LUFS as delivered"
             )
     return ""
@@ -313,12 +334,14 @@ NOISE = (
 
 def _supercollider(report: Mapping[str, Any]) -> str:
     runner = PurePosixPath(str(report["files"]["supercollider"])).name
-    mastered = limited(report)
-    made = (
-        f"the master as it was before mph's limiter. {mastered}, a 48 kHz / 24-bit AIFF."
-        if mastered
-        else f"the take's `master.wav`, sample for sample. {_delivered(report)}."
-    )
+    mastered, stages = limited(report), _stages(report)
+    if mastered:
+        before = "mastering" if stages else "limiter"
+        made = f"the master as it was before mph's {before}. {mastered}, a 48 kHz / 24-bit AIFF."
+    elif stages:
+        made = f"the master as it was before mph {stages}. {_delivered(report)}."
+    else:
+        made = f"the take's `master.wav`, sample for sample. {_delivered(report)}."
     return (
         "## Run it in SuperCollider\n\n"
         f"Open `{code.FOLDER}/{runner}` in SuperCollider 3.13 or later and run it (click"
@@ -337,7 +360,8 @@ def _again(report: Mapping[str, Any], project: str) -> str:
         f"## Render it again with mph\n\n`{PROJECT}/` holds the take's project, {project}. "
         f"With mph ({REPO}, or a fork), put it in a folder of your projects "
         "(`[projects].folders` in mph's config, docs/getting-started.md) and run "
-        f"`uv run mph bench render {report['id']} --variant {take}`."
+        f"`uv run mph bench render {report['id']} --variant {take}`, with `--stems` for each"
+        " voice alone and every check."
     )
 
 

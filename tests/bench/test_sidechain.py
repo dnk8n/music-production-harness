@@ -103,6 +103,27 @@ def test_a_variant_can_change_the_depth_attack_hold_and_release() -> None:
 
 
 @pytest.mark.req("REQ-BEN-12")
+def test_a_duck_that_only_makes_room_isnt_measured_as_a_pump(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each target's dip is checked as ever; the whole mix has nothing to show."""
+    quiet = DUCKED.replace('targets = ["pad"]', 'targets = ["pad"]\npumps = false')
+    loaded = score.load_text(quiet)
+    assert loaded.sidechain == Sidechain("kick", ("pad",), pumps=False)
+    assert loaded.digest() != score.load_text(DUCKED).digest()
+    said = DUCKED.replace('targets = ["pad"]', 'targets = ["pad"]\npumps = true')
+    assert score.load_text(said).digest() == score.load_text(DUCKED).digest()
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    cfg = cfg_for(tmp_path)
+    outcome = render.run("BM-TEST-SC", cfg, runner(), None, engine="supercollider")
+    names = [m["name"] for m in outcome.report["measurements"]]  # type: ignore[attr-defined]
+    assert "sidechain: pad dip (dB)" in names
+    assert not [name for name in names if name.startswith("sidechain: whole mix")]
+    with pytest.raises(ScoreError, match="pumps is true or false"):
+        score.load_text(quiet.replace("pumps = false", "pumps = 0"))
+
+
+@pytest.mark.req("REQ-BEN-12")
 def test_held_notes_last_through_their_hold_steps() -> None:
     loaded = score.load_text(DUCKED)
     pad = [e for e in score.events(loaded) if e.voice == "pad"]

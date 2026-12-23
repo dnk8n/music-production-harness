@@ -186,7 +186,7 @@ def hear_its_sounds(page: Page, served: Served, panel: Locator) -> None:
     off = sounds.get_by_role("button", name="The clap part of renoise isn't on disk now")
     said = (
         "A part isn't on disk now. Render the take again to make it:"
-        " mph bench render BM-DEMO-01 --variant renoise --force-rerender"
+        " mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender"
     )
     expect(off).to_have_attribute("aria-disabled", "true")
     expect(off).to_have_accessible_description(said)

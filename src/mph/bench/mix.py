@@ -1,9 +1,9 @@
-"""The mix inside a score (spec/components/mix.md, REQ-MIX-01 to REQ-MIX-03,
-REQ-MIX-06 and REQ-MIX-07).
+"""The mix inside a score (spec/components/mix.md, REQ-MIX-01 to REQ-MIX-03 and
+REQ-MIX-06 to REQ-MIX-08).
 
 A voice's ``mix`` table is its channel strip: filters, level, pan and what it
 sends to each of the score's ``sends``. A send is a shared effect, a delay, a
-reverb, a phaser or a drive, that returns through a strip of its own, and
+reverb, a phaser, a drive or a chorus, that returns through a strip of its own, and
 ``[master]`` is the strip everything sums into. An ``automate`` table moves
 strip controls over the bars as lanes of points, and a send's moves its
 effect's settings too. A ``throws`` row opens one of a voice's sends on some
@@ -23,22 +23,25 @@ from typing import Any
 
 FREQUENCIES = ("highpass", "lowpass")  # move evenly in octaves; levels move in dB
 LEVELS = ("level",)
-TURNED = ("resonance", "pan")  # and these evenly in their own units (REQ-MIX-06)
+TURNED = ("resonance", "pan", "width")  # and these evenly in their own units (REQ-MIX-06, 08)
 MOVABLE = (*FREQUENCIES, *LEVELS, *TURNED)  # on any strip; a voice's or return's sends move too
 HERTZ = frozenset({*FREQUENCIES, "low", "high", "tone", "cutoff", "brass", "shine", "freq"})
 # the controls in Hz, of a strip, an effect or a synth: heard, and so moved, in octaves
-STRIP_KEYS = frozenset({"highpass", "lowpass", "resonance", "level", "pan", "send"})
+STRIP_KEYS = frozenset({"highpass", "lowpass", "resonance", "level", "pan", "width", "send"})
+AS_IT_IS = 1.0  # a strip's width unless it is set: what the sides don't share is left alone
 SILENT_DB = -90.0  # at or below this, a level or send is silence (REQ-MIX-03)
 SMOOTH_S = 0.005  # how long mph_strip takes to move a control, so a jump doesn't click
 LOWEST_HZ, HIGHEST_HZ = 10.0, 30000.0
 DELAY, REVERB, PHASER, DRIVE = "delay", "reverb", "phaser", "drive"
+CHORUS = "chorus"
 EFFECTS: dict[str, dict[str, float]] = {  # each kind's settings and their defaults
     DELAY: {"beats": 0.0, "feedback": 0.4, "lowpass": 3000.0, "pingpong": 0.0},
     REVERB: {"decay_s": 0.0, "damping": 6000.0, "predelay_ms": 20.0},
     PHASER: {"beats": 0.0, "low": 300.0, "high": 4000.0},
     DRIVE: {"drive": 0.0, "tone": 5000.0},
+    CHORUS: {"rate": 0.0, "sweep_ms": 3.7, "tone": 8000.0},
 }
-REQUIRED = {DELAY: "beats", REVERB: "decay_s", PHASER: "beats", DRIVE: "drive"}
+REQUIRED = {DELAY: "beats", REVERB: "decay_s", PHASER: "beats", DRIVE: "drive", CHORUS: "rate"}
 # The settings automation can move, by kind (REQ-MIX-06). A delay's own low-pass
 # can't: ``automate.lowpass`` moves its return strip's, as on any strip.
 EFFECT_MOVES = {
@@ -46,6 +49,7 @@ EFFECT_MOVES = {
     REVERB: ("decay_s",),
     PHASER: ("low", "high"),
     DRIVE: ("drive", "tone"),
+    CHORUS: ("rate", "sweep_ms", "tone"),
 }
 RENOISE_KINDS = frozenset({DELAY, REVERB})  # the sends the Renoise mixer plan builds
 RENOISE_MOVES = frozenset({*FREQUENCIES, *LEVELS})  # and the controls it automates
@@ -60,10 +64,13 @@ MAX_SWEEP_BEATS = 256.0  # a phaser's slowest sweep: 64 bars
 RANGES: dict[str, tuple[float, float, str]] = {
     "resonance": (0.0, 1.0, "0 to 1"),
     "pan": (-1.0, 1.0, "-1 (left) to 1 (right)"),
+    "width": (0.0, 2.0, "0 (mono) through 1 (as it is) to 2"),
     "beats": (1 / 64, MAX_SWEEP_BEATS, "above 0 up to 8 for a delay and 256 for a phaser"),
     "feedback": (0.0, 0.98, "0 to 0.98"),
     "decay_s": (0.05, 30.0, "above 0 up to 30 s"),
     "drive": (0.0, MAX_DRIVE_DB, f"0 to {MAX_DRIVE_DB:g} dB"),
+    "rate": (0.02, 10.0, "0.02 to 10 sweeps a second"),
+    "sweep_ms": (0.1, 20.0, "0.1 to 20 ms"),
 }
 
 
@@ -122,6 +129,7 @@ class Strip:
     pan: float = 0.0  # -1 left, 1 right: a balance
     sends: tuple[tuple[str, float], ...] = ()  # send name, dB
     lanes: tuple[Lane, ...] = ()
+    width: float = AS_IT_IS  # how much of what the sides don't share is kept (REQ-MIX-08)
 
     def lane(self, target: str) -> Lane | None:
         return next((lane for lane in self.lanes if lane.target == target), None)
@@ -129,6 +137,11 @@ class Strip:
     def uses(self, control: str) -> bool:
         """True when a filter is on: set, or moved by a lane."""
         return bool(getattr(self, control)) or self.lane(control) is not None
+
+    @property
+    def widens(self) -> bool:
+        """True when its width is anything but as it is."""
+        return self.width != AS_IT_IS or self.lane("width") is not None
 
     def start(self, control: str) -> float:
         """A control's value before any lane moves it: its lane's first value, or
@@ -278,6 +291,7 @@ def strip(
         level=_decibels(settings.get("level", 0.0), f"{where}, level"),
         pan=pan,
         sends=_sends(settings["send"], where) if "send" in settings else (),
+        width=_within("width", settings.get("width", AS_IT_IS), where),
     )
     lanes = tuple(
         lane(str(target), points, f"{where}, automate {target}")
@@ -361,15 +375,11 @@ def _check_effect(kind: str, settings: Mapping[str, float], where: str) -> None:
             raise MixError(f"{where}: beats goes above 0 up to 8, and feedback from 0 to under 1")
         _frequency(settings["lowpass"], f"{where}, lowpass")
         return
-    if kind == PHASER:
-        if not 0 < settings["beats"] <= MAX_SWEEP_BEATS:
-            raise MixError(f"{where}: a sweep's beats goes above 0 up to {MAX_SWEEP_BEATS:g}")
-        for edge in ("low", "high"):
-            _frequency(settings[edge], f"{where}, {edge}")
-        return
-    if kind == DRIVE:
-        _within("drive", settings["drive"], where)
-        _frequency(settings["tone"], f"{where}, tone")
+    if kind == PHASER and not 0 < settings["beats"] <= MAX_SWEEP_BEATS:
+        raise MixError(f"{where}: a sweep's beats goes above 0 up to {MAX_SWEEP_BEATS:g}")
+    if kind in (PHASER, DRIVE, CHORUS):
+        for name in EFFECT_MOVES[kind]:  # each is a frequency, or has a range of its own
+            _reader(name, _amount)(settings[name], f"{where}, {name}")
         return
     if not 0 < settings["decay_s"] <= 30 or not 0 <= settings["predelay_ms"] <= MAX_PREDELAY_MS:  # noqa: PLR2004
         raise MixError(f"{where}: decay_s goes above 0 up to 30, predelay_ms from 0 to 500")

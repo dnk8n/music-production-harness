@@ -1,5 +1,5 @@
 """The synth graph of a SuperCollider render, and the mix in it
-(spec/components/mix.md, REQ-MIX-01 to REQ-MIX-04, REQ-MIX-06 and REQ-MIX-07).
+(spec/components/mix.md, REQ-MIX-01 to REQ-MIX-04 and REQ-MIX-06 to REQ-MIX-08).
 
 A render's synths run in groups, in this order: automation, the voices, taps
 of the sidechain's targets before their dip, the sidechain (REQ-BEN-12), the
@@ -10,8 +10,8 @@ output channels, as before.
 In a mixed render each voice writes to a private pair of buses instead. Its
 strip (``mph_strip``) takes the pair after the sidechain and feeds the master
 bus and the send buses. Each send's effect (``mph_delay``, ``mph_reverb``,
-``mph_phaser`` or ``mph_drive``) reads its bus and returns through a strip of
-its own, which may feed sends listed after it, and the master strip writes the
+``mph_phaser``, ``mph_drive`` or ``mph_chorus``) reads its bus and returns
+through a strip of its own, which may feed sends listed after it, and the master strip writes the
 master to the output. In
 the first pass, taps (``mph_tap``) also copy each voice as it enters its
 strip (its stem) and each sidechain target before its dip to output channels
@@ -65,9 +65,10 @@ EFFECTS = {
     mix.REVERB: "mph_reverb",
     mix.PHASER: "mph_phaser",
     mix.DRIVE: "mph_drive",
+    mix.CHORUS: "mph_chorus",
 }
 # What an effect's synth calls a setting, where that isn't the score's word for it.
-CONTROLS = {"beats": "time", "decay_s": "decay"}
+CONTROLS = {"beats": "time", "decay_s": "decay", "sweep_ms": "sweep"}
 VOICE_MEMORY_KB = 65536  # scsynth's real-time memory for the voices: 8 times its default
 # The longest delay of each delay line in a send's effect (s): mph_delay's two
 # channels each have a first echo and a loop; mph_reverb has a predelay per
@@ -77,6 +78,7 @@ DELAY_LINES = {
     mix.REVERB: (0.5,) * 2 + (0.05,) * 8 + (0.1,) * 8,
     mix.PHASER: (),
     mix.DRIVE: (),
+    mix.CHORUS: (0.05,) * 2,
 }
 
 
@@ -167,6 +169,7 @@ def strip_args(own: Strip, names: Sequence[str]) -> list[Arg]:
     for control in mix.FREQUENCIES:
         if own.uses(control):
             args += [control, own.start(control)]
+    args += ["wd", 1, "width", own.start("width")] if own.widens else []
     args += ["resonance", own.start("resonance"), "level", _db(own.start("level"))]
     args += ["pan", own.start("pan")]
     for k, (name, _) in enumerate(own.sends, start=1):
@@ -186,6 +189,9 @@ def effect_args(send: Send, beat_s: float) -> list[Arg]:
         return ["time", send.setting("beats") * beat_s, *edges]
     if send.kind == mix.DRIVE:
         return ["drive", send.setting("drive"), "tone", send.setting("tone")]
+    if send.kind == mix.CHORUS:
+        sweep = send.setting("sweep_ms") / 1000
+        return ["rate", send.setting("rate"), "sweep", sweep, "tone", send.setting("tone")]
     return [
         *("decay", send.setting("decay_s"), "damping", send.setting("damping")),
         *("predelay", send.setting("predelay_ms") / 1000),
@@ -243,10 +249,11 @@ def _value(lane: Lane, value: float) -> float:
 
 
 def _in_seconds(lane: Lane, beat_s: float) -> Lane:
-    """An echo's time as its synth takes it: seconds, not beats."""
-    if lane.target != "beats":
+    """A time as its synth takes it: seconds, not beats or milliseconds."""
+    one = {"beats": beat_s, "sweep_ms": 0.001}.get(lane.target)
+    if one is None:
         return lane
-    return Lane(lane.target, tuple((bar, beats * beat_s) for bar, beats in lane.points))
+    return Lane(lane.target, tuple((bar, value * one) for bar, value in lane.points))
 
 
 def _when(bar: float, bar_s: float, rate: int) -> float:

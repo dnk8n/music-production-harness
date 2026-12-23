@@ -59,6 +59,7 @@ def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner, home: Path) 
         home=home,
         variants=args.variant,
         force=args.force_rerender,
+        stems=args.stems,
     )
 
 
@@ -69,7 +70,8 @@ def render_on_demand(cfg: Config, runner: Runner, home: Path) -> jit.RenderOne:
     session = bridge.Session()  # one Renoise, started by mph, for the page's renders
 
     def render_one(benchmark_id: str, variant: str) -> str:
-        """Renders a take; returns anything the page should say about it (REQ-REN-08)."""
+        """Renders a take's master, to listen to (REQ-BEN-26); returns anything the
+        page should say about it (REQ-REN-08)."""
         from mph.bench import render  # noqa: PLC0415 - heavy audio imports, on first use
 
         before = len(session.kept)
@@ -77,7 +79,14 @@ def render_on_demand(cfg: Config, runner: Runner, home: Path) -> jit.RenderOne:
         try:
             with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
                 render.run(
-                    benchmark_id, cfg, runner, conn, home=home, variant=variant, session=session
+                    benchmark_id,
+                    cfg,
+                    runner,
+                    conn,
+                    home=home,
+                    variant=variant,
+                    session=session,
+                    stems=False,
                 )
         finally:
             still_open = bridge.finish(runner, session)  # leave no Renoise open (REQ-REN-03)
@@ -265,6 +274,8 @@ def _copy_to(path: Path, target: Path) -> Path:
 
 def print_report(report: dict[str, Any]) -> None:
     verdict = "pass" if report["passed"] else "FAIL"
+    if report.get("trial"):
+        verdict += ", a trial: the master alone"
     variant = feedback.variant_of_report(report)
     print(f"{report['id']} {report['title']} [{variant}]: {verdict}   score {report['score_hash']}")
     for entry in report["kit"]:
@@ -290,7 +301,9 @@ def cmd_render(
     home: Path | None = None,
     variants: Sequence[str] = (),
     force: bool = False,
+    stems: bool = False,
 ) -> int:
+    """Renders takes: their masters alone, or their stems too (REQ-BEN-26)."""
     from mph.renoise import bridge  # noqa: PLC0415
 
     chosen = score.available() if render_all else ids
@@ -301,7 +314,7 @@ def cmd_render(
     try:
         failed, skipped = _render_jobs(
             cfg, runner, _jobs(chosen, variants), engine=engine, home=home, force=force,
-            session=session,
+            session=session, stems=stems,
         )  # fmt: skip
     finally:
         if still_open := bridge.finish(runner, session):  # leave no Renoise open (REQ-REN-03)
@@ -326,6 +339,7 @@ def _render_jobs(
     home: Path | None,
     force: bool,
     session: Session,
+    stems: bool,
 ) -> tuple[int, int]:
     """Renders each job that needs it, in one Renoise session; returns how
     many failed and how many were skipped."""
@@ -340,8 +354,9 @@ def _render_jobs(
                 print(f"{benchmark_id} [{variant}]: skipped, {why}")
                 continue
             decision = _decide(
-                cfg, conn, benchmark_id, variant, engine=engine, home=home, force=force
-            )
+                cfg, conn, benchmark_id, variant, engine=engine, home=home, force=force,
+                stems=stems,
+            )  # fmt: skip
             if not decision.render:
                 print(f"{benchmark_id} [{variant}]: skipped, {decision.why}")
                 skipped += 1
@@ -357,6 +372,7 @@ def _render_jobs(
                     home=home,
                     variant=variant,
                     session=session,
+                    stems=stems,
                 )
             except (score.ScoreError, kit.KitError, sc.RenderError, bridge.BridgeError) as exc:
                 print(f"{benchmark_id} [{variant or 'first take'}]: {exc}", file=sys.stderr)
@@ -377,6 +393,7 @@ def _decide(
     engine: str,
     home: Path | None,
     force: bool,
+    stems: bool,
 ) -> rerender.Decision:
     """Whether this take renders (REQ-BEN-14). One that can't even be planned
     renders, so that render explains what's wrong."""
@@ -399,7 +416,7 @@ def _decide(
             return f"its sounds can't be chosen now ({exc})"
         return rerender.changed_sounds(made or {}, choices)
 
-    return rerender.decide(made, rating, current, sounds=sounds, force=force)
+    return rerender.decide(made, rating, current, sounds=sounds, force=force, stems=stems)
 
 
 def _cannot(benchmark_id: str, variant: str, home: Path | None) -> str:

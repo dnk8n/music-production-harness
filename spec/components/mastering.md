@@ -1,7 +1,21 @@
 # Mastering and delivery
 
-**Status:** draft (REQ-MST-01's Maximizer and REQ-MST-04 to REQ-MST-08 built; REQ-MST-02
+**Status:** draft (REQ-MST-01 and REQ-MST-04 to REQ-MST-10 built; REQ-MST-02
 and REQ-MST-03 in step 4)
+
+A mix becomes a master in stages, each asked for in the score's `[master]`
+table and each left out unless it is. In the order the sound goes through
+them:
+
+| Stage | `[master]` | SuperCollider take | Renoise take |
+|---|---|---|---|
+| EQ and level | `highpass`, `lowpass`, `level` | the master strip (REQ-MIX-01) | devices on the master track (REQ-REN-10) |
+| Low end in mono | `mono_below` | mph (REQ-MST-09) | mph, on the finished render (REQ-MST-09) |
+| Warmth | `warmth` | mph (REQ-MST-10) | none |
+| Bus compressor | `glue`, `compressor` | mph, `glue` dB off the loudest part (REQ-MST-10) | Renoise's Bus Compressor, set as `compressor` says (REQ-MST-01) |
+| Clipper | `clipper` | mph (REQ-MST-10) | none |
+| Limiter | `maximizer`, `loudness`, `true_peak`, `settle` | mph (REQ-MST-08) | Renoise's Maximizer (REQ-MST-01) |
+| Trim, rate, dither | | the delivery (REQ-MST-05, REQ-AUD-03) | the same |
 
 ### REQ-MST-01: Mastering in Renoise first
 The master chain (EQ, bus compression, limiter) lives on Renoise's master
@@ -18,20 +32,36 @@ peaks, not true peaks. Stems are rendered without it, as without the
 master strip (REQ-REN-03), and so are the null test's two renders, which
 keep the strip (REQ-AUD-05). An excerpt keeps its track's Maximizer, so it
 sounds as it does in the master. A SuperCollider take has no Maximizer:
-mph's own limiter masters it instead (REQ-MST-08). A loud master shouldn't ask the Maximizer for all of its loudness: the mix and the
-strip's EQ clean the low end first, and a gentle bus compressor or clipper
-before the Maximizer is to come (issue #91).
+mph's own limiter masters it instead (REQ-MST-08).
+
+A loud master shouldn't ask the Maximizer for all of its loudness: the mix
+and the strip's EQ clean the low end first, and a gentle bus compressor can
+take a little before it. `compressor = { threshold = dB }` puts Renoise's Bus
+Compressor between the strip and the Maximizer, both channels turned down
+alike. Beside its threshold (-60 to 0 dB) the table may set its `ratio` (to 1;
+2 unless set), `attack_ms` (30), `release_ms` (250) and `makeup` (dB, 0); its
+knee stays at Renoise's 10 dB. It is set from measurement, like the boost: 1
+to 3 dB off the loudest part is glue, and more is an effect. A render in
+full (REQ-BEN-26) reports what the Maximizer took off the loudest three
+seconds (`held_db` in the report's `mastering`), so a master can be compared
+with the compressor and without it.
 - **Why:** Dean wants Renoise as the last creative tool, and an external
   stage only when it earns its place. Every mastering source checked for
   REQ-MST-06 says to share the work before the limiter, and none gives a
-  number for it (docs/research/club-mastering.md, 2026-12-12). Dean asked for the free remix to be
+  number for it (docs/research/club-mastering.md, 2026-12-12); the ones read
+  for warmth do: 2 to 1 or a little more, an attack of 30 to 50 ms that lets
+  a hit through, a release of about 250 ms, and about 2 dB of reduction
+  (docs/research/warmth-and-depth.md, 2026-12-23). Renoise 3.5.4's Bus
+  Compressor shows its threshold from -60 to 0 dB, ratio 1 to 20, attack 0.1 to
+  1,000 ms, release 1 to 2,000 ms, makeup 0 to 30 dB and knee 0 to 30 dB
+  (Dean's Mac, 2026-12-23). Dean asked for the free remix to be
   finished with "some final mastering", ready to post (2026-12-12). Renoise
   3.5.4's Maximizer shows Boost 0 to 18 dB and Ceiling -6 to +3 dB, as
   renoise-check read it on Dean's Mac (2026-12-12); a ceiling over 0 dB
   would clip. At ceiling -1.5 dB the free remix's true peaks reached
   -0.66 dBTP, 0.84 dB over it, and the delivery had to turn it down
   (2026-12-12).
-- **Verify:** test (the tool sets the Maximizer as the score says; renoise-check
+- **Verify:** test (the tool sets both devices as the score says; renoise-check
   in real Renoise)
 
 ### REQ-MST-02: Delivery step
@@ -92,8 +122,8 @@ true peaks, and a DJ's trim makes up the dB. If the Maximizer saturates
 before that, so that a dB more boost adds a third of a LU or less and
 only true peaks, the master stays at the boost where it began to, its
 ceiling lowered to hold its true peaks, and takes the loudness it reaches
-there; more loudness needs a compressor or clipper before the Maximizer
-(issue #91). It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
+there; more loudness needs a compressor or a clipper before the limiter
+(REQ-MST-01, REQ-MST-10). It is delivered as REQ-AUD-03 says, 48 kHz / 24-bit
 AIFF, which every CDJ from the 2000 on plays as it comes.
 
 A streaming master is optional, for a track that goes to streaming
@@ -166,13 +196,16 @@ Dean's ear to judge, not checks that fail.
 ### REQ-MST-08: SuperCollider takes are mastered too
 A SuperCollider take of a whole track whose `[master]` sets a `loudness` is
 mastered by mph's own limiter, since SuperCollider has no Maximizer. It
-holds the master's sample peaks at the Maximizer's `ceiling`, looking 5 ms
-ahead with both channels linked, and lets go with a 20 ms release; mph turns
+holds the master's true peaks at the score's `true_peak` (REQ-MST-05), read
+4x oversampled at the rate the take is delivered at, looking 5 ms ahead with
+both channels linked, and lets go with a 20 ms release. So nothing is left
+for the delivery to turn down, and no single hit sets a track's level. (The
+`ceiling` is the Maximizer's alone.) mph turns
 its boost, from -18 to 18 dB, until the take as delivered is within 0.05 LU
-of the loudness, counting the delivery's true-peak trim (REQ-MST-05), whose
+of the loudness, whose
 check then holds it to 0.5 LU. A track that is still too quiet at 18 dB keeps
 that boost, and its check says to ask for less. The stems are left as they
-were, and the null test compares the master from before the limiter
+were, and the null test compares the master from before mph's mastering
 (REQ-AUD-05). A score with no `loudness` isn't limited, and nor is an
 excerpt: its boost would come from the whole track's search, which a block
 doesn't run, so a SuperCollider block plays unmastered where a Renoise block
@@ -182,8 +215,7 @@ A master may let the limiter stop short of its loudness where it saturates,
 as REQ-MST-06 has a club master do: `settle = true` in `[master]`, beside
 its `loudness`. The boost is then the least whole dB at which a dB more
 would add a third of a LU or less to what leaves the limiter, when that
-comes before the loudness; the delivery's trim, which a single peak sets,
-has no say in it. The check passes there, its limit reading "up to", and
+comes before the loudness. The check passes there, its limit reading "up to", and
 says why the take is quieter than it asked for. Every track `mph assemble` makes settles
 (REQ-ASM-11). A Renoise take isn't changed by it, since the Maximizer's
 boost is the score's.
@@ -210,7 +242,83 @@ boost is the score's.
   the eleventh 0.30, and the last 8 dB of the 18 added 1.6 LU between them.
   So it settled at 10 dB, -9.6 LUFS, which its trim made -10.9 as delivered
   (a cloud copy, 2026-12-22).
+  Until 2026-12-23 the limiter held sample peaks, at the Maximizer's
+  `ceiling`, and the delivery then turned the whole file down until its true
+  peaks were under their limit too. A hat is noise, so what lies between its
+  samples can go 2 dB and more over them: one closed hat in Acid clave's
+  second version reached +2.27 dBTP, 1.4 dB over the next highest peak of the
+  track, and cost all of it 2.57 dB, from -8.87 LUFS to -11.44 (issue #105).
+  Held where it is, that hat costs the track nothing, and there is one limit
+  instead of two. In a cloud copy the same take came to its -8 LUFS as delivered,
+  true peaks at -0.3 dBTP and no trim, where it had come to -10.1 after one of
+  1.3 dB. The free remix came to the same -11.0 LUFS with 6.6 dB of boost in
+  place of 8.4, its loudest 3 s at -9.5 and its range at 3.6 LU, up from 2.6.
 - **Verify:** test, listen
+
+### REQ-MST-09: The low end is mono
+`mono_below` in `[master]` (20 to 300 Hz; 120 suits most club tracks) sums
+everything under that frequency to mono. What the two channels share stays as
+it was, sample for sample; what differs between them goes through a
+24 dB-per-octave high-pass that runs both ways, so nothing moves in time. mph does
+it in both engines: first of all in a SuperCollider take's mastering, and on
+a Renoise take's finished render, because no device on Renoise's master
+splits a mix by frequency (the saved song plays without it, and what little
+it moves a peak, the delivery's trim holds). An excerpt keeps its track's,
+and so does a variant with a master of its own, unless it sets another.
+- **Why:** Dean, 2026-12-23: "Research on how more advanced producers inject
+  warmth, fullness and soul that makes their tracks sound great at a club,
+  e.g. summing low frequencies to mono." A club's subs are one source, fed the sum of
+  both channels: where the channels differ, part of the bass cancels there
+  and only there, out of the producer's hearing. Records were cut the same
+  way, their lows summed below 75, 150 or 300 Hz so the needle stays in its
+  groove (docs/research/warmth-and-depth.md). A detuned bass, a stereo
+  recording or a wide reverb brings the difference in without anyone asking
+  for it, so it is taken out once, on the master. On Acid clave's second
+  version the difference between the channels fell from 31 dB under what they
+  share to 55 under it at 30 to 60 Hz, and from 22 to 38 at 60 to 120 Hz.
+- **Verify:** test (a bass on one side comes out of both, the sum keeps every
+  sample, and 1 kHz stays where it was), listen
+
+### REQ-MST-10: Warmth, glue and a clipper share the limiter's work
+Before its limiter, a SuperCollider take's mastering can go through three
+more stages. Each is asked for in dB, as what it takes off (0 to 6; 0, or
+leaving it out, skips it):
+- `warmth`: a soft curve bends what is under 3 kHz, as tape does, and takes
+  that much off its highest peaks. The curve leans a little to one side, so it
+  adds an octave (the second harmonic) beside the third, and it runs 4x
+  oversampled (REQ-AUD-04). The top passes by it, clean.
+- `glue`: a bus compressor turns both channels down alike, 2 to 1 with a soft
+  knee, a 30 ms attack and a 250 ms release, by that much on average over the
+  loudest three seconds. It listens from 100 Hz up, so the kick doesn't pump
+  the rest.
+- `clipper`: rounds off the highest peaks as they reach the limiter's ceiling,
+  taking at most that much off each, 4x oversampled, and leaves the limiter
+  what is left. It finds its place with the limiter: more boost, the more it
+  has to round.
+
+mph finds each stage's own setting (a drive, a threshold) by measuring the mix
+that reaches it. The report's `mastering` gives what each did, with the
+limiter's boost and what the limiter and the clipper took off the loudest
+three seconds (`held_db`). They need a `loudness`, which is what turns mph's
+mastering on, and like it they are the whole track's: an excerpt has none. A
+Renoise take has none either: its Bus Compressor does `glue`'s part
+(REQ-MST-01).
+- **Why:** Dean, 2026-12-23: "In general the tracks sound cold, one dimensional
+  and empty even though the beat is good." The sources agree that warmth is a fuller
+  low end with harmonics above it and a soft top, made in small doses at
+  several points, and that a limiter doing all of a master's work is what
+  presses it flat (docs/research/warmth-and-depth.md). They are asked for as
+  what they take off because a mix arrives at any level: one threshold does
+  nothing to a quiet mix and squashes a loud one, and an assembled track has
+  nobody to set it by ear.
+  Tried on the mix of Acid clave's second version, aimed at -8 LUFS, the limiter
+  alone needed 10 dB of boost and left a range of 2.3 LU; with the low end in
+  mono, 1.5 dB of warmth, 2 dB of glue and 2 dB of clipper it was 2.9 to 3.0 LU.
+  Warmth of 1.5 dB puts the second and third harmonics of a loud 100 Hz note 27 dB
+  under it (2026-12-23).
+- **Verify:** test (each takes off what it is asked to; warmth adds
+  harmonics and no aliasing; the compressor leaves what is quiet alone, lets a
+  hit through and doesn't follow the kick), listen
 
 ### REQ-MST-04: Licence marker
 Every delivered file's report carries `licence:clear` if every ingredient

@@ -878,11 +878,13 @@ write.(SynthDef(\mph_tap, { |in = 600, out = 0|
 }));
 
 // A channel strip (REQ-MIX-01): 24 dB/octave high- and low-pass filters, each
-// switched in only when used (hp, lp), a balance, a level in dB, and up to four
-// sends, taken after the level. At -90 dB or lower a level is silence. Every
-// control is smoothed over 5 ms, so jumps in automation don't click.
+// switched in only when used (hp, lp), a width (switched in by wd: what the two
+// sides don't share, turned up or down; 0 is mono, 1 leaves it), a balance, a
+// level in dB, and up to four sends, taken after the level. At -90 dB or lower a
+// level is silence. Every control is smoothed over 5 ms, so jumps in automation
+// don't click.
 write.(SynthDef(\mph_strip, { |in = 600, out = 0, hp = 0, highpass = 20, lp = 0,
-    lowpass = 20000, resonance = 0, level = 0, pan = 0,
+    lowpass = 20000, resonance = 0, wd = 0, width = 1, level = 0, pan = 0,
     bus1 = 1020, send1 = -90, bus2 = 1020, send2 = -90, bus3 = 1020, send3 = -90,
     bus4 = 1020, send4 = -90|
     var dry = In.ar(in, 2);
@@ -895,7 +897,11 @@ write.(SynthDef(\mph_strip, { |in = 600, out = 0, hp = 0, highpass = 20, lp = 0,
     var low = BHiPass4.ar(dry, hpf, 2.sqrt);
     var sig = 2.collect { |c| Select.ar(hp, [dry[c], low[c]]) };
     var high = BLowPass4.ar(sig, lpf, rq);
+    var mid, side;
     sig = 2.collect { |c| Select.ar(lp, [sig[c], high[c]]) };
+    mid = (sig[0] + sig[1]) * 0.5;
+    side = (sig[0] - sig[1]) * 0.5 * Lag.kr(width, 0.005);
+    sig = [Select.ar(wd, [sig[0], mid + side]), Select.ar(wd, [sig[1], mid - side])];
     sig = sig * [(1 - place).clip(0, 1), (1 + place).clip(0, 1)] * gain.(level);
     Out.ar(out, sig);
     [[bus1, send1], [bus2, send2], [bus3, send3], [bus4, send4]].do { |pair|
@@ -959,6 +965,23 @@ write.(SynthDef(\mph_drive, { |in = 800, out = 802, drive = 18, tone = 5000|
     Out.ar(out, 2.collect { |side|
         LPF.ar(~overdrive.(input[side] * 1.5, drive.max(0)), tone.clip(20, ceiling)) * 0.7
     });
+}));
+
+// The chorus (REQ-MIX-08): each side of what a voice sends it, played back from
+// a line whose delay a slow triangle sweeps, from 1.6 ms to `sweep` seconds
+// more and back `rate` times a second, the right side turning the other way,
+// as the chorus of an 80s polysynth does. What is under 150 Hz stays out, so
+// the low end stays put, and a low-pass at `tone` takes the top off, as the
+// chips of the time did. Beside the voice itself it is wider and thicker.
+write.(SynthDef(\mph_chorus, { |in = 800, out = 802, rate = 0.5, sweep = 0.0037, tone = 8000|
+    var input = HPF.ar(HPF.ar(In.ar(in, 2), 150), 150);
+    var turn = LFTri.ar(rate, 0, 0.5);
+    var wet = 2.collect { |side|
+        var along = if(side == 0) { 0.5 + turn } { 0.5 - turn };
+        DelayC.ar(input[side], 0.05, 0.0016 + (sweep * along))
+    };
+    Out.ar(out, LPF.ar(LPF.ar(wet, tone.clip(20, SampleRate.ir * 0.45)),
+        tone.clip(20, SampleRate.ir * 0.45)));
 }));
 
 // The hall: a predelay, four allpasses per side to diffuse the input, then a

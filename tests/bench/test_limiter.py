@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pyloudnorm
 import pytest
+from scipy import signal
 
 from mph.bench import audio, checks, limiter, render, score
 from tests.bench.test_mastering import CLUB_FIRST, SC, mastered
@@ -37,15 +38,75 @@ def test_the_look_ahead_is_each_samples_least_over_the_span_after_it() -> None:
         assert np.array_equal(limiter.running_min(values, span), want), (count, span)
 
 
+def hats(seconds: float = 4.0) -> audio.Audio:
+    """Bursts of bright noise, as hats are: much of what is highest in them falls
+    between two samples."""
+    t = np.arange(round(seconds * RATE)) / RATE
+    noise = np.random.default_rng(5).standard_normal(len(t))
+    bright = signal.sosfilt(signal.butter(4, 12000, "highpass", fs=RATE, output="sos"), noise)
+    burst = 0.5 * bright * np.exp(-(t % 0.25) / 0.02)
+    return np.stack([burst, burst], axis=1)
+
+
+def to_loudness(
+    data: audio.Audio,
+    target: float,
+    *,
+    true_peak: float = -0.3,
+    rate: int = RATE,
+    clip_db: float = 0.0,
+    settle: bool = False,
+) -> limiter.Mastered:
+    chain = limiter.Chain.of(data, rate, to_rate=RATE, true_peak=true_peak, clip_db=clip_db)
+    return limiter.to_loudness(chain, target, settle=settle)
+
+
 @pytest.mark.req("REQ-MST-08")
-def test_the_limiter_holds_sample_peaks_under_its_ceiling_in_both_channels_alike() -> None:
+def test_the_limiter_holds_true_peaks_at_its_ceiling_in_both_channels_alike() -> None:
     data = beat()
     out = limiter.limit(data, RATE, 12.0, -2.1)
-    assert np.abs(out).max() <= 10 ** (-2.1 / 20) + 1e-12
+    assert np.abs(out).max() <= 10 ** (-2.1 / 20) + 1e-9
+    assert audio.true_peak_dbtp(out, RATE) == pytest.approx(-2.1, abs=0.02)
     heard = np.abs(out[:, 0]) > 1e-6  # one gain for both: the right stays 0.8 of the left
     assert np.allclose(out[heard, 1], 0.8 * out[heard, 0])
     quiet = data * 0.01  # under the ceiling, only the boost changes it
     assert np.allclose(limiter.limit(quiet, RATE, 6.0, -2.1), quiet * 10 ** (6 / 20))
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_the_limiter_holds_the_peaks_between_samples_too() -> None:
+    """A limiter that reads only the samples lets a hat's peaks a dB and more past its
+    ceiling, and the delivery then turned the whole track down for them (issue #105)."""
+    data = hats()
+    samples = np.abs(data).max(axis=1)
+    let_by = limiter.limit(data, RATE, 12.0, -1.0, peaks=samples)
+    assert audio.true_peak_dbtp(let_by, RATE) > 0.2
+    held = limiter.limit(data, RATE, 12.0, -1.0)
+    assert audio.true_peak_dbtp(held, RATE) == pytest.approx(-1.0, abs=0.1)
+    # Read at the rate it is delivered at, whatever rate the master is made at.
+    double = audio.resample(data, RATE, 2 * RATE)
+    peaks = limiter.true_peaks(double, 2 * RATE, RATE)
+    assert len(peaks) == len(double)
+    out = limiter.limit(double, 2 * RATE, 12.0, -1.0, peaks=peaks)
+    delivered = audio.resample(out, 2 * RATE, RATE)
+    assert audio.true_peak_dbtp(delivered, RATE) == pytest.approx(-1.0, abs=0.1)
+
+
+@pytest.mark.req("REQ-MST-10")
+def test_the_clipper_rounds_off_what_the_limiter_lets_past() -> None:
+    data = beat()
+    clipped = limiter.clip(data * 2.0, RATE, -1.0)
+    assert audio.true_peak_dbtp(clipped, RATE) < -0.9
+    under = data * 0.1  # nothing reaches its knee, so nothing changes
+    assert np.array_equal(limiter.clip(under, RATE, -1.0), under)
+    # With 3 dB of it, the limiter takes less off the sound around each peak for the same
+    # loudness, so the beat keeps more of its shape; the true peaks are held all the same.
+    alone, shared = to_loudness(data, -10.0), to_loudness(data, -10.0, clip_db=3.0)
+    assert shared.loudness == pytest.approx(-10.0, abs=0.06)
+    assert shared.boost_db < alone.boost_db - 0.3
+    for made in (alone, shared):
+        assert audio.true_peak_dbtp(made.audio, RATE) == pytest.approx(-0.3, abs=0.02)
+        assert made.trim_db == pytest.approx(0.0, abs=0.02)
 
 
 @pytest.mark.req("REQ-MST-08")
@@ -64,9 +125,7 @@ def test_the_gain_falls_before_a_peak_and_comes_back_after() -> None:
 
 @pytest.mark.req("REQ-MST-08")
 def test_the_boost_is_the_one_that_reaches_the_loudness_asked_for() -> None:
-    made = limiter.to_loudness(
-        beat(), RATE, target=-12.0, ceiling_db=-2.1, true_peak=-0.3, to_rate=RATE
-    )
+    made = to_loudness(beat(), -12.0)
     delivered = made.audio * 10 ** (made.trim_db / 20)
     assert made.loudness == pytest.approx(-12.0, abs=limiter.TOLERANCE_LU)
     assert pyloudnorm.Meter(RATE).integrated_loudness(delivered) == pytest.approx(
@@ -78,14 +137,9 @@ def test_the_boost_is_the_one_that_reaches_the_loudness_asked_for() -> None:
 
 @pytest.mark.req("REQ-MST-08")
 def test_out_of_reach_it_keeps_the_most_boost_and_too_loud_is_turned_down() -> None:
-    def to(target: float) -> limiter.Mastered:
-        return limiter.to_loudness(
-            beat(), RATE, target=target, ceiling_db=-2.1, true_peak=-0.3, to_rate=RATE
-        )
-
-    loudest = to(0.0)
+    loudest = to_loudness(beat(), 0.0)
     assert loudest.boost_db == limiter.BOOST_DB[1] and loudest.loudness < -1.0
-    turned_down = to(-30.0)
+    turned_down = to_loudness(beat(), -30.0)
     assert turned_down.boost_db < 0.0
     assert turned_down.loudness == pytest.approx(-30.0, abs=limiter.TOLERANCE_LU)
 
@@ -96,9 +150,7 @@ def test_the_boost_is_measured_at_the_rate_the_file_is_delivered_at() -> None:
     """Hiss goes on above 24 kHz in a 96 kHz master, where a meter counts it, and the
     delivery takes it out."""
     hiss = 0.1 * np.random.default_rng(1).standard_normal((4 * 2 * RATE, 2))
-    made = limiter.to_loudness(
-        hiss, 2 * RATE, target=-20.0, ceiling_db=-1.0, true_peak=-0.3, to_rate=RATE
-    )
+    made = to_loudness(hiss, -20.0, rate=2 * RATE)
     delivered = audio.resample(made.audio, 2 * RATE, RATE) * 10 ** (made.trim_db / 20)
     assert audio.integrated_lufs(delivered, RATE) == pytest.approx(-20.0, abs=0.06)
     assert audio.integrated_lufs(made.audio, 2 * RATE) > -18.0
@@ -110,35 +162,20 @@ def test_a_master_that_may_settle_stops_where_a_db_more_adds_a_third_of_a_lu() -
     t = np.arange(8 * RATE) / RATE
     full = beat() + 0.2 * np.sin(2 * np.pi * 440 * t)[:, None]  # a pad the ceiling soon holds
 
-    def to(target: float, *, settle: bool, true_peak: float = -0.3) -> limiter.Mastered:
-        return limiter.to_loudness(
-            full,
-            RATE,
-            target=target,
-            ceiling_db=-2.1,
-            true_peak=true_peak,
-            to_rate=RATE,
-            settle=settle,
-        )
-
     def at(boost: float) -> float:
-        return audio.integrated_lufs(limiter.limit(full, RATE, boost, -2.1), RATE)
+        return audio.integrated_lufs(limiter.limit(full, RATE, boost, -0.3), RATE)
 
-    settled, pressed = to(-3.0, settle=True), to(-3.0, settle=False)
+    settled, pressed = to_loudness(full, -1.0, settle=True), to_loudness(full, -1.0)
     boost = settled.boost_db
     assert settled.settled and not pressed.settled
-    assert (boost, pressed.boost_db) == (10.0, limiter.BOOST_DB[1])
+    assert (boost, pressed.boost_db) == (12.0, limiter.BOOST_DB[1])
     assert at(boost + 1) - at(boost) <= limiter.SATURATED_LU < at(boost) - at(boost - 1)
     assert settled.limited_loudness == pytest.approx(at(boost))
-    assert pressed.loudness - settled.loudness < 0.5  # 8 dB more bought next to nothing
-    # However much the delivery's trim takes off afterwards, the limiter saturates there.
-    trimmed = to(-3.0, settle=True, true_peak=-3.0)
-    assert trimmed.boost_db == boost and trimmed.trim_db < -0.9
-    assert trimmed.loudness == pytest.approx(at(boost) + trimmed.trim_db)
+    assert pressed.loudness - settled.loudness < 0.5  # 6 dB more bought next to nothing
     # A loudness it reaches before that is reached as it would be without settling.
-    reached = to(-8.0, settle=True)
+    reached = to_loudness(full, -8.0, settle=True)
     assert not reached.settled
-    assert reached.boost_db == to(-8.0, settle=False).boost_db < boost
+    assert reached.boost_db == to_loudness(full, -8.0).boost_db < boost
 
 
 @pytest.mark.req("REQ-MST-08")
@@ -161,9 +198,11 @@ def test_a_mastered_tracks_supercollider_take_is_mastered_to_its_loudness(
     # The null test compares the two renders from before the limiter.
     same = measured["determinism: samples differing in a second render"]
     assert (same["passed"], same["note"]) == (True, "before mph's limiter (REQ-AUD-05)")
-    # The master it keeps is the limited one, its peaks at the Maximizer's ceiling.
-    master, _ = audio.read(outcome.folder / "master.wav")
-    assert audio.db(float(np.abs(master).max())) <= -1.2 + 1e-4
+    # The master it keeps is the limited one, its true peaks at the score's limit already,
+    # so the delivery has next to nothing left to turn down.
+    master, rate = audio.read(outcome.folder / "master.wav")
+    assert audio.true_peak_dbtp(master, rate) == pytest.approx(-0.3, abs=0.05)
+    assert report["delivery_gain_db"] == pytest.approx(0.0, abs=0.05)
 
 
 @pytest.mark.req("REQ-MST-08")

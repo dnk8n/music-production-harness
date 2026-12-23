@@ -46,6 +46,7 @@ PICKED = "picked: "  # how a reason starts when a score says why it chose the so
 ASKED_FOR_SYNTH = "the score asks for a synth"
 STEMS = "stems"  # the recipe whose sounds keep their recording's tempo (REQ-TRK-05)
 LENGTH = "dur"  # the player's control that a voice's ``seconds`` sets, 0 for all of it
+STRUCK = ("rate", "attack", "release")  # and those its ``params`` may set (REQ-BEN-24)
 SAMPLER = "mph_sampler"  # and its channels: the synth that plays notes on a recording
 START_FADE_S = 0.001  # click-free, where a sound starts partway into its recording
 
@@ -292,7 +293,8 @@ def _player(voice: Voice, channels: int, rate: int) -> tuple[str, dict[str, floa
     params = {"start": float(round(sound.start * rate))} if sound.start else {}
     if voice.melodic:
         return f"{SAMPLER}{channels}", {**params, "root": round(root_hz(sound), 4)}
-    return f"mph_play{channels}", {**params, **({"attack": START_FADE_S} if params else {})}
+    own = {k: float(v) for k, v in voice.params if k in STRUCK}
+    return f"mph_play{channels}", {**params, **({"attack": START_FADE_S} if params else {}), **own}
 
 
 def root_hz(sound: Sound) -> float:

@@ -299,7 +299,7 @@ def test_a_sound_that_isnt_on_disk_has_its_button_off_and_says_why(page: Page) -
     off = page.get_by_role("button", name="A sound that isn't on disk now")
     said = (
         "A sound isn't on disk now. Render the take again to make it:"
-        " mph bench render BM-DEMO-01 --variant renoise --force-rerender"
+        " mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender"
     )
     expect(off).to_be_disabled()  # aria-disabled: it can still be found, and says why
     expect(off).to_have_accessible_description(said)

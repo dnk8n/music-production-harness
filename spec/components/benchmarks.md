@@ -114,9 +114,10 @@ markers, so that take says it needs a loop and doesn't render.
 
 ### REQ-BEN-06: Render layout
 `mph bench render BM-...` writes to `data_dir/renders/<id>/<score hash>/`:
-one stem per voice and a `master.wav` (32-bit float at the production rate,
-REQ-AUD-02), the delivered `<id>.aiff` (48 kHz / 24-bit through the single
-SRC and dither, REQ-AUD-03) and `report.json`. Benchmarks aren't mastered,
+a `master.wav` (32-bit float at the production rate, REQ-AUD-02), the
+delivered `<id>.aiff` (48 kHz / 24-bit through the single SRC and dither,
+REQ-AUD-03) and `report.json`; and when it is asked for `--stems`, one stem
+per voice too (REQ-BEN-26). Benchmarks aren't mastered,
 so if the master's true peak is above -1 dBTP, the delivered file is turned
 down to it, and `report.json` gives that trim as `delivery_gain_db`. A
 Renoise render (REQ-BEN-10)
@@ -129,6 +130,36 @@ files go in `work/`, which is deleted when the render finishes (REQ-RET-03).
 - **Why:** the feedback page and the AI reviewer find everything for one
   render in one folder, keyed by exactly what was rendered.
 - **Verify:** test
+
+### REQ-BEN-26: A trial renders its master alone
+`mph bench render` makes a trial: the take's master, delivered as any other,
+with its report and the project that makes it (the Renoise song, or the
+SuperCollider code). Besides the master, only each synth's sound is rendered,
+once, since its level is set by it (REQ-BEN-09): no stems, no voice without its
+duck and no second render to compare. A trial runs the checks its master can
+answer, the lead-in (REQ-AUD-06) and the loudness (REQ-MST-05), and its report
+says `trial`, as the command line, the listening page and the bundle's README
+do.
+
+`--stems` renders the take in full: every voice alone, and every check
+(REQ-BEN-01 to REQ-BEN-03, REQ-AUD-05). That is what a delivery needs
+(REQ-MST-02), and what a benchmark's measurements are (REQ-BEN-02), so a take
+whose newest render is a trial renders again when its stems are asked for,
+whatever its rating: the sound is the same. A trial isn't made in the place of
+a render in full that is still current (REQ-BEN-14), and one that is forced
+there takes the old stems away, since they are another render's. The listening
+page's Render button makes trials (REQ-RET-06).
+
+A track is tried out whole. Blocks cut from it (REQ-TRK-03) are for getting
+one passage right, and are rendered when somebody wants to hear them.
+- **Why:** Dean, 2026-12-23: "except for final delivery don't render
+  stems/parts because they are so time consuming." A trial is there to be
+  heard, and only the master is.
+  Rendering Acid clave's 1:52 version in a cloud copy took 45 seconds as a trial
+  and 3 minutes 12 in full (2026-12-23), and its report and master were the
+  same but for the checks.
+- **Verify:** test (a trial in each engine renders its master alone, keeps no
+  stems and says so; its master is the one a render in full makes)
 
 ### REQ-BEN-07: Variants of a benchmark
 A variant (a *take*) is one way of making a benchmark: an engine (Renoise
@@ -271,8 +302,10 @@ a half-cosine curve over the release. Overlapping dips add up, but never
 past the depth; in Renoise the deeper of the two wins (REQ-REN-11). A
 declared variant can change the depth, attack, hold and
 release, such as `sidechain = { depth_db = 24, release_ms = 430 }`.
-A depth of 0 dB bypasses it. In SuperCollider a ducker after each target's
-synths applies the gain. In Renoise, a Gainer on each target's track is
+A depth of 0 dB bypasses it. With `pumps = false` the sidechain is only there
+to make room for its trigger, not to be heard: its targets are measured as any
+others are, and the whole mix below isn't. In SuperCollider a ducker after each
+target's synths applies the gain. In Renoise, a Gainer on each target's track is
 automated at every hit (REQ-REN-11). Sidechained benchmarks render in
 SuperCollider for now (asking for Renoise is refused with a plain reason);
 an arranged track's `renoise` take ducks in Renoise.
@@ -344,7 +377,14 @@ compare against it:
   next dip, whose speed is checked on its own. Counted as the last dip's way
   back, it failed the remix's Renoise takes at the kick pushed onto the last
   eighth: a 3.7 dB step half a millisecond before the next kick, with the
-  bass's own level steady (2026-11-21).
+  bass's own level steady (2026-11-21). Pumping stays Dean's production
+  sound, and it isn't every track's: Dean wants Acid clave to have "less EDM
+  vibes and more timeless rave classic" (2026-12-23), and producers name an
+  obvious pump as what makes a track "sound like an EDM record"
+  (docs/research/warmth-and-depth.md). Its kicks also come 350 to 470 ms apart,
+  so 24 dB over 430 ms never let its bass back up: 24 of 120 dips ran their
+  course. There only the low end ducks, by less and for as long as the kick
+  lasts.
 - **Verify:** test
 
 ### REQ-BEN-13: Triplet grids and feel
@@ -372,7 +412,8 @@ feel go in the delay column, where Dean can see and change them.
 ### REQ-BEN-14: A pass is a pass
 `mph bench render` (named benchmarks or `--all`) renders a take only when a
 render could come out different and its rating (REQ-FBK-06) doesn't hold it:
-- it has never been rendered;
+- it has never been rendered, or its stems are asked for and its newest
+  render is a trial (REQ-BEN-26);
 - or it isn't resolved, and since its newest render something that shapes
   it has changed: the take's score, the engine, the audio settings, or the
   code that renders and measures it (every module a render runs but those
@@ -763,6 +804,10 @@ sample that is struck has its player's: `dur` (how many seconds of it play),
 `rate` (how fast), `attack` and `release`. A synth standing in for one is cut
 off after `dur` too. A break's slices and a song's clips have none.
 
+A struck sample's voice can also set `rate`, `attack` and `release` once, in
+its `params`: a loop recorded at another tempo is on the beat at the track's
+tempo over its own, and it plays that much higher or lower.
+
 mph checks a turning voice as it checks any other (REQ-BEN-01). Every setting
 a note starts at has a template of its own, rendered in a pass apart from the
 other voices', since one line can have hundreds. Its accents and its level
@@ -776,7 +821,10 @@ Only SuperCollider turns knobs so far, so such a score has no `renoise` take.
   move the filter after the synth, on its strip, so the acid itself stood
   still. Dean, 2026-12-22, on Acid clave's first version: "We can get more
   twisty with the effects and acid knobs too." Set note by note, the turns
-  repeat exactly and every note has a setting its template can match.
+  repeat exactly and every note has a setting its template can match. A
+  sample's speed as a knob had to be written point by point for something that
+  never turns: Acid clave plays a saxophone, a conga and a shaker that were
+  each recorded at their own tempo (2026-12-23).
 - **Verify:** test (with the real SuperCollider: a 303 with every knob turning
   passes every check), listen
 

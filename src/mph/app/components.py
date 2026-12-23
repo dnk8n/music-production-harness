@@ -156,7 +156,7 @@ def view() -> ComponentsView:
         views.Gone(
             views.RENDER,
             "A sound isn't on disk now. Render the take again to make it:",
-            "mph bench render BM-DEMO-01 --variant renoise --force-rerender",
+            "mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender",
         ),
         "Nothing here yet.",
         "Something went wrong, and this says what to do.",

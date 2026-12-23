@@ -211,6 +211,12 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         help="render just this take (repeatable); default: every take",
     )
     render.add_argument(
+        "--stems",
+        action="store_true",
+        help="render each voice alone too, and run the checks that need it; without this a "
+        "render is a trial, the master alone, which takes a fraction of the time (REQ-BEN-26)",
+    )
+    render.add_argument(
         "--force-rerender",
         action="store_true",
         help="render takes that passed with nothing changed too (REQ-BEN-14)",

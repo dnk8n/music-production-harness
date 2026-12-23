@@ -41,3 +41,9 @@ All of them are deterministic, classic DSP. No neural models are involved.
   written by a few lines of code rather than soundfile, because libsndfile
   stamps float WAVs with the time of writing, and identical renders must be
   identical files (REQ-AUD-05).
+- mph's own mastering (`mph.bench.mastering` and `mph.bench.limiter`,
+  REQ-MST-08 to REQ-MST-10) is a few pages of numpy, with scipy's Butterworth
+  filters and soxr to work at four times the rate and come back
+  (2026-12-23). Both are already here for librosa and for the one conversion
+  of ADR-0003. A mastering library would be one more dependency, with settings
+  that can't be read next to the code that uses them.

@@ -306,11 +306,16 @@ class _Controls:
 
 
 def _strip(synth: _Synth, buses: _Buses, controls: _Controls) -> None:
-    """Level, balance and sends; the filters are left to the real synth."""
+    """Width, level, balance and sends; the filters are left to the real synth."""
     pan = controls.of(synth, "pan", 0.0)
     level = _gain(controls.of(synth, "level", 0.0))
     sides = np.stack([level * np.minimum(1.0, 1 - pan), level * np.minimum(1.0, 1 + pan)], axis=1)
-    out = buses.pair(int(synth.args["in"])) * sides
+    source = buses.pair(int(synth.args["in"]))
+    if synth.args.get("wd"):
+        mid = source.mean(axis=1)
+        side = (source[:, 0] - source[:, 1]) / 2 * controls.of(synth, "width", 1.0)
+        source = np.stack([mid + side, mid - side], axis=1)
+    out = source * sides
     buses.pair(int(synth.args["out"]))[:] += out
     for k in range(1, mix.MAX_SENDS + 1):
         if f"bus{k}" in synth.args:
@@ -364,11 +369,24 @@ def _drive(synth: _Synth, buses: _Buses, rate: int) -> None:
     buses.pair(int(synth.args["out"]))[:] += np.tanh(pushed) * 0.5
 
 
+def _chorus(synth: _Synth, buses: _Buses, rate: int) -> None:
+    source = buses.pair(int(synth.args["in"]))
+    out = buses.pair(int(synth.args["out"]))
+    angle = 2 * np.pi * synth.args["rate"] * np.arange(len(source)) / rate
+    turn = np.arcsin(np.sin(angle)) * 2 / np.pi  # a triangle
+    for side, way in enumerate((1, -1)):
+        back = (0.0016 + synth.args["sweep"] * (0.5 + way * turn / 2)) * rate
+        out[:, side] += np.interp(
+            np.arange(len(source)) - back, np.arange(len(source)), source[:, side], left=0.0
+        )
+
+
 EFFECTS = {
     "mph_delay": _delay,
     "mph_reverb": _reverb,
     "mph_phaser": _phaser,
     "mph_drive": _drive,
+    "mph_chorus": _chorus,
 }
 
 

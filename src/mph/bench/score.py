@@ -86,9 +86,28 @@ CUE = ":"  # in a section's play list, "source:train" cues the clip "train" (REQ
 EXCERPT_KEYS = frozenset({"id", "title", "hear", "project", "excerpt"})  # REQ-TRK-03
 BAR = "|"  # between the bars of a row that holds several (REQ-BEN-17)
 MAX_CHORD = 8  # notes in one chord shape (REQ-BEN-18)
-VARIANT_MASTERING_KEYS = ("maximizer", "loudness", "true_peak")  # a variant's own master's
-MASTERING_KEYS = (*VARIANT_MASTERING_KEYS, "settle")  # in [master], besides its strip
-# (REQ-MST-01, 05, 06, 08)
+# A master's stages before the limiter, each with the range it may ask for and how that is
+# said: the low end summed to mono, and how much each of the others takes off (REQ-MST-09, 10).
+STAGES: dict[str, tuple[float, float, str]] = {
+    "mono_below": (20.0, 300.0, "the frequency its low end is mono under, from 20 to 300 Hz"),
+    "warmth": (0.0, 6.0, "what its curve takes off the highest peaks, from 0 to 6 dB"),
+    "glue": (0.0, 6.0, "what its compressor takes off the loudest part, from 0 to 6 dB"),
+    "clipper": (0.0, 6.0, "what its clipper may take off a peak, from 0 to 6 dB"),
+}
+# Renoise's Bus Compressor, as its knobs read (Renoise 3.5.4 on Dean's Mac, 2026-12-23), by
+# the score's word for each: from, to, and what it has unless set.
+COMPRESSOR: dict[str, tuple[float, float, float | None]] = {
+    "threshold": (-60.0, 0.0, None),  # dB
+    "ratio": (1.0, 20.0, 2.0),
+    "attack_ms": (0.1, 1000.0, 30.0),
+    "release_ms": (1.0, 2000.0, 250.0),
+    "makeup": (0.0, 30.0, 0.0),  # dB
+}
+VARIANT_MASTERING_KEYS = (  # a variant's own master's
+    *("maximizer", "loudness", "true_peak", "mono_below", "compressor"),
+)
+MASTERING_KEYS = (*VARIANT_MASTERING_KEYS, "settle", "warmth", "glue", "clipper")
+# in [master], besides its strip (REQ-MST-01, 05, 06, 08 to 10)
 BOOST_DB = (0.0, 18.0)  # what Renoise 3.5.4's Maximizer shows (renoise-check, 2026-12-12)
 CEILING_DB = (-6.0, 0.0)  # it goes to +3 dB, which would clip
 LOUDNESS_LUFS = (-40.0, 0.0)
@@ -345,6 +364,7 @@ class Sidechain:
     attack_ms: float = 2.0
     release_ms: float = 200.0
     hold_ms: float = 0.0  # at full depth, between the attack and the release
+    pumps: bool = True  # to be heard as pumping; False: only to make room for the trigger
 
     @property
     def active(self) -> bool:
@@ -352,15 +372,33 @@ class Sidechain:
 
 
 @dataclass(frozen=True, slots=True)
+class Compressor:
+    """Renoise's Bus Compressor on the master track, before the Maximizer (REQ-MST-01)."""
+
+    threshold: float  # dB
+    ratio: float
+    attack_ms: float
+    release_ms: float
+    makeup: float  # dB
+
+
+@dataclass(frozen=True, slots=True)
 class Mastering:
-    """Renoise's Maximizer, last on the master track (REQ-MST-01), and the
-    integrated loudness it is set to reach (REQ-MST-05)."""
+    """Renoise's Maximizer, last on the master track (REQ-MST-01), the
+    integrated loudness it is set to reach (REQ-MST-05), and the stages that
+    share its work: mph's own, for a SuperCollider take (REQ-MST-09,
+    REQ-MST-10), and Renoise's Bus Compressor, for a Renoise one."""
 
     boost: float  # dB into the Maximizer, set from measurement
     ceiling: float  # dB it holds sample peaks under
     loudness: float | None = None  # LUFS; None: unchecked, as in an excerpt
     true_peak: float | None = None  # dBTP the delivery holds; None: -1 (REQ-MST-05)
     settle: bool = False  # mph's limiter stops short where it saturates (REQ-MST-08)
+    mono_below: float = 0.0  # Hz the low end is mono under, in either engine
+    warmth: float = 0.0  # dB, as are the next two: what each takes off before the limiter
+    glue: float = 0.0
+    clipper: float = 0.0
+    compressor: Compressor | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -454,8 +492,8 @@ class Score:
         Renoise builds an arranged track's melodic parts, mix and sidechain
         (REQ-BEN-07, REQ-REN-09 to REQ-REN-11); a benchmark's wait for #30 and #50.
         Neither turns a synth's knobs, plays a tune on one recording, or has the
-        phaser, the drive and the settings only SuperCollider moves so far
-        (REQ-BEN-24, REQ-BEN-25, REQ-MIX-06)."""
+        effects, the width and the settings only SuperCollider moves so far
+        (REQ-BEN-24, REQ-BEN-25, REQ-MIX-06, REQ-MIX-08)."""
         if self.beyond_renoise:
             return self.beyond_renoise
         if self.sections:
@@ -478,6 +516,8 @@ class Score:
         if kinds := [s.kind for s in self.sends if s.kind not in mix.RENOISE_KINDS]:
             return f"a {kinds[0]} in its mix"
         strips = [v.strip for v in self.voices] + [s.strip for s in self.sends] + [self.master]
+        if any(strip.widens for strip in strips if strip):
+            return "a strip's width in its mix"
         moved = {lane.target for strip in strips if strip for lane in strip.lanes}
         if any(s.lanes for s in self.sends) or moved & (set(mix.MOVABLE) - mix.RENOISE_MOVES):
             return "effect settings that move"
@@ -501,10 +541,15 @@ class Score:
         shape["voices"] = [_voice_shape(v) for v in self.voices]
         for send in (s for s in shape["sends"] if not s["lanes"]):
             send.pop("lanes")  # sends from before their settings moved keep their hashes
-        if self.mastering is not None and self.mastering.true_peak is None:
-            shape["mastering"].pop("true_peak")  # masters from before it keep their hashes
-        if self.mastering is not None and not self.mastering.settle:
-            shape["mastering"].pop("settle")  # and so do those from before this
+        strips = [*(v.get("strip") for v in shape["voices"]), shape["master"]]
+        for strip in [*strips, *(s["strip"] for s in shape["sends"])]:
+            if strip is not None and strip["width"] == mix.AS_IT_IS:
+                strip.pop("width")  # and so do strips from before they had one
+        if self.sidechain is not None and self.sidechain.pumps:
+            shape["sidechain"].pop("pumps")  # and sidechains from before one that doesn't
+        if self.mastering is not None:  # masters from before these keep their hashes
+            for key in _unset(self.mastering):
+                shape["mastering"].pop(key)
         unused = {
             "sidechain": self.sidechain is None,
             "feel": self.feel == EVEN,
@@ -521,6 +566,14 @@ class Score:
             shape.pop(key)
         payload = json.dumps({"score": shape, "extra": extra or {}}, sort_keys=True)
         return hashlib.blake2b(payload.encode(), digest_size=8).hexdigest()
+
+
+def _unset(own: Mastering) -> list[str]:
+    """What a master leaves out, of the settings that came after its first three."""
+    later = {"true_peak": own.true_peak is None, "settle": not own.settle}
+    later |= {key: not getattr(own, key) for key in STAGES}
+    later["compressor"] = own.compressor is None
+    return [key for key, empty in later.items() if empty]
 
 
 def _voice_shape(voice: Voice) -> dict[str, Any]:
@@ -1328,6 +1381,7 @@ def _sidechain(raw: dict[str, Any], voices: dict[str, Voice]) -> Sidechain:
         attack_ms=float(raw.get("attack_ms", 2.0)),
         release_ms=float(raw.get("release_ms", 200.0)),
         hold_ms=float(raw.get("hold_ms", 0.0)),
+        pumps=_flag(raw.get("pumps", True), "pumps", "the sidechain"),
     )
     if unknown := {found.trigger, *found.targets} - set(voices):
         raise ScoreError(f"the sidechain names unknown voices {sorted(unknown)}")
@@ -1592,19 +1646,27 @@ def _open_spans(bars: int, row: str, where: str) -> list[tuple[float, float]]:
     return found
 
 
+def _without_a_maximizer(score_id: str, table: Mapping[str, Any]) -> None:
+    """A master with no Maximizer asks for nothing that needs one."""
+    if "loudness" in table:
+        raise ScoreError(f"{score_id}: the master's loudness needs a maximizer to reach it")
+    if "true_peak" in table:
+        raise ScoreError(f"{score_id}: the master's true_peak needs a maximizer to hold it")
+    if early := [k for k in (*STAGES, "compressor") if k in table]:
+        raise ScoreError(
+            f"{score_id}: the master's {early[0]} comes before a maximizer, so it needs one"
+        )
+
+
 def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
     """The master's Maximizer, the loudness it reaches, whether it may settle
-    under it, and the true peaks the delivery holds (REQ-MST-01, 05 and 08)."""
-    settle = (
-        _flag(table["settle"], "settle", f"{score_id}: the master") if "settle" in table else False
-    )
+    under it, the true peaks the delivery holds (REQ-MST-01, 05 and 08), and the
+    stages that share the Maximizer's or the limiter's work (REQ-MST-09, 10)."""
+    settle = "settle" in table and _flag(table["settle"], "settle", f"{score_id}: the master")
     if settle and "loudness" not in table:
         raise ScoreError(f"{score_id}: the master settles under a loudness, so it needs one")
     if "maximizer" not in table:
-        if "loudness" in table:
-            raise ScoreError(f"{score_id}: the master's loudness needs a maximizer to reach it")
-        if "true_peak" in table:
-            raise ScoreError(f"{score_id}: the master's true_peak needs a maximizer to hold it")
+        _without_a_maximizer(score_id, table)
         return None
     raw = table["maximizer"]
     where = f"{score_id}: the master's maximizer"
@@ -1618,7 +1680,48 @@ def _mastering(score_id: str, table: Mapping[str, Any]) -> Mastering | None:
         found[key] = float(value)
     loudness = _target(table, "loudness", "integrated LUFS", LOUDNESS_LUFS, score_id)
     true_peak = _target(table, "true_peak", "dBTP", TRUE_PEAK_DBTP, score_id)
-    return Mastering(found["boost"], found["ceiling"], loudness, true_peak, settle)
+    stages = _stages(table, score_id)
+    compressor = _compressor(table["compressor"], score_id) if "compressor" in table else None
+    return Mastering(
+        found["boost"],
+        found["ceiling"],
+        loudness,
+        true_peak,
+        settle,
+        compressor=compressor,
+        **stages,
+    )
+
+
+def _stages(table: Mapping[str, Any], score_id: str) -> dict[str, float]:
+    """The stages mph masters with before its limiter (REQ-MST-09, REQ-MST-10)."""
+    found = {}
+    for key, (low, high, said) in STAGES.items():
+        value = table.get(key, 0.0)
+        if key in table and not (_number(value) and low <= value <= high):
+            raise ScoreError(f"{score_id}: the master's {key} is {said}, not {value!r}")
+        found[key] = float(value)
+    if "loudness" not in table and (idle := [k for k in found if k != "mono_below" and found[k]]):
+        raise ScoreError(
+            f"{score_id}: the master's {idle[0]} belongs to mph's own mastering, which a "
+            "loudness turns on: give it one"
+        )
+    return found
+
+
+def _compressor(raw: object, score_id: str) -> Compressor:
+    """Renoise's Bus Compressor (REQ-MST-01): its threshold, and the rest unless it's
+    the usual."""
+    where = f"{score_id}: the master's compressor"
+    if not isinstance(raw, Mapping) or "threshold" not in raw or set(raw) - set(COMPRESSOR):
+        raise ScoreError(f"{where} takes a threshold in dB, and {', '.join(COMPRESSOR)}: {raw!r}")
+    found = {}
+    for key, (low, high, usual) in COMPRESSOR.items():
+        value = raw.get(key, usual)
+        if not (_number(value) and low <= value <= high):
+            raise ScoreError(f"{where}'s {key} goes from {low:g} to {high:g}, not {value!r}")
+        found[key] = float(value)
+    return Compressor(**found)
 
 
 def _target(
@@ -1735,10 +1838,15 @@ def excerpt(
         excerpt=Excerpt(track.id, first, last),
         sends=tuple(_send_within(s, first, last) for s in track.sends),
         master=mix.cut(track.master, first, last),
-        # An excerpt sounds as it does in the master, but the loudness is the
-        # whole track's to reach (REQ-MST-05).
-        mastering=track.mastering and replace(track.mastering, loudness=None, settle=False),
+        mastering=track.mastering and _of_a_part(track.mastering),
     )
+
+
+def _of_a_part(own: Mastering) -> Mastering:
+    """A track's master as an excerpt has it: it sounds as it does in the master,
+    but the loudness is the whole track's to reach (REQ-MST-05), and so is what
+    mph's own stages take off on the way to it (REQ-MST-10)."""
+    return replace(own, loudness=None, settle=False, warmth=0.0, glue=0.0, clipper=0.0)
 
 
 def _send_within(send: Send, first: int, last: int) -> Send:
@@ -2332,9 +2440,15 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
     feel = found.feel or score.feel
     mastering = score.mastering
     if found.mastering is not None:  # its own master: a streaming one, say (REQ-MST-06)
-        # An excerpt's loudness is the whole track's to reach (REQ-MST-05).
-        whole = score.excerpt is None
-        mastering = found.mastering if whole else replace(found.mastering, loudness=None)
+        assert mastering is not None  # noqa: S101 - it replaces the score's (REQ-MST-06)
+        own = found.mastering
+        # What comes before the Maximizer stays the score's, unless it says otherwise.
+        mastering = replace(
+            own,
+            mono_below=own.mono_below or mastering.mono_below,
+            compressor=own.compressor or mastering.compressor,
+        )
+        mastering = mastering if score.excerpt is None else _of_a_part(mastering)
     changed_score = replace(
         score,
         voices=tuple(voices),

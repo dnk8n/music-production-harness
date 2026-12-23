@@ -246,7 +246,7 @@ def test_a_sound_or_part_that_isnt_on_disk_says_what_makes_it_again(
         views.Gone(
             views.RENDER,
             "A sound and 2 parts aren't on disk now. Render the take again to make them:",
-            "mph bench render BM-DEMO-01 --variant renoise --force-rerender",
+            "mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender",
         ),
     )
     _, synths = rendered(library, "BM-DEMO-02", "supercollider")
@@ -254,6 +254,31 @@ def test_a_sound_or_part_that_isnt_on_disk_says_what_makes_it_again(
     one = bench(library, "BM-DEMO-02", "supercollider").chosen
     assert one is not None
     assert one.gone[0].said == "A sound isn't on disk now. Render the take again to make it:"
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-BEN-26")
+def test_a_trial_says_how_to_hear_its_parts(library: demo.Demo) -> None:
+    """Its master was all that was rendered, so nothing of it is missing."""
+    report, folder = rendered(library, "BM-DEMO-01", "supercollider")
+    report["trial"] = True
+    report["files"].pop("stems")
+    report["files"].pop("sounds", None)
+    report.pop("on_disk")
+    (folder / "report.json").write_text(json.dumps(report), "utf-8")
+    shutil.rmtree(folder / "stems")
+    shutil.rmtree(folder / "sounds")
+    panel = bench(library, "BM-DEMO-01", "supercollider").chosen
+    assert panel is not None and panel.play is not None and panel.missing is None
+    assert "trial" in [badge.label for badge in panel.badges]
+    assert not any(row.stem or row.stem_gone for row in panel.sounds)
+    assert panel.gone == (
+        views.Gone(
+            views.RENDER,
+            "This is a trial: its master alone. Render its parts too:",
+            "mph bench render BM-DEMO-01 --variant supercollider --stems",
+        ),
+    )
 
 
 @pytest.mark.req("REQ-UX-03")

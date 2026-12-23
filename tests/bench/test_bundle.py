@@ -207,6 +207,23 @@ def test_a_mastered_supercollider_takes_code_renders_the_master_before_the_limit
     cut = [{**checks[0], "note": note.replace("9.13", "-4.20")}]
     report = report_in(folder) | {"measurements": cut}
     assert "with -4.20 dB of boost" in bundle.limited(report)
+    # The stages before the limiter are named, in their order (REQ-MST-10).
+    worked = {"mono_below_hz": 120.0, "warmth_db": 1.5, "glue_db": 2.02, "boost_db": 9.13}
+    staged = report_in(folder) | {"mastering": worked}
+    assert bundle.limited(staged).startswith(
+        "mph summed what is under 120 Hz to mono, bent its highest peaks 1.5 dB down over a"
+        " soft curve, and turned its loudest three seconds down 2.02 dB with a slow compressor."
+        " mph's own limiter then mastered it"
+    )
+    made = bundle.make(staged, folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
+    assert (
+        "the master as it was before mph's mastering. mph summed" in made.entries[0].data.decode()
+    )
+    # With no loudness to reach, its low end alone was summed (REQ-MST-09).
+    low = report_in(folder) | {"mastering": {"mono_below_hz": 90.0}, "measurements": []}
+    made = bundle.make(low, folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
+    readme = made.entries[0].data.decode()
+    assert "the master as it was before mph summed what is under 90 Hz to mono." in readme
 
 
 @pytest.mark.req("REQ-FBK-09")

@@ -213,6 +213,28 @@ def test_a_pinned_sound_can_start_partway_into_its_recording(
             render.run(late.id, cfg_for(tmp_path), runner(), conn, engine="supercollider")
 
 
+@pytest.mark.req("REQ-BEN-24")
+def test_a_struck_recording_can_play_at_a_speed_of_its_own(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A loop recorded at 100 BPM is on the beat at 120 when it plays a fifth faster."""
+    line = add_sample(conn, tmp_path / "lib", "A loop at 100.wav", [], seconds=1.0)
+    params = "params = { rate = 1.2, attack = 0.01, release = 0.02, cutoff = 900 }\n"
+    loaded = score.load_text(
+        f'{SHOUT}{params}seconds = 0.4\nsound = {{ role = "conga", hash = "{line}", why = "it" }}\n'
+    )
+    (choice,) = kit.choose(loaded, conn, tmp_path / "data")
+    assert choice.params == {"rate": 1.2, "attack": 0.01, "release": 0.02}  # what a player has
+    plan = sc.Plan(loaded, [choice], RATE, tmp_path)
+    hit = next(m for b in sc.build(plan, score.events(loaded)) for m in b.messages
+               if str(m.args[0]).startswith("mph_play"))  # fmt: skip
+    args = dict(zip(hit.args[4::2], hit.args[5::2], strict=True))
+    assert (args["rate"], args["attack"], args["dur"]) == (1.2, 0.01, 0.4)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run("BM-SHOUT", cfg_for(tmp_path), runner(), conn, engine="supercollider")
+    assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+
+
 @pytest.mark.req("REQ-BEN-16")
 def test_another_file_of_the_same_sound_plays_before_any_search(
     conn: sqlite3.Connection, tmp_path: Path

@@ -74,7 +74,8 @@ link out of `data_dir`, and refuses to delete a path outside the folders it owns
 ### REQ-RET-06: The page renders on demand
 On the listening page (`mph bench serve`), a take whose audio was pruned, or a
 benchmark or variant that was never rendered, has a "Render" button.
-Playing a pruned take renders it first, then plays it. One render runs at a
+Playing a pruned take renders it first, then plays it. It renders the take's
+master alone (REQ-BEN-26). One render runs at a
 time in the background, and the page shows its progress and any error. The
 render is the current score's, so a take pruned because its score changed
 comes back as the current version.

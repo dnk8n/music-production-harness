@@ -1,7 +1,8 @@
 # Mix
 
 **Status:** draft (for Love Train remix 1, version 2, 2026-11-14; the phaser,
-the drive, moving effects and throws for Acid clave, 2026-12-22)
+the drive, moving effects and throws for Acid clave, 2026-12-22; the chorus and
+a strip's width for its finished version, 2026-12-23)
 
 A score can mix its voices the way a desk does: each voice goes through a
 channel strip, some of it is sent to shared effects, and the controls move
@@ -61,7 +62,7 @@ render's master is what comes out of it.
 
 ### REQ-MIX-02: Send effects
 Each table in `sends` is a shared effect that strips feed: one of these two
-kinds, or a phaser or a drive (REQ-MIX-06):
+kinds, a phaser or a drive (REQ-MIX-06), or a chorus (REQ-MIX-08):
 - `delay`: an echo every `beats` beats, so it follows the tempo. Each echo
   is `feedback` times the one before (under 1). A low-pass filter in the
   loop (`lowpass`, in Hz) and a high-pass at 80 Hz darken and thin each
@@ -251,3 +252,34 @@ one the voice's `mix` gives no level can't be thrown to.
   attack (2026-12-22).
 - **Verify:** test (with the real SuperCollider: a hit that is thrown echoes at
   its full level, and one that isn't doesn't), listen
+
+### REQ-MIX-08: A chorus, and how wide a strip is
+`chorus` is one more kind of send (REQ-MIX-02): what a voice sends it comes
+back from a delay whose length a slow triangle sweeps, from 1.6 ms to
+`sweep_ms` more (3.7 unless set) and back, `rate` times a second. The right
+side turns the other way from the left. What it takes in is cut below 150 Hz,
+so the low end stays where it is, and it comes back through a low-pass at
+`tone` Hz (8,000 unless set). Beside the voice's own strip, a chord in one
+place becomes several that drift against each other, across the whole width.
+All three settings move in an `automate` table (REQ-MIX-06).
+
+A strip's `width` says how much it keeps of what its two sides don't share: 0
+is mono, 1 leaves it (as a strip does unless it is set), and 2 doubles it. It
+sits after the strip's filters and before its `pan`, on a voice, a send's
+return or the master, and it moves like the other controls. A sound that is
+the same on both sides has nothing to widen: it needs a chorus or a hall.
+
+A score with either has no `renoise` take, and asking for one says why.
+- **Why:** Dean, 2026-12-23: "In general the tracks sound cold, one
+  dimensional and empty even though the beat is good." Acid clave measured 5 to
+  7 dB narrower between 250 Hz and 1 kHz than the free remix, which Dean
+  passed. The records the style comes from got theirs from a polysynth's
+  chorus and from strings: 808 State's "Pacific State" sits on a Juno-106's
+  chords (docs/research/warmth-and-depth.md). That synth's chorus is a triangle
+  of about half a sweep a second whose right side is the left's turned over,
+  which is what these settings make. A live recording can be as wide as it
+  likes and still have to share a mix, so a strip can take width off as well
+  as add it.
+- **Verify:** test (with the real SuperCollider: a mono organ comes back wide
+  above 150 Hz and mono below it, and in tune to within the sweep's 6.4 cents;
+  a width of 0 is mono, 1 changes no sample and 2 doubles the sides), listen

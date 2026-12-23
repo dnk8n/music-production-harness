@@ -129,7 +129,7 @@ def test_a_master_may_settle_under_its_loudness() -> None:
     # An excerpt has no loudness to settle under (REQ-MST-05).
     assert score.excerpt(loaded, 2, 3, id="BM-MIX-X").mastering == score.Mastering(4.5, -1.5)
     # A variant's master is a Renoise take's own, and only mph's limiter settles.
-    with pytest.raises(score.ScoreError, match="its master takes maximizer, loudness, true_peak;"):
+    with pytest.raises(score.ScoreError, match=r"its master takes maximizer, .*; the strip"):
         score.load_text(
             MIXED.format(master=CLUB_FIRST)
             + STREAMING.replace("true_peak", "settle = true, true_peak")
@@ -155,8 +155,10 @@ def test_a_reports_levels_are_the_delivered_files(
     """A tone at 30 kHz is in a 96 kHz master and not in the file that is played."""
     real = render._render_supercollider
 
-    def whistling(runner: Runner, tools: sc.Tools, setup: render.Setup) -> render.Rendered:
-        rendered = real(runner, tools, setup)
+    def whistling(
+        runner: Runner, tools: sc.Tools, setup: render.Setup, *, stems: bool = True
+    ) -> render.Rendered:
+        rendered = real(runner, tools, setup, stems=stems)
         seconds = np.arange(len(rendered.master)) / setup.rate
         return replace(
             rendered,

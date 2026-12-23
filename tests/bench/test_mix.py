@@ -155,7 +155,7 @@ def test_strips_sends_and_master_are_read_from_the_score() -> None:
             "a point is \\[bar, value\\]",
         ),
         ("lowpass = [[1, 1200], [3, 4800]]", "lowpass = []", "needs a list of \\[bar, value\\]"),
-        ("lowpass = [[1, 1200], [3, 4800]]", "width = [[1, 0.5]]", "automates 'width'; it can m"),
+        ("lowpass = [[1, 1200], [3, 4800]]", "wide = [[1, 0.5]]", "automates 'wide'; it can mo"),
         (
             "lowpass = [[1, 1200], [3, 4800]]",
             "lowpass = [[1, 100], [1, 200], [1, 300]]",

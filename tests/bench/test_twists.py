@@ -1,5 +1,6 @@
-"""Effects that twist: a phaser and a drive as sends, settings that move, and
-words thrown into an echo (spec/components/mix.md, REQ-MIX-06 and REQ-MIX-07).
+"""Effects that twist: a phaser, a drive and a chorus as sends, settings that
+move, words thrown into an echo, and how wide a strip is (spec/components/mix.md,
+REQ-MIX-06 to REQ-MIX-08).
 
 The score rules, the SuperCollider graph and a render with the fake scsynth.
 The real effects are measured in ``test_real_supercollider.py``.
@@ -204,6 +205,124 @@ def test_only_supercollider_plays_the_new_effects_so_far(send: str, strip: str, 
 def test_a_twisted_score_passes_its_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(render, "load", lambda _: twisted())
     outcome = render.run("BM-TWIST", cfg_for(tmp_path), runner(), None, engine="supercollider")
+    assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+
+
+# --- a chorus, and how wide a strip is (REQ-MIX-08) -------------------------------------------
+
+
+WIDE = f"""
+id = "BM-WIDE"
+title = "Two sides of a chord"
+bpm = 120
+bars = 2
+
+[voices.kick]
+{FOUR}
+
+[voices.pad]
+notes = "C3 - - - - - - - - - - - - - - -"
+gate  = "x  - - - - - - - - - - - - - - ."
+sound = {{ synth = "mph_strings" }}
+mix = {{ width = 1.5, send = {{ wide = -4 }} }}
+
+[voices.pad.automate]
+width = [[1, 0], [3, 2]]
+
+[sends.wide]
+kind = "chorus"
+rate = 0.5
+width = 0.5
+
+[sends.wide.automate]
+sweep_ms = [[1, 2], [3, 4]]
+rate = [[1, 0.5], [3, 0.8]]
+"""
+
+
+@pytest.mark.req("REQ-MIX-08")
+def test_a_chorus_starts_with_its_settings_in_seconds_and_they_move(tmp_path: Path) -> None:
+    loaded = score.load_text(WIDE)
+    (wide,) = loaded.sends
+    assert dict(wide.settings) == {"rate": 0.5, "sweep_ms": 3.7, "tone": 8000.0}
+    bundles = sc.build(plan_for(tmp_path, loaded), score.events(loaded))
+    bus = scmix.SEND_BUS
+    assert args_of(started(bundles, "mph_chorus")[0]) == {
+        "in": bus, "out": bus + 2, "rate": 0.5, "sweep": pytest.approx(0.0037), "tone": 8000.0,
+    }  # fmt: skip
+    setup = bundles[0].messages
+    maps = {(m.args[0], m.args[1]): m.args[2] for m in setup if m.address == "/n_map"}
+    lines = [args_of(m) for m in started(bundles, "mph_line")]
+    swept = next(ln for ln in lines if ln["bus"] == maps[(scmix.EFFECT_NODE, "sweep")])
+    assert (swept["from"], swept["to"]) == (pytest.approx(0.002), pytest.approx(0.004))
+    # Its two delay lines are held in SuperCollider's memory with the rest.
+    assert scmix.memory_kb(loaded, 48000) > scmix.memory_kb(replace(loaded, sends=()), 48000)
+
+
+@pytest.mark.req("REQ-MIX-08")
+def test_a_strips_width_reaches_its_synth_only_when_it_has_one(tmp_path: Path) -> None:
+    loaded = score.load_text(WIDE)
+    pad = loaded.voice("pad").strip
+    assert pad is not None and pad.width == 1.5 and pad.widens and pad.start("width") == 0.0
+    strips = started(sc.build(plan_for(tmp_path, loaded), score.events(loaded)), "mph_strip")
+    found = {m.args[1]: args_of(m) for m in strips}
+    assert "width" not in found[scmix.STRIP_NODE]  # the kick has none of its own
+    assert (found[scmix.STRIP_NODE + 1]["wd"], found[scmix.STRIP_NODE + 1]["width"]) == (1, 0.0)
+    returned = next(a for a in found.values() if a["in"] == scmix.SEND_BUS + 2)
+    assert (returned["wd"], returned["width"]) == (1, 0.5)
+    # A score that sets none keeps the hash it had before strips could.
+    plain = WIDE.replace("width = 1.5, ", "").replace("width = [[1, 0], [3, 2]]", "pan = [[1, 0]]")
+    as_it_is = plain.replace("send = { wide", "width = 1, send = { wide")
+    assert as_it_is != plain
+    assert score.load_text(plain).digest() == score.load_text(as_it_is).digest()
+    assert score.load_text(plain).digest() != loaded.digest()
+
+
+@pytest.mark.req("REQ-MIX-08")
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("rate = 0.5\nwidth", "width", "a chorus needs rate"),
+        ("rate = 0.5\nwidth", "rate = 12\nwidth", "rate goes from 0.02 to 10 sweeps a second"),
+        ("rate = 0.5\nwidth", "rate = 1\nsweep_ms = 30\nwidth", "sweep_ms goes from 0.1 to 20"),
+        ("rate = 0.5\nwidth", "rate = 1\ntone = 2\nwidth", "send wide, tone needs a frequency"),
+        ("width = 1.5", "width = 3", "width goes from 0 \\(mono\\) through 1"),
+        ("[3, 2]]", "[3, -1]]", "width goes from 0 \\(mono\\) through 1"),
+        ("[3, 4]]", "[3, 44]]", "sweep_ms goes from 0.1 to 20 ms, not 44"),
+    ],
+)
+def test_mistakes_with_a_chorus_or_a_width_are_explained(old: str, new: str, message: str) -> None:
+    assert old in WIDE, old
+    with pytest.raises(score.ScoreError, match=message):
+        score.load_text(WIDE.replace(old, new))
+
+
+@pytest.mark.req("REQ-MIX-08")
+@pytest.mark.req("REQ-REN-10")
+@pytest.mark.parametrize(
+    ("strip", "sends", "why"),
+    [
+        ("send = { fx = -6 }", '[sends.fx]\nkind = "chorus"\nrate = 1', "a chorus in its mix"),
+        ("width = 0.5", "", "a strip's width in its mix"),
+        ("width = 1", "", ""),
+        ("send = { fx = 0 }", '[sends.fx]\nkind = "reverb"\ndecay_s = 2\nwidth = 0',
+         "a strip's width in its mix"),
+        ("level = -1", "[master]\nwidth = 1.2", "a strip's width in its mix"),
+    ],
+)  # fmt: skip
+def test_only_supercollider_widens_so_far(strip: str, sends: str, why: str) -> None:
+    track = score.load_text(
+        f'id = "X"\nbpm = 120\nbars = 2\n[voices.kick]\n{FOUR}\nmix = {{ {strip} }}\n{sends}\n'
+        '[[sections]]\nname = "All"\nbars = [1, 2]\nplay = ["kick"]\n'
+    )
+    assert track.supercollider_only == why
+
+
+@pytest.mark.req("REQ-MIX-08")
+@pytest.mark.req("REQ-MIX-04")
+def test_a_wide_score_passes_its_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(render, "load", lambda _: score.load_text(WIDE))
+    outcome = render.run("BM-WIDE", cfg_for(tmp_path), runner(), None, engine="supercollider")
     assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
 
 

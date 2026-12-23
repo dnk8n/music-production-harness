@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from mph.bench import audio, bundle, kit, levels, limiter, projects, render, sc, score
+from mph.bench import mastering as stages
 from mph.brief import assemble, brief, project
 from mph.catalogue import db
 from mph.parts import registry
@@ -374,6 +375,35 @@ drive = 0
 tone = 12000
 automate = {{ drive = [[1, 0], [2, 0], [2, 36]] }}
 """
+WIDENED = """
+id = "BM-WIDENED"
+title = "A held organ and its chorus"
+bpm = 60
+bars = 1
+
+[voices.organ]
+notes = "C2 - - - - - - - - - - - - - - -"
+gate  = "x  - - - - - - - - - - - - - - -"
+sound = { synth = "mph_organ" }
+mix = { width = 0, send = { wide = 0 } }
+
+[sends.wide]
+kind = "chorus"
+rate = 0.5
+"""
+SIDES = """
+id = "BM-SIDES"
+title = "Strings through a strip that widens"
+bpm = 120
+bars = 1
+
+[voices.strings]
+notes = "C4 - - - - - - - - - - - - - - -"
+gate  = "x  - - - - - - - - - - - - - - -"
+sound = { synth = "mph_strings" }
+params = { attack = 0.01 }
+mix = { width = 1 }
+"""
 CHOKED = """kind = "delay"
 beats = 1
 feedback = 0.5
@@ -484,6 +514,58 @@ def test_a_drive_adds_harmonics_as_it_turns_up(
         return float(10 * np.log10(power[hz > 3000].sum() / power.sum()))
 
     assert bright(1) > bright(0) + 10
+
+
+def _side_over_mid(sound: np.ndarray, low: float, high: float) -> float:
+    """How loud what the sides don't share is against what they do, in a band (dB)."""
+    window = np.hanning(len(sound))
+    hz = np.fft.rfftfreq(len(sound), 1 / RATE)
+    band = (hz >= low) & (hz < high)
+    mid, side = ((sound[:, 0] + k * sound[:, 1]) * window for k in (1, -1))
+    powers = [(np.abs(np.fft.rfft(x))[band] ** 2).sum() for x in (mid, side)]
+    return float(10 * np.log10(max(powers[1], 1e-20) / powers[0]))
+
+
+@pytest.mark.req("REQ-MIX-08")
+def test_a_chorus_makes_a_mono_chord_wide_but_not_its_low_end(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    master, folder = _rendered(real, tmp_path, monkeypatch, WIDENED)
+    organ, _ = audio.read(folder / "stems" / "organ.wav")
+    dry = audio.mono(organ)[: len(master), None]  # its strip makes it mono, then sends it
+    held = slice(round(0.5 * RATE), round(3.5 * RATE))  # between the note's ends
+    assert _side_over_mid(master[held], 200, 4000) > -12
+    assert _side_over_mid(master[held], 40, 90) < -20  # its lowest partial, 65 Hz, stays put
+    # It drifts either side of the note, by no more than its sweep's speed: 3.7 ms a second.
+    wet = master - dry
+    furthest = 0.0
+    for at in np.arange(0.5, 3.3, 0.1):  # beside the organ, whose own pitch wavers a little
+        during = slice(round(at * RATE), round((at + 0.2) * RATE))
+        heard = [audio.pitch_hz(x[during], RATE, 50, 90) for x in (dry[:, 0], *wet.T)]
+        assert None not in heard
+        cents = [1200 * math.log2(x / heard[0]) for x in heard[1:]]
+        furthest = max(furthest, *map(abs, cents))
+    assert 4 < furthest < 6.4 + 1
+
+
+@pytest.mark.req("REQ-MIX-08")
+def test_a_strips_width_turns_its_sides_and_nothing_else(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dry, wide = {}, {}
+    for said in ("1", "0", "2"):
+        text = SIDES.replace("width = 1", f"width = {said}")
+        wide[said], folder = _rendered(real, tmp_path / said, monkeypatch, text)
+        dry[said], _ = audio.read(folder / "stems" / "strings.wav")
+    assert np.array_equal(dry["0"], dry["1"]) and np.array_equal(dry["2"], dry["1"])
+    voice = dry["1"][: len(wide["1"])]
+    assert np.abs(voice[:, 0] - voice[:, 1]).max() > 0.01  # there is something to widen
+    assert np.array_equal(wide["1"], voice)
+    assert np.abs(wide["0"][:, 0] - wide["0"][:, 1]).max() < 1e-6
+    side, mid = ((voice[:, 0] + k * voice[:, 1]) / 2 for k in (-1, 1))
+    settled = slice(round(0.1 * RATE), None)  # a strip's controls glide from rest at its start
+    assert np.allclose(wide["2"][settled, 0], (mid + 2 * side)[settled], atol=1e-5)
+    assert np.allclose(wide["0"][settled, 0], mid[settled], atol=1e-5)
 
 
 @pytest.mark.req("REQ-MIX-06")
@@ -780,16 +862,21 @@ highpass = 25
 maximizer = { boost = 12.0, ceiling = -2.1 }
 loudness = -11
 true_peak = -0.3
+mono_below = 120
+warmth = 1.5
+glue = 2
+clipper = 1
 """
 
 
 @pytest.mark.req("REQ-BEN-23")
 @pytest.mark.req("REQ-MST-08")
-def test_a_mastered_takes_code_and_mphs_limiter_give_its_master_bit_for_bit(
+@pytest.mark.req("REQ-MST-10")
+def test_a_mastered_takes_code_and_mphs_mastering_give_its_master_bit_for_bit(
     real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The code renders the master as it was before mph's limiter. The limiter at the
-    # score's settings turns that into the take's master.wav, written as mph writes it:
+    # The code renders the master as it was before mph's mastering. The stages at the
+    # score's settings turn that into the take's master.wav, written as mph writes it:
     # in 32-bit floats (the limiter works in 64, so compared unrounded it differs by up
     # to half a 32-bit step, 3e-8 on the loudest samples, as first seen on Dean's Mac).
     loaded = score.load_text(NEW_SYNTHS.replace("[master]\nhighpass = 25\n", MASTERED))
@@ -801,16 +888,17 @@ def test_a_mastered_takes_code_and_mphs_limiter_give_its_master_bit_for_bit(
     outcome = render.run(loaded.id, cfg, real, None, engine="supercollider")
     code = _run_code(real, outcome.folder, loaded.id)
     mix, rate = audio.read(code / "mix.wav")
-    made = limiter.to_loudness(
-        mix,
+    ready, _ = stages.master(mix, rate, stages.Asked(120, 1.5, 2))
+    chain = limiter.Chain.of(
+        ready,
         rate,
-        target=mastering.loudness,
-        ceiling_db=mastering.ceiling,
-        true_peak=mastering.true_peak,
         to_rate=cfg.audio.delivery_sample_rate,
+        true_peak=mastering.true_peak,
+        clip_db=mastering.clipper,
     )
+    made = limiter.to_loudness(chain, mastering.loudness)
     master, _ = audio.read(outcome.folder / "master.wav")
-    assert not np.array_equal(mix, master)  # the limiter did master the take
+    assert not np.array_equal(mix, master)  # it did master the take
     assert np.array_equal(np.asarray(made.audio, dtype=np.float32), master)
 
 

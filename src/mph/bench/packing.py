@@ -176,7 +176,9 @@ def alone(packed: Packed, into: Path) -> Path:
     """Just the file, over an earlier delivery of the same sound but over nothing else."""
     names = _names(into / packed.file.name)
     target = next(p for p in names if not p.exists() or same_sound(p, packed.file))
-    return Path(shutil.copyfile(packed.file, target))
+    with bundle.whole_or_not(target) as partial:
+        shutil.copyfile(packed.file, partial)
+    return target
 
 
 def _names(target: Path) -> Iterator[Path]:

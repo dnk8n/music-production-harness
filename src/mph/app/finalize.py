@@ -553,13 +553,14 @@ def _path(name: str, called: str, held: Mapping[str, str], went: Went, hint: str
 
 
 def _stems(desk: Desk, found: Known) -> str:
-    """How many stems a take has, and how much they take, once they are there."""
+    """How many stems a take has, and how big they are, once they are there. Zipped they are
+    a good deal smaller: a part is silent for much of a track."""
     there = feedback.stems(desk.lib.renders, found.report) if found.report else []
     if not there:
         return f"{len(found.track.voices)} files, one for each part"
     size = sum(path.stat().st_size for path in there)
     much = f"{size / GIGA:.1f} GB" if size >= GIGA else f"{max(1, size / MEGA):.0f} MB"
-    return f"{len(there)} files, {much}"
+    return f"{len(there)} files, {much} unpacked"
 
 
 # --- long work, and what came of it ----------------------------------------------------------

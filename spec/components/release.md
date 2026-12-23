@@ -27,10 +27,15 @@ is one folder of the same name:
   master and stems. `--no-stems` leaves the stems out.
 
 The zip is written under a temporary name and renamed when it is whole. It never replaces
-a file: a second one is "name 2". Without `--zip` the same files are saved as a folder.
+a file: a second one is "name 2". When the folder can't take it (no room, no access, a drive
+that was taken out) mph says why in a line and leaves nothing half made. Without `--zip` the
+same files are saved as a folder.
 - **Why:** Dean, 2026-12-23: "export a copy of the full project 'finalized'", which "goes
-  as a compressed file to a destination of their choice". Stems are most of a zip's size
-  (4.9 GB with Acid clave's 38 parts), and not everyone wants to pass them on.
+  as a compressed file to a destination of their choice". Stems are most of a zip, and not
+  everyone wants to pass them on. Acid clave's, with its 38 stems, is 1.2 GB (5.3 GB
+  unpacked) and takes 41 seconds; without them it is 0.4 GB and 14 seconds. Both open with a
+  double-click, and fit on a stick for a CDJ, where FAT32 holds no file of 4 GB (Dean's Mac,
+  2026-12-23).
 - **Verify:** test
 
 ### REQ-REL-02: The text for its Bandcamp page

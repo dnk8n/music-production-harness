@@ -147,16 +147,19 @@ def _seconds(file: Path) -> float:
 def _save(cfg: Config, runner: Runner, packed: Packed, asked: Asked, say: covers.Say) -> Path:
     """Saves the finished file with what goes with it, or alone, and returns where it is."""
     into = asked.to.expanduser()
-    into.mkdir(parents=True, exist_ok=True)
-    if asked.audio_only:
-        return packing.alone(packed, into)
-    if asked.own is not None:
-        whole = packing.by_hand(cfg, runner, packed, asked.project_file)
-    else:
-        whole = packing.with_its_take(cfg, runner, packed, stems=asked.stems)
-    if asked.zipped:
-        return packing.as_zip(whole, packed.title, into, say)
-    return packing.as_folder(whole, packed, into)
+    try:
+        into.mkdir(parents=True, exist_ok=True)
+        if asked.audio_only:
+            return packing.alone(packed, into)
+        if asked.own is not None:
+            whole = packing.by_hand(cfg, runner, packed, asked.project_file)
+        else:
+            whole = packing.with_its_take(cfg, runner, packed, stems=asked.stems)
+        if asked.zipped:
+            return packing.as_zip(whole, packed.title, into, say)
+        return packing.as_folder(whole, packed, into)
+    except OSError as exc:  # no room, not allowed, or a drive that was taken out
+        raise NotDeliveredError(f"couldn't save it in {asked.to}: {exc.strerror or exc}") from exc
 
 
 def _delivered(take: Take, packed: Packed, saved: Path, unsafe: list[str]) -> Delivered:

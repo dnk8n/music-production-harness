@@ -139,7 +139,7 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
         "Genre from [release] in its project",
         "Label as in your last release",
         "Year from the day it was rendered",
-        "With its stems (4 files, 1 MB)",
+        "With its stems (4 files, 1 MB unpacked)",
         "take renoise , or supercollider , synth-kit",
     ):
         assert value in said, value

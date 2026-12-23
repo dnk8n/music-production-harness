@@ -23,6 +23,7 @@ import shutil
 import sqlite3
 import zipfile
 from collections.abc import Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -39,7 +40,7 @@ from mph.proc import Runner
 README = "README.md"
 PROJECT = "project"
 WORK = "work"
-PARTIAL = ".mph-partial"  # a bundle being written, renamed when it is whole
+PARTIAL = ".mph-partial"  # a file or folder being written, renamed when it is whole
 STEMS, SOUNDS, MASTER = "stems", "sounds", "master.wav"
 RENDERED = (STEMS, SOUNDS, MASTER)  # the audio of a render, but for its delivered file
 STARTED_FROM = "started-from"  # the take that the user finished by hand (REQ-REL-10)
@@ -494,22 +495,31 @@ def write_zip(bundle: Bundle, stream: storedzip.Sink) -> int:
     return storedzip.write(_members(bundle), stream, bundle.made)
 
 
-def write_zip_file(bundle: Bundle, target: Path) -> Path:
-    """Writes the bundle as one compressed zip, under a temporary name first and renamed
-    when it is whole. ``target`` must not exist yet (REQ-REL-01)."""
+@contextmanager
+def whole_or_not(target: Path) -> Iterator[Path]:
+    """A temporary name to write a file under. It gets its own when it is whole, and goes
+    when it can't be."""
     partial = target.with_name(target.name + PARTIAL)
     try:
-        with zipfile.ZipFile(partial, "w", strict_timestamps=False) as whole:
-            for entry in _members(bundle):
-                small = PurePosixPath(entry.name).suffix.lower() in SMALL_ALREADY
-                how = zipfile.ZIP_STORED if small else zipfile.ZIP_DEFLATED
-                if entry.path is not None:
-                    whole.write(entry.path, entry.name, how, FASTEST)
-                else:
-                    when = zipfile.ZipInfo(entry.name, bundle.made.timetuple()[:6])
-                    when.external_attr = storedzip.FILE_MODE
-                    whole.writestr(when, entry.data, how, FASTEST)
-        partial.rename(target)
+        yield partial
+        partial.replace(target)
     finally:
         partial.unlink(missing_ok=True)
+
+
+def write_zip_file(bundle: Bundle, target: Path) -> Path:
+    """Writes the bundle as one compressed zip (REQ-REL-01)."""
+    with (
+        whole_or_not(target) as partial,
+        zipfile.ZipFile(partial, "w", strict_timestamps=False) as whole,
+    ):
+        for entry in _members(bundle):
+            small = PurePosixPath(entry.name).suffix.lower() in SMALL_ALREADY
+            how = zipfile.ZIP_STORED if small else zipfile.ZIP_DEFLATED
+            if entry.path is not None:
+                whole.write(entry.path, entry.name, how, FASTEST)
+            else:
+                when = zipfile.ZipInfo(entry.name, bundle.made.timetuple()[:6])
+                when.external_attr = storedzip.FILE_MODE
+                whole.writestr(when, entry.data, how, FASTEST)
     return target

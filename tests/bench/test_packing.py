@@ -3,7 +3,11 @@ REQ-REL-06, REQ-REL-10)."""
 
 from __future__ import annotations
 
+import errno
+import resource
+import shutil
 import zipfile
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -95,6 +99,51 @@ def test_a_second_zip_goes_beside_the_first_and_stems_can_stay_at_home(
     assert not [name for name in second if name.startswith("stems/")]
     assert "stems/" not in second["README.md"].decode() and "Cover.jpg" not in second
     assert set(second) < set(unpacked(tmp_path))
+
+
+@pytest.fixture
+def no_file_over() -> Iterator[Callable[[int], None]]:
+    """Sets the most bytes that a file can have here, as a drive's format does."""
+    before = resource.getrlimit(resource.RLIMIT_FSIZE)
+    yield lambda size: resource.setrlimit(resource.RLIMIT_FSIZE, (size, before[1]))
+    resource.setrlimit(resource.RLIMIT_FSIZE, before)
+
+
+@pytest.mark.req("REQ-REL-01")
+def test_a_drive_that_takes_no_file_so_big_is_said_and_nothing_half_made_stays(
+    tmp_path: Path,
+    music: Path,
+    capsys: pytest.CaptureFixture[str],
+    no_file_over: Callable[[int], None],
+) -> None:
+    out = tmp_path / "out"
+    assert deliver(tmp_path, ID, "--zip") == 0
+    whole = out / f"{NAME}.zip"
+    no_file_over(whole.stat().st_size - 1)
+    whole.unlink()
+    assert deliver(tmp_path, ID, "--zip") == 1
+    said = f"not delivered: couldn't save it in {out}: File too large\n"
+    assert capsys.readouterr().err.endswith(said)
+    assert not list(out.iterdir())
+    assert deliver(tmp_path, ID, "--zip", "--no-stems") == 0  # a smaller one still fits
+
+
+@pytest.mark.req("REQ-REL-01")
+def test_a_full_drive_leaves_the_file_that_was_there(
+    tmp_path: Path, music: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert deliver(tmp_path, ID, "--audio-only") == 0
+    before = saved(tmp_path).read_bytes()
+
+    def fills_up(_: Path, to: Path) -> None:
+        to.write_bytes(before[:100])
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(shutil, "copyfile", fills_up)
+    assert deliver(tmp_path, ID, "--audio-only") == 1
+    said = f"not delivered: couldn't save it in {tmp_path / 'out'}: No space left on device\n"
+    assert capsys.readouterr().err.endswith(said)
+    assert saved(tmp_path).read_bytes() == before
 
 
 @pytest.mark.req("REQ-REL-01")

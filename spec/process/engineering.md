@@ -20,7 +20,9 @@ when the package outgrows a handful of modules.
 ### REQ-ENG-03: Side effects behind seams
 Processes, the filesystem outside `data_dir`, network and clocks are
 reached through injected interfaces (`Runner`, `Host`, ...). Unit tests never
-touch the real system, the home folder included.
+touch the real system, the home folder included. A program that `Runner` starts
+isn't told of the git repository that mph itself was started from (`GIT_DIR` and
+the rest that a hook is given), so a git of mph's works where mph says.
 - **Why:** tests are fast and deterministic, and they run on Linux CI without
   macOS apps. On Dean's Mac the Renoise bridge is installed in his home
   folder, so two tests whose renders picked their engine from it waited
@@ -28,7 +30,9 @@ touch the real system, the home folder included.
   and system folders of their own: renoise-check's test of a Mac with
   Surge XT only as an Audio Unit failed on Dean's, where its VST3 is
   installed for everyone, in the system's plug-in folder (mac-check,
-  2026-12-04).
+  2026-12-04). A push from a worktree runs the tests under a hook, and the
+  `GIT_DIR` it sets outweighs `git -C`: tests of mph's copy of Setart worked
+  in this repo in its place (2026-12-23), as `mph cover` would have.
 - **Verify:** test
 
 ### REQ-ENG-04: Security baseline

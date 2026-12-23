@@ -6,6 +6,7 @@ fake and never touch the real system (REQ-ENG-03).
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import threading
@@ -43,6 +44,22 @@ class Runner(Protocol):
     def which(self, name: str) -> str | None: ...
 
 
+# What git tells the programs it starts, such as a hook, of its own repository
+# (`git rev-parse --local-env-vars`). It outweighs `git -C`, so a git of mph's would work in
+# that repository in place of the one it names (REQ-ENG-03).
+OF_ONE_REPOSITORY = frozenset(
+    {"GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"}
+    | {"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NO_REPLACE_OBJECTS"}
+    | {"GIT_REPLACE_REF_BASE", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_PREFIX", "GIT_CONFIG"}
+    | {"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"}
+)
+
+
+def _environment() -> dict[str, str]:
+    """What the programs that mph starts are told: all that mph was, but for that."""
+    return {name: said for name, said in os.environ.items() if name not in OF_ONE_REPOSITORY}
+
+
 class SubprocessRunner:
     """Runs argv lists (never shell strings) with a hard timeout."""
 
@@ -55,7 +72,7 @@ class SubprocessRunner:
         """``interactive`` inherits the terminal (installers); ``stdin`` feeds input
         privately, e.g. secrets to ``security -i``, never via argv."""
         if interactive:
-            return Result(subprocess.run(list(argv), check=False).returncode)
+            return Result(subprocess.run(list(argv), check=False, env=_environment()).returncode)
         try:
             completed = subprocess.run(
                 list(argv),
@@ -64,6 +81,7 @@ class SubprocessRunner:
                 text=True,
                 input=stdin,
                 timeout=self._timeout_s,
+                env=_environment(),
             )
         except FileNotFoundError:
             return Result(127, stderr=f"not found: {argv[0]}")
@@ -74,7 +92,11 @@ class SubprocessRunner:
     def capture(self, argv: Sequence[str]) -> Result:
         try:
             completed = subprocess.run(
-                list(argv), check=False, capture_output=True, timeout=self._timeout_s
+                list(argv),
+                check=False,
+                capture_output=True,
+                timeout=self._timeout_s,
+                env=_environment(),
             )
         except FileNotFoundError:
             return Result(127, stderr=f"not found: {argv[0]}")
@@ -93,6 +115,7 @@ class SubprocessRunner:
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                env=_environment(),
             )
         except FileNotFoundError:
             return Result(127, stderr=f"not found: {argv[0]}")

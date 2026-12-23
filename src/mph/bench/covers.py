@@ -152,19 +152,23 @@ def outdated(cfg: Config, found: Score) -> bool:
 
 def pick(cfg: Config, runner: Runner, found: Score, seed: int, say: Say) -> Path:
     """Draws one cover at full size and makes it the track's artwork."""
+    done = _in_full(cfg, runner, found, seed, say)
+    typed = releases.load(cfg.data_dir, found.id)
+    said = {**typed.said, release.ARTWORK: FULL}
+    releases.save(cfg.data_dir, found.id, replace(typed, said=said, drawn=done))
+    return releases.folder(cfg.data_dir, found.id) / FULL
+
+
+def _in_full(cfg: Config, runner: Runner, found: Score, seed: int, say: Say) -> Drawn:
     studio = setart.ready(runner, cfg.data_dir, cfg.artwork, say)
     album, now = _album(cfg, runner, found, seed)
     full = releases.folder(cfg.data_dir, found.id) / FULL
-    setart.draw(runner, studio, album, [seed], lambda _, p: _keep(p, full))
-    typed = releases.load(cfg.data_dir, found.id)
-    chosen = Drawn(seed, now, studio.repo, studio.commit)
-    said = {**typed.said, release.ARTWORK: FULL}
-    releases.save(cfg.data_dir, found.id, replace(typed, said=said, drawn=chosen))
-    return full
 
+    def keep(_: int, picture: Path) -> None:
+        _write(full, picture.read_bytes())
 
-def _keep(picture: Path, full: Path) -> None:
-    _write(full, picture.read_bytes())
+    setart.draw(runner, studio, album, [seed], keep)
+    return Drawn(seed, now, studio.repo, studio.commit)
 
 
 def given(cfg: Config, runner: Runner, benchmark_id: str, picture: Path) -> Path:
@@ -188,22 +192,32 @@ def brought_up_to_date(cfg: Config, runner: Runner, found: Score, say: Say) -> s
     since. When it can't be drawn the older one stays, and without one the track goes
     without. Returns why it couldn't, or ""."""
     typed = releases.load(cfg.data_dir, found.id)
-    if typed.drawn is None or not is_drawn(typed):
+    picked = typed.drawn
+    if picked is None or not is_drawn(typed):
         return ""
     full = releases.folder(cfg.data_dir, found.id) / FULL
-    if full.is_file() and typed.drawn.track == digest(facts(cfg, found)):
+    if full.is_file() and picked.track == digest(facts(cfg, found)):
         return ""
-    again = " again, as the track has changed since" if typed.drawn.track else " at full size"
+    again = " again, as the track has changed since" if picked.track else " at full size"
+    say(f"drawing cover {picked.seed}{again}")
     try:
-        say(f"drawing cover {typed.drawn.seed}{again}")
-        pick(cfg, runner, found, typed.drawn.seed, say)
+        _drew(cfg, found.id, picked, _in_full(cfg, runner, found, picked.seed, say))
     except setart.SetartError as exc:
-        if typed.drawn.track and full.is_file():
+        if picked.track and full.is_file():
             return f"its cover couldn't be drawn again, so it is the older one: {exc}"
-        said = {k: v for k, v in typed.said.items() if k != release.ARTWORK}
-        releases.save(cfg.data_dir, found.id, replace(typed, said=said, drawn=None))
+        _drew(cfg, found.id, picked, None)
         return f"its cover couldn't be drawn, so it has none: {exc}"
     return ""
+
+
+def _drew(cfg: Config, benchmark_id: str, picked: Drawn, done: Drawn | None) -> None:
+    """Keeps how the picked cover was drawn, or that there is none. Drawing takes a while, so
+    what the user typed or picked in Booth meanwhile stays."""
+    typed = releases.load(cfg.data_dir, benchmark_id)
+    if typed.drawn != picked or not is_drawn(typed):
+        return
+    said = {k: v for k, v in typed.said.items() if done or k != release.ARTWORK}
+    releases.save(cfg.data_dir, benchmark_id, replace(typed, said=said, drawn=done))
 
 
 def chosen(cfg: Config, typed: releases.Release, seed: int) -> releases.Release:

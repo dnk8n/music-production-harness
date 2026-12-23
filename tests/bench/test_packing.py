@@ -11,7 +11,7 @@ import pytest
 import soundfile
 
 from mph import aiff, cli, jpeg
-from mph.bench import commands, handover, releases
+from mph.bench import commands, delivery, releases
 from mph.bench.releases import Release
 from mph.config import Config
 from mph.proc import Result
@@ -131,16 +131,16 @@ def test_a_cover_too_small_for_bandcamp_is_said_and_goes_along(
 @pytest.mark.req("REQ-REL-01")
 def test_what_came_of_it_is_kept_for_booth(tmp_path: Path, music: Path) -> None:
     cfg = cfg_for(tmp_path)
-    assert handover.last_delivery(cfg.data_dir, ID) is None
+    assert delivery.last_delivery(cfg.data_dir, ID) is None
     releases.save(cfg.data_dir, ID, Release({"tags": "electro, night", "credits": "By nobody"}))
     assert deliver(tmp_path, ID, "--zip", cfg=cfg) == 0
-    done = handover.last_delivery(cfg.data_dir, ID)
+    done = delivery.last_delivery(cfg.data_dir, ID)
     assert done is not None
     assert (done.path, done.title) == (str(tmp_path / "out" / f"{NAME}.zip"), NAME)
-    assert done.text.encode() == unpacked(tmp_path)["Bandcamp.md"]
+    assert f"{done.text}\n".encode() == unpacked(tmp_path)["Bandcamp.md"]
     assert (done.tags, done.credits) == ("electro, night", "By nobody")
     assert done.sound.startswith("48 kHz, 24-bit AIFF, 0:09, ")
-    assert (done.unsafe, done.missing) == ([], ["genre", "artwork"])
+    assert (done.tagged, done.unsafe, done.missing) == (True, [], ["genre", "artwork"])
     assert datetime.fromisoformat(done.at).tzinfo is not None
 
 
@@ -185,7 +185,7 @@ def test_a_version_finished_by_hand_goes_out_with_the_take_it_was_started_from(
     readme = files["README.md"].decode()
     assert "Finished by hand from a take that mph rendered." in readme
     assert "| `my mix.xrns` | what it was rendered from |" in readme
-    done = handover.last_delivery(cfg.data_dir, ID)
+    done = delivery.last_delivery(cfg.data_dir, ID)
     assert done is not None and "your own version, its samples as they were: -" in done.sound
 
 

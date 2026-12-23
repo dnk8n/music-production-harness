@@ -11,14 +11,14 @@ from __future__ import annotations
 import itertools
 import shutil
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from mph import aiff, jpeg, release
-from mph.bench import bandcamp, bundle, commands, covers, credits, releases
+from mph.bench import bandcamp, bundle, covers, credits, releases
 from mph.bench.bundle import Finished
 from mph.bench.storedzip import Member as Entry
 from mph.catalogue import db
@@ -147,10 +147,10 @@ def _bundle(
 # --- saving --------------------------------------------------------------------------------
 
 
-def as_zip(whole: bundle.Bundle, title: str, into: Path) -> Path:
+def as_zip(whole: bundle.Bundle, title: str, into: Path, say: Callable[[str], None]) -> Path:
     """One compressed file named for the track, beside whatever has its name."""
     size = sum(entry.size for entry in whole.entries)
-    print(f"packing {len(whole.entries)} files, {size / 1e6:.0f} MB, into one zip", flush=True)
+    say(f"packing {len(whole.entries)} files, {size / 1e6:.0f} MB, into one zip")
     target = next(p for p in _names(into / f"{title}.zip") if not p.exists())
     return bundle.write_zip_file(bundle.Bundle(title, whole.entries, whole.made), target)
 
@@ -158,7 +158,7 @@ def as_zip(whole: bundle.Bundle, title: str, into: Path) -> Path:
 def as_folder(whole: bundle.Bundle, packed: Packed, into: Path) -> Path:
     """The same files as a folder. One that this very take is in already is brought up to
     date: the new file goes in the old one's place, whatever title that had."""
-    target = commands.place_for(into / whole.name, packed.folder)
+    target = bundle.place_for(into / whole.name, packed.folder)
     if not target.exists():
         return bundle.write_folder(whole, target) / packed.file.name
     for old in target.glob(f"*{packed.file.suffix}"):

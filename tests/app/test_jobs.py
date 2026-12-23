@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pytest
 
@@ -101,6 +101,18 @@ def test_a_job_ends_at_the_first_step_it_cant_do_without(caplog: pytest.LogCaptu
     jobs.start(B, [step("cover", needed=False), step("bench")])
     assert not ended(jobs, B).failed
     assert runner.started[1:] == ["cover", "bench"]
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_a_step_can_be_done_and_say_so_with_another_code() -> None:
+    """``mph deliver`` ends with 3 when it made the file and a player may not read its tags."""
+    runner = Held(says={"deliver": Result(3, "delivered x.zip\n")})
+    runner.go.release(9)
+    jobs = Jobs(runner, MPH)
+    jobs.start(A, [replace(step("deliver"), fine=(0, 3)), step("cover")])
+    assert not ended(jobs, A).failed and runner.started == ["deliver", "cover"]
+    jobs.start(B, [step("deliver"), step("cover")])
+    assert ended(jobs, B).failed and runner.started[2:] == ["deliver"]
 
 
 @pytest.mark.req("REQ-APP-26")

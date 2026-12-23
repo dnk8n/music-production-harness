@@ -254,6 +254,7 @@ def test_the_arrow_keys_move_between_stars_and_statuses(page: Page) -> None:
 @pytest.mark.req("REQ-APP-04")
 def test_what_dean_types_is_kept_until_saved_or_discarded(page: Page) -> None:
     form = rating_form(components(page), "A take not rated yet")
+    expect(form.get_by_role("button", name="Discard changes")).to_be_hidden()  # nothing to
     choose(form, "2 stars")
     form.get_by_label("What you heard").fill("0:42 the hats are too loud")
     expect(form.get_by_text("Not saved yet.")).to_be_visible()
@@ -266,6 +267,7 @@ def test_what_dean_types_is_kept_until_saved_or_discarded(page: Page) -> None:
     expect(form.get_by_label("What you heard")).to_have_value("")
     expect(form.get_by_label("0 stars")).to_be_checked()
     expect(form.get_by_text("Not saved yet.")).to_be_hidden()
+    expect(form.get_by_role("button", name="Discard changes")).to_be_hidden()
     expect(page.get_by_role("status")).to_have_text("Discarded what you hadn't saved.")
     page.reload()
     expect(rating_form(page, "A take not rated yet").get_by_label("What you heard")).to_have_value(

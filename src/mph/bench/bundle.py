@@ -17,6 +17,7 @@ Sources are only read (REQ-CAT-01). Git runs through the ``Runner`` seam.
 
 from __future__ import annotations
 
+import filecmp
 import re
 import shutil
 import sqlite3
@@ -32,6 +33,7 @@ from mph.bench import feedback, projects, storedzip
 from mph.bench import scd as code
 from mph.bench.storedzip import Member as Entry  # one file: copied from a path, or data
 from mph.catalogue import provenance
+from mph.config import Config
 from mph.proc import Runner
 
 README = "README.md"
@@ -421,6 +423,35 @@ def _again(report: Mapping[str, Any], project: str) -> str:
         f"`uv run mph bench render {report['id']} --variant {take}`, with `--stems` for each"
         " voice alone and every check."
     )
+
+
+# --- where to -----------------------------------------------------------------------
+
+
+def in_a_source(cfg: Config, folder: Path) -> str:
+    """Why mph won't write into a folder: it is in a sample source, or ""
+    (REQ-CAT-01)."""
+    wanted = folder.expanduser().resolve()
+    for source in cfg.sources:
+        path = source.local_path
+        if path is not None and wanted.is_relative_to(path.expanduser().resolve()):
+            return f"{folder.expanduser()} is in the source {source.id}, which mph never writes to"
+    return ""
+
+
+def place_for(target: Path, rendered: Path) -> Path:
+    """Where a take's bundle goes: the folder that this very take is in already, or
+    else one that isn't there yet, "name 2" and so on when others are."""
+    named, count = target, 1
+    while named.exists() and not _same_take(named, rendered):
+        count += 1
+        named = target.with_name(f"{target.name} {count}")
+    return named
+
+
+def _same_take(target: Path, rendered: Path) -> bool:
+    kept = target / "report.json"
+    return kept.is_file() and filecmp.cmp(kept, rendered / "report.json", shallow=False)
 
 
 # --- writing ------------------------------------------------------------------------

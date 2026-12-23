@@ -149,6 +149,38 @@ def test_a_cover_chosen_in_a_form_is_drawn_when_the_release_is_made(
     assert "it has none" in why  # not the picture of another one
 
 
+@pytest.mark.req("REQ-REL-05")
+@pytest.mark.req("REQ-REL-07")
+def test_what_is_changed_while_a_cover_is_drawn_stays(
+    tmp_path: Path, music: Path, github: GitHub
+) -> None:
+    cfg, found = cfg_for(tmp_path), score.load(ID)
+    releases.save(cfg.data_dir, ID, covers.chosen(cfg, releases.Release({"genre": "House"}), 5))
+
+    def meanwhile(change: releases.Release) -> str:
+        """Drawing says what it does before it starts: somebody changes the form then."""
+        first = iter([True])
+
+        def say(_: str) -> None:
+            if next(first, False):
+                releases.save(cfg.data_dir, ID, change)
+
+        return covers.brought_up_to_date(cfg, github, found, say)
+
+    typed = releases.load(cfg.data_dir, ID)
+    assert meanwhile(replace(typed, said={**typed.said, "genre": "Electro"})) == ""
+    now = releases.load(cfg.data_dir, ID)
+    assert now.said["genre"] == "Electro" and now.drawn is not None and now.drawn.track
+    releases.save(cfg.data_dir, ID, covers.chosen(cfg, now, 2))
+    another = covers.chosen(cfg, now, 3)
+    assert meanwhile(another) == ""
+    assert releases.load(cfg.data_dir, ID) == another  # it is drawn when its turn comes
+    github.draws = False
+    releases.save(cfg.data_dir, ID, covers.chosen(cfg, now, 1))
+    assert "it has none" in meanwhile(another)
+    assert releases.load(cfg.data_dir, ID) == another
+
+
 @pytest.mark.req("REQ-REL-07")
 def test_a_blocks_cover_is_its_whole_tracks(tmp_path: Path, music: Path, github: GitHub) -> None:
     (music / "BM-BLOCK.toml").write_text(BLOCK)

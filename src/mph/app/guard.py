@@ -27,7 +27,10 @@ HOST = "127.0.0.1"
 NAMES = (HOST, "localhost")
 SAFE = frozenset({"GET", "HEAD"})
 API = "/api/"
-MAX_BODY = 64 * 1024  # a form or JSON body
+KB, MB = 1024, 1024 * 1024
+MAX_BODY = 64 * KB  # a form or JSON body
+MAX_PICTURE = 25 * MB  # a picture that comes with the Finalize form (REQ-UX-18)
+FINALIZE = "/finalize"  # how that form's address ends: its fields may take 1 MB more
 MAX_QUERY = 4 * 1024  # a query string
 MAX_PAGE = 200  # items on one page of a list
 
@@ -103,14 +106,21 @@ def _write(method: str, path: str, headers: Mapping[str, str], port: int) -> Ref
             f"A program can change things only through Booth's API, under {API}.",
         )
     length = headers.get("content-length")
-    if length is not None and (not length.isdigit() or int(length) > MAX_BODY):
-        return too_big()
+    if length is not None and (not length.isdigit() or int(length) > most(path)):
+        return too_big(path)
     return None
 
 
-def too_big() -> Refusal:
+def most(path: str) -> int:
+    """How many bytes a request to an address may send."""
+    return MAX_PICTURE + MB if path.endswith(FINALIZE) else MAX_BODY
+
+
+def too_big(path: str) -> Refusal:
+    much = most(path)
+    words = f"{much // MB} MB" if much >= MB else f"{much // KB} KB"
     return Refusal(
         HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
         "Too much to send",
-        f"Booth takes at most {MAX_BODY // 1024} KB in one request.",
+        f"Booth takes at most {words} in one request here.",
     )

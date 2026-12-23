@@ -54,6 +54,8 @@ class Release:
     own: str = ""  # a file the user finished (REQ-REL-10), in place of mph's render,
     project_file: str = ""  # and the song or code it came from
     offer: bool = True  # whether a drawn cover goes back to Setart (REQ-REL-09)
+    # What Booth's form was told to use and hasn't got yet, such as a cover still to be picked.
+    begun: Mapping[str, str] = field(default_factory=dict)
 
 
 def whole_track(benchmark_id: str) -> Score:

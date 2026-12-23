@@ -85,6 +85,16 @@ def test_a_request_body_is_at_most_64_kb(length: str, ok: bool) -> None:
 
 
 @pytest.mark.req("REQ-APP-19")
+@pytest.mark.req("REQ-UX-18")
+@pytest.mark.parametrize(("megabytes", "ok"), [(26, True), (27, False)])
+def test_the_finalize_form_brings_a_picture_too(megabytes: int, ok: bool) -> None:
+    length = {"content-length": str(megabytes * guard.MB)}
+    found = refused("POST", "/benchmarks/BM-DEMOT-05/finalize", {**PAGE, **length})
+    assert found is (None if ok else HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+    assert refused("POST", "/benchmarks/BM-DEMOT-05/ratings", {**PAGE, **length}) is not None
+
+
+@pytest.mark.req("REQ-APP-19")
 def test_a_query_string_is_at_most_4_kb() -> None:
     assert refused("GET", "/search", HOST, "q=" + "a" * 4000) is None
     assert refused("GET", "/search", HOST, "q=" + "a" * 4095) == HTTPStatus.REQUEST_URI_TOO_LONG

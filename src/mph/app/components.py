@@ -11,9 +11,11 @@ import io
 import math
 import struct
 import wave
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 
 from mph.app import views
+from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small, Work
 from mph.app.views import (
     Badge,
     Cell,
@@ -30,6 +32,20 @@ from mph.bench import ratings
 DEMO_PLAY = Playable(
     "/components/tone.wav", "A made-up take", "/components", 0.71, 1.0, "BM-DEMO", "a"
 )
+PICTURE = "/static/booth.svg"
+TEMPO = "Tempo (BPM) is a number from 20 to 400"
+
+
+@dataclass(frozen=True, slots=True)
+class ReleaseParts:
+    """What the Finalize view is made of (REQ-UX-18)."""
+
+    fields: tuple[Field, ...]
+    path: Field
+    covers: tuple[tuple[str, str, Cover], ...]  # what each shows, and its key
+    upload: Cover
+    working: Work
+    finished: tuple[tuple[str, str, Result], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +59,7 @@ class ComponentsView:
     forms: tuple[tuple[str, RatingForm], ...]
     history: tuple[HistoryLine, ...]
     ideas: tuple[IdeaRow, ...]
+    release: ReleaseParts
     command: str
     gone: views.Gone
     empty: str
@@ -71,6 +88,76 @@ def _form(
         "0:42 hats too loud" if error else "",
         error,
         said,
+    )
+
+
+def _cover(
+    comes_from: str = DRAWN, seeds: int = 0, errors: Mapping[str, str] | None = None
+) -> Cover:
+    small = tuple(Small(str(n), PICTURE, n == 1) for n in range(seeds))
+    page = "https://github.com/dnk8n/setart"
+    return Cover(
+        comes_from=comes_from,
+        small=small,
+        outdated=False,
+        more_from=seeds,
+        fetches=page if not seeds else "",
+        offer=True,
+        offered_to=page,
+        picture="",
+        picture_name="",
+        notes=(),
+        errors=errors or {},
+    )
+
+
+def _release() -> ReleaseParts:
+    drawing = Work("covers", "Drawing covers", "fetching Setart", "/components")
+    done = Result(
+        name="Made up (Club master).zip",
+        folder="~/Music/Releases",
+        when="18 Dec 2026, 17:05",
+        when_iso="2026-12-18T16:05:00+00:00",
+        sound="48 kHz, 24-bit AIFF, 5:30, 95 MB, the render's own samples",
+        notes=(),
+        tagged=True,
+        unsafe=(),
+        text="A made-up track.\n\nHouse, 124 BPM, 5:30",
+        tags="house, made up",
+        credits="Mixed by nobody",
+        pull=Pull("https://example.org/setart/pull/1", "", failed=False),
+        shows=True,
+    )
+    refused = replace(
+        done,
+        notes=("The cover is 1000 x 1000 pixels, and Bandcamp takes 1400 x 1400 or more.",),
+        unsafe=("its artwork is a progressive JPEG, which older players can't show",),
+        pull=Pull("", "gh isn't signed in: run `gh auth login`", failed=True),
+        tags="",
+        credits="",
+    )
+    return ReleaseParts(
+        (
+            Field("made-up-title", "Title", "Made up", "from its score"),
+            Field("made-up-mix", "Mix", "", hint="Shown after the title, in brackets"),
+            Field("made-up-tempo", "Tempo (BPM)", "fast", "from its score", error=TEMPO),
+            Field("made-up-key", "Key", "A minor", choices=("", "A minor", "C major")),
+            Field("made-up-credits", "Credits", "", hint="Who played it", lines=3),
+        ),
+        Field("made-up-path", "Your finished file", "~/mix.wav", error="There's no file there"),
+        (
+            ("Before any is drawn", "none-drawn", _cover(errors={"cover": "Draw some covers"})),
+            ("While they are drawn", "some-drawn", replace(_cover(seeds=3), work=drawing)),
+            ("Of an older version", "all-drawn", replace(_cover(seeds=6), outdated=True)),
+            ("When it failed", "failed", replace(_cover(), failed="GitHub didn't answer")),
+        ),
+        replace(
+            _cover("own", errors={"picture": "ffmpeg can't read that as an image"}),
+            picture=PICTURE,
+            notes=refused.notes,
+        ),
+        Work("release", "Making the release", "drawing cover 2 at full size", "/components"),
+        (("One that went well", "done", done), ("One with problems", "refused", refused)),
     )
 
 
@@ -152,6 +239,7 @@ def view() -> ComponentsView:
                 "2026-12-18T16:05:00+00:00",
             ),
         ),
+        _release(),
         "mph bench render BM-DEMO-01 --variant renoise",
         views.Gone(
             views.RENDER,

@@ -54,6 +54,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; } /* also what has a display of its own, such as a button */
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -146,12 +147,36 @@ button:disabled, button[aria-disabled="true"], button.primary[aria-disabled="tru
   color: var(--muted); background: var(--panel); border: 1px dashed var(--line); cursor: not-allowed; font-weight: normal;
 }
 form[aria-busy="true"] [type="submit"] { cursor: progress; }
+button { position: relative; }
+button[data-pressed]::before { position: absolute; left: 0.15rem; width: 0.65rem; height: 0.65rem; border-width: 2px; }
 
-input[type="search"], input[type="text"], textarea {
+input[type="search"], input[type="text"], input[type="file"], select, textarea {
   font: inherit; color: var(--fg); background: var(--bg);
   border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.6rem; min-height: 2.25rem;
 }
 textarea { display: block; width: 100%; resize: vertical; }
+input[readonly], textarea[readonly] { background: var(--panel); }
+input[type="file"]::file-selector-button {
+  font: inherit; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.6rem; margin-right: 0.6rem; cursor: pointer;
+}
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border: 2px solid var(--bad); }
+.wrong { color: var(--bad); font-weight: 600; }
+
+/* A choice or a switch, with its words beside it. */
+.tick { display: flex; gap: 0.5rem; align-items: flex-start; min-height: 1.5rem; margin: 0.25rem 0; cursor: pointer; }
+.tick input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0.18rem 0 0; accent-color: var(--accent); }
+.beside-tick { margin: 0 0 0.75rem 1.65rem; max-width: 46rem; }
+
+/* What takes a while: it turns, or stands still for who asked for less motion. */
+.working { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.75rem 0; overflow-wrap: anywhere; }
+.spinner, button[data-pressed]::before {
+  content: ""; flex: none; display: inline-block; border: 3px solid var(--soft); border-top-color: var(--accent);
+  border-radius: 50%; animation: turn 1s linear infinite;
+}
+.spinner { width: 1.1rem; height: 1.1rem; margin-top: 0.2rem; }
+button.primary[data-pressed]::before { border-color: color-mix(in srgb, var(--accent-fg) 40%, transparent); border-top-color: var(--accent-fg); }
+@keyframes turn { to { transform: rotate(1turn); } }
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
 .inline { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.5rem 0; }
@@ -263,6 +288,37 @@ td .small { display: block; }
 .notes { display: grid; gap: 0.25rem; margin: 0.5rem 0; }
 .notes label { font-weight: 600; }
 .notes [data-insert-time] { justify-self: start; }
+
+/* --- a release (REQ-UX-18) -------------------------------------------------------------- */
+
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem 1.5rem; margin: 0.75rem 0; }
+.fields .whole { grid-column: 1 / -1; }
+.field { display: grid; gap: 0.2rem; align-content: start; min-width: 0; }
+.field.whole { max-width: 48rem; margin: 0.75rem 0; }
+.field label, .choices legend { font-weight: 600; }
+.field input, .field select { width: 100%; min-width: 0; }
+.path { display: flex; gap: 0.5rem; }
+.labelled { display: flex; gap: 0.5rem; align-items: center; }
+.finalize section { padding-bottom: 0.75rem; }
+.choices, .covers fieldset { border: 0; margin: 0.75rem 0; padding: 0; min-width: 0; }
+.choices legend { padding: 0; }
+
+/* Only the part that goes with what is chosen is shown. */
+.part { display: none; margin: 0.75rem 0; }
+.finalize:has(#cover_from-drawn:checked) [data-part="drawn"],
+.finalize:has(#cover_from-own:checked) [data-part="own"],
+.finalize:has(#version-render:checked) [data-part="version-render"],
+.finalize:has(#version-own:checked) [data-part="version-own"] { display: block; }
+
+.covers fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 10rem), 1fr)); gap: 0.75rem; }
+.cover { display: block; padding: 0.4rem; border: 2px solid transparent; border-radius: 8px; cursor: pointer; }
+.cover:hover { border-color: var(--line); }
+.cover:has(:checked) { border-color: var(--accent); background: var(--panel); font-weight: 600; }
+.cover img, .own-picture { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 4px; background: var(--soft); }
+.own-picture { max-width: 16rem; }
+.problem ul { margin: 0.25rem 0; padding-left: 1.25rem; }
+.problem a { color: inherit; }
+.finished { margin-top: 1.5rem; padding-top: 0.25rem; border-top: 1px solid var(--line); scroll-margin-bottom: 7rem; }
 
 /* --- the shortcuts list --------------------------------------------------------------- */
 

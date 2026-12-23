@@ -1,0 +1,80 @@
+{#- A track made into a release (REQ-UX-18): what its file says, its cover,
+    the text for its Bandcamp page, and what is exported and where to. Every
+    button of the form saves all of it. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>{{ view.frame.title }}</h1>
+<p class="meta"><span class="id">{{ view.id }}</span> · {{ view.project }} · take <strong>{{ view.take }}</strong>{% for other in view.others %}{{ ", or " if loop.first else ", " }}<a href="{{ other.href }}">{{ other.label }}</a>{% endfor %}</p>
+<p>One zip to release: the finished file, tagged for a DJ’s player, its cover, the text for its Bandcamp page, and everything that made it.</p>
+{% if view.work or view.result %}<p><a href="#finished">{{ "It is being finalized now" if view.work else "Finalized " ~ view.result.when }}</a></p>{% endif %}
+{% for one in view.unreleasable %}{{ ui.problem(one) }}{% endfor %}
+
+<form class="finalize" id="finalize" method="post" action="{{ view.address }}" enctype="multipart/form-data"
+      data-draft="{{ view.draft }}"{% if not view.saved %} data-failed{% endif %}
+      hx-post="{{ view.address }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop" hx-config='{"timeout":"10m"}'>
+  <button type="submit" name="do" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true" data-enter>Save for later</button>
+  <input type="hidden" name="shown" value="{{ view.shown }}">
+
+  <section aria-labelledby="player-heading">
+    <h2 id="player-heading">On a DJ’s player</h2>
+    <div class="fields">{% for f in view.on_player %}{{ ui.field(f) }}{% endfor %}</div>
+    <details data-section="finalize-more"{% if view.more_wrong %} open{% endif %}>
+      <summary>More</summary>
+      <div class="fields">{% for f in view.more %}{{ ui.field(f) }}{% endfor %}</div>
+    </details>
+  </section>
+
+  <section aria-labelledby="cover-heading">
+    <h2 id="cover-heading">Cover</h2>
+    {% set c = view.cover %}
+    {{ ui.choices("cover_from", "Where it comes from", [("drawn", "Draw one from the track, with Setart"), ("own", "Use my own picture"), ("none", "No cover")], c.comes_from, c.errors.get("cover_from", "")) }}
+    <div class="part" data-part="drawn">
+      {{ ui.covers(c) }}
+      <label class="tick"><input type="checkbox" name="offer"{% if c.offer %} checked{% endif %} aria-describedby="offer-says"> <span>Offer it to Setart as a pull request</span></label>
+      <p class="small beside-tick" id="offer-says">From your own GitHub login, once the release is made, to <a href="{{ c.offered_to }}" target="_blank" rel="noreferrer">{{ c.offered_to }}</a>. It makes public the track’s title, tempo and key, and which parts play in which bars, but no picture and no sound.</p>
+    </div>
+    <div class="part" data-part="own">{{ ui.upload(c) }}</div>
+  </section>
+
+  <section aria-labelledby="page-heading">
+    <h2 id="page-heading">On Bandcamp</h2>
+    {{ ui.field(view.text) }}
+    {% if not view.rendered %}<p class="small">Its sounds are credited here once it is rendered.</p>{% endif %}
+    {% if view.text_changed %}<p><button type="submit" name="do" value="mine" class="quiet">Go back to mph’s own text</button></p>{% endif %}
+    {% for f in view.on_page %}{{ ui.field(f, whole=true) }}{% endfor %}
+  </section>
+
+  <section aria-labelledby="export-heading">
+    <h2 id="export-heading">What to export</h2>
+    {% set e = view.export %}
+    {{ ui.choices("version", "Which version", [("render", "mph’s own render" ~ (", made " ~ e.rendered if e.rendered else ", which it makes first")), ("own", "One I finished myself")], "own" if e.own else "render") }}
+    <div class="part" data-part="version-own">{% for f in e.files %}{{ ui.path(f, e.chooser) }}{% endfor %}</div>
+    <div class="part" data-part="version-render">
+      <label class="tick"><input type="checkbox" name="stems"{% if e.stems %} checked{% endif %}> <span>With its stems <span class="small">({{ e.stems_said }})</span></span></label>
+    </div>
+    {{ ui.path(e.to, e.chooser) }}
+  </section>
+
+  {% if view.problems %}
+  <div class="problem" role="alert">
+    <p>{{ "Saved. Before it can be finalized:" if view.saved else "Before it can be saved:" }}</p>
+    <ul>{% for p in view.problems %}<li><a href="{{ p.href }}">{{ p.said }}</a></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <p class="actions">
+    <button type="submit" name="do" value="finalize" class="primary" data-shows="finished"{% if view.work %} aria-disabled="true" data-why-off="It is being finalized now."{% endif %}>Finalize</button>
+    <button type="submit" name="do" value="save">Save for later</button>
+    <span class="small" data-unsaved hidden>Not saved yet.</span>
+    <button type="button" class="quiet" data-unsaved data-discard hidden>Discard changes</button>
+  </p>
+</form>
+
+{% if view.work or view.failed or view.result %}
+<section id="finished" class="finished" aria-labelledby="finished-heading">
+  <h2 id="finished-heading">The finished track</h2>
+  {% if view.work %}{{ ui.working(view.work) }}
+  {% elif view.failed %}{{ ui.problem("Not finalized: " ~ view.failed) }}{% endif %}
+  {% if view.result and not view.work %}{{ ui.finished(view.result, view.address, view.offering, view.result_problem) }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

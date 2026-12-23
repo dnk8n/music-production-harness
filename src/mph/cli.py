@@ -31,6 +31,7 @@ from mph.query.answers import Library
 from mph.renoise import commands as renoise_commands
 
 RENDER_TIMEOUT_S = 900.0
+JOB_TIMEOUT_S = 4 * 3600.0  # a whole release, asked for in Booth (REQ-APP-26)
 RECIPE_TIMEOUT_S = 3600.0  # separating a track's stems on the CPU takes minutes (REQ-CAT-11)
 
 SYMBOL = {
@@ -477,6 +478,7 @@ def dispatch(
             return app_commands.cmd_app(
                 cfg,
                 ctx.runner,
+                slow=SubprocessRunner(JOB_TIMEOUT_S),
                 view=args.view,
                 port=args.port,
                 open_page=not args.no_open,

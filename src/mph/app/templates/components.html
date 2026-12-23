@@ -111,7 +111,7 @@
     groups, so the arrow keys move between them (REQ-UX-07). What a choice
     means comes from the view model (REQ-APP-02). -#}
 {% macro rating_form(f) -%}
-<form class="rating" method="post" action="{{ f.action }}" data-draft="{{ f.draft }}"
+<form class="rating" method="post" action="{{ f.action }}" data-draft="{{ f.draft }}"{% if f.error %} data-failed{% endif %}
       hx-post="{{ f.action }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop"
       data-meanings="{{ f.meanings_json }}" aria-labelledby="rating-{{ f.key }}-heading">
   <input type="hidden" name="scope" value="{{ f.scope }}">
@@ -185,4 +185,146 @@
   </ul>
 </section>
 {% endif %}
+{%- endmacro %}
+
+{#- One thing to fill in, with where its value comes from, what goes in it,
+    and what is wrong with it (REQ-UX-18). -#}
+{% macro beside(f) -%}
+{% if f.error %}<span class="wrong" id="{{ f.key }}-wrong">{{ f.error }}</span>{% endif %}
+{% if f.hint %}<span class="small" id="{{ f.key }}-hint">{{ f.hint }}</span>{% endif %}
+{% if f.where %}<span class="small" id="{{ f.key }}-where">{{ f.where }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro described(f) -%}
+{% if f.error or f.hint or f.where %} aria-describedby="{{ [f.error and f.key ~ '-wrong', f.hint and f.key ~ '-hint', f.where and f.key ~ '-where'] | select | join(' ') }}"{% endif %}{% if f.error %} aria-invalid="true"{% endif %}
+{%- endmacro %}
+
+{% macro field(f, whole=false) -%}
+<div class="field{% if whole or f.lines > 1 %} whole{% endif %}">
+  <label for="{{ f.key }}">{{ f.label }}</label>
+  {% if f.choices %}
+  <select id="{{ f.key }}" name="{{ f.name }}"{{ described(f) }}>
+    {% for one in f.choices %}<option value="{{ one }}"{% if one == f.value %} selected{% endif %}>{{ one or "Not said" }}</option>{% endfor %}
+  </select>
+  {% elif f.lines > 1 %}
+  <textarea id="{{ f.key }}" name="{{ f.name }}" rows="{{ f.lines }}" maxlength="20000"{{ described(f) }}>
+{{ f.value }}</textarea>
+  {% else %}
+  <input type="text" id="{{ f.key }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="500" autocomplete="off"{% if f.number %} inputmode="decimal"{% endif %}{{ described(f) }}>
+  {% endif %}
+  {{ beside(f) }}
+</div>
+{%- endmacro %}
+
+{#- A file or a folder on this computer, and the Mac's own window to choose
+    it in, where there is one. -#}
+{% macro path(f, chooser) -%}
+<div class="field whole">
+  <label for="{{ f.key }}">{{ f.label }}</label>
+  <span class="path">
+    <input type="text" id="{{ f.key }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="1000" autocomplete="off" spellcheck="false"{{ described(f) }}>
+    {% if chooser %}<button type="submit" name="do" value="choose:{{ f.name }}" aria-label="Choose: {{ f.label }}">Choose…</button>{% endif %}
+  </span>
+  {{ beside(f) }}
+</div>
+{%- endmacro %}
+
+{#- One of a few, each a radio button with its words beside it. -#}
+{% macro choices(name, legend, options, chosen, error="") -%}
+<fieldset class="choices" id="finalize-{{ name }}" role="radiogroup"{% if error %} aria-invalid="true" aria-describedby="finalize-{{ name }}-wrong"{% endif %}>
+  <legend>{{ legend }}</legend>
+  {% for value, words in options %}
+  <label class="tick"><input type="radio" id="{{ name }}-{{ value }}" name="{{ name }}" value="{{ value }}"{% if value == chosen %} checked{% endif %}> <span>{{ words }}</span></label>
+  {% endfor %}
+  {% if error %}<span class="wrong" id="finalize-{{ name }}-wrong">{{ error }}</span>{% endif %}
+</fieldset>
+{%- endmacro %}
+
+{#- Long work, asked about every second until it ends (REQ-APP-26), unless it
+    isn't ``live``, as in the Components view. -#}
+{% macro asks(work, live) -%}
+{% if live %} hx-get="{{ work.address }}" hx-trigger="every 1s" hx-target="this" hx-swap="outerMorph" data-asks{% endif %}
+{%- endmacro %}
+
+{% macro doing(work) -%}
+<span class="spinner" aria-hidden="true"></span> <span><strong>{{ work.doing }}…</strong>{% if work.last %} <span class="small">{{ work.last }}</span>{% endif %}</span>
+{%- endmacro %}
+
+{% macro working(work, live=true) -%}
+<p class="working" id="working-{{ work.kind }}"{{ asks(work, live) }}>{{ doing(work) }}</p>
+{%- endmacro %}
+
+{#- Covers to choose from, each shown as soon as it is drawn (REQ-REL-07). -#}
+{% macro covers(c, key="finalize-cover", live=true) -%}
+{% set wrong = c.errors.get("cover", "") %}
+<div class="covers" id="{{ key }}"{% if c.work %}{{ asks(c.work, live) }}{% endif %}>
+  {% if c.outdated and not c.work %}<p class="note">The track has changed since these were drawn. The one you pick is drawn afresh for the release.</p>{% endif %}
+  {% if c.small %}
+  <fieldset role="radiogroup"{% if wrong %} aria-invalid="true" aria-describedby="{{ key }}-wrong"{% endif %}>
+    <legend class="visually-hidden">Pick a cover</legend>
+    {% for one in c.small %}
+    <label class="cover"><img src="{{ one.picture }}" alt="" width="600" height="600"><span class="tick"><input type="radio" id="{{ key }}-{{ one.seed }}" name="cover" value="{{ one.seed }}"{% if one.chosen %} checked{% endif %}> {{ one.label }}</span></label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+  {% if wrong %}<p class="wrong" id="{{ key }}-wrong">{{ wrong }}</p>{% endif %}
+  {% if c.failed and not c.work %}{{ problem("No covers drawn: " ~ c.failed) }}{% endif %}
+  {% if c.work %}
+  <p class="working">{{ doing(c.work) }}</p>
+  {% else %}
+  <p class="actions">
+    <button type="submit" name="do" value="covers:{{ c.more_from }}">{{ "Draw them again" if c.outdated else "Draw six more" if c.small else "Draw six covers" }}</button>
+    {% if c.fetches %}<span class="small">The first time, this fetches Setart from {{ c.fetches }}, and what it needs to draw.</span>{% endif %}
+  </p>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{#- A picture of the user's own: sent as soon as it is chosen (REQ-REL-06). -#}
+{% macro upload(c) -%}
+{% set wrong = c.errors.get("picture", "") %}
+<div class="field whole">
+  <label for="finalize-picture">Your picture</label>
+  <input type="file" id="finalize-picture" name="picture" accept="image/*" data-most="{{ c.most }}" data-too-big="{{ c.too_big }}" aria-describedby="{% if wrong %}finalize-picture-wrong {% endif %}finalize-picture-hint"{% if wrong %} aria-invalid="true"{% endif %}>
+  {% if wrong %}<span class="wrong" id="finalize-picture-wrong">{{ wrong }}</span>{% endif %}
+  <span class="small" id="finalize-picture-hint">Its middle square is used, at up to 3000 x 3000 pixels.</span>
+</div>
+{% if c.picture %}<img class="own-picture" src="{{ c.picture }}" alt="Your picture" width="600" height="600">{% endif %}
+{% if c.picture_name %}<p>In use: {{ c.picture_name }}</p>{% endif %}
+{% for one in c.notes %}<p class="note">{{ one }}</p>{% endfor %}
+{%- endmacro %}
+
+{#- Words to copy whole, into a page elsewhere. -#}
+{% macro to_copy(key, label, text, lines=1) -%}
+<div class="field whole">
+  <span class="labelled"><label for="{{ key }}">{{ label }}</label> <button type="button" class="quiet" data-copy-from="{{ key }}" aria-label="Copy: {{ label }}">Copy</button></span>
+  {% if lines > 1 %}<textarea id="{{ key }}" rows="{{ lines }}" readonly>
+{{ text }}</textarea>{% else %}<input type="text" id="{{ key }}" value="{{ text }}" readonly>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- A button of its own form, beside what came of a release. -#}
+{% macro act(address, do, words) -%}
+<form class="inline" method="post" action="{{ address }}" hx-post="{{ address }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+  <button type="submit" name="do" value="{{ do }}">{{ words }}</button>
+</form>
+{%- endmacro %}
+
+{#- What came of a release (REQ-UX-18, step 8). -#}
+{% macro finished(r, address, offering=None, wrong="", key="finished", live=true) -%}
+<p><strong>{{ r.name }}</strong> is in {{ r.folder }} <span class="small">({{ when(r.when, r.when_iso) }})</span></p>
+{% if r.shows %}{{ act(address, "show", "Show in Finder") }}{% endif %}
+{% if wrong %}{{ problem(wrong) }}{% endif %}
+<p>{{ r.sound }}. {{ "Only an AIFF carries tags for a DJ’s player, so this has none." if not r.tagged else "Every CDJ since the first CDJ-2000 can play it." if not r.unsafe }}</p>
+{% for one in r.unsafe %}{{ problem("A club player would refuse it: " ~ one) }}{% endfor %}
+{% for one in r.notes %}<p class="note">{{ one }}</p>{% endfor %}
+{% if offering %}{{ working(offering, live) }}
+{% elif r.pull and r.pull.url %}<p>Its cover is offered to Setart: <a href="{{ r.pull.url }}" target="_blank" rel="noreferrer">{{ r.pull.url }}</a></p>
+{% elif r.pull %}<p class="note">Its cover wasn’t offered to Setart: {{ r.pull.why }}</p>
+{% if r.pull.failed %}{{ act(address, "offer", "Offer it again") }}{% endif %}
+{% endif %}
+<h3>For its Bandcamp page</h3>
+{{ to_copy(key ~ "-text", "Description", r.text, r.lines) }}
+{% if r.tags %}{{ to_copy(key ~ "-tags", "Tags", r.tags) }}{% endif %}
+{% if r.credits %}{{ to_copy(key ~ "-credits", "Credits", r.credits, 3) }}{% endif %}
 {%- endmacro %}

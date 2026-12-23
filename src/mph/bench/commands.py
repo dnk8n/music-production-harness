@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from mph.bench import feedback, jit, rerender, score
+from mph.bench import bundle, feedback, jit, rerender, score
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import db
 from mph.config import Config
@@ -154,7 +154,7 @@ def cmd_export(cfg: Config, runner: Runner, ids: Sequence[str], asked: Export) -
     """Exports the newest render of each take asked for, or the renders named,
     into ``asked.to``: as a bundle (REQ-FBK-09), or the delivered file alone.
     It renders nothing, and never writes into a source folder (REQ-CAT-01)."""
-    if refused := in_a_source(cfg, asked.to):
+    if refused := bundle.in_a_source(cfg, asked.to):
         print(refused, file=sys.stderr)
         return 2
     unknown = [b for b in ids if b not in score.available()]
@@ -165,17 +165,6 @@ def cmd_export(cfg: Config, runner: Runner, ids: Sequence[str], asked: Export) -
     with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
         done = [_export(cfg, runner, conn, benchmark_id, asked) for benchmark_id in ids]
     return 0 if all(done) else 1
-
-
-def in_a_source(cfg: Config, folder: Path) -> str:
-    """Why mph won't write into a folder: it is in a sample source, or ""
-    (REQ-CAT-01)."""
-    wanted = folder.expanduser().resolve()
-    for source in cfg.sources:
-        path = source.local_path
-        if path is not None and wanted.is_relative_to(path.expanduser().resolve()):
-            return f"{folder.expanduser()} is in the source {source.id}, which mph never writes to"
-    return ""
 
 
 def _chosen(cfg: Config, benchmark_id: str, asked: Export) -> list[dict[str, Any]]:
@@ -246,27 +235,10 @@ def _bundle_to(
     into: Path,
 ) -> Path:
     """Writes the take's bundle into ``into``, or names the one already there."""
-    from mph.bench import bundle  # noqa: PLC0415 - only an export needs it
-
     rendered = cfg.data_dir / RENDERS / str(report["id"]) / str(report["score_hash"])
     made = bundle.make(report, rendered, runner=runner, conn=conn, data_dir=cfg.data_dir)
-    target = place_for(into / made.name, rendered)
+    target = bundle.place_for(into / made.name, rendered)
     return target if target.exists() else bundle.write_folder(made, target)
-
-
-def place_for(target: Path, rendered: Path) -> Path:
-    """Where a take's bundle goes: the folder that this very take is in already, or
-    else one that isn't there yet, "name 2" and so on when others are."""
-    named, count = target, 1
-    while named.exists() and not _same_take(named, rendered):
-        count += 1
-        named = target.with_name(f"{target.name} {count}")
-    return named
-
-
-def _same_take(target: Path, rendered: Path) -> bool:
-    kept = target / "report.json"
-    return kept.is_file() and filecmp.cmp(kept, rendered / "report.json", shallow=False)
 
 
 def _copy_to(path: Path, target: Path) -> Path:

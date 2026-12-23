@@ -14,6 +14,7 @@ from starlette.testclient import TestClient
 
 from mph.app import demo, server
 from mph.bench import projects
+from tests.app import live
 from tests.app.conftest import ORIGIN, PORT
 
 pytestmark = [pytest.mark.macos, pytest.mark.req("REQ-APP-15")]
@@ -25,6 +26,7 @@ VIEWS = (
     "/benchmarks/BM-DEMO-01",
     "/benchmarks/BM-DEMOA-01",
     "/benchmarks/BM-DEMOB-50?take=synth-kit",
+    "/benchmarks/BM-DEMOT-05/finalize",
     "/search?q=pattern",
     "/search?q=pattern&page=2",
 )
@@ -40,9 +42,7 @@ def huge(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_every_view_is_ready_within_a_second(huge: Path) -> None:
     library = demo.opened(huge)
     projects.use(library.settings)
-    with TestClient(
-        server.create(server.Booth(library.lib, library.runner, PORT)), base_url=ORIGIN
-    ) as client:
+    with TestClient(server.create(live.booth(library, PORT)), base_url=ORIGIN) as client:
         client.get("/projects")  # templates are compiled once, at the first page
         took = {}
         for view in VIEWS:

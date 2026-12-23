@@ -59,7 +59,7 @@ def library(demo_made: Path, tmp_path: Path) -> demo.Demo:
 
 @pytest.fixture
 def booth(library: demo.Demo) -> server.Booth:
-    return server.Booth(library.lib, library.runner, PORT)
+    return live.booth(library, PORT)
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ def chrome() -> Iterator[Browser]:
 
 @pytest.fixture
 def served(library: demo.Demo) -> Iterator[Served]:
-    with live.serving(server.Booth(library.lib, library.runner, 0)) as url:
+    with live.serving(live.booth(library, 0)) as url:
         yield Served(url, library)
 
 

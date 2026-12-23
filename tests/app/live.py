@@ -10,7 +10,12 @@ from contextlib import contextmanager
 
 import uvicorn
 
-from mph.app import server
+from mph.app import demo, server
+
+
+def booth(library: demo.Demo, port: int) -> server.Booth:
+    """What Booth serves a demo library with."""
+    return server.Booth(library.lib, library.runner, port, library.cfg, home=library.home)
 
 
 @contextmanager

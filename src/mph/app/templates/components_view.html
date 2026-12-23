@@ -42,6 +42,24 @@
   {% endfor %}
 </section>
 
+<section aria-labelledby="c-release"><h2 id="c-release">Release forms</h2>
+  {% set r = view.release %}
+  <form method="post" action="/components">
+    <div class="fields">{% for f in r.fields %}{{ ui.field(f) }}{% endfor %}</div>
+    {{ ui.path(r.path, true) }}
+    {{ ui.choices("made-up-version", "Which version", [("render", "mph’s own render"), ("own", "One I finished myself")], "render", "Say which") }}
+    {{ ui.upload(r.upload) }}
+    {{ ui.working(r.working, live=false) }}
+  </form>
+  {% for words, key, cover in r.covers %}
+  <form method="post" action="/components"><h3>{{ words }}</h3>{{ ui.covers(cover, key=key, live=false) }}</form>
+  {% endfor %}
+  {% for words, key, result in r.finished %}
+  <h3>{{ words }}</h3>
+  {{ ui.finished(result, "/components", key=key, live=false) }}
+  {% endfor %}
+</section>
+
 <section aria-labelledby="c-lists"><h2 id="c-lists">Lists</h2>
   {{ ui.history(view.history, view.rated, 3) }}
   {{ ui.idea_list(view.ideas, "Ideas") }}

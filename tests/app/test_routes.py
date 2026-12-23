@@ -24,6 +24,7 @@ from mph.bench import feedback
 from mph.bench.storedzip import Sink
 from mph.catalogue import provenance
 from mph.proc import Result
+from tests.app import live
 from tests.app.conftest import FROM_A_PAGE, ORIGIN, PORT
 from tests.fakes import FakeRunner
 
@@ -38,6 +39,7 @@ PAGES = (
     "/benchmarks/BM-DEMO-02?take=renoise",
     "/benchmarks/BM-DEMO-03",
     "/benchmarks/BM-DEMOT-05",
+    "/benchmarks/BM-DEMOT-05/finalize?take=renoise",
     "/benchmarks/BM-DEMOX-01",
     "/search?q=demo",
     "/search?q=nothing+like+this",
@@ -281,7 +283,8 @@ def test_static_files_are_served_from_the_checkout_and_revalidated(client: TestC
 def test_pages_load_nothing_from_another_origin(client: TestClient) -> None:
     for address in PAGES:
         page = client.get(address).text
-        assert not re.search(r'(?:src|href|action)="(?:https?:)?//', page), address
+        loads = re.sub(r"<a [^>]*>", "", page)  # a link loads nothing until it is followed
+        assert not re.search(r'(?:src|href|action)="(?:https?:)?//', loads), address
         assert "<script>" not in page and " style=" not in page, address  # nothing inline
 
 
@@ -360,6 +363,19 @@ def test_a_big_body_is_refused_whether_or_not_it_says_its_length(client: TestCli
         content=pieces(),
     )
     assert streamed.status_code == 413
+
+
+@pytest.mark.req("REQ-APP-19")
+@pytest.mark.req("REQ-UX-18")
+def test_only_the_finalize_form_takes_a_picture(client: TestClient) -> None:
+    big = {"picture": ("mine.jpg", b"a" * (guard.MAX_PICTURE + guard.MB))}
+    there = client.post("/benchmarks/BM-DEMOT-05/finalize", headers=HTMX, files=big)
+    assert there.status_code == 413
+    assert "Booth takes at most 26 MB in one request here." in there.text
+    small = {"picture": ("mine.jpg", b"a" * guard.MAX_BODY)}
+    elsewhere = client.post("/components", headers=FROM_A_PAGE, files=small)
+    assert elsewhere.status_code == 413
+    assert "Booth takes at most 64 KB in one request here." in elsewhere.text
 
 
 @pytest.mark.req("REQ-APP-18")
@@ -541,7 +557,7 @@ def test_when_renoise_wont_open_the_take_says_why_next_to_its_button(
     library: demo.Demo,
 ) -> None:
     failing = FakeRunner(responses={"open": Result(1, stderr="Renoise isn't installed")})
-    booth = server.Booth(library.lib, failing, PORT)
+    booth = server.Booth(library.lib, failing, PORT, library.cfg)
     with TestClient(server.create(booth), base_url=ORIGIN) as client:
         answer = client.post(
             "/benchmarks/BM-DEMO-01/renoise", headers=HTMX, data={"take": "renoise"}
@@ -747,7 +763,7 @@ def test_a_save_stops_making_the_file_when_the_browser_stops() -> None:
 @pytest.mark.req("REQ-APP-15")
 @pytest.mark.req("REQ-APP-05")
 def test_the_page_of_a_long_list_is_in_its_address(big: demo.Demo) -> None:
-    with TestClient(server.create(server.Booth(big.lib, big.runner, PORT)), base_url=ORIGIN) as c:
+    with TestClient(server.create(live.booth(big, PORT)), base_url=ORIGIN) as c:
         second = c.get("/projects/demo-many-benchmarks?page=2").text
         assert "Page 2 of 2: 51 to 51 of 51" in second
         assert '<a href="/projects/demo-many-benchmarks" rel="prev">Previous page</a>' in second

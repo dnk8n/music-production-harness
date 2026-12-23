@@ -24,6 +24,7 @@ VIEWS = (
     "/benchmarks/BM-DEMO-01?take=fresh-take",
     "/benchmarks/BM-DEMO-02?take=renoise",
     "/benchmarks/BM-DEMOT-05",
+    "/benchmarks/BM-DEMOT-05/finalize?take=renoise",
     "/benchmarks/BM-DEMOX-01",
     "/search?q=demo",
     "/search?q=nothing+like+this",

@@ -18,6 +18,7 @@
     <h3 id="take-heading">{{ t.name }} <span class="title">{{ t.title }}</span></h3>
     {{ ui.badges(t.badges) }}
     {% if t.missing %}{{ ui.gone(t.missing, t.name) }}{% endif %}
+    {% if t.finalize and not t.rendered %}<p class="actions"><a class="button" href="{{ t.finalize }}">Finalize</a></p>{% endif %}
     {% if t.rendered %}
     <p class="actions">
       {% if t.play %}{{ ui.play(t.play, "Play " ~ t.name) }}
@@ -29,6 +30,7 @@
          title="Save just the take's delivered file">audio only</a>
       <span class="small" data-saved></span>
       {% endif %}
+      {% if t.finalize %}<a class="button" href="{{ t.finalize }}" title="Make it into a release: tagged for a DJ’s player, with its cover and the text for its Bandcamp page">Finalize</a>{% endif %}
     </p>
     {% if t.renoise %}
     <form class="inline" method="post" action="/benchmarks/{{ view.id }}/renoise"

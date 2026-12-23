@@ -31,6 +31,7 @@ class Step:
     words: tuple[str, ...]  # after ``mph``
     doing: str  # what it does, for the page
     needed: bool = True  # whether the job has failed when this can't be done
+    fine: tuple[int, ...] = (0,)  # the exit codes that say it was done
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +112,7 @@ class Jobs:
         with self._lock:
             job.doing = step.doing
         done = self._runner.follow([*self._mph, *step.words], lambda line: self._hear(job, line))
-        if done.ok:
+        if done.code in step.fine:
             return True
         LOG.error("mph %s ended with %s:\n%s", " ".join(step.words), done.code, _all_of(done))
         for line in done.stderr.splitlines():  # it couldn't start, or took too long

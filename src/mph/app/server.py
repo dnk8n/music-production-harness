@@ -14,7 +14,7 @@ import queue
 import re
 import socket
 import threading
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from logging.handlers import RotatingFileHandler
@@ -25,7 +25,7 @@ from urllib.parse import quote
 import uvicorn
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import FormData
+from starlette.datastructures import FormData, UploadFile
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import (
@@ -41,10 +41,12 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from mph import __version__
-from mph.app import audio, components, guard, pages, views
-from mph.bench import feedback, projects, ratings, score
+from mph.app import audio, components, finalize, finalize_form, guard, pages, views
+from mph.app.jobs import Jobs
+from mph.bench import feedback, projects, ratings, releases, score
 from mph.bench.storedzip import Sink
 from mph.catalogue import provenance
+from mph.config import Config
 from mph.proc import Runner
 from mph.renoise import bridge
 
@@ -66,11 +68,19 @@ class Booth:
     lib: views.Library
     runner: Runner
     port: int
-    decodes: audio.Decodes = field(init=False)
+    cfg: Config
+    slow: Runner | None = None  # for work that takes minutes; ``runner`` when there is none
+    mph: Sequence[str] = ("mph",)  # what starts this very mph, for that work (REQ-APP-26)
+    home: Path = field(default_factory=Path.home)
     decode_limit: int = audio.DECODE_CACHE_MB * 1024 * 1024
+    decodes: audio.Decodes = field(init=False)
+    desk: finalize.Desk = field(init=False)
 
     def __post_init__(self) -> None:
         self.decodes = audio.Decodes(self.runner, self.decode_limit)
+        slow = self.slow or self.runner
+        jobs = Jobs(slow, self.mph)
+        self.desk = finalize.Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home)
 
 
 def page(template: str, view: Any, status: HTTPStatus = HTTPStatus.OK, **context: Any) -> Response:
@@ -301,6 +311,103 @@ async def open_in_renoise(request: Request) -> Response:
     return await _benchmark(request, benchmark_id, take, status=f"Opening {name} in Renoise.")
 
 
+# --- finalizing a track (REQ-UX-18, REQ-APP-26) ------------------------------------------
+
+
+async def _finalizing(request: Request) -> tuple[finalize.Desk, score.Score, str] | Response:
+    """The track and the take that an address is for, or the answer when it is another's:
+    a block of a track is finalized as its whole track."""
+    desk, asked = booth(request).desk, request.path_params["benchmark_id"]
+    track = await run_in_threadpool(finalize.track_of, asked)
+    if isinstance(track, views.Missing):
+        return missing(track)
+    if track.id != asked:
+        there = views.finalize_href(track.id, _take(request))
+        return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
+    return desk, track, finalize.take_of(desk, track, _take(request))
+
+
+async def finalize_page(request: Request) -> Response:
+    found = await _finalizing(request)
+    return found if isinstance(found, Response) else await _finalize_view(*found)
+
+
+async def _finalize_view(
+    desk: finalize.Desk, track: score.Score, take: str, went: finalize.Went | None = None
+) -> Response:
+    try:
+        view = await run_in_threadpool(finalize.view, desk, track, take, went)
+    except releases.ReleaseError as exc:
+        LOG.error("%s can't be finalized: %s", track.id, exc)
+        return problem_page(
+            HTTPStatus.INTERNAL_SERVER_ERROR,
+            "This release can't be read",
+            f"What was typed for {track.id} before can't be read: {releases.FILE} in "
+            f"data_dir/releases/{track.id} was changed by something else.",
+        )
+    saved = went is None or went.saved
+    code = HTTPStatus.OK if saved else HTTPStatus.UNPROCESSABLE_ENTITY
+    return page("finalize.html", view, code)
+
+
+async def _sent(request: Request) -> finalize_form.Sent:
+    """The form, and the picture that came with it."""
+    async with request.form() as form:
+        fields = {name: value for name, value in form.multi_items() if isinstance(value, str)}
+        given, picture = form.get("picture"), None
+        if isinstance(given, UploadFile) and given.size:
+            picture = finalize_form.Picture(given.filename or "", await given.read())
+    return finalize_form.Sent(fields, picture)
+
+
+async def finalize_act(request: Request) -> Response:
+    """One button of the form (REQ-UX-18): the whole form is saved, whatever it does."""
+    found = await _finalizing(request)
+    if isinstance(found, Response):
+        return found
+    try:
+        went = await run_in_threadpool(finalize_form.act, *found, await _sent(request))
+    except releases.ReleaseError:
+        went = None  # the page says what is wrong
+    desk, track, take = found
+    if went is not None and not went.errors and not request.headers.get("hx-request"):
+        there = views.finalize_href(track.id, take)
+        return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
+    return await _finalize_view(desk, track, take, went)
+
+
+WHOLE_PAGE = {"HX-Retarget": "#main", "HX-Reselect": "#main", "HX-Reswap": "outerMorph"}
+
+
+async def finalize_progress(request: Request) -> Response:
+    """How long work goes, asked every second: its part of the page while it runs, and all
+    of the page once it has ended."""
+    found = await _finalizing(request)
+    if isinstance(found, Response):
+        return found
+    kind = request.path_params["kind"]
+    if (part := await run_in_threadpool(finalize.progress, *found, kind)) is not None:
+        body = pages.render("finalize_progress.html", part=part)
+        return HTMLResponse(body, headers={"Cache-Control": "no-store"})
+    desk, track, take = found
+    went = finalize.Went(await run_in_threadpool(finalize.ended, desk, track, kind))
+    whole = await _finalize_view(desk, track, take, went)
+    whole.headers.update(WHOLE_PAGE)
+    return whole
+
+
+async def finalize_cover(request: Request) -> Response:
+    """A cover to choose from, or the user's own picture."""
+    found = await _finalizing(request)
+    if isinstance(found, Response):
+        return found
+    desk, track, _ = found
+    path = await run_in_threadpool(finalize.picture, desk, track, request.path_params["name"])
+    if path is None:
+        return problem_page(HTTPStatus.NOT_FOUND, "No such cover", "Draw the covers again.")
+    return FileResponse(path, headers={"Cache-Control": "no-store"})
+
+
 # --- audio and saved copies (REQ-APP-19, REQ-FBK-09) ------------------------------------
 
 
@@ -510,16 +617,17 @@ def _checked(scope: Scope, port: int) -> guard.Refusal | None:
 
 
 class _Bounded:
-    """A request's body, refused once it grows past ``guard.MAX_BODY`` (REQ-APP-19)."""
+    """A request's body, refused once it grows past what its address takes (REQ-APP-19)."""
 
-    def __init__(self, receive: Receive) -> None:
+    def __init__(self, receive: Receive, most: int) -> None:
         self.receive = receive
+        self.most = most
         self.taken = 0
 
     async def __call__(self) -> Message:
         message = await self.receive()
         self.taken += len(message.get("body", b""))
-        if self.taken > guard.MAX_BODY:  # answered by ``too_big``
+        if self.taken > self.most:  # answered by ``too_big``
             raise HTTPException(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         return message
 
@@ -546,7 +654,7 @@ class Guarded:
         if refusal is not None:
             await refuse(scope["path"], refusal)(scope, receive, sending)
             return
-        await self.app(scope, _Bounded(receive), sending)
+        await self.app(scope, _Bounded(receive, guard.most(scope["path"])), sending)
 
 
 async def not_found(request: Request, exc: Exception) -> Response:
@@ -559,7 +667,7 @@ async def not_found(request: Request, exc: Exception) -> Response:
 
 async def too_big(request: Request, exc: Exception) -> Response:
     """A body that grew past the limit while it was read (REQ-APP-19)."""
-    return refuse(request.url.path, guard.too_big())
+    return refuse(request.url.path, guard.too_big(request.url.path))
 
 
 async def server_error(request: Request, exc: Exception) -> Response:
@@ -581,6 +689,10 @@ def create(state: Booth) -> App:
         Route("/benchmarks/{benchmark_id}", benchmark_page),
         Route("/benchmarks/{benchmark_id}/ratings", rate, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/renoise", open_in_renoise, methods=["POST"]),
+        Route("/benchmarks/{benchmark_id}/finalize", finalize_page),
+        Route("/benchmarks/{benchmark_id}/finalize", finalize_act, methods=["POST"]),
+        Route("/benchmarks/{benchmark_id}/finalize/progress/{kind}", finalize_progress),
+        Route("/benchmarks/{benchmark_id}/finalize/covers/{name}", finalize_cover),
         Route("/search", search_page),
         Route("/components", components_page, methods=["GET", "POST"]),
         Route("/components/tone.wav", tone),

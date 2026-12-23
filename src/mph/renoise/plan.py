@@ -130,7 +130,7 @@ class Synth:
 class Setting:
     """One parameter of a plug-in, set to the value it shows (REQ-REN-13), in
     the units a mixer device's settings use (REQ-REN-10): "Hz", "ms", "dB",
-    "%", "number", "choice" (its text), "fraction" of its range or "raw"."""
+    "%", "ratio", "number", "choice" (its text), "fraction" of its range or "raw"."""
 
     name: str
     value: float | str

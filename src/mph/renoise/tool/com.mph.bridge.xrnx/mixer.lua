@@ -3,16 +3,16 @@
 --
 -- The plan names each device, its role and its parameters. A parameter's value
 -- is given as Renoise shows it: a frequency ("Hz"), a level ("dB"), a time
--- ("ms"), a percentage ("%"), a plain number, a choice's text, a fraction of
--- its range, a raw value, or a send track's name. The value that shows it is
--- found from a table of what the parameter shows across its range, so
--- Renoise's own scales needn't be known; a number is only read in its own
--- unit, so a level is never taken from a percentage. A setting that isn't a
--- parameter (a #Send's mode, a filter's model) is a "preset" setting: an XML
--- tag in the device's preset data. An optional setting may be missing, and an
--- optional preset setting may also keep Renoise's own value if Renoise won't
--- take the one asked for; the result file shows what it kept. Automation is
--- written the same way, pattern by pattern.
+-- ("ms"), a percentage ("%"), a compressor's ratio ("ratio"), a plain number, a
+-- choice's text, a fraction of its range, a raw value, or a send track's name.
+-- The value that shows it is found from a table of what the parameter shows
+-- across its range, so Renoise's own scales needn't be known; a number is only
+-- read in its own unit, so a level is never taken from a percentage. A setting
+-- that isn't a parameter (a #Send's mode, a filter's model) is a "preset"
+-- setting: an XML tag in the device's preset data. An optional setting may be
+-- missing, and an optional preset setting may also keep Renoise's own value if
+-- Renoise won't take the one asked for; the result file shows what it kept.
+-- Automation is written the same way, pattern by pattern.
 --
 --   mix = { tracks = { { devices, automation }, ... }, -- one per sequencer track
 --           sends = { { name, devices, automation }, ... }, -- send tracks
@@ -50,6 +50,7 @@ local UNITS = {
   ms = { ms = 1, s = 1000, sec = 1000, secs = 1000 },
   dB = { db = 1 },
   ["%"] = { ["%"] = 1 },
+  ratio = { [":1"] = 1 },
   number = { [""] = 1 },
 }
 

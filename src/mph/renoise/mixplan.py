@@ -140,9 +140,9 @@ class Curve:
 
 def param(names: Sequence[str], value: Data, unit: str, *, optional: bool = False) -> Param:
     """One parameter setting. ``unit`` says how the tool finds the value: by
-    what Renoise shows (Hz, dB, ms, % or a plain number, read only in that
-    unit), a choice's text, a fraction of the range, a raw value, a send
-    track's name, or ``preset``: a setting in the device's preset data, by
+    what Renoise shows (Hz, dB, ms, %, a ratio's ":1" or a plain number, read
+    only in that unit), a choice's text, a fraction of the range, a raw value, a
+    send track's name, or ``preset``: a setting in the device's preset data, by
     its XML tag."""
     found: Param = {"names": list(names), "value": value, "unit": unit}
     if optional:
@@ -495,7 +495,7 @@ def bus_compressor(own: Compressor) -> Device:
     keeps Renoise's default. It is part of the mix that reaches the Maximizer."""
     params = [
         param(THRESHOLD, own.threshold, "dB"),
-        param(RATIO, own.ratio, "number"),
+        param(RATIO, own.ratio, "ratio"),
         param(ATTACK, own.attack_ms, "ms"),
         param(RELEASE, own.release_ms, "ms"),
         param(MAKEUP, own.makeup, "dB"),

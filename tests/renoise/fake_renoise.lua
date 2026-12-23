@@ -64,6 +64,10 @@ local function decibels(value) -- already in dB, as the Maximizer's and the Bus 
   return string.format("%.3f dB", value)
 end
 
+local function to_one(value) -- a compressor's ratio
+  return string.format("%.3f :1", value)
+end
+
 local function plain_ms(value) -- already in ms
   return string.format("%.3f ms", value)
 end
@@ -198,7 +202,7 @@ local DEVICES = {
   ["Audio/Effects/Native/Bus Compressor"] = function()
     return {
       { "Threshold", -60, 0, -12, 0, decibels },
-      { "Ratio", 1, 20, 1.25, 0, number },
+      { "Ratio", 1, 20, 1.25, 0, to_one },
       { "Attack", 0.1, 1000, 0.5, 0, plain_ms },
       { "Release", 1, 2000, 50, 0, plain_ms },
       { "Makeup", 0, 30, 0, 0, decibels },

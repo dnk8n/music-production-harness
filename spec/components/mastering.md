@@ -55,9 +55,9 @@ with the compressor and without it.
   for warmth do: 2 to 1 or a little more, an attack of 30 to 50 ms that lets
   a hit through, a release of about 250 ms, and about 2 dB of reduction
   (docs/research/warmth-and-depth.md, 2026-12-23). Renoise 3.5.4's Bus
-  Compressor shows its threshold from -60 to 0 dB, ratio 1 to 20, attack 0.1 to
-  1,000 ms, release 1 to 2,000 ms, makeup 0 to 30 dB and knee 0 to 30 dB
-  (Dean's Mac, 2026-12-23). Dean asked for the free remix to be
+  Compressor shows its threshold from -60 to 0 dB, ratio 1 to 20 ("2.000 :1"),
+  attack 0.1 to 1,000 ms, release 1 to 2,000 ms, makeup 0 to 30 dB and knee 0 to
+  30 dB (Dean's Mac, 2026-12-23). Dean asked for the free remix to be
   finished with "some final mastering", ready to post (2026-12-12). Renoise
   3.5.4's Maximizer shows Boost 0 to 18 dB and Ceiling -6 to +3 dB, as
   renoise-check read it on Dean's Mac (2026-12-12); a ceiling over 0 dB

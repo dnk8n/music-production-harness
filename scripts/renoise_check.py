@@ -107,6 +107,7 @@ UNITS = {  # what may follow a number in each unit, and its scale, as mixer.lua 
     "ms": {"ms": 1.0, "s": 1000.0, "sec": 1000.0, "secs": 1000.0},
     "dB": {"db": 1.0},
     "%": {"%": 1.0},
+    "ratio": {":1": 1.0},
     "number": {"": 1.0},
 }
 ON, OFF = {"on", "enabled", "yes", "true"}, {"off", "disabled", "no", "false"}  # as mixer.lua
@@ -416,7 +417,7 @@ def mismatch(setting: dict[str, Any], shows: dict[str, str]) -> str:
         ok = same_choice(str(wanted), text)
     elif unit == "send":  # Renoise shows the send track's number, from 0
         ok = same_choice(str(wanted), text) or text.strip() == str(value["index"])
-    elif unit in ("Hz", "ms", "%", "number"):
+    elif unit in ("Hz", "ms", "%", "ratio", "number"):
         found = shown_number(text, unit)
         slack = max(
             SHOWN_SLACK.get(unit, 0.0) * abs(value),

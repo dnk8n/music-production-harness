@@ -215,14 +215,13 @@ uv run mph bench render BM-DRUM-01 --variant synth-kit --stems   # just one take
 ```
 
 From a fresh clone with no samples and no Renoise, `render --all` took
-8 minutes in a cloud copy (2026-12-13): 53 SuperCollider takes of 19
-benchmarks passed every check, and the 33 Renoise takes were skipped. Acid
-clave, made since, adds about 5 minutes, and BM-DRUM-09 seconds. Five
-benchmarks say what they need instead, and the command exits 1 for them:
-remix 1 itself (BM-LTDJ-01 to 05) plays stems of the song, which you make
-from your own copy (its README says how). Drums with no samples play
-SuperCollider's synths, the breakbeat of BM-DRUM-09 too, so they sound like
-a drum machine until you add yours.
+12 minutes in a cloud copy that was busy with other work (2026-12-23): 59
+SuperCollider takes of 23 benchmarks passed every check of a trial, and the 35
+Renoise takes were skipped. Five benchmarks say what they need instead, and
+the command exits 1 for them: remix 1 itself (BM-LTDJ-01 to 05) plays stems of
+the song, which you make from your own copy (its README says how). Drums with
+no samples play SuperCollider's synths, the breakbeat of BM-DRUM-09 too, so
+they sound like a drum machine until you add yours.
 
 A project with no benchmarks yet holds a plan: `mph projects show` lists
 the benchmarks its spec section describes that have no score yet.

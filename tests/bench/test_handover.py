@@ -243,6 +243,9 @@ def test_any_file_can_be_asked_about(
     out = capsys.readouterr().out
     assert "48 kHz, 24-bit AIFF, 0:" in out and "no artwork" in out
     assert "title           Night bus (Club master)" in out and "✓ every CDJ" in out
+    older = b"ID3" + bytes([2, 0, 0, 0, 0, 0, 0])
+    assert check(aiff.tagged(file, tmp_path / "older.aiff", older)) == 0
+    assert "a tag in an older form (ID3v2.2)" in capsys.readouterr().out
     assert check(tmp_path / "gone.aiff") == 2
     file.write_bytes(b"RIFF----WAVE")
     assert check(file) == 1 and "isn't a plain AIFF" in capsys.readouterr().out

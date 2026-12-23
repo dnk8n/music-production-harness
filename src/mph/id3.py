@@ -4,7 +4,8 @@ REQ-MST-12).
 Version 2.3, plain: no padding, no extended header, nothing scrambled. Each text is in
 Latin-1 where it can be, which every player reads, and in UTF-16 where it can't.
 ``read`` reads back what ``write`` writes, and enough of 2.4 to say what is in a file
-that another program tagged.
+that another program tagged. Of a tag in the older 2.2, whose frames are laid out in
+another way, it says only that it is one.
 """
 
 from __future__ import annotations
@@ -75,6 +76,8 @@ def read(data: bytes) -> Tag:
     if len(data) < HEAD.size or data[:3] != b"ID3":
         raise TagError("its tag isn't an ID3 one")
     _, version, _, _, size = HEAD.unpack_from(data)
+    if version < VERSION:
+        return Tag(version=version)
     end = min(len(data), HEAD.size + _from_syncsafe(size))
     texts, artwork, at = {}, b"", HEAD.size
     while at + FRAME.size <= end and data[at] != 0:  # a zero starts the padding

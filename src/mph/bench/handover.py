@@ -297,7 +297,9 @@ def cmd_check(file: Path) -> int:
         fields = {frame: name for name, frame in release.FRAMES.items()}
         for frame, value in tag.texts.items() if tag else ():
             print(f"  {fields.get(frame, frame).replace('_', ' '):<15} {value}")
-        if tag is None or not tag.artwork:
+        if tag is not None and tag.version < id3.VERSION:
+            print(f"  a tag in an older form (ID3v2.{tag.version}), which mph doesn't read")
+        elif tag is None or not tag.artwork:
             print("  no tag" if tag is None else "  no artwork")
     for problem in unsafe:
         print(f"  ✗ {problem}")

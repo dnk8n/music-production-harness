@@ -19,6 +19,7 @@ from typing import BinaryIO
 from mph import id3, jpeg
 
 HEAD = struct.Struct(">4sI")  # a chunk's name, and how many bytes follow
+STORED = struct.Struct(">hIhHQ")  # COMM: channels, frames, bits, and the rate as a float
 TAG = b"ID3 "
 SOUND = b"SSND"
 FORMAT = b"COMM"
@@ -88,7 +89,10 @@ def sound(path: Path) -> Sound:
         raise AiffError(f"{path.name} has no COMM chunk")
     with path.open("rb") as file:
         file.seek(found.at)
-        channels, frames, bits, exponent, mantissa = struct.unpack(">hIhHQ", file.read(18))
+        said = file.read(STORED.size)
+    if len(said) < STORED.size:
+        raise AiffError(f"{path.name} ends in the middle of a chunk")
+    channels, frames, bits, exponent, mantissa = STORED.unpack(said)
     return Sound(channels, frames, bits, round(mantissa * 2.0 ** (exponent - EXPONENT_BIAS)))
 
 

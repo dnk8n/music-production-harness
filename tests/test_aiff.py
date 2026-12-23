@@ -113,6 +113,18 @@ def test_what_a_cdj_would_refuse_is_said(tmp_path: Path) -> None:
     bare = tmp_path / "bare.aiff"
     bare.write_bytes(b"FORM" + struct.pack(">I", 4) + b"AIFF")
     assert "has no COMM chunk" in aiff.unsafe(bare)[0]
+    bare.write_bytes(b"FORM" + struct.pack(">I", 16) + b"AIFFCOMM" + struct.pack(">Ihh", 18, 2, 0))
+    assert "ends in the middle of a chunk" in aiff.unsafe(bare)[0]
+
+
+@pytest.mark.req("REQ-MST-13")
+def test_a_tag_in_an_older_form_is_no_problem(tmp_path: Path) -> None:
+    """ID3v2.2, whose frames have three-letter names: players read it, and mph only says so."""
+    frame = b"TT2" + (4).to_bytes(3, "big") + b"\0Old"
+    old = b"ID3" + bytes([2, 0, 0, 0, 0, 0, len(frame)]) + frame
+    file = aiff.tagged(rendered(tmp_path), tmp_path / "old.aiff", old)
+    assert aiff.tag_of(file) == id3.Tag(version=2)
+    assert aiff.unsafe(file) == []
 
 
 @pytest.mark.req("REQ-MST-13")

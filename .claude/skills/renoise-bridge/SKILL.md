@@ -91,7 +91,9 @@ Renoise shows them.
   at its threshold, then turns the whole signal down by its ceiling, so the
   ceiling isn't limiting: a master at -2 dB measured exactly 0.5 dB under the
   same one at -1.5, at every boost. True peaks go over the ceiling (0.1 to 2.3 dB,
-  more with more boost), so it sits under the true-peak limit by that. Its role
+  more with more boost), so it sits under the true-peak limit by that. Holding a
+  kick hard, it moves the middle of the wave off zero (-52 dBFS on BM-MST-01),
+  and mph centres the finished render, so the saved song plays without that. Its role
   is `limit`, and the null test's two renders (mode `null`) leave it off:
   working hard, it turns the tiny differences between two renders into
   large ones (the free remix's club master nulled at -60.4 dBFS at boost

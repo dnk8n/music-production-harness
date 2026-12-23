@@ -293,9 +293,13 @@ def _renoise(report: Mapping[str, Any]) -> str:
         if chancy
         else ""
     )
+    finished = ""
+    if report.get("mastering"):  # what mph does once Renoise is done (REQ-MST-01, REQ-MST-09)
+        did = " and ".join(filter(None, (_stages(report), "put the middle of its wave on zero")))
+        finished = f" It renders the master as it was before mph {did}."
     return (
         f"## Open it in Renoise\n\nOpen `{song}` in Renoise 3.5 or later to play it, change "
-        f"it by hand and render it. Its samples are inside the song.{needs}{chance}"
+        f"it by hand and render it. Its samples are inside the song.{needs}{chance}{finished}"
     )
 
 

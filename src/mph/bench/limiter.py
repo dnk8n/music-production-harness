@@ -17,7 +17,8 @@ rounds those off, so a short peak costs the sound around it nothing.
 A kick swings further one way than the other, so holding its peaks moves the
 middle of the wave off zero (DC). The master is centred again, one last pass
 of the limiter holds the peaks that this moved, and what little that pass
-shifts is centred too.
+shifts is centred too. Renoise's Maximizer does the same to a kick, so a master
+that comes out of Renoise is centred as well (REQ-MST-01).
 
 The boost into the limiter isn't the score's, which was set for Renoise's
 Maximizer and would land somewhere else through another limiter. Measurement

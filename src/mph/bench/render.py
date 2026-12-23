@@ -1724,6 +1724,15 @@ class Worked:
     # the loudest 3 seconds, where that is known
 
 
+def out_of_renoise(master: audio.Audio, own: Mastering, rate: int) -> audio.Audio:
+    """What mph does to a master once Renoise has finished it: its low end is summed to
+    mono (REQ-MST-09), and the middle of its wave is put back on zero, which the
+    Maximizer moves as mph's own limiter does when it holds a kick (REQ-MST-01)."""
+    if own.mono_below:
+        master = mastering.mono_below(master, rate, own.mono_below)
+    return limiter.centred(master, rate)
+
+
 def _mastered(
     rendered: Rendered, own: Mastering, engine: str, rate: int, settings: AudioPolicy
 ) -> tuple[Rendered, Worked]:
@@ -1735,12 +1744,15 @@ def _mastered(
     its Maximizer. The null test keeps the master from before all of it, as a
     Renoise take's keeps the master from before the Maximizer (REQ-AUD-05)."""
     steady = rendered.master if rendered.steady is None else rendered.steady
-    if engine == "renoise" or own.loudness is None:
+    if engine == "renoise":
         worked = Worked(held_db=_held_in_renoise(rendered, own, rate))
+        done = out_of_renoise(rendered.master, own, rate)
+        return replace(rendered, master=done, steady=steady), worked
+    if own.loudness is None:  # an excerpt, whose boost its whole track would have to find
         if own.mono_below:
             summed = mastering.mono_below(rendered.master, rate, own.mono_below)
             rendered = replace(rendered, master=summed, steady=steady)
-        return rendered, worked
+        return rendered, Worked()
     asked = mastering.Asked(own.mono_below, own.warmth, own.glue)
     ready, glued = mastering.master(rendered.master, rate, asked)
     chain = limiter.Chain.of(

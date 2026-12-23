@@ -14,6 +14,7 @@ them:
 | Bus compressor | `glue`, `compressor` | mph, `glue` dB off the loudest part (REQ-MST-10) | Renoise's Bus Compressor, set as `compressor` says (REQ-MST-01) |
 | Clipper | `clipper` | mph (REQ-MST-10) | none |
 | Limiter | `maximizer`, `loudness`, `true_peak`, `settle` | mph (REQ-MST-08) | Renoise's Maximizer (REQ-MST-01) |
+| Middle of the wave on zero | always | mph's limiter (REQ-MST-08) | mph, on the finished render (REQ-MST-01) |
 | Trim, rate, dither | | the delivery (REQ-MST-05, REQ-AUD-03) | the same |
 | Checks, tags, handing over | | `mph deliver` (REQ-MST-02, REQ-MST-03, REQ-MST-12) | the same |
 
@@ -35,11 +36,16 @@ The ceiling turns the whole master down once the limiting is done: the Maximizer
 holds sample peaks at full scale, its threshold, and then lowers everything by
 the ceiling. Peaks between samples go over it, further the harder the Maximizer
 works, so it sits under the true-peak limit by as much as they need and no
-more, since a lower one only asks for more boost. Stems are rendered without
-the Maximizer, as without the master strip (REQ-REN-03), and so are the null
-test's two renders, which keep the strip (REQ-AUD-05). An excerpt keeps its
-track's Maximizer, so it sounds as it does in the master. A SuperCollider take
-has no Maximizer: mph's own limiter masters it instead (REQ-MST-08).
+more, since a lower one only asks for more boost. Holding a kick, it moves the
+middle of the wave off zero, as mph's own limiter does (REQ-MST-08), and the
+strip's high-pass comes before it. So mph centres a master that Renoise has
+finished in the same way, beside summing its low end (REQ-MST-09).
+
+Stems are rendered without the Maximizer, as without the master strip
+(REQ-REN-03), and so are the null test's two renders, which keep the strip
+(REQ-AUD-05). An excerpt keeps its track's Maximizer, so it sounds as it does in
+the master. A SuperCollider take has no Maximizer: mph's own limiter masters it
+instead (REQ-MST-08).
 
 A loud master shouldn't ask the Maximizer for all of its loudness: the mix
 and the strip's EQ clean the low end first, and a gentle bus compressor can
@@ -73,12 +79,14 @@ the compressor and without it.
   true peaks alike, at each of seven boosts from 0 to 18 dB. With no boost there
   was nothing to hold, and it came out quieter by its ceiling all the same.
   Behind a compressor its true peaks went 0.1 dB over the ceiling at a boost of
-  6 dB, 0.4 at 12 and 0.7 at 18 (Dean's Mac, 2026-12-23). `held_db` looks where the
+  6 dB, 0.4 at 12 and 0.7 at 18 (Dean's Mac, 2026-12-23). At 12 dB of boost it left
+  BM-MST-01 with the middle of its wave at -52 dBFS, which failed REQ-MST-03 on
+  an otherwise finished master. `held_db` looks where the
   mix was loudest going in, not coming out: the loudest part of what comes out
   moves as a track is pressed, and there a compressor at -24 dB seemed to take
   less than one at -20.
-- **Verify:** test (the tool sets both devices as the score says; renoise-check
-  in real Renoise)
+- **Verify:** test (the tool sets both devices as the score says, and a held kick
+  leaves mph centred; renoise-check in real Renoise)
 
 ### REQ-MST-02: One command hands over a finished track
 `mph deliver <benchmark id> [--variant TAKE] [--to FOLDER]` makes the copy of a
@@ -173,8 +181,10 @@ delivered as REQ-AUD-03 says, 48 kHz / 24-bit AIFF, which every CDJ from the
 
 A streaming master is optional, for a track that goes to streaming
 services: a variant with `engine = "renoise"` whose `master` table replaces
-the Maximizer, the loudness and the true-peak limit, like `master = {
-maximizer = { boost = 5, ceiling = -2 }, loudness = -14, true_peak = -1 }`.
+the compressor, the Maximizer, the loudness and the true-peak limit, like
+`master = { maximizer = { boost = 5, ceiling = -2 }, loudness = -14,
+true_peak = -1 }`. The two devices are measured together (REQ-MST-01), so this
+one has no compressor, whatever the score's own master has.
 A variant's master needs the score's `[master]` to have a Maximizer to
 replace, and it plays the score's own parts, with their chances, through
 the score's own master strip. Each master is checked on its own

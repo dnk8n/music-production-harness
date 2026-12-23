@@ -16,7 +16,7 @@ measurement finds the setting that takes it: a mix arrives here at any level,
 so a threshold written in a score would do nothing to one and squash another.
 A Renoise take has its own devices for this on its master track, and only its
 low end is summed here, since nothing on Renoise's master splits a mix by
-frequency.
+frequency (``render.out_of_renoise``, which centres the master too).
 """
 
 from __future__ import annotations

@@ -3,6 +3,7 @@ loudness (spec/components/mastering.md, REQ-MST-08)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,8 @@ import pyloudnorm
 import pytest
 from scipy import signal
 
-from mph.bench import audio, checks, limiter, render, score
+from mph.bench import audio, checks, limiter, mastering, render, score
+from mph.config import AudioPolicy
 from tests.bench.test_mastering import CLUB_FIRST, SC, mastered
 from tests.bench.test_render import cfg_for, runner
 
@@ -127,6 +129,28 @@ def test_holding_a_lopsided_kicks_peaks_leaves_the_master_centred() -> None:
     sub = 0.5 * np.sin(2 * np.pi * 30 * t)[:, None].repeat(2, axis=1)
     middle = slice(RATE, -RATE)  # a second in from either end, where the wave stops
     assert np.allclose(limiter.centred(sub, RATE)[middle], sub[middle], atol=1e-4)
+
+
+@pytest.mark.req("REQ-MST-01")
+@pytest.mark.req("REQ-MST-03")
+@pytest.mark.req("REQ-MST-09")
+def test_a_kick_that_renoises_maximizer_held_leaves_mph_centred() -> None:
+    """It moves the middle of the wave too, after the strip's high-pass, so nothing in
+    Renoise puts it back."""
+    kicks = limiter.centred(beat(), RATE)
+    own = score.Mastering(12.0, -0.7, -8.0, mono_below=120.0)
+    held = np.clip(kicks * 10 ** (12 / 20), -1, 1) * 10 ** (-0.7 / 20)
+    assert audio.offset_db(held) > checks.DC_LIMIT_DBFS
+    made = render.Rendered(master=held, steady=kicks)
+    out, worked = render._mastered(made, own, "renoise", RATE, AudioPolicy(RATE, RATE, 24, "aiff"))
+    assert audio.offset_db(out.master) < checks.DC_LIMIT_DBFS - 10.0
+    summed = mastering.mono_below(held, RATE, 120.0)  # and its low end is one
+    assert np.array_equal(out.master, limiter.centred(summed, RATE))
+    # What it is compared with, and what the Maximizer held, are from before all that.
+    assert out.steady is kicks
+    assert worked.held_db == render.maximizer_held(own, kicks, held, RATE)
+    alone = render.out_of_renoise(held, replace(own, mono_below=0.0), RATE)
+    assert np.array_equal(alone, limiter.centred(held, RATE))
 
 
 @pytest.mark.req("REQ-MST-08")

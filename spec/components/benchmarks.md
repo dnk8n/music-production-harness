@@ -1490,5 +1490,6 @@ reports, beside each file's loudness and true peak, how far apart they are octav
 by octave, what is left when one is taken from the other, the same for (a) rendered
 twice, and what Renoise's own step to 24 bits adds. Its `--pair` writes both, at one
 loudness and in an order drawn by chance, for Dean's blind A/B.
-- **Why:** ADR-0003 is a reasoned bet. This benchmark settles it with evidence.
+- **Why:** ADR-0003 was a reasoned bet, and this benchmark settled it with evidence
+  (2026-12-23).
 - **Verify:** measure, listen

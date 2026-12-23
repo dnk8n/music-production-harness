@@ -15,9 +15,9 @@ its Renoise take does and renders its master, devices and all:
 It prints how loud each file is and how high its true peaks go, octave by
 octave how far apart the two are and what is left when one is taken from the
 other, and what the step to 24 bits adds. mph's own part in a Renoise master (its
-low end summed to mono, the trim to its true-peak limit) is left out of all of
-them. The numbers are kept in ``paths.json`` in the take's render folder, and
-the renders are deleted.
+low end summed to mono, its wave centred, the trim to its true-peak limit) is left
+out of all of them. The numbers are kept in ``paths.json`` in the take's render
+folder, and the renders are deleted.
 
 ``--pair`` writes both files to a folder for a blind listen, ``one.aiff`` and
 ``two.aiff`` in an order drawn by chance and at the same loudness, with

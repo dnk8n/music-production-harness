@@ -253,6 +253,23 @@ def test_a_tracks_own_master_is_for_the_club_and_streaming_is_a_variant() -> Non
     assert part.mastering == score.Mastering(11.0, -1.2, None, true_peak=-0.3)
 
 
+@pytest.mark.req("REQ-MST-01")
+@pytest.mark.req("REQ-MST-06")
+def test_a_variants_master_has_a_compressor_only_when_it_says_so() -> None:
+    # The two are measured together, so one that names its Maximizer alone means it alone.
+    glued = CLUB_FIRST + "compressor = { threshold = -16 }\nmono_below = 120\n"
+    own = "compressor = { threshold = -12 }, maximizer = { boost = 5, ceiling = -2 }"
+    also = '[variants.gentle]\nengine = "renoise"\nmaster = { ' + own + " }\n"
+    loaded = score.load_text(MIXED.format(master=glued) + STREAMING + also)
+    assert loaded.mastering is not None and loaded.mastering.compressor is not None
+    streaming = score.variant_of(loaded, "streaming")[0].mastering
+    assert streaming is not None and streaming.compressor is None
+    assert streaming.mono_below == 120.0  # its low end is the track's (REQ-MST-09)
+    gentle = score.variant_of(loaded, "gentle")[0].mastering
+    assert gentle is not None and gentle.compressor is not None
+    assert gentle.compressor.threshold == -12.0
+
+
 @pytest.mark.req("REQ-MST-06")
 @pytest.mark.parametrize(
     ("variant", "message"),

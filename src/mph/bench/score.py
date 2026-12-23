@@ -2441,13 +2441,10 @@ def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
     mastering = score.mastering
     if found.mastering is not None:  # its own master: a streaming one, say (REQ-MST-06)
         assert mastering is not None  # noqa: S101 - it replaces the score's (REQ-MST-06)
+        # Its compressor and its Maximizer are measured together, so it has one only if
+        # it says so (REQ-MST-01); its low end stays the score's unless it sets another.
         own = found.mastering
-        # What comes before the Maximizer stays the score's, unless it says otherwise.
-        mastering = replace(
-            own,
-            mono_below=own.mono_below or mastering.mono_below,
-            compressor=own.compressor or mastering.compressor,
-        )
+        mastering = replace(own, mono_below=own.mono_below or mastering.mono_below)
         mastering = mastering if score.excerpt is None else _of_a_part(mastering)
     changed_score = replace(
         score,

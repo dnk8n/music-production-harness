@@ -39,7 +39,7 @@ from typing import Any
 import numpy as np
 
 from mph import config, proc
-from mph.bench import audio, kit, limiter, mastering, render, sc, score
+from mph.bench import audio, kit, limiter, render, sc, score
 from mph.catalogue import db
 from mph.renoise import bridge, mixplan, plan
 
@@ -195,8 +195,8 @@ class Desk:
         return found
 
     def _delivered(self, data: audio.Audio) -> audio.Audio:
-        if self.own is not None and self.own.mono_below:
-            data = mastering.mono_below(data, self.rate, self.own.mono_below)
+        if self.own is not None:
+            data = render.out_of_renoise(data, self.own, self.rate)
         return audio.resample(data, self.rate, self.here.cfg.audio.delivery_sample_rate)
 
     def close(self) -> None:

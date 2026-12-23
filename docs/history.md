@@ -438,8 +438,9 @@ are out of the parts too.
 stops if a check fails, writes what the track is into its AIFF for a DJ's player, and
 saves its bundle (REQ-MST-02, REQ-MST-03, REQ-MST-12). Every other render is a trial, the
 master alone (REQ-BEN-26). BM-MST-01, two minutes made to be mastered, tries it all in
-both engines, and paid for itself at once: a hard-limited kick left the limiter with the
-middle of its wave off zero, 2 dB from the limit, which no track had shown.
+both engines, and paid for itself at once: a hard-limited kick left mph's limiter with
+the middle of its wave off zero, 2 dB from the limit, and Renoise's Maximizer with it
+8 dB past, which no track had shown. mph centres both now.
 
 **Two ways out of Renoise measure the same** (BM-MST-03, Dean's Mac): one song through
 mph from 96 kHz float, and straight to 48 kHz / 24-bit by Renoise, came to the same

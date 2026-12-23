@@ -42,9 +42,10 @@ is better, but for the true peaks: 0.2 dB lower through mph.
 
 What settles it is the rest of the way out:
 
-- mph's own part in a Renoise master, the low end in mono (REQ-MST-09) and the
-  turn-down to the true-peak limit (REQ-MST-05), needs the master in float. On a
-  24-bit file from Renoise it would round everything twice.
+- mph's own part in a Renoise master needs the master in float: the low end in
+  mono (REQ-MST-09), the middle of the wave back on zero (REQ-MST-01) and the
+  turn-down to the true-peak limit (REQ-MST-05). On a 24-bit file from Renoise it
+  would round everything twice.
 - A Renoise take and a SuperCollider take leave by the same step, so an A/B
   between them compares the engines and not two converters.
 - A whole track renders in float at 48 kHz already (REQ-TRK-06), in half the

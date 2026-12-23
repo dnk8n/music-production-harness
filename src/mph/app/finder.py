@@ -14,9 +14,9 @@ from typing import Literal
 
 from mph.proc import Runner
 
-# AppleScript's `choose folder` can't open over a browser that fills the screen, and macOS
-# takes three seconds to bring its window to the front. This one is there at once, on every
-# desktop, and has no icon in the Dock.
+# macOS took three seconds to bring the window of AppleScript's `choose folder` to the front
+# (Dean's Mac, 2026-12-23). This one is there in one, without an icon in the Dock, and asks
+# to be on every desktop, and over a browser that fills the screen.
 CHOOSE = """
 ObjC.import("AppKit");
 const NO_DOCK_ICON = 1, ON_EVERY_DESKTOP = 1 << 0, OVER_A_FULL_SCREEN = 1 << 8, OPEN = 1;
@@ -28,6 +28,7 @@ function run([kind, question, start]) {
   panel.canChooseFiles = kind === "file";
   panel.canCreateDirectories = true;
   panel.message = $(question);
+  panel.prompt = $("Choose");
   panel.directoryURL = $.NSURL.fileURLWithPath($(start));
   panel.collectionBehavior = ON_EVERY_DESKTOP | OVER_A_FULL_SCREEN;
   app.activateIgnoringOtherApps(true);

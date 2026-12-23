@@ -310,3 +310,30 @@ def test_a_release_mph_cant_use_is_rejected(tmp_path: Path, body: str, message: 
         config.load(write(tmp_path / "c.toml", f"[release]\n{body}\n"))
     with pytest.raises(config.ConfigError, match=r"\[release\] is a table"):
         config.parse({**config._defaults(), "release": ["x"]})
+
+
+@pytest.mark.req("REQ-CFG-12")
+def test_covers_are_drawn_by_setart_unless_a_fork_is_named(tmp_path: Path) -> None:
+    assert config.load().artwork == config.Artwork("dnk8n/setart", "")
+    body = '[artwork]\nsetart = "some-one/my.setart_2"\nref = "wild/paper"\n'
+    mine = config.load(write(tmp_path / "c.toml", body)).artwork
+    assert mine == config.Artwork("some-one/my.setart_2", "wild/paper")
+
+
+@pytest.mark.req("REQ-CFG-12")
+@pytest.mark.parametrize(
+    "setart",
+    ["setart", "a/b/c", "https://github.com/a/b", "-x/setart", "a/..", "a/b c", "/setart", "a/"],
+)
+def test_a_repository_that_isnt_one_on_github_is_rejected(tmp_path: Path, setart: str) -> None:
+    with pytest.raises(config.ConfigError, match=r"artwork\.setart must be a GitHub repository"):
+        config.load(write(tmp_path / "c.toml", f'[artwork]\nsetart = "{setart}"\n'))
+
+
+@pytest.mark.req("REQ-CFG-12")
+@pytest.mark.parametrize("ref", ["--upload-pack=x", "a..b", "a b", "/main", "x:y"])
+def test_a_ref_that_git_could_misread_is_rejected(tmp_path: Path, ref: str) -> None:
+    with pytest.raises(config.ConfigError, match=r"artwork\.ref must be a branch"):
+        config.load(write(tmp_path / "c.toml", f'[artwork]\nref = "{ref}"\n'))
+    with pytest.raises(config.ConfigError, match=r"unknown|unexpected"):
+        config.load(write(tmp_path / "d.toml", '[artwork]\nmodel = "x"\n'))

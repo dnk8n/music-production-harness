@@ -79,7 +79,10 @@ The app makes no model call and no network request beyond answering the
 browser on 127.0.0.1, whatever a brief's level (#79). It imports no HTTP
 client and not mph's network module, and its pages load nothing from
 another origin (REQ-APP-18). Level 2 and 3 work runs outside the app, in
-#79's commands, and reaches the tools through the API (REQ-API-02).
+#79's commands, and reaches the tools through the API (REQ-API-02). Drawing a
+cover and offering it to Setart do need the network: they run outside the app
+too, in `mph cover`, started only by the button that says so (REQ-REL-08,
+REQ-REL-09), and still call no model.
 - **Why:** Dean, 2026-12-04: AI in the loop should be "minimal to
   non-existent", so #31's scope (2026-12-05) has the whole site work at
   level 1. A page that called a model would spend tokens out of sight, and
@@ -283,8 +286,8 @@ to `data_dir/logs/app.log`, which keeps at most three files of 10 MB.
 - **Verify:** test
 
 ### REQ-APP-19: Bounded requests and memory
-A request body is at most 64 KB (a brief's, 256 KB), a query string at most
-4 KB, and a page of a list at most 200 items. Audio is served only for
+A request body is at most 64 KB (a brief's, 256 KB; the Finalize form's,
+which may carry a picture, 25 MB), a query string at most 4 KB, and a page of a list at most 200 items. Audio is served only for
 sounds the catalogue knows by hash, files a render's report lists, and the
 sound alone a render made for each voice of its kit (REQ-BRW-01,
 REQ-FBK-05). A file the browser plays as stored is streamed
@@ -309,6 +312,17 @@ rendering; and views update by themselves when a render ends
 - **Why:** the old page refused a second render while one ran, so asking
   for several meant waiting by the screen (issue #31). One at a time keeps
   the Mac usable.
+- **Verify:** test
+
+### REQ-APP-26: Long work runs beside the app
+What takes longer than a page may (finalizing a track, drawing covers) runs as an `mph`
+command of its own, started by the app and never twice at once: the next one waits. The
+page asks every second how it goes and shows the command's own words. Leaving the page
+stops nothing. What came of it is read from the files the command leaves in
+`data_dir/releases/`, so it is there after the app starts again.
+- **Why:** a release renders 38 parts and draws at full size, which takes minutes, and a
+  page that hangs looks broken. The same command in a terminal does the same, so there is
+  one way to release a track.
 - **Verify:** test
 
 ### REQ-APP-21: Third-party files are pinned
@@ -556,6 +570,34 @@ Built with #79's knobs (its slice 6).
   them and renders again on a change, with no agent.
 - **Verify:** test
 
+### REQ-UX-18: Finalize a track
+1. A mastered take has "Finalize" beside "Save a copy", at any time, and a block or an
+   excerpt of a track has it for its whole track.
+2. It opens a form at an address of its own, filled in with what mph knows and what was
+   typed before (REQ-REL-05). Each field says where its value comes from: the score, the
+   project, the user's config, or their last release.
+3. "On a DJ's player" holds the fields a CDJ shows (REQ-MST-12): title, mix, artist, genre,
+   key, tempo and year, and behind "More" the rest.
+4. "Cover" asks for one of three: draw one now, use my own picture, or none. "Draw covers"
+   says what it fetches the first time and from where (REQ-REL-08), draws six from the
+   track, and shows each as soon as it is done; the user picks one, or asks for six more.
+5. "On Bandcamp" holds the text for the page, as mph wrote it (REQ-REL-02), to change or to
+   go back to, and Bandcamp's tags and credits.
+6. "What to export" says which version: mph's own render or a file the user finished
+   (REQ-REL-10), with the stems or without them, and into which folder. On a Mac, "Choose"
+   opens the system's own window for a folder or a file.
+7. "Finalize" saves the form and starts. A field that can't be used is named beside it, and
+   nothing starts. While it runs the page says what mph is doing, also after it is closed
+   and opened again, and a second release waits its turn.
+8. When it is done the page shows where the zip is, with "Show in Finder"; the text, the
+   tags and the credits, each with "Copy"; what a club player would refuse, if anything; and
+   the pull request to Setart, or why there is none.
+- **Why:** Dean, 2026-12-23: build it "into Booth app as part of a finalization workflow (an
+  extended workflow to the shorter export a copy)": "A user at any point in the process can
+  export a copy of the full project 'finalized' and it takes them to a form where they can
+  enter all appropriate tags fit for a DJ".
+- **Verify:** test
+
 ## API
 
 | Method and address | Answers |
@@ -704,7 +746,8 @@ render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
   Benchmark views with paging (REQ-APP-15).
 - Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
   htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
-- Journeys REQ-UX-02 to REQ-UX-06 and REQ-UX-09, each with its end-to-end
+- Journeys REQ-UX-02 to REQ-UX-06, REQ-UX-09 and REQ-UX-18 (Finalize, with
+  REQ-APP-26, out of its turn at Dean's word, 2026-12-23), each with its end-to-end
   test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the render queue
   (REQ-APP-20).
 - The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the

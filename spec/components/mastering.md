@@ -99,8 +99,9 @@ mastered take that leaves mph (`~/Documents` unless `--to` names a folder):
 3. It tags the delivered AIFF (REQ-MST-12), reads it back, and stops unless its
    sound is the render's, byte for byte.
 4. It saves the take's bundle (REQ-FBK-09), with that file, named for its title
-   (`Loco Motion (Club master).aiff`), in place of the render's own.
-   `--audio-only` saves the file alone.
+   (`Loco Motion (Club master).aiff`), in place of the render's own, and beside it the text
+   for its Bandcamp page and its cover (REQ-REL-02, REQ-REL-06). `--zip` saves all of it as
+   one compressed file (REQ-REL-01), and `--audio-only` the finished file alone.
 5. It says what the file says about itself and where each value came from, what
    nobody has said yet, and whether a CDJ can play it (REQ-MST-13).
 
@@ -439,30 +440,33 @@ guide; none of them fails a take.
 ### REQ-MST-12: A finished track says what it is
 `mph deliver` writes what a DJ's player shows into the file, as an ID3v2.3 tag in the
 AIFF's `ID3 ` chunk, after its sound. The values come from `[release]` tables, the
-nearest to the track first: `[release.<benchmark id>]` in its `project.toml`, then
-`[release]` there, then `[release]` in the user's config for all their music:
+nearest to the track first: what was typed in Booth for it (REQ-REL-05), then
+`[release.<benchmark id>]` in its `project.toml`, then `[release]` there, then `[release]`
+in the user's config for all their music:
 
 | Field | Frame | When nobody says |
 |---|---|---|
 | `title`, `mix` | TIT2, as `title (mix)` | the score's title; `Club master`, or `Streaming master` for one as quiet as the config's `streaming_lufs_integrated` |
-| `artist` | TPE1 | `Unknown Artist` |
-| `album`, `label`, `genre` | TALB, TPUB, TCON | none |
+| `artist`, `album`, `label`, `genre` | TPE1, TALB, TPUB, TCON | none |
 | `artwork` | APIC | none |
 | `key` | TKEY, as `Cm` | none |
 | `bpm`, `year` | TBPM, TYER | the score's tempo, the year it was rendered |
 | `comment` | COMM | which take it is, and that mph made it |
 | `remixer`, `original_artist`, `original_title` | TPE4, TOPE, TOAL | none |
 | `album_artist`, `track` | TPE2, TRCK | none |
+| `about`, `tags`, `credits` | not in the file: for its Bandcamp page (REQ-REL-02) | the project's `about`; its genre and styles; none |
 
+An empty value says that the field doesn't apply, and a field without a value has no frame.
 `artwork` is an image of any sort: its middle square becomes a baseline JPEG of
 600 x 600 pixels, by ffmpeg. An assembled project's table is written from its brief,
 which may hold a `[release]` of its own (REQ-BRF-02): the title is the brief's name, the
 genre its heaviest style and the key the track's (REQ-ASM-09). A value a person sets
 always wins and outlives every render, since the file is tagged afresh each time. The
 sound's bytes are copied as they are, and an older tag is replaced.
-- **Why:** an export with no tags shows a CDJ's user a file name (issue #94). Only the
-  artist has a stand-in, one that looks unfinished, so that it doesn't ship by accident; the
-  tempo and the key are the score's, not an estimate. Version 2.3 with Latin-1 text is
+- **Why:** an export with no tags shows a CDJ's user a file name (issue #94). Nothing has a
+  stand-in: Dean, 2026-12-23, "I don't want placeholders when the info is not applicable",
+  so mph names what nobody has said instead of writing `Unknown Artist`. The tempo and the
+  key are the score's, not an estimate. Version 2.3 with Latin-1 text is
   what the oldest player reads: the CDJ-2000's guide takes ID3 1.0 to 2.4, and rekordbox
   keeps title, artist, album, genre, comment, year, remixer, label, original artist, key and
   artwork from an AIFF (read 2026-12-23). mph writes the tag itself, in about 100 lines,

@@ -42,10 +42,10 @@ import soundfile
 
 from mph import config, proc
 from mph.bench import audio, kit, render, sc
-from mph.bench.score import Score, ScoreError
+from mph.bench.score import ScoreError
 from mph.catalogue import db
 from mph.deliver import deliver
-from mph.renoise import bridge
+from mph.renoise import bridge, plan
 
 # The renders asked of Renoise after the warm-up (REQ-REN-03), by what they are for.
 HIGH, AGAIN, DIRECT, FLOAT = "high", "again", "direct", "float"
@@ -222,23 +222,25 @@ def wanted(work: Path, delivery: config.AudioPolicy) -> dict[str, dict[str, Any]
     }
 
 
-def rendered(
-    here: Here, score: Score, setup: render.Setup, tools: sc.Tools | None
-) -> dict[str, Path]:
+def rendered(here: Here, setup: render.Setup, tools: sc.Tools | None) -> dict[str, np.ndarray]:
     """The take's song built once and rendered each way, in one Renoise that is asked to
-    quit when it is done."""
-    if any(v.renoise is not None for v in score.voices):
-        raise PathsError(f"{score.id} plays a plug-in, which this comparison doesn't set up")
-    work = setup.folder / "work"
-    work.mkdir(parents=True, exist_ok=True)
-    synths = render.synth_samples(here.runner, tools, setup) if tools is not None else {}
-    job, _ = render.renoise_job(setup, render.cut_clips(setup), synths, stems=False)
-    ways = wanted(work, here.cfg.audio)
-    song = job["songs"][0]
-    warm_up = song["renders"][0]
-    song["renders"] = [warm_up, *ways.values()]
+    quit when it is done. Each comes back at its own rate, the song's lead-in cut off."""
     session = bridge.Session()
+    work, score = setup.folder / "work", setup.score
+    ways = wanted(work, here.cfg.audio)
     try:
+        _, job, _ = render.renoise_build(
+            here.cfg,
+            here.runner,
+            here.home,
+            setup,
+            tools,
+            clock=here.clock,
+            session=session,
+            stems=False,
+        )
+        song = job["songs"][0]
+        song["renders"] = [song["renders"][0], *ways.values()]  # its warm-up first
         bridge.run_job(
             here.cfg,
             here.runner,
@@ -251,10 +253,16 @@ def rendered(
         )
     finally:
         still_open = bridge.finish(here.runner, session, here.clock)
-    if still_open:
-        print(still_open, file=sys.stderr)
-    Path(str(warm_up["file"])).unlink(missing_ok=True)
-    return {way: Path(str(render_["file"])) for way, render_ in ways.items()}
+        if still_open:
+            print(still_open, file=sys.stderr)
+    lead_s = plan.lead_in_s(song)
+    found = {}
+    for way, one in ways.items():
+        data, rate = audio.read(Path(one["file"]))
+        found[way] = data[round(lead_s * rate) :]
+    for one in song["renders"]:
+        Path(str(one["file"])).unlink(missing_ok=True)
+    return found
 
 
 # --- saying it ------------------------------------------------------------------------
@@ -287,33 +295,21 @@ def said(found: Compared, bits: int) -> str:
 
 
 def pair(
-    folder: Path,
-    through: tuple[np.ndarray, int],
-    direct: Path,
-    found: Compared,
-    delivery: config.AudioPolicy,
+    folder: Path, through: np.ndarray, direct: np.ndarray, rate: int, out: config.AudioPolicy
 ) -> Path:
     """Both files for a blind listen, in an order drawn by chance: the one through mph
     turned to the direct one's loudness, and the direct one as Renoise wrote it."""
     names = ["one.aiff", "two.aiff"]
     first = names.pop(secrets.randbelow(2))
-    gain = 10 ** ((found.direct.integrated_lufs - found.through.integrated_lufs) / 20)
-    data, rate = through
-    deliver(
-        data * gain,
-        rate,
-        folder / first,
-        to_rate=delivery.delivery_sample_rate,
-        bits=delivery.delivery_bit_depth,
-    )
-    samples, own_rate = soundfile.read(str(direct), dtype="int32", always_2d=True)
-    soundfile.write(
-        str(folder / names[0]),
-        samples,
-        own_rate,
-        subtype=soundfile.info(str(direct)).subtype,
-        format="AIFF",
-    )
+    to_rate, bits = out.delivery_sample_rate, out.delivery_bit_depth
+    here = audio.resample(through, rate, to_rate)
+    apart_db = audio.integrated_lufs(direct, to_rate) - audio.integrated_lufs(here, to_rate)
+    folder.mkdir(parents=True, exist_ok=True)
+    louder = through * 10 ** (apart_db / 20)
+    deliver(louder, rate, folder / first, to_rate=to_rate, bits=bits)
+    whole = np.round(direct.astype(np.float64) * 2**31).clip(-(2**31), 2**31 - 1).astype(np.int32)
+    subtype = {16: "PCM_16", 24: "PCM_24"}[bits]
+    soundfile.write(str(folder / names[0]), whole, to_rate, subtype=subtype, format="AIFF")
     key = folder / "which-is-which.txt"
     key.write_text(f"{first}: through mph\n{names[0]}: straight from Renoise\n", "utf-8")
     return key
@@ -336,37 +332,28 @@ def compare(args: argparse.Namespace, here: Here) -> str:
     with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
         choices = kit.choose(score, conn, cfg.data_dir)
     setup, tools, _ = render.prepare(cfg, here.runner, score, choices, engine)
-    files = rendered(here, score, setup, tools)
-    return _report(args, cfg, setup, files)
-
-
-def _report(
-    args: argparse.Namespace, cfg: config.Config, setup: render.Setup, files: Mapping[str, Path]
-) -> str:
     out = cfg.audio
     rate, bits = out.delivery_sample_rate, out.delivery_bit_depth
-    ready = {way: audio.read(files[way])[0] for way in (DIRECT, FLOAT)}
+    files = rendered(here, setup, tools)
+    high = files[HIGH]
     for way in (HIGH, AGAIN):
-        data, own = audio.read(files[way])
-        made = deliver(data, own, files[way].with_suffix(".aiff"), to_rate=rate, bits=bits)
-        ready[way] = audio.read(made)[0]
+        made = deliver(
+            files[way], setup.rate, setup.folder / "work" / "way.aiff", to_rate=rate, bits=bits
+        )
+        files[way] = audio.read(made)[0]
         made.unlink()
-    found = compared(ready, rate, bits)
+    found = compared(files, rate, bits)
     kept = setup.folder / "paths.json"
     kept.write_text(json.dumps(found.to_dict(), indent=2) + "\n", "utf-8")
     lines = [
-        f"{setup.score.id}, Renoise's {setup.rate} Hz float through mph, and its {rate} Hz, "
+        f"{score.id}: Renoise's {setup.rate} Hz float through mph, and its {rate} Hz, "
         f"{bits} bits direct",
         said(found, bits),
         f"  kept in {kept}",
     ]
     if args.pair is not None:
-        folder = args.pair.expanduser()
-        folder.mkdir(parents=True, exist_ok=True)
-        key = pair(folder, audio.read(files[HIGH]), files[DIRECT], found, out)
-        lines.append(f"  one.aiff and two.aiff are in {folder}; {key.name} says which is which")
-    for path in files.values():
-        path.unlink(missing_ok=True)
+        key = pair(args.pair.expanduser(), high, files[DIRECT], setup.rate, out)
+        lines.append(f"  one.aiff and two.aiff are in {key.parent}; {key.name} says which is which")
     return "\n".join(lines)
 
 

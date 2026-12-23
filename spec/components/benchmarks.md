@@ -1452,8 +1452,9 @@ Measurements, for its club master and its streaming master (REQ-MST-06):
 - file is 48 kHz / 24-bit AIFF and lead-in is 10 ms or less (REQ-AUD-06),
 - loudness range (LRA) and the loudest short-term loudness reported, not
   gated (REQ-MST-07).
-Hear: loud and punchy but not squashed. The kick still has transient snap,
-and nothing distorts on a big system.
+Hear: two minutes that build, breathe and drop, loud and punchy but not
+squashed. The kick keeps its snap in the last bars as in the first, the voice is
+as clear in the drop as in the break, and nothing distorts on a big system.
 - **Why:** club systems punish phasey sub and clipped masters. These are the
   numbers mastering engineers check. Dean chose the exaggerated duck for
   production on 2026-11-11. The two masters and their targets come from

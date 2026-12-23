@@ -26,7 +26,10 @@ table sets `maximizer = { boost = dB, ceiling = dB }`: the boost from 0 to
 18 dB, the ceiling from -6 to 0 dB, its threshold and releases left at
 Renoise's defaults. The boost is set from measurement: render, read the
 integrated loudness, move the boost by about the difference, render again
-(REQ-MST-05's check says by how much). The ceiling sits about a dB under
+(REQ-MST-05's check says by how much). `scripts/renoise_master.py ID` does that
+search in one run: it renders the take's song through a row of compressors, each at
+its own threshold, and a row of Maximizers, each with its own boost, one on at a
+time, and prints the lines for `[master]`. The ceiling sits about a dB under
 the true-peak limit (-2 dB for -1 dBTP), since the Maximizer holds sample
 peaks, not true peaks. Stems are rendered without it, as without the
 master strip (REQ-REN-03), and so are the null test's two renders, which

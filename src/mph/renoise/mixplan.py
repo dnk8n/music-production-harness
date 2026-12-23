@@ -490,7 +490,7 @@ def send_track(score: Score, send: Send, timeline: Timeline) -> dict[str, Data]:
     return {"name": send.name, "devices": [_effect(send, timeline), *strip], "automation": lanes}
 
 
-def _compressor(own: Compressor) -> Device:
+def bus_compressor(own: Compressor) -> Device:
     """Renoise's Bus Compressor, which turns both channels down alike. Its knee
     keeps Renoise's default. It is part of the mix that reaches the Maximizer."""
     params = [
@@ -503,7 +503,7 @@ def _compressor(own: Compressor) -> Device:
     return {"path": COMPRESSOR, "name": "Bus Compressor", "role": MASTER, "params": params}
 
 
-def _maximizer(mastering: Mastering) -> Device:
+def maximizer(mastering: Mastering) -> Device:
     """Renoise's Maximizer: the boost into it and the ceiling it holds peaks
     under. Its threshold and releases keep Renoise's defaults."""
     params = [param(BOOST, mastering.boost, "dB"), param(CEILING, mastering.ceiling, "dB")]
@@ -515,8 +515,8 @@ def master_track(score: Score, timeline: Timeline) -> dict[str, Data]:
     strip, lanes = _strip(score.master, [], timeline, MASTER, 0)
     own = score.mastering
     if own is not None:
-        strip += [_compressor(own.compressor)] if own.compressor is not None else []
-        strip.append(_maximizer(own))
+        strip += [bus_compressor(own.compressor)] if own.compressor is not None else []
+        strip.append(maximizer(own))
     return {"devices": strip, "automation": lanes}
 
 

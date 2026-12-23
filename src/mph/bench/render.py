@@ -1396,6 +1396,34 @@ def _level_renders(
     return heard
 
 
+def renoise_build(
+    cfg: Config,
+    runner: Runner,
+    home: Path,
+    setup: Setup,
+    tools: sc.Tools | None,
+    *,
+    clock: bridge.Clock | None,
+    session: bridge.Session,
+    stems: bool = True,
+) -> tuple[Plugged, dict[str, Any], list[Event]]:
+    """A Renoise take's job, its plug-in voices set up first (REQ-REN-15), and its
+    templates' notes. The first of its songs is the take's own."""
+    (setup.folder / "work").mkdir(parents=True, exist_ok=True)
+    plugged = _plug_in(cfg, runner, home, setup, clock=clock, session=session)
+    ready = plugged.setup
+    job, templates = renoise_job(
+        ready,
+        cut_clips(ready),
+        synth_samples(runner, tools, ready) if tools is not None else {},
+        plugged.plugins,
+        plugged.rang,
+        chance=plugged.chance,
+        stems=stems,
+    )
+    return plugged, job, templates
+
+
 def _render_renoise(
     cfg: Config,
     runner: Runner,
@@ -1408,20 +1436,11 @@ def _render_renoise(
     stems: bool = True,
 ) -> Rendered:
     score, work = setup.score, setup.folder / "work"
-    work.mkdir(parents=True, exist_ok=True)
     session = bridge.Session() if session is None else session  # one Renoise for every job
-    plugged = _plug_in(cfg, runner, home, setup, clock=clock, session=session)
-    setup = plugged.setup
-    synths = synth_samples(runner, tools, setup) if tools is not None else {}
-    job, templates = renoise_job(
-        setup,
-        cut_clips(setup),
-        synths,
-        plugged.plugins,
-        plugged.rang,
-        chance=plugged.chance,
-        stems=stems,
+    plugged, job, templates = renoise_build(
+        cfg, runner, home, setup, tools, clock=clock, session=session, stems=stems
     )
+    setup = plugged.setup
     name = f"{score.id}-{setup.folder.name}"
     try:
         outcome = bridge.run_job(

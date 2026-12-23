@@ -149,9 +149,10 @@ checks: mph's own synths play every part.
 
 The finished file says who made it, for a DJ's player. The artist is yours to set, in
 `[release]` in your config, as
-[grade 6](../../../docs/tutorials/level-1/grade-06-a-whole-track.md#8-release-it) shows. For
+[grade 6](../../../docs/tutorials/level-1/grade-06-a-whole-track.md#7-deliver-it) shows. For
 a release, with a cover drawn from the track and the text for its Bandcamp page, press
-**Finalize** beside its take in Booth.
+**Finalize** beside its take in Booth
+([the step after](../../../docs/tutorials/level-1/grade-06-a-whole-track.md#8-release-it)).
 
 For another one, change the brief (another `seed`, a pinned part, a knob)
 and run `uv run mph assemble acid-clave`. Level 1's

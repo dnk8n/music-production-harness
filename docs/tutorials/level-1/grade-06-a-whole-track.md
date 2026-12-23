@@ -286,7 +286,7 @@ uv run mph deliver BM-LTFS-05 --zip      # add --no-stems for a much smaller one
 uv run mph cover BM-LTFS-05 --offer      # the pull request, once you're happy with it
 ```
 
-and so does a mix that you finished by hand, with the song it came from:
+A mix that you finished by hand goes out the same way, with the song it came from:
 
 ```sh
 uv run mph deliver BM-LTFS-05 --zip --own ~/Music/my-mix.wav --project-file ~/Music/my-mix.xrns

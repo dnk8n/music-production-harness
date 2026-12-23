@@ -172,6 +172,13 @@ def project_text(found: Assembly) -> str:
 def _release(found: Assembly) -> dict[str, Any]:
     """The brief's own words, and what mph knows where it has none."""
     brief = found.brief
-    heaviest = max(brief.styles, key=lambda style: brief.styles[style], default="")
-    known = {"title": brief.name, "genre": spoken(heaviest), "key": found.key or ""}
-    return {**{k: v for k, v in known.items() if v}, **brief.release}
+    styles = sorted(brief.styles, key=lambda style: brief.styles[style], reverse=True)
+    known = {
+        "title": brief.name,
+        "genre": spoken(styles[0]) if styles else "",
+        "key": found.key or "",
+        "tags": ", ".join(style.replace("-", " ") for style in styles),
+    }
+    # With no words of the brief's own, the project's say how it was made: not for a page.
+    about = {} if brief.about else {"about": ""}
+    return {**{k: v for k, v in known.items() if v}, **about, **brief.release}

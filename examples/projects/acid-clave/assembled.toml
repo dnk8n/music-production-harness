@@ -1,7 +1,7 @@
 # What `mph assemble` made this project from (REQ-ASM-02): the brief and each part by
 # its hash, with the part's stars, and each file as it wrote it. It overwrites a file
 # only while it still has the hash here (REQ-ASM-07).
-brief = "3b0025db95556874"
+brief = "ca15ec051e5c9ee5"
 level = 1
 seed = 6
 bpm = 128
@@ -421,4 +421,4 @@ plays = ["vocal_wonder"]
 [files]
 "BM-ACL-01.toml" = "482935eb7b229aa4"
 "BM-ACL-05.toml" = "923a2c02529e6feb"
-"project.toml" = "24c0077bd4a043b7"
+"project.toml" = "8f88114e85ffd850"

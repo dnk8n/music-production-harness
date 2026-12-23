@@ -215,7 +215,7 @@
     },
     "release": {
       "description": "what the finished track says about itself: `artist`, `label`, `artwork` and the other fields of REQ-MST-12",
-      "x-default": "the brief's `name` as its title, its heaviest style as its genre, and the track's key",
+      "x-default": "the brief's `name` as its title, its heaviest style as its genre, all of them as its tags, and the track's key",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -264,7 +264,7 @@
         "key": {
           "description": "its key, such as `\"A minor\"`",
           "type": "string",
-          "pattern": "^[A-G][#b]? (major|minor)$",
+          "pattern": "^([A-G][#b]? (major|minor))?$",
           "title": "a key such as \"A minor\" or \"F# major\""
         },
         "remixer": {
@@ -289,6 +289,18 @@
         },
         "artwork": {
           "description": "an image, by its path from the project's folder or from `~`",
+          "type": "string"
+        },
+        "about": {
+          "description": "what it is about, for its Bandcamp page: the project's `about` unless it says",
+          "type": "string"
+        },
+        "tags": {
+          "description": "Bandcamp's tags for it, with commas between them",
+          "type": "string"
+        },
+        "credits": {
+          "description": "who else had a hand in it, for its Bandcamp page",
           "type": "string"
         }
       }

@@ -3,7 +3,7 @@
 level = 1
 styles = { electro = 0.6, afro-house = 0.2, acid-house = 0.2 }
 name = "Acid clave"
-about = "One night, from dusk to a blackbird at dawn, on an electro beat with a broken kick and Afro house hand percussion: a 303 that plays in the clave's rhythm, a woman who asks whether you remember your dreams, and round them real players from Freesound: strings, an upright bass, a soprano sax, congas, a lullaby someone hums. Put together by mph with no AI model, and nothing in it from remix 1."
+about = "One night, from dusk to a blackbird at dawn, on an electro beat with a broken kick and Afro house hand percussion: a 303 that plays in the clave's rhythm, a woman who asks whether you remember your dreams, and round them real players from Freesound: strings, an upright bass, a soprano sax, congas, a lullaby someone hums."
 code = "ACL"
 key = "C minor"
 swing = 0.53  # a little loose, as the hand percussion is

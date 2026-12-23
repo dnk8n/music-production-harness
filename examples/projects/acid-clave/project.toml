@@ -1,6 +1,6 @@
 # Assembled by `mph assemble` from brief.toml (REQ-ASM-01).
 name = "Acid clave"
-about = "One night, from dusk to a blackbird at dawn, on an electro beat with a broken kick and Afro house hand percussion: a 303 that plays in the clave's rhythm, a woman who asks whether you remember your dreams, and round them real players from Freesound: strings, an upright bass, a soprano sax, congas, a lullaby someone hums. Put together by mph with no AI model, and nothing in it from remix 1."
+about = "One night, from dusk to a blackbird at dawn, on an electro beat with a broken kick and Afro house hand percussion: a 303 that plays in the clave's rhythm, a woman who asks whether you remember your dreams, and round them real players from Freesound: strings, an upright bass, a soprano sax, congas, a lullaby someone hums."
 spec = "brief.toml"
 needs = "A few free recordings, which `mph projects fill` fetches: until then mph's own synths play their parts. Every other sound is synthesised."
 
@@ -9,3 +9,4 @@ needs = "A few free recordings, which `mph projects fill` fetches: until then mp
 title = "Acid clave"
 genre = "Electro"
 key = "C minor"
+tags = "electro, acid house, afro house"

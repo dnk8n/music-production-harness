@@ -15,10 +15,23 @@ from tests.fakes import FakeRunner, FakeStore, ScriptedPrompter
 
 @pytest.mark.req("REQ-CLI-01")
 @pytest.mark.parametrize(
-    "command", ["status", "doctor", "install", "secrets", "spec", "match", "app"]
+    "command", ["status", "doctor", "install", "secrets", "spec", "deliver", "match", "app"]
 )
 def test_commands_exist(command: str) -> None:
     assert f"    {command}" in cli.build_parser().format_help()
+
+
+@pytest.mark.req("REQ-CLI-01")
+@pytest.mark.req("REQ-MST-02")
+def test_deliver_takes_a_track_or_a_file_to_check() -> None:
+    parser = cli.build_parser()
+    asked = parser.parse_args(["deliver", "BM-ONE-00"])
+    assert (asked.id, asked.check, asked.audio_only) == ("BM-ONE-00", None, False)
+    assert cli._timeout_s(asked) == cli.RENDER_TIMEOUT_S  # it may render the whole track
+    assert parser.parse_args(["deliver", "--check", "a.aiff"]).check == Path("a.aiff")
+    for wrong in (["deliver"], ["deliver", "BM-ONE-00", "--check", "a.aiff"]):
+        with pytest.raises(SystemExit):
+            parser.parse_args(wrong)
 
 
 @pytest.mark.req("REQ-CLI-02")

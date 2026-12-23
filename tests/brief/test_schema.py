@@ -10,6 +10,7 @@ from typing import Any
 import jsonschema
 import pytest
 
+from mph import release
 from mph.brief import schema
 
 SPEC = Path(__file__).resolve().parents[2] / "spec" / "components" / "briefs.md"
@@ -65,6 +66,17 @@ def test_the_schema_and_the_spec_table_agree() -> None:
 
 
 @pytest.mark.req("REQ-BRF-02")
+@pytest.mark.req("REQ-MST-12")
+def test_a_briefs_release_takes_what_every_release_takes() -> None:
+    fields = schema.brief_schema()["properties"]["release"]["properties"]
+    assert set(fields) == set(release.FIELDS)
+    for name, (low, high) in release.NUMBERS.items():
+        assert (fields[name]["minimum"], fields[name]["maximum"]) == (low, high)
+    texts = set(release.FIELDS) - set(release.NUMBERS)
+    assert {fields[name]["type"] for name in texts} == {"string"}
+
+
+@pytest.mark.req("REQ-BRF-02")
 def test_the_schema_is_valid_json_schema_and_uses_only_what_mph_checks() -> None:
     found = schema.brief_schema()
     jsonschema.Draft202012Validator.check_schema(found)
@@ -88,6 +100,7 @@ GOOD: list[dict[str, Any]] = [
         "sounds": "library",
         "engines": ["supercollider", "renoise"],
         "master": "streaming",
+        "release": {"artist": "Someone", "year": 2027, "key": "F# minor", "mix": ""},
         "played": False,
         "block": [17, 48],
         "parts": {"bass": "pattern/bass/rolling", "drop": {"lead": "sound/lead/acid"}},

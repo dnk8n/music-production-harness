@@ -57,11 +57,12 @@ JUSTIFIED = {
     "numpy": AUDIO_IO
     | {"bench/render.py", "bench/levels.py", "catalogue/grid.py", "catalogue/keys.py"}  # ADR-0008
     | {"bench/limiter.py", "bench/mastering.py"}  # ADR-0008: mph's own mastering (REQ-MST-08, 10)
+    | {"bench/shape.py"}  # ADR-0008: what a master is short of (REQ-MST-11)
     | MATCHING
     | {"match/search.py", "match/commands.py"},  # ADR-0014 (commands: only for its types)
     "pyloudnorm": {"catalogue/analysis.py", "bench/audio.py", "bench/levels.py"},  # ADR-0008
     "scipy": {"match/search.py"}  # ADR-0014: differential evolution
-    | {"bench/mastering.py"},  # ADR-0008: its filters
+    | {"bench/mastering.py", "bench/shape.py"},  # ADR-0008: their filters
     "soundfile": AUDIO_IO,  # ADR-0008
     "soxr": {"bench/audio.py", "deliver.py"}  # ADR-0003: libsoxr does the one SRC
     | {"bench/limiter.py", "bench/mastering.py"},  # and 4x oversampling (REQ-MST-08, 10)

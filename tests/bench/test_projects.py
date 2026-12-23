@@ -78,6 +78,21 @@ def test_a_brief_and_what_it_assembled_are_not_scores(tmp_path: Path) -> None:
 
 
 @pytest.mark.req("REQ-PRJ-01")
+@pytest.mark.req("REQ-MST-12")
+def test_a_project_says_what_its_finished_tracks_are(tmp_path: Path) -> None:
+    folder = make_project(tmp_path, "grooves", "My grooves", "BM-GRV-00")
+    toml = folder / projects.PROJECT_FILE
+    plain = toml.read_text("utf-8")
+    assert projects.read(folder, example=False).release == {}
+    toml.write_text(plain + '[release]\nlabel = "Home"\n[release.BM-GRV-00]\ntitle = "One"\n')
+    found = projects.read(folder, example=False)
+    assert not found.problem and found.release == {"label": "Home", "BM-GRV-00": {"title": "One"}}
+    toml.write_text(plain + '[release.BM-NONE-00]\ntitle = "One"\n')
+    wrong = projects.read(folder, example=False)
+    assert "unknown field 'BM-NONE-00'" in wrong.problem and "BM-GRV-00" in wrong.problem
+
+
+@pytest.mark.req("REQ-PRJ-01")
 def test_a_score_naming_another_project_is_refused(tmp_path: Path) -> None:
     root = tmp_path / "examples"
     make_project(root, "grooves", "My grooves", "BM-GRV-00", line='project = "Other"')

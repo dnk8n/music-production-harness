@@ -285,3 +285,28 @@ path = "{tmp_path / "samples"}"
     )
     with pytest.raises(config.ConfigError, match=r"parts.folders: .* inside read-only source dj"):
         config.load(user)
+
+
+@pytest.mark.req("REQ-CFG-11")
+def test_what_finished_tracks_say_is_kept_as_it_is_written(tmp_path: Path) -> None:
+    assert config.load().release == {}
+    body = '[release]\nartist = "Someone"\nartwork = "~/Pictures/cover.png"\n'
+    said = {"artist": "Someone", "artwork": "~/Pictures/cover.png"}
+    assert config.load(write(tmp_path / "c.toml", body)).release == said
+
+
+@pytest.mark.req("REQ-CFG-11")
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("artits = 'Someone'", "unknown field 'artits'"),
+        ("artist = 3", "artist is a text"),
+        ("year = 26", "year is a number from 1000 to 9999"),
+        ("artwork = 'cover.png'", "artwork is a whole path, or one from ~, not 'cover.png'"),
+    ],
+)
+def test_a_release_mph_cant_use_is_rejected(tmp_path: Path, body: str, message: str) -> None:
+    with pytest.raises(config.ConfigError, match=message):
+        config.load(write(tmp_path / "c.toml", f"[release]\n{body}\n"))
+    with pytest.raises(config.ConfigError, match=r"\[release\] is a table"):
+        config.parse({**config._defaults(), "release": ["x"]})

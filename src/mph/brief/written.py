@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from mph.bench import projects
+from mph.brief.assemble import spoken
 from mph.brief.assembly import Assembly, Voice, scored
 from mph.brief.choose import Choice
 from mph.parts.write import key, value
@@ -162,4 +163,15 @@ def project_text(found: Assembly) -> str:
         "needs": NEEDS[brief.sounds],
     }
     lines = comment("Assembled by `mph assemble` from brief.toml (REQ-ASM-01).")
-    return "\n".join([*lines, *(f"{k} = {value(v)}" for k, v in fields.items())]) + "\n"
+    lines += [f"{k} = {value(v)}" for k, v in fields.items()]
+    lines += ["", *comment("What the finished track says about itself (REQ-MST-12).")]
+    lines += _table("release", _release(found))
+    return "\n".join(lines) + "\n"
+
+
+def _release(found: Assembly) -> dict[str, Any]:
+    """The brief's own words, and what mph knows where it has none."""
+    brief = found.brief
+    heaviest = max(brief.styles, key=lambda style: brief.styles[style], default="")
+    known = {"title": brief.name, "genre": spoken(heaviest), "key": found.key or ""}
+    return {**{k: v for k, v in known.items() if v}, **brief.release}

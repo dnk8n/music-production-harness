@@ -46,4 +46,5 @@ All of them are deterministic, classic DSP. No neural models are involved.
   filters and soxr to work at four times the rate and come back
   (2026-12-23). Both are already here for librosa and for the one conversion
   of ADR-0003. A mastering library would be one more dependency, with settings
-  that can't be read next to the code that uses them.
+  that can't be read next to the code that uses them. What a master is short of
+  (`mph.bench.shape`, REQ-MST-11) is read with the same filters.

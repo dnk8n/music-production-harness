@@ -67,6 +67,7 @@ of that name with anything in it is left alone.
 | `sounds` | `synth` (every sound synthesised), `library` (the catalogue's) or `free` (cleared placeholders only, REQ-PRJ-05) | `synth` |
 | `engines` | `supercollider`, `renoise` | `["supercollider"]` |
 | `master` | `club` (REQ-MST-06) or `streaming` | `club` |
+| `[release]` | what the finished track says about itself: `artist`, `label`, `artwork` and the other fields of REQ-MST-12 | the brief's `name` as its title, its heaviest style as its genre, and the track's key |
 | `played` | played, not programmed (REQ-BEN-20) | `true` |
 | `block` | the bars of the first block | the form's first full groove, 16 to 32 bars |
 | `[parts]` | pinned parts: a part's id for a role, or a list of its pattern and its sound, everywhere or in one section (`bass = "..."`, `drop.lead = ["pattern/...", "sound/..."]`); a drum's pattern pinned to a bass line is the rhythm it plays in (REQ-ASM-12) | none |
@@ -280,8 +281,8 @@ and changes no file (REQ-UX-17); a value Dean keeps goes into the brief's
 
 ### REQ-ASM-01: Assemble writes the project
 `mph assemble [project]` reads the project's brief and writes, beside it,
-`project.toml` (REQ-PRJ-01), the whole track as `BM-<CODE>-05.toml` and its
-first block as `BM-<CODE>-01.toml`, an excerpt of the track (REQ-TRK-03),
+`project.toml` (REQ-PRJ-01, with the `[release]` its finished track carries,
+REQ-MST-12), the whole track as `BM-<CODE>-05.toml` and its first block as `BM-<CODE>-01.toml`, an excerpt of the track (REQ-TRK-03),
 as the `new-track` skill lays a project out. The brief describes both, so
 `project.toml` names it as their `spec`. With no project named it
 assembles every brief in the user's own projects that are on; an example is

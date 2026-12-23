@@ -16,7 +16,7 @@ from pathlib import Path
 from mph import __version__, components, config, doctor, retention, secrets, speccheck
 from mph.app import commands as app_commands
 from mph.bench import commands as bench_commands
-from mph.bench import project_commands, projects
+from mph.bench import handover, project_commands, projects
 from mph.brief import commands as brief_commands
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import provenance
@@ -267,6 +267,34 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
         action="store_true",
         help="save just each take's delivered file, not its bundle",
     )
+    _add_deliver(sub)
+
+
+def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    found = sub.add_parser(
+        "deliver",
+        help="hand over a finished track: rendered in full, checked, tagged and saved",
+        description="Renders a mastered take in full, needs every check to pass, writes what "
+        "the track says about itself into its file for a DJ's player, and saves its bundle.",
+    )
+    what = found.add_mutually_exclusive_group(required=True)
+    what.add_argument("id", nargs="?", metavar="BM-ID", help="a whole track, e.g. BM-LTFS-05")
+    what.add_argument(
+        "--check",
+        type=Path,
+        metavar="FILE",
+        help="deliver nothing: show an AIFF's tag, and say whether a club player can take it",
+    )
+    found.add_argument("--variant", default="", help="this take (default: the score's first)")
+    found.add_argument(
+        "--to",
+        type=Path,
+        default=Path("~/Documents"),
+        help="the folder to save into, made if it isn't there (default: ~/Documents)",
+    )
+    found.add_argument(
+        "--audio-only", action="store_true", help="save just the finished file, not its bundle"
+    )
 
 
 def _add_match(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -363,7 +391,7 @@ def _add_mcp(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
 
 
 def _timeout_s(args: argparse.Namespace) -> float:
-    if args.command in ("bench", "match"):
+    if args.command in ("bench", "deliver", "match"):
         return RENDER_TIMEOUT_S
     if args.command == "catalogue" and args.action in ("derive", "refresh"):
         return RECIPE_TIMEOUT_S
@@ -408,7 +436,7 @@ def dispatch(
             )
         case "catalogue" | "mcp" | "projects" | "brief" | "assemble" | "parts":
             return _library_commands(args, cfg, ctx, store)
-        case "bench" | "match" | "renoise" | "prune":
+        case "bench" | "deliver" | "match" | "renoise" | "prune":
             return _audio_commands(args, cfg, ctx)
         case _:
             return cmd_secrets(store, args.action, getattr(args, "name", None))
@@ -445,6 +473,8 @@ def _audio_commands(args: argparse.Namespace, cfg: config.Config, ctx: Context) 
         return renoise_commands.dispatch(args, cfg, ctx.host.home)
     if args.command == "match":
         return match_commands.dispatch(args, cfg, ctx.runner)
+    if args.command == "deliver":
+        return handover.dispatch(args, cfg, ctx.runner, ctx.host.home)
     return bench_commands.dispatch(args, cfg, ctx.runner, ctx.host.home)
 
 

@@ -63,6 +63,7 @@ from mph.bench import (
     sampling,
     sc,
     scd,
+    shape,
     syncopation,
 )
 from mph.bench.score import (
@@ -1685,7 +1686,8 @@ class Worked:
 
     limited: limiter.Mastered | None = None
     glued: mastering.Glue | None = None
-    held_db: float = 0.0  # what the limiter and its clipper took off the loudest 3 seconds
+    held_db: float | None = None  # what the limiter and its clipper, or the Maximizer, took off
+    # the loudest 3 seconds, where that is known
 
 
 def _mastered(
@@ -1700,10 +1702,11 @@ def _mastered(
     Renoise take's keeps the master from before the Maximizer (REQ-AUD-05)."""
     steady = rendered.master if rendered.steady is None else rendered.steady
     if engine == "renoise" or own.loudness is None:
+        worked = Worked(held_db=_maximizer_held(rendered, own, rate))
         if own.mono_below:
             summed = mastering.mono_below(rendered.master, rate, own.mono_below)
             rendered = replace(rendered, master=summed, steady=steady)
-        return rendered, Worked()
+        return rendered, worked
     asked = mastering.Asked(own.mono_below, own.warmth, own.glue)
     ready, glued = mastering.master(rendered.master, rate, asked)
     chain = limiter.Chain.of(
@@ -1718,16 +1721,40 @@ def _mastered(
     return replace(rendered, master=made.audio, steady=steady), Worked(made, glued, held)
 
 
-def _mastering_report(score: Score, worked: Worked) -> dict[str, object]:
-    """What each stage of mph's own mastering did, for the report (REQ-MST-10)."""
+def _maximizer_held(rendered: Rendered, own: Mastering, rate: int) -> float | None:
+    """What Renoise's Maximizer took off the loudest three seconds (REQ-MST-01): its
+    boost, less how much louder they came out of it than they went in. What went in is
+    the null test's render, which only a render in full has, and which leaves out a
+    voice that plays by chance: then there is nothing to hold the master against."""
+    if rendered.steady is None or rendered.chance:
+        return None
+    return own.boost - audio.louder_by(rendered.steady, rendered.master, rate)
+
+
+def _mastering_report(score: Score, engine: str, worked: Worked) -> dict[str, object]:
+    """What each stage of a take's mastering did, for the report (REQ-MST-01, REQ-MST-10)."""
     own = score.mastering
     if own is None:
         return {}
+    summed = {"mono_below_hz": own.mono_below} if own.mono_below else {}
+    did = _by_renoise(own, worked) if engine == "renoise" else _by_mph(own, worked)
+    return {"mastering": {**summed, **did}} if summed or did else {}
+
+
+def _by_renoise(own: Mastering, worked: Worked) -> dict[str, object]:
     found: dict[str, object] = {}
-    if own.mono_below:
-        found["mono_below_hz"] = own.mono_below
+    if own.compressor is not None:
+        found["compressor"] = asdict(own.compressor)
+    found["maximizer_db"] = own.boost
+    if worked.held_db is not None:
+        found["held_db"] = round(worked.held_db, 2)
+    return found
+
+
+def _by_mph(own: Mastering, worked: Worked) -> dict[str, object]:
+    found: dict[str, object] = {}
     if worked.limited is None:
-        return {"mastering": found} if found else {}
+        return found
     if own.warmth:
         found["warmth_db"] = own.warmth
     if worked.glued is not None:
@@ -1736,8 +1763,8 @@ def _mastering_report(score: Score, worked: Worked) -> dict[str, object]:
     if own.clipper:
         found["clipper_db"] = own.clipper
     found["boost_db"] = round(worked.limited.boost_db, 2)
-    found["held_db"] = round(worked.held_db, 2)
-    return {"mastering": found}
+    found["held_db"] = round(worked.held_db or 0.0, 2)
+    return found
 
 
 def _limiter_of(score: Score, engine: str, limited: limiter.Mastered | None) -> str:
@@ -1935,6 +1962,11 @@ def run(
         bits=a.delivery_bit_depth,
         fmt=a.delivery_format,
     )
+    shaped: dict[str, object] = {}
+    if own is not None and own.loudness is not None:  # the file itself, as it goes out
+        final, final_rate = audio.read(delivered)
+        found_checks += checks.delivered(final, final_rate, a.delivery_bit_depth, ceiling)
+        shaped["shape"] = shape.of(final, final_rate).to_dict()  # REQ-MST-11
     report: dict[str, object] = {
         "id": score.id,
         "title": score.title,
@@ -1971,7 +2003,8 @@ def run(
         "measurements": [c.to_dict() for c in found_checks],
         "passed": all(c.passed for c in found_checks),
         "levels": measured,
-        **_mastering_report(score, worked),
+        **_mastering_report(score, chosen, worked),
+        **shaped,
         "delivery_gain_db": round(gain_db, 2),
         "licence_marker": kit.licence_marker(choices),
         "files": {

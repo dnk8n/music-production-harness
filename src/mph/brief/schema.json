@@ -213,6 +213,86 @@
         "streaming"
       ]
     },
+    "release": {
+      "description": "what the finished track says about itself: `artist`, `label`, `artwork` and the other fields of REQ-MST-12",
+      "x-default": "the brief's `name` as its title, its heaviest style as its genre, and the track's key",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "description": "its title, without the mix",
+          "type": "string"
+        },
+        "artist": {
+          "description": "who made it, as an artist is named",
+          "type": "string"
+        },
+        "album": {
+          "description": "the release, EP or single it is on",
+          "type": "string"
+        },
+        "album_artist": {
+          "description": "whose album that is, when it isn't the artist's",
+          "type": "string"
+        },
+        "track": {
+          "description": "its number there",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "genre": {
+          "description": "one word or two, from a small set that a DJ sorts by",
+          "type": "string"
+        },
+        "label": {
+          "description": "who puts it out",
+          "type": "string"
+        },
+        "year": {
+          "description": "the year it came out",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 9999
+        },
+        "bpm": {
+          "description": "its tempo, when it isn't the score's",
+          "type": "number",
+          "minimum": 20,
+          "maximum": 400
+        },
+        "key": {
+          "description": "its key, such as `\"A minor\"`",
+          "type": "string",
+          "pattern": "^[A-G][#b]? (major|minor)$",
+          "title": "a key such as \"A minor\" or \"F# major\""
+        },
+        "remixer": {
+          "description": "who remixed it",
+          "type": "string"
+        },
+        "original_artist": {
+          "description": "who made what it remixes",
+          "type": "string"
+        },
+        "original_title": {
+          "description": "and what that is called",
+          "type": "string"
+        },
+        "comment": {
+          "description": "a note for whoever plays it",
+          "type": "string"
+        },
+        "mix": {
+          "description": "which mix it is, shown in parentheses after the title",
+          "type": "string"
+        },
+        "artwork": {
+          "description": "an image, by its path from the project's folder or from `~`",
+          "type": "string"
+        }
+      }
+    },
     "played": {
       "description": "played, not programmed (REQ-BEN-20)",
       "x-default": "`true`",

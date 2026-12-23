@@ -1,0 +1,87 @@
+"""A cover for a DJ's player (spec/components/mastering.md, REQ-MST-12 and REQ-MST-13).
+
+The first CDJ-2000 shows a JPEG of up to 800 x 800 pixels, and older players are said
+to fail on a progressive one. ``cover`` makes any image into a square that is safe on
+them, with ffmpeg; ``unsafe`` reads a JPEG's own header to say whether it is.
+"""
+
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+
+from mph.proc import Runner
+
+SIDE = 600  # pixels: under the 800 that a CDJ-2000 shows, and sharp on any of them
+MOST_PIXELS = 800
+MOST_BYTES = 500_000
+QUALITY = "2"  # ffmpeg's scale, 2 (best) to 31
+SQUARE = f"crop='min(iw,ih)':'min(iw,ih)',scale={SIDE}:{SIDE}:flags=lanczos"
+AS_COVER = (
+    *("-vf", SQUARE, "-frames:v", "1", "-pix_fmt", "yuvj420p", "-q:v", QUALITY),
+    *("-c:v", "mjpeg", "-f", "mjpeg"),
+)
+MARK = 0xFF  # what comes before each of a JPEG's markers
+START, SCAN = 0xD8, 0xDA  # the marker it starts with, and that of its picture's data
+BASELINE = (0xC0, 0xC1)
+FRAMES = frozenset({*range(0xC0, 0xD0)} - {0xC4, 0xC8, 0xCC})  # every sort of frame header
+COLOURS = (1, 3)  # grey, or colour; four is a printer's CMYK
+
+
+class CoverError(ValueError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    marker: int
+    width: int
+    height: int
+    colours: int
+
+
+def cover(runner: Runner, image: Path) -> bytes:
+    """The middle square of an image as a baseline JPEG, 600 x 600."""
+    if not image.is_file():
+        raise CoverError(f"there's no artwork at {image}")
+    if runner.which("ffmpeg") is None:
+        raise CoverError("making the artwork needs ffmpeg: run `mph install ffmpeg`")
+    read = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(image), "-map_metadata", "-1"]
+    made = runner.capture([*read, *AS_COVER, "pipe:1"])
+    if not made.ok or not made.data:
+        raise CoverError(f"ffmpeg can't read {image.name} as an image: {made.stderr.strip()[:200]}")
+    return made.data
+
+
+def frame_of(data: bytes) -> Frame | None:
+    """A JPEG's own frame header, or None when it hasn't got one."""
+    if data[:2] != bytes([MARK, START]):
+        return None
+    at = 2
+    while at + 4 <= len(data) and data[at] == MARK:
+        marker, size = data[at + 1], struct.unpack_from(">H", data, at + 2)[0]
+        if marker in FRAMES and at + 10 <= len(data):
+            height, width, colours = struct.unpack_from(">HHB", data, at + 5)
+            return Frame(marker, width, height, colours)
+        if marker == SCAN:
+            return None
+        at += 2 + size
+    return None
+
+
+def unsafe(data: bytes) -> list[str]:
+    """What would keep a player from showing the picture."""
+    frame = frame_of(data)
+    if frame is None:
+        return ["its artwork isn't a JPEG"]
+    found = []
+    if frame.marker not in BASELINE:
+        found.append("its artwork is a progressive JPEG, which older players can't show")
+    if max(frame.width, frame.height) > MOST_PIXELS:
+        found.append(f"its artwork is {frame.width} x {frame.height}, over {MOST_PIXELS} x 800")
+    if frame.colours not in COLOURS:
+        found.append("its artwork is in a printer's colours (CMYK)")
+    if len(data) > MOST_BYTES:
+        found.append(f"its artwork is {len(data) // 1000} KB, over {MOST_BYTES // 1000}")
+    return found

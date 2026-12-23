@@ -60,7 +60,7 @@ local function db(value) -- a linear gain
   return string.format("%.3f dB", 20 * math.log10(value))
 end
 
-local function decibels(value) -- already in dB, as the Maximizer's are
+local function decibels(value) -- already in dB, as the Maximizer's and the Bus Compressor's are
   return string.format("%.3f dB", value)
 end
 
@@ -193,6 +193,17 @@ local DEVICES = {
       found[#found + 1] = { t .. "R Sync Time", 0, 255, 3, 1, whole }
     end
     return found
+  end,
+  -- As Renoise 3.5.4 lists it (Dean's Mac, 2026-12-23).
+  ["Audio/Effects/Native/Bus Compressor"] = function()
+    return {
+      { "Threshold", -60, 0, -12, 0, decibels },
+      { "Ratio", 1, 20, 1.25, 0, number },
+      { "Attack", 0.1, 1000, 0.5, 0, plain_ms },
+      { "Release", 1, 2000, 50, 0, plain_ms },
+      { "Makeup", 0, 30, 0, 0, decibels },
+      { "Knee", 0, 30, 10, 0, decibels },
+    }
   end,
   -- As Renoise 3.5.4 lists it (renoise-check, 2026-12-12).
   ["Audio/Effects/Native/Maximizer"] = function()

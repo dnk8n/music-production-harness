@@ -9,7 +9,8 @@ strip filters nothing keeps REQ-REN-06's bypassed filter, before its strip's
 devices. Each send is a send track after the master: its effect (a Multitap's
 first tap for a delay, mpReverb 2 for a reverb), then its return strip. The
 master's strip sits on the master track, then Renoise's Maximizer when the
-score masters the take (REQ-MST-01).
+score masters the take, with its Bus Compressor between the two when the score
+asks for one (REQ-MST-01).
 
 Values are written as Renoise shows them (Hz, dB, ms, %), and the bridge tool
 finds the parameter value that shows each one. The names are those Renoise
@@ -36,7 +37,7 @@ Every device has a role, which the renders switch on and off: a stem is
 rendered with the strips, sends, effects and master devices off and the duck
 on, and a sidechain target once more with its duck off too (REQ-REN-03). A
 Choke is on in every render. The null test's two renders leave only the
-Maximizer off (REQ-AUD-05).
+Maximizer off (REQ-AUD-05), so they also show what it took off (REQ-MST-01).
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ from dataclasses import dataclass
 
 from mph.bench import mix
 from mph.bench.mix import Lane, Send, Strip
-from mph.bench.score import Event, Mastering, Score, Sidechain
+from mph.bench.score import Compressor, Event, Mastering, Score, Sidechain
 from mph.renoise.luadata import Data
 
 FILTER = "Audio/Effects/Native/Digital Filter"
@@ -57,6 +58,7 @@ GAINER = "Audio/Effects/Native/Gainer"
 SEND = "Audio/Effects/Native/#Send"
 MULTITAP = "Audio/Effects/Native/Multitap"
 REVERB = "Audio/Effects/Native/mpReverb 2"
+COMPRESSOR = "Audio/Effects/Native/Bus Compressor"
 MAXIMIZER = "Audio/Effects/Native/Maximizer"
 
 # What each device does, which the renders switch on and off (REQ-REN-03).
@@ -88,6 +90,11 @@ PREDELAY = ("Predelay", "Pre-Delay", "Pre Delay", "PreDelay")
 DRY = ("Dry Mix", "Dry")
 WET = ("Wet Mix", "Wet")
 DAMPING = ("High Cut", "Damping", "Damp", "HF Damp")  # mpReverb 2 has none in 3.5.4
+THRESHOLD = ("Threshold",)  # the Bus Compressor's five (read on Dean's Mac, 2026-12-23)
+RATIO = ("Ratio",)
+ATTACK = ("Attack",)
+RELEASE = ("Release",)
+MAKEUP = ("Makeup",)
 BOOST = ("Boost",)  # the Maximizer's: 0 to 18 dB (renoise-check, 2026-12-12)
 CEILING = ("Ceiling",)  # -6 to +3 dB; it limits sample peaks, not true peaks
 
@@ -483,6 +490,19 @@ def send_track(score: Score, send: Send, timeline: Timeline) -> dict[str, Data]:
     return {"name": send.name, "devices": [_effect(send, timeline), *strip], "automation": lanes}
 
 
+def _compressor(own: Compressor) -> Device:
+    """Renoise's Bus Compressor, which turns both channels down alike. Its knee
+    keeps Renoise's default. It is part of the mix that reaches the Maximizer."""
+    params = [
+        param(THRESHOLD, own.threshold, "dB"),
+        param(RATIO, own.ratio, "number"),
+        param(ATTACK, own.attack_ms, "ms"),
+        param(RELEASE, own.release_ms, "ms"),
+        param(MAKEUP, own.makeup, "dB"),
+    ]
+    return {"path": COMPRESSOR, "name": "Bus Compressor", "role": MASTER, "params": params}
+
+
 def _maximizer(mastering: Mastering) -> Device:
     """Renoise's Maximizer: the boost into it and the ceiling it holds peaks
     under. Its threshold and releases keep Renoise's defaults."""
@@ -491,10 +511,12 @@ def _maximizer(mastering: Mastering) -> Device:
 
 
 def master_track(score: Score, timeline: Timeline) -> dict[str, Data]:
-    """The master's strip, then the Maximizer last (REQ-MST-01)."""
+    """The master's strip, then the Bus Compressor and the Maximizer (REQ-MST-01)."""
     strip, lanes = _strip(score.master, [], timeline, MASTER, 0)
-    if score.mastering is not None:
-        strip.append(_maximizer(score.mastering))
+    own = score.mastering
+    if own is not None:
+        strip += [_compressor(own.compressor)] if own.compressor is not None else []
+        strip.append(_maximizer(own))
     return {"devices": strip, "automation": lanes}
 
 

@@ -61,6 +61,8 @@ class Brief:
     sounds: str = "synth"
     engines: tuple[str, ...] = ("supercollider",)
     master: str = "club"
+    release: Mapping[str, Any] = field(default_factory=dict)  # what the finished track says
+    # about itself (REQ-MST-12)
     played: bool = True
     block: tuple[int, int] | None = None
     parts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # "role" or
@@ -130,6 +132,7 @@ def parse(project_id: str, raw: Mapping[str, Any]) -> Brief:
         sounds=str(raw.get("sounds", "synth")),
         engines=tuple(raw.get("engines", ("supercollider",))),
         master=str(raw.get("master", "club")),
+        release=dict(raw.get("release", {})),
         played=bool(raw.get("played", True)),
         block=(int(block[0]), int(block[1])) if block else None,
         parts=_by_role(raw.get("parts", {})),

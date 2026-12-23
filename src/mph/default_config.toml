@@ -65,6 +65,15 @@ port = 8765
 # to this many MB, least recently played first out (REQ-APP-19).
 decode_cache_mb = 512
 
+[release]
+# What your finished tracks say about themselves: what a DJ's player shows, and what
+# anyone finds in the file (spec/components/mastering.md, REQ-MST-12). A project's own
+# [release] wins over these, `mph deliver` fills in what mph knows, such as the tempo,
+# and it says what nobody has set yet.
+# artist = "Your name"
+# label = "Your label"
+# artwork = "~/Pictures/cover.png"  # any image: mph makes a small square JPEG of it
+
 [secrets]
 # macOS Keychain service name under which all secrets are stored.
 keychain_service = "mph"

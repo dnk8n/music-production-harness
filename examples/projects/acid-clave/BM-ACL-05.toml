@@ -150,7 +150,7 @@ fumble = 0.12
 nudge_ms = 6.0
 seconds = 0.2
 sound = { synth = "mph_shaker" }
-mix = { highpass = 600, pan = 0.35, level = 1, send = { room = -18 } }
+mix = { highpass = 600, pan = 0.35, level = 2.5, send = { room = -18 } }
 
 # conga: pattern/conga/bm-drum-08 (f32902e51016a15a, 5 stars, from BM-DRUM-08's renoise
 # take and 3 more takes); its sound is sound/conga/bm-drum-08-synth-kit
@@ -184,7 +184,7 @@ gate = ". x - - - - - - . . . . . . . . | . x - . x - - - . x - x - x - x | . x 
 accent = ". . . . . . . . . . . . . . . . | . . . . X . . . . X . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . X . . . ."
 params = { release = 0.4 }
 sound = { hash = "421e1c88168dcfcb20fd1a09225aa0457c16dd050e0c5aa3bf186270671e4568", from = "freesound 380731", role = "kalimba", root = "C5", cents = -3, why = "One soft note of a sansula, a thumb piano on a frame drum, which plays the whole tune." }
-mix = { highpass = 160, pan = -0.2, level = -1, send = { chorus = -8, echo = -8, hall = -12 } }
+mix = { highpass = 160, pan = -0.2, level = -1, send = { chorus = -6, echo = -8, hall = -12 } }
 
 [voices.kalimba.automate]
 level = [[17, -90], [21, -90], [21, 0], [33, 0], [33, -1], [165, -1], [169, -90]]
@@ -221,7 +221,7 @@ level = [[17, 0], [165, 0], [165, -90], [169, -90]]
 # and 2 more takes); its sound is sound/chh/bm-drum-04 (ee125ecb4fc6a8ab, 5 stars, from
 # BM-DRUM-04's renoise take and 1 more take); fitted: played with the feel of
 # pattern/chh/bm-drum-12 (drop 0.1, double 0.05, fumble 0.05, nudge_ms 3), its strip as
-# the brief turns it: level turning between -90 and 0.5.
+# the brief turns it: level turning between -90 and 2.
 [voices.chh]
 grid = "x . x . x . x . x . x . x . x ."
 drop = 0.1
@@ -229,10 +229,10 @@ double = 0.05
 fumble = 0.05
 nudge_ms = 3.0
 sound = { synth = "mph_hat" }
-mix = { highpass = 350, pan = 0.12, level = 0.5 }
+mix = { highpass = 350, pan = 0.12, level = 2 }
 
 [voices.chh.automate]
-level = [[33, -90], [41, -90], [41, 0.5], [161, 0.5], [161, -90], [169, -90]]
+level = [[33, -90], [41, -90], [41, 2], [161, 2], [161, -90], [169, -90]]
 
 # bass: pattern/bass/round-c (48a2149c8660aa1d, not rated yet, made: by an agent at
 # level 3, for Acid clave (issue #79)); its sound is sound/bass/an-upright
@@ -269,7 +269,7 @@ gate = "- . x - . x - . x - . x x . x - | - . x - . x . x x - - . x . x - | - . 
 sound = { synth = "mph_acid" }
 params = { cutoff = 420.0, resonance = 0.6, envmod = 0.6, decay = 0.3, accent = 0.6 }
 gain_db = 2.5
-mix = { highpass = 110, send = { chorus = -8, echo = -2.0, hall = -20 } }
+mix = { highpass = 110, send = { chorus = -5.5, echo = -2.0, hall = -18 } }
 
 [voices.acid.knobs]
 accent = [[33, 0.5], [49, 0.8], [65, 0.8], [65, 0.6], [121, 0.6], [121, 0.9], [137, 0.9], [137, 0.7], [153, 0.7], [153, 0.6], [169, 0.6]]
@@ -299,15 +299,15 @@ mix = { highpass = 80, pan = -0.2, level = -1, send = { room = -10, echo = -14 }
 # ohh: pattern/ohh/bm-drum-12 (fda176e81e2c4e27, 5 stars, from BM-DRUM-12's renoise take
 # and 4 more takes); its sound is sound/ohh/bm-drum-02-synth-kit (1d8cd16db1dffdfd, 5
 # stars, from BM-DRUM-02's synth-kit take and 3 more takes); fitted: its strip as the
-# brief turns it: level turning from -90 to -1.
+# brief turns it: level turning from -90 to 0.
 [voices.ohh]
 grid = ". . o . . . ? . . . o . . . ? ."
 sound = { synth = "mph_hat" }
 params = { decay = 0.45 }
-mix = { highpass = 400, pan = -0.15, level = -1, send = { room = -20 } }
+mix = { highpass = 400, pan = -0.15, level = 0, send = { room = -20 } }
 
 [voices.ohh.automate]
-level = [[49, -90], [57, -90], [57, -1], [153, -1]]
+level = [[49, -90], [57, -90], [57, 0], [153, 0]]
 
 # tamb: pattern/tamb/one-loop-in-four-bars (2c55f4c2d6a7b15a, not rated yet, made: by an
 # agent at level 3, for Acid clave (issue #79)); its sound is
@@ -334,7 +334,7 @@ gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - 
 chord = [0, 4, 7]
 params = { attack = 0.7, release = 1.6, cutoff = 5200 }
 sound = { hash = "05aff07731c3736ab60207053e2e2293410897be927ed2fcaa180464848eefe7", from = "freesound 374458", role = "strings", root = "D4", cents = -0.6, why = "One long note of a viola section, bowed by real players, on every note of the chord." }
-mix = { highpass = 200, send = { chorus = -9, hall = -14 } }
+mix = { highpass = 200, send = { chorus = -7, hall = -14 } }
 
 [voices.strings_a.automate]
 level = [[49, -12], [61, 0], [65, 0], [65, 1], [80.5, 1], [80.9, -90], [81, -90], [81, 0], [153, 0], [161, -90], [169, -90]]
@@ -353,7 +353,7 @@ gate = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 chord = [0, 5, 9]
 params = { attack = 0.7, release = 1.6, cutoff = 5200 }
 sound = { hash = "05aff07731c3736ab60207053e2e2293410897be927ed2fcaa180464848eefe7", from = "freesound 374458", role = "strings", root = "D4", cents = -0.6, why = "One long note of a viola section, bowed by real players, on every note of the chord." }
-mix = { highpass = 200, send = { chorus = -9, hall = -14 } }
+mix = { highpass = 200, send = { chorus = -7, hall = -14 } }
 
 [voices.strings_b.automate]
 level = [[49, -12], [61, 0], [65, 0], [65, 1], [80.5, 1], [80.9, -90], [81, -90], [81, 0], [153, 0], [161, -90], [169, -90]]
@@ -585,7 +585,7 @@ mix = { highpass = 140, width = 1.4 }
 [voices.place_ebb.automate]
 level = [[153, -90], [161, -90], [161, -20], [169, 0], [177, 0]]
 
-# The mix is mix/electro/warm-and-wide (e9adb42a0bb94565, not rated yet, made: by an
+# The mix is mix/electro/warm-and-wide (dd3611dfa5a544fb, not rated yet, made: by an
 # agent at level 3, for Acid clave (issue #79)); it is as the brief turns it: hall's
 # decay_s turning between 3.6 and 5.5, the master's level turning between -1.5 and 0.5.
 

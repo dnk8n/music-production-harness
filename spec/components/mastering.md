@@ -1,7 +1,6 @@
 # Mastering and delivery
 
-**Status:** draft (REQ-MST-01 and REQ-MST-04 to REQ-MST-10 built; REQ-MST-02
-and REQ-MST-03 in step 4)
+**Status:** built
 
 A mix becomes a master in stages, each asked for in the score's `[master]`
 table and each left out unless it is. In the order the sound goes through
@@ -16,6 +15,7 @@ them:
 | Clipper | `clipper` | mph (REQ-MST-10) | none |
 | Limiter | `maximizer`, `loudness`, `true_peak`, `settle` | mph (REQ-MST-08) | Renoise's Maximizer (REQ-MST-01) |
 | Trim, rate, dither | | the delivery (REQ-MST-05, REQ-AUD-03) | the same |
+| Checks, tags, handing over | | `mph deliver` (REQ-MST-02, REQ-MST-03, REQ-MST-12) | the same |
 
 ### REQ-MST-01: Mastering in Renoise first
 The master chain (EQ, bus compression, limiter) lives on Renoise's master
@@ -64,18 +64,46 @@ with the compressor and without it.
 - **Verify:** test (the tool sets both devices as the score says; renoise-check
   in real Renoise)
 
-### REQ-MST-02: Delivery step
-`mph deliver` takes the 32-bit float master, applies REQ-AUD-03 (one SRC,
-one TPDF dither), writes AIFF with metadata (title, artist, BPM, key), and
-then measures it.
-- **Why:** one well-tested place for the format change.
+### REQ-MST-02: One command hands over a finished track
+`mph deliver <benchmark id> [--variant TAKE] [--to FOLDER]` makes the copy of a
+mastered take that leaves mph (`~/Documents` unless `--to` names a folder):
+1. It renders the take in full (REQ-BEN-26), unless its newest render is one
+   already and nothing has changed since. This is the one step that needs every
+   part's stem, so tracks are tried as trials until they come here.
+2. It stops, and names them, when any of the take's checks fail (REQ-MST-03).
+3. It tags the delivered AIFF (REQ-MST-12), reads it back, and stops unless its
+   sound is the render's, byte for byte.
+4. It saves the take's bundle (REQ-FBK-09), with that file, named for its title
+   (`Loco Motion (Club master).aiff`), in place of the render's own.
+   `--audio-only` saves the file alone.
+5. It says what the file says about itself and where each value came from, what
+   nobody has said yet, and whether a CDJ can play it (REQ-MST-13).
+
+The rate and the bit depth were changed once, when the take was rendered
+(REQ-AUD-03), and nothing here changes a sample. Delivered again, the same take
+goes into the folder it has, its file tagged afresh, so a new title needs no
+render. A take with no `loudness` isn't mastered (a pattern, or a block of a
+track), and is refused by name.
+- **Why:** one well-tested place for the format change, and one command between
+  a track Dean likes and a file Dean can play out. Dean, 2026-12-23: "except for
+  final delivery don't render stems/parts because they are so time consuming".
 - **Verify:** test
 
-### REQ-MST-03: Loudness and peak QA
-Delivery measures integrated loudness (ITU-R BS.1770-4 / EBU R128), LRA,
-true peak (4x oversampled), clipping, DC offset and low-end correlation.
-It fails if outside config targets.
-- **Why:** the numbers mastering engineers check, applied every time.
+### REQ-MST-03: What every master is checked for
+Each render of a mastered take, a trial's too, measures the file it delivers and
+fails unless
+- its integrated loudness (ITU-R BS.1770-4) and true peak (4x oversampled) are
+  what its score asks for (REQ-MST-05),
+- no sample is at full scale, so nothing was clipped on the way out,
+- its DC offset is under -60 dBFS,
+- its two channels agree below 120 Hz (a correlation of 0.9 or more), and
+- it starts within 10 ms (REQ-AUD-06).
+
+Its range and loudest three seconds (REQ-MST-07) and its shape (REQ-MST-11) are
+reported beside them.
+- **Why:** the numbers mastering engineers check, applied every time, on the file
+  itself. A soft curve that leans to one side makes DC (REQ-MST-10), and a wide
+  bass is lost where a club sums it.
 - **Verify:** test
 
 ### REQ-MST-05: A mastered track's loudness
@@ -319,6 +347,79 @@ Renoise take has none either: its Bus Compressor does `glue`'s part
 - **Verify:** test (each takes off what it is asked to; warmth adds
   harmonics and no aliasing; the compressor leaves what is quiet alone, lets a
   hit through and doesn't follow the kick), listen
+
+### REQ-MST-11: What a master is short of, in words
+A mastered take's report also gives its `shape`: how its loudest minute is spread,
+octave by octave from 30 Hz to 16 kHz. `mph bench render` and `mph bench report`
+say it in a line, with a word for whatever is out of line:
+
+| Number | Read from | Under | Over |
+|---|---|---|---|
+| lows | the tone at 30 to 120 Hz | 2 dB: thin | 8 dB: boomy |
+| top | the tone at 4 to 16 kHz | -5 dB: dull | 3 dB: sharp |
+| width | the sides against the middle, 250 Hz to 2 kHz | -10 dB: narrow | -4 dB: loose |
+| gap | how far 60 Hz to 2 kHz falls between hits | 5 dB: dense | 20 dB: empty |
+
+A tone is an octave's level against a line that falls 4.5 dB an octave, as
+electronic music does on average. Each word comes with what usually helps. They
+guide; none of them fails a take.
+- **Why:** Dean, 2026-12-23: "In general the tracks sound cold, one dimensional and
+  empty even though the beat is good." A track can pass every other check and be all
+  three. The lines were drawn between what Dean plays and what Dean heard as cold: the
+  free remix (lows 4.5, top 0, width -6, gap 15) and the Love Train record (5, -0.5,
+  -8, 16) are inside all of them, and Acid clave's second version (0.5, -4, -11, 21) is
+  thin, narrow and empty (docs/research/warmth-and-depth.md).
+- **Verify:** test (a sub, a hiss, a mono mix and a dry kick each get their word)
+
+### REQ-MST-12: A finished track says what it is
+`mph deliver` writes what a DJ's player shows into the file, as an ID3v2.3 tag in the
+AIFF's `ID3 ` chunk, after its sound. The values come from `[release]` tables, the
+nearest to the track first: `[release.<benchmark id>]` in its `project.toml`, then
+`[release]` there, then `[release]` in the user's config for all their music:
+
+| Field | Frame | When nobody says |
+|---|---|---|
+| `title`, `mix` | TIT2, as `title (mix)` | the score's title; `Club master`, or `Streaming master` for one as quiet as the config's `streaming_lufs_integrated` |
+| `artist` | TPE1 | `Unknown Artist` |
+| `album`, `label`, `genre` | TALB, TPUB, TCON | none |
+| `artwork` | APIC | none |
+| `key` | TKEY, as `Cm` | none |
+| `bpm`, `year` | TBPM, TYER | the score's tempo, the year it was rendered |
+| `comment` | COMM | which take it is, and that mph made it |
+| `remixer`, `original_artist`, `original_title` | TPE4, TOPE, TOAL | none |
+| `album_artist`, `track` | TPE2, TRCK | none |
+
+`artwork` is an image of any sort: its middle square becomes a baseline JPEG of
+600 x 600 pixels, by ffmpeg. An assembled project's table is written from its brief,
+which may hold a `[release]` of its own (REQ-BRF-02): the title is the brief's name, the
+genre its heaviest style and the key the track's (REQ-ASM-09). A value a person sets
+always wins and outlives every render, since the file is tagged afresh each time. The
+sound's bytes are copied as they are, and an older tag is replaced.
+- **Why:** an export with no tags shows a CDJ's user a file name (issue #94). Only the
+  artist has a stand-in, one that looks unfinished, so that it doesn't ship by accident; the
+  tempo and the key are the score's, not an estimate. Version 2.3 with Latin-1 text is
+  what the oldest player reads: the CDJ-2000's guide takes ID3 1.0 to 2.4, and rekordbox
+  keeps title, artist, album, genre, comment, year, remixer, label, original artist, key and
+  artwork from an AIFF (read 2026-12-23). mph writes the tag itself, in about 100 lines,
+  because the library for it (mutagen) is GPL and mph isn't (ADR-0008 turned others down
+  for that); the tests read each tag back with mutagen.
+- **Verify:** test (another program reads every field; the sound's bytes don't change; a
+  second tag replaces the first; an odd length is padded)
+
+### REQ-MST-13: A finished track plays on any club player
+`mph deliver` reads the finished file as a player would and says what would stop the
+first CDJ-2000 or CDJ-900, or a later one, from playing it or showing its cover: a file
+that isn't a plain AIFF (`AIFC`, float), a rate other than 44.1 or 48 kHz, a depth other
+than 16 or 24 bits, a channel count other than two, or a cover that isn't a baseline
+RGB JPEG of at most 800 x 800 pixels and 500 KB. Then it exits 1, with the file saved.
+A tag that a player only leaves out is not a problem.
+`mph deliver --check FILE` asks the same of any AIFF, and shows its tag.
+- **Why:** these go wrong only in the booth. Dean, 2026-12-13, on tags: they must
+  co-exist, and needn't all show, as long as nothing keeps the file from playing. The
+  first players' guides give 16 or 24-bit uncompressed PCM at 44.1 or 48 kHz, and say
+  pictures over 800 x 800 aren't shown (CDJ-2000 and CDJ-900, read 2026-12-23); that
+  older players fail on progressive JPEGs is what DJs report.
+- **Verify:** test
 
 ### REQ-MST-04: Licence marker
 Every delivered file's report carries `licence:clear` if every ingredient

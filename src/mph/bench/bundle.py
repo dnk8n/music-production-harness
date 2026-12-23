@@ -49,11 +49,21 @@ class Bundle:
 
 
 @dataclass(frozen=True, slots=True)
+class Finished:
+    """A track's own file as `mph deliver` leaves it, named and tagged (REQ-MST-02)."""
+
+    name: str
+    path: Path
+    says: str  # what it says about itself, in a line
+
+
+@dataclass(frozen=True, slots=True)
 class Notes:
     """What the README says about the parts found while gathering them."""
 
     sounds: tuple[str, ...] = ()
     project: str = ""
+    finished: Finished | None = None
 
 
 def make(
@@ -63,12 +73,17 @@ def make(
     runner: Runner,
     conn: sqlite3.Connection | None,
     data_dir: Path,
+    finished: Finished | None = None,
 ) -> Bundle:
-    """The bundle of the take rendered into ``folder``."""
+    """The bundle of the take rendered into ``folder``, with its finished file in
+    place of the delivered one when it has one."""
     sounds, said = _sounds(report, conn, data_dir)
     project, about = _project(report, runner)
     entries = [*_rendered(folder), *sounds, *project]
-    text = readme(report, entries, Notes(tuple(said), about))
+    if finished is not None:
+        old = str(report["files"]["delivery"])
+        entries = [Entry(finished.name, finished.path), *(e for e in entries if e.name != old)]
+    text = readme(report, entries, Notes(tuple(said), about, finished))
     name = feedback.saved_name(dict(report), "")
     return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report))
 
@@ -206,7 +221,7 @@ def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     title = f"{named} ({take})"
     files = report.get("files", {})
     parts = [
-        f"# {title}\n\n{_summary(report)}\n\n## What's here\n\n{_table(report, entries)}",
+        f"# {title}\n\n{_summary(report)}\n\n## What's here\n\n{_table(report, entries, notes)}",
         _renoise(report) if files.get("project") else "",
         _supercollider(report) if files.get("supercollider") else "",
         "## Sound files\n\n" + "\n".join(notes.sounds) if notes.sounds else "",
@@ -237,12 +252,15 @@ def _summary(report: Mapping[str, Any]) -> str:
     )
 
 
-def _table(report: Mapping[str, Any], entries: Sequence[Entry]) -> str:
+def _table(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) -> str:
     files = report.get("files", {})
+    own = (str(files.get("delivery", "")), "the take as delivered")
+    if notes.finished is not None:
+        own = (notes.finished.name, f"the finished track: {notes.finished.says}")
     have = {e.name.split("/")[0] for e in entries}
     rate = report.get("production_rate", "?")
     rows = [
-        (files.get("delivery", ""), "the take as delivered"),
+        own,
         ("master.wav", f"the master before delivery: 32-bit float, {rate} Hz"),
         ("stems/", "each voice alone"),
         ("sounds/", "each sound alone, as the listening page plays it"),

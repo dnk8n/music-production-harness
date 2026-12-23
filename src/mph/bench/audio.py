@@ -594,6 +594,16 @@ def true_peak_dbtp(data: Audio, rate: int) -> float:
     return db(float(np.abs(upsampled).max())) if upsampled.size else float("-inf")
 
 
+def at_full_scale(data: Audio, bits: int) -> int:
+    """How many samples are at the most that ``bits`` can hold: where a sound was cut off."""
+    return int((np.abs(data) >= 1 - 2.0 ** (1 - bits)).sum())
+
+
+def offset_db(data: Audio) -> float:
+    """How far off zero the worse channel sits on average (dBFS): its DC."""
+    return db(float(np.abs(data.mean(axis=0)).max()))
+
+
 def short_term(data: Audio, rate: int) -> np.ndarray:
     """Short-term loudness (LUFS): each 3-second window's, ten a second (EBU
     Tech 3341). Audio shorter than a window counts as one."""

@@ -158,3 +158,18 @@ def test_a_project_says_what_it_is_for_unless_the_brief_does() -> None:
     assert "Detroit techno (100%) at 120 bpm" in made["about"]
     about = samples.assembled(parts(), about="For the last hour.")
     assert tomllib.loads(written.project_text(about))["about"] == "For the last hour."
+
+
+@pytest.mark.req("REQ-ASM-01")
+@pytest.mark.req("REQ-MST-12")
+def test_a_project_says_what_its_finished_track_is(tmp_path: Path) -> None:
+    said = {"artist": "Someone", "genre": "Techno"}
+    styles = {"house": 0.3, "detroit-techno": 0.7}
+    found = samples.assembled(parts(), name="Night drive", key="A minor", styles=styles)
+    made = tomllib.loads(written.project_text(found))["release"]
+    assert made == {"title": "Night drive", "genre": "Detroit techno", "key": "A minor"}
+    folder = folder_of(tmp_path)
+    made = samples.assembled(parts(), name="Night drive", key="A minor", release=said)
+    project.write(folder, made)
+    kept = projects.read(folder, example=False)
+    assert kept.release == {"title": "Night drive", "key": "A minor", **said} and not kept.problem

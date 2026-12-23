@@ -34,12 +34,12 @@ echo = -14
 [body.voices.chh.mix]
 highpass = 350
 pan = 0.12
-level = 0.5
+level = 2
 
 [body.voices.ohh.mix]
 highpass = 400
 pan = -0.15
-level = -1
+level = 0
 
 [body.voices.ohh.mix.send]
 room = -20
@@ -55,7 +55,7 @@ room = -16
 [body.voices.shaker.mix]
 highpass = 600
 pan = 0.35
-level = 1
+level = 2.5
 
 [body.voices.shaker.mix.send]
 room = -18
@@ -125,9 +125,9 @@ phaser = -14
 highpass = 110
 
 [body.voices.acid.mix.send]
-chorus = -8
+chorus = -5.5
 echo = -11
-hall = -20
+hall = -18
 
 [body.voices.sub.mix]
 highpass = 28
@@ -154,14 +154,14 @@ hall = -14
 highpass = 200
 
 [body.voices.strings_a.mix.send]
-chorus = -9
+chorus = -7
 hall = -14
 
 [body.voices.strings_b.mix]
 highpass = 200
 
 [body.voices.strings_b.mix.send]
-chorus = -9
+chorus = -7
 hall = -14
 
 [body.voices.violin.mix]
@@ -240,7 +240,7 @@ pan = -0.2
 level = -1
 
 [body.voices.kalimba.mix.send]
-chorus = -8
+chorus = -6
 echo = -8
 hall = -12
 

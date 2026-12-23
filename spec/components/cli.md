@@ -12,8 +12,8 @@ list|set|delete`, `mph prune` (REQ-RET-05), `mph app` (Booth, REQ-APP-01),
 (spec/components/query-channel.md), `mph projects list|copy|fill`
 (spec/components/projects.md), `mph brief new|check|log`, `mph assemble` and
 `mph parts list|backfill` (spec/components/briefs.md), `mph spec check`, `mph catalogue ...`,
-`mph bench ...`, `mph match analyse|check|run` (spec/components/matching.md)
-and `mph renoise ...`.
+`mph bench ...`, `mph deliver` (REQ-MST-02), `mph match analyse|check|run`
+(spec/components/matching.md) and `mph renoise ...`.
 - **Why:** one entry point that's discoverable with `--help`.
 - **Verify:** test
 

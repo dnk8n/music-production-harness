@@ -51,6 +51,7 @@ CODE = (
     "bench/scd.py",
     "bench/scmix.py",
     "bench/score.py",
+    "bench/shape.py",
     "bench/syncopation.py",
     "bench/synthdefs.scd",
     "deliver.py",

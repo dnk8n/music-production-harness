@@ -34,6 +34,7 @@ dev = [
   "httpx2>=2.18.1",
   "jsonschema>=4.26.0",
   "types-jsonschema>=4.26.0.20261220",
+  "mutagen>=1.48.1",
 ]
 
 [build-system]

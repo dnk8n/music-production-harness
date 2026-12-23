@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
+
+from mph import release
 
 USER_CONFIG = Path("~/.config/mph/config.toml")
 ENV_CONFIG = "MPH_CONFIG"
@@ -108,6 +111,8 @@ class Config:
     projects: Projects = Projects()
     app: App = App()
     parts: Parts = Parts()
+    release: Mapping[str, Any] = field(default_factory=dict)  # what the user's finished tracks
+    # say about themselves (REQ-CFG-11)
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -154,6 +159,7 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
     projects = _parse_projects(raw.get("projects", {}), problems)
     app = _table(App, raw, "app", problems)
     parts = _parse_parts(raw.get("parts", {}), problems)
+    said = _parse_release(raw.get("release", {}), problems)
     if (
         audio is None
         or master is None
@@ -176,6 +182,7 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
         projects=projects,
         app=app,
         parts=parts,
+        release=said,
     )
     problems.extend(_validate(config))
     if problems:
@@ -228,6 +235,18 @@ def _parse_parts(raw: Any, problems: list[str]) -> Parts | None:
         problems.append("parts.folders must be a list of paths")
         return None
     return None if unknown else Parts(tuple(Path(f).expanduser() for f in folders))
+
+
+def _parse_release(raw: Any, problems: list[str]) -> Mapping[str, Any]:
+    """``[release]``: what the user's finished tracks say about themselves (REQ-CFG-11).
+    Its artwork isn't in any project's folder, so its path is a whole one."""
+    if found := release.problems(raw):
+        problems += found
+        return {}
+    artwork = raw.get(release.ARTWORK)
+    if artwork and not Path(artwork).expanduser().is_absolute():
+        problems.append(f"[release]: artwork is a whole path, or one from ~, not {artwork!r}")
+    return dict(raw)
 
 
 def _strings(value: object) -> bool:

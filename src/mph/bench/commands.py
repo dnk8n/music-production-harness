@@ -154,10 +154,8 @@ def cmd_export(cfg: Config, runner: Runner, ids: Sequence[str], asked: Export) -
     """Exports the newest render of each take asked for, or the renders named,
     into ``asked.to``: as a bundle (REQ-FBK-09), or the delivered file alone.
     It renders nothing, and never writes into a source folder (REQ-CAT-01)."""
-    folder = asked.to.expanduser()
-    held = [s.id for s in cfg.sources if s.local_path and _inside(folder, s.local_path)]
-    if held:
-        print(f"{folder} is in the source {held[0]}, which mph never writes to", file=sys.stderr)
+    if refused := in_a_source(cfg, asked.to):
+        print(refused, file=sys.stderr)
         return 2
     unknown = [b for b in ids if b not in score.available()]
     if unknown:
@@ -169,8 +167,15 @@ def cmd_export(cfg: Config, runner: Runner, ids: Sequence[str], asked: Export) -
     return 0 if all(done) else 1
 
 
-def _inside(folder: Path, source: Path) -> bool:
-    return folder.resolve().is_relative_to(source.expanduser().resolve())
+def in_a_source(cfg: Config, folder: Path) -> str:
+    """Why mph won't write into a folder: it is in a sample source, or ""
+    (REQ-CAT-01)."""
+    wanted = folder.expanduser().resolve()
+    for source in cfg.sources:
+        path = source.local_path
+        if path is not None and wanted.is_relative_to(path.expanduser().resolve()):
+            return f"{folder.expanduser()} is in the source {source.id}, which mph never writes to"
+    return ""
 
 
 def _chosen(cfg: Config, benchmark_id: str, asked: Export) -> list[dict[str, Any]]:
@@ -245,13 +250,18 @@ def _bundle_to(
 
     rendered = cfg.data_dir / RENDERS / str(report["id"]) / str(report["score_hash"])
     made = bundle.make(report, rendered, runner=runner, conn=conn, data_dir=cfg.data_dir)
-    target, count = into / made.name, 1
-    while target.exists():
-        if _same_take(target, rendered):
-            return target  # this very take is there already
+    target = place_for(into / made.name, rendered)
+    return target if target.exists() else bundle.write_folder(made, target)
+
+
+def place_for(target: Path, rendered: Path) -> Path:
+    """Where a take's bundle goes: the folder that this very take is in already, or
+    else one that isn't there yet, "name 2" and so on when others are."""
+    named, count = target, 1
+    while named.exists() and not _same_take(named, rendered):
         count += 1
-        target = into / f"{made.name} {count}"
-    return bundle.write_folder(made, target)
+        named = target.with_name(f"{target.name} {count}")
+    return named
 
 
 def _same_take(target: Path, rendered: Path) -> bool:
@@ -272,6 +282,19 @@ def _copy_to(path: Path, target: Path) -> Path:
     return named
 
 
+# What a master went through, by its key in the report's `mastering` (REQ-MST-01, 09, 10).
+MASTERED = (
+    ("mono_below_hz", "mono under {:g} Hz"),
+    ("warmth_db", "{:g} dB of warmth"),
+    ("glue_db", "{:g} dB of glue"),
+    ("clipper_db", "up to {:g} dB of clipping"),
+    ("compressor", "Renoise's compressor from {[threshold]:g} dB"),
+    ("boost_db", "{:g} dB of boost"),
+    ("maximizer_db", "{:g} dB into the Maximizer"),
+    ("held_db", "{:g} dB held off its loudest 3 s"),
+)
+
+
 def print_report(report: dict[str, Any]) -> None:
     verdict = "pass" if report["passed"] else "FAIL"
     if report.get("trial"):
@@ -289,6 +312,18 @@ def print_report(report: dict[str, Any]) -> None:
         f"  level  {levels['integrated_lufs']} LUFS, true peak {levels['true_peak_dbtp']} dBTP"
         f"   {report['licence_marker']}"
     )
+    if worked := report.get("mastering"):
+        print("  master " + ", ".join(t.format(worked[k]) for k, t in MASTERED if worked.get(k)))
+    if held := report.get("shape"):  # a mastered take's (REQ-MST-07, REQ-MST-11)
+        at = f"{int(held['from_s']) // 60}:{int(held['from_s']) % 60:02d}"
+        print(
+            f"  shape  loudest 3 s {levels['max_short_term_lufs']} LUFS, range "
+            f"{levels['loudness_range_lu']} LU; its loudest minute, from {at}: lows "
+            f"{held['lows_db']:+g} dB, top {held['top_db']:+g}, width {held['width_db']:+g}, "
+            f"gap {held['gap_db']:g}"
+        )
+        for word in held["says"]:
+            print(f"         {word}")
 
 
 def cmd_render(
@@ -304,23 +339,13 @@ def cmd_render(
     stems: bool = False,
 ) -> int:
     """Renders takes: their masters alone, or their stems too (REQ-BEN-26)."""
-    from mph.renoise import bridge  # noqa: PLC0415
-
     chosen = score.available() if render_all else ids
     if not chosen:
         print("name a benchmark (see `mph bench list`) or use --all", file=sys.stderr)
         return 2
-    session = bridge.Session()  # one Renoise, started by mph, for every job (REQ-REN-03)
-    try:
-        failed, skipped = _render_jobs(
-            cfg, runner, _jobs(chosen, variants), engine=engine, home=home, force=force,
-            session=session, stems=stems,
-        )  # fmt: skip
-    finally:
-        if still_open := bridge.finish(runner, session):  # leave no Renoise open (REQ-REN-03)
-            print(f"\n{still_open}", file=sys.stderr)
-    for kept in session.kept:  # songs someone had open in Renoise (REQ-REN-08)
-        print(f"\n{kept.note()}")
+    failed, skipped = render_jobs(
+        cfg, runner, _jobs(chosen, variants), engine=engine, home=home, force=force, stems=stems
+    )
     if skipped:
         print(
             f"\n{skipped} skipped: resolved, or nothing changed since their newest render. "
@@ -328,6 +353,33 @@ def cmd_render(
         )
     print("\nlisten and rate them: mph bench serve")
     return 1 if failed else 0
+
+
+def render_jobs(
+    cfg: Config,
+    runner: Runner,
+    jobs: Sequence[tuple[str, str, bool]],
+    *,
+    engine: str = "auto",
+    home: Path | None = None,
+    force: bool = False,
+    stems: bool = False,
+) -> tuple[int, int]:
+    """Renders each job that needs it, with one Renoise for them all, which it
+    leaves as it found; returns how many failed and how many were skipped."""
+    from mph.renoise import bridge  # noqa: PLC0415
+
+    session = bridge.Session()  # one Renoise, started by mph, for every job (REQ-REN-03)
+    try:
+        done = _render_jobs(
+            cfg, runner, jobs, engine=engine, home=home, force=force, session=session, stems=stems
+        )
+    finally:
+        if still_open := bridge.finish(runner, session):  # leave no Renoise open (REQ-REN-03)
+            print(f"\n{still_open}", file=sys.stderr)
+    for kept in session.kept:  # songs someone had open in Renoise (REQ-REN-08)
+        print(f"\n{kept.note()}")
+    return done
 
 
 def _render_jobs(
@@ -341,8 +393,6 @@ def _render_jobs(
     session: Session,
     stems: bool,
 ) -> tuple[int, int]:
-    """Renders each job that needs it, in one Renoise session; returns how
-    many failed and how many were skipped."""
     from mph.bench import kit, render, sc  # noqa: PLC0415 - heavy audio imports, on demand
     from mph.renoise import bridge  # noqa: PLC0415
 

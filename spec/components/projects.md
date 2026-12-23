@@ -24,7 +24,8 @@ A project is a folder that holds a `project.toml` and the score of each of
 its benchmarks, one `<benchmark id>.toml` each (REQ-BEN-04). `project.toml`
 gives the project's `name`, which the listening page groups by (REQ-BEN-11),
 and may say what the project is (`about`), where its benchmarks are
-described (`spec`) and what it needs that the repo can't hold (`needs`). The
+described (`spec`), what it needs that the repo can't hold (`needs`) and what its
+finished tracks say about themselves (`[release]`, REQ-MST-12). The
 folder's name is the project's id. Its brief, `brief.toml`, and
 `assembled.toml` (spec/components/briefs.md) are not scores. A score may leave out its `project`, and
 then it belongs to its folder's. A score that names another project is

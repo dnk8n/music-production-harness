@@ -11,7 +11,7 @@ import statistics
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 
-from mph.bench import audio
+from mph.bench import audio, shape
 from mph.bench.audio import Audio, Match
 from mph.bench.score import Event, Score, Sidechain, events, feel_shares
 
@@ -42,6 +42,10 @@ MIX_AUDIBLE_DB = 2.0  # quieter than bypass after the kick: twice a just-noticea
 CLIP_OFFSET_LIMIT_MS = 1.0  # REQ-TRK-02
 CLIP_LEFT_LIMIT_DB = -20.0  # what may be left of a clip after cancelling the recording from it
 LOUDNESS_TOLERANCE_LU = 0.5  # how far a mastered take may land from its loudness (REQ-MST-05)
+PEAK_SLACK_DB = 0.05  # what the dither may move a true peak by (REQ-MST-03)
+DC_LIMIT_DBFS = -60.0
+LOW_END_HZ = 120.0
+LOW_END_AGREES = 0.9  # a correlation
 
 
 @dataclass(frozen=True, slots=True)
@@ -264,6 +268,35 @@ def lead_in(levels: Mapping[str, float]) -> Check:
         f"<= {LEAD_IN_LIMIT_MS}",
         value <= LEAD_IN_LIMIT_MS,
     )
+
+
+def delivered(data: Audio, rate: int, bits: int, ceiling: float) -> list[Check]:
+    """What a mastered take's own file is held to beside its loudness (REQ-MST-03)."""
+    peak = audio.true_peak_dbtp(data, rate)
+    full, offset = audio.at_full_scale(data, bits), audio.offset_db(data)
+    alike = shape.agreement(data, rate, LOW_END_HZ)
+    return [
+        Check(
+            "true peak as delivered (dBTP)",
+            round(peak, 2),
+            f"<= {ceiling:g}",
+            peak <= ceiling + PEAK_SLACK_DB,
+        ),
+        Check("samples at full scale", full, "0", full == 0),
+        Check(
+            "DC offset as delivered (dBFS)",
+            round(offset, 1),
+            f"< {DC_LIMIT_DBFS:g}",
+            offset < DC_LIMIT_DBFS,
+        ),
+        Check(
+            f"channels alike below {LOW_END_HZ:g} Hz (correlation)",
+            round(alike, 3),
+            f">= {LOW_END_AGREES:g}",
+            alike >= LOW_END_AGREES,
+            "" if alike >= LOW_END_AGREES else "sum the low end: `mono_below` in [master]",
+        ),
+    ]
 
 
 def loudness(

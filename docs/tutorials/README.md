@@ -46,7 +46,7 @@ says at its top which ones.
 | 1 | [3. Tour the example projects](level-1/grade-03-the-examples.md) | render any benchmark or take, read its report, and choose which examples are on |
 | 1 | [4. Bring your own sounds](level-1/grade-04-your-sounds.md) | catalogue your samples, search them, and fill gaps with free sounds |
 | 1 | [5. Write your own groove](level-1/grade-05-your-first-score.md) | write a score, add takes, play it like a person and pin sounds |
-| 1 | [6. Arrange, mix and master a track](level-1/grade-06-a-whole-track.md) | change a whole track's sections, mix, ducking and master, a block at a time |
+| 1 | [6. Arrange, mix and master a track](level-1/grade-06-a-whole-track.md) | change a whole track's sections, mix, ducking and master, a block at a time, and release it |
 | 1 | [7. Briefs and parts](level-1/grade-07-briefs-and-parts.md) | write a brief, have mph make a track from it, and make parts of your own |
 | 1 | [8. Renoise and Surge XT](level-1/grade-08-renoise.md) | render Renoise takes, open them in Renoise and play Surge XT voices |
 | 1 | [9. Stems, fitted synths and disk](level-1/grade-09-stems-and-fitting.md) | separate songs into stems, fit a synth to a recording and manage disk |

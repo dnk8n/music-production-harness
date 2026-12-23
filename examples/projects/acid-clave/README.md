@@ -149,7 +149,9 @@ checks: mph's own synths play every part.
 
 The finished file says who made it, for a DJ's player. The artist is yours to set, in
 `[release]` in your config, as
-[grade 6](../../../docs/tutorials/level-1/grade-06-a-whole-track.md) shows.
+[grade 6](../../../docs/tutorials/level-1/grade-06-a-whole-track.md#8-release-it) shows. For
+a release, with a cover drawn from the track and the text for its Bandcamp page, press
+**Finalize** beside its take in Booth.
 
 For another one, change the brief (another `seed`, a pinned part, a knob)
 and run `uv run mph assemble acid-clave`. Level 1's
@@ -209,5 +211,7 @@ from 3:45 to 4:45, it falls 9 to 11 dB.
   draw them; players and places took their room; and what made it cold was measured,
   and changed for every track mph makes.
 
-Dean hasn't rated this version yet. Slice 3 is right when the block earns 3
-stars or more from Dean (REQ-ASM-08).
+- 2026-12-23, this version: "I am happy with this, before I rate it 5 stars..." and then
+  what a release of it needs, which is Finalize in Booth (REQ-UX-18).
+
+Slice 3 is right when the block earns 3 stars or more from Dean (REQ-ASM-08).

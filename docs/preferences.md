@@ -18,6 +18,10 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | A take is exported as a bundle by default, from the page or the command line: its files as made, its stems, its Renoise song or SuperCollider code, the sound files it played and what they were made from, and its project, so it can be opened, changed and rendered again in the software that made it; the audio alone is an option (2026-12-13) | REQ-FBK-09, REQ-BEN-23 |
 | Someone can go from one prompt to their agent ("install this and create a forest psytrance track") to a track of their own, using what mph has learned and what the agent learns of the genre, with Dean's example projects off until they want them (2026-12-13) | REQ-PRJ-08, the `new-track` skill |
 | Private use; a track whose every ingredient is publishable is marked `licence:clear` | spec/vision.md, REQ-MST-04 |
+| A finished track leaves as a release, at any point, from a form in Booth: what a CDJ shows, its artwork (given, or drawn there and then by Setart), and all of the project in one zip where the user says (2026-12-23) | REQ-REL-01, REQ-REL-06, REQ-UX-18 |
+| Its Bandcamp text has all the facts and is not too verbose: "just the 'What'", every sample credited with a link to its source, a local one by its attributes, and links to the code and the brief. "Less is more": no placeholders for what doesn't apply (2026-12-23) | REQ-REL-02 to REQ-REL-04 |
+| What mph renders is "the first step in the process": Dean goes on changing it with no AI in the loop, and releases that. AI helps with code and text, never with the audio, which Renoise and SuperCollider render (2026-12-23) | REQ-REL-05, REQ-REL-10 |
+| A cover made with Setart goes back to it, or to the user's fork, as a pull request (2026-12-23) | REQ-REL-09, ADR-0018 |
 | Benchmarks pass Dean's ear before any track gets a spec | spec/vision.md, spec/components/benchmarks.md |
 | Renoise holds the patterns, as songs a person can open and change; SuperCollider makes sounds and coded parts | ADR-0009 |
 | Laptop keyboard first, MIDI controllers later, and live performance only after full tracks render | ADR-0007, docs/roadmap.md |

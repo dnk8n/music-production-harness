@@ -1,6 +1,6 @@
 # Releasing a finished track
 
-**Status:** draft (being built)
+**Status:** built
 
 A track that Dean likes becomes a release: the file a DJ's player reads, the text its
 Bandcamp page needs, a cover that belongs to it, and all that made it, in one zip.
@@ -8,10 +8,11 @@ Booth's Finalize form asks for what only a person can say (REQ-UX-18), and `mph 
 and `mph cover` do the work, so the command line and Booth give the same files. What the
 file itself says and what a master is checked for are in [mastering.md](mastering.md).
 
-Implementation: `src/mph/bench/handover.py` (`mph deliver`), `releases.py` (what was
-typed), `credits.py` and `bandcamp.py` (the text), `own.py` (a version finished by hand),
-`arrangement.py` and `covers.py` (`mph cover`), all in `src/mph/bench/`, and
-`src/mph/setart.py`.
+Implementation, in `src/mph/bench/`: `handover.py` (`mph deliver`), `delivery.py` and
+`packing.py` (what it saves), `releases.py` (what was typed), `credits.py` and
+`bandcamp.py` (the text), `own.py` (a version finished by hand), and `arrangement.py` and
+`covers.py` (`mph cover`); `src/mph/setart.py`; and Booth's form in
+`src/mph/app/finalize.py` and `finalize_form.py`.
 
 ## The export
 
@@ -36,7 +37,8 @@ a file: a second one is "name 2". Without `--zip` the same files are saved as a 
 `Bandcamp.md` is what goes into Bandcamp's description field, whole: the final state of the
 track, not how it was made. In this order, each part only when there is something to say:
 1. what the track is about: `about` in a `[release]` table (REQ-MST-12), or else its
-   project's own `about`;
+   project's own `about`, unless mph wrote that one itself, which says how the project was
+   made;
 2. its genre, tempo, key and length, in a line;
 3. every recording in it (REQ-REL-03), one line each;
 4. its synths: what they play, and where their code is (REQ-REL-04); for a Renoise take,
@@ -92,8 +94,12 @@ what mph would have said, so a field left alone follows its project. A field tha
 emptied stays empty.
 - An `artist`, `label` or folder that no table gives starts as it was in the user's last
   release.
-- The Bandcamp text can be changed in the form. A changed text is saved and used as it is,
-  whatever changes in the track, until the user goes back to mph's own.
+- The Bandcamp text can be changed in the form. When only its first words are another, what
+  the track is about, they are kept as `about` and the rest goes on following the track. Any
+  other change keeps the whole text as it was typed, whatever changes in the track, until
+  the user goes back to mph's own.
+- A choice that isn't complete yet, such as "Use my own picture" before there is one, is
+  kept too.
 - **Why:** Dean, 2026-12-23: what mph renders "becomes the first step in the process (the
   whole point of mph is that I can continue to configure without AI in the loop)", so the
   text has to stay true of what gets released. The file is in the user's data folder, not
@@ -107,8 +113,8 @@ A track's artwork is a picture the user gives, or one that Setart draws from the
 (REQ-REL-07), or nothing. The one in use is `artwork` in the nearest `[release]` table; a
 picture given in Booth is kept with what was typed (REQ-REL-05). It goes into the file as a
 small square (REQ-MST-12) and beside it as `Cover.jpg`: a square JPEG, its middle when it
-isn't square, no larger than it was, at most 3000 x 3000 pixels. Under 1400 x 1400 pixels, which is
-the least Bandcamp takes, mph says so and goes on.
+isn't square, no larger than it was, at most 3000 x 3000 pixels. Under 1400 x 1400 pixels,
+which is the least Bandcamp takes, mph says so and goes on.
 - **Why:** Dean, 2026-12-23: "It must ask for album artwork upload, or 'generated now'
   setart integration." The CDJ's limits and Bandcamp's differ, so each gets its own copy.
 - **Verify:** test
@@ -123,7 +129,8 @@ steps, and the order they play in. The same track and seed give the same picture
 - `mph cover ID` draws six small ones to choose from, seeds 0 to 5, and `--from 6` the next
   six. They are kept in `data_dir/releases/<benchmark id>/covers/`.
 - `mph cover ID --pick 2` draws that one at full size and makes it the track's artwork
-  (REQ-REL-05). `mph deliver` draws it again when the track has changed since.
+  (REQ-REL-05). One that was picked in Booth's form is drawn at full size by `mph deliver`,
+  which also draws a picked cover again when the track has changed since.
 - **Why:** Dean, 2026-12-23: "can you integrate with it and render matching album art?"
   Drawn from the arrangement, a cover belongs to its track and to no other, and costs
   nothing to draw again. How a cover looks is Setart's to say, so mph sends it facts and
@@ -163,13 +170,14 @@ release is finished all the same, and mph says what to do and which command trie
 ### REQ-REL-10: The user's own version can be the release
 `mph deliver ID --own FILE` releases a file that the user finished from the take, in
 Renoise, SuperCollider or anything else, in place of mph's own render, and `--project-file
-FILE` puts the song or code it came from in the zip. A WAV, AIFF or FLAC file will do. Its sound is kept
-as it is when it is stereo, 16 or 24 bits, at 44.1 or 48 kHz; anything else is converted
-once (REQ-AUD-03), and refused when that would clip it. It is tagged like any other, and
-mph says what it measures and what a club player or a listener would trip over (clipping,
-true peaks over full scale, an offset, a low end that isn't mono), but fails nothing: the
-ear that made it decides. The take it started from goes into the zip's `started-from/`, as
-a bundle without its audio, and the Bandcamp text starts from that take's sounds.
+FILE` puts the song or code it came from in the zip. A WAV, AIFF or FLAC file will do. Its
+sound is kept as it is when it is stereo, 16 or 24 bits, at 44.1 or 48 kHz; anything else
+is converted once (REQ-AUD-03), and refused when that would clip it. It is tagged like any
+other, and mph says what it measures and what a club player or a listener would trip over
+(clipping, true peaks over full scale, an offset, a low end that isn't mono), but fails
+nothing: the ear that made it decides. The take it started from goes into the zip's
+`started-from/`, as a bundle without its audio, and the Bandcamp text starts from that
+take's sounds.
 - **Why:** Dean, 2026-12-23: "I don't plan to release exactly what you output... it becomes
   the first step in the process".
 - **Verify:** test

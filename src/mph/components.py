@@ -317,7 +317,8 @@ REGISTRY: tuple[Component, ...] = (
         "gh",
         "GitHub CLI",
         Stage.AI,
-        "Turns unresolved ratings into issues",
+        "Offers a cover that Setart drew back to it as a pull request, from your own GitHub "
+        "login (`gh auth login`), and lets agents work with this repo's issues",
         Binary("gh", ("--version",)),
         steps=(brew("gh"),),
     ),

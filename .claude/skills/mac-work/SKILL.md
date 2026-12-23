@@ -95,7 +95,10 @@ from the thread".
   they are so time consuming." `--stems` is for a benchmark's own measurements;
   a finished track is rendered in full once, by `uv run mph deliver BM-ID
   [--variant TAKE]`, which stops if a check fails, tags the file for a CDJ and saves
-  the bundle in `~/Documents` (REQ-MST-02).
+  the bundle in `~/Documents` (REQ-MST-02), or with `--zip` everything a release needs
+  (REQ-REL-01), as Finalize in Booth does. What Dean typed there is in
+  `data_dir/releases/<id>/`: it is Dean's, so read it but never change it. `mph cover ID
+  --offer` opens a pull request from Dean's GitHub login, so only when Dean asked for it.
 - Two scripts measure Renoise masters, with Renoise closed and this code's bridge
   installed: `scripts/renoise_master.py BM-ID` finds the Bus Compressor's threshold
   and the Maximizer's boost in one run, and prints the lines for `[master]`

@@ -58,7 +58,8 @@ render needs; a ! is optional.
 | sc3-plugins | extra filters some synths use | `mph install sc3-plugins` (by hand) |
 | Demucs | separating a song into stems, for remixes | `mph install demucs --yes` |
 | LuaJIT | the Renoise bridge's tests, for developers | `brew install luajit` |
-| SoX, Ollama, gh, Tidal, UVR | optional extras | see `mph doctor` |
+| gh | sending a cover that Setart drew back to it | `brew install gh`, then `gh auth login` |
+| SoX, Ollama, Tidal, UVR | optional extras | see `mph doctor` |
 
 ### Renoise (optional)
 
@@ -277,6 +278,12 @@ and cover go; mph fills in the tempo and the year, and says what nobody has set
 (REQ-MST-02, REQ-MST-12;
 [the tutorial](tutorials/level-1/grade-06-a-whole-track.md#7-deliver-it)).
 
+To release it, press **Finalize** beside a mastered take in Booth. It asks for what a
+DJ's player shows, draws covers from the track to choose from or takes your picture, has
+the text for its Bandcamp page ready with every sound credited, and saves all of it as one
+zip (REQ-UX-18;
+[the tutorial](tutorials/level-1/grade-06-a-whole-track.md#8-release-it)).
+
 A bundle holds the take as it was made (the AIFF, its master, its stems if it was
 rendered in full, each sound alone, its report), what made it, and what it takes to
 change it (REQ-FBK-09):
@@ -384,7 +391,8 @@ see only your own. `uv run mph status` shows your setup on one screen.
 | Your own projects | the folders in `[projects].folders` | you (a git repo of your own works well) |
 | Copies of takes you saved | `~/Documents`, or where you chose | you |
 | Catalogue, ratings and ideas | `<data_dir>/catalogue.sqlite` | you: back it up |
-| Downloads, cache, stashes | `<data_dir>/downloads/`, `cache/`, `stashes/` | mph; rebuildable |
+| What you typed for a release, your picture and the covers drawn | `<data_dir>/releases/` | you: back it up |
+| Downloads, cache, stashes, mph's copy of Setart | `<data_dir>/downloads/`, `cache/`, `stashes/`, `setart/` | mph; rebuildable |
 | Renders and their reports | `<data_dir>/renders/` | mph; only the newest of each take |
 | Renoise jobs and scratch songs | `<data_dir>/renoise/` | mph; throwaway |
 | Passwords and API keys | the macOS Keychain | `mph secrets` |

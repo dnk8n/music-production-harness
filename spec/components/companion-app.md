@@ -23,6 +23,7 @@ Implementation: `src/mph/app/`, tests in `tests/app/`; built in slices, and
 | Projects | `/projects` | Every project and how its takes stand, with project ideas |
 | Project | `/projects/<id>` | One project's benchmarks, or a track's blocks, with benchmark ideas |
 | Benchmark | `/benchmarks/<id>?take=<variant>` | Hear, compare and rate a benchmark's takes |
+| Finalize | `/benchmarks/<id>/finalize?take=<variant>` | Make a mastered track into a release: its tags, cover, Bandcamp text and zip |
 | Sounds | `/sounds?q=<words>&role=...` | Search the catalogue and audition what it finds |
 | Sound | `/sounds/<hash>` | One sound: what mph knows, its lineage, the takes that used it |
 | Made by mph | `/made` | Everything mph made, newest first |
@@ -201,7 +202,8 @@ tests scan it (REQ-APP-09).
   what changed: the scroll position, open sections, focus and playing audio
   stay as they were.
 - A section opens or closes only when clicked, and stays as Dean left it
-  across saves, renders and reloads.
+  across saves, renders and reloads; one that hides a field to put right
+  opens to show it.
 - Dropping something offers Undo instead of asking first (REQ-FBK-08).
 - **Why:** Dean's rule for the old page's folds (REQ-FBK-01), kept for the
   new layout: the page must never jump while Dean is listening and writing.
@@ -278,8 +280,10 @@ frame-ancestors 'none'; form-action 'self'`), and `X-Content-Type-Options:
 nosniff`, `Referrer-Policy: no-referrer`, and `Cross-Origin-Opener-Policy`
 and `Cross-Origin-Resource-Policy` set to `same-origin`. An error says what
 went wrong in plain words, as a page or as problem details (REQ-API-01),
-and never shows a stack trace, a file path or a secret. The full error goes
-to `data_dir/logs/app.log`, which keeps at most three files of 10 MB.
+and never shows a stack trace, a secret or a file path, but for a path Dean
+gave and what a command of mph's own says of its work (REQ-APP-26). The full
+error goes to `data_dir/logs/app.log`, which keeps at most three files of
+10 MB.
 - **Why:** issue #31's security review: a page that can't run injected
   script or be framed by another site, and errors that don't map Dean's disk
   for anyone reading them.
@@ -287,15 +291,16 @@ to `data_dir/logs/app.log`, which keeps at most three files of 10 MB.
 
 ### REQ-APP-19: Bounded requests and memory
 A request body is at most 64 KB (a brief's, 256 KB; the Finalize form's,
-which may carry a picture, 25 MB), a query string at most 4 KB, and a page of a list at most 200 items. Audio is served only for
-sounds the catalogue knows by hash, files a render's report lists, and the
-sound alone a render made for each voice of its kit (REQ-BRW-01,
-REQ-FBK-05). A file the browser plays as stored is streamed
-from disk with byte ranges, never read whole into memory. AIFF decodes
-(REQ-BRW-03), which have to be made in memory, are kept up to a total
-size, 512 MB unless `[app] decode_cache_mb` says otherwise, least recently
-played first out; a decode bigger than that serves its request and isn't
-kept.
+1 MB and a picture of up to 25 MB), a query string at most 4 KB, and a page
+of a list at most 200 items. Audio is served only for sounds the catalogue
+knows by hash, files a render's report lists, and the sound alone a render
+made for each voice of its kit (REQ-BRW-01, REQ-FBK-05), and a picture only
+when it is the cover of a track or one to choose from. A file the browser
+plays as stored is streamed from disk with byte ranges, never read whole
+into memory. AIFF decodes (REQ-BRW-03), which have to be made in memory, are
+kept up to a total size, 512 MB unless `[app] decode_cache_mb` says
+otherwise, least recently played first out; a decode bigger than that serves
+its request and isn't kept.
 - **Why:** the old server read a file whole for every request, which for a
   long take's 96 kHz float stems is hundreds of megabytes each time the
   player seeks, and kept up to eight decodes whatever their size, on a Mac
@@ -586,9 +591,9 @@ Built with #79's knobs (its slice 6).
 6. "What to export" says which version: mph's own render or a file the user finished
    (REQ-REL-10), with the stems or without them, and into which folder. On a Mac, "Choose"
    opens the system's own window for a folder or a file.
-7. "Finalize" saves the form and starts. A field that can't be used is named beside it, and
-   nothing starts. While it runs the page says what mph is doing, also after it is closed
-   and opened again, and a second release waits its turn.
+7. "Finalize" saves the form and starts. A field that can't be used is named beside it and
+   gets the focus, and nothing starts. While it runs the page says what mph is doing, also
+   after it is closed and opened again, and a second release waits its turn.
 8. When it is done the page shows where the zip is, with "Show in Finder"; the text, the
    tags and the credits, each with "Copy"; what a club player would refuse, if anything; and
    the pull request to Setart, or why there is none.
@@ -747,9 +752,9 @@ render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
 - Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
   htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
 - Journeys REQ-UX-02 to REQ-UX-06, REQ-UX-09 and REQ-UX-18 (Finalize, with
-  REQ-APP-26, out of its turn at Dean's word, 2026-12-23), each with its end-to-end
-  test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the render queue
-  (REQ-APP-20).
+  REQ-APP-26, out of its turn at Dean's word, 2026-12-23), each with its
+  end-to-end test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the
+  render queue (REQ-APP-20).
 - The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the
   browser tests.
 

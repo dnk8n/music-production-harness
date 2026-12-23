@@ -245,7 +245,62 @@ uv run mph deliver --check "~/Documents/a track.aiff"
 More: REQ-MST-02, REQ-MST-03, REQ-MST-12 and REQ-MST-13 in
 [mastering.md](../../../spec/components/mastering.md#req-mst-02-one-command-hands-over-a-finished-track).
 
-## 8. Write a track of your own
+## 8. Release it
+
+`mph deliver` hands you the file. **Finalize**, in Booth, makes the whole release: the
+file, a cover, the text for its Bandcamp page and everything that made it, in one zip.
+Open the track and press it, beside "Save a copy":
+
+```sh
+uv run mph app /benchmarks/BM-LTFS-05
+```
+
+![Booth's Finalize page, with the demo library](../../images/booth-finalize.jpg)
+
+| Part of the page | What to do there |
+|---|---|
+| On a DJ's player | Check the title, artist, genre and key, which a CDJ shows. Each field says where its value comes from, and one you change counts for this release alone. What you leave empty is left out, everywhere |
+| Cover | **Draw six covers** has [Setart](https://github.com/dnk8n/setart) draw them from the track itself: its key, its tempo and who plays in which bars. Pick one, or draw six more. Or use a picture of your own, at least 1400 x 1400 pixels for Bandcamp |
+| On Bandcamp | Read the text for the track's page: what it is about, every recording with who made it and a link, its synths, and where its score is. Change what you like. A text you changed is yours, and stays |
+| What to export | Choose mph's own render, or a file you finished from it yourself, in Renoise or anything else; with its stems, which are most of the zip, or without; and the folder |
+
+**Finalize** at the bottom then renders the track in full, checks it and saves the zip. The
+page says how far it is, and you can leave it and come back. When it is done it shows where
+the zip is, with the text, the tags and the credits to copy into Bandcamp's own fields.
+
+A cover that Setart drew goes back to Setart as a pull request from your own GitHub login,
+code and no picture, unless you turn that off. It takes the GitHub CLI (`brew install gh`,
+then `gh auth login`). To send covers to a fork, and draw with it, name it in your config:
+
+```toml
+[artwork]
+setart = "you/setart"
+```
+
+The command line does the same:
+
+```sh
+uv run mph cover BM-LTFS-05              # six covers to choose from
+uv run mph cover BM-LTFS-05 --pick 3     # the one that is its artwork from now on
+uv run mph deliver BM-LTFS-05 --zip      # add --no-stems for a much smaller one
+uv run mph cover BM-LTFS-05 --offer      # the pull request, once you're happy with it
+```
+
+and so does a mix that you finished by hand, with the song it came from:
+
+```sh
+uv run mph deliver BM-LTFS-05 --zip --own ~/Music/my-mix.wav --project-file ~/Music/my-mix.xrns
+```
+
+Before you publish it: Booth names any sound whose licence doesn't allow a release, but it
+can't tell you who wrote the song. Love Train belongs to its writers, so a remix of it needs
+their yes. And a shop has rules of its own: Bandcamp doesn't take music that is made wholly
+or in large part by AI ([its words](https://blog.bandcamp.com/2026/01/13/keeping-bandcamp-human)).
+
+More: [release.md](../../../spec/components/release.md), and the form's steps, REQ-UX-18 in
+[companion-app.md](../../../spec/components/companion-app.md#req-ux-18-finalize-a-track).
+
+## 9. Write a track of your own
 
 The [`new-track` skill](../../../.claude/skills/new-track/SKILL.md) lays a
 track out from nothing, and you can follow it by hand: a project with the
@@ -270,5 +325,6 @@ is yours to change as above ([grade 7](grade-07-briefs-and-parts.md)).
 - set strips, sends, width, automation and ducking
 - master a track for the club in stages, and hear what it is short of
 - deliver it as one finished file, tagged for a DJ's player
+- release it, with a cover of its own and the text for its page
 
 Next: [grade 7, briefs and parts](grade-07-briefs-and-parts.md).

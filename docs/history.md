@@ -460,6 +460,38 @@ loudness, and buys no more loudness: its `club-glued` take waits for Dean's ear.
 hits sharing one source of noise. A pass is an RF64 now, its parts are measured one at a
 time, and every hit has a random generator of its own (REQ-TRK-06, REQ-AUD-05).
 
+## 2026-12-23: a release, and a cover of its own
+
+Dean on the third Acid clave: "I am happy with this". Before its stars came one more
+thing, to "build ... into Booth app as part of a finalization workflow": a form, open at any
+point, that asks for what a DJ's player shows and for the artwork, and gives back one zip,
+with a text for the track's Bandcamp page (#94, REQ-UX-18, spec/components/release.md).
+"No need for the 'How', just the 'What'", and "Less is more, I don't want placeholders when
+the info is not applicable."
+
+**A cover comes from the arrangement.** Dean's [Setart](https://github.com/dnk8n/setart)
+makes covers out of code, one album at a time. It now reads a track as facts, who plays in
+which bars, its key and its tempo, and draws from those: a sheet of paper for each family of
+sounds, as high as the family is busy, round a disc with the rhythm that leads. mph sends it
+no colours, and no model draws anything (ADR-0018). A cover that was used goes back to
+Setart as a pull request, as Dean asked, from the user's own GitHub login.
+
+**What mph renders is a first step.** "I don't plan to release exactly what you output... it
+becomes the first step in the process (the whole point of mph is that I can continue to
+configure without AI in the loop)." So a release also takes the file somebody finished by
+hand, with the song it came from (REQ-REL-10), and a text they changed stays as they left it.
+
+**The text is plain.** Bandcamp shows a description as it is typed and makes links of the
+addresses in it, so there is no bold and no named link in it, and it still reads as
+Markdown. Every recording is credited from the catalogue, and a link into the repo is given
+only when GitHub has that very commit (REQ-REL-04).
+
+**One way to release.** Booth's form runs `mph cover` and `mph deliver` beside the page, as a
+terminal would, so the app itself still has no network code and calls no model (REQ-APP-26).
+Building it showed that "Discard changes" had been on every rating form since slice 1 with
+nothing to discard: its `hidden` lost to the button's own style, and no test had looked for
+what shouldn't be there.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

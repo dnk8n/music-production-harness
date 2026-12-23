@@ -160,6 +160,10 @@ uv run mph bench render BM-DEMOB-05 --variant supercollider
 uv run mph deliver BM-DEMOB-05
 ```
 
+or release it with a cover and the text for its page, from Booth
+([grade 6, step 8](grade-06-a-whole-track.md#8-release-it)). That text starts with the
+brief's `about`, and its tags are the brief's styles.
+
 With no `code` in the brief the scores are named after the project's id:
 `night-bus` gives `BM-NB`.
 

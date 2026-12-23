@@ -73,6 +73,8 @@ bundle's README says.
   function (`"() => ..."`), never a bare expression, which Playwright would
   evaluate in the page and the CSP refuse. Playwright won't click a button
   marked `aria-disabled`: click it with `force=True` to check what it says.
+  Long work in the demo (Finalize, drawing covers) waits at each step for
+  `library.runner.tools.pace`, so a test can look at the page half way.
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under
@@ -90,6 +92,11 @@ bundle's README says.
   whose catalogue holds it by its hash plays it. Previews are lossy, so the part is
   pinned to the original's hash once the Mac has fetched it, after checking that
   its start and level still hold.
+- Setart runs here for real: `uv run mph cover BM-ID` fetches it from GitHub into the
+  data folder and draws six covers in about ten seconds, and `[artwork] ref = "BRANCH"` in a
+  scratch config tries a branch of it. Don't use `--offer` here: it opens a pull request on
+  a public repository from whoever `gh` is signed in as. `tests/fake_setart.py` stands in for
+  GitHub in tests.
 - To hear what a mix lacks, look at the report's `shape` before turning anything
   (REQ-MST-11), and measure it beside every master Dean loves, not one or two: against
   two of them the low end looked like Acid clave's fault, against all of them it was the
@@ -146,7 +153,9 @@ private details (paths, names of Dean's files, ratings text). Make them from
 demo data in the sandbox:
 
 1. For Booth, `uv run mph app --demo --no-open` serves a made-up library
-   with every kind of take, rating and idea (REQ-APP-25). For the old page,
+   with every kind of take, rating and idea (REQ-APP-25). Its covers are
+   made up too: for Setart's own, run `covers.choices` on the demo's track
+   with a real `SubprocessRunner` first. For the old page,
    point `MPH_CONFIG` at a throwaway config whose `data_dir` is in a scratch
    folder, render or fake what the page should show, and run
    `uv run mph bench serve --no-open --port 8765`.

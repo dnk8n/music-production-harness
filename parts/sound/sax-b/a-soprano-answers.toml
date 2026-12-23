@@ -14,7 +14,7 @@ seconds = 2.2
 params = { rate = 1.0293, attack = 0.004, release = 0.12 }
 
 [body.sound]
-hash = "2768a6f4b490acd36beddaccc826cd01fc1bcadb76322fe476c17dc274b8f17d"
+hash = "cfa4402c9f52d0340ef6ff4de631dbed14700b2b6dc4d467adbd9bdc5f84c4da"
 from = "freesound 46683"
 role = "sax"
 start = 2.033

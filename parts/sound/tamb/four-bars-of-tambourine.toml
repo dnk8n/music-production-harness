@@ -14,7 +14,7 @@ seconds = 7.49
 params = { rate = 1.0667, release = 0.02 }
 
 [body.sound]
-hash = "e2e7752446716e2bf33b52ab188844c0083dd8424a7e9174ea939daf2d8a9bae"
+hash = "72c8620dbdc27ef0596ac7fb8116e7c1ead9c92d02e7cd6c398bd7a895789aa5"
 from = "freesound 219255"
 role = "tambourine"
 why = "Four bars of tambourine sixteenths, played by hand, leaning on the off beats."

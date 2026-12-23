@@ -14,7 +14,7 @@ seconds = 15
 params = { attack = 2, release = 2 }
 
 [body.sound]
-hash = "7ac9692e6c714d054545959e11410fc4c49cf5c449ccf53e32fc295c7bb57c9e"
+hash = "adaace1d891159a7ae6f21af7c2d76dde87f597f429da4630565dad2ea5666f8"
 from = "freesound 380651"
 role = "place"
 start = 4

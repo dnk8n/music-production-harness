@@ -164,7 +164,7 @@ uv run mph assemble acid-clave --explain
 ## What was measured
 
 In SuperCollider, in a cloud copy (2026-12-23), the whole track passes every check a
-master answers to (REQ-MST-03): -8.1 LUFS as delivered with true peaks at -0.3 dBTP,
+master answers to (REQ-MST-03): -8.0 LUFS as delivered with true peaks at -0.3 dBTP,
 nothing clipped, and its two channels 0.999 alike below 120 Hz. Its loudness range is
 5.4 LU, and its loudest three seconds come late, in `fly`, where the story peaks.
 
@@ -172,7 +172,7 @@ Its loudest minute, beside what it was measured against:
 
 | | lows | top | sides against the middle | how far it falls between hits |
 |---|---|---|---|---|
-| this version | +2.2 dB | -3.7 dB | -8.8 dB | 12 dB |
+| this version | +2.2 dB | -3.8 dB | -8.8 dB | 12 dB |
 | the second version, which sounded cold | +0.5 | -4 | -11 | 21 |
 | the free remix | +4.5 | 0 | -6 | 15 |
 | the Love Train record | +5 | -0.5 | -8 | 16 |

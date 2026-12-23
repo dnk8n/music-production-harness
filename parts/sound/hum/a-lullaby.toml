@@ -15,7 +15,7 @@ gain_db = -7
 params = { rate = 1.0595, attack = 0.03, release = 0.35 }
 
 [body.sound]
-hash = "7472736e2e03f7f73fdba25971bbc9f32a6eb154de2f57ada8d83ac4ac6187b3"
+hash = "aa785cdcedb844d4a5b4d0b244c8bea9349d3c0b71c62fb3608c2489c19da437"
 from = "freesound 183565"
 role = "vocal"
 start = 0.18

@@ -15,7 +15,7 @@ gain_db = 1
 params = { release = 0.08, accent = 0.4 }
 
 [body.sound]
-hash = "097d6609f967152b251d566cdc55988d12b591d0ed46cc865dd7d1f665b1711a"
+hash = "7cad39f371ebd20eeb8f26fbdd837766978e67b191e05664330d8583e753546b"
 from = "freesound 383707"
 role = "bass"
 root = "G1"

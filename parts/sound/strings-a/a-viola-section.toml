@@ -14,7 +14,7 @@ pitched = true
 params = { attack = 0.7, release = 1.6, cutoff = 5200 }
 
 [body.sound]
-hash = "05aff07731c3736ab60207053e2e2293410897be927ed2fcaa180464848eefe7"
+hash = "6fa051ba64fe14d7ae118bb278384942c4ed4cbc4d49485054d36179b461c663"
 from = "freesound 374458"
 role = "strings"
 root = "D4"

@@ -246,7 +246,7 @@ plays = ["acid"]
 
 [[part]]
 id = "sound/bass/an-upright"
-hash = "20d156f4bff53e09"
+hash = "fb15e9e23908202e"
 plays = ["bass", "bass_bloom"]
 
 [[part]]
@@ -262,7 +262,7 @@ plays = ["break"]
 
 [[part]]
 id = "sound/cello/a-cello-section"
-hash = "779b37d99abd91fb"
+hash = "63f21d7329a50188"
 plays = ["cello", "cello_air"]
 
 [[part]]
@@ -285,17 +285,17 @@ plays = ["conga"]
 
 [[part]]
 id = "sound/congas/a-bar-of-congas"
-hash = "c292b1deef456db4"
+hash = "8d811b9bc2599b52"
 plays = ["congas"]
 
 [[part]]
 id = "sound/crackle/an-old-record"
-hash = "28a89b958009310a"
+hash = "3479995986ced4be"
 plays = ["crackle"]
 
 [[part]]
 id = "sound/far/a-train-in-the-night"
-hash = "db8b4842eafdf9e7"
+hash = "7bb365173010d3e2"
 plays = ["far"]
 
 [[part]]
@@ -305,7 +305,7 @@ plays = ["hey"]
 
 [[part]]
 id = "sound/hum/a-lullaby"
-hash = "b89b2bb15c6d1a5c"
+hash = "ebbf0646cfca05f1"
 plays = ["hum"]
 
 [[part]]
@@ -315,12 +315,12 @@ plays = ["kalimba"]
 
 [[part]]
 id = "sound/keys-a/electric-piano-c-minor"
-hash = "09b65c7aecb9abd8"
+hash = "952e9809892419bc"
 plays = ["keys_a"]
 
 [[part]]
 id = "sound/keys-b/electric-piano-f-minor"
-hash = "b6442a555922a4ba"
+hash = "434fa0e87435824f"
 plays = ["keys_b"]
 
 [[part]]
@@ -337,12 +337,12 @@ plays = ["ohh"]
 
 [[part]]
 id = "sound/place/a-blackbird-in-a-garden"
-hash = "4fc089b6f1abc9b9"
+hash = "7b1d9a382acdf050"
 plays = ["place_ebb"]
 
 [[part]]
 id = "sound/place/rain-at-a-window"
-hash = "27a6ae64e2352976"
+hash = "405ef74f18e2abc3"
 plays = ["place"]
 
 [[part]]
@@ -352,12 +352,12 @@ plays = ["ride"]
 
 [[part]]
 id = "sound/sax-a/a-soprano-calls"
-hash = "ffd24d52379c0b72"
+hash = "f1898c1e69354e71"
 plays = ["sax_a"]
 
 [[part]]
 id = "sound/sax-b/a-soprano-answers"
-hash = "9ed32351a986c4c9"
+hash = "ade400659847330d"
 plays = ["sax_b"]
 
 [[part]]
@@ -374,12 +374,12 @@ plays = ["snare"]
 
 [[part]]
 id = "sound/strings-a/a-viola-section"
-hash = "1577aec24bc55e5e"
+hash = "0e3d82441ae727bc"
 plays = ["strings_a"]
 
 [[part]]
 id = "sound/strings-b/a-viola-section"
-hash = "c16f81879947fe8e"
+hash = "16871dd708445683"
 plays = ["strings_b"]
 
 [[part]]
@@ -389,7 +389,7 @@ plays = ["sub", "sub_bloom"]
 
 [[part]]
 id = "sound/tamb/four-bars-of-tambourine"
-hash = "b6801af43cfa241a"
+hash = "ccf7f8f882222d39"
 plays = ["tamb"]
 
 [[part]]
@@ -400,7 +400,7 @@ plays = ["tom"]
 
 [[part]]
 id = "sound/violin/a-violin-section"
-hash = "ba864ccb865a27e2"
+hash = "6fa007951408920e"
 plays = ["violin"]
 
 [[part]]
@@ -410,7 +410,7 @@ plays = ["vocal"]
 
 [[part]]
 id = "sound/vocal/just-a-dream"
-hash = "4ad65014d58885f0"
+hash = "eefb894f0f40da82"
 plays = ["vocal_turn"]
 
 [[part]]
@@ -420,5 +420,5 @@ plays = ["vocal_wonder"]
 
 [files]
 "BM-ACL-01.toml" = "482935eb7b229aa4"
-"BM-ACL-05.toml" = "fe79a4f4e2c800f0"
+"BM-ACL-05.toml" = "20cbecc90033fc91"
 "project.toml" = "24c0077bd4a043b7"

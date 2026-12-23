@@ -13,7 +13,7 @@ bpm = 128.0
 gain_db = -1
 
 [body.sound]
-hash = "03955c5d4dd8353e53872aa3589d68c084e38dda55e49b5fa6c5b300ae17a37f"
+hash = "22e70c0cae1788a1619a2dd80571f45404db19d3f59a76a0aeb0946d87a7e5a9"
 from = "freesound 339625"
 role = "vocal"
 start = 0.35

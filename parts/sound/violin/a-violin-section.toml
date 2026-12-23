@@ -15,7 +15,7 @@ gain_db = 2
 params = { attack = 0.12, release = 0.7, cutoff = 7500 }
 
 [body.sound]
-hash = "32c247a977d6a643a622a338f5835c7410aa9e4e1d592e094106d11ef5663bf9"
+hash = "3700644da000e0ce5f9488d80ca7f8c83ea77d83ab968af25c14a1e92c2083c0"
 from = "freesound 374592"
 role = "strings"
 root = "C5"

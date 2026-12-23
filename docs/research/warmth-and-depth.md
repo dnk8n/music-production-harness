@@ -29,14 +29,17 @@ ones: the higher, the emptier.
 | Acid clave, second version | 0 | +1 | -1 | +1 | +2 | 0 | -1 | -5 | -3 |
 | the free remix, which Dean loves | +5 | +4 | 0 | +2 | +1 | 0 | -4 | -1 | +1 |
 | the Love Train record | +4 | +6 | +5 | -3 | -1 | -1 | -1 | 0 | -1 |
+| *Acid clave, third version* | 0 | +4 | +1 | +1 | +2 | -1 | -3 | -5 | -2 |
 | **side against middle (dB)** | | | | | | | | | |
 | Acid clave, second version | -37 | -25 | -22 | -12 | -10 | -10 | -10 | -13 | -14 |
 | the free remix | -41 | -21 | -12 | -7 | -5 | -7 | -8 | -16 | -18 |
 | the Love Train record | -39 | -35 | -20 | -7 | -8 | -9 | -13 | -18 | -16 |
+| *Acid clave, third version* | -46 | -38 | -19 | -10 | -8 | -8 | -10 | -14 | -15 |
 | **gap between loud and quiet (dB)** | | | | | | | | | |
 | Acid clave, second version | 34 | 32 | 25 | 14 | 14 | 20 | 22 | 24 | 31 |
 | the free remix | 23 | 22 | 20 | 9 | 10 | 14 | 11 | 17 | 17 |
 | the Love Train record | 18 | 15 | 14 | 16 | 20 | 15 | 20 | 16 | 16 |
+| *Acid clave, third version* | 16 | 11 | 12 | 11 | 11 | 17 | 21 | 24 | 29 |
 
 So "cold" was 4 to 5 dB less low end than either record, "one dimensional" was
 mids 5 to 7 dB narrower, and "empty" was a mix that fell 10 to 16 dB further between
@@ -134,6 +137,20 @@ the glue of one tape, desk or compressor.
 | width in the mids | a `chorus` send and a strip's `width` (REQ-MIX-08) |
 | room for the kick without a pump | `pumps = false` on the sidechain (REQ-BEN-12) |
 | played sounds in key and in time | a recording's own `rate`, and one played as an instrument (REQ-BEN-24, REQ-BEN-25) |
+
+## What came of it
+
+Acid clave's third version is the first track made with all of it (the last row of each
+part of the table; [its page](../../examples/projects/acid-clave/README.md) says what was
+done where). Its bass is up to 3 dB fuller, its mids are 1 to 2 dB wider than the second
+version's, about as wide as the record's, and between hits it falls 13 to 21 dB less
+under 250 Hz: a sub, an upright bass, a cello and strings hold there now. Its hats still
+fall furthest: they are an electro pattern with room in it, under a ride and a tambourine
+that come and go with the story.
+
+That is the parts' doing. A master adds harmonics and takes peaks off, but puts nothing
+where nobody plays, so `mph assemble` says when a full section has such a hole
+(REQ-ASM-14).
 
 ## Sources
 

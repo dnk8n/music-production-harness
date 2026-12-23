@@ -88,8 +88,22 @@ from the thread".
 ## Rendering
 
 - `uv run mph bench render BM-ID ... [--engine renoise|supercollider] [--variant
-  TAKE] [--force-rerender]`, from the checkout or worktree whose code should
-  render. A passed take with nothing changed is skipped (REQ-BEN-14).
+  TAKE] [--stems] [--force-rerender]`, from the checkout or worktree whose code
+  should render. A passed take with nothing changed is skipped (REQ-BEN-14).
+- Render trials: without `--stems` a render is its master alone (REQ-BEN-26).
+  Dean, 2026-12-23: "except for final delivery don't render stems/parts because
+  they are so time consuming." `--stems` is for a benchmark's own measurements;
+  a finished track is rendered in full once, by `uv run mph deliver BM-ID
+  [--variant TAKE]`, which stops if a check fails, tags the file for a CDJ and saves
+  the bundle in `~/Documents` (REQ-MST-02).
+- Two scripts measure Renoise masters, with Renoise closed and this code's bridge
+  installed: `scripts/renoise_master.py BM-ID` finds the Bus Compressor's threshold
+  and the Maximizer's boost in one run, and prints the lines for `[master]`
+  (REQ-MST-01); `scripts/delivery_paths.py` renders BM-MST-01 out of Renoise two
+  ways and compares them (BM-MST-03, ADR-0003). Each setting tried is one more
+  render of the take, so give a whole track two or three of each
+  (`--thresholds=-24,-16 --boosts=9,12`; the `=` keeps the minus from being read as
+  an option).
 - A Renoise take needs that code's bridge tool. Close Renoise, run `uv run mph
   renoise install` from the worktree, render, then put back the tool Dean's
   checkout uses (run `uv run mph renoise install` from that checkout), as

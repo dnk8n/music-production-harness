@@ -54,12 +54,18 @@ cents = -11                         # and how far above that it is, or below
 why = "one soft note"
 ```
 
+A pattern that plays notes may say which key it is written in (`key = "C minor"`),
+and one that isn't straight its `swing`. Say the key of any you write by hand:
+mph moves it to a track's key from there, where it would have to guess from the
+notes, and one held chord fits several keys (REQ-ASM-09).
+
 `mph parts backfill` makes them from the takes Dean passed (REQ-PRT-03), with
 the styles each score says its takes fit, and `mph parts list` lists them;
 a test loads every one into a score. A part that several takes played fits
 every style of theirs. A mix tagged `production` was made to carry a whole
 track, so it is the one an assembled track gets unless its brief says
-otherwise (REQ-ASM-11).
+otherwise. `mph assemble` adds the master's own stages, a mono low end, warmth,
+glue and a clipper, unless the mix sets them (REQ-ASM-11).
 
 `mph brief check` says what a brief asks for that these can't supply yet
 (REQ-BRF-03), and `mph assemble` makes its track from them

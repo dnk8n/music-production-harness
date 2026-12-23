@@ -59,15 +59,20 @@ uv run mph bench render BM-DRUM-01 --variant synth-kit
 uv run mph bench render BM-DRUM-01 --variant synth-kit --engine supercollider
 ```
 
+These are trials, the master of each take alone, for your ears (REQ-BEN-26).
+
 More: REQ-BEN-07 in [benchmarks.md](../../../spec/components/benchmarks.md#req-ben-07-variants-of-a-benchmark).
 
 ## 4. Read a report
 
 ```sh
+uv run mph bench render BM-DRUM-01 --variant synth-kit --stems
 uv run mph bench report BM-DRUM-01
 ```
 
-The newest render's report, as `render` printed it: the sounds, every
+The first renders the take in full, with each voice alone, since most
+measurements read a voice's own part. The second prints the newest render's
+report again: the sounds, every
 measurement against its limit, the loudness and the licence. A part that
 plays by chance also says how many notes it played, missed, doubled and
 fumbled, and every report gives each part's syncopation (REQ-BEN-21): use
@@ -108,8 +113,9 @@ More: [getting-started.md, "Then the rest"](../../getting-started.md#then-the-re
 | [north-star](../../../examples/projects/north-star/README.md) | a West African bell pattern on a triplet grid over a 909, and the uneven feel of jembe drumming |
 | [love-train-remix-1-free-synthesised](../../../examples/projects/love-train-remix-1-free-synthesised/README.md) | a whole 8-minute track and four blocks cut from it, every sound synthesised ([grade 6](grade-06-a-whole-track.md) works on it) |
 | [love-train-remix-1-detroit-x-jersey](../../../examples/projects/love-train-remix-1-detroit-x-jersey/README.md) | the same remix with the song's own vocals and horn, for your own listening only |
-| [acid-clave](../../../examples/projects/acid-clave/README.md) | what a SuperCollider take can do, in under two minutes, with the bars where you hear each: spoken words, a tune on one recorded note, a 303 with every knob turning, a phaser, echoes that bend. mph put it together itself from a brief and parts ([grade 7](grade-07-briefs-and-parts.md) makes one) |
-| effects, vocals, delivery-and-professional-qa | plans with no scores yet: `uv run mph projects show effects` |
+| [acid-clave](../../../examples/projects/acid-clave/README.md) | a whole track that tells a story, 5:30 long, from a brief and parts with no AI model ([grade 7](grade-07-briefs-and-parts.md) makes one): real players from Freesound, a 303 with every knob turning, and what makes a track warm, each with the minute you hear it |
+| [delivery-and-professional-qa](../../../examples/projects/delivery-and-professional-qa/README.md) | two minutes mastered for the club, to hear what a master does and to compare two ways out of Renoise |
+| effects, vocals | plans with no scores yet: `uv run mph projects show effects` |
 
 Each score names its spec item in its first line, where "Hear" says what
 to listen for, such as BM-SC-01 in

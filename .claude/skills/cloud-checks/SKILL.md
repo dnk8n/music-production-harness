@@ -77,11 +77,23 @@ bundle's README says.
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under
   `$HOME/Library/Application Support/mph`; point `HOME` at your scratchpad to
-  keep it there. A block takes 1 to 2 minutes and the 8-minute whole track
-  about 5. If one takes far longer, `uv run --with py-spy py-spy dump --pid
+  keep it there. That is a trial, the master alone (REQ-BEN-26): a block takes
+  under a minute and a whole track of 5 to 8 minutes 2 to 3. With `--stems`, which
+  runs every check, a block takes 1 to 2 minutes and a whole track 5 or more. If
+  one takes far longer, `uv run --with py-spy py-spy dump --pid
   PID` shows where: per-hit work on a whole stem is the usual cause (the
   choke check took 17 minutes of a whole track until it cut before mixing
   to mono).
+
+- Recordings from Freesound can be tried here without keys: a sound's preview is
+  at `cdn.freesound.org` once the environment allows that host, and a data folder
+  whose catalogue holds it by its hash plays it. Previews are lossy, so the part is
+  pinned to the original's hash once the Mac has fetched it, after checking that
+  its start and level still hold.
+- To hear what a mix lacks, look at the report's `shape` before turning anything
+  (REQ-MST-11), and measure it beside a record that sounds right
+  (docs/research/warmth-and-depth.md has the bands and the numbers). A master
+  can't fill a hole that nobody plays in.
 
 ## Dependency bumps
 
@@ -98,7 +110,7 @@ bundle's README says.
   dry run on pull requests (REQ-PRC-04).
 - To show that a library bump changes no sound, render a block from a
   worktree of `main` and from the branch, each with its own `HOME`, and
-  compare every file: `mph bench render BM-LTFS-01 --engine supercollider`
+  compare every file: `mph bench render BM-LTFS-01 --engine supercollider --stems`
   takes under a minute, both land in a folder named by the same digest,
   and only `report.json`'s commit and time should differ.
 

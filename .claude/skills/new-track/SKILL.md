@@ -15,8 +15,9 @@ person you're working for.
 
 **Default settings** mean mph's defaults: no samples (every sound
 synthesised in SuperCollider), Renoise only if it's already installed, the
-club master (about -11 LUFS, true peaks at or under -0.3 dBTP, REQ-MST-06),
-delivered as a 48 kHz / 24-bit AIFF. Ask only what you can't decide: their
+club master (-8 LUFS, or as near it as the limiter gets without flattening the
+track, true peaks at or under -0.3 dBTP, REQ-MST-06), delivered as a
+48 kHz / 24-bit AIFF. Ask only what you can't decide: their
 genre is given, and a name for the track can wait until it plays.
 
 ## 1. Install and check
@@ -35,8 +36,8 @@ A ✗ in the doctor is something a render needs; a ! is optional (Renoise,
 SoX and the rest, REQ-PRJ-07). On Linux SuperCollider takes render too, but
 sclang needs a display or `QT_QPA_PLATFORM=offscreen` (the `cloud-checks`
 skill). Check the clone works before writing anything: `uv run mph bench
-render BM-DRUM-02 --variant supercollider` renders a 17-second drum
-pattern in under a minute.
+render BM-DRUM-02 --variant supercollider --stems` renders a 17-second drum
+pattern, with every check, in under a minute.
 
 ## 2. A config with their projects, not Dean's
 
@@ -101,11 +102,15 @@ Why, and the genre's research overrides them only where it says otherwise:
   `BM-LTFS-05.toml` is a whole track with every sound synthesised (its
   `sections`, voices, mix, `[master]` and `[sidechain]` are a template),
   and `BM-LTFS-01.toml` to `04` are blocks cut from it with `excerpt`.
-- For voices, twisted effects and acid: `examples/projects/acid-clave/`. Its
-  README lists each thing a SuperCollider take can do and the bars where it is
-  heard: a synth's knobs turning (REQ-BEN-24), words thrown into an echo
-  (REQ-MIX-07), a phaser, a drive and an echo that bends (REQ-MIX-06), and a
-  thumb piano and a choir on one recorded note each (REQ-BEN-25).
+- For warmth, real players and a story: `examples/projects/acid-clave/`. Its
+  README says when each thing is heard and which requirement writes it: strings
+  and a bass played on one recorded note each (REQ-BEN-25), a synth's knobs
+  turning (REQ-BEN-24), words thrown into an echo (REQ-MIX-07), a chorus and a
+  strip's width (REQ-MIX-08), a phaser, a drive and an echo that bends
+  (REQ-MIX-06).
+- [docs/research/warmth-and-depth.md](../../../docs/research/warmth-and-depth.md):
+  why a good beat can still sound cold, and what fills it. A full section needs a
+  bass under the kick, something held between the hits and something busy on top.
 
 A genre can override any of it: a psytrance bass plays every sixteenth but
 the kick's, straight, where REQ-BEN-22's bass leaves strong beats open; a
@@ -123,18 +128,26 @@ nothing under the kick to duck (seen in a psytrance sketch, 2026-12-13).
    to five capital letters, such as FPSY for forest psytrance, and two
    digits), with its `sections`, every voice, the mix, `[sidechain]` and the
    club master:
-   `[master]` with `loudness = -11` and `true_peak = -0.3` (and a
-   `maximizer`, as the example's, for a Renoise take). Played and
+   `[master]` with `loudness = -8`, `true_peak = -0.3` and `settle = true`, so
+   that it stops where the limiter would only flatten it (REQ-MST-08), after
+   `mono_below = 120`, `warmth = 1.5`, `glue = 2` and `clipper = 2`
+   (REQ-MST-09, REQ-MST-10); a Renoise take has a `compressor` and a
+   `maximizer` in their place (REQ-MST-01). Played and
    syncopated by default (REQ-BEN-22).
 3. A block of it, `BM-<CODE>-01.toml` with `excerpt = { of = "BM-<CODE>-05",
    bars = [first, last] }`: 16 to 32 bars where the main groove plays.
    Render it and get it right before the whole track; a block renders in
-   about a minute, the whole track in several.
+   under a minute, the whole track in a few.
 
 ```sh
 uv run mph bench render BM-<CODE>-01 --variant supercollider
+uv run mph bench render BM-<CODE>-01 --variant supercollider --stems
 uv run mph bench report BM-<CODE>-01
 ```
+
+The first is a trial, the master alone, for listening while you work. The
+second, once it sounds right, renders each voice alone too and runs every
+check (REQ-BEN-26).
 
 Every check must pass (timing, levels, chokes, the sidechain's dip,
 determinism, loudness). A check that fails says what's off; change the
@@ -143,20 +156,28 @@ its class (REQ-BEN-21). When the block passes, ask them to listen to it
 (`uv run mph bench serve` opens the listening page) before the whole track,
 as Dean asks; if they said to go ahead without them, go on.
 
-4. Render the whole track the same way, `--variant supercollider` (and
-   `renoise` too if they have Renoise). Render the blocks again when the
-   track changes: they play what it plays in their bars.
+4. Render the whole track as a trial, `--variant supercollider` (and
+   `renoise` too if they have Renoise). Its report has a `shape` line, with a word
+   and a hint for a master that is thin, dull, narrow or empty (REQ-MST-11):
+   answer it in the score. Render the blocks again when the track changes:
+   they play what it plays in their bars.
 
 ## 6. Deliver it
 
+Ask what name the track should carry, and put it in `[release]` in their
+config (`artist`; a `label` and an `artwork` image if they have them), and
+`title`, `genre` and `key` in the project's own `[release]` (REQ-MST-12). Without
+an artist the file says "Unknown Artist". Then:
+
 ```sh
-uv run mph bench export BM-<CODE>-05
+uv run mph deliver BM-<CODE>-05
 ```
 
-saves the newest take of each take as a bundle in `~/Documents`: the AIFF,
-its master and stems, the SuperCollider code that renders it without mph
+renders it once in full, stops if a check fails, and saves the take as a bundle in
+`~/Documents`: the finished AIFF, tagged for a DJ's player, its master and stems, the
+SuperCollider code that renders it without mph
 (`supercollider/`, REQ-BEN-23), or the Renoise song, the project and a
-README (REQ-FBK-09). Tell them where it is, how loud it came out, what the
+README (REQ-FBK-09, REQ-MST-02). Tell them where it is, how loud it came out, what the
 genre research changed from mph's defaults, and how to listen, rate and
 ask for changes on the listening page. Say once that Dean's example
 projects, the free remix of Love Train among them, are there whenever they

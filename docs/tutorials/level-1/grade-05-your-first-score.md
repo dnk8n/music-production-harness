@@ -33,10 +33,11 @@ uv run mph projects copy drum-patterns
 copies the project into the first of your folders. The copy keeps the
 example's benchmark ids, so mph now uses your copy instead of Dean's. Open
 `~/Music/mph-projects/drum-patterns/BM-DRUM-02.toml`, change `swing = 0.58`
-to `swing = 0.64`, and render it:
+to `swing = 0.64`, and render it, with every voice alone so that its swing is
+measured too:
 
 ```sh
-uv run mph bench render BM-DRUM-02 --variant supercollider
+uv run mph bench render BM-DRUM-02 --variant supercollider --stems
 ```
 
 The report's swing line now wants 0.64, and in Booth the hats skip harder.
@@ -221,7 +222,7 @@ that says how it behaves:
 | triplets against sixteenths, and an uneven feel | [BM-AFRO-01](../../../examples/projects/north-star/BM-AFRO-01.toml), [BM-AFRO-02](../../../examples/projects/north-star/BM-AFRO-02.toml) | REQ-BEN-13 |
 | a breakbeat sliced to the grid | [BM-DRUM-09](../../../examples/projects/drum-patterns/BM-DRUM-09.toml) | BM-DRUM-09 |
 | a synth whose knobs turn from bar to bar (`knobs`) | [BM-ACL-05](../../../examples/projects/acid-clave/BM-ACL-05.toml)'s acid | REQ-BEN-24 |
-| a tune played on one recorded note (`root`, `cents`) | the same track's kalimba and choir | REQ-BEN-25 |
+| a tune, or chords, played on one recorded note (`root`, `cents`) | the same track's violin, strings and upright bass | REQ-BEN-25 |
 | chords moved in parallel | [BM-LTFS-05](../../../examples/projects/love-train-remix-1-free-synthesised/BM-LTFS-05.toml)'s stabs | REQ-BEN-18 |
 
 ## You can now

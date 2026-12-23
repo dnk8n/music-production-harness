@@ -2,7 +2,7 @@
 REQ-MST-01).
 
     uv run python scripts/renoise_master.py BM-MST-01
-    uv run python scripts/renoise_master.py BM-LTFS-05 --glue 2 --boosts 10,12,14 --beside
+    uv run python scripts/renoise_master.py BM-LTFS-05 --thresholds=-24,-16 --boosts=9,12 --beside
 
 Run it where Renoise is, with Renoise closed. The Maximizer and the Bus
 Compressor are set from measurement: render, read, turn a knob, render again.
@@ -17,8 +17,9 @@ This does all of it in two builds of the take's song:
    read off that curve, with the ceiling that holds its true peaks.
 
 It prints both curves and the lines to put in ``[master]``. ``--beside`` renders the
-second row without the compressor too, to compare what each costs in range. Nothing
-the take has rendered is touched, and what this renders is deleted.
+second row without the compressor too, to compare what each costs in range. Each
+value is one more render of the whole take, so give a long track two or three of
+each. Nothing the take has rendered is touched, and what this renders is deleted.
 """
 
 from __future__ import annotations

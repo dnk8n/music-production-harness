@@ -41,7 +41,7 @@ says at its top which ones.
 
 | Level | Grade | You'll be able to |
 |---|---|---|
-| 1 | [1. Your first track](level-1/grade-01-first-track.md) | install mph, render a track and save it as a bundle |
+| 1 | [1. Your first track](level-1/grade-01-first-track.md) | install mph, render a track and deliver it as a finished file |
 | 1 | [2. Listen, compare and rate](level-1/grade-02-listen-and-rate.md) | judge takes by ear in Booth, rate them and save copies |
 | 1 | [3. Tour the example projects](level-1/grade-03-the-examples.md) | render any benchmark or take, read its report, and choose which examples are on |
 | 1 | [4. Bring your own sounds](level-1/grade-04-your-sounds.md) | catalogue your samples, search them, and fill gaps with free sounds |

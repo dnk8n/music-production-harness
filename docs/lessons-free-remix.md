@@ -91,7 +91,16 @@ each round and what Dean heard, and the spec holds each rule with its Why.
 - **A SuperCollider take is mastered too.** mph's own limiter brings it to
   the club master's loudness (REQ-MST-08), so a user without Renoise hears
   the track as it is meant to be heard; its range comes out flatter than
-  the Renoise master's (2.6 LU against 5.0).
+  the Renoise master's (2.6 LU against 5.0). Holding true peaks where they are,
+  rather than turning the whole file down for them, gave it 1 LU of that back
+  (3.6, 2026-12-23).
+- **Warmth is in the parts before it is in the master.** Dean loves the free
+  remix, and heard Acid clave's second version, a good beat with a 303 over it, as
+  "cold, one dimensional and empty". Measured side by side, the remix had 4 to 5 dB
+  more low end, mids 5 to 7 dB wider and a far smaller gap between hits: a bass
+  under the kick, strings that hold and a ride on top
+  (docs/research/warmth-and-depth.md). The report's `shape` line now says when one
+  of those is missing (REQ-MST-11).
 
 ## Rendering on a Mac
 

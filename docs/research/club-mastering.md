@@ -5,7 +5,8 @@ Pioneer DJ, iZotope's chart measurements, the AES's streaming guidance), then
 read from the booth: the CDJ-2000 and the Xone:92 by their makers' figures,
 after Dean asked for mastering made for a competent DJ playing out. What mph
 does with it is in spec/components/mastering.md (REQ-MST-01 and REQ-MST-05 to
-REQ-MST-07); the spec wins wherever the two differ.
+REQ-MST-07); the spec wins wherever the two differ. What a player reads from a
+file was added on 2026-12-23 (REQ-MST-12, REQ-MST-13).
 -->
 
 # How loud to master for the club, checked
@@ -29,7 +30,7 @@ than squashing its loudest moments, and a streaming master at -14 LUFS and
 | CDJs don't normalise playback | Mostly: rekordbox's Auto Gain is optional, and Pioneer DJ says to set trims by ear | the club master carries its own level (REQ-MST-06) |
 | Past -7 LUFS costs transients; short-term -9 to -11 keeps them open | Loudness does cost punch, but -9 to -11 short-term is a quieter lane: a -8 LUFS master's loudest section sits near -6 | the report gives the loudest 3 seconds (REQ-MST-07) |
 | Protect the contrast between breakdown and drop | Holds, with no standard number | the report gives the loudness range (REQ-MST-07) |
-| Share the work before the limiter | Holds, with no numbers | a compressor or clipper before the Maximizer: issue #91 |
+| Share the work before the limiter | Holds, with no numbers here; [warmth-and-depth.md](warmth-and-depth.md) has some | warmth, glue and a clipper before mph's limiter (REQ-MST-10), and Renoise's Bus Compressor before its Maximizer (REQ-MST-01) |
 | Compare with real tracks at matched loudness | Holds | takes play at matched loudness (REQ-FBK-01), and take comparisons level each part against its own mix (REQ-MIX-05) |
 | -7 to -6 LUFS for house (Reddit) | An anecdote | not adopted |
 | A club master apart from the streaming one (Weapon Sounds) | Holds on Spotify's own terms; the page itself couldn't be read | the club master is a track's main one, a streaming master only for streaming (REQ-MST-06) |
@@ -111,8 +112,10 @@ Tech 3342), so a club master can be held against its streaming master
 limiter to do all the loudness work at once" and suggests leaving 3 to 6 dB
 of headroom on the mix bus [10]. iZotope adds a caution: heavy bus
 compression or limiting is what most often turns a track's dynamics inside
-out [1]. mph's master chain has the strip's EQ and Renoise's Maximizer so far;
-a gentle compressor or clipper before the Maximizer is issue #91.
+out [1]. When this was written, mph's master chain had only the strip's EQ and
+Renoise's Maximizer. Since 2026-12-23 each engine has gentle stages before its limiter
+(REQ-MST-01, REQ-MST-10), set from what other sources measure
+([warmth-and-depth.md](warmth-and-depth.md)).
 
 ### Reference against real tracks at matched loudness
 
@@ -215,6 +218,25 @@ ceiling, at 14.8 dB to -9.87 with 2.26 dB), so its club master stays at a
 12 dB boost, about -11 LUFS, inside the measured spread of dance releases
 (-6.2 to -11.3 [1]); a compressor before the Maximizer is issue #91.
 
+## The file: what a club player reads
+
+Read on 2026-12-23, for `mph deliver` (issue #94). Dean, 2026-12-13, on tags: they must
+co-exist, and needn't all show, as long as nothing keeps the file from playing.
+
+- **Sound.** The guides of the first CDJ-2000 and the CDJ-900 list AIFF (`.aif`,
+  `.aiff`) as uncompressed PCM at 44.1 or 48 kHz, 16 or 24 bits [17] [18]. A
+  compressed AIFF (AIFC), a 32-bit float file or 96 kHz isn't on their list. mph's
+  48 kHz / 24-bit AIFF is, on every CDJ since.
+- **Tags.** The same guides read ID3 1.0, 1.1, 2.2, 2.3 and 2.4. mph writes 2.3, in the
+  AIFF's own `ID3 ` chunk, which older and newer players both take.
+- **What rekordbox keeps** from a file's tag: title, artist, album, genre, comment, year,
+  remixer, label, original artist, key, tempo and artwork [19]. That is the list
+  `[release]` follows (REQ-MST-12).
+- **Artwork.** The guides say that pictures over 800 x 800 pixels can't be displayed.
+  They take JPEG, and DJs report that a progressive one stays blank on older
+  players [20]. mph makes a baseline JPEG of 600 x 600 from any image.
+- **Not found:** the oldest firmware on which each player takes AIFF.
+
 ## Also checked
 
 The AES's guidance for streaming (TD1008, 2021) asks for music to play at
@@ -248,3 +270,7 @@ numbers agree with the measurements.
 14. Pioneer DJ, [CDJ-2000](https://www.pioneerdj.com/en/product/dj-players-turntables/cdj-2000/) (product page)
 15. Allen & Heath, [XONE:92 Mk2 technical specifications](https://allfordj.ru/upload/iblock/fbc/4dt68sq0e7xwtgjo0muapigg69olvf86/rukovodstvo_polzovatelya_allen_heath_xone_92_mk2.pdf) (Allen & Heath's sheet, in a retailer's copy)
 16. Allen & Heath, [XONE:92 User Guide, AP5345 issue 3](https://www.juno.co.uk/downloads/manual/380720-01U.pdf/) (2005, the first Xone:92, in a retailer's copy)
+17. Pioneer DJ, [CDJ-900 operating instructions, page 7](https://www.manualsdir.com/manuals/24770/pioneer-cdj-900.html?page=7) (a manual library's copy)
+18. Pioneer DJ, [CDJ-2000 operating instructions, about files](https://emanuals.org/en/Pioneer-CDJ-2000/about-usb-devices-about-aac-files-about-wav-files-about-mp3-files-about-aiff-files-about-rekordbox) (a manual library's copy)
+19. Pioneer DJ, [rekordbox metadata](https://forums.pioneerdj.com/hc/en-us/articles/205021569-rekordbox-metadata)
+20. bliss, [Pioneer CDJ album art](https://www.blisshq.com/music-library-management-blog/2020/03/03/pioneer-cdj-album-art/) (March 2020)

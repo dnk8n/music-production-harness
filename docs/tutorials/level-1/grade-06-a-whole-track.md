@@ -4,7 +4,7 @@ A track is one long score arranged in sections, with a mix, ducking and a
 master, and short blocks cut from it that you rate first. The quickest
 way to learn one is to change one that works: here, your own copy of the
 free remix of Love Train. Every change is heard first in a block that
-renders in a minute or two, before the whole track takes several.
+renders in under a minute, before the whole track takes several.
 
 **You need:** [grade 5](grade-05-your-first-score.md) (a projects folder
 in your config).
@@ -77,7 +77,7 @@ and [lessons-free-remix.md](../../lessons-free-remix.md#working-with-dean-on-a-t
 Each voice has a channel strip, `[voices.NAME.mix]`: high-pass and
 low-pass filters, resonance, level, pan, and what it sends to each send.
 The sends are shared effects under `[sends.NAME]`: a tempo-synced delay, a
-hall reverb, or, in SuperCollider, a phaser or a drive.
+hall reverb, or, in SuperCollider, a chorus, a phaser or a drive.
 `[voices.NAME.automate]` moves a strip's controls over the bars, as
 `[bar, value]` points:
 
@@ -99,10 +99,28 @@ on the voice opens a send only on the steps marked `X`. And in SuperCollider
 `[sends.NAME.automate]` moves an effect's own settings, such as an echo's
 `feedback` and `beats`.
 [Acid clave](../../../examples/projects/acid-clave/README.md) does both, and
-its README says in which bars.
+its README says when.
 
-More: REQ-MIX-01 to REQ-MIX-03, REQ-MIX-06 and REQ-MIX-07 in
-[mix.md](../../../spec/components/mix.md).
+A mix that sounds flat and cold is mostly missing three things: a bass under the
+kick, something held between the hits, and width in the mids. For width, send
+chords and strings to a chorus, which leaves everything under 150 Hz where it is:
+
+```toml
+[sends.chorus]
+kind = "chorus"
+rate = 0.4                 # sweeps a second
+
+[voices.stabs.mix]
+send = { chorus = -6 }     # dB
+width = 1.3                # 0 is mono, 1 leaves it, 2 doubles its sides
+```
+
+Keep the kick and the bass out of it. A score with a chorus or a `width` renders
+only in SuperCollider so far.
+
+More: REQ-MIX-01 to REQ-MIX-03 and REQ-MIX-06 to REQ-MIX-08 in
+[mix.md](../../../spec/components/mix.md), and what makes a club track warm and
+full, [warmth-and-depth.md](../../research/warmth-and-depth.md).
 
 ## 5. Duck the bass under the kick
 
@@ -126,6 +144,11 @@ production; the
 takes from bypassed to far too much. Duck only parts that hold under the
 kick: a clap on 2 and 4 would lose its hit.
 
+A pump is a style. For a track that should breathe without one, make only
+room for the kick: a shorter, shallower duck on the low parts alone, and
+`pumps = false`, which tells the checks that nobody is meant to hear it. Acid
+clave ducks its sub and bass by 9 dB and lets them go in 150 ms.
+
 More: REQ-BEN-12 in [benchmarks.md](../../../spec/components/benchmarks.md#req-ben-12-sidechain-ducking).
 
 ## 6. Master it
@@ -144,25 +167,81 @@ gets there without squashing the drops: if its loudest three seconds go
 much past -6 LUFS, it settles at -9, and if the limiter stops gaining
 before that, it stays where it stopped. This one stopped at about -11. The
 `maximizer` is Renoise's; a SuperCollider take is mastered to the same
-`loudness` by mph's own limiter. A track that goes to streaming services
+`loudness` by mph itself. A track that goes to streaming services
 gets a master of its own, at -14 LUFS and -1 dBTP, as the score's
-`streaming` take shows. The report gives the loudness, the true peak, the
-loudest three seconds and the loudness range.
+`streaming` take shows.
 
-More: REQ-MST-05 to REQ-MST-08 in
-[mastering.md](../../../spec/components/mastering.md#req-mst-06-a-track-is-mastered-for-the-club),
-and the research, [club-mastering.md](../../research/club-mastering.md).
+A limiter that does all of the work presses a track flat. Four more settings
+share it out, each doing a little, and Acid clave's master has them all:
 
-## 7. Render the whole track and deliver it
+```toml
+mono_below = 120   # everything under 120 Hz in the middle, as a club's subs play it
+warmth = 1.5       # dB of soft, tape-like curve on the highest peaks: harmonics, and a softer top
+glue = 2           # dB a bus compressor takes off the loudest part
+clipper = 2        # dB a soft clipper takes off the tallest peaks, before the limiter
+```
 
-When the block sounds right:
+They are asked for as what they take off, so they fit a mix at any level. They
+work on a whole track's SuperCollider take, `mono_below` on a Renoise take too;
+[grade 8](grade-08-renoise.md#7-master-a-renoise-take) has Renoise's own.
+
+Render the whole track to hear its master. The report gives the loudness, the true
+peak, the loudest three seconds and the loudness range, and its `shape` line
+says how the loudest minute is spread, with a word and a hint for what is out of
+line, such as thin, dull, narrow or empty:
 
 ```sh
 uv run mph bench render BM-LTFS-05 --variant supercollider
-uv run mph bench export BM-LTFS-05 --variant supercollider
 ```
 
-Then render the other blocks again: they play what the track plays.
+More: REQ-MST-05 to REQ-MST-11 in
+[mastering.md](../../../spec/components/mastering.md#req-mst-06-a-track-is-mastered-for-the-club),
+and the research, [club-mastering.md](../../research/club-mastering.md).
+
+## 7. Deliver it
+
+Every render so far was a trial, its master alone. When the track sounds right, say
+who made it, in `~/.config/mph/config.toml` for all your music:
+
+```toml
+[release]
+artist = "Your name"
+label = "Your label"
+artwork = "~/Pictures/cover.png"   # any image: mph makes a small square JPEG of it
+```
+
+and what only this track has, in its `project.toml`:
+
+```toml
+[release]
+title = "Love Train remix 1 for everyone"
+genre = "Detroit techno"
+key = "C major"
+```
+
+Then:
+
+```sh
+uv run mph deliver BM-LTFS-05 --variant supercollider
+```
+
+It renders the take once in full, with every stem, and refuses to go on if any
+check fails: the loudness and the true peaks, nothing clipped, no offset, a mono
+low end, a start with no gap. Then it writes your words into the file, with the tempo
+and the year, and saves the take's bundle in `~/Documents`. It says where each value
+came from, and what nobody has said yet. Changed your mind about the title?
+Change the table and deliver again: nothing needs rendering.
+
+A CDJ or a laptop then shows the track by its name, and mph checks that every
+CDJ since the first CDJ-2000 can play the file. It can ask that of any AIFF you
+have:
+
+```sh
+uv run mph deliver --check "~/Documents/a track.aiff"
+```
+
+More: REQ-MST-02, REQ-MST-03, REQ-MST-12 and REQ-MST-13 in
+[mastering.md](../../../spec/components/mastering.md#req-mst-02-one-command-hands-over-a-finished-track).
 
 ## 8. Write a track of your own
 
@@ -186,7 +265,8 @@ is yours to change as above ([grade 7](grade-07-briefs-and-parts.md)).
 ## You can now
 
 - arrange a track in sections and hear each change in a block
-- set strips, sends, automation and ducking
-- master a track for the club, and deliver it
+- set strips, sends, width, automation and ducking
+- master a track for the club in stages, and hear what it is short of
+- deliver it as one finished file, tagged for a DJ's player
 
 Next: [grade 7, briefs and parts](grade-07-briefs-and-parts.md).

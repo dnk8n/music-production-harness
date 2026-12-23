@@ -8,7 +8,7 @@ know yet, at levels 2 and 3 ([ADR-0017](../../../spec/decisions/ADR-0017-project
 
 | Grade | You'll be able to | You need |
 |---|---|---|
-| [1. Your first track](grade-01-first-track.md) | install mph, render the free remix of Love Train and save it as a bundle | a Mac and Homebrew |
+| [1. Your first track](grade-01-first-track.md) | install mph, render the free remix of Love Train and deliver it as a finished file | a Mac and Homebrew |
 | [2. Listen, compare and rate](grade-02-listen-and-rate.md) | judge takes by ear in Booth, rate them, save copies and add ideas | grade 1 |
 | [3. Tour the example projects](grade-03-the-examples.md) | render any benchmark or take, read its report, and choose which of Dean's examples are on | grade 2 |
 | [4. Bring your own sounds](grade-04-your-sounds.md) | catalogue your sample folders, search them, and fill what they lack with free sounds | grade 3; a sample folder |

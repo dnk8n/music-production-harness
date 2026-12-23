@@ -29,14 +29,16 @@ What you need to know:
 
 One of the example projects is made this way,
 [acid-clave](../../../examples/projects/acid-clave/README.md): its brief, and
-everything mph made from it. To hear it, render its block. The first command
-fetches its voices, thumb piano, choir and drum break from Freesound
+everything mph made from it. To hear it, render its block, or the whole track,
+which takes a few minutes. The first command fetches its recordings, the
+strings, the saxophone, the voices and the rest, from Freesound
 ([grade 4, step 9](grade-04-your-sounds.md#9-fill-what-your-library-lacks)
 sets up the keys); without it, mph's own synths play them:
 
 ```sh
 uv run mph projects fill acid-clave --yes
 uv run mph bench render BM-ACL-01
+uv run mph bench render BM-ACL-05
 ```
 
 More: [spec/components/briefs.md](../../../spec/components/briefs.md) and
@@ -85,6 +87,7 @@ about = "Detroit drive with a Jersey lift, for the last hour of a set."
 code = "DEMOB"            # its scores are BM-DEMOB-05 and BM-DEMOB-01
 bpm = [124, 128]          # a tempo, or a range
 key = "A minor"
+swing = 0.55              # how late every second sixteenth plays: 0.5 is straight
 form = [                  # each section, its bars and the roles that play in it
   "intro 16: kick chh rim",
   "groove 32: kick clap chh ohh rim shaker bass",
@@ -97,10 +100,14 @@ seed = 3                  # another seed is "another one"
 
 [parts]
 rim = "pattern/rim/bm-drum-12"   # pin a part for a role
+
+[release]                 # what the finished file says about itself
+artist = "Your name"
 ```
 
 With no `form`, mph takes one from the parts that fit the styles, and a
-`length` (bars, or minutes such as `"6:30"`) makes it shorter or longer.
+`length` (bars, or minutes such as `"6:30"`) makes it shorter or longer. With no
+`swing`, the patterns' own is used.
 
 More: every field and its default, REQ-BRF-02 in
 [briefs.md](../../../spec/components/briefs.md#req-brf-02-the-briefs-fields),
@@ -132,8 +139,10 @@ uv run mph assemble night-bus
 writes four files beside the brief: `project.toml`; the whole track,
 `BM-DEMOB-05.toml`; its first block, `BM-DEMOB-01.toml`, up to 32 bars from the
 fullest section; and `assembled.toml`, the record of the parts it used. It
-says which bars the block is, and any gaps. Render the block, check it and
-listen in Booth:
+says which bars the block is, and any gaps. It also says what the fullest
+section lacks, if it has no bass under C3, nothing held or nothing busy on top:
+those are what make a good beat sound empty, and no master puts them back
+(REQ-ASM-14). Render the block, check it and listen in Booth:
 
 ```sh
 uv run mph bench render BM-DEMOB-01 --variant supercollider
@@ -142,10 +151,13 @@ uv run mph app
 ```
 
 Get the block right first. When you like it, render the whole track, which
-mph masters as loud as it goes without flattening it (REQ-MST-08):
+mph masters in stages, warm and with a mono low end, as loud as it goes without
+flattening it (REQ-ASM-11). Then deliver it, checked, tagged and saved with all
+that made it ([grade 6, step 7](grade-06-a-whole-track.md#7-deliver-it)):
 
 ```sh
 uv run mph bench render BM-DEMOB-05 --variant supercollider
+uv run mph deliver BM-DEMOB-05
 ```
 
 With no `code` in the brief the scores are named after the project's id:
@@ -213,7 +225,8 @@ drawn by chance changes with the seed; what you pin stays:
 | turn it while it plays | `drop.stabs = { cutoff = [300, 2400] }`: evenly, from the section's first bar to its end |
 | turn it bar by bar | `drop.stabs = { cutoff = [[1, 300], [5, 2400], [5, 600], [33, 900]] }`: its value at each bar of the section, and a jump where a bar has two |
 | turn an effect of the mix, or the master | `break.echo = { feedback = [0.4, 0.8] }`, `drop.master = { highpass = [260, 25] }` |
-| play free recordings too, such as spoken words | `sounds = "free"` |
+| play free recordings too, such as strings or spoken words | `sounds = "free"` |
+| play it straighter, or looser | `swing = 0.5`, or up to 0.75 |
 | ask for a kind of part | `mix = ["production"]` under `[tags]`, a word the parts carry |
 | play every note as written | `played = false` |
 

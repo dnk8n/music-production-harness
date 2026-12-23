@@ -79,6 +79,10 @@ Renoise shows them.
   pattern command's target that always reads -1. Only T1 is loud by default.
 - **mpReverb 2**: Duration and Predelay (ms), Wet Mix and Dry Mix (%). It
   has no damping.
+- **Bus Compressor** (before the Maximizer, REQ-MST-01): Threshold -60 to 0 dB,
+  Ratio 1 to 20, Attack 0.1 to 1,000 ms, Release 1 to 2,000 ms, Makeup 0 to 30 dB,
+  Knee 0 to 30 dB (default 10; mph leaves it). Its role is `master`, so the null
+  test's renders keep it.
 - **Maximizer** (the master's limiter, REQ-MST-01): Boost 0 to 18 dB
   (default 0), Threshold -60 to 0 dB (default -0.02), "Peak Rel." 1 to
   160 ms (default 1), "Slow Rel." 60 to 400 ms (default 80), Ceiling -6 to

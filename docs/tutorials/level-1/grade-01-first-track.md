@@ -6,7 +6,7 @@ synthesised and a master made for the club. It takes about 15 minutes,
 most of it waiting.
 
 **You need:** a Mac with Apple Silicon, [Homebrew](https://brew.sh), and
-about 8 GB of free disk while the whole track renders (it keeps about
+about 8 GB of free disk while the whole track is delivered (it keeps about
 2.6 GB).
 **Before this:** nothing. With Claude Code, one prompt can do this grade
 and make a track in a genre you name instead: [level 3, grade 1](../level-3/grade-01-one-prompt.md).
@@ -54,7 +54,7 @@ A 17-second Jersey garage drum pattern checks that everything works, in
 under a minute:
 
 ```sh
-uv run mph bench render BM-DRUM-02 --variant supercollider
+uv run mph bench render BM-DRUM-02 --variant supercollider --stems
 ```
 
 It prints the sound each voice played (with no samples yet, each drum is a
@@ -69,6 +69,10 @@ What you need to know:
   hear" and automated measurements. A **take** is one way of making it,
   such as `supercollider` or `renoise`. `--variant` renders just one take;
   without it, every take that can render here does.
+- `--stems` renders the take in full: each voice alone too, which those
+  measurements read. Without it a render is a **trial**, the master alone, to
+  listen to (REQ-BEN-26). A trial of a whole track takes a fraction of the
+  time, so that is how you try things out.
 - `licence:clear` means every ingredient may be published, and
   `licence:private` means something in it may not, such as a commercial
   sample (REQ-MST-04).
@@ -89,43 +93,54 @@ BM-LTFS-05 is the whole of
 240 bars at 120 BPM, with a synthesised 909 kit, bass, stabs, strings and a
 train horn, played rather than programmed. Without Renoise you get its
 `supercollider` take, and the Renoise takes are skipped with a line that
-says so. It takes a few minutes: about 3 on Dean's Mac, from the clone to
-the file, Python's packages included.
+says so. It takes a few minutes at most, and the folder it names holds the
+track, `BM-LTFS-05.aiff`, ready to play.
 
 What you need to know:
 - The take is mastered for a DJ playing it out on club gear: about
-  -11 LUFS, true peaks under -0.3 dBTP. mph's own limiter masters a
-  SuperCollider take (REQ-MST-06, REQ-MST-08).
+  -11 LUFS, true peaks under -0.3 dBTP. mph masters a SuperCollider take
+  itself, its own limiter last (REQ-MST-06, REQ-MST-08).
+- A line for its **shape** says how its loudest minute is spread, with a word
+  for what is out of line, such as thin or narrow (REQ-MST-11).
 - Keep the Mac awake and on the charger: sleep pauses a render
   ([reference-mac.md](../../reference-mac.md#how-long-things-take-and-how-much-space)).
 - A take that passed isn't rendered again until something it depends on
   changes. `--force-rerender` renders it anyway (REQ-BEN-14).
 
-## 5. Save it to your Documents
+## 5. Deliver it to your Documents
 
 ```sh
-uv run mph bench export BM-LTFS-05
+uv run mph deliver BM-LTFS-05
 ```
 
-This saves the take as a bundle, a folder in `~/Documents` named
-"BM-LTFS-05 Remix 1 for everyone, the whole track (in SuperCollider)".
+This is the last step for a finished track. It renders the take in full, once,
+since a delivery needs every stem and every check, and stops if one fails. Then it
+writes what the track is into its file (title, tempo, key), for a DJ's player to
+show, and saves it all as a bundle: a folder in `~/Documents` named "BM-LTFS-05 Remix
+1 for everyone, the whole track (in SuperCollider)", with the finished file in it.
 `--to FOLDER` saves it somewhere else, and `--audio-only` saves just the
-AIFF:
+file:
 
 ```sh
-uv run mph bench export BM-LTFS-05 --to ~/Music/mph --audio-only
+uv run mph deliver BM-LTFS-05 --to ~/Music/mph --audio-only
 ```
+
+Only a mastered track can be delivered. `uv run mph bench export BM-DRUM-02` saves a
+copy of anything else, or of a trial, as it stands.
 
 mph keeps only the newest render of each take, and makes it again when
 needed ([spec/components/retention.md](../../../spec/components/retention.md)),
-so export what you want to keep. Export never overwrites: a different take
+so save what you want to keep. Neither command writes over another take: one
 with the same name is saved beside it as "name 2".
+
+More: REQ-MST-02 and REQ-MST-12 in
+[mastering.md](../../../spec/components/mastering.md#req-mst-02-one-command-hands-over-a-finished-track).
 
 ## 6. Look inside the bundle
 
 | In the bundle | What it is |
 |---|---|
-| `BM-LTFS-05.aiff` | the track, 48 kHz / 24-bit: the one conversion from the render (ADR-0003) |
+| `Love Train remix 1 for everyone (Club master).aiff` | the finished track, 48 kHz / 24-bit: the one conversion from the render (ADR-0003) |
 | `master.wav`, `stems/` | the master and one stem per voice, 32-bit float at the render's own rate |
 | `sounds/` | each voice's sound on its own, as the take played it |
 | `report.json` | every measurement, every sound and why it was chosen, the commit that rendered it |
@@ -155,7 +170,8 @@ says what lives where and what to back up.
 ## You can now
 
 - install mph and check a computer with `mph doctor`
-- render a benchmark, or one of its takes, and read its measurements
-- save a take as a bundle, and know what each file in it is for
+- render a benchmark, or one of its takes, as a trial or in full, and read
+  its measurements
+- deliver a finished track, and know what each file in its bundle is for
 
 Next: [grade 2, listen, compare and rate](grade-02-listen-and-rate.md).

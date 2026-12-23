@@ -38,7 +38,8 @@ all on your computer:
    its Why, overridden only where the genre says otherwise;
 5. renders the block until every check passes, asks you to listen, then
    renders the whole track;
-6. saves it as a bundle in `~/Documents` and tells you where it is, how
+6. asks what name to put on it, delivers it, checked and tagged for a DJ's
+   player, as a bundle in `~/Documents`, and tells you where it is, how
    loud it came out, and what the genre changed from mph's defaults.
 
 Claude asks only what it can't decide. Say at the start if it should go

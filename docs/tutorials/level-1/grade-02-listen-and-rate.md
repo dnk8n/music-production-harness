@@ -62,14 +62,15 @@ More: REQ-UX-03 in [companion-app.md](../../../spec/components/companion-app.md#
 
 ## 4. Hear the parts
 
-Open **Sounds used** on a take. Each voice has its sound on its own, and
-its part in the take (its stem), with why mph chose that sound and the
-level it plays at. A part keeps the playhead too, so you can hear the bass
-of one take against the bass of another.
+Open **Sounds used** on a take. Each voice has its sound on its own, and,
+for a take rendered in full, its part in the take (its stem), with why mph
+chose that sound and the level it plays at. A part keeps the playhead too, so
+you can hear the bass of one take against the bass of another.
 
-A button whose sound isn't on disk any more is off, and says the command
-that makes it again: usually a forced render, since mph keeps only the
-newest render of each take.
+A trial has no parts to play, only its master: add `--stems` to its render to
+hear them (REQ-BEN-26). A button whose sound isn't on disk any more is off, and
+says the command that makes it again: usually a forced render, since mph keeps
+only the newest render of each take.
 
 ## 5. Rate a take
 

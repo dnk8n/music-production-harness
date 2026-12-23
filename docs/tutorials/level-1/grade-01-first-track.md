@@ -140,7 +140,7 @@ More: REQ-MST-02 and REQ-MST-12 in
 
 | In the bundle | What it is |
 |---|---|
-| `Love Train remix 1 for everyone (Club master).aiff` | the finished track, 48 kHz / 24-bit: the one conversion from the render (ADR-0003) |
+| `Loco Motion (Club master).aiff` | the finished track, under the title Dean gave it, 48 kHz / 24-bit: the one conversion from the render (ADR-0003) |
 | `master.wav`, `stems/` | the master and one stem per voice, 32-bit float at the render's own rate |
 | `sounds/` | each voice's sound on its own, as the take played it |
 | `report.json` | every measurement, every sound and why it was chosen, the commit that rendered it |

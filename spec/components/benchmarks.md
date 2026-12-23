@@ -852,9 +852,9 @@ a score has no `renoise` take.
 - **Why:** Dean, 2026-12-22: "include some vocals and a voice/instrument from
   freesounds". A pack with a sample for every note is rare there, and one
   good note is easy to find: Acid clave's thumb piano is one soft C5, and its
-  choir is one D#5 a singer holds. An acoustic note is rarely in tune to the
-  cent, and one that is 15 cents flat sounds wrong beside a synth, so its
-  pitch is measured once and written down.
+  strings are one long note each of a cello, a viola and a violin section. An
+  acoustic note is rarely in tune to the cent, and one that is 15 cents flat
+  sounds wrong beside a synth, so its pitch is measured once and written down.
 - **Verify:** test (with the real SuperCollider: a recording 11 cents flat
   plays its tune within 4 cents), listen
 

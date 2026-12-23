@@ -33,7 +33,7 @@ to REQ-ASM-14).
 | 3:00 | sax | A soprano sax calls, and answers itself. A drummer's kit comes in under it |
 | 3:30 | turn | The floor empties to the upright, the electric piano and the cello. A whisper: your life is just a dream. The drummer alone brings the beat back |
 | 3:45 | flight | Every knob of the 303 at once: saw to square, overdrive, and its last notes thrown into the echo. The drummer goes to the ride |
-| 4:15 | fly | The violins' tune with the lullaby under it, then from 4:33 the sax over them all |
+| 4:15 | fly | The violins' tune with the lullaby under it, then from 4:33 the sax over the violins |
 | 4:45 | ebb | One by one they leave. Birds, before the beat has stopped |
 | 5:15 | dawn | A blackbird in a garden, the crackle, the lullaby, and the question one last time |
 
@@ -48,7 +48,7 @@ beside records that sound right
 
 | What | Where to hear it | How it is written |
 |---|---|---|
-| a low end in one place: a sub, the upright an octave over it, and the kick | from 1:00 | the `sub` and `bass` parts; everything under 120 Hz is mono (`mono_below`, REQ-MST-09) |
+| a low end in one place: a sub, the upright an octave over it, and the kick | from 1:15 | the `sub` and `bass` parts; everything under 120 Hz is mono (`mono_below`, REQ-MST-09) |
 | a bass that moves under chords that hardly do | 2:30 | the `four-roots` patterns of the sub, the bass and the cello, under two string chords of four bars each |
 | width in the mids | the strings, the electric piano, the thumb piano | the `chorus` send, a strip's `width` (REQ-MIX-08) |
 | something held in every band, so it never falls silent between hits | from 1:30 | the strings, the cello, the tambourine, the ride |

@@ -886,6 +886,25 @@ def test_mphs_keys_saxophone_and_rain_stand_in_and_end_by_themselves(
     assert heard == {"keys": "mph_keys", "sax": "mph_reed", "place": "mph_weather"}
 
 
+@pytest.mark.req("REQ-BEN-25")
+@pytest.mark.req("REQ-AUD-06")
+def test_a_track_can_open_on_the_rain_alone(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Acid clave does, where nobody has its recordings: a fade from nothing
+    # stayed under -60 dBFS for 10.15 ms, so the check for a lead-in failed.
+    grid = "x" + " ." * 15 + (" | ." + " ." * 15) * 7
+    text = (
+        'id = "BM-TOLD-00"\nbpm = 128\nbars = 8\n'
+        f'[voices.place]\ngrid = "{grid}"\nsound = {{ role = "place" }}\n'
+    )
+    monkeypatch.setattr(render, "load", lambda _: score.load_text(text))
+    outcome = render.run("BM-TOLD-00", cfg_for(tmp_path), real, None, engine="supercollider")
+    measured = {m["name"]: m for m in outcome.report["measurements"]}  # type: ignore[attr-defined]
+    assert measured["lead-in before the first sound (ms)"]["passed"]
+    assert measured["lead-in before the first sound (ms)"]["value"] < 2
+
+
 # --- a take's code (REQ-BEN-23) -------------------------------------------------------------
 
 

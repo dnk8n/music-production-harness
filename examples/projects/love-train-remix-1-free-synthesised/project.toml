@@ -11,6 +11,8 @@ for the renoise takes. No samples, recordings or keys."""
 
 # What the finished track says about itself (spec/components/mastering.md, REQ-MST-12).
 [release]
-title = "Love Train remix 1 for everyone"
+title = "Loco Motion"  # Dean's name for it, on the file tagged by hand on 2026-12-13 (#94)
 genre = "Detroit techno"
 key = "C major"
+original_title = "Love Train"
+original_artist = "PillowTalk x Soul Clap"

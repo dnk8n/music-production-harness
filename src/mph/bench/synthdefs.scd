@@ -753,15 +753,16 @@ write.(SynthDef(\mph_reed, { |out = 0, amp = 1, gate = 1, freq = 311.13, seed = 
 
 // Weather: rain on a street, for a place whose recording isn't here
 // (REQ-BEN-25): pink noise above 400 Hz that swells a little, and drops that ring
-// for a moment, a different few on each side. It fades in over 2 s and is gone
-// after length seconds.
+// for a moment, a different few on each side. It is there from its first sample,
+// far down, so a track that opens on it has no lead-in (REQ-AUD-06); it is up
+// after 2 s, and gone after length seconds.
 write.(SynthDef(\mph_weather, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, length = 14|
     var hiss, drops, level, choke;
     RandID.ir(rid);
     RandSeed.ir(1, seed);
     hiss = 2.collect { HPF.ar(PinkNoise.ar, 400) * LFNoise2.kr(0.3, 0.2, 0.8) };
     drops = [2400, 3100].collect { |hz| Ringz.ar(Dust.ar(16) * 0.02, hz, 0.012) };
-    level = EnvGen.ar(Env.linen(2, length - 5, 3), doneAction: 2);
+    level = EnvGen.ar(Env([0.03, 1, 1, 0], [2, length - 5, 3]), doneAction: 2);
     choke = EnvGen.ar(Env([1, 1, 0], [0, 0.05], releaseNode: 1), gate, doneAction: 2);
     OffsetOut.ar(out, ((hiss * 0.4) + drops) * level * choke * amp);
 }));

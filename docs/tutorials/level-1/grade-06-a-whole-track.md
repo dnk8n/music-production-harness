@@ -214,9 +214,11 @@ and what only this track has, in its `project.toml`:
 
 ```toml
 [release]
-title = "Love Train remix 1 for everyone"
+title = "Loco Motion"
 genre = "Detroit techno"
 key = "C major"
+original_title = "Love Train"      # a remix credits what it remixes
+original_artist = "PillowTalk x Soul Clap"
 ```
 
 Then:

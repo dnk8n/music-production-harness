@@ -1433,8 +1433,8 @@ when it pauses, and the echo carries the last word into the next bar.
 ## Delivery and professional QA
 
 ### BM-MST-01: Mastered delivery
-A 2-minute mini-arrangement (64 bars at 128 BPM: an intro, a groove, a break, a
-drop and an outro) of BM-DRUM-02's shuffle, BM-BASS-01's acid line and
+A 2-minute mini-arrangement (64 bars at 128 BPM, swing 58%: an intro, a groove, a
+break, a drop and an outro) of BM-DRUM-02's shuffle, BM-BASS-01's acid line and
 BM-SC-01's pad, mastered and delivered. A spoken line that anyone can fetch stands
 in for BM-VOX-01, whose vocal comes from the reader's own library, and the pad is
 two, panned apart, so the middle is the voice's. The pad and the bass duck as

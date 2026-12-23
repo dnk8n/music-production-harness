@@ -492,6 +492,13 @@ Building it showed that "Discard changes" had been on every rating form since sl
 nothing to discard: its `hidden` lost to the button's own style, and no test had looked for
 what shouldn't be there.
 
+**Booth is tested in the browsers people have.** Dean tried the form in Firefox, pressed
+"Choose", and "it went to a blank or another page". Booth's pages keep their address to
+themselves, so Firefox says `Origin: null` with every change, and Booth took that for
+another site: no button in it had ever worked there, a rating's neither. Every browser test
+had run in Chrome. They run in Chrome, Firefox and Safari's engine now (REQ-APP-17,
+REQ-APP-23).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

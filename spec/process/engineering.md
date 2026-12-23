@@ -55,7 +55,8 @@ CI runs everything that doesn't need macOS apps, on a pinned runner image
 `tools` (real SuperCollider) or `macos` (Keychain, app bundles) and run on
 macOS (REQ-ENG-08). Tests that drive Booth in a browser are marked
 `browser`, and the journeys among them also `e2e` (REQ-APP-22); CI runs
-them in a job of their own, and the push hook leaves them out.
+them in jobs of their own, one for each browser (REQ-APP-23), and the push
+hook leaves them out.
 - **Why:** free CI minutes, and the hardware-specific checks run where the
   hardware is. A pinned image changes only when we choose to move it, so a
   runner migration can't break or warn on an unrelated PR.

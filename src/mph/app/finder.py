@@ -2,8 +2,9 @@
 one to choose a folder or a file in, and the Finder on a finished file.
 
 A browser's own window for files keeps the path from the page, and a release needs one, so
-Booth asks macOS for it with AppleScript. What the window says and where it opens reach the
-script as its arguments, so nothing that anyone typed is ever read as a script.
+Booth opens macOS's window itself, with a script that every Mac can run. What the window
+says and where it opens reach the script as its arguments, so nothing that anyone typed is
+ever read as a script.
 """
 
 from __future__ import annotations
@@ -13,20 +14,27 @@ from typing import Literal
 
 from mph.proc import Runner
 
+# AppleScript's `choose folder` can't open over a browser that fills the screen, and macOS
+# takes three seconds to bring its window to the front. This one is there at once, on every
+# desktop, and has no icon in the Dock.
 CHOOSE = """
-on run argv
-  set {theKind, theQuestion, theStart} to argv
-  set startAt to (POSIX file theStart) as alias
-  activate
-  if theKind is "folder" then
-    set theChoice to choose folder with prompt theQuestion default location startAt
-  else
-    set theChoice to choose file with prompt theQuestion default location startAt
-  end if
-  return POSIX path of theChoice
-end run
+ObjC.import("AppKit");
+const NO_DOCK_ICON = 1, ON_EVERY_DESKTOP = 1 << 0, OVER_A_FULL_SCREEN = 1 << 8, OPEN = 1;
+function run([kind, question, start]) {
+  const app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy(NO_DOCK_ICON);
+  const panel = $.NSOpenPanel.openPanel;
+  panel.canChooseDirectories = kind === "folder";
+  panel.canChooseFiles = kind === "file";
+  panel.canCreateDirectories = true;
+  panel.message = $(question);
+  panel.directoryURL = $.NSURL.fileURLWithPath($(start));
+  panel.collectionBehavior = ON_EVERY_DESKTOP | OVER_A_FULL_SCREEN;
+  app.activateIgnoringOtherApps(true);
+  const pressed = panel.runModal;
+  return pressed == OPEN ? ObjC.unwrap(panel.URL.path) : "";
+}
 """
-CANCELLED = "-128"  # AppleScript's number for somebody who pressed Cancel
 SHOWN = 200  # characters of what macOS says went wrong
 
 
@@ -44,12 +52,12 @@ def choose(
     """The folder or the file that the user chose, or None when they closed the window.
     It opens at ``start``, or as near to it as there is a folder."""
     there = next(p for p in (start, *start.parents) if p.is_dir())
-    asked = runner.run(["osascript", "-e", CHOOSE, kind, question, str(there)])
-    if asked.ok and (chosen := asked.stdout.rstrip("\n")):
-        return Path(chosen)
-    if CANCELLED in asked.stderr:
-        return None
-    raise FinderError(f"couldn't open the window to choose a {kind}: {asked.stderr[:SHOWN]}")
+    script = ["osascript", "-l", "JavaScript", "-e", CHOOSE]
+    asked = runner.run([*script, kind, question, str(there)])
+    if not asked.ok:
+        raise FinderError(f"couldn't open the window to choose a {kind}: {asked.stderr[:SHOWN]}")
+    chosen = asked.stdout.rstrip("\n")
+    return Path(chosen) if chosen else None
 
 
 def can_show(runner: Runner) -> bool:

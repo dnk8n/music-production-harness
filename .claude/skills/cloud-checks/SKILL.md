@@ -75,6 +75,15 @@ bundle's README says.
   marked `aria-disabled`: click it with `force=True` to check what it says.
   Long work in the demo (Finalize, drawing covers) waits at each step for
   `library.runner.tools.pace`, so a test can look at the page half way.
+- Dean's own browser is Firefox, and a Mac comes with Safari, so CI runs those
+  tests in Firefox and in WebKit, Safari's engine, too. `MPH_BROWSER=firefox`
+  or `webkit` does so here, once `uv run playwright install firefox webkit` has
+  fetched them. Where the network refuses that, Playwright's own image has
+  them: unpack `ms-playwright/` from the largest layer of
+  `mcr.microsoft.com/playwright/python:v<Playwright's version>-noble` into a
+  folder, and name it in `PLAYWRIGHT_BROWSERS_PATH`. `uv run playwright
+  install-deps webkit` installs WebKit's libraries, and Firefox's player needs
+  a sound card, or one that plays to nobody: `pulseaudio -D --exit-idle-time=-1`.
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under

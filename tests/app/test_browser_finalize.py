@@ -276,7 +276,7 @@ def test_what_is_chosen_shows_only_what_belongs_to_it(form: Page) -> None:
 
 @pytest.mark.req("REQ-APP-13")
 def test_the_page_says_where_the_folder_is_chosen(form: Page, held: threading.Semaphore) -> None:
-    # macOS's window may open on another desktop, or behind the browser.
+    # The window is another program's, so the page can't be used until it is closed.
     form.get_by_role("button", name="Choose: Save it in").click()
     expect(said(form)).to_have_text("Choose it in the window that macOS opens.")
     held.release()

@@ -28,7 +28,6 @@ HERE = {"osascript", "open", "ffmpeg", "git", "uv", "gh"}  # what the demo prete
 SIDE = 1400  # pixels of a cover at full size: the least that Bandcamp takes
 SMALL = 600
 OUTSIDE = "not delivered: the demo saves only in its own folder"
-CLOSED = "execution error: User canceled. (-128)"
 MIX_RATE = 44100
 
 
@@ -46,7 +45,7 @@ class Tools:
     def run(self, runner: Runner, argv: Sequence[str]) -> Result:
         match argv[0]:
             case "osascript":
-                return self._window(argv[3])
+                return self._window(kind=argv[5])
             case "git":
                 return self._git(argv)
             case "gh":
@@ -152,7 +151,7 @@ class Tools:
         """Somebody at once chooses a folder, or a mix of their own, that is made for it."""
         self.pace()
         if self.closes_windows:
-            return Result(1, stderr=CLOSED)
+            return Result(0, stdout="\n")
         music = self.home / "Music"
         music.mkdir(parents=True, exist_ok=True)
         if kind == "folder":

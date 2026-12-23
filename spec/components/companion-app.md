@@ -598,8 +598,8 @@ Built with #79's knobs (its slice 6).
    go back to, and Bandcamp's tags and credits.
 6. "What to export" says which version: mph's own render or a file the user finished
    (REQ-REL-10), with the stems or without them, and into which folder. On a Mac, "Choose"
-   opens the system's own window for a folder or a file, and the page says so: the window may
-   open on another desktop than a browser that fills the screen.
+   opens the system's own window for a folder or a file, at once and in front of the browser,
+   one that fills the screen too, and the page says to choose there.
 7. "Finalize" saves the form and starts. A field that can't be used is named beside it and
    gets the focus, and nothing starts. While it runs the page says what mph is doing, also
    after it is closed and opened again, and a second release waits its turn.
@@ -701,7 +701,7 @@ built spec file that no `e2e` test links.
   (REQ-APP-09).
 
 All are pytest tests linked to their requirements (REQ-PRC-02), run in CI on
-Linux (browser tests in a job of their own, on the pinned image of
+Linux (browser tests in jobs of their own, on the pinned image of
 REQ-ENG-06) and on the Mac by `scripts/mac-check`, and the Python layers
 count towards coverage (REQ-ENG-01). Browser tests drive Google Chrome where
 it is installed and Playwright's Chromium elsewhere; `mph doctor` says how

@@ -427,7 +427,7 @@ top (REQ-ASM-14). The rest is in the mix and the master: a chorus and a strip's 
 (REQ-MIX-08), a duck that makes room without a pump (REQ-BEN-12), a low end summed to
 mono, and warmth, glue and a clipper that take a little each before the limiter
 (REQ-MST-09, REQ-MST-10). Every render's report now says in a word what its master is
-short of (REQ-MST-11).
+short of, against lines that go round the masters Dean loves (REQ-MST-11).
 
 **The third Acid clave** is one night in 5:30, from rain on a street to a blackbird.
 Strings, an upright bass, a soprano sax, an electric piano, congas and somebody's hummed
@@ -441,7 +441,10 @@ saves its bundle (REQ-MST-02, REQ-MST-03, REQ-MST-12). Every other render is a t
 master alone (REQ-BEN-26). BM-MST-01, two minutes made to be mastered, tries it all in
 both engines, and paid for itself at once: a hard-limited kick left mph's limiter with
 the middle of its wave off zero, 2 dB from the limit, and Renoise's Maximizer with it
-8 dB past, which no track had shown. mph centres both now.
+8 dB past, which no track had shown. mph centres both now. A second meter found the last
+fault: Acid clave's hats were as loud over 20 kHz as under it, and that made its finished
+file read 0.6 dB higher on ffmpeg's true-peak meter than on mph's. What nobody hears is
+taken off before the limiter now (REQ-MST-08).
 
 **Two ways out of Renoise measure the same** (BM-MST-03, Dean's Mac): one song through
 mph from 96 kHz float, and straight to 48 kHz / 24-bit by Renoise, came to the same

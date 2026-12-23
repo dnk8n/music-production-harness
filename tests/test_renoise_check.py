@@ -645,7 +645,7 @@ def test_the_check_reads_what_renoise_shows_as_the_tool_does(renoise_check: Modu
     assert mismatch(lines, {"T1 L Sync Time": "6"}) == ""
     assert mismatch(lines, {"T1 L Sync Time": "-1"}) == "T1 L Sync Time shows '-1', not 6"
     ratio = {"names": ["Ratio"], "value": 2.5, "unit": "ratio"}
-    assert mismatch(ratio, {"Ratio": "2.500 :1"}) == ""
+    assert mismatch(ratio, {"Ratio": "2.500 :1"}) == mismatch(ratio, {"Ratio": "2.499 :1"}) == ""
     assert mismatch(ratio, {"Ratio": "1.250 :1"}) == "Ratio shows '1.250 :1', not 2.5"
     model = {"names": ["Model"], "value": "Butterworth 4n", "unit": "preset", "optional": True}
     assert mismatch(model, {"Model": "Butterworth 4n"}) == mismatch(model, {}) == ""

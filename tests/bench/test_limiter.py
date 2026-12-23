@@ -110,6 +110,26 @@ def test_the_clipper_rounds_off_what_the_limiter_lets_past() -> None:
 
 
 @pytest.mark.req("REQ-MST-08")
+@pytest.mark.req("REQ-MST-03")
+def test_holding_a_lopsided_kicks_peaks_leaves_the_master_centred() -> None:
+    """A kick swings further one way than the other, so taking its peaks off shifts the
+    middle of the wave, which a file mustn't leave with (DC)."""
+
+    kicks = limiter.centred(beat(), RATE)
+    assert audio.offset_db(kicks) < checks.DC_LIMIT_DBFS - 10.0
+    assert audio.offset_db(limiter.limit(kicks, RATE, 12.0, -0.3)) > checks.DC_LIMIT_DBFS
+    for clip_db in (0.0, 3.0):
+        made = to_loudness(kicks, -9.0, clip_db=clip_db)
+        assert made.boost_db > 12.0
+        assert audio.offset_db(made.audio) < checks.DC_LIMIT_DBFS - 10.0
+        assert audio.true_peak_dbtp(made.audio, RATE) == pytest.approx(-0.3, abs=0.05)
+    t = np.arange(4 * RATE) / RATE  # and it touches nothing that is heard
+    sub = 0.5 * np.sin(2 * np.pi * 30 * t)[:, None].repeat(2, axis=1)
+    middle = slice(RATE, -RATE)  # a second in from either end, where the wave stops
+    assert np.allclose(limiter.centred(sub, RATE)[middle], sub[middle], atol=1e-4)
+
+
+@pytest.mark.req("REQ-MST-08")
 def test_the_gain_falls_before_a_peak_and_comes_back_after() -> None:
     data = np.full((RATE, 2), 0.1)
     at = RATE // 2
@@ -170,7 +190,7 @@ def test_a_master_that_may_settle_stops_where_a_db_more_adds_a_third_of_a_lu() -
     assert settled.settled and not pressed.settled
     assert (boost, pressed.boost_db) == (12.0, limiter.BOOST_DB[1])
     assert at(boost + 1) - at(boost) <= limiter.SATURATED_LU < at(boost) - at(boost - 1)
-    assert settled.limited_loudness == pytest.approx(at(boost))
+    assert settled.limited_loudness == pytest.approx(at(boost), abs=0.05)
     assert pressed.loudness - settled.loudness < 0.5  # 6 dB more bought next to nothing
     # A loudness it reaches before that is reached as it would be without settling.
     reached = to_loudness(full, -8.0, settle=True)

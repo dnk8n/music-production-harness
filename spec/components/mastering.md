@@ -228,7 +228,10 @@ holds the master's true peaks at the score's `true_peak` (REQ-MST-05), read
 4x oversampled at the rate the take is delivered at, looking 5 ms ahead with
 both channels linked, and lets go with a 20 ms release. So nothing is left
 for the delivery to turn down, and no single hit sets a track's level. (The
-`ceiling` is the Maximizer's alone.) mph turns
+`ceiling` is the Maximizer's alone.) Holding a kick's peaks moves the middle of
+its wave off zero, since it swings further one way than the other, so the
+limiter centres the master again: it takes off the wave's own mean over the second
+around each sample, which touches nothing that is heard. mph turns
 its boost, from -18 to 18 dB, until the take as delivered is within 0.05 LU
 of the loudness, whose
 check then holds it to 0.5 LU. A track that is still too quiet at 18 dB keeps
@@ -281,7 +284,10 @@ boost is the score's.
   true peaks at -0.3 dBTP and no trim, where it had come to -10.1 after one of
   1.3 dB. The free remix came to the same -11.0 LUFS with 6.6 dB of boost in
   place of 8.4, its loudest 3 s at -9.5 and its range at 3.6 LU, up from 2.6.
-- **Verify:** test, listen
+  BM-MST-01, where the kick leads, left the limiter with the middle of its wave at
+  -62 dBFS, 2 dB from failing REQ-MST-03; centred, it is at -115 (2026-12-23).
+- **Verify:** test (peaks held between samples too, a kick kept centred, the loudness
+  asked for reached), listen
 
 ### REQ-MST-09: The low end is mono
 `mono_below` in `[master]` (20 to 300 Hz; 120 suits most club tracks) sums

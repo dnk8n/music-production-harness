@@ -1433,9 +1433,15 @@ when it pauses, and the echo carries the last word into the next bar.
 ## Delivery and professional QA
 
 ### BM-MST-01: Mastered delivery
-A 2-minute mini-arrangement of BM-DRUM-02, BM-BASS-01, BM-SC-01 and BM-VOX-01,
-mastered and delivered. BM-SC-01's part ducks as its `exaggerated` take
-does (24 dB, 430 ms release), Dean's pick for the production sound.
+A 2-minute mini-arrangement (64 bars at 128 BPM: an intro, a groove, a break, a
+drop and an outro) of BM-DRUM-02's shuffle, BM-BASS-01's acid line and
+BM-SC-01's pad, mastered and delivered. A spoken line that anyone can fetch stands
+in for BM-VOX-01, whose vocal comes from the reader's own library, and the pad is
+two, panned apart, so the middle is the voice's. The pad and the bass duck as
+BM-SC-01's `exaggerated` take does (24 dB, 430 ms release), Dean's pick for the
+production sound. Its takes are the club master in SuperCollider, through mph's own
+stages and limiter (REQ-MST-08 to REQ-MST-10), the club master in Renoise, through
+its Bus Compressor and Maximizer (REQ-MST-01), and the streaming master in Renoise.
 Measurements, for its club master and its streaming master (REQ-MST-06):
 - integrated loudness within ±0.5 LU of `master.target_lufs_integrated`
   (default -8 LUFS), or of `master.streaming_lufs_integrated` (-14 LUFS),
@@ -1458,7 +1464,8 @@ and nothing distorts on a big system.
 ### BM-MST-02: Render determinism
 BM-MST-01 rendered twice gives bit-identical SuperCollider stems, and the
 Renoise master null-tests below -120 dBFS (REQ-AUD-05), with any voice that
-plays by chance left out of the comparison and named.
+plays by chance left out of the comparison and named. Both are in the report of
+its takes rendered in full (`mph bench render BM-MST-01 --stems`, REQ-BEN-26).
 - **Why:** an A/B compares two versions of a score, and if renders didn't
   repeat, a difference could be chance rather than the change. Where a voice
   plays by chance on purpose (ADR-0016), leaving it out keeps the rest
@@ -1466,9 +1473,12 @@ plays by chance left out of the comparison and named.
 - **Verify:** measure
 
 ### BM-MST-03: Delivery path comparison
-The same Renoise song delivered two ways: (a) Renoise renders 96 kHz float,
+BM-MST-01's Renoise song delivered two ways: (a) Renoise renders 96 kHz float,
 then libsoxr SRC plus TPDF dither (ADR-0003), and (b) Renoise renders 48 kHz /
-24-bit directly. Report the null difference and spectra, and Dean does a
-blind A/B.
+24-bit directly. `scripts/delivery_paths.py` renders both in one Renoise and
+reports, beside each file's loudness and true peak, how far apart they are octave
+by octave, what is left when one is taken from the other, the same for (a) rendered
+twice, and what Renoise's own step to 24 bits adds. Its `--pair` writes both, at one
+loudness and in an order drawn by chance, for Dean's blind A/B.
 - **Why:** ADR-0003 is a reasoned bet. This benchmark settles it with evidence.
 - **Verify:** measure, listen

@@ -957,7 +957,13 @@ function fake.new_song(file_name)
     end
     fake.play_blocks(true)
     fake.renders[#fake.renders + 1] =
-      { file = file, active = active, rate = options.sample_rate, devices_on = on }
+      {
+        file = file,
+        active = active,
+        rate = options.sample_rate,
+        bits = options.bit_depth,
+        devices_on = on,
+      }
     local handle = assert(io.open(file, "w"))
     handle:write(table.concat(active, ","))
     handle:close()

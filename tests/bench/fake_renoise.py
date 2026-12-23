@@ -46,6 +46,7 @@ from mph.renoise import bridge, surge
 from tests.renoise import lua
 
 FULL = 0x80
+FLOAT_BITS = 32
 GAINER = "Audio/Effects/Native/Gainer"
 PLUGIN_LEVEL = 0.25  # the fake Surge XT's peak at full velocity and unit volume
 PLUGIN_DECAY = 3.0  # per second
@@ -223,15 +224,33 @@ def _heard(
     return track
 
 
+def _steady(song: dict[str, Any]) -> tuple[int, list[np.ndarray | None], list[dict[str, Any]]]:
+    """How long a render of the song is, its tracks that play the same every time, and
+    each track's automated gains."""
+    line_s = 60.0 / song["bpm"] / song["lpb"]
+    frames = _lead_in(song) + round(song["lines"] * line_s * song["rate"])
+    steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
+    return frames, steady, [_automated(song, n, frames) for n in range(len(steady))]
+
+
+def _write(path: Path, data: np.ndarray, rate: int, bits: int) -> None:
+    """A render's file: 32-bit float, or whole numbers of fewer bits."""
+    if bits == FLOAT_BITS:
+        audio.write_float(path, data, rate)
+    else:
+        soundfile.write(str(path), data, rate, subtype=f"PCM_{bits}")
+
+
 def perform(job: dict[str, Any]) -> list[str]:
     files = []
-    for song in job["songs"]:
-        line_s = 60.0 / song["bpm"] / song["lpb"]
-        frames = _lead_in(song) + round(song["lines"] * line_s * song["rate"])
-        steady = [None if by_chance(t) else _track(song, t, frames) for t in song["tracks"]]
-        automated = [_automated(song, n, frames) for n in range(len(steady))]
-        Path(song["save"]).write_bytes(b"fake xrns")
-        for wanted in song["renders"]:
+    for built in job["songs"]:
+        Path(built["save"]).write_bytes(b"fake xrns")
+        played = {built["rate"]: _steady(built)}
+        for wanted in built["renders"]:
+            song = {**built, "rate": wanted.get("rate", built["rate"])}  # its own, if it names one
+            if song["rate"] not in played:
+                played[song["rate"]] = _steady(song)
+            frames, steady, automated = played[song["rate"]]
             chance = np.random.default_rng(next(CHANCE))
             tracks = [
                 _heard(
@@ -247,7 +266,7 @@ def perform(job: dict[str, Any]) -> list[str]:
                 t for n, t in enumerate(tracks, start=1) if n not in muted and solo in (None, n)
             ]
             master = np.sum(heard, axis=0) if heard else np.zeros((frames, 2), np.float32)
-            audio.write_float(Path(wanted["file"]), master, song["rate"])
+            _write(Path(wanted["file"]), master, song["rate"], wanted.get("bits", FLOAT_BITS))
             files.append(wanted["file"])
     return files
 

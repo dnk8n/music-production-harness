@@ -27,9 +27,10 @@ without warnings, and plays the same as the render made from it.
 A small Renoise tool (Lua, shipped in `src/mph/renoise/tool/`) watches a job
 folder under `data_dir/renoise/jobs/`. mph writes a job (the plan, as a Lua
 data table), and the tool starts a new song, builds it, saves the `.xrns`,
-renders each requested WAV (32-bit float at the production rate, with
-other tracks muted for a stem, or with the tracks it names muted), saves it
-again, then writes a result file
+renders each requested WAV (32-bit float at the production rate, unless the
+render names a rate or a bit depth of its own, as BM-MST-03's comparison does;
+with other tracks muted for a stem, or with the tracks it names muted), saves
+it again, then writes a result file
 with any error. It leaves nothing unsaved behind it (REQ-REN-08). The first render of a freshly
 built song starts about 30 samples late in Renoise 3.5.4, so mph asks for a
 throwaway warm-up render first and measures only the renders after it. A

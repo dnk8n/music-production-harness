@@ -14,6 +14,11 @@ A master may leave the last of each peak to a soft clipper. The limiter then
 lets peaks through at up to ``clip`` dB over their limit, and the clipper
 rounds those off, so a short peak costs the sound around it nothing.
 
+A kick swings further one way than the other, so holding its peaks moves the
+middle of the wave off zero (DC). The master is centred again, one last pass
+of the limiter holds the peaks that this moved, and what little that pass
+shifts is centred too.
+
 The boost into the limiter isn't the score's, which was set for Renoise's
 Maximizer and would land somewhere else through another limiter. Measurement
 finds it instead: it is the boost that brings the master to the score's
@@ -39,6 +44,8 @@ BOOST_DB = (-18.0, 18.0)  # as far as Renoise's Maximizer boosts (REQ-MST-01), e
 TOLERANCE_LU = 0.05  # a tenth of the loudness check's
 SATURATED_LU = 1 / 3  # what a dB more boost adds, or less, once the limiter saturates
 TRIES = 24
+NUDGE_DB = 0.5  # how far apart two boosts are tried to see what a dB more adds
+CENTRE_S = 1.0  # the middle of the wave is its mean over this long
 FLOOR = 1e-12  # a gain or peak treated as silence
 OVERSAMPLED = audio.TRUE_PEAK_OVERSAMPLING
 KNEE = 0.8  # where the clipper starts to round a peak off, as a share of its ceiling
@@ -164,6 +171,21 @@ def clip(data: audio.Audio, rate: int, ceiling_db: float) -> audio.Audio:
     return np.asarray(audio.in_pieces(np.asarray(data, dtype=np.float64), rate, work))
 
 
+def centred(data: audio.Audio, rate: int) -> audio.Audio:
+    """``data`` around zero: less its own mean over the second around each sample,
+    smoothed once more, so nothing that is heard is touched."""
+    span = 2 * (round(CENTRE_S * rate) // 2) + 1
+    return np.asarray(data - _mean_around(_mean_around(data, span), span))
+
+
+def _mean_around(data: audio.Audio, span: int) -> audio.Audio:
+    """The mean of the ``span`` samples around each sample, silence past the ends."""
+    half = span // 2
+    before, after = np.zeros((half + 1, data.shape[1])), np.zeros((half, data.shape[1]))
+    summed = np.cumsum(np.concatenate((before, data, after)), axis=0)
+    return np.asarray((summed[span:] - summed[:-span]) / span)
+
+
 @dataclass(frozen=True, slots=True)
 class Chain:
     """A master on its way out: ``data``, how high its true peaks go as
@@ -193,12 +215,14 @@ class Chain:
 
     def finished(self, boost: float) -> Mastered:
         """The master at a boost, as it is delivered. What the clipper's own
-        filtering lets back over the limit goes through the limiter again."""
+        filtering and centring let back over the limit goes through the limiter
+        again."""
         held = limit(self.data, self.rate, boost, self.true_peak + self.clip_db, peaks=self.peaks)
         if self.clip_db:
             held = clip(held, self.rate, self.true_peak)
-            peaks = true_peaks(held, self.rate, self.to_rate)
-            held = limit(held, self.rate, 0.0, self.true_peak, peaks=peaks)
+        held = centred(held, self.rate)
+        peaks = true_peaks(held, self.rate, self.to_rate)
+        held = centred(limit(held, self.rate, 0.0, self.true_peak, peaks=peaks), self.rate)
         delivered = audio.resample(held, self.rate, self.to_rate)
         trim = min(0.0, self.true_peak - audio.true_peak_dbtp(delivered, self.to_rate))
         loudness = audio.integrated_lufs(delivered, self.to_rate) + trim
@@ -213,7 +237,21 @@ def to_loudness(chain: Chain, target: float, *, settle: bool = False) -> Mastere
     found = _search(chain.quick, target)
     if settle:
         found = _settled(chain.quick, found)
-    return replace(chain.finished(found.boost_db), settled=found.settled)
+    made = chain.finished(found.boost_db)
+    if found.settled or abs(found.loudness - target) > TOLERANCE_LU:
+        return replace(made, settled=found.settled)  # as loud as it gets
+    return _corrected(chain, found, made, target)
+
+
+def _corrected(chain: Chain, found: Mastered, made: Mastered, target: float) -> Mastered:
+    """``made``, or the master at the boost that makes up what finishing took off
+    it: the search listens to a quicker measure (``Chain.quick``)."""
+    short = target - made.loudness
+    if abs(short) <= TOLERANCE_LU:
+        return made
+    more = chain.quick(found.boost_db + NUDGE_DB).loudness - found.loudness
+    a_db_adds = max(more / NUDGE_DB, SATURATED_LU)
+    return chain.finished(min(max(found.boost_db + short / a_db_adds, BOOST_DB[0]), BOOST_DB[1]))
 
 
 def _settled(made: Callable[[float], Mastered], reached: Mastered) -> Mastered:

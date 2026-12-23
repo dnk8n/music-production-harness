@@ -1,0 +1,145 @@
+# spec/components/benchmarks.md#bm-mst-01: BM-DRUM-02's shuffle, BM-BASS-01's acid line and
+# BM-SC-01's pad and duck, with a spoken line, mastered for the club and for streaming
+id = "BM-MST-01"
+title = "Mastered delivery"
+hear = "two minutes that build, breathe and drop, loud and punchy but not squashed. The kick keeps its snap in the last bars as in the first, the voice is as clear in the drop as in the break, and nothing distorts on a big system."
+bpm = 128
+project = "Delivery and professional QA"
+bars = 64
+swing = 0.58
+
+sections = [
+  { name = "intro", bars = [1, 8], play = ["kick", "chh", "ohh"] },
+  { name = "groove", bars = [9, 24], play = ["kick", "clap", "chh", "ohh", "acid"] },
+  { name = "break", bars = [25, 32], play = ["chh", "acid", "pad_a", "pad_b", "vox"] },
+  { name = "drop", bars = [33, 56], play = ["kick", "clap", "chh", "ohh", "acid", "pad_a", "pad_b", "vox"] },
+  { name = "outro", bars = [57, 64], play = ["kick", "clap", "chh", "pad_a", "pad_b"] },
+]
+
+# BM-DRUM-02's shuffle.
+[voices.kick]
+grid = "X . . . X . . . X . . . X . . ."
+sound = { role = "kick" }
+
+[voices.kick.mix]
+level = 1.5
+
+[voices.clap]
+grid = ". . . . x . . . . . . . x . . ."
+sound = { role = "clap" }
+
+[voices.clap.mix]
+send = { hall = -20 }
+
+[voices.chh]
+grid = "x x x x x x x x x x x x x x x x"
+sound = { role = "hat" }
+chokes = ["ohh"]
+seconds = 0.25
+
+[voices.chh.mix]
+level = 2.5
+pan = 0.15
+
+[voices.ohh]
+grid = ". . o . . . o . . . o . . . o ."
+sound = { role = "hat_open" }
+
+[voices.ohh.mix]
+level = 1.5
+pan = -0.15
+
+# BM-BASS-01's line, its filter opening from the first bar it plays to the drop.
+[voices.acid]
+notes  = "C2 C2 C3 C2 D#2 C2 G2 C2 C2 A#2 C2 C3 C2 F2 C2 G2"
+accent = ".  .  X  .  .   .  X  .  .  .   .  X  .  .  .  X"
+slide  = ".  .  .  .  S   .  .  .  .  S   .  .  .  .  .  ."
+gate   = "x  x  x  .  x   x  x  x  x  x   .  x  x  x  x  x"
+sound = { synth = "mph_acid" }
+params = { cutoff = 420.0, resonance = 0.6, envmod = 0.6, decay = 0.3, accent = 0.6 }
+
+[voices.acid.mix]
+highpass = 30
+lowpass = 1500
+level = -1.5
+send = { echo = -18 }
+
+[voices.acid.automate]
+lowpass = [[9, 1500], [33, 9000]]
+
+# BM-SC-01's pad: C minor, held for 15 steps of every bar. Here it is two of them, the
+# second an inversion up, on either side, so the middle is left to the voice.
+[voices.pad_a]
+notes = "C3 - - - - - - - - - - - - - - -"
+gate  = "x  - - - - - - - - - - - - - - ."
+sound = { role = "pad", synth = "mph_pad" }
+params = { cutoff = 1800.0, resonance = 0.2, third = 3.0, fifth = 7.0 }
+
+[voices.pad_a.mix]
+highpass = 150
+pan = -0.9
+level = 1.5
+send = { hall = -14 }
+
+[voices.pad_b]
+notes = "D#3 - - - - - - - - - - - - - - -"
+gate  = "x  - - - - - - - - - - - - - - ."
+sound = { role = "pad", synth = "mph_pad" }
+params = { cutoff = 2200.0, resonance = 0.2, third = 4.0, fifth = 9.0 }
+
+[voices.pad_b.mix]
+highpass = 150
+pan = 0.9
+level = 1.5
+send = { hall = -14 }
+
+# In place of BM-VOX-01's vocal, which comes from the reader's own library and has no score
+# yet: a spoken line anyone can fetch, once in the break and twice in the drop.
+[voices.vox]
+grid = ". . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+sound = { hash = "fc1c9fe716964a60d2f6731727ba4aa577dbdb27dcd8d3d5ce5256d5c50a1824", from = "freesound 610528", role = "vocal", start = 0.02, why = "A woman asks, close to the microphone, whether you remember your dreams (Sample_Me, CC0)." }
+
+[voices.vox.mix]
+highpass = 120
+send = { echo = -10, hall = -16 }
+
+[sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.45
+lowpass = 2500
+highpass = 280
+pingpong = true
+
+[sends.hall]
+kind = "reverb"
+decay_s = 1.8
+highpass = 250
+level = -3
+
+# The club master (REQ-MST-06). mph's own stages and limiter master the SuperCollider take
+# (REQ-MST-08 to REQ-MST-10), and Renoise's Bus Compressor and Maximizer the Renoise ones
+# (REQ-MST-01).
+[master]
+highpass = 25
+mono_below = 120
+warmth = 1.5
+glue = 2
+clipper = 2
+compressor = { threshold = -14 }
+maximizer = { boost = 9, ceiling = -1.5 }
+loudness = -8
+true_peak = -0.3
+
+# BM-SC-01's exaggerated take, Dean's pick for the production sound.
+[sidechain]
+trigger = "kick"
+targets = ["pad_a", "pad_b", "acid"]
+depth_db = 24.0
+attack_ms = 2.0
+release_ms = 430.0
+
+[variants.streaming]
+title = "in Renoise, mastered for streaming"
+engine = "renoise"
+master = { maximizer = { boost = 3, ceiling = -2 }, loudness = -14, true_peak = -1 }

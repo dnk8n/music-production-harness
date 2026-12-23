@@ -1795,9 +1795,11 @@ def production_rate(cfg: Config, score: Score) -> int:
     return score.rate
 
 
-def _prepare(
+def prepare(
     cfg: Config, runner: Runner, score: Score, choices: list[kit.Choice], engine: str
 ) -> tuple[Setup, sc.Tools | None, dict[str, float]]:
+    """What a take renders from: its sounds, their levels and its render folder,
+    with SuperCollider's tools where it is here, and each voice's gain in dB."""
     tools = sc.find_tools(runner)
     plugged = _plugged(score)  # played on a plug-in, in a Renoise take (REQ-REN-15)
     needs_sc = engine == "supercollider" or any(
@@ -1910,14 +1912,14 @@ def run(
     score, chosen_variant, chosen = take(benchmark_id, variant, engine, home)
     made, rating = feedback.standing(renders_dir(cfg), conn, score.id, chosen_variant.name)
     choices = kit.choose(score, conn, cfg.data_dir, keep=rerender.kept_sounds(made, rating))
-    setup, tools, gains = _prepare(cfg, runner, score, choices, chosen)
+    setup, tools, gains = prepare(cfg, runner, score, choices, chosen)
     folder, rate = setup.folder, setup.rate
     if chosen == "renoise":
         rendered = _render_renoise(
             cfg, runner, home, setup, tools, clock=clock, session=session, stems=stems
         )
     else:
-        assert tools is not None  # noqa: S101 - _prepare refuses otherwise
+        assert tools is not None  # noqa: S101 - prepare refuses otherwise
         rendered = _render_supercollider(runner, tools, setup, stems=stems)
     worked = Worked()
     if score.mastering is not None:

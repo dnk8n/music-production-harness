@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "cello"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "One long note of a cello section, bowed by real players."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Cello Section - vibrato sustain - F#2 (susvib_G1_v3_1.wav) by sgossner, https://freesound.org/s/372839/"
+bpm = 128.0
+pitched = true
+
+[body]
+gain_db = 2
+params = { attack = 0.35, release = 1.2, cutoff = 2600 }
+
+[body.sound]
+hash = "2de5af7f99db93330755cf3fe4f85af963894a3fa42c0ffa07a5b1b2a916cf79"
+from = "freesound 372839"
+role = "strings"
+root = "G2"
+why = "One long note of a cello section, bowed by real players."

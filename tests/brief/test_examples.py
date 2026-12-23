@@ -59,4 +59,5 @@ def test_an_example_plays_nothing_of_the_remix_dean_has(folder: Path) -> None:
     found = assemble.assemble(brief.load(folder), registry.discover(), TARGETS, AUDIO)
     takes = {benchmark for used in found.used() for benchmark, _ in used.part.takes}
     assert takes and not [t for t in takes if t.startswith(("BM-LTDJ-", "BM-LTFS-"))]
-    assert all(v.rhythm for v in found.voices if v.role in figures.LINES)
+    lines = [v for v in found.voices if v.role in figures.LINES]
+    assert all(v.rhythm or not v.pattern.part.takes for v in lines)  # or written for it

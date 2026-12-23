@@ -122,6 +122,11 @@ BROKEN = [
         {"kind": "pattern", "role": "kick", "made": "me", "meter": "7/8", "body": {"grid": "x"}},
         "meter is 4/4",
     ),
+    (
+        "pattern/bass/x",
+        {"kind": "pattern", "role": "bass", "made": "me", "key": "Cm", "body": {"grid": "x"}},
+        'key is one such as "A minor"',
+    ),
     ("pattern/kick/x", {"kind": "pattern", "colour": "red"}, "unknown keys ['colour']"),
     (
         "sound/vocal/x",

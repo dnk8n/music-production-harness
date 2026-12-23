@@ -192,6 +192,10 @@ def test_an_effects_moving_settings_are_held_with_its_others() -> None:
 def test_the_master_is_the_briefs_and_settles_where_the_limiter_saturates() -> None:
     club = track()["master"]
     assert club == {
+        "mono_below": 120.0,
+        "warmth": 1.5,
+        "glue": 2.0,
+        "clipper": 2.0,
         "maximizer": {"boost": 10.0, "ceiling": -1.0},
         "loudness": -8.0,
         "true_peak": -0.3,
@@ -201,11 +205,19 @@ def test_the_master_is_the_briefs_and_settles_where_the_limiter_saturates() -> N
     assert (streaming["loudness"], streaming["true_peak"]) == (-14.0, -1.0)
     own = mix(
         "own",
-        {"master": {"highpass": 25, "maximizer": {"boost": 6.0, "ceiling": -2.0}, "loudness": -9}},
+        {
+            "master": {
+                "highpass": 25,
+                "warmth": 3,
+                "maximizer": {"boost": 6.0, "ceiling": -2.0},
+                "loudness": -9,
+            }
+        },
     )
     kept = track(own)["master"]
     assert kept["highpass"] == 25 and kept["maximizer"] == {"boost": 6.0, "ceiling": -2.0}
     assert kept["loudness"] == -8.0  # the take's was its own
+    assert (kept["warmth"], kept["glue"]) == (3, 2.0)  # the mix's own stage, and the rest
 
 
 @pytest.mark.req("REQ-ASM-11")

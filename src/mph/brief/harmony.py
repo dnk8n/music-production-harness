@@ -8,11 +8,13 @@ bass sets it and stays where it is, its key estimated from how long each of
 its pitches sounds (``mph.catalogue.keys``); a track with a single family
 needs none, and plays as it was written. A family moves by the semitones that
 fit it to the key best, weighed against how far it moves (``MOVE_COST``), so
-one that already fits stays too.
+one that already fits stays too. A pattern that says the key it was written in
+moves from that one to the track's (``between``).
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -27,6 +29,8 @@ HOME = "bass"  # the role whose family sets the key when the brief names none
 NOTE = re.compile(r"([A-G])([#b]?)(-?\d)")
 OCTAVE = 12  # semitones, and pitch classes
 FARTHEST = 6  # semitones: a tritone either way reaches every key
+CONCERT_A, CONCERT_A_HZ = 69, 440.0  # its place in semitones from C-1, and its pitch
+MINOR_THIRD = 3  # semitones from a minor key's tonic to that of the major with its notes
 MOVE_COST = 0.02  # correlation a semitone's move must earn, so a line moves only for a clear fit
 
 
@@ -46,10 +50,20 @@ def of(key: str | None, patterns: Sequence[Part]) -> Harmony:
         if len(found) < 2:  # noqa: PLR2004 - one family has nothing to agree with
             return Harmony()
         home = next((f for f in found if any(p.role == HOME for p in f)), found[0])
-        key = key_of(_sounding(home))
+        key = _written(home) or key_of(_sounding(home))
     if key is None:
         return Harmony()
-    return Harmony(key, {p.id: move_to(_sounding(f), key) for f in found for p in f})
+    return Harmony(key, {p.id: _move(f, key) for f in found for p in f})
+
+
+def _written(family: Sequence[Part]) -> str:
+    """The key a family says it was written in, or "" when none of it says."""
+    return next((p.key for p in family if p.key), "")
+
+
+def _move(family: Sequence[Part], key: str) -> int:
+    written = _written(family)
+    return between(written, key) if written else move_to(_sounding(family), key)
 
 
 def families(patterns: Sequence[Part]) -> list[list[Part]]:
@@ -80,14 +94,23 @@ def _note(semitone: int) -> str:
     return f"{SHARP_NAMES[semitone % OCTAVE]}{semitone // OCTAVE - 1}"
 
 
-def _lines(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+def lines(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The tables that hold a voice's rows: its own, or each of its phrases."""
     phrases = body.get("phrases")
     return list(phrases.values()) if phrases else [body]
 
 
 def pitched(body: Mapping[str, Any]) -> bool:
-    return any("notes" in line for line in _lines(body))
+    return any("notes" in line for line in lines(body))
+
+
+def reach(body: Mapping[str, Any]) -> tuple[int, int]:
+    """The lowest and the highest note a voice plays, its chord included, in
+    semitones from C-1 (60 is C4)."""
+    chord = [int(c) for c in body.get("chord", ())] or [0]
+    rows = " ".join(str(line.get("notes", "")) for line in lines(body))
+    played = [at for token in rows.split() if (at := _semitone(token)) is not None]
+    return min(played) + min(chord), max(played) + max(chord)
 
 
 def pitches(body: Mapping[str, Any]) -> list[float]:
@@ -96,7 +119,7 @@ def pitches(body: Mapping[str, Any]) -> list[float]:
     sounding = [0] * OCTAVE
     chord = [int(c) for c in body.get("chord", ())] or [0]
     bars = 0
-    for line in _lines(body):
+    for line in lines(body):
         if "notes" not in line:
             continue
         rows = bars_of(str(line.get("gate", "")))
@@ -138,6 +161,31 @@ def move_to(sounding: Sequence[float], key: str) -> int:
 
     # an even contest goes to the smaller move, and between up and down, to down
     return max(range(-FARTHEST, FARTHEST + 1), key=lambda m: (round(worth(m), 6), -abs(m), -m))
+
+
+def between(written: str, key: str) -> int:
+    """The semitones from one key to another by the shorter way, which is down
+    when both are as far; where one is major and the other minor, to the key
+    with the same notes as it."""
+    up = (_as_major(key) - _as_major(written)) % OCTAVE
+    return up if up < FARTHEST else up - OCTAVE
+
+
+def _as_major(key: str) -> int:
+    """The tonic of the major key with the same notes, from C."""
+    tonic, quality = keys.parts_of(key)
+    return (tonic + (MINOR_THIRD if quality == "minor" else 0)) % OCTAVE
+
+
+def to_chord(hz: float, key: str) -> tuple[float, str]:
+    """The semitones from a pitch to the nearest note of its key's own chord (the
+    tonic, the third and the fifth), and that note's name."""
+    tonic, quality = keys.parts_of(key)
+    chord = (tonic, tonic + (MINOR_THIRD if quality == "minor" else MINOR_THIRD + 1), tonic + 7)
+    at = CONCERT_A + OCTAVE * math.log2(hz / CONCERT_A_HZ)
+    moves = {((n - at + FARTHEST) % OCTAVE) - FARTHEST: n % OCTAVE for n in chord}
+    move = min(moves, key=abs)
+    return round(move, 2), SHARP_NAMES[moves[move]]
 
 
 def transposed(body: Mapping[str, Any], semitones: int) -> dict[str, Any]:

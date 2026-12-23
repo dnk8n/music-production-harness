@@ -12,12 +12,13 @@ any level.
 from __future__ import annotations
 
 import itertools
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from mph.bench import score
 from mph.bench.score import CUE
-from mph.brief import choose, feel, fit, forms, harmony, knobs, mixdown, voices
+from mph.brief import choose, feel, fit, forms, fullness, harmony, knobs, mixdown, voices
 from mph.brief.assembly import TRACK, Assembly, Voice, Work, benchmark_id, closest
 from mph.brief.brief import Brief, BriefError
 from mph.brief.choose import Choice, StarsOf, seeded
@@ -27,7 +28,8 @@ from mph.parts.registry import DEFAULT_BPM, FORM, MIX, PATTERN, Part, Registry
 
 SPOKEN = {"uk": "UK"}  # style words that aren't written as plain words
 A_FEW = 4  # fewer parts than this in common are anybody's beat
-ROLES = {"chh": "closed hat", "ohh": "open hat", "strings_a": "strings", "strings_b": "strings"}
+ROLES = {"chh": "closed hat", "ohh": "open hat", "tamb": "tambourine"}
+HALVES = re.compile(r"_[ab]$")
 
 
 def assemble(
@@ -54,7 +56,8 @@ def assemble(
     keyed = harmony.of(brief.key, [s.pattern.part for s in patterns.values()])
     playing = voices.voices(work, sections, slots, keyed)
     _like_another(work, playing)
-    swing = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values())
+    own = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values() if _swings(s))
+    swing = own if brief.swing is None else brief.swing
     rate = audio.delivery_sample_rate  # where a mix's levels hold (REQ-ASM-01)
     track = _track(work, sections, playing, bpm=bpm, swing=swing, rate=rate)
     mix = mixdown.chosen(work)
@@ -73,6 +76,7 @@ def assemble(
         mix_fitted=mixed.fitted,
         block=forms.block(brief, sections),
         gaps=tuple(work.gaps),
+        thin=fullness.thin(mixed.voices, sections, bpm),
         track=track,
     )
 
@@ -130,6 +134,13 @@ def _unplayed(work: Work, sections: Sequence[Section], key: str) -> None:
     if not any(role in s.roles for s in where):
         called = f" called {name}" if name else ""
         work.gap(f"the brief sets {key}, but no section{called} plays {role}", "unused")
+
+
+def _swings(slot: voices.Slot) -> bool:
+    """Whether a pattern has a say in the track's swing: one that a take played, or
+    that says its own. One that was only written swings with the others."""
+    part = slot.pattern.part
+    return bool(part.sources) or part.swing is not None
 
 
 def _unused_knobs(work: Work, sections: Sequence[Section], track: Mapping[str, Any]) -> None:
@@ -242,8 +253,11 @@ def _hear(brief: Brief, playing: Sequence[Voice], bpm: float, track: Mapping[str
     """What to listen for: the blend, where each role's notes came from, which
     are played by chance, and what the kick ducks."""
     first = [v for v in playing if v.name == v.role]
-    came = []
+    came, new = [], dict[str, None]()
     for voice in first:
+        if not voice.pattern.part.sources:
+            new[_said(voice.role)] = None
+            continue
         notes = _from(voice.role, voice.pattern.part)
         rhythm = None if voice.rhythm is None else voice.rhythm.part
         came.append(
@@ -251,7 +265,10 @@ def _hear(brief: Brief, playing: Sequence[Voice], bpm: float, track: Mapping[str
         )
     most = sorted(brief.styles.items(), key=lambda style: -style[1])
     blend = _listed([f"{spoken(style)} ({weight:.0%})" for style, weight in most])
-    says = f"{blend} at {bpm:g} bpm, from parts mph knows: {_listed(came)}."
+    says = f"{blend} at {bpm:g} bpm"
+    says += f", from parts mph knows: {_listed(came)}." if came else "."
+    if new:
+        says += f" New here: the {_listed(list(new))}."
     loose = [f"the {_said(v.role)}" for v in first if brief.played and feel.of(v.table)]
     if loose:
         says += f" Played, not programmed: {_listed(loose)}."
@@ -270,7 +287,8 @@ def _from(role: str, part: Part) -> str:
 
 
 def _said(role: str) -> str:
-    return ROLES.get(role, role.replace("_", " "))
+    """A role in words; two halves of one part (keys_a and keys_b) are the same."""
+    return ROLES.get(role, HALVES.sub("", role).replace("_", " "))
 
 
 def _listed(words: Sequence[str]) -> str:

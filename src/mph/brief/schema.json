@@ -132,6 +132,13 @@
       "pattern": "^[A-G][#b]? (major|minor)$",
       "title": "a key such as \"A minor\" or \"F# major\""
     },
+    "swing": {
+      "description": "how late every second sixteenth plays, from `0.5` (straight) to `0.75` (REQ-BEN-13)",
+      "x-default": "its patterns' own, by how much each plays there",
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 0.75
+    },
     "form": {
       "description": "a form part's id, or sections written out, each with the roles that play in it, such as `[\"intro 8: kick chh\", \"groove 32: kick clap chh ohh bass\"]`; a section that names no roles plays a drum and bass groove (kick, clap, chh, ohh and bass)",
       "x-default": "the styles' forms, by weight",

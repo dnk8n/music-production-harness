@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "sax_a"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "A soprano sax calls, in C minor once it plays half a semitone up."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "08010701.wav by uauaua, https://freesound.org/s/46683/"
+bpm = 128.0
+
+[body]
+seconds = 2.2
+params = { rate = 1.0293, attack = 0.004, release = 0.12 }
+
+[body.sound]
+hash = "2768a6f4b490acd36beddaccc826cd01fc1bcadb76322fe476c17dc274b8f17d"
+from = "freesound 46683"
+role = "sax"
+start = 0.082
+why = "A soprano sax calls, in C minor once it plays half a semitone up."

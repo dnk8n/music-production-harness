@@ -239,6 +239,12 @@ templates get the same gain.
 | hat | -22 |
 | kalimba | -22 |
 | shaker | -24 |
+| sub | -16 |
+| sax | -19 |
+| keys | -21 |
+| strings | -24 |
+| tambourine | -25 |
+| place | -30 |
 
 Roles not in the table aim for -18 dB. A synth of mph's own sounds loud
 enough that its gain stays inside that range.

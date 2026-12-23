@@ -20,7 +20,7 @@ from typing import Any
 
 from mph.bench import kit, sc
 from mph.bench import mix as mixing
-from mph.bench.score import CHANCES
+from mph.bench.score import CHANCES, STAGES
 from mph.brief import harmony
 from mph.brief.assembly import Voice, Work
 from mph.brief.forms import Section
@@ -62,15 +62,21 @@ class Set:
     left: list[str] = field(default_factory=list)
 
 
+def player(table: Mapping[str, Any], role: str) -> str:
+    """The synth that plays a voice, or "" when nothing does until it is chosen."""
+    sound = table.get("sound", {})
+    if sound.get("hash"):
+        return f"{kit.SAMPLER}1" if sound.get("root") else "mph_play1"
+    name = str(sound.get("synth") or "")
+    if name in ("", kit.AUTO):
+        name = kit.SYNTHS.get(str(sound.get("role") or role), ("", {}))[0]
+    return name
+
+
 def controls(table: Mapping[str, Any], role: str) -> Mapping[str, float]:
     """The knobs of what plays a voice, at their defaults; none for a break's
     slices or a synth mph doesn't know."""
-    sound = table.get("sound", {})
-    name = str(sound.get("synth") or "")
-    if sound.get("hash"):
-        name = f"{kit.SAMPLER}1" if sound.get("root") else "mph_play1"
-    elif name in ("", kit.AUTO):
-        name = kit.SYNTHS.get(str(sound.get("role") or role), ("", {}))[0]
+    name = player(table, role)
     if not name or "slices" in table:
         return {}
     try:
@@ -200,6 +206,20 @@ def on_send(table: Mapping[str, Any], name: str, asked_of: Turns, sends: Sequenc
     return Set(whole, [*found.said, *said_too], strip.left)
 
 
+def _on_stages(master: dict[str, Any], work: Work, asked_of: Turns) -> list[str]:
+    """The master's stages as the brief holds them, and each in words. They work
+    on the finished mix, so they can't turn."""
+    turned = []
+    for name in (n for n in asked_of.names if n in STAGES):
+        knob = asked_of.over(name, float(master.get(name, 0.0)))
+        if isinstance(knob, float):
+            master[name] = knob
+            turned.append(f"the master's {said(name, knob)}")
+        else:
+            work.gap(_unused("the master", name, STAGES), "unused")
+    return turned
+
+
 def on_mix(track: dict[str, Any], work: Work, sections: Sequence[Section]) -> list[str]:
     """The knobs of the track's sends and its master, and what was turned, in words."""
     turned: list[str] = []
@@ -216,7 +236,8 @@ def on_mix(track: dict[str, Any], work: Work, sections: Sequence[Section]) -> li
     asked_of = turns(work, sections, MASTER)
     if asked_of.names:
         master = {k: v for k, v in track["master"].items() if k != "automate"}
-        own = [k for k in asked_of.names if k != "pan"]
+        turned += _on_stages(master, work, asked_of)
+        own = [k for k in asked_of.names if k != "pan" and k not in STAGES]
         found, moving = on_strip(master, track["master"].get("automate", {}), asked_of, own)
         track["master"] = {**found.table, **({"automate": moving} if moving else {})}
         turned += [f"the master's {words}" for words in found.said]

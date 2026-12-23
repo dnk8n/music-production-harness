@@ -48,6 +48,8 @@ STEMS = "stems"  # the recipe whose sounds keep their recording's tempo (REQ-TRK
 LENGTH = "dur"  # the player's control that a voice's ``seconds`` sets, 0 for all of it
 STRUCK = ("rate", "attack", "release")  # and those its ``params`` may set (REQ-BEN-24)
 SAMPLER = "mph_sampler"  # and its channels: the synth that plays notes on a recording
+RINGS = {"mph_conga": 320.0, "mph_tom": 125.0}  # the drums that ring at one pitch, in Hz, and
+# have a ``tune``, in semitones from it (REQ-ASM-09)
 START_FADE_S = 0.001  # click-free, where a sound starts partway into its recording
 
 # role -> (synthdef, parameters)
@@ -70,6 +72,12 @@ SYNTHS: dict[str, tuple[str, dict[str, float]]] = {
     "vocal": ("mph_shout", {}),
     "kalimba": ("mph_kalimba", {}),
     "choir": ("mph_singer", {"vowel": 0, "onset": 0, "attack": 0.3, "release": 0.6}),
+    "bass": ("mph_bass", {}),
+    "strings": ("mph_strings", {}),
+    "keys": ("mph_keys", {}),
+    "sax": ("mph_reed", {}),
+    "tambourine": ("mph_beads", {}),
+    "place": ("mph_weather", {}),
 }
 
 

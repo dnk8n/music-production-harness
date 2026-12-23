@@ -827,6 +827,65 @@ def test_phrases_sing_and_pass_with_real_supercollider(
         assert all(low < gain < high for gain in gains.values()), gains
 
 
+# --- tuned drums, and what stands in for a story's recordings -------------------------------
+
+RINGING = """
+id = "BM-RING-00"
+bpm = 120
+bars = 1
+[voices.conga]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "conga", synth = "mph_conga" }
+[voices.higher]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "conga", synth = "mph_conga" }
+params = { tune = 3 }
+[voices.tom]
+grid = "x . . . . . . . . . . . . . . ."
+sound = { role = "tom", synth = "mph_tom" }
+"""
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_the_drums_that_ring_do_so_where_mph_says_and_follow_their_tune(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    loaded = score.load_text(RINGING)
+    tools = sc.find_tools(real)
+    assert tools is not None
+    defs = sc.compile_synthdefs(real, tools, tmp_path)
+    plan = sc.Plan(loaded, kit.choose(loaded, None, tmp_path), 48000, defs)
+    out = sc.render(real, tools, plan, score.events(loaded), tmp_path / "ring.wav")
+    data, rate = audio.read(out)
+    stems = audio.split(data, [v.name for v in loaded.voices])
+    settled = slice(round(0.13 * rate), round(0.3 * rate))  # once its pitch has fallen
+    found = {
+        n: audio.pitch_hz(audio.mono(stem)[settled], rate, 80, 600) for n, stem in stems.items()
+    }
+    assert found["conga"] == pytest.approx(kit.RINGS["mph_conga"], rel=0.01)
+    assert found["higher"] == pytest.approx(kit.RINGS["mph_conga"] * 2 ** (3 / 12), rel=0.01)
+    assert found["tom"] == pytest.approx(kit.RINGS["mph_tom"], rel=0.01)
+
+
+@pytest.mark.req("REQ-BEN-25")
+@pytest.mark.req("REQ-BEN-09")
+def test_mphs_keys_saxophone_and_rain_stand_in_and_end_by_themselves(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hit, rest = "x" + " ." * 15, " | ." + " ." * 15
+    voices = "".join(
+        f'[voices.{role}]\ngrid = "{hit}{rest * (bars - 1)}"\nsound = {{ role = "{role}" }}\n'
+        for role, bars in (("keys", 1), ("sax", 4), ("place", 8))
+    )
+    text = f'id = "BM-TOLD-00"\nbpm = 128\nbars = 8\n{voices}'
+    monkeypatch.setattr(render, "load", lambda _: score.load_text(text))
+    outcome = render.run("BM-TOLD-00", cfg_for(tmp_path), real, None, engine="supercollider")
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []
+    heard = {k["voice"]: k["sound"] for k in outcome.report["kit"]}  # type: ignore[attr-defined]
+    assert heard == {"keys": "mph_keys", "sax": "mph_reed", "place": "mph_weather"}
+
+
 # --- a take's code (REQ-BEN-23) -------------------------------------------------------------
 
 

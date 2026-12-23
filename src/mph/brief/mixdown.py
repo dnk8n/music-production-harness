@@ -17,7 +17,8 @@ master, whatever the mix part set or moved there.
 
 The master is the brief's: the club's or streaming's targets from the config
 (REQ-MST-06), as loud as the limiter goes without saturating (REQ-MST-08),
-with the mix part's own strip and Maximizer where it has them.
+with a mono low end and the stages before the limiter (``STAGES``), and the
+mix part's own strip, stages and Maximizer where it has them.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from mph.parts.registry import MIX, PRODUCTION, Part
 MAXIMIZER = {"boost": 10.0, "ceiling": -1.0}  # a start for Renoise's: SuperCollider's limiter
 # finds its own boost (REQ-MST-08)
 MASTERING = frozenset({"maximizer", "loudness", "true_peak", "settle"})
+STAGES = {"mono_below": 120.0, "warmth": 1.5, "glue": 2.0, "clipper": 2.0}  # REQ-MST-09, -10
 
 
 def automated(part: Part) -> bool:
@@ -216,6 +218,7 @@ def _master(work: Work, strip: Mapping[str, Any]) -> dict[str, Any]:
     club = work.brief.master == "club"
     targets = work.targets
     return {
+        **STAGES,
         **{k: v for k, v in strip.items() if k not in MASTERING},
         "maximizer": dict(strip.get("maximizer", MAXIMIZER)),
         "loudness": targets.target_lufs_integrated if club else targets.streaming_lufs_integrated,

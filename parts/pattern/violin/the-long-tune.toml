@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "violin"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["warm"]
+why = "Eight bars of tune in long bows, each second note a little early, that end on the ninth."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+bars = 8
+key = "C minor"
+
+[body]
+notes = "G4 - - - - - D#5 - - - - - - - - - | D5 - - - - - - - - - C5 - - - - - | C5 - - - - - D#5 - - - - - - - - - | A#4 - - - - - - - - - - - - - - - | C5 - - - - - F5 - - - - - - - - - | D#5 - - - - - - - - - D5 - - - - - | F5 - - - - - D#5 - - - - - - - - - | D5 - - - - - - - - - - - - - - -"
+gate = "x - - - - - x - - - - - - - - - | x - - - - - - - - - x - - - - - | x - - - - - x - - - - - - - - - | x - - - - - - - - - - - - - - . | x - - - - - x - - - - - - - - - | x - - - - - - - - - x - - - - - | x - - - - - x - - - - - - - - - | x - - - - - - - - - - - - - - ."

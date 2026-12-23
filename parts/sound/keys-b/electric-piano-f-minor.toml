@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "keys_b"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "One chord of an electric piano, F minor seventh."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "C_minor_prog.aif by LogicMoon, https://freesound.org/s/214416/"
+bpm = 128.0
+
+[body]
+seconds = 0.28
+params = { release = 0.06 }
+
+[body.sound]
+hash = "594f10affebc62c107c1e2cb276c4591922f287c0838dc388221abf75027c7f7"
+from = "freesound 214416"
+role = "keys"
+start = 4.012
+why = "One chord of an electric piano, F minor seventh."

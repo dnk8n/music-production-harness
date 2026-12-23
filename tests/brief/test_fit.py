@@ -3,11 +3,13 @@ REQ-ASM-09, REQ-ASM-10)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mph.brief import fit
 from tests.brief import samples
-from tests.brief.samples import EIGHTHS, FOUR, OFFBEATS, SIXTEENTHS, grid, line, registry_of
+from tests.brief.samples import EIGHTHS, FOUR, OFFBEATS, SIXTEENTHS, grid, groove, line, registry_of
 
 LAST = "x . . x . . x . . x . . x . x ."  # a figure that turns round at its bar's end
 
@@ -84,6 +86,18 @@ def test_a_bass_line_swings_the_track_by_the_notes_it_plays_here() -> None:
     found = registry_of(*parts, bass, offs)
     pinned = samples.assembled(found, form=["groove 16"], parts={"bass": bass.id})
     assert (pinned.swing, samples.assembled(found, form=["groove 16"]).swing) == (0.58, 0.5)
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_a_pattern_nobody_played_swings_with_the_others_and_a_brief_can_say_how_much() -> None:
+    played = [replace(p, swing=0.56) if p.id == "pattern/bass/rolling" else p for p in groove()]
+    shaker = replace(grid("shaker", "made", SIXTEENTHS), sources=(), made="by hand")
+    form = ["groove 16: kick bass shaker"]
+    asked = {"form": form, "parts": {"bass": "pattern/bass/rolling"}}
+    assert samples.assembled(registry_of(*played, shaker), **asked).swing == 0.56
+    own = registry_of(*played, replace(shaker, swing=0.5))
+    assert 0.5 < samples.assembled(own, **asked).swing < 0.56  # it says it plays straight
+    assert samples.assembled(own, **asked, swing=0.6).track["swing"] == 0.6
 
 
 @pytest.mark.req("REQ-ASM-09")

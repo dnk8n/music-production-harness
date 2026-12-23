@@ -124,6 +124,7 @@ class Assembly:
     mix_fitted: tuple[str, ...]  # how the mix was fitted, in words
     block: tuple[int, int]
     gaps: tuple[Gap, ...]
+    thin: tuple[str, ...]  # what its fullest section has none of, in words (REQ-ASM-14)
     track: Mapping[str, Any]  # the whole track's score, as its file holds it
 
     @property

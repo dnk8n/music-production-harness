@@ -55,6 +55,7 @@ class Brief:
     about: str = ""
     bpm: float | tuple[float, float] | None = None  # None: the styles' tempos
     key: str | None = None
+    swing: float | None = None  # None: its patterns' own
     form: str | tuple[str, ...] | None = None  # a form part's id, or sections written out
     length: int | str | None = None  # bars, or "M:SS"
     sounds: str = "synth"
@@ -123,6 +124,7 @@ def parse(project_id: str, raw: Mapping[str, Any]) -> Brief:
         about=str(raw.get("about", "")),
         bpm=(float(bpm[0]), float(bpm[1])) if isinstance(bpm, list) else bpm,
         key=raw.get("key"),
+        swing=raw.get("swing"),
         form=tuple(form) if isinstance(form, list) else form,
         length=raw.get("length"),
         sounds=str(raw.get("sounds", "synth")),

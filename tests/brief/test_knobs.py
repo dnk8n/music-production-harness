@@ -189,6 +189,17 @@ def test_a_send_has_its_effects_settings_and_its_returns_strip() -> None:
 
 
 @pytest.mark.req("REQ-ASM-13")
+@pytest.mark.req("REQ-MST-10")
+def test_the_masters_stages_hold_what_the_brief_says_and_never_turn() -> None:
+    found = track(knobs={"master": {"warmth": 3, "level": [0, 1]}, "high.master": {"glue": 4}})
+    master = found.track["master"]
+    assert (master["warmth"], master["glue"], master["clipper"]) == (3.0, 2.0, 2.0)
+    assert set(master["automate"]) == {"level"}
+    assert any("the master's warmth at 3" in said for said in found.mix_fitted)
+    assert [g.what for g in found.gaps] == ["the master's glue only holds"]
+
+
+@pytest.mark.req("REQ-ASM-13")
 @pytest.mark.req("REQ-ASM-05")
 def test_a_knob_nothing_has_or_that_cant_turn_is_a_gap() -> None:
     asked = {

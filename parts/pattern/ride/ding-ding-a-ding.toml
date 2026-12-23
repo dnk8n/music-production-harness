@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "ride"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+why = "A drummer's ride: every beat, and the eighth before the first and the third."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+bars = 1
+
+[body]
+grid = "x . . . X . x . x . . . X . x ."

@@ -61,6 +61,7 @@ of that name with anything in it is left alone.
 | `code` | the letters of its benchmark ids, `BM-<CODE>-NN` | made from the project's id |
 | `bpm` | a tempo, or a range such as `[124, 130]` | the styles' tempos, by weight; a source's own |
 | `key` | such as `"A minor"` | the key its bass plays in |
+| `swing` | how late every second sixteenth plays, from `0.5` (straight) to `0.75` (REQ-BEN-13) | its patterns' own, by how much each plays there |
 | `form` | a form part's id, or sections written out, each with the roles that play in it, such as `["intro 8: kick chh", "groove 32: kick clap chh ohh bass"]`; a section that names no roles plays a drum and bass groove (kick, clap, chh, ohh and bass) | the styles' forms, by weight |
 | `length` | bars, or minutes such as `"6:30"` | the form's |
 | `sounds` | `synth` (every sound synthesised), `library` (the catalogue's) or `free` (cleared placeholders only, REQ-PRJ-05) | `synth` |
@@ -181,7 +182,8 @@ gives:
   was made; or `made`: who made it and how (a level-3 agent in a PR, a
   level-1 method);
 - `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
-  and a pattern's `swing` if its take swung;
+  and a pattern's `swing` if its take swung, and its `key` (such as `C
+  minor`) if whoever wrote it says one;
 - `why`: a line on what it is for, as a pinned sound has (REQ-BEN-16);
 - `licence` and `credit`, for a sound that says where its recording came
   from (`from`, REQ-BEN-16), which must have both: the licence as the
@@ -450,20 +452,32 @@ one:
   with the bass set the key, by how long each of their notes sounds (the
   profiles the catalogue finds a loop's key with), and stay as they are. The
   rest move to it by up to six semitones either way, and only as far as
-  fitting it better is worth.
+  fitting it better is worth. A pattern that says its `key` isn't guessed at:
+  it moves from that key to the track's by the shorter way, or, where one is
+  major and the other minor, to the key with the same notes.
 - **Bars:** a pattern repeats from the track's first bar to each section's
   end, which cuts it. For a section that starts partway through a repeat its
   bars are turned, so that it starts with the section, in a voice of its own.
-- **Swing:** the track's one swing (REQ-BEN-13) is its patterns' own, each
+- **Swing:** the brief's. Without one, the track's one swing (REQ-BEN-13) is
+  its patterns' own, each
   weighed by the notes it plays, as it plays them here, on the sixteenths
-  that swing moves.
+  that swing moves. A pattern that was written, not played (`made`), swings
+  with the others unless it says how much it does.
+- **Drums that ring:** a conga or a tom that mph synthesises is tuned to the
+  nearest note of the key's own chord, unless its sound says how it is tuned
+  (`tune`, in semitones).
 - **Knobs:** the brief's go in last (REQ-ASM-13).
 - **Why:** each part was right in its own take, at that take's tempo, key and
   swing. In the first trial each pattern moved on its own, and the remix's
   stabs and strings ended up a semitone above the bass they were written with
   (2026-12-22). Four to the floor fits most styles, so counted in full it
   would pull every style's tempo towards the same number, and a straight kick
-  would pull a swung hat straight.
+  would pull a swung hat straight. One held chord fits several keys as well as
+  its own: strings on E flat, G and B flat, written in C minor, were moved up
+  to A flat, and a bass line round four roots down to G, so a part can say
+  what it is in; and nine new patterns that nobody had played pulled a track's
+  swing from 0.514 to straight. mph's conga rings at 320 Hz, halfway between D
+  sharp and E, under strings that held a D sharp (all 2026-12-23).
 - **Verify:** test
 
 ### REQ-ASM-10: An assembled track is played
@@ -508,13 +522,18 @@ mix is fitted to the voices there are:
 
 The master has the mix's own strip and Maximizer, where it has them, at the
 config's club or streaming targets (REQ-MST-06), and it settles where the
-limiter saturates (REQ-MST-08).
+limiter saturates (REQ-MST-08). Its low end is mono under 120 Hz (REQ-MST-09),
+and it works in stages before the limiter: 1.5 dB of warmth, 2 dB of glue and
+2 dB of clipper (REQ-MST-10), unless the mix sets its own.
 - **Why:** the `exaggerated` duck is Dean's pick for production, "above all
   else" (examples/projects/sidechain/README.md). Drawn from every mix that
   fits, one of the first six trial blocks took the 12 dB duck instead, and
   moved the whole mix by 1.84 dB where its check asks for 2 (REQ-BEN-12). A
   filter that opens over 240 bars means nothing in a track of 48, but the
-  levels, echo and filter the remix spends its time at do.
+  levels, echo and filter the remix spends its time at do. A brief's track had
+  a limiter and nothing before it, which is one of the reasons Dean's tracks
+  "sound cold, one dimensional and empty even though the beat is good"
+  (2026-12-23; docs/research/warmth-and-depth.md).
 - **Verify:** test
 
 ### REQ-ASM-12: A track of its own
@@ -585,8 +604,10 @@ A knob goes to the first of these that has it:
 
 The mix's sends have knobs under their own names (`[knobs.air.echo]`): the
 effect's settings, of which those that can move (REQ-MIX-06) may turn, and the
-return's strip. `[knobs.climb.master]` turns the master's strip. A knob that
-nothing has is a gap (REQ-ASM-05), and so is a turn of one that only holds.
+return's strip. `[knobs.climb.master]` turns the master's strip, and
+`[knobs.master]` also holds its stages: `mono_below`, `warmth`, `glue` and
+`clipper` (REQ-MST-09, REQ-MST-10). A knob that nothing has is a gap
+(REQ-ASM-05), and so is a turn of one that only holds.
 Each voice's comment says what was turned.
 - **Why:** Dean, 2026-12-22, on Acid clave's first version: "We can get more
   twisty with the effects and acid knobs too." A mix part's automation belongs
@@ -595,6 +616,26 @@ Each voice's comment says what was turned.
   so it belongs in the brief, by section, where a level-1 brief can say it in
   one line and Dean can change it.
 - **Verify:** test, listen
+
+### REQ-ASM-14: A full section is full
+A beat leaves the room empty between its hits. In the section where the most
+voices play, `mph assemble` looks for three things that fill it, and says
+which of them nobody there plays:
+- a **floor**: a line that goes under C3;
+- a **middle**: a note above that held for half a bar or longer, or a
+  recording that lasts as long;
+- a **top**: a hat, a shaker, a ride or a tambourine that plays eight times a
+  bar or more, or a played loop of one.
+
+It says so after the gaps (REQ-ASM-05), with what would fill it, and assembles
+the track all the same.
+- **Why:** Dean, 2026-12-23: the tracks "sound cold, one dimensional and empty
+  even though the beat is good". Between its hits, Acid clave's second version
+  fell by 22 to 30 dB in the bands from 60 Hz to 2 kHz, where a record that
+  Dean plays falls by 15 to 20 and the free remix by 9 to 22: it had drums and
+  a 303, and nothing held. No mix or master puts back what nobody plays, and a
+  brief can miss it at level 1, where no one listens before Dean does.
+- **Verify:** test
 
 ## Later in #79
 

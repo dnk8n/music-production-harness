@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "place"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "A blackbird singing in a garden one morning: the night is over."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Blackbird singing in garden with rustling trees in background by Cinetony, https://freesound.org/s/565058/"
+bpm = 128.0
+
+[body]
+seconds = 15
+gain_db = 6
+params = { attack = 1, release = 3 }
+
+[body.sound]
+hash = "01e3310c6a5850ad704a833ab0b35261b5a748508e1d9dd0951765944efcef41"
+from = "freesound 565058"
+role = "place"
+start = 0.5
+why = "A blackbird singing in a garden one morning: the night is over."

@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "violin"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "One long note of a violin section, bowed by real players."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Violin Section - vibrato sustain - C5 (VlnEns_susVib_C4_v2.wav) by sgossner, https://freesound.org/s/374592/"
+bpm = 128.0
+pitched = true
+
+[body]
+gain_db = 2
+params = { attack = 0.12, release = 0.7, cutoff = 7500 }
+
+[body.sound]
+hash = "32c247a977d6a643a622a338f5835c7410aa9e4e1d592e094106d11ef5663bf9"
+from = "freesound 374592"
+role = "strings"
+root = "C5"
+why = "One long note of a violin section, bowed by real players."

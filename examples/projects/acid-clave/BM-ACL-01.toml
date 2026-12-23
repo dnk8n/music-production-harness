@@ -1,6 +1,6 @@
 # Assembled by `mph assemble` from brief.toml: BM-ACL-05's first block (REQ-ASM-01).
 id = "BM-ACL-01"
-title = "Acid clave, bars 17 to 48: acid, climb, air, drop, twist"
-hear = "Electro (60%), Acid house (20%) and Afro house (20%) at 128 bpm, from parts mph knows: the kick of BM-DRUM-04, the snare of BM-DRUM-03, the shaker of BM-DRUM-08, the conga of BM-DRUM-08, the clave of BM-DRUM-08, a new kalimba, the acid of BM-BASS-01 in the rhythm of the clave of BM-DRUM-08, a new vocal, the closed hat of BM-DRUM-04, the tom of BM-DRUM-07, a new chop, a new roll, the bell of BM-AFRO-01, a new choir, a new hey, the open hat of BM-DRUM-12, a new robot and the break of BM-DRUM-09. Played, not programmed: the shaker, the conga, the closed hat and the tom. The kick ducks the acid and the choir."
+title = "Acid clave, bars 81 to 112: bloom, sax"
+hear = "Electro (60%), Acid house (20%) and Afro house (20%) at 128 bpm, from parts mph knows: the kick of BM-DRUM-04, the snare of BM-DRUM-03, the shaker of BM-DRUM-08, the conga of BM-DRUM-08, the clave of BM-DRUM-08, the closed hat of BM-DRUM-04, the acid of BM-BASS-01 in the rhythm of the clave of BM-DRUM-08, the open hat of BM-DRUM-12, the bell of BM-AFRO-01 and the break of BM-DRUM-09. New here: the place, far, crackle, hum, cello, vocal, kalimba, congas, sub, bass, tom, tambourine, strings, violin, keys, sax, ride and hey. Played, not programmed: the shaker, the conga, the closed hat and the tom. The kick ducks the sub, the bass and the acid."
 project = "Acid clave"
-excerpt = { of = "BM-ACL-05", bars = [17, 48] }
+excerpt = { of = "BM-ACL-05", bars = [81, 112] }

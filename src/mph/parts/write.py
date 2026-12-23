@@ -65,6 +65,7 @@ def _head(part: Part) -> dict[str, Any]:
         (part.bpm != DEFAULT_BPM, "bpm", part.bpm),
         (part.bars != 1, "bars", part.bars),
         (part.swing is not None, "swing", part.swing),
+        (bool(part.key), "key", part.key),
         (part.meter != METER, "meter", part.meter),
         (bool(part.syncopation), "syncopation", part.syncopation),
         (part.pitched, "pitched", True),

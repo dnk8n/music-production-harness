@@ -1,0 +1,23 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "bass"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "One plucked note of an upright bass, which plays the whole line."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Standup_Bass_Normal_G1.wav by pjcohen, https://freesound.org/s/383707/"
+bpm = 128.0
+pitched = true
+
+[body]
+gain_db = 1
+params = { release = 0.08, accent = 0.4 }
+
+[body.sound]
+hash = "097d6609f967152b251d566cdc55988d12b591d0ed46cc865dd7d1f665b1711a"
+from = "freesound 383707"
+role = "bass"
+root = "G1"
+cents = -1.4
+why = "One plucked note of an upright bass, which plays the whole line."

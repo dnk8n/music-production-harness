@@ -40,6 +40,12 @@ TARGETS_DB: dict[str, float] = {
     "hat_open": -21.0,
     "hat": -22.0,
     "shaker": -24.0,
+    "sub": -16.0,
+    "sax": -19.0,
+    "keys": -21.0,
+    "strings": -24.0,
+    "tambourine": -25.0,
+    "place": -30.0,
 }
 
 

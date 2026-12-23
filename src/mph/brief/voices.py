@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from mph.bench import kit
 from mph.brief import choose, feel, figures, fit, harmony, knobs, lines
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice, seeded
@@ -232,7 +233,10 @@ def _voice(
     if "chokes" in body:  # it names roles, whose voices may have names of their own here
         chokes = [n for role in body.pop("chokes") for n in by_role.get(str(role), ())]
         body.update({"chokes": chokes} if chokes else {})
-    own = knobs.on_voice({**body, **_sound(slot)}, slot.role, turns)
+    table = {**body, **_sound(slot)}
+    if said := _tune(table, slot.role, keyed.key):
+        fitted.append(said)
+    own = knobs.on_voice(table, slot.role, turns)
     if own.said:
         fitted.append(f"the brief's knobs: {', '.join(own.said)}")
     return Voice(
@@ -248,6 +252,18 @@ def _voice(
         turns,
         tuple(own.left),
     )
+
+
+def _tune(table: dict[str, Any], role: str, key: str | None) -> str:
+    """Tune a synth drum that rings to the track's key, unless its sound says how
+    it is tuned, and say so in words."""
+    hz = kit.RINGS.get(knobs.player(table, role))
+    params = table.get("params", {})
+    if hz is None or key is None or "tune" in params:
+        return ""
+    move, note = harmony.to_chord(hz, key)
+    table["params"] = {**params, "tune": move}
+    return f"tuned by {move:+g} of a semitone, to the {note} of {key}"
 
 
 def _pattern(slot: Slot, keyed: Harmony) -> tuple[dict[str, Any], list[str]]:

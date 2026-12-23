@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "strings_b"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "One long note of a viola section, bowed by real players, on every note of the chord."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "Viola Section - vibrato sustain - D4 (ViolaEns_susvib_D3_v2_1.wav) by sgossner, https://freesound.org/s/374458/"
+bpm = 128.0
+pitched = true
+
+[body]
+params = { attack = 0.7, release = 1.6, cutoff = 5200 }
+
+[body.sound]
+hash = "05aff07731c3736ab60207053e2e2293410897be927ed2fcaa180464848eefe7"
+from = "freesound 374458"
+role = "strings"
+root = "D4"
+cents = -0.6
+why = "One long note of a viola section, bowed by real players, on every note of the chord."

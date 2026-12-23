@@ -102,8 +102,11 @@ write.(SynthDef(\mph_rim, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, deca
     OffsetOut.ar(out, (sig * 0.6 * amp) ! 2);
 }));
 
-write.(SynthDef(\mph_tom, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, decay = 0.3|
-    var pitch = EnvGen.ar(Env([210, 125], [0.12], \exp));
+// The tom and the conga ring at a pitch of their own (kit.RINGS), so each has a
+// tune, in semitones from it, to put it in a track's key (REQ-ASM-09).
+write.(SynthDef(\mph_tom, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, decay = 0.3,
+    tune = 0|
+    var pitch = EnvGen.ar(Env([210, 125], [0.12], \exp)) * tune.midiratio;
     var sig = SinOsc.ar(pitch) * EnvGen.ar(Env.perc(0.001, decay, curve: -5), doneAction: 2);
     OffsetOut.ar(out, (sig * 0.8 * amp) ! 2);
 }));
@@ -114,8 +117,9 @@ write.(SynthDef(\mph_clave, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, de
     OffsetOut.ar(out, (sig * 0.6 * amp) ! 2);
 }));
 
-write.(SynthDef(\mph_conga, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, decay = 0.22|
-    var pitch = EnvGen.ar(Env([380, 320], [0.04], \exp));
+write.(SynthDef(\mph_conga, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, decay = 0.22,
+    tune = 0|
+    var pitch = EnvGen.ar(Env([380, 320], [0.04], \exp)) * tune.midiratio;
     var sig = SinOsc.ar(pitch) * EnvGen.ar(Env.perc(0.001, decay, curve: -5), doneAction: 2);
     OffsetOut.ar(out, (sig * 0.7 * amp) ! 2);
 }));
@@ -705,6 +709,61 @@ write.(SynthDef(\mph_shout, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, tu
     level = EnvGen.ar(Env([0, 1, 1, 0], [0.012, length, 0.12], [2, 0, -3]), doneAction: 2);
     choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
     OffsetOut.ar(out, ((sig * strain).tanh * level * choke * amp * 0.6) ! 2);
+}));
+
+// Keys: one struck chord of an electric piano, for a voice whose recorded one
+// isn't here (REQ-BEN-25). Each note of a minor seventh on freq is a sine bent by
+// another at its own pitch, a lot as it is struck and hardly at all soon after,
+// as a tine over a pickup sounds, with a touch of the tine's own bell. It dies
+// away over length seconds.
+write.(SynthDef(\mph_keys, { |out = 0, amp = 1, gate = 1, freq = 261.63, seed = 1, rid = 0,
+    length = 1.2|
+    var sig = Mix(([0, 3, 7, 10].midiratio * freq).collect { |f, n|
+        var bend = SinOsc.ar(f) * EnvGen.ar(Env.perc(0.001, length * 0.4, curve: -5)) * 1.1;
+        var bell = SinOsc.ar(f * 14) * EnvGen.ar(Env.perc(0.001, 0.05)) * 0.03;
+        (SinOsc.ar(f, bend) + bell) * (0.35 - (n * 0.04))
+    });
+    var level = EnvGen.ar(Env.perc(0.002, length, curve: -3), doneAction: 2);
+    var choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
+    OffsetOut.ar(out, (sig * level * choke * amp * 0.6) ! 2);
+}));
+
+// Reed: a riff on a saxophone, for a voice whose recorded one isn't here
+// (REQ-BEN-25): thirteen notes of a minor pentatonic, three of them leading into
+// the bar, step seconds to a sixteenth. A narrow band-limited saw through the
+// horn's two broad resonances, each note tongued, with a little breath.
+write.(SynthDef(\mph_reed, { |out = 0, amp = 1, gate = 1, freq = 311.13, seed = 1, rid = 0,
+    step = 0.117|
+    var top = ~top.value;
+    var tune = [2, 4, 2, 0, 9, 4, 0, 9, 4, 4, 2, 4, 2];
+    var steps = [1, 1, 1, 2, 1, 1, 3, 1, 3, 1, 1.5, 1.5, 1.5];
+    var ends = steps.sum * step;
+    var pitch = Duty.ar(Dseq(steps) * step, 0, Dseq(tune)).lag(0.008).midiratio * freq;
+    var tongued = Decay2.ar(TDuty.ar(Dseq(steps) * step), 0.012, step * 6).min(1);
+    var breath, sig, level, choke;
+    RandID.ir(rid);
+    RandSeed.ir(1, seed);
+    breath = BPF.ar(PinkNoise.ar, 2500, 1) * 0.1;
+    sig = ~saw.(pitch * (1 + SinOsc.kr(5, 0, 0.004)), 40, top) + breath;
+    sig = LPF.ar(sig, 3200) + BPF.ar(sig, 950, 0.6) + (BPF.ar(sig, 2300, 0.4) * 0.6);
+    level = EnvGen.ar(Env([1, 1, 0], [ends - 0.05, 0.05]), doneAction: 2);
+    choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
+    OffsetOut.ar(out, (sig * tongued * level * choke * amp * 0.3) ! 2);
+}));
+
+// Weather: rain on a street, for a place whose recording isn't here
+// (REQ-BEN-25): pink noise above 400 Hz that swells a little, and drops that ring
+// for a moment, a different few on each side. It fades in over 2 s and is gone
+// after length seconds.
+write.(SynthDef(\mph_weather, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, length = 14|
+    var hiss, drops, level, choke;
+    RandID.ir(rid);
+    RandSeed.ir(1, seed);
+    hiss = 2.collect { HPF.ar(PinkNoise.ar, 400) * LFNoise2.kr(0.3, 0.2, 0.8) };
+    drops = [2400, 3100].collect { |hz| Ringz.ar(Dust.ar(16) * 0.02, hz, 0.012) };
+    level = EnvGen.ar(Env.linen(2, length - 5, 3), doneAction: 2);
+    choke = EnvGen.ar(Env([1, 1, 0], [0, 0.05], releaseNode: 1), gate, doneAction: 2);
+    OffsetOut.ar(out, ((hiss * 0.4) + drops) * level * choke * amp);
 }));
 
 // A vocoder lead (the robot voice): the voice above sings the syllable at the

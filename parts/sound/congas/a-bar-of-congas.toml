@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "congas"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["recording"]
+why = "One bar of congas played by hand, its odd sixteenths a little late."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+licence = "cc0"
+credit = "son.wav by njdunn, https://freesound.org/s/148105/"
+bpm = 128.0
+
+[body]
+seconds = 1.87
+gain_db = -3
+params = { rate = 1.0667, release = 0.02 }
+
+[body.sound]
+hash = "f94b18ae612961ece4cc3dd93717e8c4fd3d00ad940be68646cf8d763d14beab"
+from = "freesound 148105"
+role = "conga"
+why = "One bar of congas played by hand, its odd sixteenths a little late."

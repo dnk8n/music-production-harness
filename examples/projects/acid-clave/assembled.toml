@@ -1,17 +1,17 @@
 # What `mph assemble` made this project from (REQ-ASM-02): the brief and each part by
 # its hash, with the part's stars, and each file as it wrote it. It overwrites a file
 # only while it still has the hash here (REQ-ASM-07).
-brief = "f3028a2ad5696be2"
+brief = "f01b100aa070bfcd"
 level = 1
 seed = 6
 bpm = 128
-swing = 0.514
+swing = 0.53
 key = "C minor"
-block = [17, 48]
+block = [81, 112]
 
 [[part]]
-id = "mix/electro/twisted-echoes"
-hash = "e998a2a251af1aea"
+id = "mix/electro/warm-and-wide"
+hash = "e9adb42a0bb94565"
 plays = ["mix"]
 
 [[part]]
@@ -19,6 +19,16 @@ id = "pattern/acid/bm-bass-01"
 hash = "7f1306f7e42d6ac2"
 stars = 5
 plays = ["acid"]
+
+[[part]]
+id = "pattern/bass/four-roots"
+hash = "32496bba1ff6f0a2"
+plays = ["bass_bloom"]
+
+[[part]]
+id = "pattern/bass/round-c"
+hash = "48a2149c8660aa1d"
+plays = ["bass"]
 
 [[part]]
 id = "pattern/bell/bm-afro-01"
@@ -33,6 +43,16 @@ stars = 5
 plays = ["break"]
 
 [[part]]
+id = "pattern/cello/four-roots"
+hash = "f0852bf929fd0a70"
+plays = ["cello_air"]
+
+[[part]]
+id = "pattern/cello/one-long-note"
+hash = "60a2d8bd3390cc9f"
+plays = ["cello"]
+
+[[part]]
 id = "pattern/chh/bm-drum-04"
 hash = "d098ea23cf6ed88c"
 stars = 5
@@ -42,7 +62,8 @@ plays = ["chh"]
 id = "pattern/chh/bm-drum-12"
 hash = "4a20c82feff49fda"
 stars = 5
-plays = ["chh's feel", "chh_twist"]
+plays = ["chh's feel"]
+stand_in = true
 
 [[part]]
 id = "pattern/chh/bm-drum-12-wild"
@@ -50,16 +71,6 @@ hash = "149b8689ea9365bd"
 stars = 5
 plays = ["shaker's feel", "shaker_air's feel"]
 stand_in = true
-
-[[part]]
-id = "pattern/choir/gliding-minors"
-hash = "613fa14baa4bd0b7"
-plays = ["choir"]
-
-[[part]]
-id = "pattern/chop/tightening-stutter"
-hash = "47ab45c08f187bfa"
-plays = ["chop"]
 
 [[part]]
 id = "pattern/clave/bm-drum-08"
@@ -74,14 +85,44 @@ stars = 5
 plays = ["conga"]
 
 [[part]]
+id = "pattern/congas/one-loop-a-bar"
+hash = "53f52987ad7013ed"
+plays = ["congas"]
+
+[[part]]
+id = "pattern/crackle/under-eight-bars"
+hash = "d23bfe0763cf68ef"
+plays = ["crackle"]
+
+[[part]]
+id = "pattern/far/under-eight-bars"
+hash = "e746f0c752378770"
+plays = ["far"]
+
+[[part]]
 id = "pattern/hey/on-the-way-round"
 hash = "2da4f7e9349bdb5d"
 plays = ["hey"]
 
 [[part]]
+id = "pattern/hum/once-in-eight-bars"
+hash = "121ecc488adf8140"
+plays = ["hum"]
+
+[[part]]
 id = "pattern/kalimba/in-the-claves-gaps"
 hash = "e552feff751919fd"
 plays = ["kalimba"]
+
+[[part]]
+id = "pattern/keys-a/off-the-beat-first-half"
+hash = "51cd8bf5ddccc836"
+plays = ["keys_a"]
+
+[[part]]
+id = "pattern/keys-b/off-the-beat-second-half"
+hash = "eb4f7150b2524fe0"
+plays = ["keys_b"]
 
 [[part]]
 id = "pattern/kick/bm-drum-04"
@@ -94,6 +135,16 @@ id = "pattern/ohh/bm-drum-12"
 hash = "fda176e81e2c4e27"
 stars = 5
 plays = ["ohh"]
+
+[[part]]
+id = "pattern/place/under-eight-bars"
+hash = "96ede6e428236802"
+plays = ["place", "place_ebb"]
+
+[[part]]
+id = "pattern/ride/ding-ding-a-ding"
+hash = "7cfb8a16eb917fba"
+plays = ["ride"]
 
 [[part]]
 id = "pattern/rim/bm-drum-12"
@@ -110,14 +161,14 @@ plays = ["conga's feel"]
 stand_in = true
 
 [[part]]
-id = "pattern/robot/asks-and-answers"
-hash = "c15c88f07263a2d8"
-plays = ["robot"]
+id = "pattern/sax-a/into-the-third-bar"
+hash = "d3f1594dbf860ff0"
+plays = ["sax_a"]
 
 [[part]]
-id = "pattern/roll/last-bar"
-hash = "ae1060bd0b56dc05"
-plays = ["roll"]
+id = "pattern/sax-b/into-the-fifth-bar"
+hash = "97fa8d0188283414"
+plays = ["sax_b"]
 
 [[part]]
 id = "pattern/shaker/bm-afro-01"
@@ -138,26 +189,65 @@ stars = 5
 plays = ["snare"]
 
 [[part]]
-id = "pattern/tom/bm-drum-07"
-hash = "8b5c40f599455ae4"
-stars = 5
+id = "pattern/strings-a/e-flat-for-four"
+hash = "a99b6e218e60f6a4"
+plays = ["strings_a"]
+
+[[part]]
+id = "pattern/strings-b/a-flat-for-four"
+hash = "7df648094c580918"
+plays = ["strings_b"]
+
+[[part]]
+id = "pattern/sub/four-roots"
+hash = "c84ca7f343704da7"
+plays = ["sub_bloom"]
+
+[[part]]
+id = "pattern/sub/round-c"
+hash = "d1b3ef0a9d870f48"
+plays = ["sub"]
+
+[[part]]
+id = "pattern/tamb/one-loop-in-four-bars"
+hash = "2c55f4c2d6a7b15a"
+plays = ["tamb"]
+
+[[part]]
+id = "pattern/tom/a-fill-every-eight"
+hash = "a777e42db49ce647"
 plays = ["tom"]
 
 [[part]]
-id = "pattern/vocal/ask-once"
-hash = "4c6a2e0b406b21cd"
-plays = ["vocal", "vocal_twist"]
+id = "pattern/violin/the-long-tune"
+hash = "422e706cdd3abdf2"
+plays = ["violin"]
 
 [[part]]
-id = "pattern/vocal/ask-slowly"
-hash = "fa08592b18d98cc7"
-plays = ["vocal_air"]
+id = "pattern/vocal/ask-before-the-turn"
+hash = "99e762cef1d6630b"
+plays = ["vocal"]
+
+[[part]]
+id = "pattern/vocal/ask-in-the-middle"
+hash = "5ee4876abb92efd9"
+plays = ["vocal_wonder"]
+
+[[part]]
+id = "pattern/vocal/whisper-the-answer"
+hash = "e62245c3d3524fb0"
+plays = ["vocal_turn"]
 
 [[part]]
 id = "sound/acid/bm-bass-01"
 hash = "3107cf82bf4d535f"
 stars = 5
 plays = ["acid"]
+
+[[part]]
+id = "sound/bass/an-upright"
+hash = "20d156f4bff53e09"
+plays = ["bass", "bass_bloom"]
 
 [[part]]
 id = "sound/bell/bm-afro-01-fresh-take"
@@ -171,20 +261,15 @@ hash = "098eb20e0c12f259"
 plays = ["break"]
 
 [[part]]
+id = "sound/cello/a-cello-section"
+hash = "779b37d99abd91fb"
+plays = ["cello", "cello_air"]
+
+[[part]]
 id = "sound/chh/bm-drum-04"
 hash = "ee125ecb4fc6a8ab"
 stars = 5
-plays = ["chh", "chh_twist"]
-
-[[part]]
-id = "sound/choir/one-sung-note"
-hash = "907a9354f2f63b44"
-plays = ["choir"]
-
-[[part]]
-id = "sound/chop/dream-word"
-hash = "b7bc89687e6bdc90"
-plays = ["chop"]
+plays = ["chh"]
 
 [[part]]
 id = "sound/clave/bm-drum-08-synth-kit"
@@ -199,14 +284,44 @@ stars = 5
 plays = ["conga"]
 
 [[part]]
+id = "sound/congas/a-bar-of-congas"
+hash = "c292b1deef456db4"
+plays = ["congas"]
+
+[[part]]
+id = "sound/crackle/an-old-record"
+hash = "28a89b958009310a"
+plays = ["crackle"]
+
+[[part]]
+id = "sound/far/a-train-in-the-night"
+hash = "db8b4842eafdf9e7"
+plays = ["far"]
+
+[[part]]
 id = "sound/hey/low-hey"
 hash = "732aa8c0940be428"
 plays = ["hey"]
 
 [[part]]
+id = "sound/hum/a-lullaby"
+hash = "b89b2bb15c6d1a5c"
+plays = ["hum"]
+
+[[part]]
 id = "sound/kalimba/sansula"
 hash = "ca8051435eae6669"
 plays = ["kalimba"]
+
+[[part]]
+id = "sound/keys-a/electric-piano-c-minor"
+hash = "09b65c7aecb9abd8"
+plays = ["keys_a"]
+
+[[part]]
+id = "sound/keys-b/electric-piano-f-minor"
+hash = "b6442a555922a4ba"
+plays = ["keys_b"]
 
 [[part]]
 id = "sound/kick/bm-drum-01-synth-kit"
@@ -221,14 +336,29 @@ stars = 5
 plays = ["ohh"]
 
 [[part]]
-id = "sound/robot/low-vocoder"
-hash = "2ef76c1a70086c77"
-plays = ["robot"]
+id = "sound/place/a-blackbird-in-a-garden"
+hash = "4fc089b6f1abc9b9"
+plays = ["place_ebb"]
 
 [[part]]
-id = "sound/roll/snare"
-hash = "39cdf5adf4422891"
-plays = ["roll"]
+id = "sound/place/rain-at-a-window"
+hash = "27a6ae64e2352976"
+plays = ["place"]
+
+[[part]]
+id = "sound/ride/a-909"
+hash = "89861696d7db3684"
+plays = ["ride"]
+
+[[part]]
+id = "sound/sax-a/a-soprano-calls"
+hash = "ffd24d52379c0b72"
+plays = ["sax_a"]
+
+[[part]]
+id = "sound/sax-b/a-soprano-answers"
+hash = "9ed32351a986c4c9"
+plays = ["sax_b"]
 
 [[part]]
 id = "sound/shaker/bm-drum-08-synth-kit"
@@ -243,22 +373,52 @@ stars = 5
 plays = ["snare"]
 
 [[part]]
+id = "sound/strings-a/a-viola-section"
+hash = "1577aec24bc55e5e"
+plays = ["strings_a"]
+
+[[part]]
+id = "sound/strings-b/a-viola-section"
+hash = "c16f81879947fe8e"
+plays = ["strings_b"]
+
+[[part]]
+id = "sound/sub/a-round-sine"
+hash = "0850136a96a288e7"
+plays = ["sub", "sub_bloom"]
+
+[[part]]
+id = "sound/tamb/four-bars-of-tambourine"
+hash = "b6801af43cfa241a"
+plays = ["tamb"]
+
+[[part]]
 id = "sound/tom/bm-drum-07-synth-kit"
 hash = "7685906d41e251f3"
 stars = 5
 plays = ["tom"]
 
 [[part]]
+id = "sound/violin/a-violin-section"
+hash = "ba864ccb865a27e2"
+plays = ["violin"]
+
+[[part]]
 id = "sound/vocal/dream-question"
 hash = "92d00b0e85d3a0e6"
-plays = ["vocal", "vocal_twist"]
+plays = ["vocal"]
+
+[[part]]
+id = "sound/vocal/just-a-dream"
+hash = "4ad65014d58885f0"
+plays = ["vocal_turn"]
 
 [[part]]
 id = "sound/vocal/second-dream-question"
 hash = "bafcdf5f544fd6ef"
-plays = ["vocal_air"]
+plays = ["vocal_wonder"]
 
 [files]
-"BM-ACL-01.toml" = "5d89fcd6cd996965"
-"BM-ACL-05.toml" = "b7add89ca483bc55"
-"project.toml" = "fe20d57c44fd5a17"
+"BM-ACL-01.toml" = "482935eb7b229aa4"
+"BM-ACL-05.toml" = "4beea20bf589efd5"
+"project.toml" = "166a86c6b9c22ea1"

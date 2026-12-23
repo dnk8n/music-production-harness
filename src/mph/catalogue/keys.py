@@ -45,11 +45,17 @@ def estimate_key(chroma_mean: Chroma) -> tuple[str | None, float]:
 
 def fit(chroma: Chroma, key: str) -> float:
     """How well pitches fit a key such as "F# minor", from -1 to 1."""
+    return _correlation(np.asarray(chroma), *parts_of(key))
+
+
+def parts_of(key: str) -> tuple[int, str]:
+    """A key such as "F# minor" as its tonic, in semitones from C, and "major" or
+    "minor"."""
     tonic, _, quality = key.partition(" ")
     name = FLATS.get(tonic, tonic)
     if name not in SHARP_NAMES or quality not in PROFILES:
         raise ValueError(f"not a key: {key!r}")
-    return _correlation(np.asarray(chroma), SHARP_NAMES.index(name), quality)
+    return SHARP_NAMES.index(name), quality
 
 
 def _correlation(chroma: NDArray[np.float64], tonic: int, quality: str) -> float:

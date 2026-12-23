@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "cello"
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+tags = ["warm"]
+why = "One low C for four bars, bowed again as it fades."
+made = "by an agent at level 3, for Acid clave (issue #79)"
+bpm = 128.0
+bars = 4
+key = "C minor"
+
+[body]
+notes = "C3 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - . . . ."

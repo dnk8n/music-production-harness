@@ -87,5 +87,8 @@ def lines(found: Assembly) -> Iterator[str]:
 
 
 def gaps(found: Assembly) -> Iterator[str]:
+    """What mph had no part for, and what the track itself leaves empty."""
     for gap in found.gaps:
         yield f"  ! {gap.what}: {gap.fill}"
+    for empty in found.thin:
+        yield f"  ! {empty}"

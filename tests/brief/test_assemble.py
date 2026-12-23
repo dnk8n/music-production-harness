@@ -4,6 +4,7 @@ REQ-ASM-04, REQ-ASM-05, REQ-ASM-09)."""
 from __future__ import annotations
 
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -182,6 +183,19 @@ def test_a_free_recording_says_who_made_it() -> None:
         registry_of(*samples.groove(), grid("vocal", "one", SPARSE)), form=form, sounds="free"
     )
     assert [g.what for g in none.gaps] == ["no synthesised or free vocal sound among the parts"]
+
+
+@pytest.mark.req("REQ-ASM-05")
+def test_a_track_says_which_of_its_parts_are_new() -> None:
+    made = [
+        replace(p, sources=(), made="by hand")
+        for role in ("bell", "keys_a", "keys_b")
+        for p in (grid(role, "new"), sound(role, "new", "mph_bell"))
+    ]
+    old = [p for p in samples.groove() if p.role in ("kick", "")]
+    form = ["groove 16: kick bell", "drop 16: kick bell keys_a keys_b"]
+    hear = str(samples.assembled(registry_of(*old, *made), form=form).track["hear"])
+    assert "from parts mph knows: the kick of BM-KICKFOUR-00. New here: the bell and keys." in hear
 
 
 @pytest.mark.req("REQ-ASM-01")

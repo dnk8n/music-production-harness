@@ -1,0 +1,70 @@
+"""A full section is full: a floor, a middle and a top (spec/components/briefs.md,
+REQ-ASM-14)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from mph.brief import explain
+from mph.parts.registry import Part
+from tests.brief import samples
+from tests.brief.samples import part, registry_of
+
+HELD = "x" + " -" * 15
+
+
+def missing(plays: str, *more: Part) -> list[str]:
+    """What the fullest section of a track that plays these roles has none of."""
+    found = samples.assembled(registry_of(*samples.groove(), *more), form=["in 8: kick", plays])
+    said = [line for line in explain.gaps(found) if "its fullest section" in line]
+    assert len(said) == len(found.thin)
+    assert all(words.startswith("  ! in groove (bars 9 to 24)") for words in said)
+    kinds = {"no bass": "floor", "nothing is held": "middle", "nothing fine": "top"}
+    return [kind for words in said for sign, kind in kinds.items() if sign in words]
+
+
+def pad(root: str, gate: str = HELD, **body: Any) -> Part:
+    notes = " ".join([root] * 16)
+    return part("pattern", "pad", "held", {"notes": notes, "gate": gate, **body})
+
+
+@pytest.mark.req("REQ-ASM-14")
+def test_a_beat_by_itself_is_missing_all_three() -> None:
+    assert missing("groove 16: kick clap") == ["floor", "middle", "top"]
+    assert missing("groove 16: kick clap ohh") == ["floor", "middle", "top"]  # four a bar
+    assert missing("groove 16: kick clap chh bass") == ["middle"]
+    assert missing("groove 16: kick clap chh bass pad", pad("E3")) == []
+
+
+@pytest.mark.req("REQ-ASM-14")
+def test_what_is_held_must_be_over_the_bass_and_half_a_bar_long() -> None:
+    plays = "groove 16: kick clap chh bass pad"
+    assert missing(plays, pad("E2")) == ["middle"]
+    assert missing(plays, pad("E2", chord=[0, 12])) == []  # its chord goes over C3
+    assert missing(plays, pad("E3", "x - - - . . . . x - - - . . . .")) == ["middle"]
+    short = pad("E3", "x - - - - - - - . . . . . . . .")
+    assert missing(plays, short) == []
+
+
+@pytest.mark.req("REQ-ASM-14")
+def test_a_long_recording_fills_the_middle_and_a_played_loop_the_top() -> None:
+    rain = part("pattern", "rain", "under", {"grid": "X" + " ." * 15})
+    plays = "groove 16: kick clap chh bass rain"
+    drum = part("sound", "rain", "street", {"sound": {"synth": "mph_shaker"}, "seconds": 0.5})
+    assert missing(plays, rain, drum) == ["middle"]
+    held = part("sound", "rain", "street", {"sound": {"synth": "mph_shaker"}, "seconds": 15})
+    assert missing(plays, rain, held) == []
+    loop = part("pattern", "tamb", "loop", {"grid": "X" + " ." * 15}, tags=("loop",))
+    beads = part("sound", "tamb", "beads", {"sound": {"synth": "mph_beads"}})
+    assert missing("groove 16: kick bass tamb", loop, beads) == ["middle"]
+
+
+@pytest.mark.req("REQ-ASM-14")
+def test_only_the_fullest_section_is_asked() -> None:
+    found = samples.assembled(
+        registry_of(*samples.groove(), pad("E3")),
+        form=["in 8: kick", "groove 16: kick chh bass pad", "out 8: kick clap"],
+    )
+    assert found.thin == ()

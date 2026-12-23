@@ -44,6 +44,7 @@ PRODUCTION = "production"  # the tag of a mix made for a whole track (REQ-PRT-03
 ID = re.compile(r"(pattern|sound|mix|form)/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*")
 ROLE = re.compile(r"[A-Za-z0-9_]+")  # a voice's name in a score
 STYLE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+KEY = re.compile(r"[A-G][#b]? (major|minor)")  # as a brief writes its own
 
 # What a part's body may hold, as a score writes it (REQ-PRT-02).
 KIND_KEYS: Mapping[str, frozenset[str]] = {
@@ -98,6 +99,7 @@ PART_KEYS = frozenset(
         "syncopation",
         "pitched",
         "swing",
+        "key",
         "licence",
         "credit",
     }
@@ -151,6 +153,7 @@ class Part:
     syncopation: str = ""  # a pattern's class (REQ-BEN-22)
     pitched: bool = False  # a sound that plays notes
     swing: float | None = None  # a pattern's swing as its take played it (REQ-BEN-13)
+    key: str = ""  # the key a pattern was written in, such as "C minor", if it says one
     licence: str = ""  # a recording's, as the catalogue writes it: cc0, cc-by (REQ-CAT-07)
     credit: str = ""  # and its name, who made it and where it is from
 
@@ -287,6 +290,7 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
         syncopation=_text(raw, "syncopation"),
         pitched=_flag(raw.get("pitched", False), "pitched"),
         swing=_swing(raw.get("swing")),
+        key=_key(raw),
         licence=licence,
         credit=credit,
     )
@@ -436,6 +440,13 @@ def _swing(raw: object) -> float | None:
     if swing < STRAIGHT:
         raise PartError("swing is from 0.5 (straight) to under 1, as a score's is")
     return swing
+
+
+def _key(raw: Mapping[str, Any]) -> str:
+    key = _text(raw, "key")
+    if key and not KEY.fullmatch(key):
+        raise PartError('key is one such as "A minor" or "F# major"')
+    return key
 
 
 def _flag(raw: object, key: str) -> bool:

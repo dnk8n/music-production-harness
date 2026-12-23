@@ -49,7 +49,7 @@ def test_only_proc_spawns_processes() -> None:
 
 # Third-party runtime imports, each justified by an ADR (REQ-ENG-05), and the
 # only modules allowed to use them, so heavy dependencies stay contained.
-AUDIO_IO = {"catalogue/analysis.py", "bench/audio.py", "deliver.py"}
+AUDIO_IO = {"catalogue/analysis.py", "bench/audio.py", "bench/own.py", "deliver.py"}
 MATCHING = {"match/candidates.py", "match/describe.py", "match/fit.py", "match/views.py"}
 JUSTIFIED = {
     "librosa": {"catalogue/analysis.py", "catalogue/grid.py"}

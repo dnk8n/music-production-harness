@@ -29,13 +29,17 @@ integrated loudness, move the boost by about the difference, render again
 (REQ-MST-05's check says by how much). `scripts/renoise_master.py ID` does that
 search in one run: it renders the take's song through a row of compressors, each at
 its own threshold, and a row of Maximizers, each with its own boost, one on at a
-time, and prints the lines for `[master]`. The ceiling sits about a dB under
-the true-peak limit (-2 dB for -1 dBTP), since the Maximizer holds sample
-peaks, not true peaks. Stems are rendered without it, as without the
-master strip (REQ-REN-03), and so are the null test's two renders, which
-keep the strip (REQ-AUD-05). An excerpt keeps its track's Maximizer, so it
-sounds as it does in the master. A SuperCollider take has no Maximizer:
-mph's own limiter masters it instead (REQ-MST-08).
+time, and prints the lines for `[master]`.
+
+The ceiling turns the whole master down once the limiting is done: the Maximizer
+holds sample peaks at full scale, its threshold, and then lowers everything by
+the ceiling. Peaks between samples go over it, further the harder the Maximizer
+works, so it sits under the true-peak limit by as much as they need and no
+more, since a lower one only asks for more boost. Stems are rendered without
+the Maximizer, as without the master strip (REQ-REN-03), and so are the null
+test's two renders, which keep the strip (REQ-AUD-05). An excerpt keeps its
+track's Maximizer, so it sounds as it does in the master. A SuperCollider take
+has no Maximizer: mph's own limiter masters it instead (REQ-MST-08).
 
 A loud master shouldn't ask the Maximizer for all of its loudness: the mix
 and the strip's EQ clean the low end first, and a gentle bus compressor can
@@ -45,9 +49,10 @@ alike. Beside its threshold (-60 to 0 dB) the table may set its `ratio` (to 1;
 2 unless set), `attack_ms` (30), `release_ms` (250) and `makeup` (dB, 0); its
 knee stays at Renoise's 10 dB. It is set from measurement, like the boost: 1
 to 3 dB off the loudest part is glue, and more is an effect. A render in
-full (REQ-BEN-26) reports what the Maximizer took off the loudest three
-seconds (`held_db` in the report's `mastering`), so a master can be compared
-with the compressor and without it.
+full (REQ-BEN-26) reports what the Maximizer took off the three seconds that
+were loudest going in (`held_db` in the report's `mastering`): its boost and its
+ceiling, less how much louder they came out. So a master can be compared with
+the compressor and without it.
 - **Why:** Dean wants Renoise as the last creative tool, and an external
   stage only when it earns its place. Every mastering source checked for
   REQ-MST-06 says to share the work before the limiter, and none gives a
@@ -63,7 +68,15 @@ with the compressor and without it.
   renoise-check read it on Dean's Mac (2026-12-12); a ceiling over 0 dB
   would clip. At ceiling -1.5 dB the free remix's true peaks reached
   -0.66 dBTP, 0.84 dB over it, and the delivery had to turn it down
-  (2026-12-12).
+  (2026-12-12). That the ceiling is a turn-down showed on BM-MST-01: a master at
+  a ceiling of -2 dB measured 0.5 dB under the one at -1.5 dB, in loudness and
+  true peaks alike, at each of seven boosts from 0 to 18 dB. With no boost there
+  was nothing to hold, and it came out quieter by its ceiling all the same.
+  Behind a compressor its true peaks went 0.1 dB over the ceiling at a boost of
+  6 dB, 0.4 at 12 and 0.7 at 18 (Dean's Mac, 2026-12-23). `held_db` looks where the
+  mix was loudest going in, not coming out: the loudest part of what comes out
+  moves as a track is pressed, and there a compressor at -24 dB seemed to take
+  less than one at -20.
 - **Verify:** test (the tool sets both devices as the score says; renoise-check
   in real Renoise)
 
@@ -147,7 +160,7 @@ an analogue mixer like Allen & Heath's Xone:92. It is the score's own
 `true_peak = -0.3` (dBTP). It reaches that loudness without pressing the
 track's dynamics together: when its loudest three seconds go much past
 -6 LUFS short-term at -8 (REQ-MST-07), or the Maximizer's true peaks
-overshoot its ceiling by more than the dB REQ-MST-01 allows on the way, it
+overshoot its ceiling by more than a dB on the way, it
 settles at `loudness = -9` instead, with the ceiling lowered to hold its
 true peaks, and a DJ's trim makes up the dB. If the Maximizer saturates
 before that, so that a dB more boost adds a third of a LU or less and
@@ -335,8 +348,8 @@ leaving it out, skips it):
 
 mph finds each stage's own setting (a drive, a threshold) by measuring the mix
 that reaches it. The report's `mastering` gives what each did, with the
-limiter's boost and what the limiter and the clipper took off the loudest
-three seconds (`held_db`). They need a `loudness`, which is what turns mph's
+limiter's boost and what the limiter and the clipper took off the three seconds
+that were loudest going in (`held_db`). They need a `loudness`, which is what turns mph's
 mastering on, and like it they are the whole track's: an excerpt has none. A
 Renoise take has none either: its Bus Compressor does `glue`'s part
 (REQ-MST-01).

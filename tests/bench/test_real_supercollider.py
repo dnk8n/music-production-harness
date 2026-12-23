@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import shutil
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mph.bench import audio, bundle, kit, levels, limiter, projects, render, sc, score
+from mph.bench import audio, bundle, kit, levels, limiter, projects, render, sc, scmix, score
 from mph.bench import mastering as stages
 from mph.brief import assemble, brief, project
 from mph.catalogue import db
@@ -24,6 +25,7 @@ from mph.proc import SubprocessRunner
 from tests.bench import test_phrases as phrases
 from tests.bench.test_recordings import tune
 from tests.bench.test_render import add_sample, cfg_for
+from tests.bench.test_singing import UNDER_RAIN
 from tests.bench.test_tracks import add_song, track
 
 pytestmark = pytest.mark.tools
@@ -76,6 +78,15 @@ def test_bm_sc_01_takes_pass_with_real_supercollider(
     )
     failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
     assert failures == []
+
+
+@pytest.mark.req("REQ-AUD-05")
+@pytest.mark.req("REQ-BEN-01")
+def test_hits_under_a_long_noise_sound_as_they_do_alone(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rain for 14 s: a hit that drew from its random generator would match no template."""
+    _rendered(real, tmp_path, monkeypatch, UNDER_RAIN)
 
 
 @pytest.mark.req("REQ-BEN-13")
@@ -277,6 +288,28 @@ def test_an_echo_repeats_on_the_beat_halving_and_swapping_sides(
         levels.append(level)
     # The first echo is the hit in mono, as loud as it; each one after is half as loud.
     assert levels == pytest.approx([0.0, -6.02, -12.04], abs=0.5)
+
+
+@pytest.mark.req("REQ-TRK-06")
+def test_a_pass_too_big_for_a_wav_sounds_the_same(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pass past a WAV's 4 GB is an RF64: here, with a WAV held to 1 MB."""
+    split, kinds, made = audio.apart, [], []
+
+    def apart(source: Path, files: Sequence[Path]) -> None:
+        with source.open("rb") as whole:
+            kinds.append(whole.read(4))
+        split(source, files)
+
+    monkeypatch.setattr(audio, "apart", apart)
+    text = INTO.format(grid=ONE_HIT, send="echo", settings=ECHO)
+    for holds in (scmix.MAX_WAV_BYTES, 1_000_000):
+        monkeypatch.setattr(scmix, "MAX_WAV_BYTES", holds)
+        _, folder = _rendered(real, tmp_path / str(holds), monkeypatch, text)
+        made.append([(folder / f).read_bytes() for f in ("master.wav", "stems/rim.wav")])
+    assert set(kinds) == {b"RIFF", b"RF64"}
+    assert made[0] == made[1]
 
 
 @pytest.mark.req("REQ-MIX-02")

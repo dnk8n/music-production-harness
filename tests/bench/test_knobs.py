@@ -193,6 +193,15 @@ def test_a_stand_in_plays_as_short_as_the_recording_would(tmp_path: Path) -> Non
     sampled = sc.build(replace(plan, choices=(there,)), score.events(chopped))
     assert [args_of(m)["dur"] for m in started(sampled, "mph_play1")] == [0.25, 0.25, 0.1, 0.1]
     assert not [m for b in sampled for m in b.messages if m.address == "/n_set"]
+    # The voice's `seconds` is the same limit, set once for every hit.
+    once = score.load_text(
+        'id = "BM-CHOP"\nbpm = 120\nbars = 1\n[voices.chop]\nseconds = 0.3\n'
+        'grid = "x . . . x . . . . . . . . . . ."\n'
+        f'sound = {{ role = "keys", hash = "{"ab" * 32}", why = "a chord" }}\n'
+    )
+    bundles = sc.build(plan_for(tmp_path, once), score.events(once))
+    ends = [b.time_s for b in bundles for m in b.messages if m.address == "/n_set"]
+    assert len(started(bundles, "mph_keys")) == 2 and ends == pytest.approx([0.3, 0.8])
 
 
 @pytest.mark.req("REQ-BEN-24")
@@ -244,11 +253,9 @@ def test_a_turning_voice_renders_and_its_drive_is_probed_at_its_furthest(
     assert [m for m in measured.values() if not m["passed"]] == []
     assert "aliasing: acid, driven, inharmonic energy (dB)" in measured
     work = outcome.folder / "work"  # a pass for each voice that turns, beside everyone else's
-    assert {p.name for p in work.glob("templates*.wav")} == {
-        "templates.wav",
-        "templates-acid.wav",
-        "templates-hat.wav",
-    }
+    passes = {"templates.osc", "templates-acid.osc", "templates-hat.osc"}
+    assert {p.name for p in work.glob("templates*.osc")} == passes
+    assert (work / "templates" / "kick.wav").is_file()  # split from theirs (REQ-TRK-06)
     assert (work / "probe-acid-driven.wav").is_file()
 
 

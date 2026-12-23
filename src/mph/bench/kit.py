@@ -77,7 +77,7 @@ SYNTHS: dict[str, tuple[str, dict[str, float]]] = {
     "keys": ("mph_keys", {}),
     "sax": ("mph_reed", {}),
     "tambourine": ("mph_beads", {}),
-    "place": ("mph_weather", {}),
+    "place": ("mph_weather", {"length": 14.0}),
 }
 
 

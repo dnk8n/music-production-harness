@@ -5,11 +5,10 @@
 // Output goes through OffsetOut so hits land on their exact sample, not the
 // start of a 64-sample block.
 // Every voice: out (first of two channels), amp, gate (0 chokes it), seed.
-// Noise is seeded per hit: each synth takes its own random generator (rid: a
-// drum hit one of scsynth's first 64, a note one of its own above them) and
-// seeds it, so every hit of a voice sounds the same and renders are
-// bit-identical (REQ-AUD-05). Sharing a generator would make the noise depend
-// on which other synths happen to be playing.
+// Noise is seeded per hit: each synth takes a random generator (rid) that no
+// other has while it sounds, and seeds it, so every hit of a voice sounds the
+// same and renders are bit-identical (REQ-AUD-05). Sharing a generator would
+// make the noise depend on which other synths happen to be playing.
 (
 var dir = thisProcess.argv[0];
 var write = { |def| def.writeDefFile(dir) };

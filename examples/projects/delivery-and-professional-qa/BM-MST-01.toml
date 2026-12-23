@@ -118,16 +118,18 @@ highpass = 250
 level = -3
 
 # The club master (REQ-MST-06). mph's own stages and limiter master the SuperCollider take
-# (REQ-MST-08 to REQ-MST-10), and Renoise's Bus Compressor and Maximizer the Renoise ones
-# (REQ-MST-01).
+# (REQ-MST-08 to REQ-MST-10), and Renoise's Bus Compressor and Maximizer the Renoise one
+# (REQ-MST-01), set by scripts/renoise_master.py on Dean's Mac (2026-12-23): at -16 dB the
+# compressor takes 2 dB off the loudest part, from a boost of 12 dB on a dB more adds a
+# third of a LU or less, and the ceiling sits as high as the true peaks let it.
 [master]
 highpass = 25
 mono_below = 120
 warmth = 1.5
 glue = 2
 clipper = 2
-compressor = { threshold = -14 }
-maximizer = { boost = 9, ceiling = -1.5 }
+compressor = { threshold = -16 }
+maximizer = { boost = 12, ceiling = -0.7 }
 loudness = -8
 true_peak = -0.3
 
@@ -139,7 +141,9 @@ depth_db = 24.0
 attack_ms = 2.0
 release_ms = 430.0
 
+# This one isn't pushed, so the Maximizer needs no help: left without the compressor, the
+# master keeps 0.7 LU more of its range, and next to nothing is held.
 [variants.streaming]
 title = "in Renoise, mastered for streaming"
 engine = "renoise"
-master = { maximizer = { boost = 3, ceiling = -2 }, loudness = -14, true_peak = -1 }
+master = { maximizer = { boost = 1.2, ceiling = -0.7 }, loudness = -14, true_peak = -1 }

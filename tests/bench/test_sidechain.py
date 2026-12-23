@@ -317,14 +317,15 @@ def test_bm_sc_01_ducks_the_pad_and_acid_under_every_kick(tmp_path: Path) -> Non
         assert "median of 32 of 32 hits" in mix["note"]
         changes[take] = mix["value"]
         assert [m for m in measured.values() if not m["passed"]] == []
-        assert (outcome.folder / "work" / "dry.wav").is_file()
+        dry = outcome.folder / "work" / "dry"
+        assert {"pad.wav", "acid.wav"} <= {f.name for f in dry.iterdir()}
     assert changes["exaggerated"] < changes["supercollider"] <= -checks.MIX_AUDIBLE_DB
     assert changes["over-the-top"] < changes["exaggerated"]  # past exaggerated, for contrast
     bypass = render.run("BM-SC-01", cfg, runner(), None, home=home, variant="bypass")
     names = [m["name"] for m in bypass.report["measurements"]]  # type: ignore[attr-defined]
     assert bypass.passed and not any(n.startswith("sidechain") for n in names)
     assert "accent: acid brighter (centroid ratio)" in names  # its acid plays as scored
-    assert not (bypass.folder / "work" / "dry.wav").exists()
+    assert not (bypass.folder / "work" / "dry").exists()
     with pytest.raises(sc.RenderError, match="only SuperCollider can play"):
         render.run("BM-SC-01", cfg, runner(), None, home=home, engine="renoise")
     assert commands._cannot("BM-SC-01", "supercollider", home) == ""

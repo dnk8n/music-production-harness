@@ -1,6 +1,6 @@
 # ADR-0003: Produce at 96 kHz float, deliver once to 48 kHz / 24-bit
 
-**Status:** proposed (settled by BM-MST-03)
+**Status:** accepted (settled by BM-MST-03, 2026-12-23)
 **Date:** 2026-11-08
 
 ## Context
@@ -22,10 +22,41 @@ Dean: no pointless conversions, higher quality during production, and
 - *Run everything at 48 kHz:* simplest, but synth aliasing rises and there's
   no headroom for pitch-shifting.
 
+## Evidence
+BM-MST-03 rendered one Renoise song, BM-MST-01's club master, both ways on
+Dean's Mac (`scripts/delivery_paths.py`, 2026-12-23):
+
+| | through mph | straight from Renoise |
+|---|---|---|
+| integrated loudness | -10.03 LUFS | -10.03 LUFS |
+| loudest three seconds | -8.78 LUFS | -8.78 LUFS |
+| true peak | -1.17 dBTP | -0.94 dBTP |
+| each octave from 31 Hz to 8 kHz | | the same to 0.02 dB |
+| the octave at 16 kHz | | 0.30 dB lower |
+
+One taken from the other leaves -28 dB: next to nothing in the bass and more
+with every octave, up to -10 dB in the top one, since filters and a limiter
+that run at 48 kHz don't move quite as they do at 96. Two renders of the
+same song leave -157 dB. So the two files differ, and no meter says that one
+is better, but for the true peaks: 0.2 dB lower through mph.
+
+What settles it is the rest of the way out:
+
+- mph's own part in a Renoise master, the low end in mono (REQ-MST-09) and the
+  turn-down to the true-peak limit (REQ-MST-05), needs the master in float. On a
+  24-bit file from Renoise it would round everything twice.
+- A Renoise take and a SuperCollider take leave by the same step, so an A/B
+  between them compares the engines and not two converters.
+- A whole track renders in float at 48 kHz already (REQ-TRK-06), in half the
+  time, and only the dither is left to do. That a 48 kHz render measures like a
+  96 kHz one is this comparison's other finding.
+
+The blind listen stays open: `--pair FOLDER` writes both files at one loudness, in
+an order drawn by chance, and a preference of Dean's would reopen this.
+
 ## Consequences
 More CPU and disk during production (fine on the M1 Pro for 13-minute
-tracks). BM-MST-03 compares both delivery paths by null test and blind A/B,
-and this ADR becomes `accepted` or `superseded` from the evidence.
+tracks).
 
 The delivery step is `mph.deliver`: the `soxr` Python binding of libsoxr
 (LGPL, already installed with librosa) at its VHQ setting, then seeded TPDF

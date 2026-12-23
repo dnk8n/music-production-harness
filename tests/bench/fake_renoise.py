@@ -245,7 +245,8 @@ def _write(path: Path, data: np.ndarray, rate: int, bits: int) -> None:
 def _mastered(master: np.ndarray, song: dict[str, Any], mode: str | None) -> np.ndarray:
     """The master through its Bus Compressor and Maximizer where the render's mode leaves
     them on: the first turns the whole of it down by what is over its threshold, at its
-    ratio, and the second turns it up and cuts it off at its ceiling."""
+    ratio, and the second turns it up, cuts it off at full scale and turns all of it down
+    to its ceiling, as the real one does (REQ-MST-01)."""
     on = song["modes"][mode or "mix"]
     for device in song["mix"]["master"]["devices"]:
         value = {p["names"][0]: p["value"] for p in device["params"]}
@@ -255,8 +256,8 @@ def _mastered(master: np.ndarray, song: dict[str, Any], mode: str | None) -> np.
             over = 20 * np.log10(np.sqrt((master**2).mean())) - value["Threshold"]
             master = master * 10 ** (-max(over, 0.0) * (1 - 1 / value["Ratio"]) / 20)
         elif device["path"] == mixplan.MAXIMIZER:
-            top = 10 ** (value["Ceiling"] / 20)
-            master = np.clip(master * 10 ** (value["Boost"] / 20), -top, top)
+            master = np.clip(master * 10 ** (value["Boost"] / 20), -1.0, 1.0)
+            master = master * 10 ** (value["Ceiling"] / 20)
     return master
 
 

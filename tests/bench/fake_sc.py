@@ -411,6 +411,7 @@ def fake_scsynth(argv: Sequence[str]) -> Result:
     channels = int(argv[argv.index("-o") + 1])
     score_file = Path(argv[argv.index("-N") + 1])
     out, rate = Path(argv[argv.index("-N") + 3]), int(argv[argv.index("-N") + 4])
+    kind = argv[argv.index("-N") + 5]  # "WAV", or "RF64" for a pass a WAV can't hold
     bundles = osc.decode_score(score_file.read_bytes())
     length = round(bundles[-1].time_s * rate)
     buses = _Buses(np.zeros((length, channels), dtype=np.float32))
@@ -428,7 +429,10 @@ def fake_scsynth(argv: Sequence[str]) -> Result:
         gain = (1 - np.clip(taken, 0, args["depth"])).astype(np.float32)
         buses.pair(int(args["out"]))[:] *= gain[:, None]
     _mixed(playing, buses, rate)
-    audio.write_float(out, buses.data, rate)
+    if kind == "WAV":
+        audio.write_float(out, buses.data, rate)
+    else:
+        soundfile.write(str(out), buses.data, rate, format=kind, subtype="FLOAT")
     return Result(0)
 
 

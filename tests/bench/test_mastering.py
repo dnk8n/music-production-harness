@@ -142,11 +142,12 @@ def test_a_renoise_masters_report_says_what_the_maximizer_took_off() -> None:
     at = np.arange(8 * rate) / rate
     quiet = np.repeat(0.05 * np.sin(2 * np.pi * 440 * at)[:, None], 2, axis=1)
     into = np.where(at[:, None] >= 4, 4 * quiet, quiet)  # its second half is the loud one
-    out = np.where(at[:, None] >= 4, into * 10 ** (4 / 20), into * 10 ** (6 / 20))
+    out = np.where(at[:, None] >= 4, into * 10 ** (3 / 20), into * 10 ** (5 / 20))
     own = score.Mastering(6.0, -1.0, compressor=score.Compressor(-18.0, 2.0, 30.0, 250.0, 0.0))
     made = render.Rendered(master=out, steady=into)
-    held = render._maximizer_held(made, own, rate)
-    assert held == pytest.approx(2.0, abs=0.05)  # of its 6 dB, where the track is loudest
+    held = render._held_in_renoise(made, own, rate)
+    # Of its 6 dB, where the track is loudest: the ceiling turned 1 dB of them down again.
+    assert held == pytest.approx(2.0, abs=0.05)
     did = render._by_renoise(own, render.Worked(held_db=held))
     assert (did["maximizer_db"], did["held_db"]) == (6.0, 2.0)
     assert did["compressor"] == {
@@ -154,8 +155,8 @@ def test_a_renoise_masters_report_says_what_the_maximizer_took_off() -> None:
     }
     # A trial has no render from before the Maximizer, and one that leaves out a voice that
     # plays by chance isn't what went into it.
-    assert render._maximizer_held(replace(made, steady=None), own, rate) is None
-    assert render._maximizer_held(replace(made, chance=("bells",)), own, rate) is None
+    assert render._held_in_renoise(replace(made, steady=None), own, rate) is None
+    assert render._held_in_renoise(replace(made, chance=("bells",)), own, rate) is None
 
 
 @pytest.mark.req("REQ-MST-03")
@@ -344,6 +345,7 @@ def test_a_club_master_renders_to_its_own_loudness_and_reports_its_shape(
     assert measured["integrated loudness as delivered (LUFS)"]["limit"] == "-8 +/- 0.5"
     levels = report["levels"]
     assert {"max_short_term_lufs", "loudness_range_lu"} <= set(levels)  # type: ignore[call-overload]
-    # The fake has no Maximizer, so all of the boost reads as held off (REQ-MST-01).
+    # The fake has no Maximizer, so all of the boost reads as held off, but for what the
+    # ceiling would have turned down (REQ-MST-01).
     did = report["mastering"]
-    assert did == {"maximizer_db": 11.0, "held_db": pytest.approx(11.0, abs=0.1)}
+    assert did == {"maximizer_db": 11.0, "held_db": pytest.approx(11.0 - 1.2, abs=0.1)}

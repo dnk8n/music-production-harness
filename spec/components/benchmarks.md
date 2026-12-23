@@ -34,10 +34,12 @@ A note that starts while the voice's note before it still sounds, held
 into it or in its release (a legato line, or a pad's next chord), isn't
 matched: the note before covers its start, and a steady pitch looks the
 same one period later. A line's first note, and every note after a rest,
-is. A plug-in voice that plays by chance (REQ-REN-15) isn't matched either:
-each of its notes starts at a point in its cycle that no other render
-shares, so its sound rendered alone can't fit it to the sample. The check
-names the voices it leaves out.
+is. Nor is a hit of a recording that fades in for a quarter of a second or more
+(its `attack`) while the voice's hit before it still plays, as a bed of rain that
+crosses into itself does: the first of them is. A plug-in voice that plays by
+chance (REQ-REN-15) isn't matched either: each of its notes starts at a point in
+its cycle that no other render shares, so its sound rendered alone can't fit it
+to the sample. The check names the voices it leaves out.
 - **Why:** a quantised groove that drifts sounds sloppy. We need to know the
   pipeline is sample-accurate before blaming the music. On 2026-11-13,
   BM-DRUM-02's fresh take failed at 5 ms with every hit on time. Its kick
@@ -50,7 +52,10 @@ names the voices it leaves out.
   (1.9 s) outlasted the 2 s: a strings chord held 0.75 s was still fading
   as the next began. On 2026-12-22 a 303 line held some notes of a pitch and
   cut others at half a step: a short one, matched with a long one's ring,
-  read half as loud as it was.
+  read half as loud as it was. On 2026-12-23 Acid clave's rain, 15 s of it every
+  8 bars and 2 s of each fading into the next, read 1.3 ms late and its blackbird
+  three times as loud as they were: their first quarter of a second was the
+  last one's end.
 - **Verify:** measure, test
 
 ### REQ-BEN-02: Every benchmark has a written expectation
@@ -807,12 +812,14 @@ the synth hasn't got is an error that lists those it has, unless the synth is
 standing in for a recording that isn't here, which turns the ones it can. A
 note's pitch, its level and what else mph sets on every note are no knobs. A
 sample that is struck has its player's: `dur` (how many seconds of it play),
-`rate` (how fast), `attack` and `release`. A synth standing in for one is cut
-off after `dur` too. A break's slices and a song's clips have none.
+`rate` (how fast), `attack` and `release`. A break's slices and a song's clips
+have none.
 
 A struck sample's voice can also set `rate`, `attack` and `release` once, in
 its `params`: a loop recorded at another tempo is on the beat at the track's
-tempo over its own, and it plays that much higher or lower.
+tempo over its own, and it plays that much higher or lower. A struck voice's
+`seconds` is `dur` set once: the most that each of its hits plays. A synth keeps to
+both as a recording does, whether it stands in for one or not, in either engine.
 
 mph checks a turning voice as it checks any other (REQ-BEN-01). Every setting
 a note starts at has a template of its own, rendered in a pass apart from the
@@ -830,7 +837,9 @@ Only SuperCollider turns knobs so far, so such a score has no `renoise` take.
   repeat exactly and every note has a setting its template can match. A
   sample's speed as a knob had to be written point by point for something that
   never turns: Acid clave plays a saxophone, a conga and a shaker that were
-  each recorded at their own tempo (2026-12-23).
+  each recorded at their own tempo (2026-12-23). Its electric piano's stabs last
+  0.28 s, and for someone without the recording mph's own rang for 1.2 s, one
+  chord over the next, until a synth kept to `seconds` too (2026-12-23).
 - **Verify:** test (with the real SuperCollider: a 303 with every knob turning
   passes every check), listen
 

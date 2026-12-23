@@ -17,8 +17,8 @@ from __future__ import annotations
 import bisect
 import math
 import struct
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +44,8 @@ LRA_PERCENTILES = (10, 95)  # the range runs between these
 SLICES_PER_BAR = 8
 ONSET_SNAP_S = 0.03
 WAVE_FLOAT = 3  # WAVE_FORMAT_IEEE_FLOAT
+FLOAT_BYTES = 4  # and each of its samples
+APART_FRAMES = 2**18  # what ``apart`` reads of a file at a time
 AUDIBLE_RANGE = (20.0, 20000.0)
 FLATNESS_FROM_HZ = 2000.0
 FLATNESS_SPAN_S = 0.5
@@ -111,26 +113,94 @@ def write_float(path: Path, data: Audio, rate: int) -> None:
     """
     frames = np.ascontiguousarray(data, dtype="<f4")
     channels = frames.shape[1] if frames.ndim > 1 else 1
-    body = frames.tobytes()
-    fmt = struct.pack("<HHIIHH", WAVE_FLOAT, channels, rate, rate * channels * 4, channels * 4, 32)
-    fact = struct.pack("<I", len(frames))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_float_head(len(frames), channels, rate) + frames.tobytes())
+
+
+def _float_head(frames: int, channels: int, rate: int) -> bytes:
+    """All of a 32-bit float WAV that comes before its sound."""
+    size = frames * channels * FLOAT_BYTES
+    fmt = struct.pack(
+        "<HHIIHH", WAVE_FLOAT, channels, rate, rate * channels * FLOAT_BYTES,
+        channels * FLOAT_BYTES, 8 * FLOAT_BYTES,
+    )  # fmt: skip
+    fact = struct.pack("<I", frames)
     chunks = (
         b"fmt " + struct.pack("<I", len(fmt)) + fmt
         + b"fact" + struct.pack("<I", len(fact)) + fact
-        + b"data" + struct.pack("<I", len(body)) + body
+        + b"data" + struct.pack("<I", size)
     )  # fmt: skip
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WAVE" + chunks)
+    return b"RIFF" + struct.pack("<I", 4 + len(chunks) + size) + b"WAVE" + chunks
 
 
 def split(data: Audio, names: Sequence[str]) -> dict[str, Audio]:
     return {name: data[:, 2 * n : 2 * n + 2] for n, name in enumerate(names)}
 
 
-def mixdown(stems: dict[str, Audio]) -> Audio:
-    total = np.zeros_like(next(iter(stems.values())))
-    for stem in stems.values():
-        total = total + stem
+@dataclass(frozen=True, slots=True)
+class Parts(Mapping[str, Audio]):
+    """A take's parts, each in a file of its own and read when it is asked for: a whole
+    track's, all at once, can be more than a computer's memory holds (REQ-TRK-06)."""
+
+    files: Mapping[str, Path] = field(default_factory=dict)
+
+    def __getitem__(self, name: str) -> Audio:
+        return read(self.files[name])[0]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.files)
+
+    def __len__(self) -> int:
+        return len(self.files)
+
+    @property
+    def paths(self) -> list[Path]:
+        """Their files, in the parts' order."""
+        return list(self.files.values())
+
+    def over(self, under: Parts) -> Parts:
+        """These parts, and those of ``under`` that these leave out."""
+        return Parts({**under.files, **self.files})
+
+
+def in_folder(folder: Path, names: Iterable[str]) -> Parts:
+    """Where parts with these names go in a folder."""
+    return Parts({name: folder / f"{name}.wav" for name in names})
+
+
+def kept(parts: Iterable[tuple[str, Audio]], folder: Path, rate: int) -> Parts:
+    """Parts written to their own files in a folder, one at a time."""
+    names = []
+    for name, data in parts:
+        write_float(folder / f"{name}.wav", data, rate)
+        names.append(name)
+    return in_folder(folder, names)
+
+
+def apart(source: Path, files: Sequence[Path]) -> None:
+    """Each pair of a file's channels, in order, moved to a file of its own, written as
+    ``write_float`` writes one: a few seconds at a time, so the whole is never in memory
+    (REQ-TRK-06). The file they came from goes, since they hold all of it."""
+    with soundfile.SoundFile(str(source)) as whole:
+        if whole.channels != 2 * len(files):
+            raise ValueError(f"{source.name} has {whole.channels} channels, not {2 * len(files)}")
+        head = _float_head(whole.frames, 2, whole.samplerate)
+        for path in files:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(head)
+        for block in whole.blocks(APART_FRAMES, dtype="float32", always_2d=True):
+            for n, path in enumerate(files):
+                with path.open("ab") as out:
+                    out.write(np.ascontiguousarray(block[:, 2 * n : 2 * n + 2], "<f4").tobytes())
+    source.unlink()
+
+
+def mixdown(parts: Mapping[str, Audio], names: Iterable[str] = ()) -> Audio:
+    """The parts added up, or only those named, one at a time."""
+    wanted = list(names) or list(parts)
+    total = np.zeros_like(parts[wanted[0]])
+    for name in wanted:
+        total = total + parts[name]
     return total
 
 
@@ -619,12 +689,13 @@ def short_term(data: Audio, rate: int) -> np.ndarray:
 
 
 def louder_by(before: Audio, after: Audio, rate: int) -> float:
-    """How much louder ``after``'s loudest three seconds are than the same three
-    seconds of ``before`` (LU)."""
+    """How much louder ``before``'s loudest three seconds come out in ``after`` (LU).
+    They are the same three however hard the rest is pressed, so what two settings
+    of one device do can be compared (REQ-MST-01)."""
     was, now = short_term(before, rate), short_term(after, rate)
-    if not now.size:
+    if not was.size:
         return 0.0
-    loudest = int(now.argmax())
+    loudest = int(was.argmax())
     return float(now[loudest] - was[loudest])
 
 

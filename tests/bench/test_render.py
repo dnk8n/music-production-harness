@@ -338,6 +338,26 @@ def test_templates_cover_every_distinct_sound() -> None:
 
 
 @pytest.mark.req("REQ-BEN-01")
+def test_a_bed_that_fades_in_under_itself_is_timed_by_its_first_hit() -> None:
+    def timed(rules: str) -> list[float]:
+        bed = score.load_text(
+            f'id = "X"\nbpm = 120\nbars = 3\n[voices.rain]\ngrid = "X{" ." * 15}"\n{rules}\n'
+            f'sound = {{ role = "place", hash = "{"ab" * 32}", why = "rain" }}\n'
+        )
+        return [e.time_s for e in render._timed(bed.voice("rain"), score.events(bed), 0.0)]
+
+    every_bar = [0.0, 2.0, 4.0]
+    assert timed("seconds = 2\nparams = { attack = 1, release = 1 }") == [0.0]
+    assert timed("params = { attack = 1 }") == [0.0]  # it may play for as long as it lasts
+    # One that is over by then starts in silence, and one that starts at once is heard.
+    assert timed("seconds = 1\nparams = { attack = 1, release = 1 }") == every_bar
+    assert timed("seconds = 2\nparams = { attack = 0.1, release = 1 }") == every_bar
+    # A knob may be what fades it in (REQ-BEN-24): here from the third bar on.
+    fading = "seconds = 2\nparams = { release = 1 }\nknobs = { attack = [[1, 0], [3, 0], [3, 1]] }"
+    assert timed(fading) == [0.0, 2.0]
+
+
+@pytest.mark.req("REQ-BEN-01")
 def test_a_template_holds_a_long_note_only_briefly() -> None:
     # A pad held for a bar would still be ringing out when the next template starts.
     held = score.load_text(
@@ -480,6 +500,7 @@ def test_renoise_render_builds_a_song_and_measures_it(
 
     def measure(*args: Any, **kwargs: Any) -> list[checks.Check]:
         measured.update(kwargs)
+        measured["reference"] = dict(kwargs["reference"])  # read while its files are there
         return real_measure(*args, **kwargs)
 
     monkeypatch.setattr(render, "measure", measure)

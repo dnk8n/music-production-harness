@@ -14,7 +14,8 @@ This does all of it in two builds of the take's song:
    off the curve (``--glue 0`` leaves the compressor out);
 2. that compressor is followed by a row of Maximizers, each with a boost of its own,
    rendered one at a time, and the boost that reaches the score's loudness is
-   read off that curve, with the ceiling that holds its true peaks.
+   read off that curve, with the highest ceiling that holds its true peaks: the
+   ceiling turns the whole master down, so a lower one only asks for more boost.
 
 It prints both curves and the lines to put in ``[master]``. ``--beside`` renders the
 second row without the compressor too, to compare what each costs in range. Each
@@ -45,6 +46,7 @@ from mph.renoise import bridge, mixplan, plan
 THRESHOLDS_DB = tuple(range(-40, -7, 4))
 BOOSTS_DB = tuple(range(0, 19, 3))  # as far as the Maximizer goes (REQ-MST-01)
 TENTH = 10  # settings are rounded to a tenth of a dB
+TRIES = 8  # at a boost and its ceiling, each found from the other
 USUAL = {key: usual for key, (_, _, usual) in score.COMPRESSOR.items() if usual is not None}
 MIX, GLUED = "mix.wav", "glued.wav"  # what reaches the Maximizer, without and with the glue
 
@@ -109,18 +111,18 @@ def _saturates_at(curve: Sequence[Heard]) -> float:
 
 
 def setting_for(curve: Sequence[Heard], loudness: float, ceiling: float, limit: float) -> Found:
-    """The boost and the ceiling that deliver ``loudness`` with true peaks under ``limit``.
-    Peaks between samples go over the ceiling, more so the harder the Maximizer works, so
-    it comes down by what they need, and the boost makes that up."""
-    boosts, lufs = [h.boost for h in curve], [h.lufs for h in curve]
-    most, lower, boost = _saturates_at(curve), 0.0, 0.0
-    for _ in range(4):  # each lowering asks for a little more boost, which asks for less
-        boost = min(float(np.interp(loudness + lower, lufs, boosts)), most)
-        peak = float(np.interp(boost, boosts, [h.true_peak for h in curve]))
-        lower = max(0.0, peak - limit)
-    reached = float(np.interp(boost, boosts, lufs)) - lower
-    down = math.ceil(lower * TENTH - 1e-9) / TENTH
-    return Found(round(boost, 1), round(ceiling - down, 1), reached, reached < loudness - 0.5)
+    """The boost and the ceiling that deliver ``loudness`` with true peaks under ``limit``,
+    from a curve rendered at ``ceiling``. The ceiling moves the whole master once the
+    Maximizer has worked, and peaks between samples go over it, further the harder that
+    works. So it sits as high as they let it, and the boost makes up the rest."""
+    boosts, lufs, peaks = ([getattr(h, k) for h in curve] for k in ("boost", "lufs", "true_peak"))
+    most, boost, at = _saturates_at(curve), 0.0, ceiling
+    for _ in range(TRIES):  # each move of the ceiling asks for another boost, which moves it less
+        boost = min(float(np.interp(loudness - (at - ceiling), lufs, boosts)), most)
+        over = float(np.interp(boost, boosts, peaks)) - ceiling
+        at = math.floor(min(limit - over, 0.0) * TENTH + 1e-9) / TENTH
+    reached = float(np.interp(boost, boosts, lufs)) + at - ceiling
+    return Found(round(boost, 1), at, reached, reached < loudness - 0.5)
 
 
 # --- rendering ------------------------------------------------------------------------
@@ -241,20 +243,23 @@ def maximizers(
     made = desk.run(song)
     to_rate = desk.here.cfg.audio.delivery_sample_rate
     return {
-        before: [heard(b, made[before], made[f"{b:g}-{before}"], to_rate) for b in boosts]
+        before: [
+            heard(replace(own, boost=b), made[before], made[f"{b:g}-{before}"], to_rate)
+            for b in boosts
+        ]
         for before in ways
     }
 
 
-def heard(boost: float, before: audio.Audio, after: audio.Audio, rate: int) -> Heard:
+def heard(own: score.Mastering, before: audio.Audio, after: audio.Audio, rate: int) -> Heard:
     found = audio.levels(after, rate)
     return Heard(
-        boost,
+        own.boost,
         found["integrated_lufs"],
         found["max_short_term_lufs"],
         found["loudness_range_lu"],
         found["true_peak_dbtp"],
-        boost - audio.louder_by(before, after, rate),
+        render.maximizer_held(own, before, after, rate),
     )
 
 
@@ -265,7 +270,7 @@ def said_curve(curve: Sequence[Heard]) -> list[str]:
     head = "    boost    LUFS   loudest 3 s   range   true peak   held off"
     return [head] + [
         f"    {h.boost:5g}  {h.lufs:6.2f}  {h.loudest:12.2f}  {h.span:6.2f}  {h.true_peak:10.2f}"
-        f"  {h.held:9.2f}"
+        f"  {round(h.held, 2) + 0.0:9.2f}"  # and never -0.00
         for h in curve
     ]
 
@@ -322,7 +327,7 @@ def search(args: argparse.Namespace, here: Here) -> str:
             like = take.mastering.compressor or score.Compressor(threshold=0.0, **USUAL)
             took = compressors(desk, like, args.thresholds)
             lines += ["  threshold   takes off the loudest 3 s, dB"]
-            lines += [f"    {t:7g}   {took[t]:6.2f}" for t in args.thresholds]
+            lines += [f"    {t:7g}   {round(took[t], 2) + 0.0:6.2f}" for t in args.thresholds]
             threshold = threshold_for(took, args.glue)
             own = replace(own, compressor=replace(like, threshold=threshold))
         curves = maximizers(desk, own, args.boosts, beside=args.beside and bool(args.glue))

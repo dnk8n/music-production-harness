@@ -9,9 +9,8 @@ accent, released by ``/n_set gate 0``; a slide is an ``/n_set`` of the held
 note's pitch, so nothing retriggers (BM-BASS-01).
 
 A sung note (REQ-BEN-19) also gives its vowel and consonant as numbers.
-Every hit and every note seeds its own random generator, so its noise is
-the same wherever it plays: a drum hit takes one of scsynth's first 64, and
-a note takes one of its own above them for as long as it sounds.
+Every hit and every note seeds a random generator that no other sound uses
+while it sounds, so its noise is the same wherever it plays (REQ-AUD-05).
 
 A clip (spec/components/tracks.md, REQ-TRK-02) is a ``/s_new`` that plays
 the voice's whole recording from the clip's first frame, for as long as the
@@ -33,6 +32,7 @@ import hashlib
 import heapq
 import itertools
 import re
+import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
@@ -59,9 +59,9 @@ from mph.proc import Runner
 MAC_SCSYNTH = f"{SC_APP}/Contents/Resources/scsynth"
 MAC_SCLANG = f"{SC_APP}/Contents/MacOS/sclang"
 FIRST_NODE = 1000
-RANDOM_GENERATORS = 64  # the drums' share: concurrent noisy hits stay well under it
-GENERATORS = 1024  # scsynth's -r: the notes' generators are those above the drums'
-NOTE_ROOM_S = 4.0  # a released note keeps its generator at least this long, for its release
+FIRST_GENERATOR = 1  # generator 0 is the one a synth has that doesn't pick one
+GENERATORS = 1024  # scsynth's -r
+ROOM_S = 4.0  # a hit keeps its generator at least this long, and a note once it is released
 SLICE_FADE_S = 0.001  # click-free slice edges (BM-DRUM-09)
 CLIP_FADE_S = 0.002  # click-free clip cuts (REQ-TRK-02)
 WIRE_BUFFERS = 1024  # the acid voice's additive saw needs more than the default 64
@@ -215,7 +215,7 @@ class Plan:
         return {**own, **dict(event.knobs)} if event else own
 
 
-def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, node: int) -> list[Arg]:
+def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, rid: int) -> list[Arg]:
     choice = plan.choices[index]
     gain = plan.gains[index] if plan.gains else 1.0
     args: list[Arg] = ["out", plan.layout.out(index), "amp", event.velocity * gain]
@@ -227,7 +227,7 @@ def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, node: int) -> 
     if not choice.is_sample:
         if event.slice:  # a break mph plays itself (REQ-BEN-05)
             args += ["slice", event.slice, "step", plan.score.step_s]
-        return [*args, "seed", plan.seed(index), "rid", node % RANDOM_GENERATORS]
+        return [*args, "seed", plan.seed(index), "rid", rid]
     args += ["buf", index]
     if event.clip:
         clip = voice.clips[event.clip - 1]
@@ -245,11 +245,18 @@ def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, node: int) -> 
     return args
 
 
+def _dies_away_s(plan: Plan, index: int, event: Event) -> float:
+    """How long a synth's hit may sound, if its synth has a knob for that."""
+    controls = plan.controls(index, event)
+    return max(controls.get("length", 0.0), controls.get("decay", 0.0))
+
+
 def _cut(plan: Plan, index: int, event: Event, node: int) -> list[Bundle]:
-    """The end of a hit by a synth that stands in for a recording whose ``dur``
-    knob says how long to play: a synth has no such control, so its gate closes
-    then (REQ-BEN-24)."""
-    seconds = dict(event.knobs).get("dur", 0.0)
+    """The end of a synth's hit where the score says how long one plays, with the
+    voice's ``seconds`` or a ``dur`` knob, which a recording's player has as a
+    control: a synth hasn't, so its gate closes then (REQ-BEN-24)."""
+    limit = 0.0 if event.slice else plan.score.voices[index].seconds
+    seconds = dict(event.knobs).get("dur", limit)
     if plan.choices[index].is_sample or not seconds:
         return []
     end = round((event.time_s + seconds) * plan.rate) / plan.rate
@@ -290,13 +297,13 @@ def chord_nodes(node: int, size: int) -> tuple[int, ...]:
 
 
 class Generators:
-    """A random generator of its own for every sounding note, above the drums'
-    (REQ-BEN-19, REQ-AUD-05): taken when the note starts, and free again once
-    its release has ended: NOTE_ROOM_S after its gate closes, or its release
-    if that is longer."""
+    """A random generator of its own for every hit and every note that sounds
+    (REQ-BEN-19, REQ-AUD-05): taken when it starts, and free again once it has died
+    away: ROOM_S after a hit starts or a note's gate closes, or longer if its synth
+    says that it sounds for longer."""
 
     def __init__(self) -> None:
-        self._free = list(range(RANDOM_GENERATORS, GENERATORS))  # a heap
+        self._free = list(range(FIRST_GENERATOR, GENERATORS))  # a heap
         self._later: list[tuple[float, int]] = []  # (free from, generator), a heap
         self._taken: dict[int, int] = {}  # node -> its generator
 
@@ -305,7 +312,7 @@ class Generators:
             heapq.heappush(self._free, heapq.heappop(self._later)[1])
         if not self._free:
             raise RenderError(
-                f"more than {GENERATORS - RANDOM_GENERATORS} notes sound at once at "
+                f"more than {GENERATORS - FIRST_GENERATOR} hits and notes sound at once at "
                 f"{at:.2f} s, and each needs a random generator of its own"
             )
         self._taken[node] = heapq.heappop(self._free)
@@ -313,7 +320,13 @@ class Generators:
 
     def give_back(self, node: int, end: float, release: float = 0.0) -> None:
         """``node``'s gate closes at ``end``, and its sound ``release`` s later."""
-        heapq.heappush(self._later, (end + max(NOTE_ROOM_S, release), self._taken.pop(node)))
+        heapq.heappush(self._later, (end + max(ROOM_S, release), self._taken.pop(node)))
+
+    def lend(self, node: int, at: float, seconds: float) -> int:
+        """A generator for a hit, which sounds for up to ``seconds`` from ``at``."""
+        rid = self.take(node, at)
+        self.give_back(node, at, seconds)
+        return rid
 
 
 def _note(
@@ -436,7 +449,8 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
             for struck in latest.get(target, ())
         ]
         name = plan.choices[n].synthdef
-        args = _hit_args(plan, n, voice, event, node)
+        rid = generators.lend(node, at, _dies_away_s(plan, n, event))
+        args = _hit_args(plan, n, voice, event, rid)
         messages.append(Message("/s_new", (name, node, TAIL, VOICES_GROUP, *args)))
         messages += _duck(plan, event)
         bundles += [Bundle(at, tuple(messages)), *_cut(plan, n, event, node)]
@@ -449,25 +463,21 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
 
 
 def render(runner: Runner, tools: Tools, plan: Plan, events: Sequence[Event], out: Path) -> Path:
-    """Run scsynth NRT; returns the multichannel 32-bit float WAV: two channels a
+    """Run scsynth NRT; returns the multichannel 32-bit float file: two channels a
     voice, then in a mix two for each sidechain target and two for the master
-    (or only the master's two, in a mix's second pass). scsynth cuts a longer
-    file than a WAV holds short without a word, so one stops here (REQ-TRK-06)."""
-    if not plan.layout.fits(plan.rate):
-        raise RenderError(
-            f"{plan.score.id} is too long to render at {plan.rate} Hz: its {plan.channels} "
-            f"channels need {plan.layout.wav_bytes(plan.rate) / 1e9:.1f} GB and a WAV holds "
-            f"{scmix.MAX_WAV_BYTES / 1e9:.1f}; give the score a lower rate of its own, such as "
-            "rate = 48000"
-        )
+    (or only the master's two, in a mix's second pass). scsynth cuts a longer WAV
+    than a WAV can be short without a word, so such a pass is an RF64, which counts
+    in 64 bits (REQ-TRK-06)."""
     out.parent.mkdir(parents=True, exist_ok=True)
+    _has_room(plan, out.parent)
     score_file = out.with_suffix(".osc")
     score_file.write_bytes(encode_score(build(plan, events)))
     memory = scmix.memory_kb(plan.score, plan.rate)
     argv = [tools.scsynth, "-o", str(plan.channels), "-w", str(WIRE_BUFFERS), "-m", str(memory)]
     argv += ["-r", str(GENERATORS)]
     argv += ["-N", str(score_file), "_", str(out)]
-    result = runner.run([*argv, str(plan.rate), "WAV", "float"])
+    kind = "WAV" if plan.layout.fits(plan.rate) else "RF64"
+    result = runner.run([*argv, str(plan.rate), kind, "float"])
     if not result.ok or not out.is_file():
         detail = (result.stderr or result.stdout).strip()[-500:]
         raise RenderError(f"scsynth render failed: {detail}")
@@ -479,6 +489,18 @@ def render(runner: Runner, tools: Tools, plan: Plan, events: Sequence[Event], ou
             f"would be missing sounds; the first said: {missed[0]}"
         )
     return out
+
+
+def _has_room(plan: Plan, folder: Path) -> None:
+    """Whether the disk has room for a pass, and for its parts in files of their own
+    beside it, said before it starts (REQ-TRK-06)."""
+    needed, free = 2 * plan.layout.wav_bytes(plan.rate), shutil.disk_usage(folder).free
+    if needed > free:
+        raise RenderError(
+            f"{plan.score.id} needs {needed / 1e9:.1f} GB of disk to render its {plan.channels} "
+            f"channels at {plan.rate} Hz, and {free / 1e9:.1f} GB is free: make some room first "
+            "(`mph prune` lists the renders that can go)"
+        )
 
 
 def version(runner: Runner, tools: Tools) -> str:

@@ -96,6 +96,16 @@ def test_the_compressor_takes_what_it_is_asked_off_the_loudest_part() -> None:
     assert np.allclose(out[:, 1], 0.4 * out[:, 0])
 
 
+@pytest.mark.req("REQ-MST-01")
+@pytest.mark.req("REQ-MST-10")
+def test_what_is_taken_off_is_read_where_the_mix_was_loudest_going_in() -> None:
+    data = swelling()
+    pressed = data.copy()
+    pressed[4 * RATE : 8 * RATE] *= 10 ** (-20 / 20)  # now the quiet parts are the loudest
+    assert audio.louder_by(data, pressed, RATE) == pytest.approx(-20.0, abs=0.01)
+    assert audio.louder_by(data[:0], pressed[:0], RATE) == 0.0
+
+
 @pytest.mark.req("REQ-MST-10")
 def test_the_compressor_lets_a_hit_through_and_does_not_hear_the_kick() -> None:
     t = np.arange(8 * RATE) / RATE

@@ -10,7 +10,7 @@ its Renoise take does and renders its master, devices and all:
   one delivery step (libsoxr, then dither) to the delivery's rate and bits;
 - **direct**: by Renoise straight to the delivery's rate and bits;
 - the first of them again, to see what two renders of one song differ by;
-- at the delivery's rate in float, to see what Renoise's 24 bits add.
+- at the delivery's rate in float, twice, to see what Renoise's 24 bits add.
 
 It prints how loud each file is and how high its true peaks go, octave by
 octave how far apart the two are and what is left when one is taken from the
@@ -48,7 +48,7 @@ from mph.deliver import deliver
 from mph.renoise import bridge, plan
 
 # The renders asked of Renoise after the warm-up (REQ-REN-03), by what they are for.
-HIGH, AGAIN, DIRECT, FLOAT = "high", "again", "direct", "float"
+HIGH, AGAIN, DIRECT, FLOAT, REPEAT = "high", "again", "direct", "float", "repeat"
 OCTAVES_HZ = (31.5, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
 HEARD_TO_HZ = 20000.0  # an octave's top edge goes no higher
 FFT = 1 << 14  # a third of a second at 48 kHz: an octave from 22 Hz up has bins of its own
@@ -106,6 +106,7 @@ class Compared:
     left: float  # over the whole file, dB against the first
     left_twice: float
     step_error: float  # rms, in steps of the delivery's bits: 0.29 cut off, 0.5 dithered
+    step_twice: float  # the same between two renders in float
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -174,8 +175,8 @@ def compared(files: Mapping[str, np.ndarray], rate: int, bits: int) -> Compared:
     """The two files at the delivery's rate, beside the first one rendered again and the
     direct one in float, so chance and what the bits add can be told apart."""
     frames = min(len(x) for x in files.values())
-    through, again, direct, plain = (
-        files[way][:frames].astype(np.float64) for way in (HIGH, AGAIN, DIRECT, FLOAT)
+    through, again, direct, plain, repeat = (
+        files[way][:frames].astype(np.float64) for way in (HIGH, AGAIN, DIRECT, FLOAT, REPEAT)
     )
     lag = lag_s(through, direct, rate)
     rest = moved(direct, lag, rate) - through
@@ -186,7 +187,9 @@ def compared(files: Mapping[str, np.ndarray], rate: int, bits: int) -> Compared:
         OCTAVES_HZ, *(_in_octaves(p, rate) for p in (own, other, left, left_twice)), strict=True
     )
     level = _db(max(_in_octaves(own, rate)))
-    step = (direct - plain) * 2.0 ** (bits - 1)
+    bit, by_chance = (
+        float(np.sqrt(((x - plain) ** 2).mean())) * 2.0 ** (bits - 1) for x in (direct, repeat)
+    )
     energy = float((through**2).sum()) or 1.0
     return Compared(
         measured(through, rate),
@@ -204,7 +207,8 @@ def compared(files: Mapping[str, np.ndarray], rate: int, bits: int) -> Compared:
         ),
         _db(float((rest**2).sum()) / energy),
         _db(float((twice**2).sum()) / energy),
-        float(np.sqrt((step**2).mean())),
+        bit,
+        by_chance,
     )
 
 
@@ -219,6 +223,7 @@ def wanted(work: Path, delivery: config.AudioPolicy) -> dict[str, dict[str, Any]
         AGAIN: {"file": str(work / "again-high.wav")},
         DIRECT: {"file": str(work / "direct.wav"), "bits": delivery.delivery_bit_depth, **out},
         FLOAT: {"file": str(work / "direct-float.wav"), **out},
+        REPEAT: {"file": str(work / "again-float.wav"), **out},
     }
 
 
@@ -268,9 +273,21 @@ def rendered(here: Here, setup: render.Setup, tools: sc.Tools | None) -> dict[st
 # --- saying it ------------------------------------------------------------------------
 
 
+def said_step(found: Compared, bits: int) -> str:
+    """What Renoise's own step from float to whole numbers adds, in words."""
+    error, chance = found.step_error, found.step_twice
+    level = 20 * math.log10(error or 1e-9) - 20 * math.log10(2.0 ** (bits - 1))
+    if 2 * chance > error:
+        how = f"but two files in float differ by {chance:.2f}, so that may be chance"
+    elif error > 1:
+        how = f"a noise of its own, where a plain dither adds {DITHERED:.2f}"
+    else:
+        how = "cut off" if abs(error - CUT) < abs(error - DITHERED) else "dithered"
+    return f"  the direct file's {bits} bits add {error:.2f} of a step ({level:.0f} dBFS): {how}"
+
+
 def said(found: Compared, bits: int) -> str:
-    a, b, error = found.through, found.direct, found.step_error
-    how = "cut off" if abs(error - CUT) < abs(error - DITHERED) else "dithered"
+    a, b = found.through, found.direct
     lines = [
         "                   through mph    direct",
         f"  loudness, LUFS   {a.integrated_lufs:11.2f} {b.integrated_lufs:9.2f}",
@@ -288,8 +305,7 @@ def said(found: Compared, bits: int) -> str:
             *lines,
             f"  all of it {'':29}{found.left:6.1f} {found.left_twice:8.1f}",
             "",
-            f"  the direct file's {bits} bits add {error:.2f} of a step"
-            + (f": {how}" if error < 1 else ", so two renders differ by more than the step"),
+            said_step(found, bits),
         ]
     )
 

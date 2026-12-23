@@ -179,13 +179,13 @@ class Rendered:
     # Rendered again, to compare with ``steady`` if there is one, else the master. A trial
     # renders its master once, and has no stems and no templates (REQ-BEN-26).
     again: audio.Audio | None = None
-    stems: dict[str, audio.Audio] = field(default_factory=dict)
-    reference: dict[str, audio.Audio] = field(default_factory=dict)  # a voice's own templates
+    stems: audio.Parts = field(default_factory=audio.Parts)
+    reference: audio.Parts = field(default_factory=audio.Parts)  # each voice's own templates
     templates: list[Event] = field(default_factory=list)
     tools: dict[str, str] = field(default_factory=dict)
     files: dict[str, str] = field(default_factory=dict)  # extra files for the report
     extra_checks: list[checks.Check] = field(default_factory=list)  # engine-specific
-    dry: dict[str, audio.Audio] = field(default_factory=dict)  # sidechain targets, unducked
+    dry: audio.Parts = field(default_factory=audio.Parts)  # sidechain targets, unducked
     releases: dict[str, float] = field(default_factory=dict)  # a plug-in voice's, as it rang
     sounds: dict[str, dict[str, object]] = field(default_factory=dict)  # a plug-in voice's kit
     steady: audio.Audio | None = None  # the master without the voices that play by chance
@@ -251,20 +251,26 @@ def _onsets(own: Sequence[Event]) -> list[Event]:
     return [e for e in own if not (e.pitch and _slid_into(own, e))]
 
 
-def _timed(own: Sequence[Event], release_s: float) -> list[Event]:
-    """The onsets the timing check matches (REQ-BEN-01): all but notes that
-    start while the voice's note before is still sounding, held or in its
-    release. That note covers their start, and a steady pitch looks the same a
-    period later, so a match there would measure the note before, not the
-    engine."""
+def _timed(voice: Voice, own: Sequence[Event], release_s: float) -> list[Event]:
+    """The onsets the timing check matches (REQ-BEN-01): all but those the voice's
+    sound before them covers, held or in its release. A steady pitch looks the same a
+    period later, and a hit that fades in for as long as a match listens is under
+    whatever still plays, so a match there would measure the sound before, not the
+    engine. A hit that starts at once is heard over the one before."""
     found = []
-    sounding = -math.inf  # until when the voice's notes so far sound
+    sounding = -math.inf  # until when the voice's notes or hits so far sound
     for event in sorted(own, key=lambda e: e.time_s):
-        onset = not (event.pitch and _slid_into(own, event))
-        if onset and (not event.pitch or event.time_s >= sounding - LEGATO_SLACK_S):
-            found.append(event)
+        controls = {**dict(voice.params), **dict(event.knobs)}
         if event.pitch:
-            sounding = max(sounding, event.time_s + event.length_s + release_s)
+            onset, covered = not _slid_into(own, event), True
+            lasts = event.length_s + release_s
+        else:
+            onset, covered = True, controls.get("attack", 0.0) >= audio.TEMPLATE_MAX_S
+            limit = controls.get("dur", voice.seconds) or math.inf  # 0: all of the recording
+            lasts = limit + controls.get("release", 0.0)
+        if onset and not (covered and event.time_s < sounding - LEGATO_SLACK_S):
+            found.append(event)
+        sounding = max(sounding, event.time_s + lasts)
     return found
 
 
@@ -376,18 +382,14 @@ def spaced_templates(
 
 
 def _template(
-    stems: dict[str, audio.Audio],
-    templates: Sequence[Event],
-    voice: str,
-    kind: Kind,
-    rate: int,
+    heard: audio.Audio, templates: Sequence[Event], voice: str, kind: Kind, rate: int
 ) -> audio.Audio:
-    """One of a voice's sounds alone: up to TEMPLATE_GAP_S of it, or until its
-    next one starts."""
+    """One of a voice's sounds alone, from its templates as ``heard``: up to
+    TEMPLATE_GAP_S of it, or until its next one starts."""
     hit = next(e for e in templates if e.voice == voice and e.kind == kind)
     later = [e.time_s - hit.time_s for e in templates if e.voice == voice and e.time_s > hit.time_s]
     start = hit.sample(rate)
-    return stems[voice][start : start + round(min(TEMPLATE_GAP_S, *later, math.inf) * rate)]
+    return heard[start : start + round(min(TEMPLATE_GAP_S, *later, math.inf) * rate)]
 
 
 # --- measuring ------------------------------------------------------------------------
@@ -397,8 +399,8 @@ def _matched(
     score: Score,
     found: Sequence[Event],
     *,
-    stems: dict[str, audio.Audio],
-    reference: dict[str, audio.Audio],
+    stems: Mapping[str, audio.Audio],
+    reference: Mapping[str, audio.Audio],
     templates: Sequence[Event],
     rate: int,
     releases: Mapping[str, float],
@@ -406,25 +408,45 @@ def _matched(
 ) -> tuple[dict[str, list[audio.Match]], dict[str, float]]:
     """Each templated voice's hits found in its stem (REQ-BEN-01), and its
     templates' peak. A voice whose plug-in plays by chance has no hits found:
-    its notes start anywhere in their cycle (REQ-REN-15)."""
+    its notes start anywhere in their cycle (REQ-REN-15). Its stem and its
+    templates are read once each, from their files (REQ-TRK-06)."""
     matches: dict[str, list[audio.Match]] = {}
     peaks: dict[str, float] = {}
     for voice in _templated(score):
         own = [e for e in found if e.voice == voice.name]
-        timed = _timed(own, releases.get(voice.name, 0.0))
+        timed = _timed(voice, own, releases.get(voice.name, 0.0))
         times = [e.time_s for e in own]
         if voice.name not in by_chance:
             matches[voice.name] = []
+        if not timed:
+            continue
+        alone, stem = reference[voice.name], stems[voice.name]
         for kind in sorted({e.kind for e in timed}):
-            tpl = _template(reference, templates, voice.name, kind, rate)
+            tpl = _template(alone, templates, voice.name, kind, rate)
             peaks[voice.name] = max(peaks.get(voice.name, 0.0), float(np.abs(tpl).max()))
             if voice.name in by_chance:
                 continue
             group = [e for e in timed if e.kind == kind]
-            matches[voice.name] += audio.match_hits(
-                stems[voice.name], tpl, group, rate, voice_times=times
-            )
+            matches[voice.name] += audio.match_hits(stem, tpl, group, rate, voice_times=times)
     return matches, peaks
+
+
+def _accents(
+    reference: Mapping[str, audio.Audio], templates: Sequence[Event], voice: str, rate: int
+) -> list[tuple[audio.Audio, audio.Audio]]:
+    """Each accented note a voice plays, and the same note unaccented, both with its
+    knobs at rest, where the score sets them (REQ-BEN-24)."""
+    accented = [t for t in templates if t.voice == voice and t.accent and not t.knobs]
+    if not accented:
+        return []
+    alone = reference[voice]
+    return [
+        (
+            _template(alone, templates, voice, t.kind, rate),
+            _template(alone, templates, voice, replace(t, accent=False).kind, rate),
+        )
+        for t in accented
+    ]
 
 
 def _leaving_out(check: checks.Check, untimed: Sequence[str]) -> checks.Check:
@@ -441,8 +463,8 @@ def measure(
     score: Score,
     found: Sequence[Event],
     *,
-    stems: dict[str, audio.Audio],
-    reference: dict[str, audio.Audio],
+    stems: Mapping[str, audio.Audio],
+    reference: Mapping[str, audio.Audio],
     templates: Sequence[Event],
     rate: int,
     as_scored: bool = True,
@@ -480,17 +502,8 @@ def measure(
         own = [e for e in found if e.voice == voice.name]
         # A voice that plays by chance plays each template its own way, so an
         # accented note can't be told from its plain twin by them (REQ-REN-15).
-        pairs = [
-            (
-                _template(reference, templates, voice.name, t.kind, rate),
-                _template(reference, templates, voice.name, replace(t, accent=False).kind, rate),
-            )
-            for t in templates
-            if t.voice == voice.name
-            and t.accent
-            and voice.name not in by_chance
-            and not t.knobs  # at rest, where the score sets them (REQ-BEN-24)
-        ]
+        chancy = voice.name in by_chance
+        pairs = [] if chancy else _accents(reference, templates, voice.name, rate)
         # Declared variants push controls to the ends of their range, where an accent
         # needn't get brighter (the filter is already open), so only the controls as
         # scored are held to it.
@@ -501,8 +514,8 @@ def measure(
             round(score.step_s * NOTE_PART * rate),
             brighter=as_scored,
         )
-        slid = [e for e in own if _slid_into(own, e)]
-        found_checks += checks.slides(voice.name, stems[voice.name], slid, rate)
+        if slid := [e for e in own if _slid_into(own, e)]:
+            found_checks += checks.slides(voice.name, stems[voice.name], slid, rate)
     for voice in score.voices:
         if voice.slices:
             edges = slice_edges(score, [e for e in found if e.voice == voice.name])
@@ -584,36 +597,38 @@ def _fit(data: audio.Audio, frames: int) -> audio.Audio:
 
 def _passes(
     runner: Runner, tools: sc.Tools, setup: Setup
-) -> tuple[dict[str, audio.Audio], dict[str, audio.Audio], audio.Audio, audio.Audio]:
+) -> tuple[audio.Parts, audio.Parts, audio.Audio, audio.Audio]:
     """The stems, the sidechain's targets before their dip, the master, and the
     master again. A mix renders in two passes (REQ-MIX-04); otherwise the
     master is the stems' sum, and the targets are rendered again with the
-    sidechain bypassed (REQ-BEN-12)."""
+    sidechain bypassed (REQ-BEN-12). Each part goes from its pass to a file of
+    its own (REQ-TRK-06)."""
     score, plan, found, work = setup.score, setup.plan, setup.found, setup.folder / "work"
     names = [v.name for v in score.voices]
-    rendered, _ = audio.read(sc.render(runner, tools, plan, found, work / "render.wav"))
-    stems = audio.split(rendered, names)
+    first = sc.render(runner, tools, plan, found, work / "render.wav")
+    stems = audio.in_folder(setup.folder / "stems", names)
     if not score.mixed:
-        again, _ = audio.read(sc.render(runner, tools, plan, found, work / "again.wav"))
-        dry = _bypassed(runner, tools, setup)
-        return stems, dry, audio.mixdown(stems), audio.mixdown(audio.split(again, names))
-    layout = plan.layout
-    dry = audio.split(rendered[:, 2 * len(names) :], layout.targets)  # after the stems
-    master = rendered[:, layout.master_out : layout.master_out + 2]
+        audio.apart(first, stems.paths)
+        again = audio.in_folder(work / "again", names)
+        audio.apart(sc.render(runner, tools, plan, found, work / "again.wav"), again.paths)
+        return stems, _bypassed(runner, tools, setup), audio.mixdown(stems), audio.mixdown(again)
+    dry, master = audio.in_folder(work / "dry", plan.layout.targets), work / "master.wav"
+    audio.apart(first, [*stems.paths, *dry.paths, master])  # as the pass's channels run
     second = replace(plan, master_only=True)
-    again, _ = audio.read(sc.render(runner, tools, second, found, work / "again.wav"))
-    return stems, dry, master, again
+    over = sc.render(runner, tools, second, found, work / "again.wav")
+    return stems, dry, audio.read(master)[0], audio.read(over)[0]
 
 
 def _trial(runner: Runner, tools: sc.Tools, setup: Setup) -> audio.Audio:
     """A trial's one pass: its master, with no stem kept (REQ-BEN-26). A score with
     no mix has no master strip, so its voices are rendered apart and added up."""
     messages, plan = _master_pass(setup)
-    path = messages.with_suffix(".wav")
-    rendered, _ = audio.read(sc.render(runner, tools, plan, setup.found, path))
+    path = sc.render(runner, tools, plan, setup.found, messages.with_suffix(".wav"))
     if setup.score.mixed:
-        return rendered
-    return audio.mixdown(audio.split(rendered, [v.name for v in setup.score.voices]))
+        return audio.read(path)[0]
+    voices = audio.in_folder(path.parent / "voices", [v.name for v in setup.score.voices])
+    audio.apart(path, voices.paths)
+    return audio.mixdown(voices)
 
 
 def _render_supercollider(
@@ -645,25 +660,25 @@ def _render_supercollider(
 
 def _references(
     runner: Runner, tools: sc.Tools, plan: sc.Plan, templates: Sequence[Event], work: Path
-) -> dict[str, audio.Audio]:
+) -> audio.Parts:
     """Every voice's templates, rendered: in one pass, but for the voices whose
     knobs turn, whose hundreds would make every other voice's file as long
     (REQ-BEN-24), so each of those has a pass of its own."""
     score = plan.score
     turned = [v.name for v in score.voices if v.knobs]
     together = [t for t in templates if t.voice not in turned]
-    found = {}
+    found = audio.in_folder(work / "templates", [v.name for v in score.voices])
     if together or not turned:
         whole = replace(plan, score=template_score(score, together))
         file = sc.render(runner, tools, whole, together, work / "templates.wav")
-        found = audio.split(audio.read(file)[0], [v.name for v in score.voices])
+        audio.apart(file, found.paths)
+    passes = {}
     for name in turned:
         own = [t for t in templates if t.voice == name]
         alone = plan.alone(name)
         alone = replace(alone, score=template_score(alone.score, own))
-        file = sc.render(runner, tools, alone, own, work / f"templates-{name}.wav")
-        found[name] = audio.split(audio.read(file)[0], [name])[name]
-    return found
+        passes[name] = sc.render(runner, tools, alone, own, work / f"templates-{name}.wav")
+    return audio.Parts(passes).over(found)
 
 
 def _master_pass(setup: Setup) -> tuple[Path, sc.Plan]:
@@ -676,26 +691,20 @@ def _master_pass(setup: Setup) -> tuple[Path, sc.Plan]:
     return work / "render.osc", setup.plan
 
 
-def _bypassed(runner: Runner, tools: sc.Tools, setup: Setup) -> dict[str, audio.Audio]:
+def _bypassed(runner: Runner, tools: sc.Tools, setup: Setup) -> audio.Parts:
     """The sidechain's targets rendered again with the sidechain bypassed."""
-    score, plan = setup.score, setup.plan
+    score, plan, work = setup.score, setup.plan, setup.folder / "work"
     chain = score.sidechain
     if chain is None or not chain.active:
-        return {}
+        return audio.Parts()
     bypassed = replace(plan, score=replace(score, sidechain=replace(chain, depth_db=0.0)))
-    out = setup.folder / "work" / "dry.wav"
-    rendered = audio.split(
-        audio.read(sc.render(runner, tools, bypassed, setup.found, out))[0],
-        [v.name for v in score.voices],
-    )
-    return {name: rendered[name] for name in chain.targets}
+    voices = audio.in_folder(work / "dry", [v.name for v in score.voices])
+    audio.apart(sc.render(runner, tools, bypassed, setup.found, work / "dry.wav"), voices.paths)
+    return audio.in_folder(work / "dry", chain.targets)
 
 
 def _ducking(
-    setup: Setup,
-    stems: dict[str, audio.Audio],
-    dry: dict[str, audio.Audio],
-    by_chance: Sequence[str] = (),
+    setup: Setup, stems: audio.Parts, dry: audio.Parts, by_chance: Sequence[str] = ()
 ) -> list[checks.Check]:
     """REQ-BEN-12: the dip, measured as the ducked targets against the targets
     before it, and in the whole mix when it is there to pump. In a mix the
@@ -718,10 +727,10 @@ def _ducking(
         return found
     # The whole mix, ducked and as bypass would have it, weighted as loudness is,
     # after the hits where a target sounds, without the vocals riding on top.
-    music = {name: stem for name, stem in stems.items() if name not in riding(score)}
-    ducked = audio.k_weighted(audio.mixdown(music), plan.rate)
-    bypass = audio.k_weighted(audio.mixdown({**music, **dry}), plan.rate)
-    heard = audio.mixdown({t: dry[t] for t in targets})
+    music = [name for name in stems if name not in riding(score)]
+    ducked = audio.k_weighted(audio.mixdown(stems, music), plan.rate)
+    bypass = audio.k_weighted(audio.mixdown(dry.over(stems), music), plan.rate)
+    heard = audio.mixdown(dry, targets)
     under, after = (
         audio.window_changes(
             ducked, bypass, hits, rate=plan.rate, start_s=lo, end_s=hi, heard=heard
@@ -926,15 +935,15 @@ def synth_samples(runner: Runner, tools: sc.Tools, setup: Setup) -> dict[str, so
         return {}
     end = max(at + span for found in windows.values() for _, at, span in found)
     solo = replace(plan, score=replace(template_score(score, notes), tail_s=end), gains=())
-    out = setup.folder / "work" / "samples.wav"
-    stems = audio.split(
-        audio.read(sc.render(runner, tools, solo, notes, out))[0], [v.name for v in score.voices]
-    )
-    out.unlink(missing_ok=True)
-    return {
+    work = setup.folder / "work"
+    stems = audio.in_folder(work / "samples", [v.name for v in score.voices])
+    audio.apart(sc.render(runner, tools, solo, notes, work / "samples.wav"), stems.paths)
+    synths = {
         name: _sampled(setup, name, found, stems[name], order=sung[name], timing=timing[name])
         for name, found in windows.items()
     }
+    shutil.rmtree(work / "samples")
+    return synths
 
 
 def _sampled(
@@ -1478,15 +1487,21 @@ def _render_renoise(
     if not stems:
         return trial
     long = round(template_score(score, templates).length_s * setup.rate)
-    parts = {v.name: take(f"stem-{v.name}.wav", frames) for v in score.voices}
-    dry = {name: take(f"dry-{name}.wav", frames) for name in _ducked(score)}
+
+    def parts(folder: Path, files: Mapping[str, str], length: int) -> audio.Parts:
+        return audio.kept(((n, take(f, length)) for n, f in files.items()), folder, setup.rate)
+
+    voices = {v.name: f"stem-{v.name}.wav" for v in score.voices}
+    stem = parts(setup.folder / "stems", voices, frames)
+    dry = parts(work / "dry", {name: f"dry-{name}.wav" for name in _ducked(score)}, frames)
+    alone = {name: _template_file(name) for name in _template_voices(templates)}
     return replace(
         trial,
         again=take("again.wav", frames),
-        stems=parts,
-        reference={v: take(_template_file(v), long) for v in _template_voices(templates)},
+        stems=stem,
+        reference=parts(work / "templates", alone, long),
         templates=templates,
-        extra_checks=_ducking(setup, parts, dry, plugged.chance),
+        extra_checks=_ducking(setup, stem, dry, plugged.chance),
         dry=dry,
         steady=take("steady.wav", frames) if null_apart(score, plugged.chance) else None,
     )
@@ -1612,15 +1627,15 @@ def clip_rates(score: Score, choices: Sequence[kit.Choice]) -> dict[str, int]:
     return found
 
 
-def clip_checks(setup: Setup, stems: dict[str, audio.Audio]) -> list[checks.Check]:
+def clip_checks(setup: Setup, stems: Mapping[str, audio.Audio]) -> list[checks.Check]:
     """Each cue against the recording itself, near its start and its end: where
     it lines up, and how far the stem cancels against it (REQ-TRK-02)."""
     found: list[checks.Check] = []
     for voice in (v for v in setup.score.voices if v.clips):
-        native = setup.plan.clip_rates[voice.name]
+        native, stem = setup.plan.clip_rates[voice.name], stems[voice.name]
         heard = []
         for play in (p for p in plays(setup.score) if p.voice == voice.name):
-            heard += _cue_heard(setup, voice, play, stems[voice.name], native)
+            heard += _cue_heard(setup, voice, play, stem, native)
         found += checks.clips(voice.name, heard)
     return found
 
@@ -1721,7 +1736,7 @@ def _mastered(
     Renoise take's keeps the master from before the Maximizer (REQ-AUD-05)."""
     steady = rendered.master if rendered.steady is None else rendered.steady
     if engine == "renoise" or own.loudness is None:
-        worked = Worked(held_db=_maximizer_held(rendered, own, rate))
+        worked = Worked(held_db=_held_in_renoise(rendered, own, rate))
         if own.mono_below:
             summed = mastering.mono_below(rendered.master, rate, own.mono_below)
             rendered = replace(rendered, master=summed, steady=steady)
@@ -1740,14 +1755,20 @@ def _mastered(
     return replace(rendered, master=made.audio, steady=steady), Worked(made, glued, held)
 
 
-def _maximizer_held(rendered: Rendered, own: Mastering, rate: int) -> float | None:
-    """What Renoise's Maximizer took off the loudest three seconds (REQ-MST-01): its
-    boost, less how much louder they came out of it than they went in. What went in is
-    the null test's render, which only a render in full has, and which leaves out a
-    voice that plays by chance: then there is nothing to hold the master against."""
+def maximizer_held(own: Mastering, before: audio.Audio, after: audio.Audio, rate: int) -> float:
+    """What Renoise's Maximizer took off the three seconds that were loudest going in
+    (REQ-MST-01): its boost and its ceiling, which turns the whole master down once the
+    limiting is done, less how much louder they came out."""
+    return own.boost + own.ceiling - audio.louder_by(before, after, rate)
+
+
+def _held_in_renoise(rendered: Rendered, own: Mastering, rate: int) -> float | None:
+    """What a take's Maximizer took off, where that is known. What went into it is the
+    null test's render, which only a render in full has, and which leaves out a voice
+    that plays by chance: then there is nothing to hold the master against."""
     if rendered.steady is None or rendered.chance:
         return None
-    return own.boost - audio.louder_by(rendered.steady, rendered.master, rate)
+    return maximizer_held(own, rendered.steady, rendered.master, rate)
 
 
 def _mastering_report(score: Score, engine: str, worked: Worked) -> dict[str, object]:
@@ -1887,7 +1908,7 @@ def _part_checks(setup: Setup, rendered: Rendered, variant: Variant) -> list[che
     found = measure(
         score,
         setup.found,
-        stems={**rendered.stems, **rendered.dry},  # note timing, before any ducking
+        stems=rendered.dry.over(rendered.stems),  # note timing, before any ducking
         reference=rendered.reference,
         templates=rendered.templates,
         rate=setup.rate,
@@ -1944,9 +1965,8 @@ def run(
     if score.mastering is not None:
         rendered, worked = _mastered(rendered, score.mastering, chosen, rate, cfg.audio)
     limited = worked.limited
-    shutil.rmtree(folder / "stems", ignore_errors=True)  # a render in full may have been here
-    for name, stem in rendered.stems.items():
-        audio.write_float(folder / "stems" / f"{name}.wav", stem, rate)
+    if not stems:  # a render in full may have been here
+        shutil.rmtree(folder / "stems", ignore_errors=True)
     audio.write_float(folder / "master.wav", rendered.master, rate)
     found_checks = []
     if stems:

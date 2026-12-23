@@ -61,6 +61,7 @@ def test_a_late_and_darker_file_is_told_apart_from_a_step_of_bits(paths: ModuleT
         paths.HIGH: through,
         paths.AGAIN: through + 1e-7 * music()[::-1],
         paths.FLOAT: direct,
+        paths.REPEAT: direct + 1e-9 * through,
         paths.DIRECT: stepped(direct, 24, dither=True),
     }
     found = paths.compared(files, RATE, 24)
@@ -76,8 +77,15 @@ def test_a_late_and_darker_file_is_told_apart_from_a_step_of_bits(paths: ModuleT
     files[paths.DIRECT] = stepped(direct, 24, dither=False)
     cut = paths.compared(files, RATE, 24)
     assert cut.step_error == pytest.approx(paths.CUT, abs=0.01)
-    assert "24 bits add 0.29 of a step: cut off" in paths.said(cut, 24)
-    assert "24 bits add 0.50 of a step: dithered" in paths.said(found, 24)
+    assert "24 bits add 0.29 of a step (-149 dBFS): cut off" in paths.said(cut, 24)
+    assert "24 bits add 0.50 of a step (-144 dBFS): dithered" in paths.said(found, 24)
+    # Noise nine steps deep is a dither of Renoise's own, unless two float files differ so too.
+    noisy = 9.0 * 2.0**-23 * np.random.default_rng(5).standard_normal(direct.shape)
+    files[paths.DIRECT] = direct + noisy
+    own = paths.said(paths.compared(files, RATE, 24), 24)
+    assert "add 9.0" in own and "a noise of its own, where a plain dither adds 0.50" in own
+    files[paths.REPEAT] = direct + noisy[::-1]
+    assert "two files in float differ by 9.0" in paths.said(paths.compared(files, RATE, 24), 24)
 
 
 @pytest.mark.lua
@@ -101,6 +109,7 @@ def test_a_song_goes_out_both_ways_and_the_pair_is_there_to_hear_blind(
         ("again-high.wav", None, None),
         ("direct.wav", RATE, 24),
         ("direct-float.wav", RATE, None),
+        ("again-float.wav", RATE, None),
     ]
     assert "through mph" in text and "kept in" in text
     (kept,) = (cfg.data_dir / "renders").rglob("paths.json")

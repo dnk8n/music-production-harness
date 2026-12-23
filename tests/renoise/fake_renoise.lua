@@ -60,12 +60,14 @@ local function db(value) -- a linear gain
   return string.format("%.3f dB", 20 * math.log10(value))
 end
 
-local function decibels(value) -- already in dB, as the Maximizer's and the Bus Compressor's are
+local function decibels(value) -- already in dB, as the Maximizer's are
   return string.format("%.3f dB", value)
 end
 
-local function to_one(value) -- a compressor's ratio
-  return string.format("%.3f :1", value)
+local function rounded(format) -- as the Bus Compressor shows its own
+  return function(value)
+    return string.format(format, value)
+  end
 end
 
 local function plain_ms(value) -- already in ms
@@ -201,12 +203,12 @@ local DEVICES = {
   -- As Renoise 3.5.4 lists it (Dean's Mac, 2026-12-23).
   ["Audio/Effects/Native/Bus Compressor"] = function()
     return {
-      { "Threshold", -60, 0, -12, 0, decibels },
-      { "Ratio", 1, 20, 1.25, 0, to_one },
-      { "Attack", 0.1, 1000, 0.5, 0, plain_ms },
-      { "Release", 1, 2000, 50, 0, plain_ms },
-      { "Makeup", 0, 30, 0, 0, decibels },
-      { "Knee", 0, 30, 10, 0, decibels },
+      { "Threshold", -60, 0, -12, 0, rounded("%.2f dB") },
+      { "Ratio", 1, 20, 1.25, 0, rounded("%.3f :1") },
+      { "Attack", 0.1, 1000, 0.5, 0, rounded("%.2f ms") },
+      { "Release", 1, 2000, 50, 0, rounded("%.2f ms") },
+      { "Makeup", 0, 30, 0, 0, rounded("%.2f dB") },
+      { "Knee", 0, 30, 10, 0, rounded("%.2f dB") },
     }
   end,
   -- As Renoise 3.5.4 lists it (renoise-check, 2026-12-12).

@@ -214,6 +214,35 @@ def test_float_stems_are_plain_and_reproducible(tmp_path: Path) -> None:
     assert np.allclose(audio.mixdown(stems), stem * 3)
 
 
+@pytest.mark.req("REQ-TRK-06")
+def test_a_passs_parts_go_into_files_of_their_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audio, "APART_FRAMES", 1000)  # in many pieces, the last one short
+    noise = np.random.default_rng(1).uniform(-1, 1, (48_123, 6)).astype(np.float32)
+    whole = tmp_path / "whole.wav"
+    soundfile.write(str(whole), noise, 48000, format="RF64", subtype="FLOAT")
+    parts = audio.in_folder(tmp_path / "parts", ["kick", "bass"])
+    audio.apart(whole, [*parts.paths, tmp_path / "master.wav"])
+    assert not whole.exists()  # they hold all of it
+    for n, path in enumerate([*parts.paths, tmp_path / "master.wav"]):
+        audio.write_float(tmp_path / "as.wav", noise[:, 2 * n : 2 * n + 2], 48000)
+        assert path.read_bytes() == (tmp_path / "as.wav").read_bytes()
+    # They read as a mapping, each from its file when it is asked for.
+    assert (list(parts), len(parts), "bass" in parts) == (["kick", "bass"], 2, True)
+    assert np.array_equal(parts["bass"], noise[:, 2:4])
+    assert np.array_equal(audio.mixdown(parts), noise[:, :2] + noise[:, 2:4])
+    assert np.array_equal(audio.mixdown(parts, ["bass"]), parts["bass"])
+    ducked = audio.kept([("bass", noise[:, 4:6])], tmp_path / "ducked", 48000)
+    over = ducked.over(parts)
+    assert list(over) == ["kick", "bass"]
+    assert np.array_equal(over["bass"], noise[:, 4:6])
+    assert np.array_equal(over["kick"], parts["kick"])
+    soundfile.write(str(whole), noise, 48000, format="WAV", subtype="FLOAT")
+    with pytest.raises(ValueError, match=r"whole\.wav has 6 channels, not 4"):
+        audio.apart(whole, parts.paths)
+
+
 # --- delivery -------------------------------------------------------------------------
 
 

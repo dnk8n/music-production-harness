@@ -277,12 +277,12 @@ def test_the_bus_compressor_sits_between_the_strip_and_the_maximizer(tmp_path: P
         ("Maximizer", MAXIMIZER, True),
     ]
     glue = shows(built, 4, "Bus Compressor")
-    assert (glue["Threshold"], glue["Makeup"]) == ("-18.000 dB", "1.000 dB")
+    assert (glue["Threshold"], glue["Makeup"]) == ("-18.00 dB", "1.00 dB")
     assert glue["Ratio"].endswith(" :1")  # as Renoise shows it: read as no plain number
     assert number(glue["Ratio"]) == pytest.approx(2.0, abs=0.01)  # what it has unless set
     assert number(glue["Attack"]) == pytest.approx(30.0, abs=0.5)
     assert number(glue["Release"]) == pytest.approx(250.0, abs=1.0)
-    assert glue["Knee"] == "10.000 dB"  # Renoise's own
+    assert glue["Knee"] == "10.00 dB"  # Renoise's own
     assert shows(built, 4, "Maximizer")["Boost"] == "4.500 dB"
 
 

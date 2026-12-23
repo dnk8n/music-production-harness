@@ -416,9 +416,10 @@ mastering and delivery issues (#10, #91, #94, #105) solved in the same pull requ
 Soon after: "except for final delivery don't render stems/parts because they are so
 time consuming."
 
-**What cold was.** Measured beside the free remix and a record that Dean plays, Acid
-clave had 4 to 5 dB less low end, mids 5 to 7 dB narrower, and fell 10 to 16 dB further
-between hits: it had drums and a 303, and nothing held
+**What cold was.** Measured beside both remixes, which Dean loves, and a record Dean
+plays, Acid clave fell 23 dB between its hits where they fall 15 to 17, in every
+octave, and had the narrowest mids: it had drums and a 303, and nothing held. Its low
+end was as light as the remixes' Renoise masters, so that wasn't it
 ([research/warmth-and-depth.md](research/warmth-and-depth.md), with what the makers of
 "Chime", "Pacific State" and others say they did). So part of the answer is in the parts:
 a brief's track says when its fullest section has no floor, nothing held or nothing on

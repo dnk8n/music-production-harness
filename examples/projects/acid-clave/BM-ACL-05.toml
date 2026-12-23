@@ -16,8 +16,8 @@ seed = 6
 sections = [
   { name = "dusk", bars = [1, 8], play = ["place", "far", "crackle", "hum", "cello", "vocal"] },
   { name = "pulse", bars = [9, 16], play = ["place", "kick", "snare", "shaker"] },
-  { name = "hands", bars = [17, 32], play = ["kick", "snare", "shaker", "conga", "clave", "kalimba", "congas", "sub"] },
-  { name = "acid", bars = [33, 48], play = ["kick", "snare", "chh", "shaker", "conga", "clave", "kalimba", "congas", "sub", "bass", "acid", "vocal", "tom"] },
+  { name = "hands", bars = [17, 32], play = ["place", "kick", "snare", "shaker", "conga", "clave", "kalimba", "congas", "sub"] },
+  { name = "acid", bars = [33, 48], play = ["place", "kick", "snare", "chh", "shaker", "conga", "clave", "kalimba", "congas", "sub", "bass", "acid", "vocal", "tom"] },
   { name = "wonder", bars = [49, 64], play = ["kick", "snare", "chh", "ohh", "shaker", "conga", "clave", "kalimba", "congas", "tamb", "sub", "bass", "acid", "strings_a", "strings_b", "vocal_wonder", "tom"] },
   { name = "air", bars = [65, 80], play = ["place", "shaker_air", "bell", "kalimba", "hum", "acid", "cello_air", "strings_a", "strings_b", "violin", "bass"] },
   { name = "bloom", bars = [81, 96], play = ["kick", "snare", "chh", "ohh", "shaker", "conga", "clave", "congas", "tamb", "sub_bloom", "bass_bloom", "acid", "cello_air", "strings_a", "strings_b", "keys_a", "keys_b", "kalimba", "tom"] },
@@ -34,7 +34,7 @@ sections = [
 # sound/place/rain-at-a-window (405ef74f18e2abc3, not rated yet, made: by an agent at
 # level 3, for Acid clave (issue #79)); the recording is Light rain on street.wav by
 # BonnyOrbit, https://freesound.org/s/380651/ (cc0); fitted: its strip as the brief
-# turns it: level turning between -20 and 0.
+# turns it: level turning between -14 and 0.
 [voices.place]
 grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 15
@@ -43,7 +43,7 @@ sound = { hash = "adaace1d891159a7ae6f21af7c2d76dde87f597f429da4630565dad2ea5666
 mix = { highpass = 140, width = 1.4 }
 
 [voices.place.automate]
-level = [[1, 0], [9, 0], [17, -20], [65, -20], [65, 0], [81, 0]]
+level = [[1, 0], [9, 0], [17, -6], [41, -6], [49, -14], [65, -14], [65, 0], [81, 0]]
 
 # far: pattern/far/under-eight-bars (e746f0c752378770, not rated yet, made: by an agent
 # at level 3, for Acid clave (issue #79)); its sound is sound/far/a-train-in-the-night
@@ -150,7 +150,7 @@ fumble = 0.12
 nudge_ms = 6.0
 seconds = 0.2
 sound = { synth = "mph_shaker" }
-mix = { highpass = 600, pan = 0.35, level = 2.5, send = { room = -18 } }
+mix = { highpass = 600, pan = 0.35, level = 2.5, send = { room = -13 } }
 
 # conga: pattern/conga/bm-drum-08 (f32902e51016a15a, 5 stars, from BM-DRUM-08's renoise
 # take and 3 more takes); its sound is sound/conga/bm-drum-08-synth-kit
@@ -229,7 +229,7 @@ double = 0.05
 fumble = 0.05
 nudge_ms = 3.0
 sound = { synth = "mph_hat" }
-mix = { highpass = 350, pan = 0.12, level = 2 }
+mix = { highpass = 350, pan = 0.12, level = 2, send = { room = -14 } }
 
 [voices.chh.automate]
 level = [[33, -90], [41, -90], [41, 2], [161, 2], [161, -90], [169, -90]]
@@ -304,7 +304,7 @@ mix = { highpass = 80, pan = -0.2, level = -1, send = { room = -10, echo = -14 }
 grid = ". . o . . . ? . . . o . . . ? ."
 sound = { synth = "mph_hat" }
 params = { decay = 0.45 }
-mix = { highpass = 400, pan = -0.15, level = 0, send = { room = -20 } }
+mix = { highpass = 400, pan = -0.15, level = 0, send = { room = -16 } }
 
 [voices.ohh.automate]
 level = [[49, -90], [57, -90], [57, 0], [153, 0]]
@@ -387,7 +387,7 @@ fumble = 0.12
 nudge_ms = 6.0
 seconds = 0.2
 sound = { synth = "mph_shaker" }
-mix = { highpass = 600, pan = 0.35, level = -5.0, send = { room = -18 } }
+mix = { highpass = 600, pan = 0.35, level = -5.0, send = { room = -13 } }
 
 # bell: pattern/bell/bm-afro-01 (1deb478a3188ec27, 5 stars, from BM-AFRO-01's renoise
 # take and 8 more takes); its sound is sound/bell/bm-afro-01-fresh-take
@@ -585,7 +585,7 @@ mix = { highpass = 140, width = 1.4 }
 [voices.place_ebb.automate]
 level = [[153, -90], [161, -90], [161, -20], [169, 0], [177, 0]]
 
-# The mix is mix/electro/warm-and-wide (dd3611dfa5a544fb, not rated yet, made: by an
+# The mix is mix/electro/warm-and-wide (e4d8242f8c515a59, not rated yet, made: by an
 # agent at level 3, for Acid clave (issue #79)); it is as the brief turns it: hall's
 # decay_s turning between 3.6 and 5.5, the master's level turning between -1.5 and 0.5.
 

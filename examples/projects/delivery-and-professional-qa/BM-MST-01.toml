@@ -129,7 +129,7 @@ warmth = 1.5
 glue = 2
 clipper = 2
 compressor = { threshold = -16 }
-maximizer = { boost = 12, ceiling = -0.7 }
+maximizer = { boost = 12, ceiling = -0.8 }
 loudness = -8
 true_peak = -0.3
 
@@ -142,8 +142,8 @@ attack_ms = 2.0
 release_ms = 430.0
 
 # This one isn't pushed, so the Maximizer needs no help: left without the compressor, the
-# master keeps 0.7 LU more of its range, and next to nothing is held.
+# master keeps 0.8 LU more of its range, and next to nothing is held.
 [variants.streaming]
 title = "in Renoise, mastered for streaming"
 engine = "renoise"
-master = { maximizer = { boost = 1.2, ceiling = -0.7 }, loudness = -14, true_peak = -1 }
+master = { maximizer = { boost = 1.5, ceiling = -1.1 }, loudness = -14, true_peak = -1 }

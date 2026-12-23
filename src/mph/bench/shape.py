@@ -3,8 +3,8 @@ how far it falls between hits (spec/components/mastering.md, REQ-MST-11).
 
 A meter reads loudness and peaks, and a cold, narrow or empty track can pass both.
 ``of`` measures the three things that the difference lies in, and ``words`` says
-which of them are out of line, as a person would. The lines were drawn from takes and
-a record that Dean plays (docs/research/warmth-and-depth.md).
+which of them are out of line, as a person would. The lines go round the masters that
+Dean loves and a record Dean plays (docs/research/warmth-and-depth.md).
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ BANDS = (  # Hz, an octave each
 )
 LOW, MID, TOP = slice(0, 2), slice(3, 6), slice(7, 9)  # bands: under 120 Hz, to 2 kHz, over 4 kHz
 LEVELLED = slice(2, 7)  # the bands a tone is measured against, 120 Hz to 4 kHz
-FILLED = slice(1, 6)  # those that a full track fills between its hits, 60 Hz to 2 kHz
+FILLED = slice(1, 9)  # those that a full track fills between its hits, 60 Hz and up
 SLOPE_DB = -4.5  # an octave: how electronic music falls towards the top, on average
 MINUTE_S, HOP_S = 60.0, 0.5  # its loudest minute, looked for in steps this long
 HEARD_HZ = (100, 4000)  # where that is judged, so a bass alone doesn't win
@@ -33,9 +33,9 @@ LOUD, QUIET = 90, 20  # percentiles of those levels: the hits, and what lies bet
 FAINT = 1e-20  # so silence has a level
 
 # what is out of line, by the numbers above it is read from: under or over, and the words
-THIN_UNDER, BOOMY_OVER = 2.0, 8.0  # dB, the lows' tone
-DULL_UNDER, SHARP_OVER = -5.0, 3.0  # the top's
-NARROW_UNDER, LOOSE_OVER = -10.0, -4.0  # the mids' sides
+THIN_UNDER, BOOMY_OVER = -2.0, 8.0  # dB, the lows' tone
+DULL_UNDER, SHARP_OVER = -8.0, 3.0  # the top's
+NARROW_UNDER, LOOSE_OVER = -12.0, -4.0  # the mids' sides
 EMPTY_OVER, DENSE_UNDER = 20.0, 5.0  # the gaps
 
 
@@ -151,7 +151,7 @@ def words(shape: Shape) -> tuple[str, ...]:
         (
             shape.gap > EMPTY_OVER,
             f"empty: it falls {shape.gap:.0f} dB between hits (something held: a pad, strings, "
-            "a longer room)",
+            "a ride, a longer room)",
         ),
         (shape.gap < DENSE_UNDER, f"dense: it falls only {shape.gap:.0f} dB between hits"),
     )

@@ -78,7 +78,7 @@ def test_a_track_like_the_ones_that_sound_full_gets_no_word() -> None:
         (track({(30, 120): 14.0}), "boomy"),  # a sub over everything
         (track({(30, 120): -6.0}), "thin"),
         (track({(30, 120): 4.0, (4000, 16000): 9.0}), "sharp"),  # a hiss
-        (track({(30, 120): 4.0, (4000, 16000): -12.0}), "dull"),
+        (track({(30, 120): 4.0, (4000, 16000): -30.0}, sides_db=-11), "dull"),
         (track(sides_db=-60), "narrow"),  # a mono mix
         (track(sides_db=0), "loose"),
         (track(gap=45), "empty"),  # a kick and nothing round it
@@ -87,6 +87,50 @@ def test_a_track_like_the_ones_that_sound_full_gets_no_word() -> None:
 )
 def test_each_thing_that_is_out_of_line_gets_its_word(data: np.ndarray, word: str) -> None:
     assert words(data) == [word]
+
+
+# The loudest minute of the masters that Dean loves, of a record Dean plays, and of
+# the one Dean heard as "cold, one dimensional and empty": tone, sides and gaps (dB), an
+# octave each from 30 Hz (measured 2026-12-23, docs/research/warmth-and-depth.md).
+LOVED = {
+    "the free remix's club master, in Renoise": (
+        (-0.7, -0.4, 1.2, 1.5, 0.9, -1.8, -1.8, -2.3, -4.6),
+        (-30.1, -25.1, -15.0, -6.4, -4.7, -5.1, -6.8, -6.5, -7.5),
+        (17.1, 17.0, 14.0, 13.5, 12.2, 13.2, 16.9, 16.8, 16.7),
+    ),
+    "the free remix in SuperCollider": (
+        (5.4, 3.5, 0.2, 2.2, 1.2, 0.1, -3.7, -1.3, 1.4),
+        (-41.0, -20.6, -12.4, -6.9, -5.5, -6.6, -8.3, -15.8, -18.1),
+        (23.5, 22.3, 20.1, 8.8, 10.1, 14.4, 11.0, 16.7, 17.3),
+    ),
+    "remix 1 in Renoise": (
+        (-0.2, 1.9, -1.0, 0.4, 0.6, 0.0, 0.0, 0.7, 0.2),
+        (-26.1, -22.2, -12.7, -10.4, -10.4, -10.4, -12.2, -9.1, -7.8),
+        (27.5, 26.7, 20.2, 11.0, 11.5, 14.0, 15.3, 13.3, 13.0),
+    ),
+    "the Love Train record": (
+        (4, 6, 5, -3, -1, -1, -1, 0, -1),
+        (-39, -35, -20, -7, -8, -9, -13, -18, -16),
+        (18, 15, 14, 16, 20, 15, 20, 16, 16),
+    ),
+}
+COLD = (
+    (0, 1, -1, 1, 2, 0, -1, -5, -3),
+    (-37, -25, -22, -12, -10, -10, -10, -13, -14),
+    (34, 32, 25, 14, 14, 20, 22, 24, 31),
+)
+
+
+@pytest.mark.req("REQ-MST-11")
+@pytest.mark.parametrize("name", LOVED)
+def test_what_dean_loves_gets_no_word(name: str) -> None:
+    assert shape.words(shape.Shape(0.0, *LOVED[name])) == ()
+
+
+@pytest.mark.req("REQ-MST-11")
+def test_what_dean_heard_as_empty_is_called_empty() -> None:
+    (said,) = shape.words(shape.Shape(0.0, *COLD))
+    assert said.startswith("empty: it falls 23 dB between hits")
 
 
 @pytest.mark.req("REQ-MST-11")
@@ -125,4 +169,9 @@ def test_a_mastered_takes_report_and_its_line_say_it(
     assert "  shape  loudest 3 s" in out and f"width {held['width_db']:+g}, gap" in out
     assert "  master " in out and " dB of boost, " in out  # what mph's mastering did (REQ-MST-10)
     assert all(said in out for said in held["says"])
+    assert "on the way out" not in out  # mph's limiter leaves next to nothing to turn down
+    commands.print_report({**report, "delivery_gain_db": -0.01})
+    assert "on the way out" not in capsys.readouterr().out
+    commands.print_report({**report, "delivery_gain_db": -0.31})  # a Renoise master's may
+    assert "dBTP, then -0.31 dB on the way out   " in capsys.readouterr().out
     assert "shape" not in trial("")  # a pattern isn't a master

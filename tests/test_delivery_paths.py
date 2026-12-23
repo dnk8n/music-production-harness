@@ -83,7 +83,7 @@ def test_a_late_and_darker_file_is_told_apart_from_a_step_of_bits(paths: ModuleT
     noisy = 9.0 * 2.0**-23 * np.random.default_rng(5).standard_normal(direct.shape)
     files[paths.DIRECT] = direct + noisy
     own = paths.said(paths.compared(files, RATE, 24), 24)
-    assert "add 9.0" in own and "a noise of its own, where a plain dither adds 0.50" in own
+    assert "add 9.0" in own and "an error of its own, where a plain dither adds 0.50" in own
     files[paths.REPEAT] = direct + noisy[::-1]
     assert "two files in float differ by 9.0" in paths.said(paths.compared(files, RATE, 24), 24)
 

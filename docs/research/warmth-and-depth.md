@@ -7,11 +7,12 @@ inject warmth, fullness and soul that makes their tracks sound great at a club,
 e.g. summing low frequencies to mono." And, of the track itself: "less EDM vibes
 and more timeless rave classic ... focus on real samples, tell a story."
 
-**The short answer.** Warmth isn't one effect. It is a full low end between the
-kicks, harmonics above it and a soft top, added in small doses at several
-points. Fullness is something held in every band, so the mix doesn't fall
-silent between hits, with the bass in the middle and the mids wide. Soul is what
-machines leave out: a voice with something to say, a player's timing, chords
+**The short answer.** What set Acid clave apart from the tracks Dean loves was how
+far it fell between its hits, in every octave. Fullness is something held in every
+band, so the mix doesn't fall silent there, with the bass in the middle and the
+mids wide. Warmth isn't one effect. It is a full low end between the kicks,
+harmonics above it and a soft top, added in small doses at several points. Soul is
+what machines leave out: a voice with something to say, a player's timing, chords
 that move while a line stays still, and parts that arrive and leave for a
 reason. Then the master has little left to do.
 
@@ -27,25 +28,36 @@ ones: the higher, the emptier.
 |---|---|---|---|---|---|---|---|---|---|
 | **tone (dB)** | | | | | | | | | |
 | Acid clave, second version | 0 | +1 | -1 | +1 | +2 | 0 | -1 | -5 | -3 |
-| the free remix, which Dean loves | +5 | +4 | 0 | +2 | +1 | 0 | -4 | -1 | +1 |
+| the free remix in Renoise, "100%, I love it" | -1 | 0 | +1 | +2 | +1 | -2 | -2 | -2 | -5 |
+| the free remix in SuperCollider | +5 | +4 | 0 | +2 | +1 | 0 | -4 | -1 | +1 |
+| remix 1 in Renoise, 5 stars | 0 | +2 | -1 | 0 | +1 | 0 | 0 | +1 | 0 |
 | the Love Train record | +4 | +6 | +5 | -3 | -1 | -1 | -1 | 0 | -1 |
 | *Acid clave, third version* | 0 | +4 | +1 | +1 | +2 | -1 | -3 | -5 | -2 |
 | **side against middle (dB)** | | | | | | | | | |
 | Acid clave, second version | -37 | -25 | -22 | -12 | -10 | -10 | -10 | -13 | -14 |
-| the free remix | -41 | -21 | -12 | -7 | -5 | -7 | -8 | -16 | -18 |
+| the free remix in Renoise | -30 | -25 | -15 | -6 | -5 | -5 | -7 | -7 | -8 |
+| the free remix in SuperCollider | -41 | -21 | -12 | -7 | -5 | -7 | -8 | -16 | -18 |
+| remix 1 in Renoise | -26 | -22 | -13 | -10 | -10 | -10 | -12 | -9 | -8 |
 | the Love Train record | -39 | -35 | -20 | -7 | -8 | -9 | -13 | -18 | -16 |
 | *Acid clave, third version* | -46 | -38 | -19 | -10 | -8 | -8 | -10 | -14 | -15 |
 | **gap between loud and quiet (dB)** | | | | | | | | | |
 | Acid clave, second version | 34 | 32 | 25 | 14 | 14 | 20 | 22 | 24 | 31 |
-| the free remix | 23 | 22 | 20 | 9 | 10 | 14 | 11 | 17 | 17 |
+| the free remix in Renoise | 17 | 17 | 14 | 14 | 12 | 13 | 17 | 17 | 17 |
+| the free remix in SuperCollider | 23 | 22 | 20 | 9 | 10 | 14 | 11 | 17 | 17 |
+| remix 1 in Renoise | 28 | 27 | 20 | 11 | 12 | 14 | 15 | 13 | 13 |
 | the Love Train record | 18 | 15 | 14 | 16 | 20 | 15 | 20 | 16 | 16 |
-| *Acid clave, third version* | 16 | 11 | 12 | 11 | 11 | 17 | 21 | 24 | 29 |
+| *Acid clave, third version* | 16 | 11 | 12 | 11 | 10 | 17 | 21 | 23 | 28 |
 
-So "cold" was 4 to 5 dB less low end than either record, "one dimensional" was
-mids 5 to 7 dB narrower, and "empty" was a mix that fell 10 to 16 dB further between
-hits, in the lows and in the hats. It had no bass but the 303, no held chord but
-one looped voice, and nothing continuous on top. The beat was good, and there
-was little else.
+- **The gaps set it apart.** From 60 Hz up, the four that Dean loves or plays fall 15 to
+  17 dB between hits, averaged over the octaves. The second version fell 23: up to
+  17 dB further in the lows, and up to 18 in the hats. It had no bass but the 303, no
+  held chord but one looped voice, and nothing continuous on top. The beat was good,
+  and there was little else. That is "empty", and most of "cold".
+- **Its mids were the narrowest of the five**, about 5 dB under either of the free
+  remix's masters, though hardly under remix 1's. That is some of "one dimensional".
+- **Its tone wasn't the matter.** It had 4 to 5 dB less under 120 Hz than the record
+  and the free remix in SuperCollider, and that looked like the cause until the
+  Renoise masters, which Dean had heard and loved, were measured too: both are as light.
 
 ## The low end: full, in time with the kick, and mono
 
@@ -137,16 +149,18 @@ the glue of one tape, desk or compressor.
 | width in the mids | a `chorus` send and a strip's `width` (REQ-MIX-08) |
 | room for the kick without a pump | `pumps = false` on the sidechain (REQ-BEN-12) |
 | played sounds in key and in time | a recording's own `rate`, and one played as an instrument (REQ-BEN-24, REQ-BEN-25) |
+| a way to see it before Dean hears it | the report's `shape`, whose lines go round the masters Dean loves (REQ-MST-11) |
 
 ## What came of it
 
 Acid clave's third version is the first track made with all of it (the last row of each
 part of the table; [its page](../../examples/projects/acid-clave/README.md) says what was
-done where). Its bass is up to 3 dB fuller, its mids are 1 to 2 dB wider than the second
-version's, about as wide as the record's, and between hits it falls 13 to 21 dB less
-under 250 Hz: a sub, an upright bass, a cello and strings hold there now. Its hats still
-fall furthest: they are an electro pattern with room in it, under a ride and a tambourine
-that come and go with the story.
+done where). Between hits it falls 17 dB, as the record does, and 13 to 21 dB less than
+the second version under 250 Hz: a sub, an upright bass, a cello and strings hold there
+now. Its bass is up to 3 dB fuller, and its mids are 1 to 2 dB wider, about as wide as the
+record's. Its hats still fall furthest in this, its loudest minute, where the 303 wakes
+over an electro beat: rain goes on behind them, and they play in a room. Where the ride,
+the strings and the sax are in, later on, it falls 9 to 11.
 
 That is the parts' doing. A master adds harmonics and takes peaks off, but puts nothing
 where nobody plays, so `mph assemble` says when a full section has such a hole

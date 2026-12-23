@@ -787,7 +787,8 @@ range it had pressed out of the track is partly back:
 
 **Renoise's Maximizer** can have Renoise's Bus Compressor before it now
 (issue #91). `scripts/renoise_master.py` tried both on Dean's Mac, with the
-ceiling at -2.1 dB; a threshold of -18.5 dB takes 2 dB off the loudest part:
+ceiling at -2.1 dB; a threshold of -18.5 dB takes 2 dB off the loudest part.
+What the Maximizer holds is read where each came out loudest:
 
 | Maximizer's boost | compressor | loudness | loudest 3 s | range | true peak | the Maximizer holds |
 |---|---|---|---|---|---|---|
@@ -803,4 +804,5 @@ to hold in the loudest part where it holds 3.5 alone, for half a LU of range. It
 makes no louder master: true peaks run over 2 dB past the ceiling at 15 dB
 either way, and holding them takes back what the boost brought. The
 `club-glued` take is that master, to hear beside the club master, which stays
-the default until Dean says otherwise.
+the default until Dean says otherwise. Rendered on Dean's Mac it passes every
+check: -10.98 LUFS, -0.3 dBTP, its loudest 3 s at -8.9 LUFS and a range of 4.4 LU.

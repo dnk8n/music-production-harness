@@ -1,6 +1,6 @@
-"""mph's own mastering before its limiter: the low end in mono, tape-like
-warmth and the bus compressor (spec/components/mastering.md, REQ-MST-09,
-REQ-MST-10)."""
+"""mph's own mastering before its limiter: what nobody hears taken out, the low end
+in mono, tape-like warmth and the bus compressor (spec/components/mastering.md,
+REQ-MST-08 to REQ-MST-10)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 from scipy import signal
 
-from mph.bench import audio, mastering, render, score
+from mph.bench import audio, limiter, mastering, render, score
+from tests.bench.test_limiter import hats
 from tests.bench.test_mastering import CLUB_FIRST, SC, mastered
 from tests.bench.test_render import cfg_for, runner
 
@@ -26,6 +27,36 @@ def level_at(signal_: np.ndarray, hz: float) -> float:
     middle = signal_[RATE : 3 * RATE]
     turning = np.exp(-2j * np.pi * hz * np.arange(len(middle)) / RATE) * np.hanning(len(middle))
     return audio.db(4 * abs(np.dot(middle, turning)) / len(middle))
+
+
+def through_a_converter(data: np.ndarray) -> float:
+    """The highest peak (dBFS) behind a filter like many players' converters': 6 dB down
+    at half the rate, so some of what lies just under it comes back above."""
+    half = 4 * signal.firwin(193, 1 / 4, window=("kaiser", 9.0))
+    return audio.db(float(np.abs(signal.upfirdn(half, data, 4, axis=0)).max()))
+
+
+@pytest.mark.req("REQ-MST-08")
+def test_what_nobody_hears_is_gone_before_the_limiter() -> None:
+    sound = np.stack([tone(50, 0.3) + tone(19000, 0.3)] * 2, axis=1)
+    kept = mastering.heard(sound, RATE)
+    assert np.allclose(kept[RATE:-RATE], sound[RATE:-RATE], atol=1e-4)
+    too_high = np.stack([tone(22000, 0.5)] * 2, axis=1)
+    for rate in (RATE, 2 * RATE):
+        gone = mastering.heard(audio.resample(too_high, RATE, rate), rate)[rate:-rate]
+        assert audio.db(float(np.abs(gone).max())) < -90, rate
+
+    def held(data: np.ndarray) -> np.ndarray:
+        chain = limiter.Chain.of(data, RATE, to_rate=RATE, true_peak=-0.3)
+        return chain.finished(12.0).audio
+
+    # A hat made of noise runs up to half the rate. Held at -0.3 dBTP by mph's meter, it
+    # still goes past full scale in a player; without what is too high to hear, it doesn't.
+    before, now = held(hats()), held(mastering.master(hats(), RATE, mastering.Asked())[0])
+    for out in (before, now):
+        assert audio.true_peak_dbtp(out, RATE) == pytest.approx(-0.3, abs=0.02)
+    assert through_a_converter(before) > 0.2
+    assert through_a_converter(now) < -0.2
 
 
 @pytest.mark.req("REQ-MST-09")
@@ -133,11 +164,11 @@ def test_the_compressor_lets_a_hit_through_and_does_not_hear_the_kick() -> None:
 @pytest.mark.req("REQ-MST-10")
 def test_the_stages_run_in_order_and_only_when_asked() -> None:
     data = swelling()
-    same, glued = mastering.master(data, RATE, mastering.Asked())
-    assert same is data and glued is None
+    plain, glued = mastering.master(data, RATE, mastering.Asked())
+    assert np.array_equal(plain, mastering.heard(data, RATE)) and glued is None
     out, glued = mastering.master(data, RATE, mastering.Asked(120.0, 1.0, 2.0))
     assert glued is not None and glued.loudest_db == pytest.approx(2.0, abs=0.02)
-    want = mastering.mono_below(data, RATE, 120.0)
+    want = mastering.mono_below(plain, RATE, 120.0)
     want = mastering.warm(want, RATE, 1.0)
     assert np.array_equal(out, mastering.glue(want, RATE, 2.0)[0])
 

@@ -280,7 +280,7 @@ def said_step(found: Compared, bits: int) -> str:
     if 2 * chance > error:
         how = f"but two files in float differ by {chance:.2f}, so that may be chance"
     elif error > 1:
-        how = f"a noise of its own, where a plain dither adds {DITHERED:.2f}"
+        how = f"an error of its own, where a plain dither adds {DITHERED:.2f}"
     else:
         how = "cut off" if abs(error - CUT) < abs(error - DITHERED) else "dithered"
     return f"  the direct file's {bits} bits add {error:.2f} of a step ({level:.0f} dBFS): {how}"

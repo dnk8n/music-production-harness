@@ -9,6 +9,7 @@ them:
 | Stage | `[master]` | SuperCollider take | Renoise take |
 |---|---|---|---|
 | EQ and level | `highpass`, `lowpass`, `level` | the master strip (REQ-MIX-01) | devices on the master track (REQ-REN-10) |
+| What is over 20 kHz, taken off | always | mph (REQ-MST-08) | none |
 | Low end in mono | `mono_below` | mph (REQ-MST-09) | mph, on the finished render (REQ-MST-09) |
 | Warmth | `warmth` | mph (REQ-MST-10) | none |
 | Bus compressor | `glue`, `compressor` | mph, `glue` dB off the loudest part (REQ-MST-10) | Renoise's Bus Compressor, set as `compressor` says (REQ-MST-01) |
@@ -265,7 +266,9 @@ for the delivery to turn down, and no single hit sets a track's level. (The
 `ceiling` is the Maximizer's alone.) Holding a kick's peaks moves the middle of
 its wave off zero, since it swings further one way than the other, so the
 limiter centres the master again: it takes off the wave's own mean over the second
-around each sample, which touches nothing that is heard. mph turns
+around each sample, which touches nothing that is heard. What is too high to hear
+is taken off first of all: a filter that moves nothing in time keeps all that is
+under 20 kHz and leaves nothing over 21.5 (90 dB down). mph turns
 its boost, from -18 to 18 dB, until the take as delivered is within 0.05 LU
 of the loudness, whose
 check then holds it to 0.5 LU. A track that is still too quiet at 18 dB keeps
@@ -320,15 +323,24 @@ boost is the score's.
   place of 8.4, its loudest 3 s at -9.5 and its range at 3.6 LU, up from 2.6.
   BM-MST-01, where the kick leads, left the limiter with the middle of its wave at
   -62 dBFS, 2 dB from failing REQ-MST-03; centred, it is at -115 (2026-12-23).
-- **Verify:** test (peaks held between samples too, a kick kept centred, the loudness
-  asked for reached), listen
+  Hats and shakers made of noise are as loud at 22 kHz as at 14. Between samples, sound
+  that close to half the rate makes peaks that depend on the filter that reads them:
+  Acid clave, held at -0.3 dBTP by mph's meter, read +0.3 on ffmpeg's and +0.5 behind a
+  filter like many converters', 6 dB down at half the rate. With what is over 20 kHz
+  gone, five meters read it between -0.3 and -0.1, and the limiter holds 0.15 dB less.
+  The free remix, whose hats play at half the rate, and every Renoise master measured
+  read within 0.13 dB on all of them as they were (a cloud copy and Dean's Mac,
+  2026-12-23).
+- **Verify:** test (peaks held between samples too, a kick kept centred, nothing left
+  over 21.5 kHz and a player's peaks under full scale, the loudness asked for reached),
+  listen
 
 ### REQ-MST-09: The low end is mono
 `mono_below` in `[master]` (20 to 300 Hz; 120 suits most club tracks) sums
 everything under that frequency to mono. What the two channels share stays as
 it was, sample for sample; what differs between them goes through a
 24 dB-per-octave high-pass that runs both ways, so nothing moves in time. mph does
-it in both engines: first of all in a SuperCollider take's mastering, and on
+it in both engines: first of the stages of a SuperCollider take's mastering, and on
 a Renoise take's finished render, because no device on Renoise's master
 splits a mix by frequency (the saved song plays without it, and what little
 it moves a peak, the delivery's trim holds). An excerpt keeps its track's,
@@ -395,21 +407,34 @@ say it in a line, with a word for whatever is out of line:
 
 | Number | Read from | Under | Over |
 |---|---|---|---|
-| lows | the tone at 30 to 120 Hz | 2 dB: thin | 8 dB: boomy |
-| top | the tone at 4 to 16 kHz | -5 dB: dull | 3 dB: sharp |
-| width | the sides against the middle, 250 Hz to 2 kHz | -10 dB: narrow | -4 dB: loose |
-| gap | how far 60 Hz to 2 kHz falls between hits | 5 dB: dense | 20 dB: empty |
+| lows | the tone at 30 to 120 Hz | -2 dB: thin | 8 dB: boomy |
+| top | the tone at 4 to 16 kHz | -8 dB: dull | 3 dB: sharp |
+| width | the sides against the middle, 250 Hz to 2 kHz | -12 dB: narrow | -4 dB: loose |
+| gap | how far 60 Hz to 16 kHz falls between hits, octave by octave | 5 dB: dense | 20 dB: empty |
 
 A tone is an octave's level against a line that falls 4.5 dB an octave, as
 electronic music does on average. Each word comes with what usually helps. They
 guide; none of them fails a take.
 - **Why:** Dean, 2026-12-23: "In general the tracks sound cold, one dimensional and
   empty even though the beat is good." A track can pass every other check and be all
-  three. The lines were drawn between what Dean plays and what Dean heard as cold: the
-  free remix (lows 4.5, top 0, width -6, gap 15) and the Love Train record (5, -0.5,
-  -8, 16) are inside all of them, and Acid clave's second version (0.5, -4, -11, 21) is
-  thin, narrow and empty (docs/research/warmth-and-depth.md).
-- **Verify:** test (a sub, a hiss, a mono mix and a dry kick each get their word)
+  three. The lines go round the masters Dean loves and a record Dean plays, with room
+  to spare:
+
+  | Master | lows | top | width | gap |
+  |---|---|---|---|---|
+  | the free remix in Renoise, the club master ("100%, I love it") | -0.6 | -3.4 | -5.4 | 15.0 |
+  | the free remix in SuperCollider | 4.5 | 0 | -6.3 | 15.1 |
+  | remix 1 in Renoise, 5 stars | 0.8 | 0.4 | -10.4 | 15.6 |
+  | remix 1 in SuperCollider, 5 stars | 1.9 | -0.8 | -9.7 | 15.2 |
+  | the Love Train record | 5 | -0.5 | -8 | 16.5 |
+  | Acid clave's second version, heard as cold and empty | 0.5 | -4 | -11 | 22.8 |
+
+  So the gap is what sets that version apart. The first lines (thin under 2, dull under
+  -5, narrow under -10, a gap up to 2 kHz only) came from the second and fifth rows
+  alone, and called the master Dean loves best thin (Dean's Mac and a cloud copy,
+  2026-12-23, docs/research/warmth-and-depth.md).
+- **Verify:** test (a sub, a hiss, a mono mix and a dry kick each get their word, the
+  masters Dean loves get none, and the one heard as empty is called that)
 
 ### REQ-MST-12: A finished track says what it is
 `mph deliver` writes what a DJ's player shows into the file, as an ID3v2.3 tag in the

@@ -91,9 +91,13 @@ bundle's README says.
   pinned to the original's hash once the Mac has fetched it, after checking that
   its start and level still hold.
 - To hear what a mix lacks, look at the report's `shape` before turning anything
-  (REQ-MST-11), and measure it beside a record that sounds right
-  (docs/research/warmth-and-depth.md has the bands and the numbers). A master
-  can't fill a hole that nobody plays in.
+  (REQ-MST-11), and measure it beside every master Dean loves, not one or two: against
+  two of them the low end looked like Acid clave's fault, against all of them it was the
+  gaps between its hits (docs/research/warmth-and-depth.md has the bands and the
+  numbers). A master can't fill a hole that nobody plays in.
+- Read a finished master with a second true-peak meter, such as ffmpeg's: `ffmpeg -i
+  FILE -map 0:a -af ebur128=peak=true:framelog=quiet -f null -`. Where it reads over
+  0.2 dB more than mph's, something loud sits just under half the rate (REQ-MST-08).
 
 ## Dependency bumps
 

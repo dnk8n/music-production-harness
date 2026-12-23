@@ -12,8 +12,8 @@ sounds = "free"  # synthesised, and recordings anyone may publish
 form = [
   "dusk 8: place far crackle hum cello vocal",
   "pulse 8: place kick snare shaker",
-  "hands 16: kick snare shaker conga clave kalimba congas sub",
-  "acid 16: kick snare chh shaker conga clave kalimba congas sub bass acid vocal tom",
+  "hands 16: place kick snare shaker conga clave kalimba congas sub",
+  "acid 16: place kick snare chh shaker conga clave kalimba congas sub bass acid vocal tom",
   "wonder 16: kick snare chh ohh shaker conga clave kalimba congas tamb sub bass acid strings_a strings_b vocal tom",
   "air 16: place shaker bell kalimba hum acid cello strings_a strings_b violin bass",
   "bloom 16: kick snare chh ohh shaker conga clave congas tamb sub bass acid cello strings_a strings_b keys_a keys_b kalimba tom",
@@ -63,8 +63,14 @@ air.bell = ["pattern/bell/bm-afro-01", "sound/bell/bm-afro-01-fresh-take"]
 [knobs.master]  # the night gets louder by a hair at a time
 level = [[1, -1.5], [33, -1.5], [81, -0.5], [121, -0.5], [137, 0.5], [153, 0.5], [161, -1]]
 
-[knobs.pulse.place]  # the rain is left behind
-level = [[1, 0], [9, -20]]
+[knobs.pulse.place]  # the rain goes on outside, further off,
+level = [[1, 0], [9, -6]]
+
+[knobs.hands.place]
+level = -6
+
+[knobs.acid.place]  # until the strings come up
+level = [[1, -6], [9, -6], [17, -14]]
 
 [knobs.hands.kalimba]
 level = [[1, -90], [5, -90], [5, 0]]

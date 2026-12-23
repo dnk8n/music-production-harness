@@ -632,10 +632,11 @@ It says so after the gaps (REQ-ASM-05), with what would fill it, and assembles
 the track all the same.
 - **Why:** Dean, 2026-12-23: the tracks "sound cold, one dimensional and empty
   even though the beat is good". Between its hits, Acid clave's second version
-  fell by 22 to 30 dB in the bands from 60 Hz to 2 kHz, where a record that
-  Dean plays falls by 15 to 20 and the free remix by 9 to 22: it had drums and
-  a 303, and nothing held. No mix or master puts back what nobody plays, and a
-  brief can miss it at level 1, where no one listens before Dean does.
+  fell 23 dB, averaged over the octaves from 60 Hz up, where both remixes, which
+  Dean loves, and a record Dean plays fall 15 to 17: it had drums and a 303, and
+  nothing held (docs/research/warmth-and-depth.md). No mix or master puts back what
+  nobody plays, and a brief can miss it at level 1, where no one listens before Dean
+  does.
 - **Verify:** test
 
 ## Later in #79

@@ -132,7 +132,7 @@ together, then the Maximizer, which makes it loud.
 [master]
 mono_below = 120                      # mph does this one, on the finished render
 compressor = { threshold = -16 }      # Renoise's Bus Compressor: 2 to 1, before the Maximizer
-maximizer = { boost = 12.0, ceiling = -0.7 }
+maximizer = { boost = 12.0, ceiling = -0.8 }
 loudness = -8
 true_peak = -0.3
 ```

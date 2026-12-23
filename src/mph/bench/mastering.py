@@ -1,9 +1,9 @@
 """mph's own mastering chain, up to its limiter
 (spec/components/mastering.md, REQ-MST-09 and REQ-MST-10).
 
-A SuperCollider take's master goes through four stages before the limiter
-(``limiter.py``) brings it to its loudness, each only if the score's
-``[master]`` asks for it:
+A SuperCollider take's master first loses what is too high to hear (``heard``,
+REQ-MST-08). Then it goes through four stages before the limiter (``limiter.py``)
+brings it to its loudness, each only if the score's ``[master]`` asks for it:
 
 1. ``mono_below`` sums the low end to mono, so a club's subs get all of it.
 2. ``warmth`` bends the lows and mids over a soft curve, as tape does.
@@ -31,6 +31,8 @@ from scipy import signal
 from mph.bench import audio
 
 OVERSAMPLED = audio.TRUE_PEAK_OVERSAMPLING
+HEARD_HZ, GONE_HZ = 20000.0, 21500.0  # what is over the first is out of hearing, and gone
+GONE_DB = 90.0  # by the second, this far down
 WARM_BELOW_HZ = 3000.0  # the curve bends what is under it; the top stays clean
 BIAS = 0.15  # the curve is a little lopsided: even harmonics, an octave up, beside the odd
 PEAK_S = 0.01  # the highest peaks are read in spans this long,
@@ -55,10 +57,6 @@ class Asked:
     warmth: float = 0.0  # dB off the highest peaks
     glue: float = 0.0  # dB off the loudest three seconds
 
-    @property
-    def anything(self) -> bool:
-        return bool(self.mono_below or self.warmth or self.glue)
-
 
 @dataclass(frozen=True, slots=True)
 class Glue:
@@ -67,6 +65,16 @@ class Glue:
     threshold_db: float  # where it starts, against full scale
     loudest_db: float  # what it takes off, on average, over the loudest three seconds
     most_db: float  # and at its deepest
+
+
+def heard(data: audio.Audio, rate: int) -> audio.Audio:
+    """``data`` without what is too high to hear, and nothing else moved. A hiss that
+    runs up to half the rate takes headroom from the rest, and makes peaks between
+    samples that two meters, or two players, read differently."""
+    count, beta = signal.kaiserord(GONE_DB, (GONE_HZ - HEARD_HZ) / (rate / 2))
+    middle = (HEARD_HZ + GONE_HZ) / 2
+    taps = signal.firwin(count | 1, middle, window=("kaiser", beta), fs=rate)[:, None]
+    return audio.in_pieces(data, rate, lambda part: signal.oaconvolve(part, taps, "same", axes=0))
 
 
 def mono_below(data: audio.Audio, rate: int, hz: float) -> audio.Audio:
@@ -184,10 +192,9 @@ def glue(data: audio.Audio, rate: int, take_db: float) -> tuple[audio.Audio, Glu
 
 
 def master(data: audio.Audio, rate: int, asked: Asked) -> tuple[audio.Audio, Glue | None]:
-    """``data`` through the stages asked for, in order, ready for the limiter."""
-    if not asked.anything:
-        return data, None
-    out = np.asarray(data, dtype=np.float64)
+    """``data`` as far as it is heard, through the stages asked for, in order: ready
+    for the limiter."""
+    out = heard(np.asarray(data, dtype=np.float64), rate)
     if asked.mono_below:
         out = mono_below(out, rate, asked.mono_below)
     if asked.warmth:

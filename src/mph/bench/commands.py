@@ -293,6 +293,7 @@ MASTERED = (
     ("maximizer_db", "{:g} dB into the Maximizer"),
     ("held_db", "{:g} dB held off its loudest 3 s"),
 )
+TRIM_SAID_DB = 0.05  # a file turned down by less than this on its way out needs no word
 
 
 def print_report(report: dict[str, Any]) -> None:
@@ -307,10 +308,11 @@ def print_report(report: dict[str, Any]) -> None:
         mark = "✓" if check["passed"] else "✗"
         note = f"  [{check['note']}]" if check["note"] else ""
         print(f"  {mark} {check['name']}: {check['value']} (want {check['limit']}){note}")
-    levels = report["levels"]
+    levels, trim = report["levels"], float(report.get("delivery_gain_db") or 0.0)
+    turned = f", then {trim:+g} dB on the way out" if trim <= -TRIM_SAID_DB else ""
     print(
         f"  level  {levels['integrated_lufs']} LUFS, true peak {levels['true_peak_dbtp']} dBTP"
-        f"   {report['licence_marker']}"
+        f"{turned}   {report['licence_marker']}"
     )
     if worked := report.get("mastering"):
         print("  master " + ", ".join(t.format(worked[k]) for k, t in MASTERED if worked.get(k)))

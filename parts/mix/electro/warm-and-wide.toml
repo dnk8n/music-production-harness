@@ -36,13 +36,16 @@ highpass = 350
 pan = 0.12
 level = 2
 
+[body.voices.chh.mix.send]
+room = -14
+
 [body.voices.ohh.mix]
 highpass = 400
 pan = -0.15
 level = 0
 
 [body.voices.ohh.mix.send]
-room = -20
+room = -16
 
 [body.voices.ride.mix]
 highpass = 500
@@ -58,7 +61,7 @@ pan = 0.35
 level = 2.5
 
 [body.voices.shaker.mix.send]
-room = -18
+room = -13
 
 [body.voices.tamb.mix]
 highpass = 700

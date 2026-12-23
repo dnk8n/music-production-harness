@@ -24,10 +24,10 @@ to REQ-ASM-14).
 | At | Section | What happens |
 |---|---|---|
 | 0:00 | dusk | Rain on a street, a train far off, an old record's crackle. A woman hums a lullaby, one cello note holds, and another asks: do you remember your dreams? |
-| 0:15 | pulse | The kick, broken in the middle of its bar, the snare and the shaker. The rain stays behind |
+| 0:15 | pulse | The kick, broken in the middle of its bar, the snare and the shaker. The rain goes on outside, further off |
 | 0:30 | hands | Congas played by hand, a clave, a thumb piano, and a sub that you feel rather than hear. The kick takes a breath at the end |
 | 1:00 | acid | The 303 wakes up: its filter opens over sixteen bars. The upright bass joins it halfway |
-| 1:30 | wonder | Strings come up from under the floor. At 1:52 she asks again, a longer question |
+| 1:30 | wonder | The rain stops, and strings come up from under the floor. At 1:52 she asks again, a longer question |
 | 2:00 | air | The drums stop. The rain is back with the lullaby, the shaker and a bell turn to triplets, the 303 closes its eyes, and from 2:15 the violins have the tune. Three bass notes lead back in |
 | 2:30 | bloom | Everything returns, and now the bass moves: C, A flat, F, B flat, two bars each, under strings that change once in eight bars and an electric piano off the beat |
 | 3:00 | sax | A soprano sax calls, and answers itself. A drummer's kit comes in under it |
@@ -52,6 +52,7 @@ beside records that sound right
 | a bass that moves under chords that hardly do | 2:30 | the `four-roots` patterns of the sub, the bass and the cello, under two string chords of four bars each |
 | width in the mids | the strings, the electric piano, the thumb piano | the `chorus` send, a strip's `width` (REQ-MIX-08) |
 | something held in every band, so it never falls silent between hits | from 1:30 | the strings, the cello, the tambourine, the ride |
+| air around the hats while the floor is still bare | 0:15 to 1:30 | the rain behind them, and a `room` send on the hats and the shaker |
 | room for the kick, with no pump | all through | a 9 dB duck, let go in 150 ms (`pumps = false`, REQ-BEN-12) |
 | harmonics and a soft top | all through | 1.5 dB of `warmth` on the master (REQ-MST-10) |
 | it moves as one thing | all through | 2 dB of `glue`, and 2 dB of `clipper` before the limiter (REQ-MST-10) |
@@ -165,17 +166,23 @@ uv run mph assemble acid-clave --explain
 
 In SuperCollider, in a cloud copy (2026-12-23), the whole track passes every check a
 master answers to (REQ-MST-03): -8.0 LUFS as delivered with true peaks at -0.3 dBTP,
-nothing clipped, and its two channels 0.999 alike below 120 Hz. Its loudness range is
-5.4 LU, and its loudest three seconds come late, in `fly`, where the story peaks.
+nothing clipped, and its two channels 0.999 alike below 120 Hz. Five true-peak meters
+read it between -0.3 and -0.1. Its loudness range is 5.4 LU, and its loudest three
+seconds come late, in `fly`, where the story peaks.
 
-Its loudest minute, beside what it was measured against:
+Its loudest minute, beside what it was measured against. The last column is the one that
+set the second version apart (REQ-MST-11):
 
 | | lows | top | sides against the middle | how far it falls between hits |
 |---|---|---|---|---|
-| this version | +2.2 dB | -3.8 dB | -8.8 dB | 12 dB |
-| the second version, which sounded cold | +0.5 | -4 | -11 | 21 |
-| the free remix | +4.5 | 0 | -6 | 15 |
-| the Love Train record | +5 | -0.5 | -8 | 16 |
+| this version | +2.2 dB | -3.6 dB | -8.8 dB | 16.6 dB |
+| the second version, which sounded cold | +0.5 | -4 | -11 | 22.8 |
+| the free remix's club master, in Renoise | -0.6 | -3.4 | -5.4 | 15.0 |
+| remix 1, in Renoise | +0.8 | +0.4 | -10.4 | 15.6 |
+| the Love Train record | +5 | -0.5 | -8 | 16.5 |
+
+That minute runs from 1:00, where the 303 wakes over little else. From 2:30 to 3:30, and
+from 3:45 to 4:45, it falls 9 to 11 dB.
 
 ## What Dean thought
 

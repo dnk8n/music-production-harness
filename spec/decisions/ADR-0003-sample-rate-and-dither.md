@@ -28,17 +28,21 @@ Dean's Mac (`scripts/delivery_paths.py`, 2026-12-23):
 
 | | through mph | straight from Renoise |
 |---|---|---|
-| integrated loudness | -10.03 LUFS | -10.03 LUFS |
-| loudest three seconds | -8.78 LUFS | -8.78 LUFS |
-| true peak | -1.17 dBTP | -0.94 dBTP |
+| integrated loudness | -8.19 LUFS | -8.18 LUFS |
+| loudest three seconds | -6.77 LUFS | -6.77 LUFS |
+| true peak | -0.30 dBTP | +0.37 dBTP |
 | each octave from 31 Hz to 8 kHz | | the same to 0.02 dB |
-| the octave at 16 kHz | | 0.30 dB lower |
+| the octave at 16 kHz | | 0.29 dB lower |
 
 One taken from the other leaves -28 dB: next to nothing in the bass and more
 with every octave, up to -10 dB in the top one, since filters and a limiter
 that run at 48 kHz don't move quite as they do at 96. Two renders of the
-same song leave -157 dB. So the two files differ, and no meter says that one
-is better, but for the true peaks: 0.2 dB lower through mph.
+same song leave -151 dB. So the two files differ, and two numbers favour the way
+through mph, neither of them likely to be heard. Its true peaks are 0.7 dB lower
+(0.2 dB on the same master with 3 dB less boost), as a limiter at 96 kHz sees more of
+what lies between the samples of the finished file. And Renoise's own 24 bits
+come out 15 steps away from its float render at the same rate (-115 dBFS), where two
+float renders differ by a hundredth of one and mph's dither adds half.
 
 What settles it is the rest of the way out:
 
@@ -50,7 +54,7 @@ What settles it is the rest of the way out:
   between them compares the engines and not two converters.
 - A whole track renders in float at 48 kHz already (REQ-TRK-06), in half the
   time, and only the dither is left to do. That a 48 kHz render measures like a
-  96 kHz one is this comparison's other finding.
+  96 kHz one, but for those true peaks, is this comparison's other finding.
 
 The blind listen stays open: `--pair FOLDER` writes both files at one loudness, in
 an order drawn by chance, and a preference of Dean's would reopen this.

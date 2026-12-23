@@ -103,8 +103,8 @@ each round and what Dean heard, and the spec holds each rule with its Why.
   (3.6, 2026-12-23).
 - **Warmth is in the parts before it is in the master.** Dean loves the free
   remix, and heard Acid clave's second version, a good beat with a 303 over it, as
-  "cold, one dimensional and empty". Measured side by side, the remix had 4 to 5 dB
-  more low end, mids 5 to 7 dB wider and a far smaller gap between hits: a bass
+  "cold, one dimensional and empty". Measured side by side, the remix fell 15 dB between
+  its hits where that fell 23, in every octave, and its mids were 5 dB wider: a bass
   under the kick, strings that hold and a ride on top
   (docs/research/warmth-and-depth.md). The report's `shape` line now says when one
   of those is missing (REQ-MST-11).

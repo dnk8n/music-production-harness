@@ -84,6 +84,9 @@ What the labels can be trusted for:
 | The 8-minute remix in SuperCollider | | peaks near 7.7 GB, keeps about 2.2 GB |
 | The 8-minute free remix in Renoise (16 voices) | 12.75 minutes | keeps about 3.1 GB; took 3.2 GiB of free space |
 | The 8-minute free remix in Renoise, Surge XT voices, mastered | 39.6 minutes (2026-12-12) | |
+| The same as a trial, its master alone | 11.75 minutes (2026-12-23) | |
+| `scripts/renoise_master.py` on it, three thresholds and three boosts | 39 minutes (2026-12-23) | |
+| The 2-minute BM-MST-01 in Renoise | under 2 minutes as a trial, 6 in full (2026-12-23) | |
 | The 5.5-minute Acid clave in SuperCollider (38 voices), in full | 10 minutes in a cloud copy with 4 cores (2026-12-23) | peaks near 11.4 GB, keeps about 5 GB, and its bundle as much again |
 
 Renoise renders this fast only when it's awake: started in the background

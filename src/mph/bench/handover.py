@@ -17,7 +17,7 @@ import shutil
 import sys
 import tempfile
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -32,6 +32,7 @@ from mph.proc import Runner
 from mph.release import Said
 
 DOCUMENTS = Path("~/Documents")
+UNSAFE = 3  # the exit code for a file that was saved, though a club player would refuse it
 RECORD = "delivered.json"  # what came of it, for Booth's page
 
 
@@ -89,7 +90,11 @@ class Delivered:
 def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner, home: Path) -> int:
     if args.check is not None:
         return cmd_check(args.check)
-    asked = Asked(
+    return cmd_deliver(cfg, runner, asked_for(args), home)
+
+
+def asked_for(args: argparse.Namespace) -> Asked:
+    return Asked(
         args.id,
         args.variant,
         args.to,
@@ -99,7 +104,17 @@ def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner, home: Path) 
         own=args.own and args.own.expanduser(),
         project_file=args.project_file and args.project_file.expanduser(),
     )
-    return cmd_deliver(cfg, runner, asked, home)
+
+
+def words(asked: Asked) -> tuple[str, ...]:
+    """The words after ``mph`` that ask for the same."""
+    flags = {"--zip": asked.zipped, "--audio-only": asked.audio_only, "--no-stems": not asked.stems}
+    files = {"--own": asked.own, "--project-file": asked.project_file}
+    return (
+        *("deliver", asked.benchmark_id, f"--variant={asked.variant}", f"--to={asked.to}"),
+        *(flag for flag, on in flags.items() if on),
+        *(f"{name}={file}" for name, file in files.items() if file),
+    )
 
 
 def cmd_deliver(cfg: Config, runner: Runner, asked: Asked, home: Path) -> int:
@@ -109,15 +124,16 @@ def cmd_deliver(cfg: Config, runner: Runner, asked: Asked, home: Path) -> int:
             return 2
         with tempfile.TemporaryDirectory(prefix="mph-") as work:
             take = _finished(cfg, runner, asked, home, Path(work))
-            covers.brought_up_to_date(cfg, runner, take.score, print)
+            undrawn = covers.brought_up_to_date(cfg, runner, take.score, print)
             packed, unsafe = _packed(cfg, runner, take, Path(work))
             done = _delivered(take, packed, _save(cfg, runner, packed, asked), unsafe)
+            done = replace(done, notes=[*filter(None, (undrawn,)), *done.notes])
     except FAILURES as exc:
         print(f"\nnot delivered: {exc}", file=sys.stderr)
         return 1
     _keep(cfg, take.score.id, done)
     _say(done, packed.found, tagged=take.file.suffix == ".aiff")
-    return 1 if unsafe else 0
+    return UNSAFE if unsafe else 0
 
 
 def refusal(cfg: Config, asked: Asked, home: Path) -> str:
@@ -130,7 +146,7 @@ def refusal(cfg: Config, asked: Asked, home: Path) -> str:
         return str(exc)
     if found.excerpt is not None:
         return f"{found.id} is a block of {found.excerpt.of}: deliver the whole track"
-    if found.mastering is None or found.mastering.loudness is None:
+    if not releases.mastered(found):
         return f"{found.id} isn't mastered: its [master] has no `loudness` (REQ-MST-05)"
     return _no_file(cfg, asked, releases.said(cfg, found, variant, {}))
 
@@ -202,9 +218,9 @@ def _newest(cfg: Config, benchmark_id: str, variant: str) -> dict[str, Any] | No
 
 def _whole(renders: Path, report: dict[str, Any]) -> bool:
     """Whether a render still has its file and its stems (REQ-RET-01)."""
-    file = feedback.delivered(renders, report)
-    stems = report["files"].get("stems", ())
-    return file is not None and all((file.parent / stem).is_file() for stem in stems)
+    listed = report["files"].get("stems", ())
+    there = feedback.delivered(renders, report) is not None
+    return there and len(feedback.stems(renders, report)) == len(listed)
 
 
 # --- the file, and what it says about itself --------------------------------------------------

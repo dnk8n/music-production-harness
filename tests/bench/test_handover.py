@@ -210,7 +210,7 @@ def test_a_file_that_old_players_refuse_is_saved_and_said(
 ) -> None:
     cfg = cfg_for(tmp_path, 96000)
     cfg = replace(cfg, audio=replace(cfg.audio, delivery_sample_rate=96000))
-    assert deliver(tmp_path, ID, "--audio-only", cfg=cfg) == 1
+    assert deliver(tmp_path, ID, "--audio-only", cfg=cfg) == handover.UNSAFE
     assert "✗ it is at 96000 Hz, and they play 44.1 and 48 kHz" in capsys.readouterr().out
     (file,) = (tmp_path / "out").iterdir()
     assert soundfile.info(file).samplerate == 96000
@@ -249,3 +249,22 @@ def test_any_file_can_be_asked_about(
     assert check(tmp_path / "gone.aiff") == 2
     file.write_bytes(b"RIFF----WAVE")
     assert check(file) == 1 and "isn't a plain AIFF" in capsys.readouterr().out
+
+
+@pytest.mark.req("REQ-MST-02")
+@pytest.mark.req("REQ-APP-26")
+@pytest.mark.parametrize(
+    "asked",
+    [
+        handover.Asked(ID, "supercollider", Path("/some where")),
+        handover.Asked(ID, "renoise", Path("/there"), zipped=True, stems=False),
+        handover.Asked(
+            ID, "a", Path("/b"), zipped=True, own=Path("/my mix.wav"), project_file=Path("/m.xrns")
+        ),
+        handover.Asked(ID, "a", Path("/b"), audio_only=True),
+    ],
+)
+def test_what_is_asked_for_can_be_written_as_a_command(asked: handover.Asked) -> None:
+    args = cli.build_parser().parse_args(handover.words(asked))
+    assert (args.command, args.id) == ("deliver", ID)
+    assert handover.asked_for(args) == asked

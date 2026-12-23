@@ -68,14 +68,23 @@ def album_name(title: str, otherwise: str) -> str:
 # --- the copy ------------------------------------------------------------------------------
 
 
+def _copy_of(data_dir: Path, artwork: Artwork) -> Path:
+    return data_dir / FOLDER / artwork.setart.replace("/", "--")
+
+
+def is_here(data_dir: Path, artwork: Artwork) -> bool:
+    """Whether mph has its copy already, so nothing much is fetched."""
+    return (_copy_of(data_dir, artwork) / ".git").is_dir()
+
+
 def ready(runner: Runner, data_dir: Path, artwork: Artwork, say: Say) -> Studio:
     """mph's copy of the repository in the config: cloned the first time, brought up to
     date after that, and used as it is when that can't be done."""
     for tool, how in (("git", "run `xcode-select --install`"), ("uv", "run `mph install uv`")):
         if runner.which(tool) is None:
             raise SetartError(f"drawing a cover needs {tool}: {how}")
-    folder = data_dir / FOLDER / artwork.setart.replace("/", "--")
-    if (folder / ".git").is_dir():
+    folder = _copy_of(data_dir, artwork)
+    if is_here(data_dir, artwork):
         fetched = runner.run(_git(folder, "fetch", "--quiet", "--prune", "origin"))
         if not fetched.ok:
             say(f"couldn't bring Setart up to date ({_why(fetched)}), so an older copy draws")

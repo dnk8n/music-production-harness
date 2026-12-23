@@ -86,6 +86,26 @@ def test_what_was_typed_comes_before_the_project_and_the_config(
     assert after["artwork"].value == str(cfg.data_dir / "releases" / ID / "cover.jpg")
 
 
+@pytest.mark.req("REQ-REL-05")
+def test_only_what_differs_from_mphs_own_words_is_kept(tmp_path: Path, music: Path) -> None:
+    write(music, '[release]\ngenre = "House"\nlabel = "Own Label"\n')
+    cfg, found = cfg_for(tmp_path), score.load(ID)
+    releases.save(cfg.data_dir, "BM-LAST", Release({"artist": "Someone", "label": "Old Label"}))
+    releases.save(cfg.data_dir, ID, Release({"genre": "Electro"}))
+    own = releases.said(cfg, found, "", {}, typed=False)
+    assert own["genre"].value == "House"
+    started = releases.starts(cfg, ID, own)
+    assert started == {"artist": "Someone"}  # its project names a label itself
+    left_alone = {name: own[name].value for name in ("title", "genre", "label", "bpm")}
+    form = left_alone | {"artist": "Someone", "year": "", "key": ""}
+    assert releases.differing(form, own, started) == {"artist": "Someone"}  # it goes on
+    changed = {"genre": "", "label": "New", "bpm": "121,5", "artist": "", "track": "3"}
+    kept = releases.differing(form | changed, own, started)
+    assert kept == {"genre": "", "label": "New", "bpm": 121.5, "artist": "", "track": 3}
+    assert releases.differing({"bpm": "120.0"}, own, started) == {}
+    assert releases.differing({"bpm": "fast"}, own, started) == {"bpm": "fast"}  # to be refused
+
+
 @pytest.mark.req("REQ-REL-02")
 @pytest.mark.req("REQ-REL-05")
 def test_a_track_is_about_what_its_project_is_about_unless_someone_says(

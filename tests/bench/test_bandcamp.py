@@ -126,6 +126,40 @@ def test_what_isnt_there_leaves_nothing_behind() -> None:
 
 
 @pytest.mark.req("REQ-REL-02")
+def test_a_take_that_isnt_rendered_yet_has_no_length() -> None:
+    assert bandcamp.text(says(title="Night bus", bpm="128"), 0, Made()) == "128 BPM\n"
+
+
+OWN = "A bus.\n\nElectro, 5:31\n\nSynthesised in SuperCollider:\n- Kick\n"
+REST = OWN.removeprefix("A bus.\n\n")
+
+
+@pytest.mark.req("REQ-REL-05")
+@pytest.mark.parametrize(
+    ("typed", "text", "about"),
+    [
+        (OWN, "", "A bus."),
+        (f"\n{OWN}\n\n", "", "A bus."),  # a gap at an end changes nothing
+        (f"Rain.\n\nAt night.\n\n{REST}", "", "Rain.\n\nAt night."),
+        (REST, "", ""),  # it is about nothing, then
+        (OWN.replace("Kick", "Kick, by me"), OWN.replace("Kick", "Kick, by me"), "A bus."),
+        ("Just this.", "Just this.\n", "A bus."),
+        ("", "\n", "A bus."),
+    ],
+)
+def test_the_credits_follow_the_track_when_only_the_first_words_were_changed(
+    typed: str, text: str, about: str
+) -> None:
+    assert bandcamp.changed(typed, OWN, "A bus.") == (text, about)
+
+
+@pytest.mark.req("REQ-REL-05")
+def test_a_track_that_was_about_nothing_can_be_about_something() -> None:
+    assert bandcamp.changed(f"A bus.\n\n{REST}", REST, "") == ("", "A bus.")
+    assert bandcamp.changed(REST, REST, "") == ("", "")
+
+
+@pytest.mark.req("REQ-REL-02")
 def test_bandcamps_tags_are_the_users_or_else_the_genre() -> None:
     assert bandcamp.tags(says(genre="Electro", tags="electro, dub techno")) == "electro, dub techno"
     assert bandcamp.tags(says(genre="Electro")) == "Electro"

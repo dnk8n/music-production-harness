@@ -68,7 +68,8 @@ def made(report: Mapping[str, Any], conn: sqlite3.Connection | None, runner: Run
 
 
 def text(found: Mapping[str, Said], seconds: float, what: Made, cover: str = "") -> str:
-    """The whole description. ``cover`` is the page of what drew it, when Setart did."""
+    """The whole description. ``seconds`` is 0 for a take that isn't rendered yet, and
+    ``cover`` the page of what drew it, when Setart did."""
     about = found[release.ABOUT].value.strip() if release.ABOUT in found else ""
     parts = [
         about,
@@ -80,6 +81,16 @@ def text(found: Mapping[str, Said], seconds: float, what: Made, cover: str = "")
         f"Cover: drawn from the track by Setart, {cover}" if cover else "",
     ]
     return "\n\n".join(p for p in parts if p) + "\n"
+
+
+def changed(typed: str, own: str, about: str) -> tuple[str, str]:
+    """What a person made of mph's ``own`` text, which starts with what the track is
+    ``about``: the text to keep as it is typed, or "" when only that start is another, and
+    the start. The rest then goes on following the track (REQ-REL-05)."""
+    text, rest = typed.strip(), own.strip().removeprefix(about).strip()
+    if text.endswith(rest):
+        return "", text.removesuffix(rest).strip()
+    return f"{text}\n", about
 
 
 def tags(found: Mapping[str, Said]) -> str:
@@ -97,7 +108,7 @@ def _facts(found: Mapping[str, Said], seconds: float) -> str:
     said = {name: found[name].value for name in FACTS if name in found and found[name].value}
     if "bpm" in said:
         said["bpm"] += " BPM"
-    return ", ".join([*said.values(), length(seconds)])
+    return ", ".join([*said.values(), *([length(seconds)] if seconds else [])])
 
 
 def _part(heading: str, lines: Sequence[tuple[str, str]]) -> str:

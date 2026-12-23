@@ -250,6 +250,13 @@ def delivered(renders: Path, report: dict[str, Any]) -> Path | None:
     return path if path.is_file() else None
 
 
+def stems(renders: Path, report: Mapping[str, Any]) -> list[Path]:
+    """The stems that a render has on disk now."""
+    folder = renders / str(report["id"]) / str(report["score_hash"])
+    listed = (folder / name for name in report["files"].get("stems", ()))
+    return [path for path in listed if path.is_file()]
+
+
 def save_copy(renders: Path, benchmark_id: str, render_hash: str) -> tuple[Path, str] | None:
     """A take's delivered file and the name to save it under (REQ-FBK-09)."""
     report = report_of(renders, benchmark_id, render_hash)

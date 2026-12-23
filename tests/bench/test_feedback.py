@@ -678,7 +678,7 @@ def test_export_says_what_to_render_and_never_writes_into_a_source(
     library = tmp_path / "library"
     library.mkdir()
     raw = config.deep_merge(
-        config._defaults(),
+        config.defaults(),
         {
             "paths": {"data_dir": str(tmp_path / "data")},
             "sources": [{"id": "lib", "kind": "local", "path": str(library)}],

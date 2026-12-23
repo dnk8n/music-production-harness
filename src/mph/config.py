@@ -136,7 +136,8 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return merged
 
 
-def _defaults() -> dict[str, Any]:
+def defaults() -> dict[str, Any]:
+    """The settings of somebody who changed none."""
     text = resources.files("mph").joinpath("default_config.toml").read_text("utf-8")
     return tomllib.loads(text)
 
@@ -149,7 +150,7 @@ def candidate_files(explicit: Path | None) -> list[Path]:
 
 
 def load(explicit: Path | None = None) -> Config:
-    raw = _defaults()
+    raw = defaults()
     loaded: list[Path] = []
     for path in candidate_files(explicit):
         if path.is_file():

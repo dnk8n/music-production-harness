@@ -43,7 +43,7 @@ def make_cfg(tmp_path: Path, samples: Path | None = None) -> config.Config:
         raw["sources"] = [
             {"id": "dj", "kind": "local", "path": str(samples), "license": "commercial-pack"}
         ]
-    return config.parse(config.deep_merge(config._defaults(), raw))
+    return config.parse(config.deep_merge(config.defaults(), raw))
 
 
 def make_host(tmp_path: Path) -> Host:

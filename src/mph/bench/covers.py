@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mph import checkout, release, setart
+from mph import checkout, jpeg, release, setart
 from mph.bench import arrangement, bundle, projects, releases, score
 from mph.bench.releases import Drawn
 from mph.bench.score import Score
@@ -30,6 +30,7 @@ from mph.proc import Runner
 AT_ONCE = 6
 SMALL = "covers"  # the folder of those to choose from, each named for its seed
 FULL = "cover.jpg"  # the one that was picked
+GIVEN = "own.jpg"  # a picture of the user's own, as a page takes it
 TRACK = "track.json"  # what they were drawn from
 OFFERED = "offered.json"  # what became of the pull request
 Say = Callable[[str], None]
@@ -47,7 +48,7 @@ class Offered:
 
 def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner) -> int:
     try:
-        found = whole_track(args.id)
+        found = releases.whole_track(args.id)
         if args.offer:
             offered = offer(cfg, runner, found, print)
             print(f"offered: {offered.url}" if offered.url else f"not offered: {offered.why}")
@@ -63,14 +64,6 @@ def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner) -> int:
     more = f"see six more with `--from {args.start + AT_ONCE}`"
     print(f"pick one with `mph cover {found.id} --pick N`, or {more}")
     return 0
-
-
-def whole_track(benchmark_id: str) -> Score:
-    """The track that a benchmark is, or is a block of."""
-    if benchmark_id not in score.available():
-        raise score.ScoreError(f"no such benchmark: {benchmark_id} (see `mph bench list`)")
-    found = score.load(benchmark_id)
-    return found if found.excerpt is None else whole_track(found.excerpt.of)
 
 
 # --- what it is drawn from -----------------------------------------------------------------
@@ -96,7 +89,7 @@ def _album(cfg: Config, runner: Runner, found: Score, seed: int) -> tuple[setart
     here.mkdir(parents=True, exist_ok=True)
     drawn_from = facts(cfg, found)
     now, path = digest(drawn_from), here / TRACK
-    if path.is_file() and _drawn_from(path) != now:
+    if outdated(cfg, found):
         shutil.rmtree(here / SMALL, ignore_errors=True)
     more = {"link": _page(runner, found), "made_with": f"[mph]({bundle.REPO})"}
     whole = {**drawn_from, **{name: value for name, value in more.items() if value}}
@@ -151,6 +144,12 @@ def drawn(data_dir: Path, benchmark_id: str) -> dict[int, Path]:
     return dict(sorted((int(p.stem), p) for p in found if p.stem.isdigit()))
 
 
+def outdated(cfg: Config, found: Score) -> bool:
+    """Whether the track has changed since the small covers were drawn."""
+    path = releases.folder(cfg.data_dir, found.id) / TRACK
+    return path.is_file() and _drawn_from(path) != digest(facts(cfg, found))
+
+
 def pick(cfg: Config, runner: Runner, found: Score, seed: int, say: Say) -> Path:
     """Draws one cover at full size and makes it the track's artwork."""
     studio = setart.ready(runner, cfg.data_dir, cfg.artwork, say)
@@ -168,6 +167,11 @@ def _keep(picture: Path, full: Path) -> None:
     _write(full, picture.read_bytes())
 
 
+def given(cfg: Config, runner: Runner, benchmark_id: str, picture: Path) -> Path:
+    """Keeps a picture of the user's own for the track, square and at full size."""
+    return _write(releases.folder(cfg.data_dir, benchmark_id) / GIVEN, jpeg.large(runner, picture))
+
+
 def is_drawn(typed: releases.Release) -> bool:
     """Whether the artwork in use is one that Setart drew."""
     return typed.drawn is not None and typed.said.get(release.ARTWORK) == FULL
@@ -179,24 +183,36 @@ def drawn_by(typed: releases.Release) -> str:
     return setart.page_of(drawn.setart) if drawn else ""
 
 
-def brought_up_to_date(cfg: Config, runner: Runner, found: Score, say: Say) -> None:
-    """Draws the picked cover again when the track has changed since, or it has gone. When
-    it can't be drawn the older one stays, and without one the track goes without."""
+def brought_up_to_date(cfg: Config, runner: Runner, found: Score, say: Say) -> str:
+    """Draws the picked cover at full size when it isn't there yet, or the track has changed
+    since. When it can't be drawn the older one stays, and without one the track goes
+    without. Returns why it couldn't, or ""."""
     typed = releases.load(cfg.data_dir, found.id)
     if typed.drawn is None or not is_drawn(typed):
-        return
+        return ""
     full = releases.folder(cfg.data_dir, found.id) / FULL
     if full.is_file() and typed.drawn.track == digest(facts(cfg, found)):
-        return
+        return ""
+    again = " again, as the track has changed since" if typed.drawn.track else " at full size"
     try:
-        say(f"drawing cover {typed.drawn.seed} again, as the track has changed since")
+        say(f"drawing cover {typed.drawn.seed}{again}")
         pick(cfg, runner, found, typed.drawn.seed, say)
     except setart.SetartError as exc:
-        left = "the older one stays" if full.is_file() else "the track goes without one"
-        say(f"couldn't draw the cover again, so {left}: {exc}")
-        if not full.is_file():
-            said = {k: v for k, v in typed.said.items() if k != release.ARTWORK}
-            releases.save(cfg.data_dir, found.id, replace(typed, said=said, drawn=None))
+        if typed.drawn.track and full.is_file():
+            return f"its cover couldn't be drawn again, so it is the older one: {exc}"
+        said = {k: v for k, v in typed.said.items() if k != release.ARTWORK}
+        releases.save(cfg.data_dir, found.id, replace(typed, said=said, drawn=None))
+        return f"its cover couldn't be drawn, so it has none: {exc}"
+    return ""
+
+
+def chosen(cfg: Config, typed: releases.Release, seed: int) -> releases.Release:
+    """The release with one of the small covers as its artwork. A new one is drawn at full
+    size when the release is made (``brought_up_to_date``)."""
+    if typed.drawn is not None and is_drawn(typed) and typed.drawn.seed == seed:
+        return typed
+    said = {**typed.said, release.ARTWORK: FULL}
+    return replace(typed, said=said, drawn=Drawn(seed, "", cfg.artwork.setart, ""))
 
 
 # --- giving it back ------------------------------------------------------------------------

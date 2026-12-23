@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from mph import cli
+from mph import cli, setart
 from mph.bench import covers, releases, score
 from mph.bench.covers import FULL
 from mph.config import Config
@@ -76,30 +76,77 @@ def test_a_cover_is_drawn_again_when_the_track_has_changed(
     cfg = cfg_for(tmp_path)
     said: list[str] = []
 
-    def brought_up_to_date() -> int:
+    def brought_up_to_date() -> tuple[int, str]:
         before = drawings(github)
-        covers.brought_up_to_date(cfg, github, score.load(ID), said.append)
-        return drawings(github) - before
+        why = covers.brought_up_to_date(cfg, github, score.load(ID), said.append)
+        return drawings(github) - before, why
 
-    assert brought_up_to_date() == 0  # no cover was picked
+    assert brought_up_to_date() == (0, "")  # no cover was picked
     assert cover(cfg, github, ID) == 0 and cover(cfg, github, ID, "--pick", "2") == 0
-    assert brought_up_to_date() == 0  # it is as it was
+    assert brought_up_to_date() == (0, "")  # it is as it was
     changed = (music / f"{ID}.toml").read_text().replace("bpm = 120", "bpm = 124")
     (music / f"{ID}.toml").write_text(changed)
-    assert brought_up_to_date() == 1
+    assert brought_up_to_date() == (1, "")
     assert said[0] == "drawing cover 2 again, as the track has changed since"
     assert covers.drawn(cfg.data_dir, ID) == {}  # the small ones were of the older version
-    assert brought_up_to_date() == 0
+    assert brought_up_to_date() == (0, "")
     full = cfg.data_dir / "releases" / ID / FULL
     (music / f"{ID}.toml").write_text(changed.replace("bpm = 124", "bpm = 126"))
     github.draws = False
-    covers.brought_up_to_date(cfg, github, score.load(ID), said.append)
-    assert "so the older one stays" in said[-1] and full.is_file()
+    assert "couldn't be drawn again, so it is the older one: " in brought_up_to_date()[1]
+    assert full.is_file()
     full.unlink()
-    covers.brought_up_to_date(cfg, github, score.load(ID), said.append)
-    assert "so the track goes without one" in said[-1]
+    assert "couldn't be drawn, so it has none: " in brought_up_to_date()[1]
     typed = releases.load(cfg.data_dir, ID)
     assert "artwork" not in typed.said and typed.drawn is None
+
+
+@pytest.mark.req("REQ-REL-06")
+def test_a_picture_of_ones_own_is_kept_square_with_the_release(
+    tmp_path: Path, music: Path, github: GitHub
+) -> None:
+    cfg = cfg_for(tmp_path)
+    picture = tmp_path / "mine.jpg"
+    picture.write_bytes(picture_of("mine"))
+    kept = covers.given(cfg, github, ID, picture)
+    assert kept == cfg.data_dir / "releases" / ID / covers.GIVEN
+    assert kept.read_bytes() == picture_of("mine")  # a square JPEG already
+
+
+@pytest.mark.req("REQ-REL-07")
+def test_covers_of_an_older_version_of_the_track_are_known(
+    tmp_path: Path, music: Path, github: GitHub
+) -> None:
+    cfg = cfg_for(tmp_path)
+    assert not covers.outdated(cfg, score.load(ID))  # none are drawn yet
+    assert not setart.is_here(cfg.data_dir, cfg.artwork)
+    assert cover(cfg, github, ID) == 0
+    assert setart.is_here(cfg.data_dir, cfg.artwork)
+    assert not covers.outdated(cfg, score.load(ID))
+    releases.save(cfg.data_dir, ID, releases.Release({"title": "Last bus"}))
+    assert covers.outdated(cfg, score.load(ID))  # its title is what they are drawn under
+
+
+@pytest.mark.req("REQ-REL-07")
+def test_a_cover_chosen_in_a_form_is_drawn_when_the_release_is_made(
+    tmp_path: Path, music: Path, github: GitHub
+) -> None:
+    cfg, found = cfg_for(tmp_path), score.load(ID)
+    said: list[str] = []
+    assert cover(cfg, github, ID, "--pick", "2") == 0
+    before = releases.load(cfg.data_dir, ID)
+    assert covers.chosen(cfg, before, 2) == before  # it is this one already
+    typed = covers.chosen(cfg, before, 5)
+    assert covers.is_drawn(typed) and covers.drawn_by(typed) == "https://github.com/dnk8n/setart"
+    releases.save(cfg.data_dir, ID, typed)
+    assert covers.brought_up_to_date(cfg, github, found, said.append) == ""
+    assert said == ["drawing cover 5 at full size"]
+    full = cfg.data_dir / "releases" / ID / FULL
+    assert full.read_bytes() == picture_of("night-bus 5")
+    releases.save(cfg.data_dir, ID, covers.chosen(cfg, typed, 1))
+    github.draws = False
+    why = covers.brought_up_to_date(cfg, github, found, said.append)
+    assert "it has none" in why  # not the picture of another one
 
 
 @pytest.mark.req("REQ-REL-07")

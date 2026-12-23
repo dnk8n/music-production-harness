@@ -84,3 +84,24 @@ def test_a_table_is_checked_field_by_field() -> None:
     assert release.problems("Someone") == ['[release] is a table such as artist = "..."']
     assert release.problems({"artist": "Someone", "track": 2, "key": "C minor"}) == []
     assert release.problems(dict.fromkeys(release.FIELDS, "")) == []  # none of them applies
+
+
+@pytest.mark.req("REQ-MST-12")
+@pytest.mark.parametrize(
+    ("name", "text", "value", "wrong"),
+    [
+        ("bpm", "128", 128, ""),
+        ("bpm", "127,5", 127.5, ""),
+        ("bpm", "fast", "fast", "is a number from 20 to 400"),
+        ("bpm", "nan", None, "is a number from 20 to 400"),
+        ("year", "", "", ""),
+        ("title", "128", "128", ""),
+        ("key", "A min", "A min", 'is one such as "A minor" or "F# major"'),
+    ],
+)
+def test_what_a_person_types_is_read_as_a_table_has_it(
+    name: str, text: str, value: object, wrong: str
+) -> None:
+    read = release.read(name, text)
+    assert value is None or (read == value and type(read) is type(value))
+    assert release.wrong(name, read) == wrong

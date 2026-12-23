@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from mph import release
-from mph.bench import feedback, projects
+from mph.bench import feedback, projects, score
 from mph.bench.score import Score
 from mph.config import Config, MasterTargets
 from mph.release import Said
@@ -54,6 +54,19 @@ class Release:
     own: str = ""  # a file the user finished (REQ-REL-10), in place of mph's render,
     project_file: str = ""  # and the song or code it came from
     offer: bool = True  # whether a drawn cover goes back to Setart (REQ-REL-09)
+
+
+def whole_track(benchmark_id: str) -> Score:
+    """The track that a benchmark is, or is a block of."""
+    if benchmark_id not in score.available():
+        raise score.ScoreError(f"no such benchmark: {benchmark_id} (see `mph bench list`)")
+    found = score.load(benchmark_id)
+    return found if found.excerpt is None else whole_track(found.excerpt.of)
+
+
+def mastered(found: Score) -> bool:
+    """Whether a track can be released: its score says how loud its master is."""
+    return found.mastering is not None and found.mastering.loudness is not None
 
 
 def folder(data_dir: Path, benchmark_id: str) -> Path:
@@ -154,17 +167,45 @@ def known(
         release.ABOUT: Said(projects.current().owner(found.id).about, "its project"),
     }
     if by_hand:
-        says["year"] = Said(f"{datetime.now(UTC):%Y}", "today")
+        says["year"] = Said(f"{datetime.now(UTC):%Y}", "the day it is released")
         says["comment"] = Said(f"started from {comment}", "its report")
     return {name: one for name, one in says.items() if one.value}
 
 
 def said(
-    cfg: Config, found: Score, variant: str, report: Mapping[str, Any], *, by_hand: bool = False
+    cfg: Config,
+    found: Score,
+    variant: str,
+    report: Mapping[str, Any],
+    *,
+    by_hand: bool = False,
+    typed: bool = True,
 ) -> dict[str, Said]:
-    """Everything a finished track says about itself, and where each value came from."""
+    """Everything a finished track says about itself, and where each value came from, with
+    what was ``typed`` for this release or without it."""
     knows = known(found, variant, report, cfg.master, by_hand=by_hand)
-    return release.said(tables(cfg, found.id), knows)
+    return release.said(tables(cfg, found.id)[0 if typed else 1 :], knows)
+
+
+def starts(cfg: Config, benchmark_id: str, own: Mapping[str, Said]) -> dict[str, str]:
+    """What the user's last release gives this one to start with, for want of a table that
+    says it (REQ-REL-05)."""
+    before = last(cfg.data_dir, besides=benchmark_id).said
+    return {name: str(before[name]) for name in AGAIN if before.get(name) and name not in own}
+
+
+def differing(
+    typed: Mapping[str, str], own: Mapping[str, Said], started: Mapping[str, str]
+) -> dict[str, Any]:
+    """What to keep of the fields in a form: those that don't say what mph says without
+    them. One that ``started`` from the last release is kept as it was left."""
+    kept = {}
+    for name, text in typed.items():
+        value = release.read(name, text)
+        there = own[name].value if name in own else ""
+        if release.written(value) != there or (name in started and name not in own):
+            kept[name] = value
+    return kept
 
 
 def file_name(found: Mapping[str, Said]) -> str:

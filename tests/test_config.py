@@ -186,7 +186,7 @@ def test_bad_projects_are_rejected(tmp_path: Path, body: str, message: str) -> N
     with pytest.raises(config.ConfigError, match=message):
         config.load(user)
     with pytest.raises(config.ConfigError, match="must be a table"):
-        config.parse({**config._defaults(), "projects": ["x"]})
+        config.parse({**config.defaults(), "projects": ["x"]})
 
 
 @pytest.mark.req("REQ-CFG-08")
@@ -265,7 +265,7 @@ def test_bad_parts_are_rejected(tmp_path: Path, body: str, message: str) -> None
     with pytest.raises(config.ConfigError, match=message):
         config.load(user)
     with pytest.raises(config.ConfigError, match=r"\[parts\] must be a table"):
-        config.parse({**config._defaults(), "parts": ["x"]})
+        config.parse({**config.defaults(), "parts": ["x"]})
 
 
 @pytest.mark.req("REQ-CFG-10")
@@ -309,7 +309,7 @@ def test_a_release_mph_cant_use_is_rejected(tmp_path: Path, body: str, message: 
     with pytest.raises(config.ConfigError, match=message):
         config.load(write(tmp_path / "c.toml", f"[release]\n{body}\n"))
     with pytest.raises(config.ConfigError, match=r"\[release\] is a table"):
-        config.parse({**config._defaults(), "release": ["x"]})
+        config.parse({**config.defaults(), "release": ["x"]})
 
 
 @pytest.mark.req("REQ-CFG-12")

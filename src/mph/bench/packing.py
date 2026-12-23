@@ -76,17 +76,28 @@ def page(
     """The text for its Bandcamp page, the user's own if they changed it, its cover at
     full size, and what would keep either from being released."""
     typed = releases.load(cfg.data_dir, str(report["id"]))
-    with catalogue(cfg) as conn:
-        what = bandcamp.made(report, conn, runner)
-    text = typed.text or bandcamp.text(found, length, what, covers.drawn_by(typed))
-    cover, notes = b"", credits.unreleasable(what.recordings)
+    text, unsaid = words(cfg, runner, report, found, length)
+    cover, notes = b"", [*unsaid]
     if (image := found.get(release.ARTWORK)) and image.value:
         cover = jpeg.large(runner, Path(image.value))
-        notes += _too_small(cover)
-    return Page(text, cover, tuple(notes))
+        notes += too_small(cover)
+    return Page(typed.text or text, cover, tuple(notes))
 
 
-def _too_small(cover: bytes) -> list[str]:
+def words(
+    cfg: Config, runner: Runner, report: Mapping[str, Any], found: Mapping[str, Said], length: float
+) -> tuple[str, list[str]]:
+    """The text for its page as mph writes it, and the sounds in it that may not be
+    released. ``length`` is 0 before the take is rendered."""
+    typed = releases.load(cfg.data_dir, str(report["id"]))
+    with catalogue(cfg) as conn:
+        what = bandcamp.made(report, conn, runner)
+    text = bandcamp.text(found, length, what, covers.drawn_by(typed))
+    return text, credits.unreleasable(what.recordings)
+
+
+def too_small(cover: bytes) -> list[str]:
+    """What Bandcamp would say of a cover's size, if anything."""
     frame, least = jpeg.frame_of(cover), jpeg.SMALLEST
     if frame is None or min(frame.width, frame.height) >= least:
         return []

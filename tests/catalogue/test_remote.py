@@ -338,7 +338,7 @@ def test_safe_name(name: str, safe: str) -> None:
 
 
 def cfg_for(tmp_path: Path) -> config.Config:
-    raw = config.deep_merge(config._defaults(), {"paths": {"data_dir": str(tmp_path / "data")}})
+    raw = config.deep_merge(config.defaults(), {"paths": {"data_dir": str(tmp_path / "data")}})
     return config.parse(raw)
 
 

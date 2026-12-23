@@ -230,7 +230,7 @@ def test_real_trim_is_bit_exact_and_keeps_native_rate(tmp_path: Path) -> None:
 
 
 def cfg_for(tmp_path: Path) -> config.Config:
-    raw = config.deep_merge(config._defaults(), {"paths": {"data_dir": str(tmp_path / "data")}})
+    raw = config.deep_merge(config.defaults(), {"paths": {"data_dir": str(tmp_path / "data")}})
     return config.parse(raw)
 
 

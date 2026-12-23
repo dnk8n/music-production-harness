@@ -58,12 +58,12 @@ def problems(raw: object, where: str = "[release]", tracks: Sequence[str] = ()) 
         elif name not in FIELDS:
             also = f", and a table for each of {', '.join(tracks)}" if tracks else ""
             found.append(f"{where}: unknown field {name!r} (it takes {', '.join(FIELDS)}{also})")
-        elif wrong := _wrong(name, value):
-            found.append(f"{where}: {name} {wrong}")
+        elif problem := wrong(name, value):
+            found.append(f"{where}: {name} {problem}")
     return found
 
 
-def _wrong(name: str, value: object) -> str:
+def wrong(name: str, value: object) -> str:
     """What is wrong with a field's value; an empty one only says that it doesn't apply."""
     if value == "":
         return ""
@@ -73,14 +73,26 @@ def _wrong(name: str, value: object) -> str:
         return "is a text"
     if "\n" in value and name not in PAGE:
         return "is one line"
-    wrong = name == "key" and not KEY.fullmatch(value)
-    return 'is one such as "A minor" or "F# major"' if wrong else ""
+    known = name != "key" or KEY.fullmatch(value)
+    return "" if known else 'is one such as "A minor" or "F# major"'
 
 
 def _wrong_number(value: object, low: int, high: int) -> str:
     number = isinstance(value, int | float) and not isinstance(value, bool)
     right = number and low <= float(value) <= high  # type: ignore[arg-type]
     return "" if right else f"is a number from {low} to {high}"
+
+
+def read(name: str, text: str) -> str | float:
+    """A field as a table holds it, from what a person typed. A number that can't be read
+    stays as it was typed, for ``wrong`` to say so."""
+    if name not in NUMBERS:
+        return text
+    try:
+        number = float(text.replace(",", "."))
+    except ValueError:
+        return text
+    return int(number) if number.is_integer() else number
 
 
 def said(
@@ -93,12 +105,13 @@ def said(
     for name in FIELDS:
         for where, table in tables:
             if name in table and (table[name] != "" or name != "title"):
-                found[name] = Said(_written(table[name]), where)
+                found[name] = Said(written(table[name]), where)
                 break
     return {name: found[name] for name in FIELDS if name in found}
 
 
-def _written(value: object) -> str:
+def written(value: object) -> str:
+    """A field's value as people read it."""
     return f"{value:g}" if isinstance(value, float) else str(value)
 
 

@@ -480,7 +480,7 @@ sound's bytes are copied as they are, and an older tag is replaced.
 first CDJ-2000 or CDJ-900, or a later one, from playing it or showing its cover: a file
 that isn't a plain AIFF (`AIFC`, float), a rate other than 44.1 or 48 kHz, a depth other
 than 16 or 24 bits, a channel count other than two, or a cover that isn't a baseline
-RGB JPEG of at most 800 x 800 pixels and 500 KB. Then it exits 1, with the file saved.
+RGB JPEG of at most 800 x 800 pixels and 500 KB. Then it exits 3, with the file saved.
 A tag that a player only leaves out is not a problem.
 `mph deliver --check FILE` asks the same of any AIFF, and shows its tag.
 - **Why:** these go wrong only in the booth. Dean, 2026-12-13, on tags: they must

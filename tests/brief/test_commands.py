@@ -44,7 +44,7 @@ def run(tmp_path: Path, *argv: str, examples: bool = False) -> int:
         "paths": {"data_dir": str(tmp_path / "data")},
         "projects": {"examples": examples, "folders": [str(tmp_path / "mine")]},
     }
-    cfg = config.parse(config.deep_merge(config._defaults(), raw))
+    cfg = config.parse(config.deep_merge(config.defaults(), raw))
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     ctx = Context(FakeRunner(on_path=dict(SC_ON_PATH)), Host("Linux", "x86_64", home, ()))

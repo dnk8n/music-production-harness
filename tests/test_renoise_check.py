@@ -259,7 +259,7 @@ def saves(job: Path) -> list[str]:
 
 
 def setup(tmp_path: Path) -> tuple[config.Config, Path, Path]:
-    raw = config.deep_merge(config._defaults(), {"paths": {"data_dir": str(tmp_path / "data")}})
+    raw = config.deep_merge(config.defaults(), {"paths": {"data_dir": str(tmp_path / "data")}})
     cfg = config.parse(raw)
     home = tmp_path / "home"
     tools = home / "Library/Preferences/Renoise/V3.5.4/Scripts/Tools"

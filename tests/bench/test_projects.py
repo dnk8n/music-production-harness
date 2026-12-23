@@ -37,7 +37,7 @@ def make_project(root: Path, folder: str, name: str, *ids: str, line: str = "") 
 
 def cfg_with(tmp_path: Path, extra: Mapping[str, object]) -> config.Config:
     raw = config.deep_merge(
-        config._defaults(), {"paths": {"data_dir": str(tmp_path / "data")}, **extra}
+        config.defaults(), {"paths": {"data_dir": str(tmp_path / "data")}, **extra}
     )
     return config.parse(raw)
 

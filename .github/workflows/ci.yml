@@ -16,7 +16,7 @@ jobs:
   checks:
     name: lint, types, tests, spec
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 8 # about twice its usual time, so only a run that hangs stops (REQ-ENG-12)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -30,8 +30,8 @@ jobs:
         env:
           RUFF_OUTPUT_FORMAT: github
         run: uv run pre-commit run --all-files --show-diff-on-failure
-      - name: Tests (macOS-only and browser tests deselected)
-        run: uv run pytest -m "not macos and not tools and not browser" --cov=mph --cov-report=term-missing
+      - name: Tests, side by side on every core (macOS-only and browser tests deselected; REQ-ENG-12)
+        run: uv run pytest -n auto --dist worksteal -m "not macos and not tools and not browser" --cov=mph --cov-report=term-missing
 
   browser:
     name: Booth in ${{ matrix.browser }}

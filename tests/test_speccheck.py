@@ -45,6 +45,33 @@ def test_missing_why_and_verify(tmp_path: Path) -> None:
 
 
 @pytest.mark.req("REQ-PRC-01")
+@pytest.mark.req("REQ-PRC-02")
+def test_a_struck_through_item_is_retired(tmp_path: Path) -> None:
+    """Its ID stays, so nothing reuses it and a reference still finds it. It says
+    why it was retired, and needs no Verify and no test."""
+    retired = f"""**Status:** built
+
+### ~~{R2}: Old thing~~
+~~What it asked for.~~
+- **Why:** nobody needs it now.
+"""
+    report = speccheck.check(make_repo(tmp_path, GOOD_ITEM + retired + f"See {R2}.\n", MARK))
+    assert report.ok, report.errors
+    assert report.untested == []
+    item = report.items[R2]
+    assert (item.retired, item.title, item.verify) == (True, "Old thing", frozenset())
+    assert not report.items[R1].retired
+    again = speccheck.check(make_repo(tmp_path / "b", retired + retired.replace("Old", "New")))
+    assert f"{R2} defined 2 times" in again.errors
+    reasons = retired.replace("- **Why:** nobody needs it now.\n", "")
+    assert any(
+        "has no **Why:**" in e for e in speccheck.check(make_repo(tmp_path / "c", reasons)).errors
+    )
+    linked = speccheck.check(make_repo(tmp_path / "d", retired, MARK.replace(R1, R2)))
+    assert f"{R2} is retired, but a test still links it" in linked.errors
+
+
+@pytest.mark.req("REQ-PRC-01")
 def test_duplicate_ids(tmp_path: Path) -> None:
     report = speccheck.check(make_repo(tmp_path, GOOD_ITEM + GOOD_ITEM))
     assert any("defined 2 times" in e for e in report.errors)

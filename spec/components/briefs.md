@@ -235,7 +235,9 @@ first of `[parts].folders` instead.
 A take's variant is applied first, so each part is what Dean heard: its
 changes to the voices, sidechain and master, a plug-in only in the Renoise
 take, and the sound the take actually played, pinned by its hash when it
-came from the catalogue (REQ-BEN-16). A voice that plays a recording's
+came from the catalogue (REQ-BEN-16). A rating that stands for a take's
+newest render only because it stood for the render before (REQ-FBK-06)
+doesn't make it a passed take: Dean hasn't heard what it plays now. A voice that plays a recording's
 clips gives no parts. A part takes its styles and tags from its score's
 `styles` and `tags`, top-level keys that only parts read (an excerpt's from
 its track), so each of Dean's scores says the styles its takes fit. A part

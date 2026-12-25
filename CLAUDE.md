@@ -39,7 +39,9 @@ this and create a track"), follow the `new-track` skill
 
 6. **Set up hooks once per checkout:** `uv sync && uv run pre-commit install`.
    Commits then run format, lint, types and the spec gate; pushes also run
-   the tests. CI runs the same `.pre-commit-config.yaml` (REQ-ENG-07).
+   the tests, side by side on every core, so a test shares nothing outside
+   its own temporary folder (REQ-ENG-12). CI runs the same
+   `.pre-commit-config.yaml` (REQ-ENG-07).
    To run everything by hand: `uv run pre-commit run --all-files && uv run pytest --cov=mph`.
 7. **CI pins runner images** (`ubuntu-26.04`, not `ubuntu-latest`) and pins
    actions to commit SHAs. Leave no warnings or annotations in a run.

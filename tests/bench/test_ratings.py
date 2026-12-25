@@ -84,6 +84,61 @@ def test_rendered_again_compares_what_shaped_the_render() -> None:
     assert not ratings.rendered_again(given, {"rendered_at": "2026-11-12T09:00:00Z"})
 
 
+OLD, NEW, NEWER = "a" * 16, "b" * 16, "c" * 16  # one take's renders, its score changing
+
+
+def given(
+    rating_id: int,
+    score_hash: str,
+    stars: int,
+    at: str,
+    *,
+    scope: str = "take",
+    take: str = "renoise",
+) -> Rating:
+    return Rating(rating_id, "BM-DRUM-02", score_hash, scope, stars, None, "", at, take, "1" * 16)
+
+
+def newest(score_hash: str, inputs: str = "2" * 16) -> dict[str, str]:
+    """The take's newest render, made after its score changed: a new score hash."""
+    return {
+        "variant": "renoise",
+        "score_hash": score_hash,
+        "inputs": inputs,
+        "rendered_at": "2026-11-22T17:34:00Z",
+    }
+
+
+@pytest.mark.req("REQ-FBK-06")
+def test_an_unresolved_rating_stands_for_a_take_whose_score_changed() -> None:
+    """Issue #76: the new render has no rating of its own, and Dean's still waits for his ear."""
+    failed = given(1, OLD, 2, "2026-11-22T14:08:00Z")  # unresolved by its stars
+    made = newest(NEW)
+    assert ratings.standing(made, [failed], frozenset()) == failed
+    assert ratings.rendered_again(failed, made)
+    assert ratings.rendered_again(failed, newest(NEW, inputs="1" * 16))  # only its sounds moved
+    whole = given(2, OLD, 1, "2026-11-22T14:09:00Z", scope="all")
+    assert ratings.standing(made, [whole], frozenset()) == whole  # one for every take, too
+    assert ratings.standing(made, [whole, failed], frozenset()) == failed  # its own stood on OLD
+    passed = given(3, OLD, 4, "2026-11-22T14:10:00Z")
+    assert ratings.standing(made, [passed, failed], frozenset()) is None  # resolved: Dean's to rate
+    other = given(4, "d" * 16, 1, "2026-11-22T14:11:00Z", take="synth-kit")
+    assert ratings.standing(made, [other], frozenset()) is None  # another take's rating
+
+
+@pytest.mark.req("REQ-FBK-02")
+@pytest.mark.req("REQ-FBK-06")
+def test_rating_the_new_render_takes_over_and_clearing_it_gives_back_the_one_before() -> None:
+    failed = given(1, OLD, 2, "2026-11-22T14:08:00Z")
+    heard = given(2, NEW, 4, "2026-11-29T10:00:00Z")
+    assert ratings.standing(newest(NEW), [heard, failed], frozenset()) == heard
+    assert not ratings.rendered_again(heard, newest(NEW, inputs="1" * 16))
+    cleared = given(3, NEW, 0, "2026-11-29T10:01:00Z")
+    found = [cleared, heard, failed]
+    assert ratings.standing(newest(NEW), found, frozenset()) == failed  # back under the one before
+    assert ratings.standing(newest(NEWER), found, frozenset()) == failed  # NEW stood under it too
+
+
 @pytest.mark.req("REQ-FBK-02")
 def test_a_whole_benchmark_rating_is_stored_once_per_take(tmp_path: Path) -> None:
     with closing(db.connect(tmp_path / db.FILENAME)) as conn:

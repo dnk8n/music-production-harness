@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import plistlib
 from collections.abc import Iterator
 from pathlib import Path
@@ -8,6 +9,25 @@ import pytest
 
 from mph.bench import projects
 from mph.platform_info import Host
+
+# The libraries numpy and scipy do their sums with, as each is told how many
+# threads to start (OpenBLAS, OpenMP, Intel's MKL, Apple's Accelerate).
+MATHS_THREADS = (
+    "OPENBLAS_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Side by side (``-n``), each worker's sums keep to one core (REQ-ENG-12):
+    OpenBLAS started a thread for every core in every worker, and its threads
+    wait for work by spinning, so the tests ran twice as slow side by side as
+    they should have (#109). It is set before numpy loads, which reads it once."""
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        for name in MATHS_THREADS:
+            os.environ.setdefault(name, "1")
 
 
 @pytest.fixture

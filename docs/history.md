@@ -499,6 +499,37 @@ another site: no button in it had ever worked there, a rating's neither. Every b
 had run in Chrome. They run in Chrome, Firefox and Safari's engine now (REQ-APP-17,
 REQ-APP-23).
 
+## 2026-12-25: finish what was started, and tests side by side
+
+On 2026-12-23 Dean asked to finish what had already been started, easiest first, before
+anything new, and approved the order on 2026-12-25 (the [roadmap](roadmap.md)). Finalize
+(#106) merged that morning. The small fixes came next, in one pull request:
+
+**A note stays until Dean rates again.** When Claude changed a take's score, its new render
+had no rating of its own, so Dean's unresolved note dropped out of the agents' list, the
+very list it was written for (#76). An unresolved rating now stands for the take's next
+render until Dean rates it, which shows as rendered again since it was rated (REQ-FBK-06).
+A resolved one stays with its render, and no part is made from a rating that Dean gave an
+earlier render (REQ-PRT-03).
+
+**A project's copy is whole.** `mph projects copy` left the free remix's match files behind
+in their subfolder (#102, REQ-PRJ-04).
+
+**A retired item keeps its ID.** Issue 8 closed without REQ-FBK-03, unresolved ratings made
+into issues, since agents read them through the `feedback` tool. Striking it through showed
+that the spec gate read a struck-through heading as no item at all (REQ-PRC-01).
+
+**Tests side by side.** One after the other, the 2,449 tests took CI's main check close to
+its limit of 10 minutes, and on 2026-12-23 into it (#109). They run on every core now
+(REQ-ENG-12). In a cloud copy with four cores the suite took 13:29 one test at a time, and
+6:30 side by side until each worker's numpy was kept to one thread; then 4:25. The ten
+slowest tests rendered no more audio than they needed. What they repeated was the waste:
+one worked out an 8-minute track's notes again for each voice (40 s for four blocks, now
+2 s), the demo library made every drum hit again for each take (its big library took 14 s,
+now 4 s), and the fake Surge XT played all three of its oscillators for every note. A match
+test's second run, which checks the files a run leaves and not its fit, searches 24
+patches instead of 360.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

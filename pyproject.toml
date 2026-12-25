@@ -35,6 +35,7 @@ dev = [
   "jsonschema>=4.26.0",
   "types-jsonschema>=4.26.0.20261220",
   "mutagen>=1.48.1",
+  "pytest-xdist>=3.9.0",
 ]
 
 [build-system]

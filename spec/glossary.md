@@ -50,6 +50,7 @@
 | **Doctor** | `mph doctor`: read-only diagnosis of installation and config, with a fix for each problem. |
 | **Query channel** | `mph mcp`: a read-only MCP server through which Claude asks about the catalogue, benchmarks, renders and health. |
 | **Booth** | The companion app, `mph app`: mph's local web app, where Dean hears and rates takes, finds sounds, adds ideas and checks health, and later writes briefs and turns knobs (spec/components/companion-app.md, ADR-0015). |
+| **Pre-DAW** | Booth's north star, for later: an app with music's structure and theory built in, which takes a person from zero to their own DAW and hands them a DAW project to carry on with (spec/vision.md). |
 | **Journey** | A task Dean does in Booth, written as numbered steps, with an end-to-end test that follows them (REQ-APP-22). |
 | **Capability** | A write Booth's API offers to scripts and agent loops, such as queueing a render. Off until Dean turns it on in config (REQ-API-03). |
 | **Brief** | What to make, in a few lines: `brief.toml` in a project's folder, with its styles, tempo, form, sounds, seed and level (REQ-BRF-01). |

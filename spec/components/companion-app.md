@@ -11,7 +11,9 @@ the sample browser and the listening page (spec/components/browser.md,
 spec/components/feedback.md) and keeps their rules: those files say what
 searches, ratings and ideas mean, and this one says where everything is and
 how it behaves. Its stack and layers are ADR-0015's, and so is its name,
-which Dean chose on 2026-12-05. This file mostly calls it "the app".
+which Dean chose on 2026-12-05. This file mostly calls it "the app". Its
+north star, for later, is a pre-DAW that takes a person from zero to their own
+DAW (spec/vision.md): what is built now is kept and repurposed for it.
 Implementation: `src/mph/app/`, tests in `tests/app/`; built in slices, and
 "Built so far" at the end says what is.
 

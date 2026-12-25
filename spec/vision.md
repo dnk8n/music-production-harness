@@ -51,3 +51,38 @@ pattern that a human could have programmed by hand, chance included.
   then a human.
 - **Benchmarks before tracks.** No track spec is written until the benchmark
   kit passes Dean's ear (see [components/benchmarks.md](components/benchmarks.md)).
+
+## North star: Booth as a pre-DAW
+
+Dean, 2026-12-25, for later. Booth grows into a "pre-DAW": an app that can host
+all of mph's workflows, with music's structures and theory built in, that takes a
+person from zero to advanced use of a DAW. It walks them through hard steps with
+pictures and other aids, one new thing at a time inside something they already
+understand (a form of comprehensible input), so that they can make what they
+imagine. Out of the box it gives a starter kit with little direction. It can also
+take a longer journey, more directed, iterated and controlled, before it hands
+over a DAW project that they carry on with outside mph. mph has succeeded when it
+is no longer needed: when going straight into the DAW is more satisfying.
+
+- Nothing built is thrown away: every part of mph is repurposed for it.
+- It fits the levels (REQ-BRF-04). The research proposes that all of it works
+  at level 1, and that levels 2 and 3 add conversation and new lessons, which
+  become reuse (REQ-PRC-08). One feature of it, much later, is an assistant that
+  makes suggestions while a person reviews snippets (REQ-FBK-04).
+- Dean's answers, the same day: it is for people like Dean first, with little
+  music background and a passion for music, who learn by seeing or in more than
+  one way at once. Its ways in include tapping, humming and a rhythm drawn on a
+  circle, each matched to well-established structure and theory for context;
+  drum machines and MIDI controllers come later, a small piece at a time. It
+  hands over to Renoise and SuperCollider first, then SunVox (#68, #92). It runs
+  on macOS with Apple silicon, as the non-goals say, and if a web app limits it,
+  the architecture is discussed with Dean before it changes.
+- It comes after the work already in order ([docs/roadmap.md](../docs/roadmap.md)),
+  and no requirement asks for it yet. The research and a proposal are in
+  [docs/research/pre-daw-learning-platform.md](../docs/research/pre-daw-learning-platform.md),
+  and issue #114 keeps the work.
+- **Why:** Dean, 2026-12-25: "the aim is to bridge from zero to advanced DAW
+  usage", and success is getting people "to a state where dropping straight into
+  the DAW is more satisfying". Every sound mph makes is one a person could have
+  programmed by hand (the problem above), so mph can teach a person to make it
+  themselves, and the hands-on project of goal 4 becomes theirs to carry on.

@@ -123,10 +123,11 @@ def _failed(made: Mapping[str, Any]) -> list[Answer]:
     ]
 
 
-def _for_every_take(rating: Mapping[str, Any], made: Mapping[str, Any]) -> bool:
+def _for_every_take(rating: Mapping[str, Any]) -> bool:
     """A whole-benchmark rating, or one given on a `main` render, which counts the
-    same (REQ-FBK-02), rather than the take's own."""
-    return bool(rating["scope"] == "all" or rating["score_hash"] != made["score_hash"])
+    same (REQ-FBK-02), rather than the take's own: one from the take's render
+    before is its own too (REQ-FBK-06)."""
+    return bool(rating["scope"] == "all" or rating["legacy"])
 
 
 def _stars(rating: Mapping[str, Any]) -> Answer:
@@ -153,7 +154,7 @@ def _standing(take: Mapping[str, Any]) -> Answer | None:
         "at": rating["created_at"],
         "rendered_again": rating["rendered_again"],
     }
-    if _for_every_take(rating, take["report"]):
+    if _for_every_take(rating):
         return {**found, "scope": "all"}
     return _clip({"id": rating["id"], **found, "scope": "take", "notes": rating["notes"]})
 
@@ -163,7 +164,7 @@ def _wholes(takes: Sequence[Mapping[str, Any]]) -> list[Answer]:
     found: dict[tuple[str, int, str | None, str], Answer] = {}
     for take in takes:
         rating = take["rating"]
-        if not rating or not _for_every_take(rating, take["report"]):
+        if not rating or not _for_every_take(rating):
             continue
         key = (rating["created_at"], rating["stars"], rating["status"], rating["notes"])
         if key not in found:

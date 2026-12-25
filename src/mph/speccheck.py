@@ -4,13 +4,15 @@ This is the first, cheapest gate any spec change passes, before an advisory
 LLM review or a human. It checks structure, not taste:
 
 * every requirement/benchmark ID is defined exactly once,
-* every one states a **Why** and a **Verify** method,
+* every one states a **Why** and a **Verify** method, but one struck through,
+  which is retired: it keeps its ID and says why, and needs no Verify or test,
 * every ID referenced anywhere (spec, code, tests, docs, example projects,
   skills, scripts) is defined, in the spec or, for a benchmark that ``mph
   assemble`` made in an example project, by the project's brief,
 * every ADR declares a valid status,
 * every ``Verify: test`` requirement in a ``built`` spec file is linked from a
   test (elsewhere it is reported as a warning, or an error with ``--strict``),
+  and no retired one is,
 * and every journey (``REQ-UX``) in a ``built`` spec file from an end-to-end
   test: one in a file marked ``e2e`` (REQ-APP-22).
 """
@@ -27,7 +29,7 @@ from mph.brief import brief as briefs
 from mph.brief.assembly import BLOCK, TRACK, benchmark_id
 
 ITEM_ID = r"(?:REQ|BM)-[A-Z]{2,5}-\d{2}"
-HEADING = re.compile(rf"^#{{2,4}} ({ITEM_ID})\b[:\s]*(.*)$", re.MULTILINE)
+HEADING = re.compile(rf"^#{{2,4}} (~~)?({ITEM_ID})\b[:\s]*(.*?)(?:~~)?$", re.MULTILINE)
 REFERENCE = re.compile(rf"\b({ITEM_ID}|ADR-\d{{4}})\b")
 TEST_LINK = re.compile(rf"""mark\.req\(\s*["']({ITEM_ID})["']""")
 ADR_FILE = re.compile(r"^(ADR-\d{4})-[a-z0-9-]+\.md$")
@@ -59,6 +61,7 @@ class Item:
     why: bool
     verify: frozenset[str]
     built: bool = False  # the item's file declares **Status:** built
+    retired: bool = False  # struck through: its ID stays, so nothing reuses it
 
 
 @dataclass(slots=True)
@@ -91,9 +94,9 @@ def parse_items(path: Path, text: str) -> list[Item]:
             if verify_line
             else frozenset()
         )
-        items.append(
-            Item(match.group(1), match.group(2).strip(), path, "**Why:**" in body, methods, built)
-        )
+        retired = match.group(1) is not None
+        title = match.group(3).strip()
+        items.append(Item(match.group(2), title, path, "**Why:**" in body, methods, built, retired))
     return items
 
 
@@ -118,7 +121,7 @@ def check(repo: Path) -> SpecReport:
         where = item.file.relative_to(repo)
         if not item.why:
             report.errors.append(f"{item.id} ({where}) has no **Why:**")
-        if not item.verify:
+        if not item.verify and not item.retired:
             report.errors.append(
                 f"{item.id} ({where}) needs **Verify:** with one of {sorted(VERIFY_METHODS)}"
             )
@@ -183,10 +186,19 @@ def _check_traceability(repo: Path, report: SpecReport) -> None:
     tests = [p.read_text("utf-8") for p in _files(repo, ["tests/**/*.py"])]
     linked = {m for text in tests for m in TEST_LINK.findall(text)}
     journeys = {m for text in tests if is_end_to_end(text) for m in TEST_LINK.findall(text)}
-    untested = [i for i in report.items.values() if "test" in i.verify and i.id not in linked]
+    untested = [
+        i
+        for i in report.items.values()
+        if "test" in i.verify and i.id not in linked and not i.retired
+    ]
     report.untested = sorted(i.id for i in untested if not i.built)
     report.errors.extend(
         f"{i.id} is in a built spec but no test links it" for i in untested if i.built
+    )
+    report.errors.extend(
+        f"{i.id} is retired, but a test still links it"
+        for i in report.items.values()
+        if i.retired and i.id in linked
     )
     report.errors.extend(
         f"{i.id} is a journey in a built spec but no e2e test links it"

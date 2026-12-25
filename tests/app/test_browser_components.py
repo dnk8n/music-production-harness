@@ -346,7 +346,10 @@ def test_coming_back_to_booth_turns_a_sound_on_and_nothing_moves(
 @pytest.mark.req("REQ-APP-12")
 def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, served: Served) -> None:
     served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav").unlink()
-    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    # Held from the start: Firefox gives a page a focus of its own as it opens. When
+    # app.js listens by then, that look goes first, and while it is on its way the
+    # test's own focus is ignored, one look at a time (CI, 2026-12-25). So whichever
+    # look comes first is the one held.
     held: list[Route] = []
     page.route(
         re.compile(r"\?take=renoise$"),
@@ -356,6 +359,7 @@ def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, serve
             else route.continue_()
         ),
     )
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     for _ in range(250):
         if held:

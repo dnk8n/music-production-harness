@@ -971,9 +971,11 @@ def test_a_resolved_take_waits_for_force_and_a_pass_keeps_its_sounds(
     assert run_cli(tmp_path, *take) == 0
     assert "rendering, it would choose other sounds now (kick)" in capsys.readouterr().out
     assert _kit(tmp_path)["kick"]["sound"] == "A Kick.wav"
-    # Other sounds make another render, which Dean hasn't heard: it waits for his rating.
+    # Other sounds make another render, which Dean hasn't heard: it waits for his rating,
+    # and his stands for it till then (REQ-FBK-06).
     assert run_cli(tmp_path, *take) == 0
-    assert "skipped, not rated yet, and nothing changed" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "skipped, unresolved (2 stars), rendered again since it was rated: waiting" in out
 
 
 @pytest.mark.req("REQ-BEN-15")

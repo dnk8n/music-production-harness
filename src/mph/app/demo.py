@@ -13,6 +13,7 @@ real catalogue, data folder or sources. Its runner only pretends: Renoise
 from __future__ import annotations
 
 import array
+import functools
 import hashlib
 import json
 import math
@@ -116,8 +117,10 @@ def _noise(name: str) -> Callable[[], float]:
     return lambda: chance.uniform(-1.0, 1.0)
 
 
-def _drum(voice: str, tone: float = 1.0) -> list[float]:
-    """One hit of a made-up drum. ``tone`` shifts it, so each take sounds its own."""
+@functools.cache
+def _drum(voice: str, tone: float = 1.0) -> tuple[float, ...]:
+    """One hit of a made-up drum. ``tone`` shifts it, so each take sounds its own.
+    Made once for each voice and tone: a big library plays the same few hits."""
     noise = _noise(voice)
     if voice == "kick":
         length, phase, out = int(0.3 * RATE), 0.0, []
@@ -125,13 +128,13 @@ def _drum(voice: str, tone: float = 1.0) -> list[float]:
             t = i / RATE
             phase += 2 * math.pi * (45 + 90 * tone * math.exp(-t * 30)) / RATE
             out.append(math.sin(phase) * math.exp(-t * 9))
-        return out
+        return tuple(out)
     if voice == "rim":
-        return [
+        return tuple(
             (0.6 * math.sin(2 * math.pi * 820 * tone * i / RATE) + 0.4 * noise())
             * math.exp(-i / RATE * 60)
             for i in range(int(0.06 * RATE))
-        ]
+        )
     decay = {"clap": 18.0, "chh": 70.0, "ohh": 9.0}[voice] / tone
     flutter, tail = CLAP
     seconds = {"clap": 0.25, "chh": 0.06, "ohh": 0.35}[voice]
@@ -141,7 +144,7 @@ def _drum(voice: str, tone: float = 1.0) -> list[float]:
         bright, last = sample - last, sample  # the hats hiss: a first difference
         burst = 1.0 if voice != "clap" or (i // flutter) % 2 == 0 or i > tail else 0.3
         out.append((bright if voice != "clap" else sample) * burst * math.exp(-i / RATE * decay))
-    return out
+    return tuple(out)
 
 
 def _wav(path: Path, samples: Sequence[float], peak: float | None = None) -> bytes:

@@ -156,6 +156,20 @@ def _inside_source(cfg: Config, folder: Path) -> str:
     return ""
 
 
+def text_files(folder: Path) -> list[Path]:
+    """A project's text files, those in its subfolders too, such as its match
+    files; hidden files and folders stay behind (REQ-PRJ-04)."""
+    found = []
+    for here, folders, names in folder.walk():  # symlinked folders aren't followed
+        folders[:] = sorted(name for name in folders if not name.startswith("."))
+        found += [
+            here / name
+            for name in sorted(names)
+            if not name.startswith(".") and Path(name).suffix in COPIED and (here / name).is_file()
+        ]
+    return found
+
+
 def cmd_copy(cfg: Config, project: projects.Project, to: Path | None) -> int:
     """A project's text files into a folder of the user's own (REQ-PRJ-04)."""
     if to is None and not cfg.projects.folders:
@@ -173,10 +187,12 @@ def cmd_copy(cfg: Config, project: projects.Project, to: Path | None) -> int:
     if dest.exists():
         print(f"{dest} is there already: pick another --to, or move it away", file=sys.stderr)
         return 2
-    files = [p for p in sorted(project.folder.iterdir()) if p.is_file() and p.suffix in COPIED]
+    files = text_files(project.folder)
     dest.mkdir(parents=True)
     for path in files:
-        shutil.copy2(path, dest / path.name)
+        target = dest / path.relative_to(project.folder)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
     print(f"copied {len(files)} files of {project.name} to {dest}")
     listed = any(dest.parent.resolve() == f.resolve() for f in cfg.projects.folders)
     if not listed:

@@ -66,7 +66,7 @@ hook leaves them out.
 `.pre-commit-config.yaml` is the one list of fast checks: file hygiene, no
 audio files or other binaries (REQ-ENG-10), no private keys, `ruff format`, `ruff check`, `mypy` and
 `mph spec check` before each commit, and the Linux test suite before each
-push. Tool versions come from `uv.lock`. CI runs the same file with
+push, side by side as CI runs it (REQ-ENG-12). Tool versions come from `uv.lock`. CI runs the same file with
 `pre-commit run --all-files`, so a check can't pass locally and fail in CI.
 Set up once per checkout with `uv run pre-commit install`.
 - **Why:** problems show up seconds after they are made instead of minutes
@@ -163,4 +163,24 @@ name a heading that page has (spelt as GitHub spells its anchors), and each
   blocks run about ninety commands and they link to most of the spec, so a
   renamed file, heading or option would quietly leave a step that sends
   someone nowhere. The test fails the change that does it.
+- **Verify:** test
+
+### REQ-ENG-12: Tests run side by side
+The push hook and CI's main check run the Linux tests side by side, one
+worker for each of the machine's cores (pytest-xdist, `-n auto --dist
+worksteal`), with the same coverage gate. Each worker's maths libraries
+keep to one thread (`tests/conftest.py`). So a test shares nothing outside
+its own temporary folder with another test: no file in the repo or in a
+fixed place, no port, and nothing that a test before it left behind. CI
+stops the check only after about twice its usual time, so that only a run
+that hangs is cut off.
+- **Why:** one after the other, the 2,449 tests took CI's main check close
+  to its limit of 10 minutes, and on 2026-12-23 into it, after every step
+  had passed; GitHub's machines differ by more than half between runs of
+  nearly the same code (issue #109). In a cloud copy with four cores, on
+  2026-12-25, the suite took 13:29 one test at a time and 6:30 side by side,
+  until each worker's numpy was kept to one thread: OpenBLAS had started a
+  thread for every core in every worker, and its threads wait for work by
+  spinning. Then it took 4:25. CI's check, 8:24 on main that day, took 2:40
+  to 4:19 in three runs, so its limit is 8 minutes.
 - **Verify:** test

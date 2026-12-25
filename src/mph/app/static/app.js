@@ -15,6 +15,7 @@ const TYPING = "textarea, select, [contenteditable]:not([contenteditable='false'
   + "input:not([type=radio], [type=checkbox], [type=range], [type=button], [type=submit], [type=reset])";
 const CONTROL = "button, summary, input, audio, video, [tabindex]:not([tabindex='-1'])";
 const scrolls = new Map(); // address -> where the page was scrolled to, for Back
+const unstored = new Map(); // what the browser's own storage wouldn't take
 
 // --- small helpers ---------------------------------------------------------------------
 
@@ -22,7 +23,13 @@ function player() {
   return document.querySelector("booth-player");
 }
 
+// The element that an attribute names, or null when there is no such attribute.
+function named(id) {
+  return id ? document.getElementById(id) : null;
+}
+
 function stored(key) {
+  if (unstored.has(key)) return unstored.get(key);
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
@@ -31,11 +38,12 @@ function stored(key) {
 }
 
 function store(key, value) {
+  unstored.delete(key);
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // storage full or turned off: the page still works, without memory
+    unstored.set(key, value); // storage full or turned off: kept until the page is left
   }
 }
 
@@ -86,27 +94,94 @@ function switchTake(tab) {
   else if (now.keeps) now.cue(itemOf(tab));
 }
 
+// --- forms and their drafts (REQ-APP-12) -----------------------------------------------
+
+// What a person fills in in a form, by the names of its fields: as it is now, or as the
+// page gave it. A file stays with the browser, and what is hidden is the page's own.
+const NOT_FILLED_IN = new Set(["hidden", "submit", "button", "reset", "file"]);
+
+function fieldsOf(form) {
+  return [...form.elements].filter((one) => one.name && !NOT_FILLED_IN.has(one.type));
+}
+
+function valuesOf(form, asGiven = false) {
+  const found = {};
+  for (const one of fieldsOf(form)) {
+    if (one.type === "radio") {
+      found[one.name] ??= "";
+      if (asGiven ? one.defaultChecked : one.checked) found[one.name] = one.value;
+    } else if (one.type === "checkbox") {
+      found[one.name] = (asGiven ? one.defaultChecked : one.checked) ? one.value : "";
+    } else if (one.type === "select-one" && asGiven) {
+      found[one.name] = ([...one.options].find((o) => o.defaultSelected) ?? one.options[0])?.value ?? "";
+    } else {
+      found[one.name] = asGiven ? one.defaultValue : one.value;
+    }
+  }
+  return found;
+}
+
+// Fill in a field, unless it is one of a few that the page doesn't have any more.
+function fill(form, name, value) {
+  const parts = fieldsOf(form).filter((one) => one.name === name);
+  const offered = parts.flatMap((one) => (one.options ? [...one.options].map((o) => o.value) : one.type === "radio" ? [one.value] : [value]));
+  if (value !== "" && !offered.includes(value)) return;
+  for (const one of parts) {
+    if (one.type === "radio") one.checked = one.value === value;
+    else if (one.type === "checkbox") one.checked = value !== "";
+    else if (one.value !== value) one.value = value;
+  }
+}
+
+function draftOf(form) {
+  const draft = stored(DRAFT + form.dataset.draft);
+  return draft && typeof draft === "object" ? draft : {};
+}
+
+// What isn't saved: where a field differs from what the page gave, and, when the form was
+// refused, whatever it was sent with, since the page shows that as if it stood.
+function unsavedIn(form) {
+  const [given, draft, refused] = [valuesOf(form, true), draftOf(form), "failed" in form.dataset];
+  const found = Object.entries(valuesOf(form)).filter(([name, value]) => value !== given[name] || (refused && name in draft));
+  return found.length ? Object.fromEntries(found) : null;
+}
+
+function showUnsaved(form) {
+  const unsaved = unsavedIn(form) !== null;
+  for (const part of form.querySelectorAll("[data-unsaved]")) part.hidden = !unsaved;
+  for (const part of form.querySelectorAll("[data-said]")) part.hidden = unsaved;
+}
+
+// Keep what Dean has chosen and typed, as it is typed, until it is saved or discarded.
+function keep(form) {
+  store(DRAFT + form.dataset.draft, unsavedIn(form));
+  showUnsaved(form);
+}
+
+// Every field as Dean left it, or else as the page gives it.
+function restore(form) {
+  const draft = draftOf(form);
+  for (const [name, given] of Object.entries(valuesOf(form, true))) fill(form, name, String(draft[name] ?? given));
+  explain(form);
+  showUnsaved(form);
+}
+
+// Saved: what was sent is done with, and what Dean typed since then stays.
+function settle(form, sent) {
+  const left = Object.entries(draftOf(form)).filter(([name, value]) => value !== sent[name]);
+  store(DRAFT + form.dataset.draft, left.length ? Object.fromEntries(left) : null);
+}
+
+function discard(form) {
+  store(DRAFT + form.dataset.draft, null);
+  restore(form);
+  say("Discarded what you hadn't saved.");
+  if ("failed" in form.dataset) { // the page shows what was refused, not what stands
+    htmx.ajax("GET", here(), { source: "#main", target: "#main", select: "#main", swap: "outerMorph" }).catch(() => {});
+  }
+}
+
 // --- rating forms (REQ-UX-04, REQ-UX-05) -----------------------------------------------
-
-function choice(form, name) {
-  return form.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
-}
-
-function chosenAtFirst(form, name) {
-  return [...form.querySelectorAll(`input[name="${name}"]`)].find((r) => r.defaultChecked)?.value ?? "";
-}
-
-function stateOf(form) {
-  return { stars: choice(form, "stars"), status: choice(form, "status"), notes: form.elements.notes?.value ?? "" };
-}
-
-function untouched(form) {
-  return { stars: chosenAtFirst(form, "stars"), status: chosenAtFirst(form, "status"), notes: form.elements.notes?.defaultValue ?? "" };
-}
-
-function same(a, b) {
-  return a.stars === b.stars && a.status === b.status && a.notes === b.notes;
-}
 
 // What saving the form's choice would mean, and whether it can be saved:
 // both worked out by mph and sent with the page (REQ-APP-02).
@@ -117,7 +192,7 @@ function explain(form) {
   } catch {
     return;
   }
-  const { stars, status } = stateOf(form);
+  const { stars, status } = valuesOf(form);
   const found = meanings[`${stars}:${status}`];
   if (!found) return;
   const text = form.querySelector(".meaning");
@@ -125,45 +200,6 @@ function explain(form) {
   const save = form.querySelector("[type=submit]");
   if (found.savable) save?.removeAttribute("aria-disabled");
   else save?.setAttribute("aria-disabled", "true");
-}
-
-function showUnsaved(form, unsaved) {
-  for (const part of form.querySelectorAll("[data-unsaved]")) part.hidden = !unsaved;
-  for (const part of form.querySelectorAll("[data-said]")) part.hidden = unsaved;
-}
-
-// Keep what Dean has chosen and typed, as it is typed, until it is saved or
-// discarded (REQ-APP-12).
-function keep(form) {
-  const now = stateOf(form);
-  const unsaved = !same(now, untouched(form));
-  store(DRAFT + form.dataset.draft, unsaved ? now : null);
-  showUnsaved(form, unsaved);
-}
-
-function check(form, name, value) {
-  const radio = [...form.querySelectorAll(`input[name="${name}"]`)].find((r) => r.value === value);
-  if (radio && !radio.checked) radio.checked = true;
-}
-
-function restore(form) {
-  const draft = stored(DRAFT + form.dataset.draft);
-  if (draft && typeof draft === "object") {
-    check(form, "stars", String(draft.stars ?? ""));
-    check(form, "status", String(draft.status ?? ""));
-    const notes = form.elements.notes;
-    if (notes && typeof draft.notes === "string" && notes.value !== draft.notes) notes.value = draft.notes;
-  }
-  explain(form);
-  showUnsaved(form, !same(stateOf(form), untouched(form)));
-}
-
-function discard(form) {
-  store(DRAFT + form.dataset.draft, null);
-  form.reset();
-  explain(form);
-  showUnsaved(form, false);
-  say("Discarded what you hadn't saved.");
 }
 
 // "+ time": the player's time where the caret was in the notes, or at the end.
@@ -183,7 +219,8 @@ function insertTime(button) {
 
 function reopen(root) {
   for (const section of root.querySelectorAll("details[data-section]")) {
-    const open = stored(OPEN + section.dataset.section);
+    const wrong = section.querySelector("[aria-invalid=true]") !== null; // it shows what to put right
+    const open = wrong || stored(OPEN + section.dataset.section);
     if (typeof open === "boolean" && section.open !== open) section.open = open;
   }
 }
@@ -243,17 +280,35 @@ async function saveCopy(link) {
   }
 }
 
-// --- copying a command -----------------------------------------------------------------
+// --- copying a command, or a text of its own (REQ-UX-18) -------------------------------
 
 async function copy(button) {
+  const box = named(button.dataset.copyFrom);
+  const [words, name] = box ? [box.value, box.labels[0].textContent] : [button.dataset.copy, button.dataset.copy];
   try {
-    await navigator.clipboard.writeText(button.dataset.copy);
-    say(`Copied: ${button.dataset.copy}`);
+    await navigator.clipboard.writeText(words);
+    say(`Copied: ${name}`);
   } catch {
     const code = button.parentElement.querySelector("code");
-    if (code) getSelection().selectAllChildren(code);
+    if (box) box.select();
+    else if (code) getSelection().selectAllChildren(code);
     say("Couldn't copy it, so it is selected: press ⌘C.");
   }
+}
+
+// --- a picture (REQ-UX-18) -------------------------------------------------------------
+
+// A picture is sent as soon as it is chosen, with the rest of its form, so the page can
+// show how it will be used. One that Booth wouldn't take isn't sent.
+function sendPicture(box) {
+  if (!box.files.length) return;
+  if (box.files[0].size > Number(box.dataset.most)) {
+    box.value = "";
+    say(box.dataset.tooBig);
+    return;
+  }
+  say("Saving your picture…");
+  box.form.requestSubmit(box.form.querySelector("[data-enter]"));
 }
 
 // --- the keyboard (REQ-APP-08, REQ-APP-10) ---------------------------------------------
@@ -298,7 +353,7 @@ document.addEventListener("click", (event) => {
   if ((found = hit("[data-play]"))) player().play(itemOf(found));
   else if ((found = hit("button.play[aria-disabled=true]"))) sayWhyOff(found);
   else if ((found = hit("booth-tabs a[data-src]"))) switchTake(found);
-  else if ((found = hit("[data-copy]"))) copy(found);
+  else if ((found = hit("[data-copy], [data-copy-from]"))) copy(found);
   else if ((found = hit("[data-insert-time]"))) insertTime(found);
   else if ((found = hit("[data-discard]"))) discard(found.form);
   else if (hit("[data-shortcuts]")) document.getElementById("shortcuts")?.showModal();
@@ -317,6 +372,9 @@ function onForm(event) {
 
 document.addEventListener("input", onForm);
 document.addEventListener("change", onForm);
+document.addEventListener("change", (event) => {
+  if (event.target.matches?.("form input[type=file][data-most]")) sendPicture(event.target);
+});
 
 // The caret in the notes, for "+ time".
 document.addEventListener("focusout", (event) => {
@@ -327,14 +385,15 @@ document.addEventListener("focusout", (event) => {
   }
 });
 
-// A save that would do nothing isn't sent: the form already says why.
+// A button that would do nothing sends nothing: the form already says why.
 document.addEventListener("submit", (event) => {
   const form = event.target;
-  const save = event.submitter ?? form.querySelector("[type=submit]");
-  if (save?.getAttribute("aria-disabled") === "true" || form.getAttribute("aria-busy") === "true") {
+  const pressed = event.submitter ?? form.querySelector("[type=submit]");
+  const off = pressed?.getAttribute("aria-disabled") === "true";
+  if (off || form.getAttribute("aria-busy") === "true") {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (save?.getAttribute("aria-disabled") === "true") say(form.querySelector(".meaning")?.textContent ?? "");
+    if (off) say(pressed.dataset.whyOff ?? form.querySelector(".meaning")?.textContent ?? "");
   }
 }, true);
 
@@ -345,20 +404,32 @@ document.addEventListener("toggle", (event) => {
   }
 }, true);
 
-// --- what isn't on disk (REQ-UX-03) ---------------------------------------------------
+// --- what the page asks by itself ------------------------------------------------------
 
 // A sound, part or take that isn't on disk has its play button off, tied to
 // a note that says why, with the command that makes it again. Pressing the
 // button says it too. Coming back to Booth, to its window or its tab, looks
-// again, so what was made meanwhile can be played. The look waits while
-// anything Dean did is on its way, and its answer is dropped if Dean has
-// moved on or done something since, so it never undoes what that showed.
+// again, so what was made meanwhile can be played (REQ-UX-03). And while long
+// work goes on, its part of the page asks every second how it goes
+// (REQ-APP-26). Such a question waits while anything Dean did is on its way,
+// and its answer is dropped if Dean has moved on or done something since, so
+// it never undoes what that showed.
 const LOOK = "HX-Booth-Look-Again";
-let look = null; // the look on its way: the address it asked for, and what Dean had done
+const asked = new WeakMap(); // such a question -> the address it was asked at, and what Dean had done
+let looking = false;
 let done = 0; // requests Dean's own actions started
+let silent = false; // whether Booth has stopped answering, which is said once
+
+function byItself(event) {
+  return Boolean(event.target.matches?.("[data-asks]") || event.detail.ctx?.request?.headers?.[LOOK]);
+}
+
+function busy() {
+  return document.querySelector("[aria-busy=true]") !== null;
+}
 
 function sayWhyOff(button) {
-  say(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent ?? "");
+  say(named(button.getAttribute("aria-describedby"))?.textContent ?? "");
 }
 
 function here() {
@@ -366,27 +437,20 @@ function here() {
 }
 
 function lookAgain() {
-  if (look || document.hidden || document.querySelector("[aria-busy=true]")) return;
+  if (looking || document.hidden || busy()) return;
   if (!document.querySelector("#main [data-gone]")) return;
-  look = { at: here(), done };
-  htmx.ajax("GET", look.at, {
+  looking = true;
+  htmx.ajax("GET", here(), {
     source: "#main", target: "#main", select: "#main", swap: "outerMorph", headers: { [LOOK]: "true" },
-  }).catch(() => {}).finally(() => { look = null; });
+  }).catch(() => {}).finally(() => { looking = false; });
 }
 
 window.addEventListener("focus", lookAgain);
 document.addEventListener("visibilitychange", lookAgain);
 
-document.addEventListener("htmx:before:request", (event) => {
-  if (!event.detail.ctx?.request?.headers?.[LOOK]) done += 1;
-});
-
-document.addEventListener("htmx:before:swap", (event) => {
-  if (!event.detail.ctx?.request?.headers?.[LOOK]) return;
-  if (!look || look.at !== here() || look.done !== done) event.preventDefault();
-});
-
 // --- after htmx changes the page -------------------------------------------------------
+
+const sent = new WeakMap(); // a request -> its form as it was sent
 
 // Everything the server's HTML can't carry: drafts, open sections and which
 // play buttons are playing.
@@ -397,27 +461,51 @@ function refresh(root = document) {
 }
 
 document.addEventListener("htmx:before:request", (event) => {
-  event.target.setAttribute?.("aria-busy", "true");
+  const { ctx } = event.detail;
+  const from = event.target;
+  if (byItself(event)) {
+    if (busy()) event.preventDefault();
+    else asked.set(ctx, { at: here(), done });
+    return;
+  }
+  done += 1;
+  from.setAttribute?.("aria-busy", "true");
+  const pressed = ctx?.request?.submitter;
+  pressed?.setAttribute("data-pressed", "");
+  if (pressed?.dataset.says) say(pressed.dataset.says); // what Dean has to do elsewhere now
+  if (from.matches?.("form[data-draft]")) sent.set(ctx, valuesOf(from));
 });
 
 document.addEventListener("htmx:after:request", (event) => {
-  const form = event.target;
-  const status = event.detail.ctx?.response?.status ?? 0;
-  if (form.matches?.("form[data-draft]") && status >= 200 && status < 300) {
-    store(DRAFT + form.dataset.draft, null); // saved: the draft is done with
-  }
+  const { ctx } = event.detail;
+  const status = ctx?.response?.status ?? 0;
+  silent = false;
+  if (sent.has(ctx) && status >= 200 && status < 300) settle(event.target, sent.get(ctx));
+});
+
+document.addEventListener("htmx:before:swap", (event) => {
+  if (!byItself(event)) return;
+  const then = asked.get(event.detail.ctx);
+  if (!then || then.at !== here() || then.done !== done) event.preventDefault();
 });
 
 document.addEventListener("htmx:finally:request", (event) => {
-  const elt = event.target;
-  elt.removeAttribute?.("aria-busy");
-  const status = event.detail.ctx?.response?.status ?? 0;
-  if (elt.matches?.("form[data-draft]") && elt.isConnected && status >= 200 && status < 300) {
-    elt.reset(); // the form now shows the rating that stands
-    explain(elt);
-    showUnsaved(elt, false);
-  }
+  const form = event.target;
+  const pressed = event.detail.ctx?.request?.submitter;
+  form.removeAttribute?.("aria-busy");
+  pressed?.removeAttribute("data-pressed");
+  if (!form.isConnected || !sent.has(event.detail.ctx)) return;
+  const wrong = form.querySelector(".problem a[href^='#']");
+  if (wrong) goTo(wrong.hash.slice(1));
+  else if (pressed?.dataset.shows) document.getElementById(pressed.dataset.shows)?.scrollIntoView({ block: "nearest" });
 });
+
+// To the first thing that keeps a form from being saved.
+function goTo(id) {
+  const there = document.getElementById(id);
+  const box = "input, select, textarea, button";
+  (there?.matches(box) ? there : there?.querySelector(box))?.focus();
+}
 
 document.addEventListener("htmx:before:history:update", () => {
   scrolls.set(location.pathname + location.search, window.scrollY);
@@ -437,7 +525,10 @@ document.addEventListener("htmx:after:swap", (event) => {
 
 document.addEventListener("htmx:error", (event) => {
   const { error } = event.detail;
-  say(error instanceof TypeError
+  const again = silent && byItself(event);
+  silent = error instanceof TypeError;
+  if (again) return; // it asks every second, and says so once
+  say(silent
     ? "Booth isn't answering. Is `mph app` still running in the terminal?"
     : "Something went wrong on this page. Reload it to carry on.");
 });

@@ -24,7 +24,7 @@ def cfg_with_source(tmp_path: Path, source: Path) -> config.Config:
 
 
 def _raw_defaults() -> dict[str, object]:
-    return config.deep_merge(config._defaults(), {})
+    return config.deep_merge(config.defaults(), {})
 
 
 def by_check(report: doctor.Report, check: str) -> doctor.Finding:

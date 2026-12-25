@@ -24,7 +24,7 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlencode
 
 from mph import retention
-from mph.bench import feedback, ideas, listening, projects, ratings, score
+from mph.bench import feedback, ideas, listening, projects, ratings, releases, score
 from mph.catalogue import db, provenance
 
 APP = "Booth"
@@ -323,6 +323,11 @@ def project_href(project_id: str) -> str:
 def benchmark_href(benchmark_id: str, take: str = "") -> str:
     found = f"/benchmarks/{quote(benchmark_id)}"
     return f"{found}?{urlencode({'take': take})}" if take else found
+
+
+def finalize_href(benchmark_id: str, take: str = "") -> str:
+    address = f"/benchmarks/{quote(benchmark_id)}/finalize"
+    return f"{address}?take={quote(take)}" if take else address
 
 
 def projects_view(lib: Library) -> ProjectsView:
@@ -635,6 +640,7 @@ class TakePanel:
     earlier: int = 0  # ratings not shown
     missing: Gone | None = None  # its audio isn't on disk: never rendered, or pruned
     gone: tuple[Gone, ...] = ()  # sounds and parts that aren't on disk now
+    finalize: str = ""  # where it is made into a release (REQ-UX-18), if it can be
 
     @property
     def rated(self) -> int:
@@ -860,6 +866,7 @@ def _panel(
     report = take["report"]
     in_checkout = bool(take.get("in_checkout", True))
     retired = take["state"] == feedback.RETIRED
+    finalize = _finalize(benchmark_id, str(take["name"])) if in_checkout and not retired else ""
     if not report:
         command = _render(bench, take)
         said = _said("Not rendered yet.", command and "Render it in the terminal:")
@@ -871,6 +878,7 @@ def _panel(
             in_checkout,
             retired,
             missing=Gone(RENDER, said, command),
+            finalize=finalize,
         )
     pruned = not report.get("on_disk", True)
     checkout = report.get("checkout") or {}
@@ -922,7 +930,17 @@ def _panel(
         earlier,
         missing,
         _gone(sounds, report, _render(bench, take, again=True, parts=True), pruned=pruned),
+        finalize,
     )
+
+
+def _finalize(benchmark_id: str, take: str) -> str:
+    """Where a mastered take is finalized; for a block of a track, its whole track's."""
+    if benchmark_id not in score.available():
+        return ""
+    track = releases.whole_track(benchmark_id)
+    has_it = take in {v.name for v in score.all_variants(track)}
+    return finalize_href(track.id, take if has_it else "") if releases.mastered(track) else ""
 
 
 def _sound_row(

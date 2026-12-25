@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from contextlib import ExitStack, suppress
+from functools import partial
 from pathlib import Path
 
 from mph.app import demo, guard, server, views
@@ -22,6 +24,7 @@ from mph.proc import Runner
 
 MB = 1024 * 1024
 OPENERS = ("open", "xdg-open")  # macOS, then Linux
+DEMO_PACE_S = 0.6  # between the demo's made-up steps, so that a person sees them happen
 
 
 def address(port: int, view: str = "/") -> str:
@@ -34,10 +37,18 @@ def open_in_browser(runner: Runner, url: str) -> bool:
     return opener is not None and runner.run([opener, url]).ok
 
 
+def this_mph(cfg: Config) -> tuple[str, ...]:
+    """What starts this very mph with the config it has now, for long work beside the app
+    (REQ-APP-26). ``-u`` hands on each line as it is said."""
+    settings = [f"--config={cfg.loaded_from[-1]}"] if cfg.loaded_from else []
+    return (sys.executable, "-u", "-m", "mph.cli", *settings)
+
+
 def cmd_app(
     cfg: Config,
     runner: Runner,
     *,
+    slow: Runner | None = None,
     view: str = "/",
     port: int | None = None,
     open_page: bool = True,
@@ -66,13 +77,18 @@ def cmd_app(
         stack.callback(sock.close)
         if made_up:
             folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="booth-demo-")))
-            library = demo.make(folder)
+            library = demo.make(folder, pace=partial(time.sleep, DEMO_PACE_S))
             projects.use(library.settings)
-            state = server.Booth(library.lib, library.runner, port)
+            state = server.Booth(library.lib, library.runner, port, library.cfg, home=library.home)
             data_dir, what = library.lib.data_dir, "a made-up library (--demo)"
         else:
             lib = views.Library(cfg.data_dir / db.FILENAME, cfg.data_dir)
-            state = server.Booth(lib, runner, port, decode_limit=cfg.app.decode_cache_mb * MB)
+            state = server.Booth(
+                *(lib, runner, port, cfg),
+                slow=slow,
+                mph=this_mph(cfg),
+                decode_limit=cfg.app.decode_cache_mb * MB,
+            )
             data_dir, what = cfg.data_dir, str(cfg.data_dir)
         server.keep_log(data_dir)
         print(f"Booth at {url}, showing {what}  (Ctrl-C to stop)")

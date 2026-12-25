@@ -402,7 +402,7 @@ def test_a_part_written_reads_back_the_same(tmp_path: Path) -> None:
 
 def cfg_with(tmp_path: Path, **extra: object) -> config.Config:
     raw = config.deep_merge(
-        config._defaults(), {"paths": {"data_dir": str(tmp_path / "data")}, **extra}
+        config.defaults(), {"paths": {"data_dir": str(tmp_path / "data")}, **extra}
     )
     return config.parse(raw)
 

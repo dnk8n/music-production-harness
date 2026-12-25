@@ -17,7 +17,7 @@ from tests.fakes import FakeRunner
 
 def cfg_for(tmp_path: Path, root: Path) -> config.Config:
     raw = config.deep_merge(
-        config._defaults(),
+        config.defaults(),
         {
             "paths": {"data_dir": str(tmp_path / "data")},
             "sources": [

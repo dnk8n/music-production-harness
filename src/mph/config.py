@@ -8,6 +8,7 @@ immutable afterwards, so every component sees the same answer.
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -98,6 +99,14 @@ class App:
 
 
 @dataclass(frozen=True, slots=True)
+class Artwork:
+    """Where covers are drawn (spec/components/release.md, REQ-CFG-12)."""
+
+    setart: str = "dnk8n/setart"  # a repository on GitHub: owner/name
+    ref: str = ""  # a branch, tag or commit of it; its newest when empty
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     data_dir: Path
     audio: AudioPolicy
@@ -113,6 +122,7 @@ class Config:
     parts: Parts = Parts()
     release: Mapping[str, Any] = field(default_factory=dict)  # what the user's finished tracks
     # say about themselves (REQ-CFG-11)
+    artwork: Artwork = Artwork()
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -126,7 +136,8 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return merged
 
 
-def _defaults() -> dict[str, Any]:
+def defaults() -> dict[str, Any]:
+    """The settings of somebody who changed none."""
     text = resources.files("mph").joinpath("default_config.toml").read_text("utf-8")
     return tomllib.loads(text)
 
@@ -139,7 +150,7 @@ def candidate_files(explicit: Path | None) -> list[Path]:
 
 
 def load(explicit: Path | None = None) -> Config:
-    raw = _defaults()
+    raw = defaults()
     loaded: list[Path] = []
     for path in candidate_files(explicit):
         if path.is_file():
@@ -160,6 +171,7 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
     app = _table(App, raw, "app", problems)
     parts = _parse_parts(raw.get("parts", {}), problems)
     said = _parse_release(raw.get("release", {}), problems)
+    artwork = _table(Artwork, raw, "artwork", problems)
     if (
         audio is None
         or master is None
@@ -167,6 +179,7 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
         or projects is None
         or app is None
         or parts is None
+        or artwork is None
     ):
         raise ConfigError(problems)
     config = Config(
@@ -183,6 +196,7 @@ def parse(raw: dict[str, Any], loaded_from: tuple[Path, ...] = ()) -> Config:
         app=app,
         parts=parts,
         release=said,
+        artwork=artwork,
     )
     problems.extend(_validate(config))
     if problems:
@@ -270,6 +284,7 @@ def _validate(config: Config) -> list[str]:
         _validate_audio(config.audio)
         + _validate_retention(config.retention)
         + _validate_app(config.app)
+        + _validate_artwork(config.artwork)
     )
     seen: set[str] = set()
     for source in config.sources:
@@ -337,6 +352,21 @@ def _validate_app(app: App) -> list[str]:
         value = getattr(app, name)
         if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
             problems.append(f"app.{name} must be a whole number from {low} to {high}")
+    return problems
+
+
+ON_GITHUB = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/(?!\.+$)[A-Za-z0-9._-]+")
+GIT_REF = re.compile(r"(?:[A-Za-z0-9_](?!.*\.\.)[A-Za-z0-9._/-]*)?")
+
+
+def _validate_artwork(artwork: Artwork) -> list[str]:
+    """REQ-CFG-12: a repository and a ref by their form, so that neither can be an option
+    or an address to git."""
+    problems = []
+    if not isinstance(artwork.setart, str) or not ON_GITHUB.fullmatch(artwork.setart):
+        problems.append('artwork.setart must be a GitHub repository, such as "dnk8n/setart"')
+    if not isinstance(artwork.ref, str) or not GIT_REF.fullmatch(artwork.ref):
+        problems.append("artwork.ref must be a branch, a tag or a commit, or empty")
     return problems
 
 

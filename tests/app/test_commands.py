@@ -16,6 +16,7 @@ from mph import cli, config
 from mph.app import commands, demo, server
 from mph.bench import projects
 from mph.config import App, Config
+from mph.proc import SubprocessRunner
 from tests.app import live
 from tests.fakes import FakeRunner
 
@@ -165,6 +166,7 @@ def test_the_command_line_reaches_the_app(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(commands, "cmd_app", fake_app)
     argv = ["app", "/benchmarks/BM-DEMO-01", "--port", "9000", "--no-open", "--demo"]
     assert cli.main(argv) == 0
+    assert isinstance(asked.pop("slow"), SubprocessRunner)  # for long work (REQ-APP-26)
     assert asked == {
         "view": "/benchmarks/BM-DEMO-01",
         "port": 9000,
@@ -179,6 +181,18 @@ def test_the_command_line_reaches_the_app(monkeypatch: pytest.MonkeyPatch) -> No
         False,
         False,
     )
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_long_work_is_this_very_mph_with_the_config_it_has(tmp_path: Path) -> None:
+    file = tmp_path / "my config.toml"
+    file.write_text(f'data_dir = "{tmp_path}"\n')
+    start = commands.this_mph(config.load(file))
+    assert f"--config={file}" in start
+    found = SubprocessRunner(60).capture([*start, "cover", "BM-NOPE-00"])
+    assert found.code == 1 and "no such benchmark: BM-NOPE-00" in found.stderr
+    without = dataclasses.replace(config.load(), loaded_from=())
+    assert commands.this_mph(without)[-2:] == ("-m", "mph.cli")
 
 
 @pytest.mark.req("REQ-APP-16")
@@ -233,7 +247,7 @@ def test_is_booth_tells_booth_from_another_program(library: demo.Demo) -> None:
     finally:
         other.close()
     assert not server.is_booth(port)  # nothing there now
-    with live.serving(server.Booth(library.lib, library.runner, 0)) as url:
+    with live.serving(live.booth(library, 0)) as url:
         assert server.is_booth(int(url.rsplit(":", 1)[1]))
 
 

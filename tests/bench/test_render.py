@@ -40,7 +40,7 @@ def runner(**responses: object) -> FakeRunner:
 
 def cfg_for(tmp_path: Path, rate: int = 48000) -> config.Config:
     raw = config.deep_merge(
-        config._defaults(),
+        config.defaults(),
         {"paths": {"data_dir": str(tmp_path / "data")}, "audio": {"production_sample_rate": rate}},
     )
     return config.parse(raw)

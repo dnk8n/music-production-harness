@@ -12,7 +12,7 @@ when an item ships or the order changes.
 | 1 | Spec, config, Keychain secrets, doctor and installers, CI | done |
 | 2 | Sample catalogue and search engine | done |
 | 3 | Benchmark kit and the listening page | most benchmarks built; effects, vocals and the rest of the north star to go |
-| 4 | Renoise bridge and mastering | bridge built for drums and arranged tracks; mastering and delivery done (#10, 2026-12-23); melodic parts in Renoise (#30) to go |
+| 4 | Renoise bridge and mastering | bridge built for drums and arranged tracks; mastering, delivery and releases done (#10, #94, 2026-12-23); melodic parts in Renoise (#30) to go |
 | 5 | The first track, a 13-minute piece in the north star palette | waits for step 3 |
 | later | Live performance from the laptop keyboard, then MIDI controllers | after full tracks render |
 
@@ -36,7 +36,8 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
    (spec/components/companion-app.md) and ADR-0015 are in, and Dean named
    it Booth. It is built in six slices, one PR each; the spec's "Built so
    far" says which are done. Slice 1 (2026-12-18): `mph app`, the frame,
-   and the Projects, Project and Benchmark views.
+   and the Projects, Project and Benchmark views. Out of its turn, at Dean's
+   word (2026-12-23): Finalize, which makes a mastered track into a release.
    Then **#79**, the focus since 2026-12-19: projects built from a brief at
    one of three levels (Dean, 2026-12-05): with no LLM (established patterns and templates, plus local
    statistics, machine learning and optimisation), with local LLMs, or with
@@ -111,10 +112,6 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
   own `scripts/kit-diff` on the Mac.
 - **#67** Resample samples with libsoxr instead of SuperCollider's cubic
   interpolation? Research, and Dean's call.
-- **#94** A form in Booth for what a finished file says about itself. The tags
-  are done (2026-12-23): `mph deliver` writes what mph knows and what `[release]`
-  says, and checks that every CDJ since the first CDJ-2000 can play the file
-  (REQ-MST-12, REQ-MST-13).
 - **#41** The sermon and talking drum benchmarks (blocked on #7 and #30).
 - **#9** Renoise plug-ins with an install check, and other ways to drive
   Renoise.
@@ -126,6 +123,10 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
 - **#52** Search ranking when no tempo is given, and one-shots tagged as
   loops. Dean hasn't decided; don't build it unasked.
 - **#63** A bug: the derivatives page on the site doesn't open.
+- **Finalize, next** (Dean, 2026-12-23: "future issues, don't do now"): **#107**,
+  stems only when the form asks for them, so a release needs no render in full;
+  then **#108**, a version continued by hand kept as a version of its track, with
+  words, a cover, stems and lineage of its own.
 - **Feel, after #88** (Dean, 2026-12-12: lean into syncopation, and into
   missed, double-tapped and fumbled notes, across the board). #88 gave
   scores seeded chance (REQ-BEN-20) and every report a syncopation number

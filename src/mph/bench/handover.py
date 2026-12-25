@@ -1,106 +1,111 @@
-"""The last step: a finished track handed over (spec/components/mastering.md, REQ-MST-02).
+"""The last step: a finished track handed over (spec/components/mastering.md, REQ-MST-02,
+and spec/components/release.md, REQ-REL-01).
 
-``mph deliver`` renders a mastered take in full, needs all of its checks to pass, writes
-what the track says about itself into its file (``mph.release``, ``mph.id3``), makes sure
-that the sound in it is still the render's and that a club player can take it
-(``mph.aiff``), and saves the take's bundle with that file in it.
+``mph deliver`` renders a mastered take in full and needs all of its checks to pass, or
+takes the version that the user finished by hand (``mph.bench.own``). What it does with the
+finished sound is ``mph.bench.delivery``'s.
 """
 
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 import tempfile
 from collections.abc import Mapping
-from contextlib import closing, nullcontext
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from mph import aiff, id3, jpeg, release
-from mph.bench import bundle, commands, feedback, projects, score
+from mph.bench import (
+    bundle,
+    commands,
+    covers,
+    delivery,
+    feedback,
+    own,
+    projects,
+    releases,
+    sc,
+    score,
+)
+from mph.bench.delivery import Asked, Delivered, NotDeliveredError, Take
 from mph.bench.score import Score
-from mph.catalogue import db
-from mph.config import Config, MasterTargets
+from mph.config import Config
+from mph.deliver import DeliveryError
 from mph.proc import Runner
 from mph.release import Said
 
-MADE_BY = "made with mph"
-
-
-class NotDeliveredError(RuntimeError):
-    pass
-
-
-@dataclass(frozen=True, slots=True)
-class Asked:
-    """What ``mph deliver`` was asked for."""
-
-    benchmark_id: str
-    variant: str = ""  # the first take, unless it is named
-    to: Path = Path("~/Documents")
-    audio_only: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class Take:
-    """A take rendered in full, every check passed."""
-
-    score: Score
-    report: dict[str, Any]
-    folder: Path  # its render folder
-    file: Path  # and the file that the render delivered
-
-
-@dataclass(frozen=True, slots=True)
-class Named:
-    """What the finished file says about itself, and its name."""
-
-    found: Mapping[str, Said]
-    tag: id3.Tag
-    name: str
+FAILURES = (
+    NotDeliveredError, DeliveryError, jpeg.CoverError, aiff.AiffError, releases.ReleaseError,
+)  # fmt: skip
 
 
 def dispatch(args: argparse.Namespace, cfg: Config, runner: Runner, home: Path) -> int:
     if args.check is not None:
         return cmd_check(args.check)
-    asked = Asked(args.id, args.variant, args.to, audio_only=args.audio_only)
-    return cmd_deliver(cfg, runner, asked, home)
+    return cmd_deliver(cfg, runner, asked_for(args), home)
+
+
+def asked_for(args: argparse.Namespace) -> Asked:
+    return Asked(
+        args.id,
+        args.variant,
+        args.to,
+        audio_only=args.audio_only,
+        zipped=args.zip,
+        stems=not args.no_stems,
+        own=args.own and args.own.expanduser(),
+        project_file=args.project_file and args.project_file.expanduser(),
+    )
 
 
 def cmd_deliver(cfg: Config, runner: Runner, asked: Asked, home: Path) -> int:
-    if refused := refusal(cfg, asked, home):
-        print(refused, file=sys.stderr)
-        return 2
     try:
-        take = _in_full(cfg, runner, asked, home)
-        named = _named(cfg, runner, take)
+        if refused := refusal(cfg, asked, home):
+            print(refused, file=sys.stderr)
+            return 2
         with tempfile.TemporaryDirectory(prefix="mph-") as work:
-            made = _tagged(take, named, Path(work) / named.name)
-            finished = bundle.Finished(named.name, made, _in_a_line(named))
-            saved = _save(cfg, runner, take, finished, asked)
-        unsafe = _checked(take, named, saved)
-    except (NotDeliveredError, jpeg.CoverError, aiff.AiffError) as exc:
+            take = _finished(cfg, runner, asked, home, Path(work))
+            done, found = delivery.hand_over(cfg, runner, asked, take, work=Path(work), say=_now)
+    except FAILURES as exc:
         print(f"\nnot delivered: {exc}", file=sys.stderr)
         return 1
-    _say(take, named, saved, unsafe)
-    return 1 if unsafe else 0
+    _say(done, found)
+    return delivery.UNSAFE if done.unsafe else 0
+
+
+def _now(line: str) -> None:
+    """Said at once, not when the work is over: Booth's page shows it meanwhile."""
+    print(line, flush=True)
 
 
 def refusal(cfg: Config, asked: Asked, home: Path) -> str:
-    """Why this can't be delivered at all, or ""."""
+    """Why this can't be delivered at all, or "": said before anything is rendered."""
     if asked.benchmark_id not in score.available():
         return f"no such benchmark: {asked.benchmark_id} (see `mph bench list`)"
     try:
-        found, _ = _asked_for(asked, home)
-    except score.ScoreError as exc:
+        found, variant = _asked_for(asked, home)
+    except (score.ScoreError, sc.RenderError) as exc:  # no such take, or no Renoise for it
         return str(exc)
     if found.excerpt is not None:
         return f"{found.id} is a block of {found.excerpt.of}: deliver the whole track"
-    if found.mastering is None or found.mastering.loudness is None:
+    if not releases.mastered(found):
         return f"{found.id} isn't mastered: its [master] has no `loudness` (REQ-MST-05)"
-    return commands.in_a_source(cfg, asked.to)
+    return _no_file(cfg, asked, releases.said(cfg, found, variant, {}))
+
+
+def _no_file(cfg: Config, asked: Asked, found: Mapping[str, Said]) -> str:
+    """Which of the files it needs isn't there, or can't be written, or ""."""
+    if asked.project_file is not None and asked.own is None:
+        return "--project-file goes with --own: it is what your own version came from"
+    for file in (asked.own, asked.project_file):
+        if file is not None and not file.is_file():
+            return f"there's no file at {file}"
+    image = found.get(release.ARTWORK)
+    drawn = covers.is_drawn(releases.load(cfg.data_dir, asked.benchmark_id))
+    if image and image.value and not drawn and not Path(image.value).is_file():
+        return f"there's no artwork at {image.value}"
+    return bundle.in_a_source(cfg, asked.to)
 
 
 # --- the take ------------------------------------------------------------------------------
@@ -112,6 +117,22 @@ def _asked_for(asked: Asked, home: Path) -> tuple[Score, str]:
 
     found, variant, _ = render.take(asked.benchmark_id, asked.variant, "auto", home)
     return found, variant.name
+
+
+def _finished(cfg: Config, runner: Runner, asked: Asked, home: Path, work: Path) -> Take:
+    if asked.own is None:
+        return _in_full(cfg, runner, asked, home)
+    found, variant = _asked_for(asked, home)
+    report = _newest(cfg, found.id, variant)
+    if report is None:
+        raise NotDeliveredError(
+            f"{found.id} [{variant}] was never rendered, so nothing says what your version is "
+            "made of: render it first"
+        )
+    _now(f"reading {asked.own.name}")
+    mine = own.finished(asked.own, work / "own.aiff", cfg.audio)
+    folder = cfg.data_dir / commands.RENDERS / found.id / str(report["score_hash"])
+    return Take(found, report, folder, mine.file, mine)
 
 
 def _in_full(cfg: Config, runner: Runner, asked: Asked, home: Path) -> Take:
@@ -140,147 +161,37 @@ def _newest(cfg: Config, benchmark_id: str, variant: str) -> dict[str, Any] | No
 
 def _whole(renders: Path, report: dict[str, Any]) -> bool:
     """Whether a render still has its file and its stems (REQ-RET-01)."""
-    file = feedback.delivered(renders, report)
-    stems = report["files"].get("stems", ())
-    return file is not None and all((file.parent / stem).is_file() for stem in stems)
-
-
-# --- what it says about itself -----------------------------------------------------------------
-
-
-def _named(cfg: Config, runner: Runner, take: Take) -> Named:
-    project = projects.current().owner(take.score.id)
-    own = project.release
-    everywhere = {k: v for k, v in own.items() if k in release.FIELDS}
-    tables = (
-        (f"[release.{take.score.id}] in its project", own.get(take.score.id, {})),
-        ("[release] in its project", everywhere),
-        ("[release] in your config", cfg.release),
-    )
-    found = release.said(tables, known(take, cfg.master))
-    artwork = b""
-    if image := found.get(release.ARTWORK):
-        artwork = jpeg.cover(runner, project.folder / Path(image.value).expanduser())
-    name = feedback.UNSAFE_IN_NAMES.sub("-", release.title(found)).strip(" .")
-    return Named(found, id3.Tag(release.texts(found), artwork), f"{name}{take.file.suffix}")
-
-
-def known(take: Take, targets: MasterTargets) -> dict[str, Said]:
-    """What mph can say about a take itself."""
-    own, report = take.score.mastering, take.report
-    assert own is not None and own.loudness is not None  # noqa: S101 - or it was refused
-    streaming = own.loudness <= targets.streaming_lufs_integrated
-    which = f"{take.score.id}, {feedback.variant_of_report(report)} take {report['score_hash']}"
-    return {
-        "title": Said(take.score.title or take.score.id, "its score"),
-        release.MIX: Said("Streaming master" if streaming else "Club master", "its loudness"),
-        "bpm": Said(f"{take.score.bpm:g}", "its score"),
-        "year": Said(str(report["rendered_at"])[:4], "the day it was rendered"),
-        "comment": Said(f"{which}, {MADE_BY}", "its report"),
-    }
-
-
-# --- the file ----------------------------------------------------------------------------------
-
-
-def _tagged(take: Take, named: Named, out: Path) -> Path:
-    """The finished file: the render's, with its tag. Only an AIFF holds one that a
-    club player reads, so a WAV goes out as it is."""
-    if take.file.suffix != ".aiff":
-        return Path(shutil.copyfile(take.file, out))
-    return aiff.tagged(take.file, out, id3.write(named.tag))
-
-
-def _save(cfg: Config, runner: Runner, take: Take, finished: bundle.Finished, asked: Asked) -> Path:
-    """Saves the finished file, in the take's bundle unless it was asked for alone, and
-    returns where it is. Its last delivery's file, under the title it had then, goes."""
-    into = asked.to.expanduser()
-    into.mkdir(parents=True, exist_ok=True)
-    if asked.audio_only:
-        return _replaced(take, finished.path, into / finished.name)
-    catalogue = cfg.data_dir / db.FILENAME
-    with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
-        whole = bundle.make(
-            take.report, take.folder, runner=runner, conn=conn, data_dir=cfg.data_dir,
-            finished=finished,
-        )  # fmt: skip
-    target = commands.place_for(into / whole.name, take.folder)
-    if not target.exists():
-        return bundle.write_folder(whole, target) / finished.name
-    for old in target.glob(f"*{take.file.suffix}"):
-        if _same_sound(old, take.file):
-            old.unlink()
-    readme = next(e for e in whole.entries if e.name == bundle.README)
-    (target / bundle.README).write_bytes(readme.data)
-    return Path(shutil.copyfile(finished.path, target / finished.name))
-
-
-def _replaced(take: Take, made: Path, target: Path) -> Path:
-    """Writes the file alone, over an earlier delivery of the same take but over nothing
-    else: "name 2" and so on beside another file."""
-    out, count = target, 1
-    while out.exists() and not _same_sound(out, take.file):
-        count += 1
-        out = target.with_name(f"{target.stem} {count}{target.suffix}")
-    return Path(shutil.copyfile(made, out))
-
-
-def _same_sound(file: Path, rendered: Path) -> bool:
-    try:
-        return aiff.sound_hash(file) == aiff.sound_hash(rendered)
-    except aiff.AiffError:  # a WAV, or a file that mph didn't write
-        return file.read_bytes() == rendered.read_bytes()
-
-
-def _checked(take: Take, named: Named, saved: Path) -> list[str]:
-    """Reads the saved file back: its sound must be the render's and its tag the one
-    asked for. Returns what a club player would refuse (REQ-MST-13)."""
-    if not _same_sound(saved, take.file):
-        raise NotDeliveredError(f"the sound in {saved} isn't the render's")
-    if saved.suffix != ".aiff":
-        return []
-    if aiff.tag_of(saved) != named.tag:
-        raise NotDeliveredError(f"the tag in {saved} isn't what was written")
-    return aiff.unsafe(saved)
+    listed = report["files"].get("stems", ())
+    there = feedback.delivered(renders, report) is not None
+    return there and len(feedback.stems(renders, report)) == len(listed)
 
 
 # --- what it says to people ---------------------------------------------------------------------
 
 
-def _in_a_line(named: Named) -> str:
-    artist = named.found["artist"]
-    by = f" by {artist.value}" if artist.where else ""
-    return f"{release.title(named.found)}{by}, tagged for a DJ's player"
-
-
-def _say(take: Take, named: Named, saved: Path, unsafe: list[str]) -> None:
-    print(f"\ndelivered {saved}")
-    if saved.suffix != ".aiff":
+def _say(done: Delivered, found: Mapping[str, Said]) -> None:
+    for note in done.notes:  # what may keep it from being released comes first
+        print(f"  ! {note}")
+    print(f"\ndelivered {done.path}")
+    if not done.tagged:
         print("  not tagged: only an AIFF is (audio.delivery_format in your config)")
         return
-    show(named.found)
-    print(f"  {_sound(saved)}, the render's own samples")
-    if missing := release.missing(named.found):
+    show(found)
+    print(f"  {done.sound}")
+    if done.missing:
         table = f"[release] in {projects.PROJECT_FILE}, or in your config for all your music"
-        print(f"  nobody has said its {', '.join(missing)}: say it in {table}")
-    for problem in unsafe:
+        print(f"  nobody has said its {', '.join(done.missing)}: say it in {table}")
+    for problem in done.unsafe:
         print(f"  ✗ {problem}")
-    if not unsafe:
+    if not done.unsafe:
         print("  ✓ every CDJ since the first CDJ-2000 can play it")
 
 
 def show(found: Mapping[str, Said]) -> None:
+    """What the file says, a field a line; the page's fields are in the text for it."""
     for name, said in found.items():
-        print(f"  {name.replace('_', ' '):<15} {said.value}  ({said.where or 'a stand-in'})")
-
-
-def _sound(file: Path) -> str:
-    found = aiff.sound(file)
-    seconds = round(found.seconds)
-    return (
-        f"{found.rate / 1000:g} kHz, {found.bits}-bit AIFF, {seconds // 60}:{seconds % 60:02d}, "
-        f"{file.stat().st_size / 1e6:.0f} MB"
-    )
+        if said.value and name not in release.PAGE:
+            print(f"  {name.replace('_', ' '):<15} {said.value}  ({said.where})")
 
 
 def cmd_check(file: Path) -> int:
@@ -292,7 +203,7 @@ def cmd_check(file: Path) -> int:
         return 2
     unsafe = aiff.unsafe(path)
     if not unsafe:
-        print(f"{path.name}: {_sound(path)}")
+        print(f"{path.name}: {delivery.sound(path)}")
         tag = aiff.tag_of(path)
         fields = {frame: name for name, frame in release.FRAMES.items()}
         for frame, value in tag.texts.items() if tag else ():

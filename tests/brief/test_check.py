@@ -120,7 +120,7 @@ def test_a_briefs_code_is_made_from_its_projects_id(project_id: str, code: str) 
 
 def cfg_with(tmp_path: Path, **extra: object) -> config.Config:
     raw = config.deep_merge(
-        config._defaults(), {"paths": {"data_dir": str(tmp_path / "data")}, **extra}
+        config.defaults(), {"paths": {"data_dir": str(tmp_path / "data")}, **extra}
     )
     return config.parse(raw)
 

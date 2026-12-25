@@ -34,9 +34,15 @@ jobs:
         run: uv run pytest -m "not macos and not tools and not browser" --cov=mph --cov-report=term-missing
 
   browser:
-    name: Booth in a browser
+    name: Booth in ${{ matrix.browser }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox, webkit] # webkit is Safari's engine (REQ-APP-23)
+    env:
+      MPH_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -45,7 +51,16 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - name: Playwright's Chromium, where the image has no Google Chrome (REQ-APP-23)
+        if: matrix.browser == 'chrome'
         run: command -v google-chrome || uv run playwright install --with-deps chromium
+      - name: Playwright's own Firefox or WebKit
+        if: matrix.browser != 'chrome'
+        run: uv run playwright install --with-deps "$MPH_BROWSER"
+      - name: A sound card that plays to nobody, without which Firefox's player reports an error
+        if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
       - name: Components, journeys and accessibility, in the browser (REQ-APP-22 to REQ-APP-24)
         env:
           MPH_BROWSER_REQUIRED: "1" # fail, not skip, without a browser

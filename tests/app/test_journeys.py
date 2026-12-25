@@ -6,11 +6,15 @@ its test changes with it."""
 from __future__ import annotations
 
 import re
+import threading
+import zipfile
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from mph.app.demo_release import PULL
 from mph.bench import ratings
+from tests.app import browser
 from tests.app.browser import Console
 from tests.app.conftest import Served
 
@@ -327,3 +331,146 @@ def test_open_a_take_in_renoise(page: Page, served: Served) -> None:
     assert opened[0][2].endswith("Renoise.app") and opened[0][3].endswith("BM-DEMO-01.xrns")
     page.goto("/benchmarks/BM-DEMO-01?take=supercollider")
     expect(page.get_by_role("button", name=re.compile("in Renoise"))).to_have_count(0)
+
+
+# --- finalize a track, a step at a time ---------------------------------------------------
+
+SOON = 15_000  # ms: long work answers once a second
+
+
+def field(page: Page, name: str) -> Locator:
+    return page.get_by_label(name, exact=True)
+
+
+def beside(page: Page, name: str) -> Locator:
+    """A field with what is said beside it."""
+    return page.locator(".field").filter(has=field(page, name))
+
+
+def press(page: Page, name: str) -> None:
+    page.get_by_role("button", name=name, exact=True).click()
+
+
+def looked_over(page: Page) -> None:
+    """Steps 1 to 3."""
+    # 1. "Finalize" is beside "Save a copy" on a mastered take; a block of a track has it
+    #    for its whole track.
+    page.goto("/benchmarks/BM-DEMOT-01?take=renoise")
+    page.get_by_role("link", name="Finalize", exact=True).click()
+    expect(page).to_have_title("Finalize Demo track, the whole track · Booth")
+    # 2. It opens a form at an address of its own, filled in, and each field says where its
+    #    value comes from.
+    assert address(page) == "/benchmarks/BM-DEMOT-05/finalize?take=renoise"
+    expect(field(page, "Title")).to_have_value("Demo track, the whole track")
+    page.get_by_text("More", exact=True).click()
+    expect(field(page, "Label")).to_have_value("Demo Records")
+    for name, where in (
+        ("Title", "from its score"),
+        ("Genre", "in its project"),
+        ("Artist", "in your config"),
+        ("Label", "as in your last release"),
+    ):
+        expect(beside(page, name)).to_contain_text(where)
+    # 3. "On a DJ's player" holds what a CDJ shows.
+    player = page.get_by_role("region", name=re.compile("^On a DJ.s player$"))
+    for name in ("Title", "Mix", "Artist", "Genre", "Key", "Tempo (BPM)", "Year"):
+        expect(player.get_by_label(name, exact=True)).to_be_visible()
+    field(page, "Title").fill("Night rain")
+    field(page, "Key").select_option("A minor")
+
+
+def covered(page: Page) -> None:
+    """Step 4: "Cover" asks for one of three. Covers are drawn six at a time and shown as
+    they are done, and one is picked."""
+    status = page.get_by_role("status")
+    kinds = page.get_by_role("radiogroup", name="Where it comes from").get_by_role("radio")
+    expect(kinds).to_have_count(3)
+    page.get_by_label("Draw one from the track, with Setart").check()
+    expect(page.get_by_text("The first time, this fetches Setart from")).to_be_visible()
+    press(page, "Draw six covers")
+    expect(status).to_have_text("The covers are drawn.", timeout=SOON)
+    small = page.get_by_role("radiogroup", name="Pick a cover").get_by_role("radio")
+    expect(small).to_have_count(6)
+    press(page, "Draw six more")
+    expect(small).to_have_count(12, timeout=SOON)
+    expect(status).to_have_text("The covers are drawn.", timeout=SOON)
+    field(page, "Cover 7").check()
+
+
+def written(page: Page) -> str:
+    """Steps 5 and 6. Returns the text for its page as it is left."""
+    # 5. "On Bandcamp" holds mph's text, to change or to go back to, its tags and credits.
+    page.get_by_label("Tags").fill("house, demo")
+    page.get_by_label("Credits").fill("Mastered by nobody")
+    text = field(page, "Description")
+    expect(text).to_have_value(re.compile('Kick: "demo kick" from Demo Kit'))
+    mine = text.input_value() + "\nThank you for listening."
+    text.fill(mine)
+    press(page, "Save for later")
+    expect(page.get_by_role("status")).to_have_text("Saved.")
+    page.get_by_role("button", name="Go back to mph").click()
+    expect(text).not_to_have_value(re.compile("Thank you"))
+    text.fill(mine)
+    # 6. "What to export" says which version, with its stems or without, and where to.
+    expect(page.get_by_role("radio", name=re.compile("^mph.s own render"))).to_be_checked()
+    page.get_by_label("With its stems").uncheck()
+    press(page, "Choose: Save it in")
+    expect(field(page, "Save it in")).to_have_value("~/Music")
+    return mine
+
+
+def finalized(page: Page, served: Served) -> None:
+    """Step 7: a field that can't be used is named beside it, and nothing starts. While it
+    runs the page says what mph is doing, also after it is closed and opened again."""
+    field(page, "Save it in").fill("Music")
+    press(page, "Finalize")
+    expect(field(page, "Save it in")).to_be_focused()
+    expect(beside(page, "Save it in")).to_contain_text("Write a whole path")
+    field(page, "Save it in").fill("~/Music")
+    tools, go = served.library.runner.tools, threading.Semaphore(0)
+    assert tools is not None
+    tools.pace = lambda: go.acquire(timeout=20)
+    press(page, "Finalize")
+    expect(page.get_by_text("Making the release…")).to_be_visible()
+    page.goto("/projects")
+    page.go_back()
+    expect(page.get_by_role("link", name="It is being finalized now")).to_be_visible()
+    go.release(100)
+    expect(page.get_by_role("status")).to_have_text(
+        "Finalized: Night rain (Club master).zip", timeout=SOON
+    )
+
+
+@pytest.mark.req("REQ-UX-18")
+@pytest.mark.req("REQ-APP-26")
+@pytest.mark.req("REQ-REL-01")
+@pytest.mark.req("REQ-REL-05")
+@pytest.mark.req("REQ-REL-07")
+def test_finalize_a_track(page: Page, served: Served) -> None:
+    looked_over(page)
+    covered(page)
+    mine = written(page)
+    finalized(page, served)
+    # 8. It says where the zip is and what a player would refuse, has the texts to copy, and
+    #    the pull request to Setart.
+    done, status = page.get_by_role("region", name="The finished track"), page.get_by_role("status")
+    expect(done).to_contain_text("Night rain (Club master).zip is in ~/Music")
+    expect(done).to_contain_text("Every CDJ since the first CDJ-2000 can play it.")
+    expect(done.get_by_role("link", name=PULL)).to_be_visible()
+    browser.may_copy(page, served.url)
+    for name, words in (
+        ("Description", mine),
+        ("Tags", "house, demo"),
+        ("Credits", "Mastered by nobody"),
+    ):
+        done.get_by_role("button", name=f"Copy: {name}").click()
+        expect(status).to_have_text(f"Copied: {name}")
+        assert browser.copied(page) == words
+    press(page, "Show in Finder")
+    expect(status).to_have_text("Showing Night rain (Club master).zip in the Finder.")
+    made = served.library.home / "Music" / "Night rain (Club master).zip"
+    with zipfile.ZipFile(made) as packed:
+        inside = {name.partition("/")[2] for name in packed.namelist()}
+        assert packed.read("Night rain (Club master)/Bandcamp.md").decode().strip() == mine
+    assert {"Night rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "README.md"} <= inside
+    assert not [name for name in inside if name.startswith("stems/")]

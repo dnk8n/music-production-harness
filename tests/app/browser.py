@@ -1,11 +1,14 @@
-"""Booth in a real browser (spec/components/companion-app.md, REQ-APP-23):
-Google Chrome where it is installed, Playwright's Chromium elsewhere, and
-the console check each browser test ends with (REQ-APP-24)."""
+"""Booth in a real browser (spec/components/companion-app.md, REQ-APP-23): Google Chrome
+where it is installed and Playwright's Chromium elsewhere, or the browser that MPH_BROWSER
+names, and the console check each browser test ends with (REQ-APP-24)."""
 
 from __future__ import annotations
 
+import os
 import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Literal
 
 from playwright.sync_api import (
@@ -19,26 +22,56 @@ from playwright.sync_api import (
 )
 from playwright.sync_api import Error as PlaywrightError
 
-# The player plays at once, as it does after Dean's click, in a browser with
-# no one at it.
-ARGS = ("--autoplay-policy=no-user-gesture-required",)
-CHOICES: tuple[str | None, ...] = ("chrome", None)  # Google Chrome, then Playwright's Chromium
-HOW = (
-    "no browser for Booth's browser tests: install Google Chrome, or run "
-    "`uv run playwright install chromium`"
-)
+CHROME, FIREFOX, WEBKIT = "chrome", "firefox", "webkit"  # WebKit is Safari's engine
+NAMED = os.environ.get("MPH_BROWSER", CHROME)
+HOW = {
+    CHROME: "install Google Chrome, or run `uv run playwright install chromium`",
+    FIREFOX: "run `uv run playwright install firefox`",
+    WEBKIT: "run `uv run playwright install webkit`",
+}
+CHANNELS: tuple[str | None, ...] = ("chrome", None)  # Google Chrome, then Playwright's Chromium
+# The player plays at once, as it does after Dean's click, in a browser with no one at it,
+# and a test may read what a button copied.
+CHROME_ARGS = ("--autoplay-policy=no-user-gesture-required",)
+FIREFOX_PREFS: dict[str, str | float | bool] = {
+    "media.autoplay.default": 0,
+    "media.autoplay.blocking_policy": 0,
+    "dom.events.testing.asyncClipboard": True,
+}
+CLIPBOARD = {CHROME: ("clipboard-read", "clipboard-write"), WEBKIT: ("clipboard-read",)}
+# A media load that the player stopped, in each browser's words.
+STOPPED = frozenset({"net::ERR_ABORTED", "NS_BINDING_ABORTED", "Load request cancelled"})
+# WebKit's remark that a page which asks to be alone could also use shared memory.
+REMARK = re.compile(r"^console warning: This document is not cross-origin isolated")
 DESKTOP: ViewportSize = {"width": 1280, "height": 800}
 PHONE: ViewportSize = {"width": 360, "height": 740}
 Scheme = Literal["light", "dark"]
 
 
 def launched(playwright: Playwright) -> Browser | None:
-    for channel in CHOICES:
+    """The browser to test in, or None when it isn't installed."""
+    chromium = partial(playwright.chromium.launch, args=CHROME_ARGS)
+    ways: Mapping[str, Sequence[Callable[[], Browser]]] = {
+        CHROME: [partial(chromium, channel=channel) for channel in CHANNELS],
+        FIREFOX: [partial(playwright.firefox.launch, firefox_user_prefs=FIREFOX_PREFS)],
+        WEBKIT: [playwright.webkit.launch],
+    }
+    for launch in ways[NAMED]:
         try:
-            return playwright.chromium.launch(args=list(ARGS), channel=channel)
+            return launch()
         except PlaywrightError:
             continue
     return None
+
+
+def may_copy(page: Page, url: str) -> None:
+    """Lets a test read what Booth copies, where the browser asks its user first."""
+    if NAMED in CLIPBOARD:
+        page.context.grant_permissions(CLIPBOARD[NAMED], origin=url)
+
+
+def copied(page: Page) -> str:
+    return str(page.evaluate("navigator.clipboard.readText()"))
 
 
 @dataclass
@@ -48,7 +81,7 @@ class Console:
     its Content-Security-Policy, which the browser logs as errors."""
 
     problems: list[str] = field(default_factory=list)
-    allowed: list[re.Pattern[str]] = field(default_factory=list)
+    allowed: list[re.Pattern[str]] = field(default_factory=lambda: [REMARK])
 
     def watch(self, page: Page) -> Console:
         page.on("console", self._console)
@@ -66,7 +99,7 @@ class Console:
             self.problems.append(f"console {message.type}: {message.text}")
 
     def _failed(self, request: Request) -> None:
-        if request.failure != "net::ERR_ABORTED":  # a media load the player stopped
+        if request.failure not in STOPPED:
             self.problems.append(f"failed to load {request.url}: {request.failure}")
 
     def _response(self, response: Response) -> None:

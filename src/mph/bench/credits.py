@@ -1,0 +1,205 @@
+"""Who made what plays in a take (spec/components/release.md, REQ-REL-03).
+
+Each sound file a take played is credited once, by the file it comes from: a download by
+its title, maker, licence and page, and one of the user's own by its name, its pack and
+what the catalogue says it is, with nothing of where it is on this computer. Synths and
+plug-ins are named by what they play.
+"""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import PurePosixPath
+from typing import Any
+
+from mph.bench import arrangement, bundle
+from mph.bench.kit import OWN
+from mph.catalogue import provenance
+from mph.catalogue.licences import CLEAR
+
+SITES = {"freesound": "Freesound", "archive": "the Internet Archive", "librivox": "LibriVox"}
+PACK = "commercial-pack"  # a sample pack's licence: fine in a track, not passed on as it is
+MAY_BE_RELEASED = CLEAR | {PACK, OWN}
+FORMS = {"oneshot": "one-shot", "loop": "loop", "phrase": "phrase", "track": "recording"}
+CREATIVE_COMMONS = re.compile(r"licenses/([a-z-]+)/(\d\.\d)", re.IGNORECASE)
+PATCH = re.compile(r"([^:]+): (.+)")  # a plug-in and the file of its patch
+
+
+@dataclass(frozen=True, slots=True)
+class Recording:
+    """A sound file in a take, as its credit says it."""
+
+    plays: tuple[str, ...]  # what it plays in the take, in plain words
+    title: str
+    by: str = ""  # who made it, when it is a download
+    site: str = ""  # where it is from: "Freesound"
+    link: str = ""  # its page there
+    licence: str = ""  # its short name (mph.catalogue.licences)
+    terms: str = ""  # the licence's own address
+    pack: str = ""  # the user's own: the pack it is in,
+    kind: str = ""  # and what it is: "conga loop, 120 BPM, A minor"
+
+    @property
+    def licence_name(self) -> str:
+        return licence_name(self.licence, self.terms)
+
+
+@dataclass(frozen=True, slots=True)
+class Instrument:
+    """What plays without a sound file: a synth of mph's, or a plug-in with its patch."""
+
+    plays: tuple[str, ...]
+    name: str = ""  # a plug-in's
+    patch: str = ""
+
+
+def licence_name(licence: str, terms: str = "") -> str:
+    """A licence as people write it: cc-by with its address is CC BY 4.0."""
+    if licence == "cc0":
+        return "public domain (CC0)"
+    if licence.startswith("cc-"):
+        version = CREATIVE_COMMONS.search(terms)
+        return " ".join(["CC", licence[3:].upper(), *([version[2]] if version else [])])
+    return licence.replace("-", " ") or "unknown"
+
+
+def unreleasable(recordings: Iterable[Recording]) -> list[str]:
+    """The sounds whose licence doesn't allow a release, for the user to act on
+    (REQ-CAT-07)."""
+    found = []
+    for one in recordings:
+        if one.licence not in MAY_BE_RELEASED:
+            by, where = f" by {one.by}" if one.by else "", f", {one.link}" if one.link else ""
+            found.append(
+                f'"{one.title}"{by} ({", ".join(one.plays).lower()}) has a licence that '
+                f"doesn't allow a release: {one.licence_name}{where}"
+            )
+    return found
+
+
+# --- what a take's report says it played -------------------------------------------------
+
+
+def _plays(kit: Mapping[str, Any]) -> str:
+    asked = kit.get("request") or {}
+    synth = str(asked.get("synth") or kit.get("sound") or "")
+    role = str(asked.get("role") or "")
+    return arrangement.part(role, synth, str(kit["voice"])).label
+
+
+def recordings(report: Mapping[str, Any], conn: sqlite3.Connection | None) -> list[Recording]:
+    """Each sound file a take played, once, in the order of its voices."""
+    found: dict[str, Recording] = {}
+    for kit in (k for k in report.get("kit", ()) if bundle.plays_a_file(k)):
+        for digest in _origins(conn, str(kit["hash"])):
+            before = found.get(digest) or _credit(conn, digest, kit)
+            found[digest] = replace(before, plays=_with(before.plays, _plays(kit)))
+    return list(found.values())
+
+
+def synths(report: Mapping[str, Any]) -> tuple[str, ...]:
+    """What mph's own SuperCollider synths play."""
+    plays: tuple[str, ...] = ()
+    for kit in report.get("kit", ()):
+        if arrangement.SYNTH.fullmatch(str(kit["sound"])):
+            plays = _with(plays, _plays(kit))
+    return plays
+
+
+def plugins(report: Mapping[str, Any]) -> list[Instrument]:
+    """Each plug-in's patch, and what it plays."""
+    found: dict[tuple[str, str], Instrument] = {}
+    for kit in (k for k in report.get("kit", ()) if "turned" in k):
+        named = PATCH.fullmatch(str(kit["sound"]))
+        name, patch = (named[1], PurePosixPath(named[2]).stem) if named else (kit["sound"], "")
+        before = found.get((name, patch), Instrument((), str(name), patch))
+        found[name, patch] = replace(before, plays=_with(before.plays, _plays(kit)))
+    return list(found.values())
+
+
+def _with(plays: tuple[str, ...], more: str) -> tuple[str, ...]:
+    return plays if more in plays else (*plays, more)
+
+
+# --- what the catalogue knows about a file ------------------------------------------------
+
+
+def _origins(conn: sqlite3.Connection | None, digest: str) -> Iterator[str]:
+    """The files a sound was made from, back to where they came from: itself, unless mph
+    made it (REQ-CAT-06)."""
+    if conn is None:
+        yield digest
+        return
+    todo = [provenance.lineage_tree(conn, digest)]
+    while todo:
+        node = todo.pop(0)
+        if not node.inputs:
+            yield node.digest
+        todo += node.inputs
+
+
+def _credit(conn: sqlite3.Connection | None, digest: str, kit: Mapping[str, Any]) -> Recording:
+    known = conn and (_download(conn, digest) or _own(conn, digest))
+    if known:
+        return known
+    title = PurePosixPath(str(kit["sound"])).stem  # it left the catalogue since
+    return Recording((), title, licence=str(kit.get("licence") or ""))
+
+
+def _download(conn: sqlite3.Connection, digest: str) -> Recording | None:
+    row = conn.execute(
+        "SELECT source_id, remote_id, title, creator, licence, licence_url, page_url "
+        "FROM download WHERE asset_hash = ? ORDER BY source_id, remote_id",
+        (digest,),
+    ).fetchone()
+    if row is None:
+        return None
+    source, number, title, by, licence, terms, page = (str(value or "").strip() for value in row)
+    link = f"https://freesound.org/s/{number}/" if source == "freesound" else page
+    return Recording(
+        (), title, by, SITES.get(source, source), link, licence, terms.replace("http:", "https:")
+    )
+
+
+def _own(conn: sqlite3.Connection, digest: str) -> Recording | None:
+    row = conn.execute(
+        "SELECT f.rel_path, s.licence FROM source_file f JOIN source s ON s.id = f.source_id "
+        "WHERE f.asset_hash = ? ORDER BY f.rel_path",
+        (digest,),
+    ).fetchone()
+    if row is None:
+        return None
+    path, licence = PurePosixPath(str(row[0])), str(row[1])
+    pack = path.parts[0] if len(path.parts) > 1 else ""
+    return Recording((), path.stem, licence=licence, pack=pack, kind=_kind(conn, digest))
+
+
+def _kind(conn: sqlite3.Connection, digest: str) -> str:
+    """What a sound is, as its labels say: "conga loop, 120 BPM, A minor"."""
+    form = _label(conn, digest, "form")
+    role = _label(conn, digest, "role")
+    known = arrangement.PARTS.get(role)
+    what = " ".join(w for w in (known.label if known else role, FORMS.get(form, "")) if w)
+    tempo = _label(conn, digest, "bpm") if form != "oneshot" else ""
+    key = _label(conn, digest, "key").replace(":", " ")
+    said = [what.replace("_", " ").lower(), f"{float(tempo):.4g} BPM" if tempo else "", key]
+    return ", ".join(s for s in said if s)
+
+
+def _label(conn: sqlite3.Connection, digest: str, name: str) -> str:
+    row = conn.execute(
+        "SELECT value FROM tag WHERE asset_hash = ? AND name = ? "
+        "ORDER BY origin = 'human' DESC, confidence DESC, value LIMIT 1",
+        (digest, name),
+    ).fetchone()
+    return str(row[0]) if row else ""
+
+
+def in_words(names: Sequence[str]) -> str:
+    """ "Kick, snare and hats"."""
+    first, *rest = names
+    lower = [first, *(name if name.isupper() else name[0].lower() + name[1:] for name in rest)]
+    return " and ".join([", ".join(lower[:-1]), lower[-1]] if rest else lower)

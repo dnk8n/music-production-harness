@@ -167,9 +167,18 @@ def test_a_project_says_what_its_finished_track_is(tmp_path: Path) -> None:
     styles = {"house": 0.3, "detroit-techno": 0.7}
     found = samples.assembled(parts(), name="Night drive", key="A minor", styles=styles)
     made = tomllib.loads(written.project_text(found))["release"]
-    assert made == {"title": "Night drive", "genre": "Detroit techno", "key": "A minor"}
+    assert made == {
+        "title": "Night drive",
+        "genre": "Detroit techno",
+        "key": "A minor",
+        "tags": "detroit techno, house",
+        "about": "",  # what mph wrote for the project says how it was made
+    }
     folder = folder_of(tmp_path)
-    made = samples.assembled(parts(), name="Night drive", key="A minor", release=said)
+    made = samples.assembled(
+        parts(), name="Night drive", about="A drive.", key="A minor", release=said
+    )
     project.write(folder, made)
     kept = projects.read(folder, example=False)
-    assert kept.release == {"title": "Night drive", "key": "A minor", **said} and not kept.problem
+    rest = {"title": "Night drive", "key": "A minor", "tags": "detroit techno"}
+    assert kept.release == {**rest, **said} and not kept.problem

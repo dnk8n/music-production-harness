@@ -74,7 +74,10 @@ instrument, the sends are send tracks, and the duck is Gainer automation
 
 What you need to know: mph doesn't read your changes back. A song is built
 from the score every time, so keep what you like by writing it into the
-score; otherwise the next render replaces it (REQ-REN-01).
+score; otherwise the next render replaces it (REQ-REN-01). A song that you
+finish in Renoise and render there yourself is still a release: Finalize takes
+your file in place of mph's
+([grade 6](grade-06-a-whole-track.md#8-release-it), REQ-REL-10).
 
 More: REQ-UX-09 in
 [companion-app.md](../../../spec/components/companion-app.md#req-ux-09-open-a-take-in-renoise).

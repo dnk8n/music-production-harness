@@ -24,6 +24,7 @@ VIEWS = (
     "/benchmarks/BM-DEMO-01?take=fresh-take",
     "/benchmarks/BM-DEMO-02?take=renoise",
     "/benchmarks/BM-DEMOT-05",
+    "/benchmarks/BM-DEMOT-05/finalize?take=renoise",
     "/benchmarks/BM-DEMOX-01",
     "/search?q=demo",
     "/search?q=nothing+like+this",
@@ -46,9 +47,9 @@ def window(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
-def shown(chrome: Browser, served: Served, window: str) -> Iterator[Page]:
+def shown(engine: Browser, served: Served, window: str) -> Iterator[Page]:
     viewport, scheme = WINDOWS[window]
-    context = chrome.new_context(
+    context = engine.new_context(
         base_url=served.url, viewport=viewport, color_scheme=scheme, reduced_motion="reduce"
     )
     page = context.new_page()
@@ -94,9 +95,9 @@ def test_a_form_that_failed_meets_wcag_2_2_aa(shown: Page) -> None:
 
 @pytest.mark.req("REQ-APP-14")
 def test_every_view_fits_a_phone_without_sideways_scrolling(
-    chrome: Browser, served: Served
+    engine: Browser, served: Served
 ) -> None:
-    context = chrome.new_context(base_url=served.url, viewport=browser.PHONE)
+    context = engine.new_context(base_url=served.url, viewport=browser.PHONE)
     page = context.new_page()
     wide = {}
     for view in VIEWS:
@@ -110,10 +111,10 @@ def test_every_view_fits_a_phone_without_sideways_scrolling(
 
 
 @pytest.mark.req("REQ-APP-14")
-def test_dark_follows_the_system(chrome: Browser, served: Served) -> None:
+def test_dark_follows_the_system(engine: Browser, served: Served) -> None:
     colours = {}
     for scheme in ("light", "dark"):
-        context = chrome.new_context(base_url=served.url, color_scheme=scheme)
+        context = engine.new_context(base_url=served.url, color_scheme=scheme)
         page = context.new_page()
         page.goto("/projects")
         colours[scheme] = page.evaluate("getComputedStyle(document.body).backgroundColor")

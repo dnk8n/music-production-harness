@@ -44,9 +44,9 @@ def test_the_domain_never_imports_the_app() -> None:
 
 @pytest.mark.req("REQ-APP-02")
 def test_view_models_know_nothing_of_http_or_html() -> None:
-    for name in ("views.py", "demo.py", "components.py", "audio.py", "guard.py", "commands.py"):
-        found = imports(APP / name)
-        assert not {n for n in found if n.split(".")[0] in {"starlette", "uvicorn", "jinja2"}}, name
+    for path in (p for p in APP.glob("*.py") if p.name not in ("server.py", "pages.py")):
+        found = {name.split(".")[0] for name in imports(path)}
+        assert not found & {"starlette", "uvicorn", "jinja2"}, path.name
 
 
 STRING = re.compile(r"'[^']*'|\"[^\"]*\"")

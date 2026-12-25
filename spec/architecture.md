@@ -48,6 +48,7 @@
 | renoise bridge | Generate, control and render Renoise songs | [renoise.md](components/renoise.md) | 4 |
 | retention | Keep fresh renders, prune the rest, render again on demand | [retention.md](components/retention.md) | 3 |
 | mastering | Loudness, true peak, delivery QA | [mastering.md](components/mastering.md) | 4 |
+| release | A finished track as one zip: tagged for a DJ's player, with the text for its Bandcamp page, its credits and its cover | [release.md](components/release.md) | 4 |
 | query channel | Read-only tools through which Claude asks about the catalogue, benchmarks, renders and health | [query-channel.md](components/query-channel.md) | 3 |
 | Booth, the companion app | The local web app: what needs Dean's ear, takes and ratings, sounds, ideas, health, an HTTP API; later briefs and knobs | [companion-app.md](components/companion-app.md) | 3 (replaces the browser and the listening page) |
 | briefs | A brief assembled into a project from parts, with no model call; its level says who may fill a gap | [briefs.md](components/briefs.md) | 3 (issue #79) |
@@ -62,6 +63,8 @@
   and the render of the master. Python generates `.xrns` files (zipped XML)
   and drives a running Renoise through its Lua scripting API and OSC.
 - **SoX/libsoxr** does exactly one job: the delivery SRC and dither (ADR-0003).
+- **Setart** draws covers from what a score says about its track, in a copy of its
+  repository that mph owns and as a process of its own (ADR-0018).
 - **External processes** are only spawned through `mph.proc.Runner`, so every
   component is testable without the real tools (REQ-ENG-03).
 - **Claude** reads what mph knows through the query channel, a local MCP
@@ -81,6 +84,8 @@
 | Cache | any stage | `data_dir/cache/<hash>` | yes, from recipes |
 | Stashes | Dean | `data_dir/stashes/` | yes, from recipes |
 | Renders + QA reports | benchmarks, tracks | `data_dir/renders/` | yes, as the same audio unless a voice plays by chance (REQ-RET-08) |
+| Releases | release | `data_dir/releases/` | covers yes, from the track; what was typed no, so back it up |
+| mph's copy of Setart | release | `data_dir/setart/` | yes, from GitHub |
 | Renoise jobs and scratch songs | renoise bridge | `data_dir/renoise/` | yes, throwaway (REQ-REN-08) |
 | Spec, code, tests | repo | git | spec is the root |
 | Example projects (scores, notes) | repo | `examples/projects/` | text in git (REQ-PRJ-02) |

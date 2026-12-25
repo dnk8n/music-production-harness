@@ -74,7 +74,8 @@ spec/components/companion-app.md holds its views, journeys, rules and API.
   browser; journeys end to end with Playwright for Python; every view and
   component scanned by axe-core (axe-playwright-python). Playwright drives
   Google Chrome where it is installed (CI's image has it), so nothing is
-  downloaded there, and its own Chromium elsewhere.
+  downloaded there, and its own Chromium elsewhere. Since 2026-12-23 CI also
+  runs them in Playwright's Firefox and WebKit (REQ-APP-23).
 
 ### Dependencies (REQ-ENG-05)
 

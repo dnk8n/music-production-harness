@@ -106,7 +106,9 @@ and what a rating is, REQ-FBK-02 in
 named for the benchmark and take; **audio only** saves just its AIFF. In
 Chrome or Edge it asks where to save it; Safari and Firefox download it.
 It is the same bundle as `uv run mph bench export` makes
-([grade 1](grade-01-first-track.md#6-look-inside-the-bundle)).
+([grade 1](grade-01-first-track.md#6-look-inside-the-bundle)). A whole track that is
+mastered has **Finalize** beside it, which makes a release of it
+([grade 6](grade-06-a-whole-track.md#8-release-it)).
 
 ## 7. Add an idea
 

@@ -6,7 +6,7 @@ with reports and audio, sounds in a catalogue, ratings and ideas, and one
 benchmark only "another branch" rendered. Everything is made up, the audio
 included, and lives under that folder, so the demo never reads or writes the
 real catalogue, data folder or sources. Its runner only pretends: Renoise
-"opens" a song, and nothing else runs.
+"opens" a song, and what a release needs is stood in for (``demo_release``).
 """
 
 from __future__ import annotations
@@ -24,18 +24,31 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from mph import config, jpeg
 from mph.app import views
-from mph.bench import feedback, projects
+from mph.app.demo_release import HERE, Tools
+from mph.bench import feedback, projects, releases
+from mph.bench.kit import OWN
 from mph.catalogue import db
 from mph.proc import Result
 
 RATE = 22050  # the demo's audio: small, and plays everywhere
 SOURCE = "demo"
-LICENCE = "made up for the demo"
+LICENCE = OWN  # its sounds are made up here
 COMMIT = "5eed0dd5eed0dd5eed0dd5eed0dd5eed0dd5eed"
 WHEN = "2026-12-18T09:{:02d}:00Z"  # renders, a minute apart
 DRUMS = "Demo drums"
 TRACK = "Demo track"
+ARTIST = "The Made-Ups"  # in the demo's config, for every track
+MASTER = """
+[master]
+maximizer = { boost = 6, ceiling = -1 }
+loudness = -9
+"""
+RELEASE = """
+[release]
+genre = "House"
+"""
 GRIDS = {  # what each voice plays in a bar (REQ-BEN-01)
     "kick": "X . . . X . . . X . . . X . . .",
     "clap": ". . . . x . . . . . . . x . . .",
@@ -50,32 +63,43 @@ CLAP = (300, 1800)  # a clap's hands: samples between them, and where its tail s
 
 @dataclass(slots=True)
 class DemoRunner:
-    """A runner that runs nothing (mph.proc.Runner): Renoise "opens" a song."""
+    """A runner that runs nothing (mph.proc.Runner): Renoise "opens" a song, and ``tools``
+    stand in for the rest."""
 
+    tools: Tools | None = None
     calls: list[tuple[str, ...]] = field(default_factory=list)
 
     def run(
         self, argv: Sequence[str], *, interactive: bool = False, stdin: str | None = None
     ) -> Result:
         self.calls.append(tuple(argv))
-        return Result(0)
+        return self.tools.run(self, argv) if self.tools else Result(0)
 
     def capture(self, argv: Sequence[str]) -> Result:
         self.calls.append(tuple(argv))
+        if self.tools and jpeg.QUALITY in argv:
+            return self.tools.capture(argv)
         return Result(1, stderr="the demo decodes nothing: its audio is WAV")
 
+    def follow(self, argv: Sequence[str], said: Callable[[str], None]) -> Result:
+        self.calls.append(tuple(argv))
+        return self.tools.follow(self, argv, said) if self.tools else Result(0)
+
     def which(self, name: str) -> str | None:
-        return None
+        return f"/demo/{name}" if self.tools and name in HERE else None
 
 
 @dataclass(frozen=True, slots=True)
 class Demo:
-    """A demo library: where it is, and the settings that turn its projects on."""
+    """A demo library: where it is, the settings that turn its projects on, and a config
+    and a home of its own, so that nothing of the user's is read or written."""
 
     root: Path
     lib: views.Library
     settings: projects.Settings
     runner: DemoRunner
+    cfg: config.Config
+    home: Path
 
 
 # --- made-up sounds --------------------------------------------------------------------
@@ -208,11 +232,11 @@ def _toml(value: Any) -> str:
     return str(value)
 
 
-def _project(folder: Path, name: str, about: str) -> None:
+def _project(folder: Path, name: str, about: str, more: str = "") -> None:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / projects.PROJECT_FILE).write_text(
         f"# Made up for Booth's demo (REQ-APP-25).\nname = {_toml(name)}\n"
-        f"about = {_toml(about)}\nneeds = {_toml('Nothing: it is all made up.')}\n",
+        f"about = {_toml(about)}\nneeds = {_toml('Nothing: it is all made up.')}\n{more}",
         "utf-8",
     )
 
@@ -355,7 +379,11 @@ def _render(
         "kit": [_used(take, v, round(-1.5 * n, 1), kit) for n, v in enumerate(voices)],
         "measurements": _measurements(take),
         "passed": not take.failing,
-        "levels": {"integrated_lufs": _lufs(master), "true_peak_dbtp": -1.0},
+        "levels": {
+            "integrated_lufs": _lufs(master),
+            "true_peak_dbtp": -1.0,
+            "seconds": round(length / RATE, 3),
+        },
         "delivery_gain_db": 0.0,
         "licence_marker": "licence:clear",
         "files": files,
@@ -437,12 +465,19 @@ def _turned_on(settings: projects.Settings) -> Iterator[None]:
         projects.use(before)
 
 
-def make(root: Path, *, benchmarks: int = 0, sounds: int = 0) -> Demo:
+def make(
+    root: Path,
+    *,
+    benchmarks: int = 0,
+    sounds: int = 0,
+    pace: Callable[[], object] = lambda: None,
+) -> Demo:
     """Write the demo library into ``root``, an empty folder. ``benchmarks`` and
     ``sounds`` add made-up extras, to time the views with a big library
-    (REQ-APP-15). Call ``projects.use(demo.settings)`` to serve it."""
+    (REQ-APP-15), and long work waits for ``pace`` between its steps. Call
+    ``projects.use(demo.settings)`` to serve it."""
     root.mkdir(parents=True, exist_ok=True)
-    made = opened(root)
+    made = opened(root, pace)
     lib, settings = made.lib, made.settings
     with lib.connect() as conn:
         kit = _sounds(root, conn)
@@ -450,6 +485,8 @@ def make(root: Path, *, benchmarks: int = 0, sounds: int = 0) -> Demo:
         conn.commit()
     _drums(root / "projects" / "demo-drums", lib.renders, kit)
     _track(root / "projects" / "demo-track", lib.renders, kit)
+    earlier = releases.Release({"label": "Demo Records"}, to="~/Music/Releases")
+    releases.save(lib.data_dir, "BM-DEMOY-01", earlier)  # what the next one starts with
     _elsewhere(lib.renders, kit)
     _many(root / "projects" / "demo-many", lib.renders, kit, benchmarks)
     with _turned_on(settings), lib.connect() as conn:
@@ -458,18 +495,22 @@ def make(root: Path, *, benchmarks: int = 0, sounds: int = 0) -> Demo:
     return made
 
 
-def opened(root: Path) -> Demo:
+def opened(root: Path, pace: Callable[[], object] = lambda: None) -> Demo:
     """The demo library ``make`` wrote into ``root``, or a copy of it: its
     projects are the only ones on, Dean's examples stay off, and its sounds
     are the ones in ``root``, wherever it was made."""
-    library = views.Library(root / db.FILENAME, root / "data")
+    library = views.Library(root / "data" / db.FILENAME, root / "data")
     with library.connect() as conn, conn:
         conn.execute("UPDATE source SET location = ? WHERE id = ?", (str(root / "sounds"), SOURCE))
+    own = {"paths": {"data_dir": str(root / "data")}, "release": {"artist": ARTIST}}
+    cfg, home = config.parse(config.deep_merge(config.defaults(), own)), root / "home"
     return Demo(
         root,
         library,
         projects.Settings(examples=False, folders=(root / "projects",), root=root / "no-examples"),
-        DemoRunner(),
+        DemoRunner(Tools(root, cfg, home, pace)),
+        cfg,
+        home,
     )
 
 
@@ -545,7 +586,7 @@ def _drums(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
 
 
 def _track(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
-    _project(folder, TRACK, "A made-up 16-bar track, and the two blocks cut from it.")
+    _project(folder, TRACK, "A made-up 16-bar track, and the two blocks cut from it.", RELEASE)
     voices = ["kick", "clap", "chh", "ohh"]
     title = "Demo track, the whole track"
     head: dict[str, Any] = {
@@ -562,7 +603,7 @@ def _track(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
     path = folder / "BM-DEMOT-05.toml"
     text = path.read_text("utf-8")
     first_voice = text.index("\n[voices.")
-    path.write_text(text[:first_voice] + "\n" + sections + text[first_voice:], "utf-8")
+    path.write_text(text[:first_voice] + "\n" + sections + text[first_voice:] + MASTER, "utf-8")
     for block, bars, title in (
         ("BM-DEMOT-02", [9, 16], "Demo track, bars 9-16: the drop"),
         ("BM-DEMOT-01", [1, 8], "Demo track, bars 1-8: the intro"),

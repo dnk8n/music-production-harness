@@ -179,8 +179,11 @@ SuperCollider code that renders it without mph
 (`supercollider/`, REQ-BEN-23), or the Renoise song, the project and a
 README (REQ-FBK-09, REQ-MST-02). Tell them where it is, how loud it came out, what the
 genre research changed from mph's defaults, and how to listen, rate and
-ask for changes on the listening page. Say once that Dean's example
-projects, the free remix of Love Train among them, are there whenever they
+ask for changes on the listening page. If they want to release it, open Booth at
+the track, `uv run mph app /benchmarks/BM-<CODE>-05`, where **Finalize** asks for its
+tags and a cover, writes the text for its Bandcamp page and makes one zip (REQ-UX-18).
+Offering a drawn cover to Setart is public, so that switch is theirs. Say once that
+Dean's example projects, the free remix of Love Train among them, are there whenever they
 want them: `examples = true` in the config.
 
 Keep the project in a git repository of their own if they'd like one; it

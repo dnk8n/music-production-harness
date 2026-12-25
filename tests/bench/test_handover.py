@@ -12,7 +12,7 @@ import pytest
 import soundfile
 
 from mph import aiff, cli, config
-from mph.bench import commands, handover, projects
+from mph.bench import commands, delivery, handover, projects
 from mph.proc import Result
 from tests.bench.test_mix import MIXED
 from tests.bench.test_render import cfg_for, runner
@@ -102,7 +102,7 @@ def test_a_track_is_rendered_in_full_tagged_and_saved_with_all_that_made_it(
     assert f"| `{file}` | {line} player |" in readme and f"`{ID}.aiff`" not in readme
     out = capsys.readouterr().out
     assert "Night bus (Club master)" in out and "([release.BM-MIX] in its project)" in out
-    assert "nobody has said its label, genre, artwork" in out
+    assert "nobody has said its genre, artwork" in out
     assert "✓ every CDJ since the first CDJ-2000 can play it" in out
 
 
@@ -120,7 +120,7 @@ def test_a_new_title_needs_no_render_and_takes_the_old_files_place(
     files = sorted(p.name for p in folder.glob("*.aiff"))
     assert files == ["Last bus.aiff", "mine.aiff"]
     assert "Last bus" in (folder / "README.md").read_text()
-    assert str(by_mutagen(folder / "Last bus.aiff").tags.getall("TPE1")[0]) == "Unknown Artist"
+    assert not by_mutagen(folder / "Last bus.aiff").tags.getall("TPE1")  # nobody said, so nor do we
 
 
 @pytest.mark.req("REQ-MST-02")
@@ -158,12 +158,18 @@ def test_only_a_mastered_track_is_handed_over(
     (music / "BM-PLAIN.toml").write_text(plain)
     block = f'id = "BM-BLOCK"\nexcerpt = {{ of = "{ID}", bars = [1, 2] }}\n'
     (music / "BM-BLOCK.toml").write_text(block)
+    kick = '[voices.kick]\ngrid = "X . . . X . . . X . . . X . . ."\nsound = { role = "kick" }\n'
+    plain_master = MASTER.replace("mono_below = 120\n", "").replace("settle = true\n", "")
+    whole = 'bars = 1\nsections = [{ name = "All", bars = [1, 1], play = ["kick"] }]\n'
+    beat = f'id = "BM-BEAT"\ntitle = "Just a beat"\nbpm = 120\n{whole}{kick}{plain_master}'
+    (music / "BM-BEAT.toml").write_text(beat)
     fake = runner()
     for asked, said in (
         (["BM-PLAIN"], "BM-PLAIN isn't mastered"),
         (["BM-BLOCK"], "BM-BLOCK is a block of BM-MIX: deliver the whole track"),
         (["BM-NOPE"], "no such benchmark: BM-NOPE"),
         ([ID, "--variant", "nope"], "has no variant 'nope'"),
+        (["BM-BEAT", "--variant", "renoise"], "Renoise can't render yet"),
     ):
         assert deliver(tmp_path, *asked, fake=fake) == 2, asked
         assert said in capsys.readouterr().err
@@ -192,7 +198,7 @@ def test_artwork_comes_from_the_project_and_the_rest_from_the_users_config(
     cfg = replace(cfg_for(tmp_path), release={"artist": "Someone", "artwork": "/no/such.png"})
     fake = runner(ffmpeg=Result(0, data=frame_header()))
     fake.on_path["ffmpeg"] = "/bin/ffmpeg"
-    assert deliver(tmp_path, ID, fake=fake, cfg=cfg) == 1
+    assert deliver(tmp_path, ID, fake=fake, cfg=cfg) == 2 and passes(fake) == 0
     assert f"there's no artwork at {music / 'cover.png'}" in capsys.readouterr().err
     (music / "cover.png").write_bytes(b"an image")
     assert deliver(tmp_path, ID, fake=fake, cfg=cfg) == 0
@@ -210,7 +216,7 @@ def test_a_file_that_old_players_refuse_is_saved_and_said(
 ) -> None:
     cfg = cfg_for(tmp_path, 96000)
     cfg = replace(cfg, audio=replace(cfg.audio, delivery_sample_rate=96000))
-    assert deliver(tmp_path, ID, "--audio-only", cfg=cfg) == 1
+    assert deliver(tmp_path, ID, "--audio-only", cfg=cfg) == delivery.UNSAFE
     assert "✗ it is at 96000 Hz, and they play 44.1 and 48 kHz" in capsys.readouterr().out
     (file,) = (tmp_path / "out").iterdir()
     assert soundfile.info(file).samplerate == 96000
@@ -225,6 +231,8 @@ def test_a_wav_goes_out_as_it_is(
     assert deliver(tmp_path, ID, "--audio-only", cfg=cfg) == 0
     assert "not tagged: only an AIFF is" in capsys.readouterr().out
     assert [p.name for p in (tmp_path / "out").iterdir()] == ["Night bus (Club master).wav"]
+    done = delivery.last_delivery(cfg.data_dir, ID)
+    assert done is not None and not done.tagged  # so a page promises nothing of a player
 
 
 @pytest.mark.req("REQ-MST-13")
@@ -249,3 +257,22 @@ def test_any_file_can_be_asked_about(
     assert check(tmp_path / "gone.aiff") == 2
     file.write_bytes(b"RIFF----WAVE")
     assert check(file) == 1 and "isn't a plain AIFF" in capsys.readouterr().out
+
+
+@pytest.mark.req("REQ-MST-02")
+@pytest.mark.req("REQ-APP-26")
+@pytest.mark.parametrize(
+    "asked",
+    [
+        delivery.Asked(ID, "supercollider", Path("/some where")),
+        delivery.Asked(ID, "renoise", Path("/there"), zipped=True, stems=False),
+        delivery.Asked(
+            ID, "a", Path("/b"), zipped=True, own=Path("/my mix.wav"), project_file=Path("/m.xrns")
+        ),
+        delivery.Asked(ID, "a", Path("/b"), audio_only=True),
+    ],
+)
+def test_what_is_asked_for_can_be_written_as_a_command(asked: delivery.Asked) -> None:
+    args = cli.build_parser().parse_args(delivery.words(asked))
+    assert (args.command, args.id) == ("deliver", ID)
+    assert handover.asked_for(args) == asked

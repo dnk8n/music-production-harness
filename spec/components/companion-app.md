@@ -23,6 +23,7 @@ Implementation: `src/mph/app/`, tests in `tests/app/`; built in slices, and
 | Projects | `/projects` | Every project and how its takes stand, with project ideas |
 | Project | `/projects/<id>` | One project's benchmarks, or a track's blocks, with benchmark ideas |
 | Benchmark | `/benchmarks/<id>?take=<variant>` | Hear, compare and rate a benchmark's takes |
+| Finalize | `/benchmarks/<id>/finalize?take=<variant>` | Make a mastered track into a release: its tags, cover, Bandcamp text and zip |
 | Sounds | `/sounds?q=<words>&role=...` | Search the catalogue and audition what it finds |
 | Sound | `/sounds/<hash>` | One sound: what mph knows, its lineage, the takes that used it |
 | Made by mph | `/made` | Everything mph made, newest first |
@@ -79,7 +80,10 @@ The app makes no model call and no network request beyond answering the
 browser on 127.0.0.1, whatever a brief's level (#79). It imports no HTTP
 client and not mph's network module, and its pages load nothing from
 another origin (REQ-APP-18). Level 2 and 3 work runs outside the app, in
-#79's commands, and reaches the tools through the API (REQ-API-02).
+#79's commands, and reaches the tools through the API (REQ-API-02). Drawing a
+cover and offering it to Setart do need the network: they run outside the app
+too, in `mph cover`, started only by the button that says so (REQ-REL-08,
+REQ-REL-09), and still call no model.
 - **Why:** Dean, 2026-12-04: AI in the loop should be "minimal to
   non-existent", so #31's scope (2026-12-05) has the whole site work at
   level 1. A page that called a model would spend tokens out of sight, and
@@ -198,7 +202,8 @@ tests scan it (REQ-APP-09).
   what changed: the scroll position, open sections, focus and playing audio
   stay as they were.
 - A section opens or closes only when clicked, and stays as Dean left it
-  across saves, renders and reloads.
+  across saves, renders and reloads; one that hides a field to put right
+  opens to show it.
 - Dropping something offers Undo instead of asking first (REQ-FBK-08).
 - **Why:** Dean's rule for the old page's folds (REQ-FBK-01), kept for the
   new layout: the page must never jump while Dean is listening and writing.
@@ -218,9 +223,9 @@ what Dean entered. A wait longer than a second shows progress.
 ### REQ-APP-14: Any window, light or dark
 Every view works from 360 pixels wide, a phone's width, to a wide screen,
 without sideways scrolling. It follows the system's light or dark setting
-and its reduced motion setting. It is tested in Chrome (or Chromium,
-REQ-APP-23) and uses only web features that are Baseline widely available,
-so it should work in Safari and Firefox too.
+and its reduced motion setting. It works in Chrome, Firefox and Safari: it is
+tested in all three engines (REQ-APP-23), and uses only web features that are
+Baseline widely available.
 - **Why:** the app is used on whatever screen is at hand, and the old page's
   dark mode and narrow layout are kept. Baseline features keep the app off
   anything one browser alone supports.
@@ -257,14 +262,20 @@ changes (ratings, ideas, renders, opening Renoise) also need the browser's
 word that they came from the app: `Sec-Fetch-Site: same-origin`, or, from a
 browser too old to send it, the app's own `Origin`. A request with neither
 comes from a program, not a page, and may only use the API (REQ-API-03,
-REQ-API-04).
+REQ-API-04). Beside `Sec-Fetch-Site`, `Origin: null` counts as no `Origin`:
+it is how a browser says that a page keeps its address to itself, which the
+app's own pages do (`Referrer-Policy: no-referrer`, REQ-APP-18). Firefox sends
+it with every change, and any browser with a form that the page's script didn't
+send.
 - **Why:** this stops another website from rating a take or starting a
   render in Dean's name (cross-site request forgery) without a token in
   every form: every major browser has sent Fetch Metadata since 2023, and
   Go's standard library guards the same way since Go 1.25. A program on the
   Mac could fake the headers, as it could write the catalogue's file
   directly; the rule keeps scripts and agents to the API, whose writes are
-  capabilities Dean turns on.
+  capabilities Dean turns on. Dean, 2026-12-23, in Firefox: "when I tried to
+  choose a location for the export it went to a blank or another page". The app
+  had taken that `null` for another site, and refused each of its own buttons.
 - **Verify:** test
 
 ### REQ-APP-18: Headers and errors that give nothing away
@@ -275,24 +286,27 @@ frame-ancestors 'none'; form-action 'self'`), and `X-Content-Type-Options:
 nosniff`, `Referrer-Policy: no-referrer`, and `Cross-Origin-Opener-Policy`
 and `Cross-Origin-Resource-Policy` set to `same-origin`. An error says what
 went wrong in plain words, as a page or as problem details (REQ-API-01),
-and never shows a stack trace, a file path or a secret. The full error goes
-to `data_dir/logs/app.log`, which keeps at most three files of 10 MB.
+and never shows a stack trace, a secret or a file path, but for a path Dean
+gave and what a command of mph's own says of its work (REQ-APP-26). The full
+error goes to `data_dir/logs/app.log`, which keeps at most three files of
+10 MB.
 - **Why:** issue #31's security review: a page that can't run injected
   script or be framed by another site, and errors that don't map Dean's disk
   for anyone reading them.
 - **Verify:** test
 
 ### REQ-APP-19: Bounded requests and memory
-A request body is at most 64 KB (a brief's, 256 KB), a query string at most
-4 KB, and a page of a list at most 200 items. Audio is served only for
-sounds the catalogue knows by hash, files a render's report lists, and the
-sound alone a render made for each voice of its kit (REQ-BRW-01,
-REQ-FBK-05). A file the browser plays as stored is streamed
-from disk with byte ranges, never read whole into memory. AIFF decodes
-(REQ-BRW-03), which have to be made in memory, are kept up to a total
-size, 512 MB unless `[app] decode_cache_mb` says otherwise, least recently
-played first out; a decode bigger than that serves its request and isn't
-kept.
+A request body is at most 64 KB (a brief's, 256 KB; the Finalize form's,
+1 MB and a picture of up to 25 MB), a query string at most 4 KB, and a page
+of a list at most 200 items. Audio is served only for sounds the catalogue
+knows by hash, files a render's report lists, and the sound alone a render
+made for each voice of its kit (REQ-BRW-01, REQ-FBK-05), and a picture only
+when it is the cover of a track or one to choose from. A file the browser
+plays as stored is streamed from disk with byte ranges, never read whole
+into memory. AIFF decodes (REQ-BRW-03), which have to be made in memory, are
+kept up to a total size, 512 MB unless `[app] decode_cache_mb` says
+otherwise, least recently played first out; a decode bigger than that serves
+its request and isn't kept.
 - **Why:** the old server read a file whole for every request, which for a
   long take's 96 kHz float stems is hundreds of megabytes each time the
   player seeks, and kept up to eight decodes whatever their size, on a Mac
@@ -309,6 +323,19 @@ rendering; and views update by themselves when a render ends
 - **Why:** the old page refused a second render while one ran, so asking
   for several meant waiting by the screen (issue #31). One at a time keeps
   the Mac usable.
+- **Verify:** test
+
+### REQ-APP-26: Long work runs beside the app
+What takes longer than a page may (finalizing a track, drawing covers) runs as an `mph`
+command of its own, started by the app and never twice at once: the next one waits. The
+page asks every second how it goes and shows the command's own words. Leaving the page
+stops nothing. What came of it is read from the files the command leaves in
+`data_dir/releases/`, so it is there after the app starts again. A page looks at whether
+the work goes on before it reads those files: work can end while a page is made, and what
+the page shows must never be older than what it says of the work.
+- **Why:** a release renders 38 parts and draws at full size, which takes minutes, and a
+  page that hangs looks broken. The same command in a terminal does the same, so there is
+  one way to release a track.
 - **Verify:** test
 
 ### REQ-APP-21: Third-party files are pinned
@@ -556,6 +583,35 @@ Built with #79's knobs (its slice 6).
   them and renders again on a change, with no agent.
 - **Verify:** test
 
+### REQ-UX-18: Finalize a track
+1. A mastered take has "Finalize" beside "Save a copy", at any time, and a block or an
+   excerpt of a track has it for its whole track.
+2. It opens a form at an address of its own, filled in with what mph knows and what was
+   typed before (REQ-REL-05). Each field says where its value comes from: the score, the
+   project, the user's config, or their last release.
+3. "On a DJ's player" holds the fields a CDJ shows (REQ-MST-12): title, mix, artist, genre,
+   key, tempo and year, and behind "More" the rest.
+4. "Cover" asks for one of three: draw one now, use my own picture, or none. "Draw covers"
+   says what it fetches the first time and from where (REQ-REL-08), draws six from the
+   track, and shows each as soon as it is done; the user picks one, or asks for six more.
+5. "On Bandcamp" holds the text for the page, as mph wrote it (REQ-REL-02), to change or to
+   go back to, and Bandcamp's tags and credits.
+6. "What to export" says which version: mph's own render or a file the user finished
+   (REQ-REL-10), with the stems or without them, and into which folder. On a Mac, "Choose"
+   opens the system's own window for a folder or a file, at once and in front of the browser,
+   one that fills the screen too, and the page says to choose there.
+7. "Finalize" saves the form and starts. A field that can't be used is named beside it and
+   gets the focus, and nothing starts. While it runs the page says what mph is doing, also
+   after it is closed and opened again, and a second release waits its turn.
+8. When it is done the page shows where the zip is, with "Show in Finder"; the text, the
+   tags and the credits, each with "Copy"; what a club player would refuse, if anything; and
+   the pull request to Setart, or why there is none.
+- **Why:** Dean, 2026-12-23: build it "into Booth app as part of a finalization workflow (an
+  extended workflow to the shorter export a copy)": "A user at any point in the process can
+  export a copy of the full project 'finalized' and it takes them to a form where they can
+  enter all appropriate tags fit for a DJ".
+- **Verify:** test
+
 ## API
 
 | Method and address | Answers |
@@ -645,14 +701,17 @@ built spec file that no `e2e` test links.
   (REQ-APP-09).
 
 All are pytest tests linked to their requirements (REQ-PRC-02), run in CI on
-Linux (browser tests in a job of their own, on the pinned image of
+Linux (browser tests in jobs of their own, on the pinned image of
 REQ-ENG-06) and on the Mac by `scripts/mac-check`, and the Python layers
 count towards coverage (REQ-ENG-01). Browser tests drive Google Chrome where
 it is installed and Playwright's Chromium elsewhere; `mph doctor` says how
-to get one when neither is there.
+to get one when neither is there. CI runs them in Firefox and in WebKit,
+Safari's engine, as well: `MPH_BROWSER=firefox` or `webkit` does the same
+elsewhere, once `uv run playwright install` has fetched that browser.
 - **Why:** Dean, 2026-12-05: equal attention to unit and functional tests in
   the backend and the frontend. One test runner keeps every test traceable
-  to the spec.
+  to the spec. The app opens in its user's own browser, and Dean's is Firefox:
+  a fault that only Firefox showed (REQ-APP-17) passed every test in Chrome.
 - **Verify:** inspect (the test suite and CI)
 
 ### REQ-APP-24: A clean browser console
@@ -704,9 +763,10 @@ render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
   Benchmark views with paging (REQ-APP-15).
 - Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
   htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
-- Journeys REQ-UX-02 to REQ-UX-06 and REQ-UX-09, each with its end-to-end
-  test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the render queue
-  (REQ-APP-20).
+- Journeys REQ-UX-02 to REQ-UX-06, REQ-UX-09 and REQ-UX-18 (Finalize, with
+  REQ-APP-26, out of its turn at Dean's word, 2026-12-23), each with its
+  end-to-end test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the
+  render queue (REQ-APP-20).
 - The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the
   browser tests.
 

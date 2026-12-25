@@ -86,6 +86,15 @@ of the wrong sort fails at load, and so does a relative `artwork` path, `~/...` 
   out, so it belongs in the user's config, not in each project.
 - **Verify:** test
 
+### REQ-CFG-12: Where covers are drawn is validated
+`[artwork]` holds `setart`, the GitHub repository that draws covers and gets them back, as
+`owner/name` (`dnk8n/setart` by default; name your fork to use that), and `ref`, a branch,
+tag or commit of it (its newest commit when empty). Anything else fails at load. See
+[release.md](release.md) (REQ-REL-08, REQ-REL-09).
+- **Why:** mph runs code from that repository and sends pull requests to it, so a typo must
+  not name somebody else's, and a value must never reach `git` as an option.
+- **Verify:** test
+
 ### REQ-CFG-06: No secrets in config
 Config files never hold secrets. Secret values live only in the Keychain
 (see [secrets.md](secrets.md)).

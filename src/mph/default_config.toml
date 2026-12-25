@@ -74,6 +74,14 @@ decode_cache_mb = 512
 # label = "Your label"
 # artwork = "~/Pictures/cover.png"  # any image: mph makes a small square JPEG of it
 
+[artwork]
+# Setart draws a track's cover from the track itself (`mph cover`, spec/components/release.md).
+# This is the GitHub repository it comes from, and where covers go back as pull requests.
+# Name your own fork to use that instead.
+setart = "dnk8n/setart"
+# A branch, tag or commit of it. Empty: its newest.
+ref = ""
+
 [secrets]
 # macOS Keychain service name under which all secrets are stored.
 keychain_service = "mph"

@@ -51,6 +51,8 @@ def test_a_link_from_anywhere_may_open_a_view() -> None:
         {"origin": "http://evil.example"},
         {"origin": f"http://127.0.0.1:{PORT + 1}"},
         {"sec-fetch-site": "same-origin", "origin": "http://evil.example"},
+        {"sec-fetch-site": "cross-site", "origin": "null"},  # a page in a sandbox, say
+        {"origin": "null"},
     ],
 )
 def test_no_other_site_can_change_what_dean_decides(headers: dict[str, str]) -> None:
@@ -59,6 +61,14 @@ def test_no_other_site_can_change_what_dean_decides(headers: dict[str, str]) -> 
         HTTPStatus.FORBIDDEN,
         "Not from Booth",
     )
+
+
+@pytest.mark.req("REQ-APP-17")
+def test_a_browser_that_holds_the_origin_back_still_says_the_page_is_booths() -> None:
+    # What Firefox sends for every change, and Chrome for a form sent without a script:
+    # Booth's own Referrer-Policy has them keep the origin to themselves.
+    firefox = {**HOST, "sec-fetch-site": "same-origin", "origin": "null"}
+    assert refused("POST", "/benchmarks/BM-DEMO-01/ratings", firefox) is None
 
 
 @pytest.mark.req("REQ-APP-17")
@@ -82,6 +92,16 @@ def test_the_pages_own_changes_need_the_browsers_word() -> None:
 def test_a_request_body_is_at_most_64_kb(length: str, ok: bool) -> None:
     found = refused("POST", "/benchmarks/BM-DEMO-01/ratings", {**PAGE, "content-length": length})
     assert found is (None if ok else HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+
+
+@pytest.mark.req("REQ-APP-19")
+@pytest.mark.req("REQ-UX-18")
+@pytest.mark.parametrize(("megabytes", "ok"), [(26, True), (27, False)])
+def test_the_finalize_form_brings_a_picture_too(megabytes: int, ok: bool) -> None:
+    length = {"content-length": str(megabytes * guard.MB)}
+    found = refused("POST", "/benchmarks/BM-DEMOT-05/finalize", {**PAGE, **length})
+    assert found is (None if ok else HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+    assert refused("POST", "/benchmarks/BM-DEMOT-05/ratings", {**PAGE, **length}) is not None
 
 
 @pytest.mark.req("REQ-APP-19")

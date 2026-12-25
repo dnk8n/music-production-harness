@@ -136,13 +136,17 @@ export class BoothPlayer extends HTMLElement {
 
   // Play ``items`` at once, from a common start, each at its own level, and
   // round again while ``loop``. The sounds are fetched and decoded first, so
-  // they all start on time.
+  // they all start on time. The bar follows the audio's own state: Firefox
+  // starts it suspended and lets it run a moment later.
   async playTogether(items, loop, label) {
     if (!items.length) return;
     this.stop();
     const context = new AudioContext();
     const layer = { context, sources: [], gains: new Map(), started: 0, length: 0, loop, label };
     this.#layer = layer;
+    context.addEventListener("statechange", () => {
+      if (this.#layer === layer) this.#state();
+    });
     this.#say({ label: `Loading ${label}…` });
     this.#state();
     let buffers;

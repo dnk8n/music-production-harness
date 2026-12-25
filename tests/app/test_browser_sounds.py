@@ -27,6 +27,17 @@ BaseAudioContext.prototype.createGain = function () {
   return gain;
 };
 """
+# Audio that starts suspended and runs a moment later, as Firefox's does.
+LATE = """
+const Real = window.AudioContext;
+window.AudioContext = class extends Real {
+  constructor(...args) {
+    super(...args);
+    this.suspend();
+    setTimeout(() => this.resume(), 1500);
+  }
+};
+"""
 STEM = "0 to 0.484 s of the drums of The Made-Ups - Demo song.wav"
 
 
@@ -112,6 +123,23 @@ def test_the_selection_plays_together_from_one_start_each_at_its_level(page: Pag
         "0.5"
     )
     expect(selection(page).get_by_role("checkbox", name="Loop")).to_be_checked()
+
+
+@pytest.mark.req("REQ-UX-12")
+def test_the_bar_says_the_sounds_play_together_once_the_browser_lets_them(page: Page) -> None:
+    # Firefox's audio starts suspended, and the bar said "Play" all the while it played.
+    page.add_init_script(LATE)
+    page.goto("/sounds")
+    for name in ("demo kick.wav", "demo clap.wav"):
+        pick(page, name).click()
+    selection(page).get_by_role("checkbox", name="Loop").check()
+    selection(page).get_by_role("button", name="Play together").click()
+    expect(player(page)).to_contain_text("2 sounds together, looping")
+    expect(player(page).get_by_role("button", name="Play")).to_be_enabled()  # not yet
+    expect(player(page).get_by_role("button", name="Pause")).to_be_enabled()  # it runs now
+    player(page).get_by_role("button", name="Pause").click()
+    expect(player(page).get_by_role("button", name="Play")).to_be_enabled()
+    selection(page).get_by_role("button", name="Stop").click()
 
 
 @pytest.mark.req("REQ-UX-12")

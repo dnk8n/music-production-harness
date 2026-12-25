@@ -206,16 +206,23 @@ def _take(
         "report": made,
         "saved_as": saved_name(made, ".zip") if made else None,  # its bundle (REQ-FBK-09)
         "audio_as": saved_name(made, suffix) if made else None,  # its delivered file
-        "rating": _rating(stands, made),
+        "rating": _rating(stands, made, legacy),
         "state": ratings.state_of(stands) if made else NOT_RENDERED,
     }
 
 
-def _rating(stands: Rating | None, made: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The rating that stands, and whether the take was rendered again since (REQ-FBK-06)."""
+def _rating(
+    stands: Rating | None, made: dict[str, Any] | None, legacy: frozenset[str]
+) -> dict[str, Any] | None:
+    """The rating that stands, whether it was given on a ``main`` render, and
+    whether the take was rendered again since (REQ-FBK-06)."""
     if stands is None or made is None:
         return None
-    return {**stands.to_dict(), "rendered_again": ratings.rendered_again(stands, made)}
+    return {
+        **stands.to_dict(),
+        "legacy": stands.score_hash in legacy,
+        "rendered_again": ratings.rendered_again(stands, made),
+    }
 
 
 def report_of(renders: Path, benchmark_id: str, render_hash: str) -> dict[str, Any] | None:

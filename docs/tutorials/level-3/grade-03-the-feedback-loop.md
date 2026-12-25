@@ -23,9 +23,10 @@ Claude reads the `feedback` tool: every unresolved take with its stars and
 notes, and every open idea. For each, it changes what shapes the take (its
 score, the code that renders it, or its sounds), renders it, and sends you
 a link to the take in Booth (`/benchmarks/ID?take=NAME`) to hear again.
-The take shows as rendered again since you rated it until you rate it
-again. A pull request for the change lists the ids of the ratings it
-answers ([CLAUDE.md](../../../CLAUDE.md), rule 2).
+The take keeps your rating and notes, and shows as rendered again since you
+rated it, until you rate it again, whether Claude changed its score, its
+sounds or the code. A pull request for the change lists the ids of the
+ratings it answers ([CLAUDE.md](../../../CLAUDE.md), rule 2).
 
 More: REQ-QRY-12 in
 [query-channel.md](../../../spec/components/query-channel.md#req-qry-12-work-for-agents),

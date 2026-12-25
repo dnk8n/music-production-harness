@@ -147,9 +147,12 @@ class FakeSynth:
             first = round(note.at_s * rate)
             t = np.arange(max(0, len(out) - first)) / rate
             hz = 440 * 2 ** ((note.pitch - 69) / 12)
-            wave = (
-                (2 * ((t * hz) % 1) - 1, np.sin(2 * np.pi * hz * t), noise.uniform(-1, 1, len(t)))
-            )[osc]
+            if osc == CHOICES.index("Classic"):  # only the oscillator it plays
+                wave = 2 * ((t * hz) % 1) - 1
+            elif osc == CHOICES.index("Sine"):
+                wave = np.sin(2 * np.pi * hz * t)
+            else:
+                wave = noise.uniform(-1, 1, len(t))
             if filt == 1:
                 wave = np.convolve(wave, np.ones(24) / 24, "same")
             elif filt == 2:  # high pass

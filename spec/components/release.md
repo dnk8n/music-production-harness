@@ -40,7 +40,8 @@ same files are saved as a folder.
   everyone wants to pass them on. With all of its 38 stems and its recordings, Acid clave's
   was 1.2 GB (5.3 GB unpacked) and took 41 seconds; without the stems 0.4 GB and 14 seconds.
   Both opened with a double-click, and fit on a stick for a CDJ, where FAT32 holds no file
-  of 4 GB (Dean's Mac, 2026-12-23).
+  of 4 GB (Dean's Mac, 2026-12-23). With what may be passed on it is 0.2 GB, or 0.5 GB with
+  the stems of its 14 synths (a cloud copy, 2026-12-25).
 - **Verify:** test
 
 ### REQ-REL-11: Only what may be passed on goes into a release

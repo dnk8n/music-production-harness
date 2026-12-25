@@ -518,8 +518,8 @@ done, so a release keeps a second name for each file it lists, which takes no ro
 **Stems wait to be asked for** (#107). A delivery is the render Dean has just heard, with none
 in between. Stems are a box in the form, or "Render stems" where a take's parts are listed,
 which runs beside the page like any long work (REQ-MST-02, REQ-UX-03). In a cloud copy Acid
-clave's zip took 20 seconds and 218 MB that way; with every stem and every recording in it, it
-had been 1.2 GB, after a render of ten minutes.
+clave's zip took 20 seconds that way, and is 0.2 GB. With every stem and every recording in it,
+it had been 1.2 GB, after a render of ten minutes.
 
 **An edit can be the user's own** (#111). "It is up to the user to be honest": a sound edited in
 mph can be marked as the user's to share, once they agree that the judgement is theirs. The

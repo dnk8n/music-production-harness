@@ -194,6 +194,7 @@ def hear_its_sounds(page: Page, served: Served, panel: Locator) -> None:
     said = "A part isn't on disk now."
     expect(off).to_have_attribute("aria-disabled", "true")
     expect(off).to_have_accessible_description(said)
+    off.evaluate("button => button.scrollIntoView({block: 'center'})")  # clear of the player
     off.click(force=True)  # aria-disabled, so it can still be found, and says why
     expect(page.get_by_role("status")).to_have_text(said)
     assert playing(page)["src"] == ""  # it played nothing

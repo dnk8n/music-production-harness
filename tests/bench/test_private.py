@@ -15,6 +15,7 @@ import pytest
 from mph import cli, m3u
 from mph.bench import delivery, private, releases
 from mph.bench.releases import Release
+from mph.catalogue import shares
 from tests.bench import recorded
 from tests.bench.recorded import ID, Sounds
 from tests.bench.test_handover import deliver, saved
@@ -229,6 +230,37 @@ def test_a_recording_that_isnt_on_this_computer_is_named_in_words(
     )
     done = delivery.last_delivery(tmp_path / "data", ID)
     assert done is not None and done.stays == "3 recordings"
+
+
+@pytest.mark.req("REQ-CAT-13")
+@pytest.mark.req("REQ-REL-11")
+def test_a_sound_marked_as_ones_own_goes_out_with_its_stems_until_that_is_taken_back(
+    tmp_path: Path, known: Sounds, conn: sqlite3.Connection
+) -> None:
+    def sounding(name: str) -> set[str]:
+        return {f for f in unpacked(tmp_path, name) if f.startswith(("stems/", "samples/"))}
+
+    synths = {"stems/kick.wav", "stems/stab.wav"}
+    slap = {f"samples/{voice}/{known.cut}.wav" for voice in ("conga", "conga_far")}
+    shares.agree(conn, known.cut)
+    assert deliver(tmp_path, ID, "--zip", "--stems") == 0
+    assert sounding(f"{NAME}.zip") == synths | slap | {"stems/conga.wav", "stems/conga_far.wav"}
+    files = unpacked(tmp_path)
+    assert files[f"samples/conga/{known.cut}.wav"] == known.files[known.cut].read_bytes()
+    said = (
+        "## Sound files\n\nThe maker of this track changed these, and judges that they may be"
+        f" passed on:\n\n- `samples/conga/{known.cut}.wav`: conga, 0.25 to 0.55 s of"
+        ' "Tumbao 3" from Latin Pack, commercial pack\n'
+    )
+    assert said in files["README.md"].decode()
+    # What it was made from stays, as does the one that nobody marked.
+    away = ["Night rain.wav", "Tumbao 3.wav", "rain.wav"]
+    assert [path.name for path in listed(tmp_path)] == away
+
+    shares.take_back(conn, known.cut)
+    assert deliver(tmp_path, ID, "--zip", "--stems") == 0
+    assert sounding(f"{NAME} 2.zip") == synths
+    assert slap < sounding(f"{NAME}.zip")  # the one that was made with it stays as it is
 
 
 @pytest.mark.req("REQ-REL-12")

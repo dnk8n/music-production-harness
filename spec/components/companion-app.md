@@ -200,7 +200,9 @@ tests scan it (REQ-APP-09).
   restart, until it is saved or discarded.
 - A save, a finished render or any other update the app makes changes only
   what changed: the scroll position, open sections, focus and playing audio
-  stay as they were.
+  stay as they were. When what had the focus is gone, such as the button that
+  was pressed, the part of the page that held it has the focus, so Tab goes on
+  from there.
 - A section opens or closes only when clicked, and stays as Dean left it
   across saves, renders and reloads; one that hides a field to put right
   opens to show it.
@@ -541,6 +543,8 @@ journey changes here first, and its test changes with it.
    analysis, licence and stashes, and the renders that used it, linking to
    their takes.
 2. Its lineage tree has a play button on every step back to the source.
+3. One that was edited in mph can be marked there as the user's to share, or
+   have its mark taken back (REQ-CAT-13).
 - **Why:** where a sound came from decides its licence, and so whether a
   track can be marked `licence:clear` (REQ-MST-04); the renders that used
   it say where it has been heard.
@@ -612,8 +616,10 @@ Built with #79's knobs (its slice 6).
    choose there.
 7. "What stays on this computer" lists the recordings that the release leaves out, each with
    what it plays, its maker, its licence and its page, and says that a playlist beside the
-   zip names them (REQ-REL-12). One that was edited in mph says what was done to it. A track
-   whose sounds may all be passed on hasn't got this part.
+   zip names them (REQ-REL-12). Below them stand the sounds it plays that were edited in
+   mph, with what was done to each. One can be marked there as the user's to share, once they
+   agree to the terms, and have its mark taken back (REQ-CAT-13). A track whose sounds may
+   all be passed on hasn't got this part.
 8. "Finalize" saves the form and starts. A field that can't be used is named beside it and
    gets the focus, and nothing starts. While it runs the page says what mph is doing, also
    after it is closed and opened again, and a second release waits its turn.

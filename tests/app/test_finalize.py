@@ -23,6 +23,7 @@ from mph.app import demo, server
 from mph.app.demo_release import OUTSIDE, PULL, Tools, picture
 from mph.app.jobs import Jobs, Key, Progress, Step
 from mph.bench import covers, releases
+from mph.catalogue import shares
 from mph.proc import Result
 from tests.app import forms, live
 from tests.app.conftest import FROM_A_PAGE, ORIGIN, PORT
@@ -190,12 +191,8 @@ def test_a_take_says_where_it_is_finalized(client: TestClient) -> None:
 
 @pytest.mark.req("REQ-REL-11")
 def test_what_stays_on_this_computer_is_said_before_a_release_is_made(desk: Desk) -> None:
-    page = desk.page()
-    section = page[
-        page.index('<h2 id="stays-heading">') : page.index(
-            "</section>", page.index('<h2 id="stays-heading">')
-        )
-    ]
+    section, _, edited = stays(desk.page()).partition("Edited in mph")
+    assert edited
     assert "aren't to be passed on by themselves: 4 recordings, and the stems" in words(section)
     assert [words(row).strip() for row in re.findall(r"<li>.*?</li>", section)] == [
         "demo kick from Demo Kit Kick · own recording",
@@ -207,6 +204,53 @@ def test_what_stays_on_this_computer_is_said_before_a_release_is_made(desk: Desk
     said = words(desk.page())
     assert "The recordings it plays are listed here once it is rendered." in said
     assert "With its stems (one for each part, but for those that play a recording)" in said
+
+
+def stays(page: str) -> str:
+    """The form's part that says what stays on this computer."""
+    start = page.index('<h2 id="stays-heading">')
+    return page[start : page.index("</section>", start)]
+
+
+@pytest.mark.req("REQ-CAT-13")
+def test_an_edited_sound_goes_into_the_zip_once_its_terms_are_agreed_to(desk: Desk) -> None:
+    def button(do: str) -> str:
+        """What the button of the one edited sound sends."""
+        (found,) = re.findall(rf'name="do" value="({do}:[0-9a-f]{{64}})"', stays(desk.page()))
+        return str(found)
+
+    section = stays(desk.page())
+    edited = "Edited in mph demo hat open from Demo Kit Open hats · 0 to 0.2 s of it"
+    assert f"{edited} · own recording Mine to share" in words(section)
+    assert shares.TERMS in words(section) and "Take it back" not in section
+    agreed = desk.press(button("share"), genre="Electro")
+    assert 'It goes into the zip: 0 to 0.2 s of "demo hat open" from Demo Kit.' in words(
+        agreed.text
+    )
+    assert desk.typed.said["genre"] == "Electro"  # as every button does, it saved the form
+    section = stays(agreed.text)
+    assert "by themselves: 3 recordings, and the stems" in words(section)
+    assert "Yours to share since" in words(section) and "I agree" not in section
+    assert "2 of its 4 parts" in words(agreed.text)
+    assert not desk.finalized(cover_from="none", stems="on").failed
+    (made,) = desk.zips()
+    with zipfile.ZipFile(made) as whole:
+        inside = {name.partition("/")[2] for name in whole.namelist()}
+    assert {"stems/chh.wav", "stems/ohh.wav"} <= inside
+    assert [name.split("/")[1] for name in inside if name.startswith("samples/")] == ["ohh"]
+
+    back = desk.press(button("unshare"))
+    assert 'It stays out of the zip: 0 to 0.2 s of "demo hat open"' in words(back.text)
+    assert "by themselves: 4 recordings" in words(back.text) and "I agree" in back.text
+
+
+@pytest.mark.req("REQ-CAT-13")
+def test_a_sound_as_it_was_found_cant_be_marked_from_the_form(desk: Desk) -> None:
+    report = json.loads(next(desk.library.lib.renders.glob(f"{TRACK}/*/report.json")).read_text())
+    kick = next(entry["hash"] for entry in report["kit"] if entry["voice"] == "kick")
+    refused = desk.press(f"share:{kick}")
+    assert "is as it was found: only a sound that was edited in mph" in words(refused.text)
+    assert "by themselves: 4 recordings" in words(refused.text)
 
 
 def test_a_sound_that_may_not_be_released_is_named_first(desk: Desk) -> None:

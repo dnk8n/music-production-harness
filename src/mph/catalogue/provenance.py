@@ -314,6 +314,8 @@ class Workshop:
         if existing and (path := locate(self._conn, self._data_dir, existing)):
             return Derived(existing, path, reused=True)
         made = self._run(made_by, inputs)
+        if same := [digest for digest, _ in made.values() if digest in inputs]:
+            raise ProvenanceError(f"that {made_by.kind.name} changes nothing in {same[0][:12]}")
         for part, (digest, path) in made.items():  # a run's other sounds are kept too
             self._record(made_by.with_part(part), inputs, digest, path)
         digest, path = made[made_by.part]
@@ -506,11 +508,7 @@ class Node:
 
 
 def lineage_tree(conn: sqlite3.Connection, digest: str) -> Node:
-    row = conn.execute(
-        "SELECT r.kind, r.params_json, d.inputs_json FROM derivation d "
-        "JOIN recipe r ON r.id = d.recipe_id WHERE d.output_hash = ?",
-        (digest,),
-    ).fetchone()
+    row = _recipe_of(conn, digest)
     if row is None:
         path = conn.execute(
             "SELECT source_id || ':' || rel_path FROM source_file WHERE asset_hash = ? "
@@ -518,12 +516,12 @@ def lineage_tree(conn: sqlite3.Connection, digest: str) -> Node:
             (digest,),
         ).fetchone()
         return Node(digest, path[0] if path else "(gone)", "source" if path else "missing")
+    kind, given, inputs = row
     params = ", ".join(
-        f"{k}={v:g}" if isinstance(v, int | float) else f"{k}={v}"
-        for k, v in json.loads(row[1]).items()
+        f"{k}={v:g}" if isinstance(v, int | float) else f"{k}={v}" for k, v in given.items()
     )
-    parents = tuple(lineage_tree(conn, parent) for parent in json.loads(row[2]))
-    return Node(digest, f"{row[0]}({params})", "derivative", parents)
+    parents = tuple(lineage_tree(conn, parent) for parent in inputs)
+    return Node(digest, f"{kind}({params})", "derivative", parents)
 
 
 def lineage(conn: sqlite3.Connection, digest: str) -> list[str]:
@@ -562,9 +560,13 @@ def made(conn: sqlite3.Connection, digest: str) -> Made:
 
 
 def _recipe_of(conn: sqlite3.Connection, digest: str) -> tuple[str, Params, list[str]] | None:
+    """What a sound was made by, and from. One that is on record as made from itself, which
+    mph refuses to record since, isn't made from anything."""
     row = conn.execute(
         "SELECT r.kind, r.params_json, d.inputs_json FROM derivation d "
         "JOIN recipe r ON r.id = d.recipe_id WHERE d.output_hash = ?",
         (digest,),
     ).fetchone()
-    return None if row is None else (str(row[0]), json.loads(row[1]), json.loads(row[2]))
+    if row is None or digest in (inputs := json.loads(row[2])):
+        return None
+    return str(row[0]), json.loads(row[1]), inputs

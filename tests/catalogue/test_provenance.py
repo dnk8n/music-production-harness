@@ -132,6 +132,29 @@ def test_how_a_sound_was_made_is_said_in_words(setup: tuple[sqlite3.Connection, 
 
 
 @pytest.mark.req("REQ-CAT-06")
+def test_an_edit_that_changes_nothing_is_refused(
+    setup: tuple[sqlite3.Connection, Workshop], tmp_path: Path
+) -> None:
+    """A trim to its whole length gives a trimmed sound's own bytes back."""
+    conn, workshop = setup
+    made = workshop.derive(trim(), ["src1aaaaaa"])
+
+    def the_same(argv: Sequence[str]) -> Result:
+        shutil.copyfile(argv[argv.index("-i") + 1], argv[-1])
+        return Result(0)
+
+    runner = FakeRunner(responses={"ffmpeg": the_same, "ffprobe": Result(0, PROBE)})
+    with pytest.raises(ProvenanceError, match=f"that trim changes nothing in {made.digest[:12]}"):
+        Workshop(conn, runner, tmp_path / "data").derive(trim(0, 9), [made.digest])
+    assert provenance.made(conn, made.digest) == provenance.Made(("1 to 2 s",), "src1aaaaaa")
+    # One that an earlier mph recorded so was made from nothing that it still knows of.
+    with conn:
+        conn.execute("UPDATE derivation SET inputs_json = ?", (json.dumps([made.digest]),))
+    assert provenance.made(conn, made.digest) == provenance.Made((), made.digest)
+    assert provenance.lineage(conn, made.digest) == [f"{made.digest[:12]} source (gone)"]
+
+
+@pytest.mark.req("REQ-CAT-06")
 def test_stash_survives_purge(setup: tuple[sqlite3.Connection, Workshop], tmp_path: Path) -> None:
     conn, workshop = setup
     data = tmp_path / "data"

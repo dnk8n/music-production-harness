@@ -9,8 +9,8 @@ import pytest
 
 from mph import doctor
 from mph.bench import feedback, score
-from mph.catalogue import db, search
-from mph.query import Unanswerable, answers, bench, tools
+from mph.catalogue import db, search, shares
+from mph.query import Unanswerable, answers, bench, commands, tools
 from mph.query.answers import Library
 from tests.bench.test_ideas import TOMS
 from tests.fakes import FakeStore
@@ -230,12 +230,33 @@ def test_sound_shows_lineage_stashes_and_downloads(full: Library) -> None:
     assert trimmed["made_from"]["label"] == "trim(start=0, end=2)"
     assert [node["hash"] for node in trimmed["made_from"]["inputs"]] == [BASS]
     assert trimmed["stashes"] == ["keepers"]
+    assert trimmed["share"] is None
     assert trimmed["on_disk"] == {"path": None, "present": False}
     assert "not analysed yet" in trimmed["note"]
     rain = ask(full, "sound", ref=RAIN)
     assert rain["download"]["title"] == "Rain on a tin roof"
     assert rain["download"]["licence"] == "cc0"
     assert ask(full, "sound", ref=HAT)["analysis"][0]["error"] == "could not decode"
+
+
+@pytest.mark.req("REQ-CAT-13")
+@pytest.mark.req("REQ-CAT-09")
+def test_sound_says_whether_it_is_deans_to_share(
+    full: Library, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def printed() -> str:
+        assert commands.cmd_sound(full, TRIMMED) == 0
+        return capsys.readouterr().out
+
+    assert "yours to share: no (see `mph catalogue share`)" in printed()
+    with closing(db.connect(full.catalogue)) as conn:
+        shares.agree(conn, TRIMMED, lambda: "2026-12-25T10:00:00Z")
+    share = ask(full, "sound", ref=TRIMMED)["share"]
+    assert share == {"agreed_at": "2026-12-25T10:00:00Z", "terms": shares.TERMS}
+    assert "yours to share: yes, since 2026-12-25T10:00:00Z" in printed()
+    assert ask(full, "sound", ref=BASS)["share"] is None  # what it was made from
+    assert commands.cmd_sound(full, BASS) == 0
+    assert "yours to share" not in capsys.readouterr().out
 
 
 @pytest.mark.req("REQ-CAT-12")

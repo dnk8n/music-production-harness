@@ -319,7 +319,8 @@ td .small { display: block; }
 .own-picture { max-width: 16rem; }
 .recordings { list-style: none; margin: 0.5rem 0; padding: 0; }
 .recordings li { padding: 0.4rem 0; border-bottom: 1px solid var(--soft); overflow-wrap: anywhere; }
-.recordings .small { display: block; }
+.recordings li > .small { display: block; }
+.recordings p { margin: 0.35rem 0; }
 .problem ul { margin: 0.25rem 0; padding-left: 1.25rem; }
 .problem a { color: inherit; }
 .finished { margin-top: 1.5rem; padding-top: 0.25rem; border-top: 1px solid var(--line); scroll-margin-bottom: 7rem; }

@@ -46,21 +46,24 @@ same files are saved as a folder.
 ### REQ-REL-11: Only what may be passed on goes into a release
 A release is made to be passed on, as a zip or as a folder, so it holds only what may be.
 Each voice of a take is one of two kinds:
-- **fine to pass on**: it plays one of mph's synths or a plug-in's patch;
+- **fine to pass on**: it plays one of mph's synths, a plug-in's patch, or a sound that the
+  user edited in mph and marked as theirs to share (REQ-CAT-13);
 - **private**: it plays any other sound file, whether from the user's own library, from
   Freesound or from anywhere else, and whatever its licence. So is a voice whose sound mph
   can't place.
 
-The release has the stems and the sounds of the first kind, and none of the second. A Renoise
-song has its samples inside, so it goes in only when none of them is private. The code, the
-scores, the report and the master go in: the master has every sound in it, mixed, as any
-record does. Of the project's own folder, and of what the user's own version came from
-(REQ-REL-10), only code, text and pictures go in, and a Renoise song with no samples inside;
-anything else is private.
+The release has the stems, the sounds and the sound files of the first kind, and none of
+the second. What a marked sound was made from is private. A Renoise song has its samples
+inside, so it goes in only when none of them is private. The code, the scores, the report
+and the master go in: the master has every sound in it, mixed, as any record does. Of the
+project's own folder, and of what the user's own version came from (REQ-REL-10), only code,
+text and pictures go in, and a Renoise song with no samples inside; anything else is
+private.
 
 Its README names each recording that the code plays and that isn't there, with its maker,
-licence and page, so that whoever has the release can get it for themselves. It gives no
-address on the user's computer. What stays there is in a playlist (REQ-REL-12).
+licence and page, so that whoever has the release can get it for themselves. A marked sound
+is there, and is named with what it was made from. The README gives no address on the user's
+computer. What stays there is in a playlist (REQ-REL-12).
 
 A copy of a take is for the user, and stays whole: "Save a copy" and `mph bench export`
 (REQ-FBK-09). Its README says what in it isn't to be passed on.

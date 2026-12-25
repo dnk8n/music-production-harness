@@ -6,13 +6,14 @@ import argparse
 import json
 import sqlite3
 import sys
+import textwrap
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
 from mph import secrets
 from mph.bench import jit
-from mph.catalogue import agreement, browse, db, provenance, remote, search, stats
+from mph.catalogue import agreement, browse, db, provenance, remote, search, shares, stats
 from mph.catalogue.scanner import Scanner, ScanStats, SourceError, utc_now
 from mph.config import Config
 from mph.net import Http, UrllibHttp
@@ -20,8 +21,9 @@ from mph.proc import Runner
 
 MAX_ERRORS_SHOWN = 10
 SHOWN_HASH = 12  # characters of a hash in search results: enough for `mph catalogue sound`
+WIDTH = 78  # letters of a line of the terms that a user agrees to
 REMOTE_ACTIONS = frozenset({"fetch", "auth", "credits", "refresh"})
-PROVENANCE_ACTIONS = frozenset({"derive", "stash", "purge-cache", "refresh", "lineage"})
+PROVENANCE_ACTIONS = frozenset({"derive", "stash", "purge-cache", "refresh", "lineage", "share"})
 
 
 def dispatch(
@@ -278,7 +280,11 @@ def _provenance_action(
         for line in report.failed[:MAX_ERRORS_SHOWN]:
             print(f"  ! {line}")
         return 1 if report.failed else 0
+    if args.action == "share" and args.sound is None:
+        return _shared(conn, args)
     digest = provenance.resolve(conn, args.sound)
+    if args.action == "share":
+        return _share(conn, digest, args)
     if args.action == "lineage":
         print("\n".join(provenance.lineage(conn, digest)))
         return 0
@@ -286,6 +292,52 @@ def _provenance_action(
         print(f"stashed: {provenance.stash(conn, data_dir, digest, args.name)}")
         return 0
     return _derive(conn, data_dir, workshop, digest, args)
+
+
+def _shared(conn: sqlite3.Connection, args: argparse.Namespace) -> int:
+    """The sounds that are marked as the user's to share (REQ-CAT-13)."""
+    if args.agree or args.take_back:
+        raise provenance.ProvenanceError("say which sound: `mph catalogue share REF`")
+    found = shares.standing(conn)
+    for one in found.values():
+        print(f"{one.digest[:SHOWN_HASH]}  since {one.agreed_at}  {_in_words(conn, one.digest)}")
+    if not found:
+        print("no sound is marked as yours to share; `mph catalogue share REF` marks one")
+    return 0
+
+
+def _share(conn: sqlite3.Connection, digest: str, args: argparse.Namespace) -> int:
+    """Marks a sound for a user who agrees to the terms, or ends its mark (REQ-CAT-13)."""
+    again = f"mph catalogue share {digest[:SHOWN_HASH]}"
+    if args.take_back:
+        said = (
+            "is no longer yours to share: your next release leaves it out, and those made "
+            "with it stay as they are"
+            if shares.take_back(conn, digest)
+            else "isn't marked as yours to share"
+        )
+        print(f"{_in_words(conn, digest)}\n{said}")
+        return 0
+    found = shares.agree(conn, digest) if args.agree else shares.standing(conn).get(digest)
+    if found is not None:
+        print(f"{_in_words(conn, digest)}\nis yours to share since {found.agreed_at}, when you")
+        print(f"agreed to this:\n\n{_quoted(found.terms)}\n\nTo end that: {again} --take-back")
+        return 0
+    shares.check(conn, digest)
+    print(f"{_in_words(conn, digest)}\n\nIs it yours to share? Then your releases hold it, and the")
+    print(f"stem of a voice that plays it. These are the terms:\n\n{_quoted(shares.TERMS)}\n")
+    print(f"To agree to them: {again} --agree")
+    return 0
+
+
+def _in_words(conn: sqlite3.Connection, digest: str) -> str:
+    from mph.bench import credits  # noqa: PLC0415 - heavy audio imports, on demand
+
+    return credits.in_full(*credits.in_catalogue(conn, digest))
+
+
+def _quoted(terms: str) -> str:
+    return textwrap.indent(textwrap.fill(terms, WIDTH), "  ")
 
 
 def _derive(

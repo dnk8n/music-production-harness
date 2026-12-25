@@ -1,9 +1,10 @@
 """What of a take may be passed on, and what is for its user alone
 (spec/components/release.md, REQ-REL-11).
 
-A voice may be passed on when it plays a synth or a plug-in's patch. A sound file is
-private, and so is what has it inside: the voice's stem, its sound alone, a Renoise song. So
-is a file that mph can't place. ``kinds`` sorts a take's voices, and ``share`` says what that
+A voice may be passed on when it plays a synth, a plug-in's patch, or a sound that the user
+edited in mph and marked as theirs to share (REQ-CAT-13). Any other sound file is private,
+and so is what has it inside: the voice's stem, its sound alone, a Renoise song. So is a
+file that mph can't place. ``kinds`` sorts a take's voices, and ``share`` says what that
 means for its files and for the README of its release.
 """
 

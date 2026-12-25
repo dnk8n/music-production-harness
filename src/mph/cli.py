@@ -176,6 +176,17 @@ def _add_provenance(cat_sub: argparse._SubParsersAction[argparse.ArgumentParser]
     cat_sub.add_parser("purge-cache", help="delete cached derivatives (stashes stay)")
     cat_sub.add_parser("refresh", help="rebuild missing derivatives from their recipes")
     cat_sub.add_parser("lineage", help="show how a sound was made").add_argument("sound")
+    mine = cat_sub.add_parser(
+        "share",
+        help="mark a sound you edited in mph as yours to pass on",
+        description="Shows how a sound was made, and the terms to agree to. Once it is marked, "
+        "a release holds it, and the stem of a voice that plays it. Without a sound, it lists "
+        "those that are marked.",
+    )
+    mine.add_argument("sound", nargs="?", help="source-relative path or hash prefix")
+    ends = mine.add_mutually_exclusive_group()
+    ends.add_argument("--agree", action="store_true", help="agree to the terms and mark the sound")
+    ends.add_argument("--take-back", action="store_true", help="end its mark")
     get = cat_sub.add_parser("fetch", help="download sounds from a free source, with licences")
     get.add_argument("connector", choices=["freesound", "archive", "librivox"])
     get.add_argument("query", nargs="+", help="search words, e.g. djembe solo")

@@ -35,6 +35,7 @@ from mph.bench import (
 )
 from mph.bench.releases import TYPED
 from mph.bench.score import Score
+from mph.catalogue import shares
 from mph.config import Config
 from mph.release import Said
 
@@ -380,7 +381,7 @@ def view(desk: Desk, track: Score, variant: str, went: Went | None = None) -> Fi
         bool(found.report),
         tuple(_field(found, name, held, went) for name in ON_PAGE),
         _export(desk, found, held, went),
-        finalize_stays.staying(desk.cfg, found.report),
+        finalize_stays.staying(desk, found.report),
         going.get(RELEASE),
         _failed(desk, (RELEASE, found.id)),
         _result(desk, found),
@@ -515,6 +516,7 @@ def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Ex
     made = str(found.report.get("rendered_at", ""))
     with desk.lib.connect() as conn:
         wanted = stems.wanted(desk.cfg, conn, found.id, found.variant, desk.home)
+        marked = shares.standing(conn)
     return Export(
         held.get("version") == OWN,
         views.when(made, desk.lib.tz) if made else "",
@@ -527,7 +529,7 @@ def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Ex
             ),
         ),
         "stems" in held,
-        finalize_stays.stems(desk.lib.renders, found.report, first=wanted is not None),
+        finalize_stays.stems(desk.lib.renders, found.report, marked, first=wanted is not None),
         _path("to", "Save it in", held, went, ""),
         finder.can_choose(desk.runner),
     )  # fmt: skip

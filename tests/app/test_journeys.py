@@ -364,8 +364,8 @@ def beside(page: Page, name: str) -> Locator:
     return page.locator(".field").filter(has=field(page, name))
 
 
-def press(page: Page, name: str) -> None:
-    page.get_by_role("button", name=name, exact=True).click()
+def press(where: Page | Locator, name: str) -> None:
+    where.get_by_role("button", name=name, exact=True).click()
 
 
 def looked_over(page: Page) -> None:
@@ -440,10 +440,23 @@ def written(page: Page) -> str:
     stays = page.get_by_role("region", name="What stays on this computer")
     expect(stays).to_contain_text("to be passed on by themselves: 4 recordings")
     stays.get_by_text("Which recordings").click()
-    recordings = stays.get_by_role("listitem")
+    recordings = stays.locator("details").first.get_by_role("listitem")
     expect(recordings).to_have_count(4)
     expect(recordings.first).to_have_text(re.compile("^demo kick from Demo Kit.*own recording$"))
     expect(recordings.nth(2)).to_contain_text("0 to 0.2 s of it")
+    #    One that was edited in mph is the user's to share once they agree to the terms, and
+    #    then goes into the zip with its stem. They can take that back.
+    stays.get_by_text("Mine to share").click()
+    expect(stays).to_contain_text("passing it on by itself breaks no copyright and no licence")
+    press(stays, "I agree")
+    expect(stays).to_contain_text("to be passed on by themselves: 3 recordings")
+    expect(stays).to_contain_text("Yours to share since")
+    expect(page.locator("label").filter(has=stems)).to_contain_text("2 of its 4 parts")
+    press(stays, "Take it back: demo hat open")
+    expect(stays).to_contain_text("to be passed on by themselves: 4 recordings")
+    stays.get_by_text("Mine to share").click()
+    press(stays, "I agree")
+    expect(stays).to_contain_text("Yours to share since")
     return mine
 
 
@@ -476,6 +489,7 @@ def finalized(page: Page, served: Served) -> None:
 @pytest.mark.req("REQ-REL-07")
 @pytest.mark.req("REQ-REL-11")
 @pytest.mark.req("REQ-REL-12")
+@pytest.mark.req("REQ-CAT-13")
 def test_finalize_a_track(page: Page, served: Served) -> None:
     looked_over(page)
     covered(page)
@@ -485,7 +499,7 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
     #    has the texts to copy, and the pull request to Setart.
     done, status = page.get_by_role("region", name="The finished track"), page.get_by_role("status")
     expect(done).to_contain_text("Night rain (Club master).zip is in ~/Music")
-    left_out = "Left out, not to be passed on: 4 recordings, 3 stems and 1 song."
+    left_out = "Left out, not to be passed on: 3 recordings, 2 stems and 1 song."
     expect(done).to_contain_text(left_out)
     expect(done).to_contain_text("Night rain (Club master), private sounds.m3u8")
     expect(done).to_contain_text("Every CDJ since the first CDJ-2000 can play it.")
@@ -504,9 +518,13 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
     made = served.library.home / "Music" / "Night rain (Club master).zip"
     playlist = made.with_name("Night rain (Club master), private sounds.m3u8").read_text("utf-8")
     listed = m3u.files(playlist)
-    assert len(listed) == 7 and all(Path(file).is_file() for file in listed)
+    assert len(listed) == 5 and all(Path(file).is_file() for file in listed)
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         assert packed.read("Night rain (Club master)/Bandcamp.md").decode().strip() == mine
     assert {"Night rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "README.md"} <= inside
-    assert [name for name in inside if name.startswith(("stems/", "samples/"))] == ["stems/chh.wav"]
+    assert {name for name in inside if name.startswith("stems/")} == {
+        "stems/chh.wav",
+        "stems/ohh.wav",
+    }
+    assert {name.split("/")[1] for name in inside if name.startswith("samples/")} == {"ohh"}

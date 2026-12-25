@@ -137,7 +137,7 @@ def _recording(one: Sound, path: Path, kit: Mapping[str, Mapping[str, Any]]) -> 
     if one.made_into:
         notes.append(f"what mph made the sound of {_voices(one.made_into, kit)} from")
     if one.steps:
-        notes.append(f"made in mph: {' of '.join([*one.steps, credit.called])}")
+        notes.append(f"made in mph: {credits.called(credit, one.steps)}")
     notes.append(f"licence: {credit.licence_name}")
     if credit.link:
         notes.append(f"page: {credit.link}")

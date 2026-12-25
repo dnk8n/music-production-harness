@@ -23,7 +23,7 @@ from mph.bench import bandcamp, bundle, covers, credits, played, private, releas
 from mph.bench.bundle import Bundle, Finished
 from mph.bench.private import Stays
 from mph.bench.storedzip import Member as Entry
-from mph.catalogue import db
+from mph.catalogue import db, shares
 from mph.config import Config
 from mph.proc import Runner
 from mph.release import Said
@@ -161,8 +161,9 @@ def by_hand(cfg: Config, runner: Runner, packed: Packed, song: Path | None) -> P
 def _packing(
     cfg: Config, runner: Runner, packed: Packed, finished: Finished | None, without: Collection[str]
 ) -> Packing:
-    report, kinds = packed.report, sharing.kinds(packed.report)
+    report = packed.report
     with catalogue(cfg) as conn:
+        kinds = sharing.kinds(report, shares.standing(conn))
         files = played.files(report, conn, cfg.data_dir)
         whole = bundle.make(
             report, packed.folder, runner=runner, conn=conn, data_dir=cfg.data_dir,

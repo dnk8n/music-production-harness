@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 
 from mph.app import views
 from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small
-from mph.app.finalize_stays import Left, Staying
+from mph.app.finalize_stays import Edited, Recording, Staying
 from mph.app.jobs import Work
 from mph.app.views import (
     Badge,
@@ -117,12 +117,15 @@ def _cover(
 
 def _staying() -> Staying:
     page, cc0 = "https://example.org/sounds/1", "public domain (CC0)"
+    rain = Recording("Rain on a window", "by nobody", page, "Atmosphere", "", cc0)
+    congas = Recording(
+        "Congas 3", "from Made-up Pack", "", "Congas", "1.2 to 3.4 s", "commercial pack"
+    )
+    street = replace(rain, title="Street", made="the vocals")
     return Staying(
         "2 recordings",
-        (
-            Left("Rain on a window", "by nobody", page, "Atmosphere", "", cc0),
-            Left("Congas 3", "from Made-up Pack", "", "Congas", "1.2 to 3.4 s", "commercial pack"),
-        ),
+        (rain, congas),
+        (Edited("made-up-1", congas), Edited("made-up-2", street, "18 Dec 2026, 17:05")),
     )
 
 

@@ -312,17 +312,38 @@
 {% for one in c.notes %}<p class="note">{{ one }}</p>{% endfor %}
 {%- endmacro %}
 
-{#- The recordings that a release leaves out (REQ-REL-11). -#}
+{% macro recording(one) -%}
+{% if one.link %}<a href="{{ one.link }}" target="_blank" rel="noreferrer">{{ one.title }}</a>{% else %}{{ one.title }}{% endif %} {{ one.by }}<span class="small">{{ one.does }}{% if one.made %} · {{ one.made }} of it{% endif %} · {{ one.licence }}</span>
+{%- endmacro %}
+
+{#- The recordings that a release leaves out (REQ-REL-11), and those of its sounds that
+    were edited, which can be the user's to share (REQ-CAT-13). -#}
 {% macro staying(s) -%}
 <p>Left out of the zip, as recordings aren’t to be passed on by themselves: {{ s.said }}, and the stems with them inside. A playlist beside the zip says where each one is.</p>
 <details data-section="finalize-stays">
   <summary>Which recordings</summary>
   <ul class="recordings" role="list">
-    {% for one in s.recordings %}
-    <li>{% if one.link %}<a href="{{ one.link }}" target="_blank" rel="noreferrer">{{ one.title }}</a>{% else %}{{ one.title }}{% endif %} {{ one.by }}<span class="small">{{ one.does }}{% if one.made %} · {{ one.made }} of it{% endif %} · {{ one.licence }}</span></li>
-    {% endfor %}
+    {% for one in s.recordings %}<li>{{ recording(one) }}</li>{% endfor %}
   </ul>
 </details>
+{% if s.edited %}
+<h3>Edited in mph</h3>
+<ul class="recordings" role="list">
+  {% for one in s.edited %}
+  <li>{{ recording(one.sound) }}
+    {% if one.since %}
+    <p><strong>Yours to share</strong> since {{ one.since }}, so the zip holds it. <button type="submit" name="do" value="unshare:{{ one.digest }}" class="quiet" aria-label="Take it back: {{ one.sound.title }}">Take it back</button></p>
+    {% else %}
+    <details>
+      <summary>Mine to share<span class="visually-hidden">: {{ one.sound.title }}</span></summary>
+      <p id="terms-{{ one.digest }}">{{ s.terms }}</p>
+      <p><button type="submit" name="do" value="share:{{ one.digest }}" aria-describedby="terms-{{ one.digest }}">I agree</button> <span class="small">Then the zip holds it, and the stem it plays in.</span></p>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 {%- endmacro %}
 
 {#- Words to copy whole, into a page elsewhere. -#}

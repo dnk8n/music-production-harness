@@ -137,8 +137,7 @@ def of(conn: sqlite3.Connection | None, file: File) -> tuple[Recording, tuple[st
     entry = {"sound": file.sound, "licence": file.licence}
     if conn is None:
         return _credit(None, file.digest, entry), ()
-    made = provenance.made(conn, file.digest)
-    return _credit(conn, made.began, entry), made.steps
+    return _traced(conn, file.digest, entry)
 
 
 def said(conn: sqlite3.Connection | None, file: File) -> str:
@@ -146,10 +145,27 @@ def said(conn: sqlite3.Connection | None, file: File) -> str:
     return in_full(*of(conn, file))
 
 
+def in_catalogue(conn: sqlite3.Connection, digest: str) -> tuple[Recording, tuple[str, ...]]:
+    """The same for any sound of the catalogue, whether a take played it or not."""
+    return _traced(conn, digest, {"sound": digest[:12]})
+
+
+def _traced(
+    conn: sqlite3.Connection, digest: str, entry: Mapping[str, Any]
+) -> tuple[Recording, tuple[str, ...]]:
+    made = provenance.made(conn, digest)
+    return _credit(conn, made.began, entry), made.steps
+
+
+def called(one: Recording, steps: Sequence[str]) -> str:
+    """ "0 to 0.2 s of "Night market" by somebody"."""
+    return " of ".join([*steps, one.called])
+
+
 def in_full(one: Recording, steps: Sequence[str]) -> str:
     """What was made of a recording, its name and maker, where it is from and its licence."""
-    made = " of ".join([*steps, one.called])
-    return ", ".join(part for part in (made, one.site, one.licence_name, one.link) if part)
+    whole = (called(one, steps), one.site, one.licence_name, one.link)
+    return ", ".join(part for part in whole if part)
 
 
 def _with(before: tuple[str, ...], more: str) -> tuple[str, ...]:

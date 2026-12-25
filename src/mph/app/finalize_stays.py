@@ -3,26 +3,30 @@
 
 Only what may be passed on goes into a release (spec/components/release.md, REQ-REL-11).
 The form counts the stems that do, and lists the recordings that don't, before anything is
-made. It goes by the take's newest render, whose report says what each voice played.
+made. It goes by the take's newest render, whose report says what each voice played. A sound
+that was edited in mph can be marked there as the user's to share
+(spec/components/catalogue.md, REQ-CAT-13).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from mph.bench import credits, feedback, packing, played, private, sharing
+from mph.app import views
+from mph.app.desk import Desk
+from mph.bench import credits, feedback, played, private, sharing
 from mph.bench.private import Sound
-from mph.config import Config
+from mph.catalogue import shares
 
 GIGA, MEGA = 1e9, 1e6
 
 
 @dataclass(frozen=True, slots=True)
-class Left:
-    """A recording that the release leaves out."""
+class Recording:
+    """A sound file that the take plays, or that mph made one of those from."""
 
     title: str
     by: str  # "by its maker", "from its pack"
@@ -33,33 +37,56 @@ class Left:
 
 
 @dataclass(frozen=True, slots=True)
+class Edited:
+    """A sound that the take plays and that was edited in mph, so that its user can say that
+    it is theirs to share."""
+
+    digest: str
+    sound: Recording
+    since: str = ""  # when they did, if they have
+
+
+@dataclass(frozen=True, slots=True)
 class Staying:
-    """What stays on this computer."""
+    """What stays on this computer, and what the user can say of it."""
 
     said: str  # "24 recordings"
-    recordings: tuple[Left, ...]
+    recordings: tuple[Recording, ...]
+    edited: tuple[Edited, ...] = ()
+    terms: str = shares.TERMS
 
 
-def staying(cfg: Config, report: Mapping[str, Any]) -> Staying | None:
+def staying(desk: Desk, report: Mapping[str, Any]) -> Staying | None:
     """The recordings of a take that stay, or None when all it plays may be passed on."""
     kit = {str(entry["voice"]): entry for entry in report.get("kit", ())}
-    with packing.catalogue(cfg) as conn:
-        files = played.files(report, conn, cfg.data_dir)
-        found = private.sounds(private.held_back(files, sharing.kinds(report)), conn)
+    with desk.lib.connect() as conn:
+        marks = shares.standing(conn)
+        files = played.files(report, conn, desk.cfg.data_dir)
+        found = private.sounds(private.held_back(files, sharing.kinds(report, marks)), conn)
+        plays = private.sounds((file for file in files if not file.origin), conn)
     if not found:
         return None
-    count = f"{len(found)} recording{'s' if len(found) > 1 else ''}"
-    return Staying(count, tuple(_left(one, kit) for one in found))
+    since = {digest: views.when(mark.agreed_at, desk.lib.tz) for digest, mark in marks.items()}
+    return Staying(
+        f"{len(found)} recording{'s' if len(found) > 1 else ''}",
+        tuple(_recording(one, kit) for one in found),
+        tuple(
+            Edited(one.digest, _recording(one, kit), since.get(one.digest, ""))
+            for one in plays
+            if one.steps
+        ),
+    )
 
 
-def _left(one: Sound, kit: Mapping[str, Mapping[str, Any]]) -> Left:
+def _recording(one: Sound, kit: Mapping[str, Mapping[str, Any]]) -> Recording:
     credit = one.credit
     by = f"by {credit.by}" if credit.by else f"from {credit.pack}" if credit.pack else ""
     if one.voices:
         does = _words(one.voices, kit)
     else:
         does = f"what mph made the sound of {_words(one.made_into, kit, first=False)} from"
-    return Left(credit.title, by, credit.link, does, " of ".join(one.steps), credit.licence_name)
+    made = " of ".join(one.steps)
+    return Recording(credit.title, by, credit.link, does, made, credit.licence_name)
 
 
 def _words(
@@ -70,13 +97,13 @@ def _words(
     return credits.in_words(list(names), first=first)
 
 
-def stems(renders: Path, report: Mapping[str, Any], *, first: bool) -> str:
+def stems(renders: Path, report: Mapping[str, Any], marked: Collection[str], *, first: bool) -> str:
     """How many of a take's stems go into a release, how big they are or that they have to be
     rendered ``first``, and what of the rest. Zipped they are a good deal smaller: a part is
     silent for much of a track."""
     if not report:
         return "one for each part, but for those that play a recording"
-    kinds = sharing.kinds(report)
+    kinds = sharing.kinds(report, marked)
     going = [voice for voice in kinds.voices if kinds.fine(voice)]
     if not going:
         return "none can be: every part plays a recording"

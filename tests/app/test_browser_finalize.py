@@ -127,6 +127,28 @@ def test_enter_in_a_field_saves_and_does_no_more(form: Page, served: Served) -> 
     assert served.library.runner.calls and not list(served.library.home.rglob("*.zip"))
 
 
+@pytest.mark.req("REQ-APP-10")
+@pytest.mark.req("REQ-APP-12")
+@pytest.mark.req("REQ-CAT-13")
+def test_what_held_a_button_that_is_gone_has_the_focus(form: Page) -> None:
+    """By keyboard alone, a sound is marked as the user's to share, and Tab goes on from
+    there."""
+    form.get_by_text("Mine to share").focus()
+    form.keyboard.press("Enter")
+    form.keyboard.press("Tab")
+    expect(form.get_by_role("button", name="I agree")).to_be_focused()
+    form.keyboard.press("Enter")
+    back = form.get_by_role("button", name="Take it back: demo hat open")
+    expect(back).to_be_visible()
+    expect(form.get_by_role("listitem").filter(has=back)).to_be_focused()
+    form.keyboard.press("Tab")
+    expect(back).to_be_focused()
+    form.keyboard.press("Enter")
+    expect(form.get_by_text("Mine to share")).to_be_visible()
+    form.keyboard.press("Tab")
+    expect(form.locator("summary").filter(has_text="Mine to share")).to_be_focused()
+
+
 @pytest.mark.req("REQ-APP-13")
 def test_what_is_wrong_gets_the_focus_and_what_was_typed_stays(
     form: Page, console: Console

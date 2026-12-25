@@ -31,6 +31,9 @@ from tests.fakes import FakeRunner
 pytestmark = pytest.mark.req("REQ-APP-23")
 
 PAGES = (
+    "/",
+    "/ideas",
+    "/health",
     "/projects",
     "/projects/demo-drums",
     "/projects/demo-track",
@@ -64,11 +67,15 @@ class Structure(HTMLParser):
         self.buttons: list[tuple[dict[str, str], str]] = []
         self.links: list[str] = []
         self._labels = 0
+        self._inert = 0  # inside a <template>, which isn't part of the page until used
         self._button: dict[str, str] | None = None
         self._button_text = ""
         self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._inert += tag == "template"
+        if self._inert:
+            return
         found = {name: value or "" for name, value in attrs}
         if "id" in found:
             self.ids.append(found["id"])
@@ -101,6 +108,10 @@ class Structure(HTMLParser):
                 pass
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "template":
+            self._inert -= 1
+        if self._inert:
+            return
         if tag == "title":
             self._in_title = False
         elif tag == "label":
@@ -110,6 +121,8 @@ class Structure(HTMLParser):
             self._button = None
 
     def handle_data(self, data: str) -> None:
+        if self._inert:
+            return
         if self._in_title:
             self.title += data
         if self._button is not None:
@@ -197,9 +210,12 @@ def test_the_current_section_and_the_breadcrumbs_are_marked(client: TestClient) 
 
 
 @pytest.mark.req("REQ-APP-01")
-def test_the_app_opens_on_projects_until_the_inbox_is_built(client: TestClient) -> None:
+@pytest.mark.req("REQ-UX-01")
+def test_the_app_opens_on_the_inbox(client: TestClient) -> None:
     answer = client.get("/")
-    assert answer.status_code == 302 and answer.headers["location"] == "/projects"
+    assert answer.status_code == 200
+    assert "<h1>Inbox</h1>" in answer.text
+    assert '<a class="brand" href="/">' in answer.text
 
 
 @pytest.mark.req("REQ-APP-01")
@@ -382,7 +398,7 @@ def test_only_the_finalize_form_takes_a_picture(client: TestClient) -> None:
 def test_an_error_gives_nothing_away_and_goes_to_the_log(
     booth: server.Booth, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def broken(lib: views.Library) -> views.ProjectsView:
+    def broken(lib: views.Library, went: object = None) -> views.ProjectsView:
         raise RuntimeError("secret at /Users/someone/library.sqlite")
 
     monkeypatch.setattr(views, "projects_view", broken)

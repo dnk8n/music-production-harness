@@ -16,11 +16,14 @@ from contextlib import ExitStack, suppress
 from functools import partial
 from pathlib import Path
 
-from mph.app import demo, guard, server, views
+from mph.app import demo, guard, health, server, views
 from mph.bench import projects
 from mph.catalogue import db
+from mph.components import Context
 from mph.config import Config
+from mph.platform_info import current_host
 from mph.proc import Runner
+from mph.secrets import SecretStore
 
 MB = 1024 * 1024
 OPENERS = ("open", "xdg-open")  # macOS, then Linux
@@ -53,6 +56,8 @@ def cmd_app(
     port: int | None = None,
     open_page: bool = True,
     made_up: bool = False,
+    ctx: Context | None = None,
+    store: SecretStore | None = None,
     listen: Callable[[int], server.Listening] = server.listen,
     serve: Callable[[server.App, server.Listening], None] = server.serve,
     is_booth: Callable[[int], bool] = server.is_booth,
@@ -79,15 +84,21 @@ def cmd_app(
             folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="booth-demo-")))
             library = demo.make(folder, pace=partial(time.sleep, DEMO_PACE_S))
             projects.use(library.settings)
-            state = server.Booth(library.lib, library.runner, port, library.cfg, home=library.home)
+            state = server.Booth(
+                *(library.lib, library.runner, port, library.cfg),
+                home=library.home,
+                check=demo.check(library),
+            )
             data_dir, what = library.lib.data_dir, "a made-up library (--demo)"
         else:
             lib = views.Library(cfg.data_dir / db.FILENAME, cfg.data_dir)
+            doctor = ctx or Context(runner, current_host())  # Health's check (REQ-UX-15)
             state = server.Booth(
                 *(lib, runner, port, cfg),
                 slow=slow,
                 mph=this_mph(cfg),
                 decode_limit=cfg.app.decode_cache_mb * MB,
+                check=health.checking(cfg, doctor, store),
             )
             data_dir, what = cfg.data_dir, str(cfg.data_dir)
         server.keep_log(data_dir)

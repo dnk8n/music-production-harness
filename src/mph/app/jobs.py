@@ -1,9 +1,10 @@
-"""Long work beside the app (spec/components/companion-app.md, REQ-APP-26).
+"""Long work beside the app (spec/components/companion-app.md, REQ-APP-26, REQ-APP-20).
 
-What takes longer than a page may, such as a release or six covers, runs as an ``mph``
-command of its own, the one that does the same in a terminal. One worker runs them in
-turn, and a page asks how its job goes. What comes of a job is in the files its command
-leaves, so nothing here has to outlive the app.
+What takes longer than a page may, such as a release, six covers or a render, runs as an
+``mph`` command of its own, the one that does the same in a terminal. One worker runs them
+in turn, a job that hasn't started can be taken off, and a page asks how its job goes.
+What comes of a job is in the files its command leaves; that it ended, and how, goes to
+``on_end``, which keeps it for the Inbox (``mph.app.ended``).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import logging
 import queue
 import threading
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from mph.proc import Result, Runner
@@ -35,6 +36,27 @@ class Step:
 
 
 @dataclass(frozen=True, slots=True)
+class About:
+    """What a job is, in words, and where it is shown: for the header and the Inbox."""
+
+    doing: str  # while it goes on or waits: "Finalizing Acid clave"
+    done: str  # once it is done: "Acid clave is finalized"
+    failed: str  # once it has failed: "Couldn't finalize Acid clave"
+    href: str  # the view it is shown on
+
+
+@dataclass(frozen=True, slots=True)
+class Waiting:
+    """A job in the line: the one that runs, or one that waits its turn."""
+
+    key: Key
+    about: About
+    doing: str  # what it does now; "" while it waits
+    last: str  # the last of its command's own words
+    before: int  # jobs that go first
+
+
+@dataclass(frozen=True, slots=True)
 class Progress:
     """How a job stands."""
 
@@ -51,32 +73,55 @@ class Progress:
 
 @dataclass(slots=True)
 class _Job:
+    key: Key
     steps: tuple[Step, ...]
+    about: About
     doing: str = ""
     said: deque[str] = field(default_factory=lambda: deque(maxlen=SHOWN))
+    started: bool = False
+    off: bool = False  # taken off the line before it started
     ended: bool = False
     failed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Ending:
+    """A job that has ended, as ``on_end`` hears of it."""
+
+    key: Key
+    about: About
+    steps: tuple[Step, ...]
+    failed: bool
+    last: str  # the last of its command's own words
+
+
+def _nowhere(_: Ending) -> None:
+    return None
 
 
 class Jobs:
     """The long work there is, one job at a time."""
 
-    def __init__(self, runner: Runner, mph: Sequence[str]) -> None:
+    def __init__(
+        self, runner: Runner, mph: Sequence[str], on_end: Callable[[Ending], object] = _nowhere
+    ) -> None:
         """``mph`` starts this very mph, with the config the app has."""
         self._runner = runner
         self._mph = tuple(mph)
+        self._on_end = on_end
         self._lock = threading.Lock()
         self._line: queue.SimpleQueue[_Job] = queue.SimpleQueue()
         self._jobs: dict[Key, _Job] = {}  # each key's last one, in the order they were asked for
         self._worker: threading.Thread | None = None
 
-    def start(self, key: Key, steps: Sequence[Step]) -> bool:
+    def start(self, key: Key, steps: Sequence[Step], about: About | None = None) -> bool:
         """Puts a job in the line, unless its key has one there already."""
+        said = about or About(steps[0].doing, f"{key[1]}: done", f"{key[1]}: failed", "")
         with self._lock:
             before = self._jobs.get(key)
             if before is not None and not before.ended:
                 return False
-            job = _Job(tuple(steps))
+            job = _Job(key, tuple(steps), said)
             self._jobs.pop(key, None)  # it goes last
             self._jobs[key] = job
             if self._worker is None:
@@ -84,6 +129,26 @@ class Jobs:
                 self._worker.start()
         self._line.put(job)
         return True
+
+    def take_off(self, key: Key) -> bool:
+        """Takes a job that hasn't started off the line (REQ-APP-20); False when there is
+        none, or it has started."""
+        with self._lock:
+            job = self._jobs.get(key)
+            if job is None or job.started or job.ended:
+                return False
+            job.off = True
+            del self._jobs[key]
+            return True
+
+    def line(self) -> tuple[Waiting, ...]:
+        """The job that runs, then those that wait, in turn."""
+        with self._lock:
+            waiting = [job for job in self._jobs.values() if not job.ended]
+            return tuple(
+                Waiting(job.key, job.about, job.doing, job.said[-1] if job.said else "", n)
+                for n, job in enumerate(waiting)
+            )
 
     def look(self, key: Key) -> Progress | None:
         """How a key's last job stands, or None when it hasn't had one."""
@@ -98,6 +163,10 @@ class Jobs:
     def _work(self) -> None:
         while True:
             job = self._line.get()
+            with self._lock:
+                if job.off:
+                    continue
+                job.started = True
             failed = True
             try:
                 failed = not all(self._did(job, step) for step in job.steps)
@@ -106,6 +175,12 @@ class Jobs:
                 self._hear(job, BROKE)
             with self._lock:
                 job.doing, job.ended, job.failed = "", True, failed
+                last = job.said[-1] if job.said else ""
+                ending = Ending(job.key, job.about, job.steps, failed, last)
+            try:
+                self._on_end(ending)
+            except Exception:  # what ended stays shown where it is; only the note is lost
+                LOG.exception("couldn't note that a job ended")
 
     def _did(self, job: _Job, step: Step) -> bool:
         """Runs a step; False when the job can't go on."""

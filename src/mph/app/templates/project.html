@@ -22,5 +22,5 @@
 {% else %}
 {{ ui.empty("This project has no benchmarks yet.") }}
 {% endif %}
-{{ ui.idea_list(view.ideas, "Benchmark ideas") }}
+{{ ui.ideas_here(view.ideas, view.idea_form, "Benchmark ideas", view.idea_form.back, "benchmark-ideas") }}
 {% endblock %}

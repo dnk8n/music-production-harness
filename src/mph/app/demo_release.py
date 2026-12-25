@@ -1,6 +1,6 @@
 """What stands in for a release's tools in the demo (spec/components/companion-app.md,
 REQ-APP-25, REQ-UX-18): the pictures Setart draws, GitHub, the render that `mph deliver`
-makes first, and the Mac's windows.
+makes first, the Mac's windows, and a take's render asked for in Booth (REQ-UX-08).
 
 Around them mph's own code runs: the facts a cover is drawn from, the text, the zip, and
 what is kept of it all. Nothing is fetched or offered, and nothing is written outside the
@@ -24,6 +24,8 @@ from mph.config import Config
 from mph.proc import Result, Runner
 
 PULL = "https://example.org/setart/pull/1"  # nobody's: nothing is offered
+NOT_OPEN = "Renoise isn't open"  # why a render fails, when the demo is told to fail them
+Render = Callable[[str, str, Callable[[str], None]], None]  # benchmark, take, what it says
 HERE = {"osascript", "open", "ffmpeg", "git", "uv", "gh"}  # what the demo pretends to have
 SIDE = 1400  # pixels of a cover at full size: the least that Bandcamp takes
 SMALL = 600
@@ -41,6 +43,8 @@ class Tools:
     pace: Callable[[], object] = lambda: None  # what each long step waits for
     closes_windows: bool = False  # as a person who changes their mind
     signed_in: bool = True  # to GitHub
+    render: Render | None = None  # writes a take's made-up render (``demo.render_again``)
+    renders_fail: bool = False  # as when Renoise isn't open
 
     def run(self, runner: Runner, argv: Sequence[str]) -> Result:
         match argv[0]:
@@ -65,7 +69,10 @@ class Tools:
         """Setart drawing, or a command of mph's own (REQ-APP-26)."""
         if argv[0] == "uv":
             return self._setart(argv, said)
-        do, benchmark_id, *options = argv[argv.index("mph") + 1 :]
+        words = list(argv[argv.index("mph") + 1 :])
+        if words[:2] == ["bench", "render"]:
+            return self._render(words[2], words[words.index("--variant") + 1], said)
+        do, benchmark_id, *options = words
         asked = dict(_option(word) for word in options)
         found = releases.whole_track(benchmark_id)
         self.pace()
@@ -76,6 +83,19 @@ class Tools:
             said(f"offered: {offered.url}" if offered.url else f"not offered: {offered.why}")
             return Result(1 if offered.failed else 0)
         covers.choices(self.cfg, runner, found, int(asked["from"]), said)
+        return Result(0)
+
+    def _render(self, benchmark_id: str, take: str, said: Callable[[str], None]) -> Result:
+        """``mph bench render``: says what it does, a step at a time, and writes the take's
+        render, or fails as when Renoise isn't open."""
+        said(f"{benchmark_id} {take}: rendering the master")
+        self.pace()
+        if self.renders_fail or self.render is None:
+            said(f"error: {NOT_OPEN}")
+            return Result(1, stderr=NOT_OPEN)
+        said(f"{benchmark_id} {take}: measuring")
+        self.pace()
+        self.render(benchmark_id, take, said)
         return Result(0)
 
     # --- Setart, git and GitHub --------------------------------------------------------------

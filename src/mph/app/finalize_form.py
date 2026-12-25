@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from mph import jpeg, release
-from mph.app import finalize, finder
+from mph.app import finalize, finder, views
 from mph.app.finalize import COVERS, DRAWN, NONE, OFFER, OWN, RELEASE, Desk, Known, Went
-from mph.app.jobs import Step
+from mph.app.jobs import About, Step
 from mph.bench import bandcamp, bundle, covers, delivery, releases
 from mph.bench.releases import Release
 from mph.bench.score import Score
@@ -54,7 +54,7 @@ def act(desk: Desk, track: Score, variant: str, sent: Sent) -> Went:
     if do == "show":
         return _show(desk, track)
     if do == "offer":
-        return _offer(desk, track)
+        return _offer(desk, track, variant)
     found = finalize.known(desk, track, variant)
     if errors := _wrong(sent.fields):
         return _not_saved(errors, sent)
@@ -190,10 +190,40 @@ def _keep(desk: Desk, benchmark_id: str, picture: Picture) -> None:
 # --- what each button does then --------------------------------------------------------------
 
 
+def about(kind: str, title: str, benchmark_id: str, variant: str) -> About:
+    """What each kind of Finalize's work is, for the header and the Inbox (REQ-APP-26)."""
+    here = views.finalize_href(benchmark_id, variant)
+    match kind:
+        case finalize.COVERS:
+            return About(
+                f"Drawing covers for {title}",
+                f"The covers for {title} are drawn",
+                f"Couldn't draw covers for {title}",
+                f"{here}#finalize-cover",
+            )
+        case finalize.OFFER:
+            return About(
+                f"Offering the cover of {title} to Setart",
+                f"The cover of {title} is offered to Setart",
+                f"Couldn't offer the cover of {title}",
+                here,
+            )
+        case _:
+            return About(
+                f"Finalizing {title}", f"{title} is finalized", f"Couldn't finalize {title}", here
+            )
+
+
+def _title(desk: Desk, found: Known) -> str:
+    title = finalize.said(desk, found).get("title")
+    return title.value if title and title.value else found.id
+
+
 def _draw(desk: Desk, found: Known, first: str) -> Went:
     number = first if first.isdigit() else "0"
     step = Step(("cover", found.id, f"--from={number}"), "Drawing covers")
-    if desk.jobs.start((COVERS, found.id), [step]):
+    said = about(COVERS, _title(desk, found), found.id, found.variant)
+    if desk.jobs.start((COVERS, found.id), [step], said):
         return Went("Drawing six covers.", started=COVERS)
     return Went("It is drawing covers already.")
 
@@ -238,9 +268,9 @@ def _start(desk: Desk, found: Known, sent: Sent) -> Went:
     steps = [Step(delivery.words(asked), "Making the release", fine=(0, delivery.UNSAFE))]
     if typed.offer and covers.is_drawn(typed):
         steps.append(_offering(found.id))
-    title = finalize.said(desk, found).get("title")
-    if desk.jobs.start((RELEASE, found.id), steps):
-        return Went(f"Finalizing {title.value if title else found.id}.", started=RELEASE)
+    title = _title(desk, found)
+    if desk.jobs.start((RELEASE, found.id), steps, about(RELEASE, title, found.id, found.variant)):
+        return Went(f"Finalizing {title}.", started=RELEASE)
     return Went("It is being finalized already.")
 
 
@@ -301,7 +331,9 @@ def _show(desk: Desk, track: Score) -> Went:
     return Went(f"Showing {path.name} in the Finder.")
 
 
-def _offer(desk: Desk, track: Score) -> Went:
-    if desk.jobs.start((OFFER, track.id), [replace(_offering(track.id), needed=True)]):
+def _offer(desk: Desk, track: Score, variant: str) -> Went:
+    found = finalize.known(desk, track, variant)
+    said = about(OFFER, _title(desk, found), track.id, variant)
+    if desk.jobs.start((OFFER, track.id), [replace(_offering(track.id), needed=True)], said):
         return Went("Offering its cover to Setart.", started=OFFER)
     return Went("Its cover is being offered already.")

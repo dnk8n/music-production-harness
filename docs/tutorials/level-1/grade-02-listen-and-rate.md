@@ -10,9 +10,8 @@ To learn the app without your own renders, open it on a made-up library:
 `uv run mph app --demo`.
 
 Booth, mph's companion app, is where you do this. It's being built in six
-slices (issue #31): today it has the Projects, Project and Benchmark views,
-and a few things still live on the older listening page, which step 7
-uses. Its spec says what each slice adds
+slices (issue #31): today it has the Inbox, Projects, Project, Benchmark,
+Ideas and Health views. Its spec says what each slice adds
 ([Built so far](../../../spec/components/companion-app.md#built-so-far)).
 
 ## 1. Open Booth
@@ -21,10 +20,9 @@ uses. Its spec says what each slice adds
 uv run mph app
 ```
 
-Booth opens in your browser at `http://127.0.0.1:8765/`, on the Projects
-view. Ctrl-C in the terminal stops it. `--port` picks another port,
-`--no-open` only prints the address, and a view's address opens it
-straight away:
+Booth opens in your browser at `http://127.0.0.1:8765/`, on the Inbox.
+Ctrl-C in the terminal stops it. `--port` picks another port, `--no-open`
+only prints the address, and a view's address opens it straight away:
 
 ```sh
 uv run mph app /benchmarks/BM-LTFS-05
@@ -32,6 +30,26 @@ uv run mph app /benchmarks/BM-LTFS-05
 
 Booth listens only on your own computer, calls no AI model and loads
 nothing from the internet, so it works offline (REQ-APP-03, REQ-APP-16).
+
+The Inbox is what needs you now. First the takes waiting for your ear: those
+rendered again since you rated them, then those you haven't rated, newest
+first; a link opens the take, chosen. Then the long work: renders and
+releases that run or wait, and what has ended, until you open it or take it
+off. Then how many ideas are open and how many problems the doctor found,
+and the takes you rated unresolved, which an agent works on. Everything works
+from the keyboard: Tab reaches the first take, Enter opens it, Space plays
+it, and the arrow keys move between stars.
+
+![Booth's Inbox, with the demo library](../../images/booth-inbox.png)
+
+**Health**, in the main menu, shows what `uv run mph doctor` checks, each
+problem with the command that puts it right, your config files, the data
+folder and the disk renders use. The doctor checks while Booth starts, so the
+page opens at once; **Check again** checks anew. Health changes nothing:
+fixes run in the terminal.
+
+More: the journeys REQ-UX-01, REQ-UX-07 and REQ-UX-15 in
+[companion-app.md](../../../spec/components/companion-app.md#req-ux-01-see-what-needs-me).
 
 ## 2. Find a benchmark
 
@@ -71,6 +89,14 @@ A trial has no parts to play, only its master: add `--stems` to its render to
 hear them (REQ-BEN-26). A button whose sound isn't on disk any more is off, and
 says the command that makes it again: usually a forced render, since mph keeps
 only the newest render of each take.
+
+A take whose audio was pruned, or that was never rendered, has **Render**:
+it renders the take's master, as its page shows for the terminal. Renders
+wait in one line with the rest of Booth's long work, one at a time; the take
+shows its place, with **Take off** while it waits, then how the render goes,
+and the header of every view says what runs. When it is done the take plays,
+with no reload. **Play** on a pruned take renders it first and plays it when
+it is ready (REQ-UX-08).
 
 ## 5. Rate a take
 
@@ -113,16 +139,19 @@ mastered has **Finalize** beside it, which makes a release of it
 ## 7. Add an idea
 
 An idea is a project, benchmark or take you'd like, written in your own
-words, which an agent can later build as spec and score. Booth lists the
-ideas on each view, and adding them comes with its Ideas view (slice 3).
-Until then, add them on the older listening page:
+words, which an agent can later build as spec and score. Add it where it
+would go: **+ Project idea** on Projects, **+ Benchmark idea** on a
+project's page, **+ Variant idea** on a benchmark's page. Give it a title and
+say what you want; leave the id empty and mph fills one in. What you type is
+kept until you save it or discard it, even if you close the page.
 
-```sh
-uv run mph bench serve
-```
+**Drop** takes an idea away, with the ideas under it, and **Undo** in its
+place brings them back. **Ideas**, in the main menu, lists every idea by
+project, open, built and dropped; a built one links to what it became. The
+search box finds an idea by its id or title.
 
-More: REQ-FBK-08 in [feedback.md](../../../spec/components/feedback.md#req-fbk-08-ideas-from-the-page),
-and the picture in [getting-started.md](../../getting-started.md#4-listen-and-save-a-copy).
+More: REQ-UX-10 in [companion-app.md](../../../spec/components/companion-app.md#req-ux-10-add-and-drop-ideas),
+and what an idea is, REQ-FBK-08 in [feedback.md](../../../spec/components/feedback.md#req-fbk-08-ideas-from-the-page).
 
 ## 8. Send a link to a take
 
@@ -132,14 +161,15 @@ Back, Forward and Reload work, and a link someone sends you opens the same
 take with its rating form ready (REQ-APP-05, REQ-UX-06). Agents send you
 links like these when a take needs your ear.
 
-**Coming** in Booth (issue #31): an Inbox of what needs you, the Sounds,
-Ideas, Health and "Made by mph" views, rendering from the page, and rating
-by keyboard alone.
+**Coming** in Booth (issue #31): the Sounds and "Made by mph" views, and
+then knobs and briefs.
 
 ## You can now
 
-- open Booth, find any benchmark and compare its takes fairly
+- open Booth on what needs you, find any benchmark and compare its takes
+  fairly
 - rate takes, and know what each rating makes mph do next
-- save a take from the page, add an idea, and share a link to a take
+- render a take from its page, save a copy, add an idea, and share a link to
+  a take
 
 Next: [grade 3, tour the example projects](grade-03-the-examples.md).

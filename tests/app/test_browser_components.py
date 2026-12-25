@@ -379,6 +379,36 @@ def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, serve
     expect(page.get_by_role("heading", level=3).first).to_contain_text("supercollider")
 
 
+@pytest.mark.req("REQ-APP-24")
+@pytest.mark.req("REQ-APP-26")
+def test_leaving_a_page_calls_off_what_it_still_asks(page: Page) -> None:
+    """Firefox and Safari break off what a page still asks as soon as another page is asked
+    for, or the tab closes, and htmx logs that as an error (CI, 2026-12-25). Booth calls it
+    off first, which ends quietly, and a page that stays asks on as before. Chrome waits for
+    the next page, so there the test passes either way."""
+    held: list[Route] = []
+    page.route(re.compile(r"/work$"), held.append)  # never answered
+
+    def asks(count: int) -> None:
+        page.evaluate("window.dispatchEvent(new Event('focus'))")  # asks how long work goes
+        for _ in range(250):
+            if len(held) >= count:
+                return
+            page.wait_for_timeout(20)
+        raise AssertionError("coming back to Booth didn't ask about long work")
+
+    page.goto("/projects")
+    asks(1)
+    # As when what was asked for turns out not to be a page, so the page stays.
+    with page.expect_event("requestfailed") as called_off:
+        page.evaluate("window.dispatchEvent(new Event('beforeunload'))")
+    assert called_off.value.url.endswith("/work")
+    asks(2)
+    expect(page.get_by_role("status")).to_have_text("")  # not "Booth isn't answering"
+    page.goto("/ideas")  # with the header's question on its way
+    expect(page).to_have_title("Ideas · Booth")
+
+
 @pytest.mark.req("REQ-APP-13")
 def test_a_save_that_would_do_nothing_isnt_sent_and_says_why(page: Page) -> None:
     form = rating_form(components(page), "A take not rated yet")

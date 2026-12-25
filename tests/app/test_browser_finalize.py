@@ -210,7 +210,7 @@ def test_covers_appear_while_the_user_types_and_picks(
 def test_booth_that_doesnt_answer_is_said_once(
     form: Page, held: threading.Semaphore, console: Console
 ) -> None:
-    console.allow(r"finalize/progress/covers|net::ERR_FAILED")
+    console.allow(r"finalize/progress/covers|/work: |net::ERR_FAILED")
     console.allow(r"Failed to fetch|NetworkError when attempting|Load failed")  # each browser's
     form.get_by_label("Draw one from the track").check()
     form.evaluate(
@@ -224,13 +224,14 @@ def test_booth_that_doesnt_answer_is_said_once(
         gone.append(route)
         route.abort()
 
-    form.route(re.compile("/progress/"), refuse)
+    asked = re.compile(r"/progress/|/work$")  # what the page asks by itself: the header's line too
+    form.route(asked, refuse)
     press(form, "Draw six covers")
     for _ in range(300):
-        if len(gone) > 2:
+        if len([r for r in gone if "/progress/" in r.request.url]) > 2:
             break
         form.wait_for_timeout(20)
-    form.unroute(re.compile("/progress/"))
+    form.unroute(asked)
     held.release(10)  # it answers again, and the page goes on where it was
     expect(said(form)).to_have_text("The covers are drawn.", timeout=SOON)
     assert form.evaluate("told") == [

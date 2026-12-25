@@ -45,7 +45,12 @@ BELOW = {"project": "benchmark", "benchmark": "variant"}  # the kind of idea tha
 
 
 class IdeaError(ValueError):
-    pass
+    """What is wrong with an idea. ``field`` names the part of a form it is about
+    ("title", "notes" or "ref"), or is "" for the idea as a whole."""
+
+    def __init__(self, message: str, field: str = "") -> None:
+        super().__init__(message)
+        self.field = field
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,7 +197,7 @@ def next_benchmark_id(project_id: str, known: Known, found: Sequence[Idea]) -> s
     numbers = [int(m.group(2)) for b in taken if (m := BENCHMARK_ID.match(b)) and m[1] == area]
     number = max(numbers, default=0) + 1
     if number > LAST_NUMBER:
-        raise IdeaError(f"BM-{area} has no numbers left: type an id")
+        raise IdeaError(f"BM-{area} has no numbers left: type an id", "ref")
     return f"BM-{area}-{number:02d}"
 
 
@@ -226,14 +231,14 @@ def _filled(kind: str, title: str, parent: str, known: Known, found: Sequence[Id
         return variant_name(title, _taken_names(parent, known, found, dropped=True))
     ref = slug(title)
     if not ref:
-        raise IdeaError("give the project a name with letters or numbers, or type an id")
+        raise IdeaError("give the project a name with letters or numbers, or type an id", "title")
     return _free_project(ref, known, found)
 
 
 def _free_project(ref: str, known: Known, found: Iterable[Idea]) -> str:
     opened = {i.ref for i in found if i.kind == PROJECT and not i.dropped_at}
     if ref in known.projects or ref in opened:
-        raise IdeaError(f"there is already a project {ref!r}: type another id")
+        raise IdeaError(f"there is already a project {ref!r}: type another id", "ref")
     return ref
 
 
@@ -245,18 +250,18 @@ def _typed(kind: str, ref: str, parent: str, known: Known, found: Sequence[Idea]
     if kind == VARIANT:
         _check_form(ref, SLUG, "lower-case words joined by hyphens, like hats-up")
         if ref in _taken_names(parent, known, found, dropped=False):
-            raise IdeaError(f"{parent} already has a take or idea called {ref!r}")
+            raise IdeaError(f"{parent} already has a take or idea called {ref!r}", "ref")
         return ref
     _check_form(ref, BENCHMARK_ID, "like BM-DRUM-01: BM, 2 to 5 capital letters, 2 digits")
     opened = {i.ref for i in found if i.kind == BENCHMARK and not i.dropped_at}
     if ref in known.benchmarks or ref in opened:
-        raise IdeaError(f"{ref} is taken: leave the id empty for the next free one")
+        raise IdeaError(f"{ref} is taken: leave the id empty for the next free one", "ref")
     return ref
 
 
 def _check_form(ref: str, form: re.Pattern[str], example: str) -> None:
     if len(ref) > MAX_SLUG or not form.match(ref):
-        raise IdeaError(f"an id here looks {example}")
+        raise IdeaError(f"an id here looks {example}", "ref")
 
 
 def _parent(kind: str, parent: str, known: Known, found: Iterable[Idea]) -> str:
@@ -286,9 +291,9 @@ def add(
     title = " ".join(str(payload.get("title", "")).split())
     notes = str(payload.get("notes", "")).strip()
     if not title or len(title) > MAX_TITLE:
-        raise IdeaError(f"give it a title of up to {MAX_TITLE} characters")
+        raise IdeaError(f"give it a title of up to {MAX_TITLE} characters", "title")
     if len(notes) > MAX_NOTES:
-        raise IdeaError(f"notes are limited to {MAX_NOTES} characters")
+        raise IdeaError(f"notes are limited to {MAX_NOTES} characters", "notes")
     found = every(conn)
     parent = _parent(kind, str(payload.get("parent", "")).strip(), known, found)
     typed = str(payload.get("ref", "")).strip()

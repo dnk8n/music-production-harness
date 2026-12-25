@@ -62,7 +62,35 @@
 
 <section aria-labelledby="c-lists"><h2 id="c-lists">Lists</h2>
   {{ ui.history(view.history, view.rated, 3) }}
-  {{ ui.idea_list(view.ideas, "Ideas") }}
+</section>
+
+<section aria-labelledby="c-ideas"><h2 id="c-ideas">Ideas</h2>
+  <p>Open, just added, built, dropped, and just dropped with Undo in its place.</p>
+  {{ ui.idea_list(view.ideas.items, "/components") }}
+  {% for words, form in view.ideas.forms %}
+  <h3>{{ words }}</h3>
+  {{ ui.idea_form(form) }}
+  {% endfor %}
+</section>
+
+<section aria-labelledby="c-work"><h2 id="c-work">Long work</h2>
+  {% for words, key, line in view.work.lines %}
+  <h3>{{ words }}</h3>
+  {{ ui.work_line(line, live=false, key=key) }}
+  {% endfor %}
+  <h3>In the Inbox</h3>
+  {{ ui.inbox_work(view.work.part, live=false) }}
+  <h3>A take's render</h3>
+  {% for words, r in view.work.renderings %}
+  <h4>{{ words }}</h4>
+  {{ ui.rendering(r, live=false) }}
+  {% endfor %}
+  <h4>A take whose audio was pruned</h4>
+  <p class="actions">{{ ui.play_after(view.work.play_after, "Play pruned") }}</p>
+</section>
+
+<section aria-labelledby="c-health"><h2 id="c-health">Health</h2>
+  <ul role="list" class="rows">{% for f in view.findings %}{{ ui.finding(f) }}{% endfor %}</ul>
 </section>
 
 <section aria-labelledby="c-states"><h2 id="c-states">Empty and error states</h2>

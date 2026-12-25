@@ -14,13 +14,13 @@ import queue
 import re
 import socket
 import threading
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import uvicorn
 from starlette.applications import Starlette
@@ -41,8 +41,24 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from mph import __version__
-from mph.app import audio, components, finalize, finalize_form, guard, pages, views
+from mph.app import (
+    audio,
+    components,
+    ended,
+    finalize,
+    finalize_form,
+    finder,
+    guard,
+    health,
+    ideas,
+    inbox,
+    pages,
+    views,
+    work,
+)
 from mph.app.jobs import Jobs
+from mph.app.views import IdeaWent
+from mph.app.work import Now
 from mph.bench import feedback, projects, ratings, releases, score
 from mph.bench.storedzip import Sink
 from mph.catalogue import provenance
@@ -59,6 +75,7 @@ HASH = re.compile(r"^[0-9a-f]{8,64}$")
 BUNDLE = "bundle.zip"
 VERSION_HEADER = "Booth-Version"  # how `mph app` knows Booth already holds a port
 MAX_TAKE = 100  # characters in a take's name, as asked in an address
+NO_STORE = {"Cache-Control": "no-store"}
 
 
 @dataclass(slots=True)
@@ -73,21 +90,43 @@ class Booth:
     mph: Sequence[str] = ("mph",)  # what starts this very mph, for that work (REQ-APP-26)
     home: Path = field(default_factory=Path.home)
     decode_limit: int = audio.DECODE_CACHE_MB * 1024 * 1024
+    check: health.Check = health.unchecked  # what Health checks: the doctor (REQ-UX-15)
     decodes: audio.Decodes = field(init=False)
     desk: finalize.Desk = field(init=False)
+    work: work.Work = field(init=False)  # long work, and what of it ended (REQ-APP-26)
+    checkup: health.Checkup = field(init=False)
 
     def __post_init__(self) -> None:
         self.decodes = audio.Decodes(self.runner, self.decode_limit)
         slow = self.slow or self.runner
-        jobs = Jobs(slow, self.mph)
+        log = ended.Log(self.lib.data_dir)
+        jobs = Jobs(slow, self.mph, on_end=log.add)
+        self.work = work.Work(jobs, log)
+        self.checkup = health.Checkup(self.check)
         self.desk = finalize.Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home)
 
 
 def page(template: str, view: Any, status: HTTPStatus = HTTPStatus.OK, **context: Any) -> Response:
     frame = context.pop("frame", None) or view.frame
     said = context.pop("said_status", "") or getattr(view, "status", "")
-    body = pages.render(template, view=view, frame=frame, status=said, **context)
-    return HTMLResponse(body, status_code=status, headers={"Cache-Control": "no-store"})
+    line = context.pop("line", None) or work.Line("")
+    body = pages.render(template, view=view, frame=frame, status=said, line=line, **context)
+    return HTMLResponse(body, status_code=status, headers=NO_STORE)
+
+
+def shown(
+    request: Request,
+    template: str,
+    view: Any,
+    status: HTTPStatus = HTTPStatus.OK,
+    *,
+    now: Now | None = None,
+    **context: Any,
+) -> Response:
+    """A view, with the header's line of long work (REQ-APP-26). ``now`` is the moment the
+    view was made at, so that the header and the view say the same of a job."""
+    line = work.line_of(now or booth(request).work.now())
+    return page(template, view, status, line=line, **context)
 
 
 def missing(found: views.Missing) -> Response:
@@ -96,8 +135,10 @@ def missing(found: views.Missing) -> Response:
 
 def problem_page(status: HTTPStatus, title: str, said: str) -> Response:
     frame = views.Frame(title)
-    body = pages.render("error.html", view=None, frame=frame, said=said, status="")
-    return HTMLResponse(body, status_code=status, headers={"Cache-Control": "no-store"})
+    body = pages.render(
+        "error.html", view=None, frame=frame, said=said, status="", line=work.Line("")
+    )
+    return HTMLResponse(body, status_code=status, headers=NO_STORE)
 
 
 def problem_json(status: HTTPStatus, title: str, detail: str) -> Response:
@@ -123,14 +164,54 @@ def booth(request: Request) -> Booth:
     return found
 
 
-async def home(request: Request) -> Response:
-    """The Inbox arrives with its slice (REQ-UX-01); until then, Projects."""
-    return RedirectResponse("/projects", status_code=HTTPStatus.FOUND)
+def _htmx(request: Request) -> bool:
+    return bool(request.headers.get("hx-request"))
+
+
+async def inbox_page(request: Request) -> Response:
+    """What needs Dean now (REQ-UX-01)."""
+    return await _inbox(request)
+
+
+async def _inbox(
+    request: Request, status: str = "", code: HTTPStatus = HTTPStatus.OK, now: Now | None = None
+) -> Response:
+    state = booth(request)
+    now = now or state.work.now()
+    view = await run_in_threadpool(
+        lambda: inbox.inbox_view(
+            state.lib,
+            now,
+            state.checkup,
+            page=_page(request),
+            can_show=finder.can_show(state.runner),
+        )
+    )
+    return shown(request, "inbox.html", view, code, now=now, said_status=status)
+
+
+async def inbox_progress(request: Request) -> Response:
+    """The Inbox's part for long work, asked every second while work goes on; once the line
+    is empty, the whole Inbox."""
+    state = booth(request)
+    now = state.work.now()
+    if now.line:
+        part = inbox.work_part(state.lib, now, can_show=finder.can_show(state.runner))
+        return HTMLResponse(pages.render("inbox_work.html", part=part), headers=NO_STORE)
+    whole = await _inbox(request, now=now)
+    whole.headers.update(WHOLE_PAGE)
+    return whole
 
 
 async def projects_page(request: Request) -> Response:
-    view = await run_in_threadpool(views.projects_view, booth(request).lib)
-    return page("projects.html", view)
+    return await _projects(request)
+
+
+async def _projects(
+    request: Request, went: IdeaWent | None = None, code: HTTPStatus = HTTPStatus.OK
+) -> Response:
+    view = await run_in_threadpool(views.projects_view, booth(request).lib, went)
+    return shown(request, "projects.html", view, code)
 
 
 def _page(request: Request) -> int:
@@ -140,10 +221,17 @@ def _page(request: Request) -> int:
 
 
 async def project_page(request: Request) -> Response:
-    project_id = request.path_params["project_id"]
-    view = await run_in_threadpool(
-        views.project_view, booth(request).lib, project_id, _page(request)
-    )
+    return await _project(request, request.path_params["project_id"], _page(request))
+
+
+async def _project(
+    request: Request,
+    project_id: str,
+    number: int,
+    went: IdeaWent | None = None,
+    code: HTTPStatus = HTTPStatus.OK,
+) -> Response:
+    view = await run_in_threadpool(views.project_view, booth(request).lib, project_id, number, went)
     if view is None:
         return missing(
             views.Missing(
@@ -152,7 +240,7 @@ async def project_page(request: Request) -> Response:
                 (views.Crumb("Projects", "/projects"),),
             )
         )
-    return page("project.html", view)
+    return shown(request, "project.html", view, code)
 
 
 def _take(request: Request) -> str:
@@ -172,11 +260,21 @@ async def _benchmark(
     status: str = "",
     outcomes: Mapping[str, views.Outcome] | None = None,
     code: HTTPStatus = HTTPStatus.OK,
+    went: IdeaWent | None = None,
+    now: Now | None = None,
 ) -> Response:
+    state = booth(request)
+    now = now or state.work.now()
     try:
         view = await run_in_threadpool(
             lambda: views.benchmark_view(
-                booth(request).lib, benchmark_id, take, status=status, outcomes=outcomes
+                state.lib,
+                benchmark_id,
+                take,
+                status=status,
+                outcomes=outcomes,
+                now=now,
+                went=went,
             )
         )
     except (score.ScoreError, projects.ProjectError):
@@ -188,7 +286,7 @@ async def _benchmark(
         )
     if view is None:
         return missing(views.missing_benchmark(benchmark_id))
-    return page("benchmark.html", view, code)
+    return shown(request, "benchmark.html", view, code, now=now)
 
 
 async def search_page(request: Request) -> Response:
@@ -196,14 +294,14 @@ async def search_page(request: Request) -> Response:
     view = await run_in_threadpool(views.search_view, booth(request).lib, query, _page(request))
     if view.exact:
         return RedirectResponse(view.exact, status_code=HTTPStatus.SEE_OTHER)
-    return page("search.html", view, query=query)
+    return shown(request, "search.html", view, query=query)
 
 
 async def components_page(request: Request) -> Response:
     said = ""
     if request.method == "POST":  # its forms are made up: nothing is saved
         said = "That form is a made-up one, so nothing was saved."
-    return page("components_view.html", components.view(), said_status=said)
+    return shown(request, "components_view.html", components.view(), said_status=said)
 
 
 async def tone(request: Request) -> Response:
@@ -329,12 +427,17 @@ async def _finalizing(request: Request) -> tuple[finalize.Desk, score.Score, str
 
 async def finalize_page(request: Request) -> Response:
     found = await _finalizing(request)
-    return found if isinstance(found, Response) else await _finalize_view(*found)
+    return found if isinstance(found, Response) else await _finalize_view(request, *found)
 
 
 async def _finalize_view(
-    desk: finalize.Desk, track: score.Score, take: str, went: finalize.Went | None = None
+    request: Request,
+    desk: finalize.Desk,
+    track: score.Score,
+    take: str,
+    went: finalize.Went | None = None,
 ) -> Response:
+    now = booth(request).work.now()  # before the view, which is never older (REQ-APP-26)
     try:
         view = await run_in_threadpool(finalize.view, desk, track, take, went)
     except releases.ReleaseError as exc:
@@ -347,7 +450,7 @@ async def _finalize_view(
         )
     saved = went is None or went.saved
     code = HTTPStatus.OK if saved else HTTPStatus.UNPROCESSABLE_ENTITY
-    return page("finalize.html", view, code)
+    return shown(request, "finalize.html", view, code, now=now)
 
 
 async def _sent(request: Request) -> finalize_form.Sent:
@@ -373,7 +476,7 @@ async def finalize_act(request: Request) -> Response:
     if went is not None and not went.errors and not request.headers.get("hx-request"):
         there = views.finalize_href(track.id, take)
         return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
-    return await _finalize_view(desk, track, take, went)
+    return await _finalize_view(request, desk, track, take, went)
 
 
 WHOLE_PAGE = {"HX-Retarget": "#main", "HX-Reselect": "#main", "HX-Reswap": "outerMorph"}
@@ -391,7 +494,7 @@ async def finalize_progress(request: Request) -> Response:
         return HTMLResponse(body, headers={"Cache-Control": "no-store"})
     desk, track, take = found
     went = finalize.Went(await run_in_threadpool(finalize.ended, desk, track, kind))
-    whole = await _finalize_view(desk, track, take, went)
+    whole = await _finalize_view(request, desk, track, take, went)
     whole.headers.update(WHOLE_PAGE)
     return whole
 
@@ -406,6 +509,269 @@ async def finalize_cover(request: Request) -> Response:
     if path is None:
         return problem_page(HTTPStatus.NOT_FOUND, "No such cover", "Draw the covers again.")
     return FileResponse(path, headers={"Cache-Control": "no-store"})
+
+
+# --- ideas (REQ-UX-10, REQ-FBK-08) ------------------------------------------------------
+
+
+async def ideas_page(request: Request) -> Response:
+    """Every idea, by project; ``?idea=12`` goes to the page that shows idea 12."""
+    lib = booth(request).lib
+    asked = request.query_params.get("idea", "")[:9]
+    if asked:
+        at = await run_in_threadpool(ideas.page_of, lib, int(asked)) if asked.isdigit() else 0
+        if not at:
+            return missing(
+                views.Missing(
+                    views.Frame("No such idea"),
+                    f"There is no idea number {asked}.",
+                    (views.Crumb("Ideas", ideas.IDEAS),),
+                )
+            )
+        there = f"{views.with_page(ideas.IDEAS, at)}#idea-{asked}"
+        return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
+    return await _ideas(request, _page(request))
+
+
+async def _ideas(
+    request: Request, number: int, went: IdeaWent | None = None, code: HTTPStatus = HTTPStatus.OK
+) -> Response:
+    view = await run_in_threadpool(ideas.ideas_view, booth(request).lib, number, went)
+    return shown(request, "ideas.html", view, code)
+
+
+async def add_idea(request: Request) -> Response:
+    """Save an idea from "+ Project idea", "+ Benchmark idea" or "+ Variant idea"."""
+    form = await request.form()
+    sent = {name: _field(form, name) for name in ("kind", "parent", *ideas.FIELDS)}
+    went = await run_in_threadpool(ideas.add, booth(request).lib, sent)
+    return await _went(request, _field(form, "back"), went)
+
+
+async def drop_idea(request: Request) -> Response:
+    """Drop an open idea and the open ideas under it, offering Undo (REQ-APP-12)."""
+    return await _dropped(request, undo=False)
+
+
+async def undo_idea(request: Request) -> Response:
+    return await _dropped(request, undo=True)
+
+
+async def _dropped(request: Request, *, undo: bool) -> Response:
+    n: int = request.path_params["n"]
+    form = await request.form()
+    lib = booth(request).lib
+    went = await run_in_threadpool(lambda: ideas.drop(lib, n, undo=undo))
+    return await _went(request, _field(form, "back"), went)
+
+
+async def _went(request: Request, back: str, went: IdeaWent) -> Response:
+    """After an idea's form: the view it was on, as the action left it; without the page's
+    script, that view again (POST, then GET), unless it has to say what is wrong."""
+    code = HTTPStatus.UNPROCESSABLE_ENTITY if went.refused else HTTPStatus.OK
+    found = _return_to(back, ideas.IDEAS)
+    if not went.refused and not _htmx(request):
+        return RedirectResponse(found.address, status_code=HTTPStatus.SEE_OTHER)
+    return await found.show(request, went, "", code)
+
+
+# --- the view a form came from ------------------------------------------------------------
+
+Shows = Callable[[Request, IdeaWent | None, str, HTTPStatus], Awaitable[Response]]
+
+
+@dataclass(frozen=True, slots=True)
+class Return:
+    """A view a form may send Dean back to, and how to show it again: with how an idea's
+    form went, or what long work's button said, and the status to answer with."""
+
+    address: str
+    show: Shows
+
+
+def _returns(named: str, page_no: int, take: str) -> tuple[tuple[str, Shows], ...]:
+    """The views a form is on, by their paths: the Inbox, Projects, a project, a benchmark
+    and Ideas."""
+    return (
+        (inbox.INBOX, lambda r, _, said, code: _inbox(r, said, code)),
+        ("/projects", lambda r, went, _, code: _projects(r, went, code)),
+        (ideas.IDEAS, lambda r, went, _, code: _ideas(r, page_no, went, code)),
+        ("/projects/[^/]+", lambda r, went, _, code: _project(r, named, page_no, went, code)),
+        (
+            "/benchmarks/[^/]+",
+            lambda r, went, said, code: _benchmark(
+                r, named, take, status=said, code=code, went=went
+            ),
+        ),
+    )
+
+
+def _return_to(back: str, otherwise: str) -> Return:
+    """The view ``back`` names, when a form is on it; else ``otherwise``, one that is.
+    Any other address is never followed."""
+    parts = urlsplit(back[:500])
+    if not parts.scheme and not parts.netloc and parts.path.startswith("/"):
+        asked = parse_qs(parts.query)
+        number = asked.get("page", ["1"])[0]
+        page_no = int(number) if number.isdigit() else 1
+        take = asked.get("take", [""])[0][:MAX_TAKE]
+        named = unquote(parts.path.rsplit("/", 1)[-1])
+        for path, show in _returns(named, page_no, take):
+            if re.fullmatch(path, parts.path):
+                return Return(back, show)
+    return _return_to(otherwise, inbox.INBOX)
+
+
+async def _done(request: Request, back: str, said: str) -> Response:
+    """After one of long work's buttons: the view it was on, saying how it went."""
+    found = _return_to(back, inbox.INBOX)
+    if not _htmx(request):
+        return RedirectResponse(found.address, status_code=HTTPStatus.SEE_OTHER)
+    return await found.show(request, None, said, HTTPStatus.OK)
+
+
+# --- long work: a take's render, the line, and what ended (REQ-APP-20, REQ-APP-26) ------------
+
+
+async def render_take(request: Request) -> Response:
+    """Put a take's render in the line (REQ-UX-08): its master alone, as the take's page
+    shows the command for the terminal."""
+    benchmark_id = request.path_params["benchmark_id"]
+    form = await request.form()
+    take = _field(form, "take")[:MAX_TAKE]
+    state = booth(request)
+    words = await run_in_threadpool(views.render_words, state.lib, benchmark_id, take)
+    if not words:
+        said = (
+            f"There is nothing to render: {benchmark_id} {take} plays already,"
+            " or this checkout can't render it."
+        )
+        if not _htmx(request):
+            return _back(benchmark_id, take)
+        return await _benchmark(request, benchmark_id, take, status=said, code=HTTPStatus.CONFLICT)
+    key = work.render_key(benchmark_id, take)
+    about = work.render_about(benchmark_id, take, views.benchmark_href(benchmark_id, take))
+    if state.work.jobs.start(key, [work.render_step(words)], about):
+        found = state.work.jobs.look(key)
+        ahead = found.before if found else 0
+        first = f"{ahead} goes first" if ahead == 1 else f"{ahead} go first"
+        said = f"Rendering {benchmark_id} {take}." if not ahead else f"{take} waits: {first}."
+    else:
+        said = f"{benchmark_id} {take} is in the line already."
+    if not _htmx(request):
+        return _back(benchmark_id, take)
+    return await _benchmark(request, benchmark_id, take, status=said)
+
+
+async def render_progress(request: Request) -> Response:
+    """How a take's render stands, asked every second: its part of the page while it waits
+    or runs, and all of the page once it has ended."""
+    benchmark_id = request.path_params["benchmark_id"]
+    take = _take(request)
+    now = booth(request).work.now()
+    if now.waiting(work.render_key(benchmark_id, take)) is not None:
+        part = views.rendering(benchmark_id, take, now)
+        return HTMLResponse(pages.render("render_progress.html", r=part), headers=NO_STORE)
+    whole = await _benchmark(request, benchmark_id, take, now=now)
+    whole.headers.update(WHOLE_PAGE)
+    return whole
+
+
+async def work_line(request: Request) -> Response:
+    """The header's line, asked every second while work goes on (REQ-APP-26)."""
+    line = work.line_of(booth(request).work.now())
+    return HTMLResponse(pages.render("work_line.html", line=line), headers=NO_STORE)
+
+
+async def take_off(request: Request) -> Response:
+    """Take a job that waits off the line (REQ-APP-20)."""
+    form = await request.form()
+    key = (_field(form, "kind"), _field(form, "subject"))
+    jobs = booth(request).work.jobs
+    waiting = next((job for job in jobs.line() if job.key == key), None)
+    if waiting is None:
+        said = "It isn't in the line any more."
+    elif jobs.take_off(key):
+        said = f"Took “{waiting.about.doing}” off the line."
+    else:
+        said = f"“{waiting.about.doing}” has started, so it goes on."
+    return await _done(request, _field(form, "back"), said)
+
+
+async def ended_act(request: Request) -> Response:
+    """A button beside long work that ended (REQ-UX-01): take it off the Inbox, try it again,
+    or show the release in the Finder. Opening its link takes it off too, by the page's script,
+    which then needs no view back."""
+    n: int = request.path_params["n"]
+    what = request.path_params["what"]
+    form = await request.form()
+    back = _field(form, "back")
+    state = booth(request)
+    found = state.work.log.get(n)
+    if found is None or what not in _offered(found):
+        raise HTTPException(HTTPStatus.NOT_FOUND)
+    if what == "seen":
+        state.work.log.seen(n)
+        if not back:
+            return Response(status_code=HTTPStatus.NO_CONTENT)
+        said = f"Took “{found.said}” off the Inbox."
+    elif what == "again":
+        tried = state.work.again(n)
+        said = f"Trying again: {found.about.doing}." if tried else "It was asked for again already."
+    else:
+        said = await run_in_threadpool(_show_release, state, found)
+    return await _done(request, back, said)
+
+
+def _offered(found: ended.Ended) -> frozenset[str]:
+    """The buttons a notice has (``inbox.notice``): Try again when it failed, and Show in
+    Finder for a release that was made."""
+    if found.failed:
+        return frozenset({"seen", "again"})
+    if found.key[0] == inbox.RELEASE:
+        return frozenset({"seen", "show"})
+    return frozenset({"seen"})
+
+
+def _show_release(state: Booth, found: ended.Ended) -> str:
+    track = finalize.track_of(found.key[1])
+    if isinstance(track, views.Missing):
+        return track.said
+    went = finalize_form.act(state.desk, track, "", finalize_form.Sent({"do": "show"}))
+    return went.said
+
+
+# --- Health (REQ-UX-15) -------------------------------------------------------------------
+
+
+async def health_page(request: Request) -> Response:
+    return _health(request)
+
+
+def _health(request: Request, said: str = "") -> Response:
+    state = booth(request)
+    view = health.health_view(state.cfg, state.checkup, state.home, state.lib.tz)
+    return shown(request, "health.html", view, said_status=said)
+
+
+async def check_again(request: Request) -> Response:
+    """Check anew, beside the page."""
+    started = booth(request).checkup.start()
+    if not _htmx(request):
+        return RedirectResponse(health.HEALTH, status_code=HTTPStatus.SEE_OTHER)
+    return _health(request, "Checking again…" if started else "It is checking already.")
+
+
+async def health_progress(request: Request) -> Response:
+    """Asked every second while the doctor checks: what it says until it is done, and then
+    all of Health."""
+    state = booth(request)
+    view = health.health_view(state.cfg, state.checkup, state.home, state.lib.tz)
+    if view.checking:
+        return HTMLResponse(pages.render("health_progress.html", view=view), headers=NO_STORE)
+    whole = _health(request)
+    whole.headers.update(WHOLE_PAGE)
+    return whole
 
 
 # --- audio and saved copies (REQ-APP-19, REQ-FBK-09) ------------------------------------
@@ -683,7 +1049,8 @@ async def server_error(request: Request, exc: Exception) -> Response:
 def create(state: Booth) -> App:
     """Booth as an ASGI app, every request checked (REQ-APP-16 to REQ-APP-19)."""
     routes = [
-        Route("/", home),
+        Route("/", inbox_page),
+        Route("/inbox/progress", inbox_progress),
         Route("/projects", projects_page),
         Route("/projects/{project_id}", project_page),
         Route("/benchmarks/{benchmark_id}", benchmark_page),
@@ -693,6 +1060,18 @@ def create(state: Booth) -> App:
         Route("/benchmarks/{benchmark_id}/finalize", finalize_act, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/finalize/progress/{kind}", finalize_progress),
         Route("/benchmarks/{benchmark_id}/finalize/covers/{name}", finalize_cover),
+        Route("/benchmarks/{benchmark_id}/renders", render_take, methods=["POST"]),
+        Route("/benchmarks/{benchmark_id}/renders/progress", render_progress),
+        Route("/ideas", ideas_page),
+        Route("/ideas", add_idea, methods=["POST"]),
+        Route("/ideas/{n:int}/drop", drop_idea, methods=["POST"]),
+        Route("/ideas/{n:int}/undo", undo_idea, methods=["POST"]),
+        Route("/health", health_page),
+        Route("/health", check_again, methods=["POST"]),
+        Route("/health/progress", health_progress),
+        Route("/work", work_line),
+        Route("/work/off", take_off, methods=["POST"]),
+        Route("/work/ended/{n:int}/{what}", ended_act, methods=["POST"]),
         Route("/search", search_page),
         Route("/components", components_page, methods=["GET", "POST"]),
         Route("/components/tone.wav", tone),
@@ -711,6 +1090,7 @@ def create(state: Booth) -> App:
         },
     )
     app.state.booth = state
+    state.checkup.start()  # the doctor checks from when the app starts (REQ-UX-15)
     return Guarded(app, state.port)
 
 

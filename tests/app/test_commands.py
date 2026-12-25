@@ -15,6 +15,7 @@ from starlette.testclient import TestClient
 from mph import cli, config
 from mph.app import commands, demo, server
 from mph.bench import projects
+from mph.components import Context
 from mph.config import App, Config
 from mph.proc import SubprocessRunner
 from tests.app import live
@@ -167,6 +168,8 @@ def test_the_command_line_reaches_the_app(monkeypatch: pytest.MonkeyPatch) -> No
     argv = ["app", "/benchmarks/BM-DEMO-01", "--port", "9000", "--no-open", "--demo"]
     assert cli.main(argv) == 0
     assert isinstance(asked.pop("slow"), SubprocessRunner)  # for long work (REQ-APP-26)
+    assert isinstance(asked.pop("ctx"), Context)  # Health's check (REQ-UX-15)
+    assert asked.pop("store", "missing") is None  # the Keychain is on macOS only
     assert asked == {
         "view": "/benchmarks/BM-DEMO-01",
         "port": 9000,

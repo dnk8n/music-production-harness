@@ -22,13 +22,14 @@ import wave
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mph import config, jpeg
-from mph.app import views
+from mph import config, doctor, jpeg, retention
+from mph.app import health, views
 from mph.app.demo_release import HERE, Tools
-from mph.bench import feedback, projects, releases
+from mph.bench import feedback, projects, releases, score
 from mph.bench.kit import OWN
 from mph.catalogue import db
 from mph.proc import Result
@@ -289,6 +290,7 @@ class Take:
     song: bool = False  # it saved a Renoise song
     inputs: str = "a"  # what made it: a different value is a render again
     plugged: tuple[str, ...] = ()  # voices that play a plug-in's patch (REQ-REN-15)
+    at: str = ""  # when it was rendered, if not ``minute``
 
     @property
     def synths(self) -> bool:
@@ -373,7 +375,7 @@ def _render(
         "variant_title": take.title,
         "score_hash": render_hash,
         "inputs": _hash(benchmark_id, take.variant, take.inputs),
-        "rendered_at": WHEN.format(take.minute),
+        "rendered_at": take.at or WHEN.format(take.minute),
         "engine": take.engine,
         "tools": {"mph": "demo"},
         "checkout": {"commit": COMMIT, "branch": "main", "uncommitted": False},
@@ -507,14 +509,47 @@ def opened(root: Path, pace: Callable[[], object] = lambda: None) -> Demo:
         conn.execute("UPDATE source SET location = ? WHERE id = ?", (str(root / "sounds"), SOURCE))
     own = {"paths": {"data_dir": str(root / "data")}, "release": {"artist": ARTIST}}
     cfg, home = config.parse(config.deep_merge(config.defaults(), own)), root / "home"
+    tools = Tools(root, cfg, home, pace, render=functools.partial(render_again, library))
     return Demo(
         root,
         library,
         projects.Settings(examples=False, folders=(root / "projects",), root=root / "no-examples"),
-        DemoRunner(Tools(root, cfg, home, pace)),
+        DemoRunner(tools),
         cfg,
         home,
     )
+
+
+def render_again(
+    lib: views.Library, benchmark_id: str, variant: str, said: Callable[[str], None]
+) -> None:
+    """What ``mph bench render`` does in the demo (REQ-UX-08): writes the take's made-up
+    render, from its score and the demo kit, now."""
+    loaded = score.load(benchmark_id)
+    found = next(v for v in score.all_variants(loaded) if v.name == variant)
+    with lib.connect() as conn:
+        files = conn.execute(
+            "SELECT rel_path, asset_hash FROM source_file WHERE source_id = ?", (SOURCE,)
+        ).fetchall()
+    by_role = {
+        Path(rel).stem.removeprefix("demo ").replace(" ", "_"): digest for rel, digest in files
+    }
+    voices = [voice.name for voice in loaded.voices]
+    kit = {voice: by_role[ROLES[voice]] for voice in voices}
+    engine = found.engine or ("supercollider" if "synth" in variant else "renoise")
+    now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    take = Take(variant, found.title, engine, 0.8, at=now)
+    _render(
+        lib.renders,
+        benchmark_id,
+        loaded.title,
+        take,
+        voices=voices,
+        kit=kit,
+        bars=min(loaded.bars, 4),
+        bpm=loaded.bpm,
+    )
+    said(f"rendered {benchmark_id} {variant}")
 
 
 def _drums(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
@@ -740,6 +775,41 @@ def _ideas(conn: sqlite3.Connection, renders: Path) -> None:
         },
     ):
         feedback.add_idea(conn, renders, payload)
+
+
+FINDINGS = (  # what Health shows for the demo: as on a Mac without Renoise or a Freesound key
+    doctor.Finding("data_dir", doctor.Status.OK, "the demo's own folder, made for it"),
+    doctor.Finding("projects", doctor.Status.OK, f"2 projects on: {DRUMS}, {TRACK}"),
+    doctor.Finding(
+        "component:renoise",
+        doctor.Status.FAIL,
+        "Renoise not found (renders, mixes, and songs to change by hand)",
+        "mph install renoise",
+    ),
+    doctor.Finding(
+        "component:supercollider",
+        doctor.Status.OK,
+        "SuperCollider 3.14.0 at /Applications/SuperCollider.app",
+    ),
+    doctor.Finding("component:ffmpeg", doctor.Status.OK, "ffmpeg 8.0 at /opt/homebrew/bin/ffmpeg"),
+    doctor.Finding(
+        "secret:freesound",
+        doctor.Status.WARN,
+        "Freesound: no key in the Keychain, so mph can't download sounds from it",
+        "mph secrets set freesound",
+    ),
+)
+
+
+def check(made: Demo) -> health.Check:
+    """What Health checks in the demo (REQ-UX-15): made-up findings, and the disk that the
+    demo's renders really use."""
+
+    def checked() -> tuple[doctor.Report, int, int]:
+        tidy = retention.plan(made.cfg.data_dir, made.cfg.retention)
+        return doctor.Report(FINDINGS), tidy.renders_size, tidy.size
+
+    return checked
 
 
 def size_of(root: Path) -> int:

@@ -20,6 +20,9 @@ from tests.app.conftest import ORIGIN, PORT
 pytestmark = [pytest.mark.macos, pytest.mark.req("REQ-APP-15")]
 
 VIEWS = (
+    "/",
+    "/ideas",
+    "/health",
     "/projects",
     "/projects/demo-many-benchmarks",
     "/projects/demo-many-benchmarks?page=2",

@@ -18,10 +18,12 @@
     <h3 id="take-heading">{{ t.name }} <span class="title">{{ t.title }}</span></h3>
     {{ ui.badges(t.badges) }}
     {% if t.missing %}{{ ui.gone(t.missing, t.name) }}{% endif %}
+    {% if t.rendering %}{{ ui.rendering(t.rendering) }}{% endif %}
     {% if t.finalize and not t.rendered %}<p class="actions"><a class="button" href="{{ t.finalize }}">Finalize</a></p>{% endif %}
     {% if t.rendered %}
     <p class="actions">
       {% if t.play %}{{ ui.play(t.play, "Play " ~ t.name) }}
+      {% elif t.rendering and not t.rendering.waiting %}{{ ui.play_after(t.rendering, "Play " ~ t.name) }}
       {% elif t.missing %}{{ ui.play_off("Play " ~ t.name, "Play " ~ t.name ~ ": its audio isn't on disk now", "gone-" ~ t.missing.key ~ "-" ~ t.name) }}{% endif %}
       {% if t.saved %}
       <a class="button" href="{{ t.saved.bundle }}" download="{{ t.saved.bundle_as }}" data-save
@@ -94,5 +96,5 @@
   {{ ui.history(view.whole_history, view.whole_history | length, 0, "Ratings for every take") }}
 </section>
 {% endif %}
-{{ ui.idea_list(view.ideas, "Variant ideas") }}
+{{ ui.ideas_here(view.ideas, view.idea_form, "Variant ideas", view.back, "variant-ideas") }}
 {% endblock %}

@@ -43,6 +43,7 @@ JOBS = Path("renoise") / "jobs"
 SCRATCH = Path("renoise") / "scratch"
 RELEASED = re.compile(rf"[^/]+/{PRIVATE}/[^/]+/[^/]+")  # a track, a take and a score hash
 REPORT = "report.json"
+STEMS = "stems"
 WORK = "work"
 MAIN = "main"  # the variant of reports written before variants existed
 SETTLE_S = 3600.0  # leave anything younger than this alone (a render may be running)
@@ -404,6 +405,19 @@ def apply(data_dir: Path, chosen: Plan) -> int:
             _remove(item.path)
         freed += item.size
     return freed
+
+
+def before_render(data_dir: Path, benchmark_id: str, variant: str) -> None:
+    """A take that renders again may write into the folder it has. A stem that a release keeps
+    under a second name loses its first one here, so that the render makes a new file, and the
+    release's stays as it was (REQ-RET-09)."""
+    for folder in (data_dir / RENDERS / benchmark_id).glob(f"*/{STEMS}"):
+        report = _read_report(folder.parent) or {}
+        if folder.is_symlink() or report.get("variant") != variant:
+            continue
+        for stem in folder.glob("*.wav"):
+            if stem.lstat().st_nlink > 1:
+                stem.unlink()
 
 
 def after_render(data_dir: Path, folder: Path, policy: Retention) -> int:

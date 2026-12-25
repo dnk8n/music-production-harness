@@ -10,11 +10,10 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from mph import cli, m3u
-from mph.bench import audio, delivery, private, releases
+from mph.bench import delivery, private, releases
 from mph.bench.releases import Release
 from tests.bench import recorded
 from tests.bench.recorded import ID, Sounds
@@ -145,6 +144,20 @@ def test_what_the_playlist_names_is_still_there_after_a_newer_render_and_a_prune
     assert said in capsys.readouterr().out
 
 
+@pytest.mark.req("REQ-RET-09")
+def test_a_take_rendered_again_where_it_was_leaves_what_a_release_keeps(
+    tmp_path: Path, known: Sounds
+) -> None:
+    cfg = cfg_for(tmp_path)
+    assert deliver(tmp_path, ID, "--zip", cfg=cfg) == 0
+    (render,) = (cfg.data_dir / "renders" / ID).iterdir()
+    kept = {path: path.read_bytes() for path in listed(tmp_path) if path.name == "rain.wav"}
+    assert rendered(tmp_path, cfg, ID, "--stems", "--force-rerender") == render
+    ((stem, before),) = kept.items()
+    again = render / "stems" / "rain.wav"
+    assert again.is_file() and not again.samefile(stem) and stem.read_bytes() == before
+
+
 @pytest.mark.req("REQ-REL-12")
 def test_a_release_and_its_playlist_take_the_first_name_that_neither_has(
     tmp_path: Path, known: Sounds
@@ -235,17 +248,13 @@ def test_a_track_with_nothing_private_has_no_playlist(tmp_path: Path, known: Sou
 def test_a_kept_file_is_a_second_name_and_a_copy_where_a_disk_has_no_such_thing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    render = tmp_path / "renders" / ID / "take"
-    stem = render / "stems" / "rain.wav"
+    stem = tmp_path / "renders" / ID / "take" / "stems" / "rain.wav"
     stem.parent.mkdir(parents=True)
-    audio.write_float(stem, np.ones((4, 2)), 48000)
-    before = stem.read_bytes()
+    stem.write_bytes(b"rain")
     track = m3u.Track(stem, "Rain", group=private.STEMS)
     room = tmp_path / "releases" / ID / "private" / "renoise" / "take"
     (kept,) = private.kept(private.Stays((track,)), tmp_path, room).tracks
     assert kept.path == room / "stems" / "rain.wav" and kept.path.samefile(stem)
-    audio.write_float(stem, np.zeros((4, 2)), 48000)  # the take rendered again
-    assert kept.path.read_bytes() == before != stem.read_bytes()
 
     def none(*_: object) -> None:
         raise OSError(errno.ENOTSUP, "Operation not supported")

@@ -126,8 +126,8 @@ song is copied, since its user may go on changing the render's own.
   ones take.
 - A size counts what deleting frees: a file that has another name somewhere
   frees nothing until that one goes too.
-- mph never writes into a stem or a sound that it finds: one that is rendered
-  again is a new file, and the kept one stays as it was.
+- A take that renders again leaves them as they are: a stem that a release keeps
+  loses its name in the render's folder first, so the render makes a new file.
 - **Why:** a finished render prunes the one before (REQ-RET-01), and with it
   went the stems a release had left out of its zip. Dean asked for a list of
   "their final location" (2026-12-23), which has to be one that lasts. Acid

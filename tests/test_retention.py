@@ -182,6 +182,20 @@ def release(data: Path, digest: str, of: Path, *, take: str = "renoise", at: flo
 
 
 @pytest.mark.req("REQ-RET-09")
+def test_before_a_take_renders_again_its_kept_stems_leave_its_folder(tmp_path: Path) -> None:
+    take, other = (
+        make_render(tmp_path, digest * 16, variant=name)
+        for digest, name in (("a", "renoise"), ("b", "synth-kit"))
+    )
+    (take / "stems" / "hat.wav").write_bytes(b"h")  # no release keeps this one
+    room = release(tmp_path, take.name, take, at=LONG_AGO)
+    release(tmp_path, other.name, other, take="synth-kit", at=LONG_AGO)
+    retention.before_render(tmp_path, "BM-DRUM-01", "renoise")
+    assert [path.name for path in (take / "stems").iterdir()] == ["hat.wav"]
+    assert (room / "stems" / "kick.wav").is_file() and (other / "stems" / "kick.wav").is_file()
+
+
+@pytest.mark.req("REQ-RET-09")
 def test_the_private_files_of_a_release_go_once_a_newer_one_replaced_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

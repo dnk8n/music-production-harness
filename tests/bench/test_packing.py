@@ -193,9 +193,9 @@ def test_what_came_of_it_is_kept_for_booth(tmp_path: Path, music: Path) -> None:
     assert datetime.fromisoformat(done.at).tzinfo is not None
 
 
-def rendered(tmp_path: Path, cfg: Config, benchmark_id: str = ID) -> Path:
-    """The take's render folder, as a first listen leaves it."""
-    args = cli.build_parser().parse_args(["bench", "render", benchmark_id])
+def rendered(tmp_path: Path, cfg: Config, benchmark_id: str = ID, *how: str) -> Path:
+    """The take's render folder, as a first listen leaves it, or a render asked for ``how``."""
+    args = cli.build_parser().parse_args(["bench", "render", benchmark_id, *how])
     assert commands.dispatch(args, cfg, runner(), tmp_path) == 0
     found = (cfg.data_dir / "renders" / benchmark_id).iterdir()
     return max(found, key=lambda folder: (folder / "report.json").stat().st_mtime_ns)

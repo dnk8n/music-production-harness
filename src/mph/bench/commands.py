@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from mph import retention
 from mph.bench import bundle, feedback, jit, rerender, score
 from mph.catalogue import commands as catalogue_commands
 from mph.catalogue import db
@@ -78,6 +79,7 @@ def render_on_demand(cfg: Config, runner: Runner, home: Path) -> jit.RenderOne:
         catalogue = cfg.data_dir / db.FILENAME
         try:
             with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
+                retention.before_render(cfg.data_dir, benchmark_id, variant)
                 render.run(
                     benchmark_id,
                     cfg,
@@ -386,6 +388,7 @@ def _render_jobs(
                 skipped += 1
                 continue
             print(f"{benchmark_id} [{variant or 'first take'}]: rendering, {decision.why}")
+            retention.before_render(cfg.data_dir, benchmark_id, variant)
             try:
                 outcome = render.run(
                     benchmark_id,

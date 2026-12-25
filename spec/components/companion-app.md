@@ -56,8 +56,10 @@ to the old one are still closing.
 The app is built in four layers (ADR-0015):
 1. domain modules (`mph.catalogue`, `mph.bench`, `mph.query`) hold every
    rule: search, ratings and standings, ideas, renders, the query tools;
-2. view models (`mph.app.views`) turn domain data into what one view shows,
-   as plain data, with no HTTP and no HTML;
+2. view models (`mph.app.views`, and beside it a module for each bigger
+   group of views, such as `mph.app.sounds` and `mph.app.finalize`) turn
+   domain data into what one view shows, as plain data, with no HTTP and no
+   HTML;
 3. routes render a view model as a page or as JSON (REQ-API-01), and turn a
    form into one domain call;
 4. the browser shows the pages, and its scripts handle sound and input.
@@ -176,7 +178,11 @@ stars, tabs and lists, Escape closes what opened. The old shortcuts stay
 the selection, `l` shows lineage, Escape stops). They never act while a
 text box has focus, never take Space or Enter from a focused control, and
 `?` lists them. A link has no use for Space, so Space plays and pauses on
-one too: on the take tab just chosen, say.
+one too: on the take tab just chosen, say. In a list of sounds, ↑ and ↓ mark
+the next or the one before and move the focus to its play button, so Space
+or Enter plays it; `a` adds the marked sound to the selection, or takes it
+out again, as its + button does; `l` opens its page at its lineage. They
+leave a slider's or a list box's arrows alone.
 - **Why:** Dean works fast from the keyboard while listening. A shortcut
   that fired while typing would play, or worse rate, by accident. Choosing
   a take with the mouse leaves its tab focused, and Space there scrolled
@@ -509,9 +515,16 @@ journey changes here first, and its test changes with it.
 
 ### REQ-UX-11: Search the catalogue
 1. On Sounds, Dean searches by words and filters (role, BPM, key, form,
-   length, loudness), and the address holds the search.
-2. Each hit shows its name, pack, labels, why it matched and a play button;
-   ↑ and ↓ move through the hits, and Space plays the one marked.
+   length and loudness, each of those two from and to), and the address
+   holds the search. With nothing asked, it lists every sound by its folder
+   and name. A filter that can't be read, such as the key "purple", is named
+   beside its field, which keeps what was typed, and nothing is searched
+   (REQ-APP-13).
+2. Each hit shows its name, its folders (with its pack) or the site it was
+   fetched from, its labels, why it matched, its licence and a play button;
+   ↑ and ↓ move through the hits, and Space plays the one marked. A hit whose
+   file isn't where the catalogue last saw it says so, its play button off,
+   with the scan that finds it again (REQ-UX-03).
 3. Long results come in pages.
 4. With no catalogue yet, Sounds says to run `mph catalogue scan`.
 - **Why:** choosing samples is done by ear (REQ-BRW-02), quickly.
@@ -519,29 +532,50 @@ journey changes here first, and its test changes with it.
 
 ### REQ-UX-12: Layer a selection
 1. Dean adds hits to the selection, with + or `a`. It shows beside the
-   results on every Sounds view, and outlasts a reload.
+   list on Sounds, on a sound's page and on Made by mph, and outlasts a
+   reload. A sound's + is pressed while it is in the selection, and pressing
+   it again takes it out.
 2. "Play in order" plays them one after another. "Play together" starts
    them at once from a common start, each at its own level, looping if
-   asked.
+   asked. The player bar says what plays, and its button pauses and plays
+   them all.
 3. Stop stops them all, and Clear empties the selection.
 - **Why:** layering candidates is how to hear whether they fit
-  (REQ-BRW-02).
+  (REQ-BRW-02). A sound's page and Made by mph are where a sound mph made
+  is found, since a search lists only what the library has.
 - **Verify:** test
 
 ### REQ-UX-13: Trace a sound
 1. A sound's page shows its files, its labels and where each came from, its
-   analysis, licence and stashes, and the renders that used it, linking to
-   their takes.
-2. Its lineage tree has a play button on every step back to the source.
+   analysis, what the file says about itself (REQ-CAT-12), licence and
+   stashes, and the renders that used it, linking to their takes: a row for
+   each take, newest first, with how many of its renders used the sound. It
+   is the `sound` answer of `mph catalogue sound` and the query channel
+   (REQ-CAT-09), laid out.
+2. Its lineage tree has a play button on every step back to the source, and
+   the sounds mph made from it are listed below it.
+3. A sound that isn't on disk says so, its play button off, with the command
+   that makes it again: a scan for a sample that moved, a refresh for a
+   sound mph downloaded or made (REQ-UX-03).
 - **Why:** where a sound came from decides its licence, and so whether a
   track can be marked `licence:clear` (REQ-MST-04); the renders that used
-  it say where it has been heard.
+  it say where it has been heard. A take is rendered many times, so a row
+  for each render would bury the takes.
 - **Verify:** test
 
 ### REQ-UX-14: See what mph made
-1. Made by mph lists every derivative, newest first, with its recipe, length
-   and the stashes keeping it, each playable and linking to its sound page.
-- **Why:** the old page's tab for it didn't open (#63).
+1. Made by mph lists every derivative, newest first, with its recipe, what
+   it was made from, its length, when it was made and the stashes keeping
+   it, each playable and linking to its sound page. A recipe's settings show
+   as they were given: a number as a number, and a word, such as the Demucs
+   model or the part of a song, as a word.
+2. One that isn't on disk, because the cache was emptied and no stash keeps
+   it, says so, its play button off, with `mph catalogue refresh`, which
+   makes it again (REQ-CAT-06).
+- **Why:** the old page's tab for it didn't open (#63): it wrote every
+  setting as a number, and a song's stems are named by words. A purged cache
+  is normal (REQ-CAT-06), so a sound that is gone is a state to show, not a
+  fault.
 - **Verify:** test
 
 ### REQ-UX-15: Check health
@@ -750,23 +784,28 @@ The slice that replaces the old page also:
 
 ## Built so far
 
-Slice 1 of issue #31 (in order: 1 the frame with Projects, Project and
-Benchmark; 2 Sounds, Sound and Made by mph; 3 Inbox, Ideas, Health and the
-render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
+Slices 1 and 2 of issue #31 (in order: 1 the frame with Projects, Project
+and Benchmark; 2 Sounds, Sound and Made by mph; 3 Inbox, Ideas, Health and
+the render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with
+#79):
 - `mph app` (REQ-APP-01), `--demo` (REQ-APP-25), and the `[app]` settings
   `port` and `decode_cache_mb` (REQ-CFG-09). Until the Inbox comes, `/`
-  opens Projects, and the main navigation lists only Projects; `mph
-  catalogue browse` and `mph bench serve` still open the old page.
+  opens Projects, and the main navigation lists Projects and Sounds; `mph
+  catalogue browse` and `mph bench serve` still open the old page, whose
+  made list now shows a stem's settings as words (#63).
 - The frame (REQ-APP-05, REQ-APP-06, REQ-APP-08), the search box over
-  projects and benchmarks (REQ-APP-07; ideas and sounds join with their
-  views), the Components view (REQ-APP-11), and the Projects, Project and
-  Benchmark views with paging (REQ-APP-15).
+  projects, benchmarks and sounds, where the start of a sound's hash opens
+  its page (REQ-APP-07; ideas join with their view), the Components view
+  (REQ-APP-11), and the Projects, Project, Benchmark, Sounds, Sound and
+  Made by mph views with paging (REQ-APP-15). The demo library has a sound
+  of every kind the sound views show: found, fetched, made, kept in a
+  stash, emptied from the cache, and moved (REQ-APP-25).
 - Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
   htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
-- Journeys REQ-UX-02 to REQ-UX-06, REQ-UX-09 and REQ-UX-18 (Finalize, with
-  REQ-APP-26, out of its turn at Dean's word, 2026-12-23), each with its
-  end-to-end test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the
-  render queue (REQ-APP-20).
+- Journeys REQ-UX-02 to REQ-UX-06, REQ-UX-09, REQ-UX-11 to REQ-UX-14 and
+  REQ-UX-18 (Finalize, with REQ-APP-26, out of its turn at Dean's word,
+  2026-12-23), each with its end-to-end test; REQ-UX-07 waits for the
+  Inbox, and REQ-UX-08 for the render queue (REQ-APP-20).
 - The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the
   browser tests.
 

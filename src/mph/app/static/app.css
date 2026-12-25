@@ -320,6 +320,52 @@ td .small { display: block; }
 .problem a { color: inherit; }
 .finished { margin-top: 1.5rem; padding-top: 0.25rem; border-top: 1px solid var(--line); scroll-margin-bottom: 7rem; }
 
+/* --- sounds (REQ-UX-11 to REQ-UX-14) ---------------------------------------------------- */
+
+/* A list of sounds, with the selection beside it, or above it in a narrow window. */
+.with-selection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); gap: 1rem 1.5rem; align-items: start; }
+.found { min-width: 0; }
+.find .fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.find .field.whole { margin: 0; max-width: none; }
+.find .actions { margin: 0.25rem 0 0.75rem; }
+.sound { padding-left: 0.5rem; scroll-margin: 5rem 0 9rem; }
+.sound[data-marked] { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.sound p { margin: 0.2rem 0; }
+.sound-head { display: flex; flex-wrap: wrap; gap: 0.4rem 0.5rem; align-items: center; }
+.sound-head .name { font-weight: 600; overflow-wrap: anywhere; }
+.sound-head button, .step button { min-height: 2rem; padding: 0.2rem 0.6rem; }
+.labels { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.label { padding: 0 0.45rem; border: 1px solid var(--soft); border-radius: 4px; background: var(--panel); font-size: 0.875rem; }
+button.pick { min-width: 2.25rem; font-weight: 700; }
+button.pick[aria-pressed="true"] { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+
+.selection { position: sticky; top: 0.75rem; padding: 0 1rem 0.75rem; background: var(--panel); border: 1px solid var(--soft); border-radius: 8px; }
+.selection h2 { margin-top: 0.75rem; }
+.picked { list-style: none; margin: 0.5rem 0; padding: 0; }
+.picked-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--soft); }
+.picked-row a { overflow-wrap: anywhere; }
+.picked-row .play { min-height: 2rem; padding: 0.2rem 0.6rem; }
+.picked-row .level { grid-column: 1 / -1; display: flex; gap: 0.5rem; align-items: center; font-size: 0.875rem; color: var(--muted); }
+.picked-row .level input { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); }
+.selection .actions button { min-height: 2rem; }
+
+/* A sound's lineage: each step indented under the one it was made from. */
+.tree, .tree ul { list-style: none; margin: 0.25rem 0; padding: 0; }
+.tree ul { margin-left: 0.6rem; padding-left: 1rem; border-left: 2px solid var(--soft); }
+.tree li { padding: 0.35rem 0; }
+.step { display: inline-flex; flex-wrap: wrap; gap: 0.4rem 0.5rem; align-items: center; }
+.tree li > .small { display: block; margin-top: 0.15rem; }
+#lineage:focus { outline: none; }
+.measures { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0.5rem 0; }
+.measures dt { color: var(--muted); }
+.measures dd { margin: 0; overflow-wrap: anywhere; }
+td.where { overflow-wrap: anywhere; }
+
+@media (max-width: 52rem) {
+  .with-selection { grid-template-columns: minmax(0, 1fr); }
+  .selection { position: static; order: -1; }
+}
+
 /* --- the shortcuts list --------------------------------------------------------------- */
 
 dialog { max-width: min(30rem, calc(100vw - 2rem)); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; }

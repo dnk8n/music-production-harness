@@ -7,6 +7,8 @@
 
 ``mph catalogue sound`` is here too: the ``sound`` tool's answer, laid out
 for people (REQ-CAT-09), so Dean and Claude see the same facts (REQ-QRY-03).
+Its words for a sound's format and chunks are ``sound_words``', which Booth's
+Sound page says too.
 """
 
 from __future__ import annotations
@@ -22,15 +24,14 @@ from pathlib import Path
 from typing import IO, Any
 
 from mph import config
-from mph.catalogue.names import SHARP_NAMES
 from mph.proc import Runner
 from mph.query import Unanswerable, answers, mcp, tools
 from mph.query.answers import Library
+from mph.query.sound_words import CHUNK_NAMES, chunk_lines, described, value
 
 SERVER_NAME = "mph"
 SHOWN_VALUE = 80  # characters of a label or tag shown; --json has them whole
 NAME_WIDTH = 9  # room for most label names; longer ones (catalogue_number) widen it
-CHUNK_NAMES = ("acid", "smpl", "inst", "basc", "picture", "skipped")
 CHECKOUT = Path(__file__).resolve().parents[3]  # src/mph/query/commands.py -> the repo
 SERVE_HINT = (
     "mph mcp serve speaks MCP on stdin and stdout, for Claude Code to start. "
@@ -143,7 +144,7 @@ def render_sound(answer: dict[str, Any]) -> str:
     """The ``sound`` answer as text: every label with where it came from and how
     sure it is, then files, what the file says about itself, analysis, download
     and renders."""
-    lines = [answer["hash"], f"  {_format(answer)}"]
+    lines = [answer["hash"], f"  {described(answer)}"]
     if answer["probe_error"]:
         lines.append(f"  unreadable: {answer['probe_error']}")
     lines.append("files:")
@@ -163,7 +164,7 @@ def render_sound(answer: dict[str, Any]) -> str:
         if found["error"]:
             lines.append(f"{head}failed: {found['error']}")
             continue
-        facts = ", ".join(f"{k} {_value(v)}" for k, v in sorted(found["features"].items()))
+        facts = ", ".join(f"{k} {value(v)}" for k, v in sorted(found["features"].items()))
         lines += textwrap.wrap(head + facts, width=100, subsequent_indent="    ")
     lines += _provenance(answer)
     return "\n".join(lines)
@@ -184,85 +185,8 @@ def _inside(found: dict[str, Any] | None) -> list[str]:
     lines = [f"{head}:" if tags or any(k in found for k in CHUNK_NAMES) else f"{head}: nothing"]
     width = max((len(key) for key in tags), default=0)
     lines += [f"  {key:{width}}  {_clip(' '.join(str(v).split()))}" for key, v in tags.items()]
-    lines += [f"  {line}" for line in _chunk_lines(found)]
+    lines += [f"  {line}" for line in chunk_lines(found)]
     return lines
-
-
-def _chunk_lines(found: dict[str, Any]) -> list[str]:
-    lines = [
-        render(found[name])
-        for name, render in (
-            ("acid", _acid),
-            ("basc", _apple_loop),
-            ("smpl", _sampler),
-            ("inst", _instrument),
-            ("picture", _picture),
-        )
-        if found.get(name)
-    ]
-    return lines + [f"skipped {item}" for item in found.get("skipped", [])]
-
-
-def _acid(acid: dict[str, Any]) -> str:
-    kind = "one-shot" if acid["one_shot"] else "loop"
-    meter = "/".join(str(n) for n in acid["meter"])
-    root = f", root {_note(acid['root_note'])}" if acid["root_note"] is not None else ""
-    return f"ACID: {kind}, {acid['beats']} beats in {meter} at {acid['tempo']:g} BPM{root}"
-
-
-def _apple_loop(basc: dict[str, Any]) -> str:
-    kind = "one-shot" if basc["one_shot"] else "loop"
-    meter = "/".join(str(n) for n in basc["meter"])
-    return (
-        f"Apple Loop: {kind}, {basc['beats']} beats in {meter}, "
-        f"root {_note(basc['root_note'])}, scale {basc['scale']}"
-    )
-
-
-def _sampler(smpl: dict[str, Any]) -> str:
-    loops = "".join(f", {_loop(loop)}" for loop in smpl["loops"])
-    return f"sampler: unity note {_note(smpl['unity_note'])} {smpl['cents']:+g} cents{loops}"
-
-
-def _instrument(inst: dict[str, Any]) -> str:
-    low, high = inst["notes"]
-    loops = "".join(f", {_loop(inst[k])}" for k in ("sustain", "release") if inst[k])
-    return (
-        f"instrument: base note {_note(inst['base_note'])} {inst['detune']:+d} cents, "
-        f"notes {_note(low)} to {_note(high)}{loops}"
-    )
-
-
-def _picture(picture: dict[str, Any]) -> str:
-    size = f" {picture['width']}x{picture['height']}" if picture["width"] else ""
-    return f"cover art: {picture['codec'] or 'a picture'}{size} (not kept)"
-
-
-def _note(number: int) -> str:
-    """MIDI 60 -> 'C4 (60)'."""
-    return f"{SHARP_NAMES[number % 12]}{number // 12 - 1} ({number})"
-
-
-def _loop(loop: dict[str, Any]) -> str:
-    return f"loop {loop['start']}-{loop['end']} {loop['mode']}"
-
-
-def _format(answer: dict[str, Any]) -> str:
-    parts = [
-        answer["origin"],
-        answer["container"] or "?",
-        f"{answer['sample_rate']} Hz" if answer["sample_rate"] else "",
-        f"{answer['bit_depth']}-bit" if answer["bit_depth"] else "",
-        f"{answer['channels']} ch" if answer["channels"] else "",
-        f"{answer['duration_s']:.1f} s" if answer["duration_s"] is not None else "",
-    ]
-    return ", ".join(p for p in parts if p)
-
-
-def _value(value: object) -> str:
-    if isinstance(value, float):
-        return f"{value:.2f}".rstrip("0").rstrip(".")
-    return value if isinstance(value, str) else json.dumps(value)
 
 
 def _provenance(answer: dict[str, Any]) -> list[str]:

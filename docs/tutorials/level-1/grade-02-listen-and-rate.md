@@ -132,9 +132,9 @@ Back, Forward and Reload work, and a link someone sends you opens the same
 take with its rating form ready (REQ-APP-05, REQ-UX-06). Agents send you
 links like these when a take needs your ear.
 
-**Coming** in Booth (issue #31): an Inbox of what needs you, the Sounds,
-Ideas, Health and "Made by mph" views, rendering from the page, and rating
-by keyboard alone.
+Booth's Sounds view, for your sample library, is in [grade 4](grade-04-your-sounds.md).
+**Coming** in Booth (issue #31): an Inbox of what needs you, the Ideas and
+Health views, rendering from the page, and rating by keyboard alone.
 
 ## You can now
 

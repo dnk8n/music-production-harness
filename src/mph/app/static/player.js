@@ -3,7 +3,9 @@
 // only the view above it is swapped. Its switches, "Match loudness" and
 // "Keep the playhead" (REQ-FBK-01), are kept in the browser (REQ-APP-04).
 // It computes no domain fact (REQ-APP-02): each play button carries the
-// volume to play at, matched and plain, worked out by mph.
+// volume to play at, matched and plain, worked out by mph. It also plays a
+// selection of sounds (REQ-UX-12): one after another, or all at once from a
+// common start, each at the level Dean set.
 
 const KEY = "booth.player";
 
@@ -34,8 +36,13 @@ export function itemOf(element) {
   };
 }
 
+const LEAD = 0.1; // seconds from pressing "Play together" to the common start
+
 export class BoothPlayer extends HTMLElement {
   #from = null; // where the take loading starts, when it keeps the moment
+  #list = null; // sounds played one after another: { items, at, loop }
+  #layer = null; // sounds played together: { context, sources, gains, started, length, loop, label }
+  #ticking = 0;
 
   connectedCallback() {
     if (this.audio) return; // moved, not new
@@ -69,10 +76,16 @@ export class BoothPlayer extends HTMLElement {
     });
     this.audio.addEventListener("play", () => this.#state());
     this.audio.addEventListener("pause", () => this.#state());
-    this.audio.addEventListener("ended", () => this.#state());
+    this.audio.addEventListener("ended", () => this.#next());
   }
 
-  get playing() { return Boolean(this.current) && !this.audio.paused; }
+  get playing() {
+    if (this.#layer) return this.#layer.context.state === "running";
+    return Boolean(this.current) && !this.audio.paused;
+  }
+
+  // Whether it holds anything: one sound, a list of them, or a layer.
+  get holds() { return Boolean(this.current || this.#layer); }
 
   // Where the player is: for a take still loading, where it will start.
   get time() { return this.#from ?? (this.audio.currentTime || 0); }
@@ -81,13 +94,127 @@ export class BoothPlayer extends HTMLElement {
 
   // Play ``item``. The same thing again pauses or resumes it.
   play(item) {
-    if (this.current && this.current.src === item.src) {
+    if (this.current && this.current.src === item.src && !this.#list) {
       this.toggle();
       return;
     }
+    this.#endLayer();
+    this.#list = null;
     this.#load(item);
     this.audio.play().catch(() => this.#state());
     this.#state();
+  }
+
+  // Play ``items`` one after another, each at its own level, and from the
+  // first again after the last while ``loop`` (REQ-UX-12).
+  playInOrder(items, loop) {
+    if (!items.length) return;
+    this.#endLayer();
+    this.#list = { items, at: 0, loop };
+    this.#playListed();
+  }
+
+  #playListed() {
+    const { items, at } = this.#list;
+    const item = items[at];
+    this.#load({ ...item, label: `${item.label} (${at + 1} of ${items.length})`, group: "", key: item.key });
+    this.audio.play().catch(() => this.#state());
+    this.#state();
+  }
+
+  // After a sound plays to its end: the next one in the list, if any.
+  #next() {
+    const list = this.#list;
+    if (list && (list.at + 1 < list.items.length || list.loop)) {
+      list.at = (list.at + 1) % list.items.length;
+      this.#playListed();
+      return;
+    }
+    this.#list = null;
+    this.#state();
+  }
+
+  // Play ``items`` at once, from a common start, each at its own level, and
+  // round again while ``loop``. The sounds are fetched and decoded first, so
+  // they all start on time. The bar follows the audio's own state: Firefox
+  // starts it suspended and lets it run a moment later.
+  async playTogether(items, loop, label) {
+    if (!items.length) return;
+    this.stop();
+    const context = new AudioContext();
+    const layer = { context, sources: [], gains: new Map(), started: 0, length: 0, loop, label };
+    this.#layer = layer;
+    context.addEventListener("statechange", () => {
+      if (this.#layer === layer) this.#state();
+    });
+    this.#say({ label: `Loading ${label}…` });
+    this.#state();
+    let buffers;
+    try {
+      buffers = await Promise.all(items.map(async (item) => {
+        const response = await fetch(item.src);
+        if (!response.ok) throw new Error(`${item.label} isn't on disk now`);
+        return context.decodeAudioData(await response.arrayBuffer());
+      }));
+    } catch (error) {
+      if (this.#layer === layer) this.stop();
+      throw error;
+    }
+    if (this.#layer !== layer) return; // stopped while loading
+    layer.started = context.currentTime + LEAD;
+    layer.length = Math.max(...buffers.map((buffer) => buffer.duration));
+    let left = items.length;
+    items.forEach((item, at) => {
+      const gain = context.createGain();
+      gain.gain.value = item.level;
+      gain.connect(context.destination);
+      const source = context.createBufferSource();
+      source.buffer = buffers[at];
+      source.loop = loop;
+      source.connect(gain);
+      source.addEventListener("ended", () => {
+        left -= 1;
+        if (!left && this.#layer === layer) this.stop();
+      });
+      source.start(layer.started);
+      layer.sources.push(source);
+      layer.gains.set(item.key, gain);
+    });
+    this.#say({ label: loop ? `${label}, looping` : label });
+    this.#ticking = setInterval(() => this.#tick(), 250);
+    this.#state();
+  }
+
+  // A sound's level, changed while it plays.
+  level(key, level) {
+    const gain = this.#layer?.gains.get(key);
+    if (gain) gain.gain.value = level;
+    if (this.#list) {
+      for (const item of this.#list.items) if (item.key === key) item.level = level;
+    }
+    if (this.current?.key === key && this.current.level !== undefined) {
+      this.current.level = level;
+      this.#level();
+    }
+  }
+
+  // Loop the sounds playing together, or the list, from now on.
+  loop(on) {
+    if (this.#list) this.#list.loop = on;
+    if (!this.#layer) return;
+    this.#layer.loop = on;
+    for (const source of this.#layer.sources) source.loop = on;
+  }
+
+  #endLayer() {
+    const layer = this.#layer;
+    if (!layer) return;
+    this.#layer = null;
+    clearInterval(this.#ticking);
+    for (const source of layer.sources) {
+      try { source.stop(); } catch { /* not started yet */ }
+    }
+    layer.context.close().catch(() => {});
   }
 
   // Put ``item`` in the player, ready to play from where it starts.
@@ -117,12 +244,19 @@ export class BoothPlayer extends HTMLElement {
   }
 
   toggle() {
+    if (this.#layer) {
+      const { context } = this.#layer;
+      (context.state === "running" ? context.suspend() : context.resume()).then(() => this.#state());
+      return;
+    }
     if (!this.current) return;
     if (this.audio.paused) this.audio.play().catch(() => this.#state());
     else this.audio.pause();
   }
 
   stop() {
+    this.#endLayer();
+    this.#list = null;
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
@@ -156,10 +290,19 @@ export class BoothPlayer extends HTMLElement {
 
   #level() {
     if (!this.current) return;
-    this.audio.volume = Math.min(1, this.switches.match ? this.current.matched : this.current.plain);
+    const level = this.current.level ?? (this.switches.match ? this.current.matched : this.current.plain);
+    this.audio.volume = Math.min(1, level);
   }
 
   #tick() {
+    const layer = this.#layer;
+    if (layer) { // how far the sounds playing together are, round again while they loop
+      const gone = Math.max(0, layer.context.currentTime - layer.started);
+      this.timeText.textContent = clock(layer.loop && layer.length ? gone % layer.length : gone);
+      this.lengthText.textContent = clock(layer.length);
+      this.seek.disabled = true;
+      return;
+    }
     const length = Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
     this.timeText.textContent = clock(this.time);
     this.lengthText.textContent = clock(length);
@@ -169,9 +312,9 @@ export class BoothPlayer extends HTMLElement {
   }
 
   #state() {
-    const playing = Boolean(this.current) && !this.audio.paused;
-    this.toggleButton.disabled = !this.current;
-    this.stopButton.disabled = !this.current;
+    const playing = this.playing;
+    this.toggleButton.disabled = !this.holds;
+    this.stopButton.disabled = !this.holds;
     this.toggleButton.setAttribute("aria-label", playing ? "Pause" : "Play");
     this.toggleButton.firstElementChild.textContent = playing ? "❚❚" : "▶";
     this.mark();

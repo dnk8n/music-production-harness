@@ -42,9 +42,9 @@ in the thread that already owns it.
    share, after terms whose wording Dean approves.
 4. **#31** Booth's next two slices: Sounds (the Sounds, Sound and Made by
    mph views, which take over from the old page's sample browser, and with
-   it the derivatives view whose fault #63 found), then the Inbox (with
-   Ideas, Health and the render queue), including **#112**, which has the
-   Inbox say when a release, stems or covers are ready. Booth is the
+   it the derivatives view whose fault #63 found: slice 2, 2026-12-25), then
+   the Inbox (with Ideas, Health and the render queue), including **#112**,
+   which has the Inbox say when a release, stems or covers are ready. Booth is the
    catalogue and benchmark site rebuilt as mph's local companion app, a
    prerequisite for #79: much easier to navigate, with a robust
    architecture and standard UI practice. The spec codifies its user
@@ -55,7 +55,11 @@ in the thread that already owns it.
    is built in six slices, one PR each; the spec's "Built so far" says which
    are done. Slice 1 (2026-12-18): `mph app`, the frame, and the Projects,
    Project and Benchmark views. Finalize came out of its turn, at Dean's
-   word (2026-12-23).
+   word (2026-12-23). Slice 2 (2026-12-25): Sounds, a sound's page and Made
+   by mph, with the selection beside them that plays sounds in order or
+   together; #63's fault is fixed on the old page too. Once #110, #107 and
+   #111 are in, a sound's page also marks an edited sound as the user's to
+   share (REQ-UX-13).
 5. **#79** Slice 4, more parts for tracks made from briefs, once Dean has
    rated the free remix's four blocks and Acid clave: parts from the free
    remix (its fitted 909 kit, its mix); more bass lines, since the parts

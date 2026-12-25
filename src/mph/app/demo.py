@@ -2,8 +2,9 @@
 library for `mph app --demo`, the tests and the pictures in the docs.
 
 ``make`` writes it into a folder it is given: two projects with scores, takes
-with reports and audio, sounds in a catalogue, ratings and ideas, and one
-benchmark only "another branch" rendered. Everything is made up, the audio
+with reports and audio, sounds in a catalogue (``demo_sounds`` adds what the
+sound views show), ratings and ideas, and one benchmark only "another branch"
+rendered. Everything is made up, the audio
 included, and lives under that folder, so the demo never reads or writes the
 real catalogue, data folder or sources. Its runner only pretends: Renoise
 "opens" a song, and what a release needs is stood in for (``demo_release``).
@@ -26,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from mph import config, jpeg
-from mph.app import views
+from mph.app import demo_sounds, views
 from mph.app.demo_release import HERE, Tools
 from mph.bench import feedback, projects, releases
 from mph.bench.kit import OWN
@@ -101,6 +102,11 @@ class Demo:
     runner: DemoRunner
     cfg: config.Config
     home: Path
+
+    def sounds(self) -> demo_sounds.Sounds:
+        """Its loops, download, song, stems, trims and moved sample."""
+        with self.lib.connect() as conn:
+            return demo_sounds.found(conn)
 
 
 # --- made-up sounds --------------------------------------------------------------------
@@ -484,6 +490,16 @@ def make(
     lib, settings = made.lib, made.settings
     with lib.connect() as conn:
         kit = _sounds(root, conn)
+        demo_sounds.add(
+            conn,
+            kit,
+            folder=root / "sounds",
+            data_dir=lib.data_dir,
+            source=SOURCE,
+            rate=RATE,
+            wav=_wav,
+            hit=_drum,
+        )
         _more_sounds(conn, sounds)
         conn.commit()
     _drums(root / "projects" / "demo-drums", lib.renders, kit)
@@ -505,6 +521,7 @@ def opened(root: Path, pace: Callable[[], object] = lambda: None) -> Demo:
     library = views.Library(root / "data" / db.FILENAME, root / "data")
     with library.connect() as conn, conn:
         conn.execute("UPDATE source SET location = ? WHERE id = ?", (str(root / "sounds"), SOURCE))
+        demo_sounds.reopened(conn, library.data_dir)
     own = {"paths": {"data_dir": str(root / "data")}, "release": {"artist": ARTIST}}
     cfg, home = config.parse(config.deep_merge(config.defaults(), own)), root / "home"
     return Demo(

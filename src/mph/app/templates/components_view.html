@@ -60,6 +60,22 @@
   {% endfor %}
 </section>
 
+<section aria-labelledby="c-sounds"><h2 id="c-sounds">Sounds</h2>
+  {% set found = view.sounds %}
+  <div class="with-selection">
+    <div class="found">
+      <div class="find"><div class="fields">{% for f in found.filters %}{{ ui.filter(f) }}{% endfor %}</div></div>
+      <h3>Sounds found</h3>
+      {{ ui.sound_list(found.hits, "Made-up sounds", live=false) }}
+      <h3>Sounds mph made</h3>
+      {{ ui.made_list(found.made, "Made-up sounds mph made", "c-made", live=false) }}
+      <h3>A lineage</h3>
+      {{ ui.lineage(found.lineage, "c-cut", live=false) }}
+    </div>
+    {{ ui.selection(found.picked, "c-selection") }}
+  </div>
+</section>
+
 <section aria-labelledby="c-lists"><h2 id="c-lists">Lists</h2>
   {{ ui.history(view.history, view.rated, 3) }}
   {{ ui.idea_list(view.ideas, "Ideas") }}

@@ -153,6 +153,8 @@ The finished file says who made it, for a DJ's player. The artist is yours to se
 a release, with a cover drawn from the track and the text for its Bandcamp page, press
 **Finalize** beside its take in Booth
 ([the step after](../../../docs/tutorials/level-1/grade-06-a-whole-track.md#8-release-it)).
+Either way its recordings stay on your computer, with the stems of the 24 voices that play
+them, and a playlist beside the release names them (REQ-REL-11, REQ-REL-12).
 
 For another one, change the brief (another `seed`, a pinned part, a knob)
 and run `uv run mph assemble acid-clave`. Level 1's

@@ -92,12 +92,18 @@ from the thread".
   should render. A passed take with nothing changed is skipped (REQ-BEN-14).
 - Render trials: without `--stems` a render is its master alone (REQ-BEN-26).
   Dean, 2026-12-23: "except for final delivery don't render stems/parts because
-  they are so time consuming." `--stems` is for a benchmark's own measurements;
-  a finished track is rendered in full once, by `uv run mph deliver BM-ID
-  [--variant TAKE]`, which stops if a check fails, tags the file for a CDJ and saves
-  the bundle in `~/Documents` (REQ-MST-02), or with `--zip` everything a release needs
-  (REQ-REL-01), as Finalize in Booth does. What Dean typed there is in
-  `data_dir/releases/<id>/`: it is Dean's, so read it but never change it. `mph cover ID
+  they are so time consuming." `--stems` is for a benchmark's own measurements, and
+  for when Dean asks. `uv run mph deliver BM-ID [--variant TAKE]` hands over the render
+  Dean heard, with no new one when nothing has changed: it stops if a check fails, tags
+  the file for a CDJ and saves it in `~/Documents` with what made it (REQ-MST-02), or
+  with `--zip` everything a release needs (REQ-REL-01), as Finalize in Booth does.
+- A release leaves out every recording and its stem, and a playlist beside it says where
+  they are (REQ-REL-11, REQ-REL-12). Never put one back in, or send one to anybody; a zip
+  made before #110 was built has them inside. Only Dean can say that an edited sound may be
+  passed on: never run `mph catalogue share REF --agree`, nor press "I agree" in Booth.
+- What Dean typed for a release is in `data_dir/releases/<id>/`: it is Dean's, so read it
+  but never change it. Its `private/` folder holds the stems and songs that releases left
+  on the Mac, as second names of the renders' own files where the disk can. `mph cover ID
   --offer` opens a pull request from Dean's GitHub login, so only when Dean asked for it.
 - Two scripts measure Renoise masters, with Renoise closed and this code's bridge
   installed: `scripts/renoise_master.py BM-ID` finds the Bus Compressor's threshold
@@ -149,8 +155,8 @@ from the thread".
     a SuperCollider take peaks near twice that, with three 10-channel work
     files;
   - Acid clave, 38 voices over 5:30 at 48 kHz, peaks near 11.4 GB in full and
-    keeps 5, and `mph deliver` puts as much again in its bundle. A render in
-    SuperCollider that the disk has no room for says so before it starts
+    keeps 5. A release with its stems adds those of its 14 synths (1.8 GB unpacked).
+    A render in SuperCollider that the disk has no room for says so before it starts
     (REQ-TRK-06);
   - estimate from the newest render folder of the same benchmark.
 - A mac-check of a branch older than PR #62 leaves about 2.5 GB in

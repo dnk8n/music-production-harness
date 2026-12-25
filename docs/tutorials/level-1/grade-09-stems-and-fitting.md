@@ -60,13 +60,26 @@ recipe: a stem, a trim. Derivatives live in the cache and can be made
 again at any time, so the cache is safe to clear. A **stash** keeps the
 ones you chose out of cache purges. `lineage` shows how a sound was made.
 
+A recording stays out of the releases you make, because it isn't yours to pass on
+([grade 6, step 8](grade-06-a-whole-track.md#8-release-it)). An edit can make something of
+your own from it, and only you can judge when it has:
+
+```sh
+uv run mph catalogue share HASH            # how it was made, and the terms
+uv run mph catalogue share HASH --agree    # it is yours to share
+uv run mph catalogue share                 # everything you marked
+```
+
+The mark holds for that one sound, not for what it was made from or what is made from
+it, and `--take-back` ends it.
+
 ```sh
 uv run mph catalogue purge-cache    # delete cached derivatives; stashes stay
 uv run mph catalogue refresh        # make missing derivatives again from their recipes
 ```
 
 More: the words in the [glossary](../../../spec/glossary.md), and
-REQ-CAT-06 in
+REQ-CAT-06 and REQ-CAT-13 in
 [catalogue.md](../../../spec/components/catalogue.md#req-cat-06-provenance-and-non-destructive-refresh).
 
 ## 4. Play bars of a recording in a score
@@ -131,10 +144,11 @@ uv run mph prune --list
 
 `status` shows how much the renders use and what can be freed. `prune`
 lists what it would delete (older renders, leftover work files, cache
-entries no render uses) and deletes nothing until you add `--yes`. It only
-ever deletes what mph can make again, but cached stems take minutes of
-Demucs to make again, so read the list first. An older render keeps its
-`report.json`, so its measurements and ratings stay.
+entries no render uses, the recordings' stems that an older release kept)
+and deletes nothing until you add `--yes`. It only ever deletes what mph
+can make again, but cached stems take minutes of Demucs to make again, so
+read the list first. An older render keeps its `report.json`, so its
+measurements and ratings stay.
 
 The `[retention]` table in your config sets how much is kept:
 `keep_renders` (whole renders kept per take, 1 by default), `keep_chance`

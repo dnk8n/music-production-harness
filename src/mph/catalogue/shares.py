@@ -19,7 +19,7 @@ from mph.catalogue.scanner import utc_now
 
 TERMS = (
     "I have changed this sound, and I judge that passing it on by itself breaks no copyright "
-    "and no licence. That judgement is mine, and mph and the people who make it aren't "
+    "and no licence. That judgement is mine, and mph and the people who make it are not "
     "responsible for what I do with it."
 )
 

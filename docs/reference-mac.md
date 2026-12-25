@@ -88,7 +88,7 @@ What the labels can be trusted for:
 | `scripts/renoise_master.py` on it, three thresholds and three boosts | 39 minutes (2026-12-23) | |
 | The 2-minute BM-MST-01 in Renoise | under 2 minutes as a trial, 6 in full (2026-12-23) | |
 | The 5.5-minute Acid clave in SuperCollider (38 voices), in full | 10 minutes in a cloud copy with 4 cores (2026-12-23) | peaks near 11.4 GB, keeps about 5 GB, and its bundle as much again |
-| Its release, once it is rendered: `mph deliver --zip` | 41 seconds with its 38 stems, 14 without (2026-12-23) | a zip of 1.2 GB, or 0.4 GB |
+| Its release, once it is rendered: `mph deliver --zip`, when its recordings still went into it (REQ-REL-11) | 41 seconds with its 38 stems, 14 without (2026-12-23) | a zip of 1.2 GB, or 0.4 GB |
 
 Renoise renders this fast only when it's awake: started in the background
 with nobody at the Mac, macOS put it in App Nap, and each full-length

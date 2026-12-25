@@ -499,6 +499,35 @@ another site: no button in it had ever worked there, a rating's neither. Every b
 had run in Chrome. They run in Chrome, Firefox and Safari's engine now (REQ-APP-17,
 REQ-APP-23).
 
+## 2026-12-25: a release holds only what may be passed on
+
+Dean looked at Finalize on 2026-12-23 and answered with a list before merging it. The first
+three things on it are built. A project that somebody changed by hand, coming back as a new
+version of itself (#108), and a notice in the Inbox when long work is ready (#112) come later.
+
+**Recordings stay home** (#110). "External sounds and stems from external sounds (freesound
+and private samples) are always private and never for sending to anyone." The first release of
+Acid clave had all of them inside. A release is sorted voice by voice now: what mph
+synthesised goes in, and a recording stays, its stem and a Renoise song that holds it too,
+whatever its licence says. Dean asked for "a manifest (maybe M3U8 playlist format using all
+useful features) of their final location (alongside, not inside, the zip)", so a playlist lies
+beside it that a player opens (REQ-REL-11, REQ-REL-12). A stem goes when a newer render is
+done, so a release keeps a second name for each file it lists, which takes no room until then
+(REQ-RET-09).
+
+**Stems wait to be asked for** (#107). A delivery is the render Dean has just heard, with none
+in between. Stems are a box in the form, or "Render stems" where a take's parts are listed,
+which runs beside the page like any long work (REQ-MST-02, REQ-UX-03). In a cloud copy Acid
+clave's zip took 20 seconds and 218 MB that way; with every stem and every recording in it, it
+had been 1.2 GB, after a render of ten minutes.
+
+**An edit can be the user's own** (#111). "It is up to the user to be honest": a sound edited in
+mph can be marked as the user's to share, once they agree that the judgement is theirs. The
+mark holds for that one sound, can be taken back, and is never made by an agent (REQ-CAT-13).
+Trying it with sounds that can't be marked showed that a trim that cuts nothing off gave the
+same file back, so the sound was recorded as made from itself, and its lineage had no end. Such
+an edit is refused now (REQ-CAT-06).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

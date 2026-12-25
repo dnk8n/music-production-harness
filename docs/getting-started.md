@@ -173,9 +173,9 @@ playing it out on club gear, at about -11 LUFS with true peaks under
 streaming one.
 
 Without Renoise you get its `supercollider` take, which mph
-masters itself to the same loudness (REQ-MST-08). In full, stems and checks and
-all, that took about 3 minutes on Dean's Mac from the clone to the file in
-Documents, Python's packages included. With Renoise
+masters itself to the same loudness (REQ-MST-08). With all of its stems and every
+check that took about 3 minutes on Dean's Mac from the clone to the file in
+Documents, Python's packages included, and it takes less without. With Renoise
 and Surge XT you also get its Renoise takes: `renoise` (the club master,
 with Dean's Surge XT voices), `club-glued` (the same with a compressor before
 the limiter), `streaming` (-14 LUFS) and `as-written` (the parts as written, for
@@ -188,9 +188,11 @@ with the checks a master can answer (its loudness, its true peaks, nothing
 clipped, a mono low end) and a line on its shape. `--stems` renders the take in
 full: each voice alone too, and every check (timing to the millisecond, swing,
 chokes, a second render that must match bit for bit, leaving out any sound that
-plays by chance). `mph deliver` does that once, at the end, and refuses a track that
-fails (REQ-BEN-26, REQ-MST-02). Each command prints its measurements and where the
-files are.
+plays by chance). `mph deliver` hands over the take you heard, with no new render
+when nothing has changed since, and refuses one that fails a check. It takes
+`--stems` too, and in Booth **Render stems** makes them on a take's page
+(REQ-BEN-26, REQ-MST-02, REQ-UX-03). Each command prints its measurements and where
+the files are.
 
 ### Then the rest
 
@@ -265,12 +267,17 @@ uv run mph bench export BM-LTFS-05 --render c30ef53ad294e80f   # any render stil
 uv run mph bench export BM-LTFS-05 --audio-only           # just each take's AIFF
 ```
 
-A finished track is delivered instead, which saves the same bundle once every
-check has passed, with its file named for its title and tagged for a DJ's player:
+A copy is for you, and has everything in it. A finished track is delivered instead,
+which is for others: its file is named for its title and tagged for a DJ's player, and
+goes with as much of that bundle as may be passed on.
 
 ```sh
 uv run mph deliver BM-LTFS-05
 ```
+
+Any recording the take plays, from Freesound or from your own library, isn't yours to
+pass on by itself. So it stays on your computer, with its stem, and a playlist beside
+the delivery says where each one is (REQ-REL-11, REQ-REL-12).
 
 What the file says about itself comes from `[release]` in the project's
 `project.toml`, then `[release]` in your config, where your artist name, label
@@ -284,7 +291,7 @@ the text for its Bandcamp page ready with every sound credited, and saves all of
 zip (REQ-UX-18;
 [the tutorial](tutorials/level-1/grade-06-a-whole-track.md#8-release-it)).
 
-A bundle holds the take as it was made (the AIFF, its master, its stems if it was
+A copy's bundle holds the take as it was made (the AIFF, its master, its stems if it was
 rendered in full, each sound alone, its report), what made it, and what it takes to
 change it (REQ-FBK-09):
 
@@ -392,6 +399,7 @@ see only your own. `uv run mph status` shows your setup on one screen.
 | Copies of takes you saved | `~/Documents`, or where you chose | you |
 | Catalogue, ratings and ideas | `<data_dir>/catalogue.sqlite` | you: back it up |
 | What you typed for a release, your picture and the covers drawn | `<data_dir>/releases/` | you: back it up |
+| The stems and songs that a release left on this computer | `<data_dir>/releases/<id>/private/` | mph; only those of the newest release of each take |
 | Downloads, cache, stashes, mph's copy of Setart | `<data_dir>/downloads/`, `cache/`, `stashes/`, `setart/` | mph; rebuildable |
 | Renders and their reports | `<data_dir>/renders/` | mph; only the newest of each take |
 | Renoise jobs and scratch songs | `<data_dir>/renoise/` | mph; throwaway |

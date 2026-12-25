@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlencode
 
 from mph import retention
+from mph.app.jobs import Work
 from mph.bench import feedback, ideas, listening, projects, ratings, releases, score
 from mph.catalogue import db, provenance
 
@@ -529,6 +530,7 @@ class SoundRow:
 
 # What makes something a take needs again, when it isn't on disk (REQ-UX-03).
 RENDER = "render"  # the render made it: rendering the take again makes it again
+STEMS = "stems"  # as RENDER, where the page has a button that renders all of the take
 SCAN = "scan"  # a sample in Dean's library: scanning finds it, if it moved
 REFRESH = "refresh"  # a sound mph downloaded or made: refreshing makes it again
 
@@ -539,8 +541,19 @@ class Gone:
     makes it again (REQ-UX-03); "" when this checkout can't."""
 
     key: str  # RENDER, SCAN or REFRESH
-    said: str  # "2 sounds and a part aren't on disk now. Render the take again to make them:"
+    said: str  # "2 sounds aren't on disk now. Render the take again to make them:"
     command: str
+
+
+@dataclass(frozen=True, slots=True)
+class Stems:
+    """Why a take's parts can't all be heard, or are an older render's, and the button that
+    renders them (REQ-UX-03, step 6)."""
+
+    said: str
+    button: str = ""  # "Render stems", or "" when this checkout can't
+    work: Work | None = None  # how it goes
+    failed: str = ""  # why the last try made none
 
 
 @dataclass(frozen=True, slots=True)
@@ -639,7 +652,8 @@ class TakePanel:
     history: tuple[HistoryLine, ...] = ()
     earlier: int = 0  # ratings not shown
     missing: Gone | None = None  # its audio isn't on disk: never rendered, or pruned
-    gone: tuple[Gone, ...] = ()  # sounds and parts that aren't on disk now
+    stems: Stems | None = None
+    gone: tuple[Gone, ...] = ()  # sounds that aren't on disk now
     finalize: str = ""  # where it is made into a release (REQ-UX-18), if it can be
 
     @property
@@ -929,8 +943,8 @@ def _panel(
         history,
         earlier,
         missing,
-        _gone(sounds, report, _render(bench, take, again=True, parts=True), pruned=pruned),
-        finalize,
+        gone=_gone(sounds, report, _render(bench, take, again=True, parts=True), pruned=pruned),
+        finalize=finalize,
     )
 
 
@@ -1016,53 +1030,52 @@ def _render(
     """The command that renders a take, or "" when this checkout can't: its
     score isn't here, or no longer makes it. A take that was rendered is
     skipped unless something changed since (REQ-BEN-14), so making its files
-    again needs ``--force-rerender``. Its ``parts`` need ``--stems``, which is
-    enough for a trial, since it never had them (REQ-BEN-26)."""
+    again needs ``--force-rerender``. Without ``--stems`` that takes the
+    ``parts`` it has away (REQ-BEN-26)."""
     if not take.get("in_checkout", True) or take["state"] == feedback.RETIRED:
         return ""
     in_full = " --stems" if parts else ""
-    tried = parts and bool((take["report"] or {}).get("trial"))
-    forced = " --force-rerender" if again and not tried else ""
+    forced = " --force-rerender" if again else ""
     return f"mph bench render {bench['id']} --variant {take['name']}{in_full}{forced}"
 
 
-def _count(n: int, thing: str) -> str:
+def count(n: int, thing: str) -> str:
     return f"a {thing}" if n == 1 else f"{n} {thing}s"
+
+
+def sentence(words: str) -> str:
+    return f"{words[0].upper()}{words[1:]}"
+
+
+def by_chance(voices: Sequence[str]) -> str:
+    """What to know before rendering a take again that plays by chance (REQ-RET-08)."""
+    plays = "voice plays" if len(voices) == 1 else "voices play"
+    return (
+        f"The {listed(voices)} {plays} by chance, so a new render is a new performance, in place"
+        " of this one: save a copy first to keep it."
+    )
 
 
 def _gone(
     rows: Sequence[SoundRow], report: Mapping[str, Any], command: str, *, pruned: bool
 ) -> tuple[Gone, ...]:
-    """The sounds and parts a rendered take needs that aren't on disk now, by
-    what makes them again. A pruned take's own note already says to render it
-    again, and a trial never had any (REQ-BEN-26). A take that plays by chance
-    is a new performance each time it renders (REQ-RET-08), so the note says to
-    save a copy first."""
-    can = command and "Render the take again"
+    """The sounds a rendered take needs that aren't on disk now, by what makes
+    them again. A pruned take's own note already says to render it again. A take
+    that plays by chance is a new performance each time it renders
+    (REQ-RET-08), so the note says to save a copy first."""
     found = []
-    made = sum(r.alone_gone == RENDER for r in rows)
-    parts = sum(r.stem_gone for r in rows)
-    if report.get("trial") and not pruned:
-        said = _said("This is a trial: its master alone.", can and "Render its parts too:")
-        found.append(Gone(RENDER, said, command))
-    elif (made or parts) and not pruned:
-        one = made + parts == 1
-        what = listed([_count(n, w) for n, w in ((made, "sound"), (parts, "part")) if n])
-        said = f"{what[0].upper()}{what[1:]} {'is' if one else 'are'}n't on disk now."
+    if (made := sum(r.alone_gone == RENDER for r in rows)) and not pruned:
+        one = made == 1
+        said = f"{sentence(count(made, 'sound'))} {'is' if one else 'are'}n't on disk now."
         chancy = [str(k["voice"]) for k in report.get("kit", []) if k.get("chance") is True]
-        if chancy and can:
-            voices = "voice plays" if len(chancy) == 1 else "voices play"
-            said += (
-                f" The {listed(chancy)} {voices} by chance, so a new render is a new"
-                " performance, in place of this one: save a copy first to keep it."
-            )
-        found.append(
-            Gone(RENDER, _said(said, can and f"{can} to make {'it' if one else 'them'}:"), command)
-        )
+        if chancy and command:
+            said += f" {by_chance(chancy)}"
+        then = command and f"Render the take again to make {'it' if one else 'them'}:"
+        found.append(Gone(RENDER, _said(said, then), command))
     if scan := sum(r.alone_gone == SCAN for r in rows):
         one = scan == 1
         said = (
-            f"{_count(scan, 'sample').capitalize()} from your library {'is' if one else 'are'}n't"
+            f"{count(scan, 'sample').capitalize()} from your library {'is' if one else 'are'}n't"
             f" where the catalogue last saw {'it' if one else 'them'}. If"
             f" {'it' if one else 'they'} moved, scan the library again:"
         )
@@ -1070,7 +1083,7 @@ def _gone(
     if refresh := sum(r.alone_gone == REFRESH for r in rows):
         one = refresh == 1
         said = (
-            f"{_count(refresh, 'sound').capitalize()} mph downloaded or made"
+            f"{count(refresh, 'sound').capitalize()} mph downloaded or made"
             f" {'is' if one else 'are'}n't on disk now. Make {'it' if one else 'them'} again:"
         )
         found.append(Gone(REFRESH, said, "mph catalogue refresh"))

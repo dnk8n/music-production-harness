@@ -47,7 +47,7 @@ def listed(tmp_path: Path, name: str = PLAYLIST) -> list[Path]:
 def test_nothing_of_a_recording_is_in_a_release_by_name_or_by_content(
     tmp_path: Path, known: Sounds, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert deliver(tmp_path, ID, "--zip") == 0
+    assert deliver(tmp_path, ID, "--zip", "--stems") == 0
     files = unpacked(tmp_path)
     folders: dict[str, set[str]] = {}
     for name in (name for name in files if "/" in name):
@@ -91,7 +91,7 @@ def test_the_playlist_beside_it_says_where_each_one_is_and_what_it_is(
     cover.write_bytes(picture_of("mine", side=1500))
     cfg = cfg_for(tmp_path)
     releases.save(cfg.data_dir, ID, Release({"artwork": str(cover)}))
-    assert deliver(tmp_path, ID, "--zip", fake=with_ffmpeg(), cfg=cfg) == 0
+    assert deliver(tmp_path, ID, "--zip", "--stems", fake=with_ffmpeg(), cfg=cfg) == 0
     assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [PLAYLIST, f"{NAME}.zip"]
     found = {path.name: path for path in listed(tmp_path)}
     assert list(found) == [
@@ -124,7 +124,7 @@ def test_what_the_playlist_names_is_still_there_after_a_newer_render_and_a_prune
     tmp_path: Path, known: Sounds, capsys: pytest.CaptureFixture[str]
 ) -> None:
     cfg = cfg_for(tmp_path)
-    assert deliver(tmp_path, ID, "--zip", cfg=cfg) == 0
+    assert deliver(tmp_path, ID, "--zip", "--stems", cfg=cfg) == 0
     found = {path: path.read_bytes() for path in listed(tmp_path)}
     (render,) = (cfg.data_dir / "renders" / ID).iterdir()
     kept = releases.folder(cfg.data_dir, ID) / "private" / "supercollider" / render.name
@@ -149,7 +149,7 @@ def test_a_take_rendered_again_where_it_was_leaves_what_a_release_keeps(
     tmp_path: Path, known: Sounds
 ) -> None:
     cfg = cfg_for(tmp_path)
-    assert deliver(tmp_path, ID, "--zip", cfg=cfg) == 0
+    assert deliver(tmp_path, ID, "--zip", "--stems", cfg=cfg) == 0
     (render,) = (cfg.data_dir / "renders" / ID).iterdir()
     kept = {path: path.read_bytes() for path in listed(tmp_path) if path.name == "rain.wav"}
     assert rendered(tmp_path, cfg, ID, "--stems", "--force-rerender") == render
@@ -168,7 +168,9 @@ def test_a_release_and_its_playlist_take_the_first_name_that_neither_has(
     for number in (2, 3):
         assert deliver(tmp_path, ID, "--zip") == 0
         assert (out / f"{NAME} {number}.zip").is_file()
-        assert len(listed(tmp_path, f"{NAME} {number}, private sounds.m3u8")) == 6
+        assert (
+            len(listed(tmp_path, f"{NAME} {number}, private sounds.m3u8")) == 3
+        )  # no stem asked for
     assert (out / PLAYLIST).read_text() == "#EXTM3U\n# of a release that has moved on\n"
     assert len(list(out.iterdir())) == 5
 
@@ -180,7 +182,7 @@ def test_a_folder_has_no_recording_either_and_its_playlist_is_beside_it(
 ) -> None:
     out, name = tmp_path / "out", f"{ID} A track with recordings (in SuperCollider)"
     for _ in range(2):  # the second time it is brought up to date
-        assert deliver(tmp_path, ID) == 0
+        assert deliver(tmp_path, ID, "--stems") == 0
         assert sorted(p.name for p in out.iterdir()) == [name, f"{name}, private sounds.m3u8"]
     assert not (out / name / "samples").exists()
     assert sorted(p.name for p in (out / name / "stems").iterdir()) == ["kick.wav", "stab.wav"]
@@ -226,7 +228,7 @@ def test_a_recording_that_isnt_on_this_computer_is_named_in_words(
         '\n\n# not on this computer: "Tumbao 3" from Latin Pack, commercial pack\n'
     )
     done = delivery.last_delivery(tmp_path / "data", ID)
-    assert done is not None and done.stays == "3 recordings and 3 stems"
+    assert done is not None and done.stays == "3 recordings"
 
 
 @pytest.mark.req("REQ-REL-12")

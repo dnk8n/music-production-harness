@@ -319,16 +319,26 @@ def cmd_render(
     if not chosen:
         print("name a benchmark (see `mph bench list`) or use --all", file=sys.stderr)
         return 2
-    failed, skipped = render_jobs(
+    done = render_jobs(
         cfg, runner, _jobs(chosen, variants), engine=engine, home=home, force=force, stems=stems
     )
-    if skipped:
+    if done.skipped:
         print(
-            f"\n{skipped} skipped: resolved, or nothing changed since their newest render. "
+            f"\n{done.skipped} skipped: resolved, or nothing changed since their newest render. "
             "--force-rerender renders them anyway."
         )
-    print("\nlisten and rate them: mph bench serve")
-    return 1 if failed else 0
+    if done.made or done.skipped:  # and otherwise why not is the last word
+        print("\nlisten and rate them: mph bench serve")
+    return 1 if done.failed else 0
+
+
+@dataclass(slots=True)
+class Done:
+    """What came of some renders."""
+
+    made: int = 0
+    failed: int = 0  # not made, or made and failing a check
+    skipped: int = 0
 
 
 def render_jobs(
@@ -340,9 +350,9 @@ def render_jobs(
     home: Path | None = None,
     force: bool = False,
     stems: bool = False,
-) -> tuple[int, int]:
+) -> Done:
     """Renders each job that needs it, with one Renoise for them all, which it
-    leaves as it found; returns how many failed and how many were skipped."""
+    leaves as it found."""
     from mph.renoise import bridge  # noqa: PLC0415
 
     session = bridge.Session()  # one Renoise, started by mph, for every job (REQ-REN-03)
@@ -368,12 +378,12 @@ def _render_jobs(
     force: bool,
     session: Session,
     stems: bool,
-) -> tuple[int, int]:
+) -> Done:
     from mph.bench import kit, render, sc  # noqa: PLC0415 - heavy audio imports, on demand
     from mph.renoise import bridge  # noqa: PLC0415
 
     catalogue = cfg.data_dir / db.FILENAME
-    failed = skipped = 0
+    done = Done()
     with closing(db.connect(catalogue)) if catalogue.is_file() else nullcontext() as conn:
         for benchmark_id, variant, named in jobs:
             if not named and (why := _cannot(benchmark_id, variant, home)):
@@ -385,7 +395,7 @@ def _render_jobs(
             )  # fmt: skip
             if not decision.render:
                 print(f"{benchmark_id} [{variant}]: skipped, {decision.why}")
-                skipped += 1
+                done.skipped += 1
                 continue
             print(f"{benchmark_id} [{variant or 'first take'}]: rendering, {decision.why}")
             retention.before_render(cfg.data_dir, benchmark_id, variant)
@@ -403,12 +413,13 @@ def _render_jobs(
                 )
             except (score.ScoreError, kit.KitError, sc.RenderError, bridge.BridgeError) as exc:
                 print(f"{benchmark_id} [{variant or 'first take'}]: {exc}", file=sys.stderr)
-                failed += 1
+                done.failed += 1
                 continue
             print_report(outcome.report)
             print(f"  files  {outcome.folder}   (made in {outcome.report['engine']})")
-            failed += not outcome.passed
-    return failed, skipped
+            done.made += 1
+            done.failed += not outcome.passed
+    return done
 
 
 def _decide(

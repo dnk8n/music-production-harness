@@ -169,11 +169,12 @@ def test_compare_takes(page: Page, served: Served) -> None:
     expect(panel.get_by_role("form", name="Rate renoise")).to_be_visible()
     expect(panel.get_by_text("Your ratings so far (1)")).to_be_visible()
     hear_its_sounds(page, served, panel)
+    render_its_stems(page)
 
 
 def hear_its_sounds(page: Page, served: Served, panel: Locator) -> None:
-    """REQ-UX-03's step 4 for the renoise take's sounds: each plays alone and
-    as its part, and one that isn't on disk says how to get it back."""
+    """REQ-UX-03's steps 4 and 5 for the renoise take's sounds: each plays alone
+    and as its part, and one that isn't on disk is off and says so."""
     panel.get_by_text("Sounds used (4)").click()
     sounds = panel.get_by_role("region", name="Sounds used in renoise")
     expect(sounds.get_by_role("rowheader")).to_have_text(["kick", "clap", "chh", "ohh"])
@@ -183,26 +184,40 @@ def hear_its_sounds(page: Page, served: Served, panel: Locator) -> None:
     # render kept it.
     sounds.get_by_role("button", name="Play the ohh sound on its own").click()
     assert str(playing(page)["src"]).endswith("/sounds/ohh.wav")
-    # A part that isn't on disk is off, tied to the command that makes it
-    # again, and coming back to Booth turns it on once it is there.
+    # A part that isn't on disk is off, tied to the note that says so, and
+    # coming back to Booth turns it on once it is there.
     clap = served.render_file("BM-DEMO-01", "renoise", "stems/clap.wav")
     made = clap.read_bytes()
     clap.unlink()
     page.reload()
     off = sounds.get_by_role("button", name="The clap part of renoise isn't on disk now")
-    said = (
-        "A part isn't on disk now. Render the take again to make it:"
-        " mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender"
-    )
+    said = "A part isn't on disk now."
     expect(off).to_have_attribute("aria-disabled", "true")
     expect(off).to_have_accessible_description(said)
     off.click(force=True)  # aria-disabled, so it can still be found, and says why
     expect(page.get_by_role("status")).to_have_text(said)
     assert playing(page)["src"] == ""  # it played nothing
+    expect(panel.get_by_role("button", name="Render stems again")).to_be_visible()
     clap.write_bytes(made)
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     expect(sounds.get_by_role("button", name="Play the clap part of renoise")).to_be_visible()
     expect(panel.get_by_text("isn't on disk now")).to_have_count(0)
+
+
+def render_its_stems(page: Page) -> None:
+    """REQ-UX-03's step 6: a trial is its master alone until its stems are rendered."""
+    page.goto("/benchmarks/BM-DEMO-02?take=supercollider")
+    panel = page.get_by_role("region", name=re.compile(r"^supercollider"))
+    sounds = panel.get_by_role("region", name="Sounds used in supercollider")  # still open
+    expect(sounds.get_by_role("button", name="Play the kick sound on its own")).to_be_visible()
+    expect(sounds.get_by_role("button", name=re.compile("part"))).to_have_count(0)
+    expect(panel.get_by_text("This is a trial: its master alone.")).to_be_visible()
+    panel.get_by_role("button", name="Render stems").click()
+    done = "The stems of BM-DEMO-02 supercollider are rendered."
+    expect(page.get_by_role("status")).to_have_text(done)
+    sounds.get_by_role("button", name="Play the kick part of supercollider").click()
+    assert "/stems/kick.wav" in str(playing(page)["src"])
+    expect(panel.get_by_role("button", name=re.compile("Render stems"))).to_have_count(0)
 
 
 @pytest.mark.req("REQ-UX-04")
@@ -413,11 +428,12 @@ def written(page: Page) -> str:
     page.get_by_role("button", name="Go back to mph").click()
     expect(text).not_to_have_value(re.compile("Thank you"))
     text.fill(mine)
-    # 6. "What to export" says which version, with its stems or without, and where to.
+    # 6. "What to export" says which version, whether its stems go along, and where to.
     expect(page.get_by_role("radio", name=re.compile("^mph.s own render"))).to_be_checked()
     stems = page.get_by_label("With its stems")
     expect(page.locator("label").filter(has=stems)).to_contain_text("1 of its 4 parts")
-    stems.uncheck()
+    expect(stems).not_to_be_checked()
+    stems.check()
     press(page, "Choose: Save it in")
     expect(field(page, "Save it in")).to_have_value("~/Music")
     # 7. "What stays on this computer" lists the recordings that the release leaves out.
@@ -469,7 +485,8 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
     #    has the texts to copy, and the pull request to Setart.
     done, status = page.get_by_role("region", name="The finished track"), page.get_by_role("status")
     expect(done).to_contain_text("Night rain (Club master).zip is in ~/Music")
-    expect(done).to_contain_text("Left out, not to be passed on: 4 recordings and 1 song.")
+    left_out = "Left out, not to be passed on: 4 recordings, 3 stems and 1 song."
+    expect(done).to_contain_text(left_out)
     expect(done).to_contain_text("Night rain (Club master), private sounds.m3u8")
     expect(done).to_contain_text("Every CDJ since the first CDJ-2000 can play it.")
     expect(done.get_by_role("link", name=PULL)).to_be_visible()
@@ -487,9 +504,9 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
     made = served.library.home / "Music" / "Night rain (Club master).zip"
     playlist = made.with_name("Night rain (Club master), private sounds.m3u8").read_text("utf-8")
     listed = m3u.files(playlist)
-    assert len(listed) == 4 and all(Path(file).is_file() for file in listed)
+    assert len(listed) == 7 and all(Path(file).is_file() for file in listed)
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         assert packed.read("Night rain (Club master)/Bandcamp.md").decode().strip() == mine
     assert {"Night rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "README.md"} <= inside
-    assert not [name for name in inside if name.startswith(("stems/", "samples/"))]
+    assert [name for name in inside if name.startswith(("stems/", "samples/"))] == ["stems/chh.wav"]

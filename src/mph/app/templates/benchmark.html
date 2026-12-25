@@ -45,6 +45,7 @@
     {% if t.sounds %}
     <details class="sounds" data-section="sounds">
       <summary>Sounds used ({{ t.sounds | length }})</summary>
+      {% if t.stems %}{{ ui.stems(t.stems, "/benchmarks/" ~ view.id ~ "/stems", t.name) }}{% endif %}
       <div class="table-wrap" tabindex="0" role="region" aria-label="Sounds used in {{ t.name }}">
       <table>
         <thead><tr><th scope="col">Part</th><th scope="col">Sound</th><th scope="col">Why</th><th scope="col">Level</th><th scope="col">Play</th></tr></thead>
@@ -59,7 +60,7 @@
               {% if s.alone %}{{ ui.play(s.alone, "sound", "Play the " ~ s.voice ~ " sound on its own") }}
               {% elif s.alone_gone %}{{ ui.play_off("sound", "The " ~ s.voice ~ " sound isn't on disk now", "gone-" ~ s.alone_gone ~ "-" ~ t.name) }}{% endif %}
               {% if s.stem %}{{ ui.play(s.stem, "part", "Play the " ~ s.voice ~ " part of " ~ t.name) }}
-              {% elif s.stem_gone %}{{ ui.play_off("part", "The " ~ s.voice ~ " part of " ~ t.name ~ " isn't on disk now", "gone-render-" ~ t.name) }}{% endif %}
+              {% elif s.stem_gone %}{{ ui.play_off("part", "The " ~ s.voice ~ " part of " ~ t.name ~ " isn't on disk now", "gone-stems-" ~ t.name) }}{% endif %}
             </td>
           </tr>
           {% endfor %}

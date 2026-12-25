@@ -6,7 +6,8 @@ with reports and audio, sounds in a catalogue, ratings and ideas, and one
 benchmark only "another branch" rendered. Everything is made up, the audio
 included, and lives under that folder, so the demo never reads or writes the
 real catalogue, data folder or sources. Its runner only pretends: Renoise
-"opens" a song, and what a release needs is stood in for (``demo_release``).
+"opens" a song, a take's stems are made up like the rest, and what a release
+needs is stood in for (``demo_release``).
 """
 
 from __future__ import annotations
@@ -20,23 +21,26 @@ import sqlite3
 import wave
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from mph import config, jpeg
 from mph.app import views
 from mph.app.demo_release import HERE, Tools
-from mph.bench import feedback, projects, releases
+from mph.bench import feedback, projects, releases, render, score
 from mph.bench.kit import OWN
 from mph.catalogue import db, provenance
 from mph.proc import Result
+from mph.renoise import bridge
 
 RATE = 22050  # the demo's audio: small, and plays everywhere
 SOURCE = "demo"
 LICENCE = OWN  # its sounds are made up here
 COMMIT = "5eed0dd5eed0dd5eed0dd5eed0dd5eed0dd5eed"
 WHEN = "2026-12-18T09:{:02d}:00Z"  # renders, a minute apart
+AGAIN = 50  # the minute of a render again
 DRUMS = "Demo drums"
 TRACK = "Demo track"
 ARTIST = "The Made-Ups"  # in the demo's config, for every track
@@ -60,6 +64,8 @@ ROLES = {"kick": "kick", "clap": "clap", "chh": "hat", "ohh": "hat_open", "rim":
 VELOCITY = {"X": 1.0, "x": 0.8, "o": 0.8, "g": 0.45}
 CLAP = (300, 1800)  # a clap's hands: samples between them, and where its tail starts
 CUT = 0.2  # seconds of the open hat that the demo's track plays, cut out in mph
+MADE = "made-up.json"  # beside a take's report: what it was made up from, to make it again
+RENOISE = "V3.5.4"  # the version whose preferences the demo's home has
 
 
 @dataclass(slots=True)
@@ -310,8 +316,9 @@ class Take:
     minute: int = 0  # when it was rendered, after 09:00
     failing: bool = False  # its timing misses the limit
     pruned: bool = False  # its audio was pruned since (REQ-RET-02)
+    trial: bool = False  # its master alone (REQ-BEN-26)
     song: bool = False  # it saved a Renoise song
-    inputs: str = "a"  # what made it: a different value is a render again
+    older: bool = False  # what shapes the take has changed since (REQ-BEN-14)
     plugged: tuple[str, ...] = ()  # voices that play a plug-in's patch (REQ-REN-15)
 
     @property
@@ -364,10 +371,11 @@ def _render(
     bars: int = 2,
     bpm: float = 124.0,
     seconds: float | None = None,
-) -> dict[str, Any]:
+) -> None:
     """Write one take's render: its delivered file, stems and report."""
     render_hash = _hash(benchmark_id, take.variant)
     folder = renders / benchmark_id / render_hash
+    alone = () if take.trial else voices
     stems = _mix(voices, bars, bpm, take.tone, seconds)
     length = len(next(iter(stems.values())))
     master = [sum(part[i] for part in stems.values()) for i in range(length)]
@@ -376,14 +384,15 @@ def _render(
     delivery = f"{benchmark_id}.wav"
     if not take.pruned:
         _wav(folder / delivery, master)
-        for voice, part in stems.items():
-            _wav(folder / "stems" / f"{voice}.wav", [take.loudness * s / peak for s in part])
+        for voice in alone:
+            part = [take.loudness * s / peak for s in stems[voice]]
+            _wav(folder / "stems" / f"{voice}.wav", part)
         for voice in voices:  # a synth's one-shot or a plug-in's hit, as a render keeps it
             if take.synths or voice in take.plugged:
                 _wav(folder / feedback.made_sound(voice), _drum(voice, take.tone), 0.5)
     files: dict[str, Any] = {
         "master": "master.wav",
-        "stems": [f"stems/{v}.wav" for v in voices],
+        "stems": [f"stems/{v}.wav" for v in alone],
         "delivery": delivery,
     }
     if take.song:
@@ -396,7 +405,7 @@ def _render(
         "variant": take.variant,
         "variant_title": take.title,
         "score_hash": render_hash,
-        "inputs": _hash(benchmark_id, take.variant, take.inputs),
+        "inputs": _hash(benchmark_id, take.variant),  # until _brought_up_to_date
         "rendered_at": WHEN.format(take.minute),
         "engine": take.engine,
         "tools": {"mph": "demo"},
@@ -415,9 +424,34 @@ def _render(
         "licence_marker": "licence:clear",
         "files": files,
     }
+    if take.trial:
+        report["trial"] = True
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", "utf-8")
-    return report
+    how: dict[str, Any] = {"title": title, "take": asdict(take), "voices": voices}
+    how |= {"kit": dict(kit), "bars": bars, "bpm": bpm, "seconds": seconds}
+    (folder / MADE).write_text(json.dumps(how) + "\n", "utf-8")
+
+
+def _brought_up_to_date(cfg: config.Config, home: Path, report_file: Path) -> None:
+    """Has a render say that it was made as its take is now, which a made-up digest never
+    does (REQ-BEN-14)."""
+    report = json.loads(report_file.read_text("utf-8"))
+    found, _, engine = render.take(report["id"], report["variant"], "auto", home)
+    report["inputs"] = render.take_inputs(cfg, found, engine)
+    report_file.write_text(json.dumps(report, indent=2) + "\n", "utf-8")
+
+
+def _in_full(cfg: config.Config, home: Path, benchmark_id: str, variant: str) -> None:
+    """Makes a take up again with its stems, as `mph bench render --stems` renders one."""
+    renders = cfg.data_dir / "renders"
+    folder = renders / benchmark_id / _hash(benchmark_id, variant)
+    how = json.loads((folder / MADE).read_text("utf-8"))
+    before, title = how.pop("take"), how.pop("title")
+    now = {"minute": AGAIN, "trial": False, "pruned": False, "older": False}
+    take = Take(**before | now | {"plugged": tuple(before["plugged"])})
+    _render(renders, benchmark_id, title, take, **how)
+    _brought_up_to_date(cfg, home, folder / "report.json")
 
 
 def _used(take: Take, voice: str, gain_db: float, kit: Mapping[str, str]) -> dict[str, Any]:
@@ -453,7 +487,7 @@ def _used(take: Take, voice: str, gain_db: float, kit: Mapping[str, str]) -> dic
 
 def _measurements(take: Take) -> list[dict[str, Any]]:
     timing = 7.9 if take.failing else 1.2 + take.tone / 10
-    return [
+    every = [
         {
             "name": "timing: worst hit error (ms)",
             "value": round(timing, 3),
@@ -476,6 +510,7 @@ def _measurements(take: Take) -> list[dict[str, Any]]:
             "note": "",
         },
     ]
+    return every[-1:] if take.trial else every  # what a master alone can answer
 
 
 # --- the library ---------------------------------------------------------------------------
@@ -517,8 +552,15 @@ def make(
     releases.save(lib.data_dir, "BM-DEMOY-01", earlier)  # what the next one starts with
     _elsewhere(lib.renders, kit)
     _many(root / "projects" / "demo-many", lib.renders, kit, benchmarks)
+    (made.home / bridge.PREFERENCE_ROOTS[0] / RENOISE).mkdir(parents=True)
+    bridge.install(made.cfg, made.home)
     with _turned_on(settings), lib.connect() as conn:
+        for benchmark_id in score.available():  # what another branch rendered stays as it was
+            for how in (lib.renders / benchmark_id).glob(f"*/{MADE}"):
+                if not json.loads(how.read_text("utf-8"))["take"]["older"]:
+                    _brought_up_to_date(made.cfg, made.home, how.with_name("report.json"))
         _rate(conn, lib.renders)
+        _in_full(made.cfg, made.home, "BM-DEMO-01", "supercollider")  # since it was rated
         _ideas(conn, lib.renders)
     return made
 
@@ -536,7 +578,7 @@ def opened(root: Path, pace: Callable[[], object] = lambda: None) -> Demo:
         root,
         library,
         projects.Settings(examples=False, folders=(root / "projects",), root=root / "no-examples"),
-        DemoRunner(Tools(root, cfg, home, pace)),
+        DemoRunner(Tools(root, cfg, home, partial(_in_full, cfg, home), pace)),
         cfg,
         home,
     )
@@ -563,7 +605,15 @@ def _drums(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
     )
     for take in (
         Take("renoise", "in Renoise", "renoise", 0.9, minute=10, song=True, plugged=("ohh",)),
-        Take("supercollider", "in SuperCollider", "supercollider", 0.6, tone=1.2, minute=11),
+        Take(
+            "supercollider",
+            "in SuperCollider",
+            "supercollider",
+            0.6,
+            tone=1.2,
+            minute=11,
+            older=True,
+        ),
         Take(
             "synth-kit",
             "every part a SuperCollider synth",
@@ -572,6 +622,7 @@ def _drums(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
             tone=0.85,
             minute=12,
             failing=True,
+            older=True,
         ),
     ):
         _render(renders, "BM-DEMO-01", "Four on the floor", take, voices=four, kit=kit)
@@ -589,7 +640,15 @@ def _drums(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
     )
     for take in (
         Take("renoise", "in Renoise", "renoise", 0.7, minute=20, pruned=True),
-        Take("supercollider", "in SuperCollider", "supercollider", 0.8, tone=1.1, minute=21),
+        Take(
+            "supercollider",
+            "in SuperCollider",
+            "supercollider",
+            0.8,
+            tone=1.1,
+            minute=21,
+            trial=True,
+        ),
     ):
         _render(
             renders,
@@ -725,12 +784,6 @@ def _rate(conn: sqlite3.Connection, renders: Path) -> None:
 
     rate("BM-DEMO-01", "renoise", 4, None, "Tight. The open hat could be a touch quieter.")
     rate("BM-DEMO-01", "supercollider", 2, None, "0:03 the clap is thin and the hats hiss.")
-    # Rendered again since: its inputs changed after the rating.
-    report_file = renders / "BM-DEMO-01" / _hash("BM-DEMO-01", "supercollider") / "report.json"
-    report = json.loads(report_file.read_text("utf-8"))
-    report["inputs"] = _hash("BM-DEMO-01", "supercollider", "b")
-    report["rendered_at"] = WHEN.format(50)
-    report_file.write_text(json.dumps(report, indent=2) + "\n", "utf-8")
     feedback.rate(
         conn,
         renders,

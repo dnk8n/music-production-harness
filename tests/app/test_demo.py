@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from mph.app import demo, views
-from mph.bench import feedback, projects, score
+from mph.bench import feedback, projects, score, stems
 
 pytestmark = pytest.mark.req("REQ-APP-25")
 
@@ -43,6 +43,19 @@ def test_it_holds_every_kind_of_thing_the_views_show(tmp_path: Path) -> None:
     assert synths is not None
     assert all(feedback.kept(renders, synths, s) for s in feedback.made_sounds(synths))
     with made.lib.connect() as conn:
+        # A take with its stems, a trial, and one that has changed since (REQ-BEN-26).
+        found = {
+            take: stems.wanted(made.cfg, conn, benchmark_id, take, made.home)
+            for benchmark_id, take in (
+                ("BM-DEMO-01", "renoise"),
+                ("BM-DEMO-02", "supercollider"),
+                ("BM-DEMO-01", "synth-kit"),
+            )
+        }
+        trial, changed = found["supercollider"], found["synth-kit"]
+        assert found["renoise"] is None
+        assert trial is not None and trial.trial and not trial.changed
+        assert changed is not None and changed.changed and not changed.trial
         assert conn.execute("SELECT count(*) FROM asset").fetchone()[0] >= 5
         assert conn.execute("SELECT count(*) FROM rating").fetchone()[0] >= 3
         assert conn.execute("SELECT count(*) FROM idea").fetchone()[0] == 3

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Iterator
 
 import pytest
 from playwright.sync_api import Browser, FilePayload, Locator, Page, Route, expect
@@ -32,17 +31,6 @@ def form(page: Page) -> Page:
         "Finalize Demo track, the whole track"
     )
     return page
-
-
-@pytest.fixture
-def held(served: Served) -> Iterator[threading.Semaphore]:
-    """Long work goes on a step at a time, when a test says so."""
-    go = threading.Semaphore(0)
-    tools = served.library.runner.tools
-    assert tools is not None
-    tools.pace = lambda: go.acquire(timeout=20)
-    yield go
-    go.release(1000)
 
 
 def typed(served: Served) -> releases.Release:
@@ -85,19 +73,19 @@ def test_what_is_filled_in_is_kept_until_it_is_saved_or_discarded(
     field(form, "Title").fill("Typed")
     field(form, "Key").select_option("A minor")
     form.get_by_label("No cover").check()
-    form.get_by_label("With its stems").uncheck()
+    form.get_by_label("With its stems").check()
     field(form, "Description").fill("All my own words")
     form.reload()
     expect(field(form, "Title")).to_have_value("Typed")
     expect(field(form, "Key")).to_have_value("A minor")
     expect(form.get_by_label("No cover")).to_be_checked()
-    expect(form.get_by_label("With its stems")).not_to_be_checked()
+    expect(form.get_by_label("With its stems")).to_be_checked()
     expect(field(form, "Description")).to_have_value("All my own words")
     expect(unsaved).to_be_visible()
     press(form, discard)
     expect(field(form, "Title")).to_have_value("Demo track, the whole track")
     expect(form.get_by_label("No cover")).not_to_be_checked()
-    expect(form.get_by_label("With its stems")).to_be_checked()
+    expect(form.get_by_label("With its stems")).not_to_be_checked()
     expect(unsaved).to_be_hidden()
     assert typed(served) == releases.Release()  # all of it was in the browser alone
     field(form, "Title").fill("Typed")

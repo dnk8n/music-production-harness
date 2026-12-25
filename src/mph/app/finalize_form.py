@@ -17,7 +17,8 @@ from typing import Any, Literal
 
 from mph import jpeg, release
 from mph.app import finalize, finder
-from mph.app.finalize import COVERS, DRAWN, NONE, OFFER, OWN, RELEASE, Desk, Known, Went
+from mph.app.desk import Desk
+from mph.app.finalize import COVERS, DRAWN, NONE, OFFER, OWN, RELEASE, Known, Went
 from mph.app.jobs import Step
 from mph.bench import bandcamp, bundle, covers, delivery, releases
 from mph.bench.releases import Release
@@ -129,7 +130,7 @@ def _typed(desk: Desk, found: Known, sent: Sent, *, back: bool) -> Release:
         said=said,
         text=text,
         to=fields.get("to", found.typed.to).strip(),
-        stems="stems" in fields,
+        with_stems="stems" in fields,
         own=own,
         project_file=fields.get("project_file", "").strip() if mine else "",
         offer="offer" in fields,
@@ -231,7 +232,7 @@ def _start(desk: Desk, found: Known, sent: Sent) -> Went:
         found.variant,
         to or desk.home,
         zipped=True,
-        stems=typed.stems,
+        stems=typed.with_stems and not typed.own,
         own=_path(desk, typed.own),
         project_file=_path(desk, typed.project_file),
     )

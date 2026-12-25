@@ -11,15 +11,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from mph import release, setart
-from mph.app import finalize_stays, finder, guard, views
+from mph.app import finalize_stays, finder, guard, jobs, views
+from mph.app.desk import Desk
 from mph.app.finalize_stays import Staying
-from mph.app.jobs import Jobs, Key
+from mph.app.jobs import Key, Work
 from mph.app.views import Crumb, Frame
 from mph.bench import (
     covers,
@@ -30,11 +31,11 @@ from mph.bench import (
     projects,
     releases,
     score,
+    stems,
 )
 from mph.bench.releases import TYPED
 from mph.bench.score import Score
 from mph.config import Config
-from mph.proc import Runner
 from mph.release import Said
 
 ON_PLAYER = ("title", release.MIX, "artist", "genre", "key", "bpm", "year")
@@ -63,18 +64,6 @@ PICTURES = ".jpg"  # a command's words that end like this are a cover, which the
 FAILED = ("not delivered: ", "not offered: ")  # how a command starts to say why
 WIDE = 85  # letters of a text that fit on a line of its box, about
 ROWS = (6, 40)  # the fewest and the most lines it shows before it scrolls
-
-
-@dataclass(frozen=True, slots=True)
-class Desk:
-    """What the form works with."""
-
-    cfg: Config
-    lib: views.Library
-    runner: Runner
-    slow: Runner  # for a window that waits for its user
-    jobs: Jobs
-    home: Path
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,7 +157,7 @@ def values(desk: Desk, found: Known, text: str) -> dict[str, str]:
     typed, says = found.typed, said(desk, found)
     held = {name: says[name].value if name in says else "" for name in FIELDS}
     first = {name: value for name, value in found.started.items() if name not in typed.said}
-    ticked = {name: ON for name, on in (("stems", typed.stems), ("offer", typed.offer)) if on}
+    ticked = {name: ON for name, on in (("stems", typed.with_stems), ("offer", typed.offer)) if on}
     before = releases.last(desk.cfg.data_dir, besides=found.id).to
     picked = str(typed.drawn.seed) if typed.drawn and covers.is_drawn(typed) else ""
     return {
@@ -221,16 +210,6 @@ class Field:
     @property
     def key(self) -> str:
         return f"finalize-{self.name}"
-
-
-@dataclass(frozen=True, slots=True)
-class Work:
-    """Long work, as the page shows how it goes."""
-
-    kind: str
-    doing: str
-    last: str  # of its command's own words
-    address: str  # to ask how it goes
 
 
 @dataclass(frozen=True, slots=True)
@@ -534,6 +513,8 @@ def picture(desk: Desk, track: Score, name: str) -> Path | None:
 
 def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Export:
     made = str(found.report.get("rendered_at", ""))
+    with desk.lib.connect() as conn:
+        wanted = stems.wanted(desk.cfg, conn, found.id, found.variant, desk.home)
     return Export(
         held.get("version") == OWN,
         views.when(made, desk.lib.tz) if made else "",
@@ -546,7 +527,7 @@ def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Ex
             ),
         ),
         "stems" in held,
-        finalize_stays.stems(desk.lib.renders, found.report),
+        finalize_stays.stems(desk.lib.renders, found.report, first=wanted is not None),
         _path("to", "Save it in", held, went, ""),
         finder.can_choose(desk.runner),
     )  # fmt: skip
@@ -592,13 +573,9 @@ def _work(desk: Desk, track: Score, variant: str, kind: str) -> Work | None:
     going = desk.jobs.look((kind, track.id))
     if going is None or going.ended:
         return None
-    ahead = f"Waiting for {going.before} other job{'s' if going.before > 1 else ''} to end"
-    return Work(
-        kind,
-        going.doing or (ahead if going.before else "Starting"),
-        "" if going.last.endswith(PICTURES) else going.last,
-        f"/benchmarks/{quote(track.id)}/finalize/progress/{kind}?take={quote(variant)}",
-    )
+    asks = f"/benchmarks/{quote(track.id)}/finalize/progress/{kind}?take={quote(variant)}"
+    shown = jobs.work(kind, going, asks)
+    return replace(shown, last="") if shown.last.endswith(PICTURES) else shown
 
 
 def _failed(desk: Desk, key: Key) -> str:

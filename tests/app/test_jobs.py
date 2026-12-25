@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 
 import pytest
 
-from mph.app.jobs import BROKE, SHOWN, Jobs, Progress, Step
+from mph.app.jobs import BROKE, SHOWN, Jobs, Progress, Step, Work, work
 from mph.proc import Result, SubprocessRunner
 from tests.fakes import FakeRunner
 
@@ -81,6 +81,34 @@ def test_one_job_runs_at_a_time_and_the_next_one_waits() -> None:
     runner.go.release(2)
     ended(jobs, A)
     assert runner.started == ["deliver BM-A", "cover BM-A", "deliver BM-B", "cover BM-A"]
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_a_kind_of_job_can_be_looked_at_as_a_whole() -> None:
+    """So a page reads how its jobs stand before it reads what they leave."""
+    runner = Held()
+    jobs = Jobs(runner, MPH)
+    stems = ("stems", "BM-A renoise")
+    for key in (A, B, stems):
+        jobs.start(key, [step("bench")])
+    until(jobs, A, lambda found: bool(found.doing))
+    assert jobs.every("stems") == {"BM-A renoise": jobs.look(stems)}
+    assert set(jobs.every("release")) == {"BM-A", "BM-B"} and jobs.every("covers") == {}
+    runner.go.release(3)
+    ended(jobs, stems)
+    assert all(found.ended for found in jobs.every("release").values())
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_what_a_page_shows_of_a_job() -> None:
+    """What it does, or how many go first: "" says neither to somebody who waits."""
+    waits = Progress("", (), 2, ended=False, failed=False)
+    assert work("stems", waits, "/x") == Work("stems", "Waiting for 2 other jobs to end", "", "/x")
+    first = work("stems", replace(waits, before=1), "/x")
+    assert first.doing == "Waiting for 1 other job to end"
+    assert work("stems", replace(waits, before=0), "/x").doing == "Starting"
+    goes = Progress("Rendering", ("a", "b"), 0, ended=False, failed=False)
+    assert work("stems", goes, "/x") == Work("stems", "Rendering", "b", "/x")
 
 
 @pytest.mark.req("REQ-APP-26")

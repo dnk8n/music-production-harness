@@ -70,10 +70,10 @@ def _words(
     return credits.in_words(list(names), first=first)
 
 
-def stems(renders: Path, report: Mapping[str, Any]) -> str:
-    """How many of a take's stems go into a release, how big they are once they are there,
-    and what of the rest. Zipped they are a good deal smaller: a part is silent for much of
-    a track."""
+def stems(renders: Path, report: Mapping[str, Any], *, first: bool) -> str:
+    """How many of a take's stems go into a release, how big they are or that they have to be
+    rendered ``first``, and what of the rest. Zipped they are a good deal smaller: a part is
+    silent for much of a track."""
     if not report:
         return "one for each part, but for those that play a recording"
     kinds = sharing.kinds(report)
@@ -81,7 +81,7 @@ def stems(renders: Path, report: Mapping[str, Any]) -> str:
     if not going:
         return "none can be: every part plays a recording"
     there = [path for path in feedback.stems(renders, dict(report)) if path.stem in going]
-    much = f", {_size(there)} unpacked" if there else ""
+    much = ", rendered first" if first else f", {_size(there)} unpacked"
     if len(going) == len(kinds.voices):
         return f"one for each of its {len(going)} parts{much}"
     return f"{len(going)} of its {len(kinds.voices)} parts{much}; the rest play a recording"

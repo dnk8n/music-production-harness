@@ -21,6 +21,10 @@
   <p>{{ ui.command(view.command) }}</p>
   <p class="actions">{{ ui.play_off("sound", "A sound that isn't on disk now", "gone-render-component") }}</p>
   {{ ui.gone(view.gone, "component", live=false) }}
+  {% for words, key, found in view.stems %}
+  <h3>{{ words }}</h3>
+  {{ ui.stems(found, "/components", key, live=false) }}
+  {% endfor %}
 </section>
 
 <section aria-labelledby="c-stars"><h2 id="c-stars">Stars</h2>

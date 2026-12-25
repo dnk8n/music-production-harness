@@ -37,6 +37,24 @@
   {%- if g.command %} <button type="button" class="quiet" data-copy="{{ g.command }}">Copy</button>{% endif %}</p>
 {%- endmacro %}
 
+{#- Why a take's parts can't all be heard, with the button that renders them,
+    and how that goes in its place (REQ-UX-03). Off buttons point at the words. -#}
+{% macro stems(s, address, take, live=true) -%}
+<div class="stems"{% if live %} data-gone{% endif %}>
+  {% if s.said %}<p id="gone-stems-{{ take }}">{{ s.said }}</p>{% endif %}
+  {% if s.work %}{{ working(s.work, live) }}
+  {% else %}
+  {% if s.failed %}{{ problem("The stems weren’t rendered: " ~ s.failed) }}{% endif %}
+  {% if s.button %}
+  <form class="inline" method="post" action="{{ address }}" hx-post="{{ address }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+    <input type="hidden" name="take" value="{{ take }}">
+    <button type="submit" title="Render every part of {{ take }} alone, and run the checks that need them">{{ s.button }}</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{%- endmacro %}
+
 {% macro stars(n) -%}
 <span class="stars" role="img" aria-label="{{ n | star_words }} of 5">{{ n | stars }}</span>
 {%- endmacro %}
@@ -323,7 +341,7 @@
 </form>
 {%- endmacro %}
 
-{#- What came of a release (REQ-UX-18, step 8). -#}
+{#- What came of a release (REQ-UX-18, step 9). -#}
 {% macro finished(r, address, offering=None, wrong="", key="finished", live=true) -%}
 <p><strong>{{ r.name }}</strong> is in {{ r.folder }} <span class="small">({{ when(r.when, r.when_iso) }})</span></p>
 {% if r.shows %}{{ act(address, "show", "Show in Finder") }}{% endif %}

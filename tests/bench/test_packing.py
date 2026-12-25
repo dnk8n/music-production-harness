@@ -62,7 +62,7 @@ def test_one_zip_holds_the_track_its_page_its_cover_and_all_that_made_it(
         "artwork": str(tmp_path / "art.jpg"),
     }
     releases.save(cfg.data_dir, ID, Release(said))
-    assert deliver(tmp_path, ID, "--zip", fake=with_ffmpeg(), cfg=cfg) == 0
+    assert deliver(tmp_path, ID, "--zip", "--stems", fake=with_ffmpeg(), cfg=cfg) == 0
     (only,) = (tmp_path / "out").iterdir()  # and nothing half written is left beside it
     assert only.name == f"{NAME}.zip"
     files = unpacked(tmp_path)
@@ -88,12 +88,12 @@ def test_one_zip_holds_the_track_its_page_its_cover_and_all_that_made_it(
 
 
 @pytest.mark.req("REQ-REL-01")
-def test_a_second_zip_goes_beside_the_first_and_stems_can_stay_at_home(
+def test_a_second_zip_goes_beside_the_first_and_has_no_stems_unless_asked(
     tmp_path: Path, music: Path
 ) -> None:
-    assert deliver(tmp_path, ID, "--zip") == 0
+    assert deliver(tmp_path, ID, "--zip", "--stems") == 0
     before = (tmp_path / "out" / f"{NAME}.zip").read_bytes()
-    assert deliver(tmp_path, ID, "--zip", "--no-stems") == 0
+    assert deliver(tmp_path, ID, "--zip") == 0
     assert (tmp_path / "out" / f"{NAME}.zip").read_bytes() == before
     second = unpacked(tmp_path, f"{NAME} 2.zip")
     assert not [name for name in second if name.startswith("stems/")]
@@ -117,15 +117,15 @@ def test_a_drive_that_takes_no_file_so_big_is_said_and_nothing_half_made_stays(
     no_file_over: Callable[[int], None],
 ) -> None:
     out = tmp_path / "out"
-    assert deliver(tmp_path, ID, "--zip") == 0
+    assert deliver(tmp_path, ID, "--zip", "--stems") == 0
     whole = out / f"{NAME}.zip"
     no_file_over(whole.stat().st_size - 1)
     whole.unlink()
-    assert deliver(tmp_path, ID, "--zip") == 1
+    assert deliver(tmp_path, ID, "--zip", "--stems") == 1
     said = f"not delivered: couldn't save it in {out}: File too large\n"
     assert capsys.readouterr().err.endswith(said)
     assert not list(out.iterdir())
-    assert deliver(tmp_path, ID, "--zip", "--no-stems") == 0  # a smaller one still fits
+    assert deliver(tmp_path, ID, "--zip") == 0  # a smaller one still fits
 
 
 @pytest.mark.req("REQ-REL-01")
@@ -155,11 +155,12 @@ def test_a_folder_that_the_take_is_in_already_is_brought_up_to_date(
     art = {"artwork": str(tmp_path / "art.jpg")}
     (tmp_path / "art.jpg").write_bytes(picture_of("mine", side=1500))
     releases.save(cfg.data_dir, ID, Release(art))
-    assert deliver(tmp_path, ID, "--no-stems", fake=with_ffmpeg(), cfg=cfg) == 0
+    rendered(tmp_path, cfg, ID, "--stems")
+    assert deliver(tmp_path, ID, fake=with_ffmpeg(), cfg=cfg) == 0
     folder = saved(tmp_path)
     assert (folder / "Cover.jpg").is_file() and not (folder / "stems").exists()
     releases.save(cfg.data_dir, ID, Release({"title": "Last bus"}, text="My own words.\n"))
-    assert deliver(tmp_path, ID, cfg=cfg) == 0 and saved(tmp_path) == folder
+    assert deliver(tmp_path, ID, "--stems", cfg=cfg) == 0 and saved(tmp_path) == folder
     assert (folder / "Bandcamp.md").read_text() == "My own words.\n"
     assert (folder / "stems" / "kick.wav").is_file() and not (folder / "Cover.jpg").exists()
     assert [p.name for p in folder.glob("*.aiff")] == ["Last bus (Club master).aiff"]

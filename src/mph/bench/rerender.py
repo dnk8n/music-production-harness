@@ -112,7 +112,7 @@ def inputs(score: Score, engine: str, audio: dict[str, Any]) -> str:
     )
 
 
-def _what_changed(report: Mapping[str, Any], current: str) -> str:
+def what_changed(report: Mapping[str, Any], current: str) -> str:
     """Why the take's newest render no longer shows what it would make now, or ""."""
     recorded = report.get("inputs")
     if recorded is None:
@@ -171,7 +171,7 @@ def decide(
         return Decision(True, "never rendered with its stems" if report else "never rendered")
     if rating is not None and rating.state == ratings.RESOLVED:
         return Decision(False, f"resolved ({_stars(rating)}), so only --force-rerender renders it")
-    if why := _what_changed(report, current):
+    if why := what_changed(report, current):
         return Decision(True, why)
     if chooses_afresh(rating) and sounds is not None and (why := sounds()):
         return Decision(True, why)

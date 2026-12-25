@@ -29,7 +29,7 @@ def test_what_was_typed_is_kept_as_it_was_typed(tmp_path: Path) -> None:
         text="My own words",
         drawn=Drawn(4, "d1", "dnk8n/setart", "c0ffee"),
         to="~/Music",
-        stems=False,
+        with_stems=True,
         own="/a/mine.wav",
         project_file="/a/mine.xrns",
         offer=False,
@@ -39,6 +39,15 @@ def test_what_was_typed_is_kept_as_it_was_typed(tmp_path: Path) -> None:
     assert releases.load(tmp_path, ID) == typed
     assert "Ünter den Linden" in path.read_text("utf-8")  # to be read by a person, too
     assert [p.name for p in path.parent.iterdir()] == ["release.json"]
+
+
+@pytest.mark.req("REQ-REL-05")
+@pytest.mark.req("REQ-UX-18")
+def test_stems_that_were_on_until_turned_off_are_off_now(tmp_path: Path) -> None:
+    path = releases.save(tmp_path, ID, Release({"title": "Last bus"}))
+    path.write_text(path.read_text().replace('"with_stems": false', '"stems": true'))
+    assert '"stems": true' in path.read_text()
+    assert releases.load(tmp_path, ID) == Release({"title": "Last bus"})
 
 
 @pytest.mark.req("REQ-REL-05")

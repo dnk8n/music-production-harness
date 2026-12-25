@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import threading
 import time
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from html import unescape
 from pathlib import Path
@@ -105,19 +106,22 @@ class Desk:
     def zips(self) -> list[Path]:
         return sorted(self.library.home.rglob("*.zip"))
 
+    def asked(self) -> tuple[str, ...]:
+        """The words of the last `mph deliver`."""
+        return [call for call in self.library.runner.calls if "deliver" in call][-1]
+
+    def trial(self) -> None:
+        """Leaves its master alone of the track's render, as a first listen does."""
+        (folder,) = (self.library.lib.renders / TRACK).iterdir()
+        report = json.loads((folder / "report.json").read_text("utf-8"))
+        report["trial"], report["files"]["stems"] = True, []
+        (folder / "report.json").write_text(json.dumps(report), "utf-8")
+        shutil.rmtree(folder / "stems")
+
 
 @pytest.fixture
 def desk(client: TestClient, booth: server.Booth, library: demo.Demo) -> Desk:
     return Desk(client, booth, library)
-
-
-@pytest.fixture
-def held(desk: Desk) -> Iterator[threading.Semaphore]:
-    """Long work goes on a step at a time, when a test says so."""
-    go = threading.Semaphore(0)
-    desk.tools.pace = lambda: go.acquire(timeout=10)
-    yield go
-    go.release(1000)
 
 
 # --- what the form starts with ---------------------------------------------------------------
@@ -130,7 +134,8 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
     assert (found["artist"], found["genre"], found["year"]) == (demo.ARTIST, "House", "2026")
     assert found["label"] == "Demo Records" and found["to"] == "~/Music/Releases"
     assert found["key"] == found["album"] == found["tags"] == ""
-    assert (found["version"], found["stems"], found["offer"]) == ("render", "on", "on")
+    assert (found["version"], found["offer"]) == ("render", "on")
+    assert "stems" not in found  # they are rendered only for someone who wants them
     assert "cover_from" not in found  # it has to be said
     said = words(desk.page())
     for value in (
@@ -282,7 +287,7 @@ def test_what_it_is_about_can_be_changed_and_the_facts_still_follow(desk: Desk) 
 def test_a_choice_that_has_no_file_yet_is_kept(desk: Desk) -> None:
     desk.press("save", version="own", cover_from="own")
     assert (desk.form()["version"], desk.form()["cover_from"]) == ("own", "own")
-    desk.press("save", version="render", cover_from="none", stems=None)
+    desk.press("save", version="render", cover_from="none")
     assert (desk.form()["version"], desk.form()["cover_from"]) == ("render", "none")
     assert "stems" not in desk.form() and desk.typed.said["artwork"] == ""
 
@@ -483,7 +488,7 @@ def test_a_release_is_made_beside_the_page_which_says_how_it_goes(
     assert "Finalized: Rain (Club master).zip" in said
     assert "Rain (Club master).zip is in ~/Music/Releases" in said
     assert "48 kHz, 24-bit AIFF" in said and "Every CDJ since the first CDJ-2000" in said
-    assert "Left out, not to be passed on: 4 recordings, 3 stems and 1 song." in said
+    assert "Left out, not to be passed on: 4 recordings and 1 song." in said
     playlist = "Rain (Club master), private sounds.m3u8"
     assert f"The playlist beside it, {playlist} , says where they are." in said
     assert (desk.library.home / "Music" / "Releases" / playlist).is_file()
@@ -492,7 +497,8 @@ def test_a_release_is_made_beside_the_page_which_says_how_it_goes(
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         text = packed.read("Rain (Club master)/Bandcamp.md").decode()
-    assert {"Rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "stems/chh.wav"} <= inside
+    assert {"Rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "sounds/chh.wav"} <= inside
+    assert not [name for name in inside if name.startswith("stems/")]
     copied = {name: forms_text(whole.text, f"finished-{name}") for name in ("text", "tags")}
     assert text.startswith(copied["text"].strip()[:200])
     assert "house, rain" in copied["tags"]
@@ -519,12 +525,26 @@ def test_a_version_finished_by_hand_is_released(desk: Desk) -> None:
 
 
 @pytest.mark.req("REQ-REL-01")
-def test_the_stems_can_be_left_out(desk: Desk) -> None:
-    desk.finalized(cover_from="none", stems=None)
-    (made,) = desk.zips()
-    assert not any("stems/" in name for name in zipfile.ZipFile(made).namelist())
-    desk.finalized()  # a second one never takes the first one's place
-    assert len(desk.zips()) == 2
+@pytest.mark.req("REQ-MST-02")
+def test_stems_go_along_for_someone_who_ticks_them_and_are_rendered_for_it(desk: Desk) -> None:
+    def stems() -> list[str]:
+        """Those in the newest zip."""
+        names = zipfile.ZipFile(max(desk.zips(), key=lambda made: made.stat().st_mtime_ns))
+        return [Path(name).name for name in names.namelist() if "/stems/" in name]
+
+    desk.trial()
+    desk.finalized(cover_from="none")
+    assert stems() == [] and "--stems" not in desk.asked()
+    assert "With its stems (1 of its 4 parts, rendered first; the rest play" in words(desk.page())
+    desk.finalized(stems="on")  # a second one never takes the first one's place
+    assert len(desk.zips()) == 2 and stems() == ["chh.wav"] and "--stems" in desk.asked()
+    said = words(desk.page())
+    assert "Left out, not to be passed on: 4 recordings, 3 stems and 1 song." in said
+    assert "(1 of its 4 parts, 1 MB unpacked; the rest play a recording)" in said
+    assert desk.form()["stems"] == "on" and desk.typed.with_stems  # as for the next one
+    desk.press("choose:own", version="own")
+    desk.finalized()  # it has none
+    assert stems() == [] and "--stems" not in desk.asked()
 
 
 def test_a_release_that_cant_be_made_says_why(desk: Desk, tmp_path: Path) -> None:

@@ -257,6 +257,11 @@ def stems(renders: Path, report: Mapping[str, Any]) -> list[Path]:
     return [path for path in listed if path.is_file()]
 
 
+def has_stems(renders: Path, report: Mapping[str, Any]) -> bool:
+    """Whether every stem that a render made is on disk still. A trial made none."""
+    return len(stems(renders, report)) == len(report["files"].get("stems", ()))
+
+
 def save_copy(renders: Path, benchmark_id: str, render_hash: str) -> tuple[Path, str] | None:
     """A take's delivered file and the name to save it under (REQ-FBK-09)."""
     report = report_of(renders, benchmark_id, render_hash)

@@ -234,9 +234,9 @@ def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     take = report.get("variant_title") or feedback.variant_of_report(dict(report))
     named = " ".join(str(part) for part in (report["id"], report.get("title")) if part)
     title = f"{named} ({take})"
-    files = report.get("files", {})
+    files, holds = report.get("files", {}), _table(report, entries, notes)
     parts = [
-        f"# {title}\n\n{_summary(report)}\n\n## What's here\n\n{_table(report, entries, notes)}",
+        f"# {title}\n\n{_summary(report, notes)}\n\n## What's here\n\n{holds}",
         _renoise(report) if any(e.name == files.get("project") for e in entries) else "",
         _supercollider(report) if files.get("supercollider") else "",
         notes.sounds,
@@ -245,15 +245,17 @@ def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
-def _summary(report: Mapping[str, Any]) -> str:
+def _summary(report: Mapping[str, Any], notes: Notes) -> str:
     state = report.get("checkout") or {}
     commit = str(state.get("commit") or "")[:7]
     made = f"from mph at commit {commit}" if commit else "from mph"
     checks = report.get("measurements", [])
     failed = sum(not c["passed"] for c in checks)
     verdict = "every check passed" if not failed else f"{failed} of {len(checks)} checks failed"
-    if report.get("trial"):  # REQ-BEN-26
+    if report.get("trial") and notes.finished is None:  # REQ-BEN-26
         verdict += " (it is a trial, its master alone, so nothing else was checked)"
+    elif report.get("trial"):  # a finished track is no trial to whoever gets it (REQ-MST-02)
+        verdict += " (those that its master can answer: no part was rendered alone)"
     levels = report.get("levels", {})
     trim = float(report.get("delivery_gain_db") or 0.0)
     after = f", then {trim:+g} dB on the way out" if trim else ""

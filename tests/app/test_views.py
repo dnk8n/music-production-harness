@@ -4,7 +4,6 @@ plain data, with every fact from the domain modules (REQ-APP-02)."""
 from __future__ import annotations
 
 import json
-import shutil
 from datetime import UTC, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -192,7 +191,6 @@ def test_a_pruned_take_says_how_to_render_it_again(library: demo.Demo) -> None:
         "Its audio was pruned to save space. Render it again in the terminal:",
         "mph bench render BM-DEMO-02 --variant renoise --force-rerender",
     )
-    # Its parts are off, and tied to that note: it already says to render it.
     assert [(s.voice, s.stem_gone) for s in panel.sounds if s.stem is None] == [
         ("kick", True),
         ("chh", True),
@@ -229,75 +227,30 @@ def test_each_sound_on_its_own_is_the_one_the_take_played(library: demo.Demo) ->
 
 
 @pytest.mark.req("REQ-UX-03")
-def test_a_sound_or_part_that_isnt_on_disk_says_what_makes_it_again(
+@pytest.mark.req("REQ-RET-08")
+def test_a_sound_of_the_renders_that_isnt_on_disk_says_what_makes_it_again(
     library: demo.Demo,
 ) -> None:
-    _, folder = rendered(library, "BM-DEMO-01", "renoise")
+    """Rendering again keeps the take's stems, and a take that plays by chance gets another
+    performance, in place of the one kept."""
+    report, folder = rendered(library, "BM-DEMO-01", "renoise")
     (folder / "sounds" / "ohh.wav").unlink()
-    (folder / "stems" / "clap.wav").unlink()
-    (folder / "stems" / "kick.wav").unlink()
     panel = bench(library, "BM-DEMO-01", "renoise").chosen
     assert panel is not None and panel.play is not None and panel.missing is None
-    rows = {s.voice: s for s in panel.sounds}
-    assert rows["ohh"].alone is None and rows["ohh"].alone_gone == views.RENDER
-    assert rows["kick"].stem is None and rows["kick"].stem_gone
-    assert rows["chh"].stem is not None and not rows["chh"].stem_gone
-    assert panel.gone == (
-        views.Gone(
-            views.RENDER,
-            "A sound and 2 parts aren't on disk now. Render the take again to make them:",
-            "mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender",
-        ),
-    )
-    _, synths = rendered(library, "BM-DEMO-02", "supercollider")
-    (synths / "sounds" / "chh.wav").unlink()
-    one = bench(library, "BM-DEMO-02", "supercollider").chosen
-    assert one is not None
-    assert one.gone[0].said == "A sound isn't on disk now. Render the take again to make it:"
-
-
-@pytest.mark.req("REQ-UX-03")
-@pytest.mark.req("REQ-BEN-26")
-def test_a_trial_says_how_to_hear_its_parts(library: demo.Demo) -> None:
-    """Its master was all that was rendered, so nothing of it is missing."""
-    report, folder = rendered(library, "BM-DEMO-01", "supercollider")
-    report["trial"] = True
-    report["files"].pop("stems")
-    report["files"].pop("sounds", None)
-    report.pop("on_disk")
-    (folder / "report.json").write_text(json.dumps(report), "utf-8")
-    shutil.rmtree(folder / "stems")
-    shutil.rmtree(folder / "sounds")
-    panel = bench(library, "BM-DEMO-01", "supercollider").chosen
-    assert panel is not None and panel.play is not None and panel.missing is None
-    assert "trial" in [badge.label for badge in panel.badges]
-    assert not any(row.stem or row.stem_gone for row in panel.sounds)
-    assert panel.gone == (
-        views.Gone(
-            views.RENDER,
-            "This is a trial: its master alone. Render its parts too:",
-            "mph bench render BM-DEMO-01 --variant supercollider --stems",
-        ),
-    )
-
-
-@pytest.mark.req("REQ-UX-03")
-@pytest.mark.req("REQ-RET-08")
-def test_a_take_that_plays_by_chance_says_to_save_a_copy_first(library: demo.Demo) -> None:
-    """Rendering it again makes another performance, in place of the one kept."""
-    report, folder = rendered(library, "BM-DEMO-01", "renoise")
+    assert panel.sounds[3].alone is None and panel.sounds[3].alone_gone == views.RENDER
+    made = "A sound isn't on disk now."
+    again = "Render the take again to make it:"
+    command = "mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender"
+    assert panel.gone == (views.Gone(views.RENDER, f"{made} {again}", command),)
     for entry in report["kit"]:
         entry["chance"] = entry["voice"] == "ohh"
     report.pop("on_disk")
     (folder / "report.json").write_text(json.dumps(report), "utf-8")
-    shutil.rmtree(folder / "stems")  # pruned, keeping its delivered file (REQ-RET-08)
-    shutil.rmtree(folder / "sounds")
     panel = bench(library, "BM-DEMO-01", "renoise").chosen
-    assert panel is not None and panel.play is not None and panel.missing is None
+    assert panel is not None
     assert panel.gone[0].said == (
-        "A sound and 4 parts aren't on disk now. The ohh voice plays by chance, so a new"
-        " render is a new performance, in place of this one: save a copy first to keep it."
-        " Render the take again to make them:"
+        f"{made} The ohh voice plays by chance, so a new render is a new performance, in place"
+        f" of this one: save a copy first to keep it. {again}"
     )
 
 

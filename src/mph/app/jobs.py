@@ -1,9 +1,9 @@
 """Long work beside the app (spec/components/companion-app.md, REQ-APP-26).
 
-What takes longer than a page may, such as a release or six covers, runs as an ``mph``
-command of its own, the one that does the same in a terminal. One worker runs them in
-turn, and a page asks how its job goes. What comes of a job is in the files its command
-leaves, so nothing here has to outlive the app.
+What takes longer than a page may, such as a release, six covers or a take's stems, runs
+as an ``mph`` command of its own, the one that does the same in a terminal. One worker runs
+them in turn, and a page asks how its job goes. What comes of a job is in the files its
+command leaves, so nothing here has to outlive the app.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ LOG = logging.getLogger("mph.app")
 SHOWN = 6  # of a command's own words, the last lines are what a page shows
 BROKE = "Something went wrong. The details are in data_dir/logs/app.log."
 TRACE = "Traceback (most recent call last)"
-Key = tuple[str, str]  # what a job is, and the benchmark it is for
+Key = tuple[str, str]  # what a job is, and what it is for: a benchmark, or a take of one
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +47,21 @@ class Progress:
     @property
     def last(self) -> str:
         return self.said[-1] if self.said else ""
+
+
+@dataclass(frozen=True, slots=True)
+class Work:
+    """A job that goes on, as its page shows it."""
+
+    kind: str
+    doing: str
+    last: str  # of its command's own words
+    address: str  # to ask how it goes
+
+
+def work(kind: str, how: Progress, address: str) -> Work:
+    ahead = f"Waiting for {how.before} other job{'s' if how.before > 1 else ''} to end"
+    return Work(kind, how.doing or (ahead if how.before else "Starting"), how.last, address)
 
 
 @dataclass(slots=True)
@@ -89,11 +104,17 @@ class Jobs:
         """How a key's last job stands, or None when it hasn't had one."""
         with self._lock:
             job = self._jobs.get(key)
-            if job is None:
-                return None
-            waiting = [other for other in self._jobs.values() if not other.ended]
-            before = 0 if job.ended else waiting.index(job)
-            return Progress(job.doing, tuple(job.said), before, job.ended, job.failed)
+            return None if job is None else self._stands(job)
+
+    def every(self, kind: str) -> dict[str, Progress]:
+        """How the last jobs of a kind stand, by what each is for."""
+        with self._lock:
+            return {what: self._stands(job) for (k, what), job in self._jobs.items() if k == kind}
+
+    def _stands(self, job: _Job) -> Progress:
+        waiting = [other for other in self._jobs.values() if not other.ended]
+        before = 0 if job.ended else waiting.index(job)
+        return Progress(job.doing, tuple(job.said), before, job.ended, job.failed)
 
     def _work(self) -> None:
         while True:

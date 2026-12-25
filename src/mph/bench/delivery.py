@@ -42,15 +42,15 @@ class Asked:
     to: Path = DOCUMENTS
     audio_only: bool = False
     zipped: bool = False
-    stems: bool = True
+    stems: bool = False  # each voice alone, for those that may be passed on (REQ-REL-11)
     own: Path | None = None  # the version the user finished (REQ-REL-10),
     project_file: Path | None = None  # and the song or code it came from
 
 
 @dataclass(frozen=True, slots=True)
 class Take:
-    """What is handed over: a take rendered in full with every check passed, or the user's
-    own version of one."""
+    """What is handed over: a take's render with every check passed, or the user's own
+    version of one."""
 
     score: Score
     report: dict[str, Any]
@@ -80,7 +80,7 @@ class Delivered:
 
 def words(asked: Asked) -> tuple[str, ...]:
     """The words after ``mph`` that ask for the same."""
-    flags = {"--zip": asked.zipped, "--audio-only": asked.audio_only, "--no-stems": not asked.stems}
+    flags = {"--zip": asked.zipped, "--audio-only": asked.audio_only, "--stems": asked.stems}
     files = {"--own": asked.own, "--project-file": asked.project_file}
     return (
         *("deliver", asked.benchmark_id, f"--variant={asked.variant}", f"--to={asked.to}"),
@@ -185,7 +185,8 @@ def _delivered(take: Take, packed: Packed, saved: Saved, unsafe: list[str]) -> D
 
 def _made_of(take: Take) -> str:
     if take.mine is None:
-        return "the render's own samples"
+        checked = ", checked from its master alone" if take.report.get("trial") else ""
+        return f"the render's own samples{checked}"
     levels = take.mine.levels
     heard = f"{levels['integrated_lufs']:g} LUFS, true peak {levels['true_peak_dbtp']:g} dBTP"
     return f"your own version, {take.mine.did}: {heard}"

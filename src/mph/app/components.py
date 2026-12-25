@@ -15,8 +15,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from mph.app import views
-from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small, Work
+from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small
 from mph.app.finalize_stays import Left, Staying
+from mph.app.jobs import Work
 from mph.app.views import (
     Badge,
     Cell,
@@ -64,6 +65,7 @@ class ComponentsView:
     release: ReleaseParts
     command: str
     gone: views.Gone
+    stems: tuple[tuple[str, str, views.Stems], ...]  # what each shows, and its key
     empty: str
     problem: str
 
@@ -177,6 +179,17 @@ def _release() -> ReleaseParts:
     )
 
 
+def _stems() -> tuple[tuple[str, str, views.Stems], ...]:
+    said, button = "This is a trial: its master alone.", "Render stems"
+    going = Work("stems", "Rendering the stems of BM-DEMO-01 renoise", "", "/components")
+    failed = "SuperCollider isn't installed"
+    return (
+        ("A take whose stems weren't rendered", "trial", views.Stems(said, button)),
+        ("While they are rendered", "going", views.Stems(said, button, going)),
+        ("When that failed", "failed", views.Stems(said, button, failed=failed)),
+    )
+
+
 def view() -> ComponentsView:
     tab = TakeTab(
         "renoise",
@@ -262,6 +275,7 @@ def view() -> ComponentsView:
             "A sound isn't on disk now. Render the take again to make it:",
             "mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender",
         ),
+        _stems(),
         "Nothing here yet.",
         "Something went wrong, and this says what to do.",
     )

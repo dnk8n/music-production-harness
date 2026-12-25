@@ -1,6 +1,6 @@
-"""What stands in for a release's tools in the demo (spec/components/companion-app.md,
-REQ-APP-25, REQ-UX-18): the pictures Setart draws, GitHub, the render that `mph deliver`
-makes first, and the Mac's windows.
+"""What stands in for the tools of long work in the demo (spec/components/companion-app.md,
+REQ-APP-25, REQ-UX-03, REQ-UX-18): the pictures Setart draws, GitHub, rendering a take, and
+the Mac's windows.
 
 Around them mph's own code runs: the facts a cover is drawn from, the text, the zip, and
 what is kept of it all. Nothing is fetched or offered, and nothing is written outside the
@@ -38,9 +38,11 @@ class Tools:
     root: Path
     cfg: Config
     home: Path
+    render: Callable[[str, str], None]  # a benchmark's take, in full
     pace: Callable[[], object] = lambda: None  # what each long step waits for
     closes_windows: bool = False  # as a person who changes their mind
     signed_in: bool = True  # to GitHub
+    breaks: str = ""  # why a take can't be rendered
 
     def run(self, runner: Runner, argv: Sequence[str]) -> Result:
         match argv[0]:
@@ -65,7 +67,10 @@ class Tools:
         """Setart drawing, or a command of mph's own (REQ-APP-26)."""
         if argv[0] == "uv":
             return self._setart(argv, said)
-        do, benchmark_id, *options = argv[argv.index("mph") + 1 :]
+        do, *words = argv[argv.index("mph") + 1 :]
+        if do == "bench":
+            return self._render(words[1], dict(_option(word) for word in words[2:]), said)
+        benchmark_id, *options = words
         asked = dict(_option(word) for word in options)
         found = releases.whole_track(benchmark_id)
         self.pace()
@@ -105,6 +110,22 @@ class Tools:
             said(str(file))
         return Result(0)
 
+    # --- a render ---------------------------------------------------------------------------------
+
+    def _render(
+        self, benchmark_id: str, asked: dict[str, str], said: Callable[[str], None]
+    ) -> Result:
+        """`mph bench render ID --variant=TAKE --stems`."""
+        name = f"{benchmark_id} [{asked['variant']}]"
+        said(f"{name}: rendering, never rendered with its stems")
+        self.pace()
+        if self.breaks:
+            said(f"{name}: {self.breaks}")
+            return Result(1)
+        self.render(benchmark_id, asked["variant"])
+        said(f"{name}: pass")
+        return Result(0)
+
     # --- the release ------------------------------------------------------------------------------
 
     def _deliver(
@@ -114,8 +135,9 @@ class Tools:
         asked: dict[str, str],
         said: Callable[[str], None],
     ) -> Result:
-        """Hands over the render there is, as `mph deliver` does once it has made one, or
-        the user's own file. The demo's audio is made into what a club player takes."""
+        """Hands over the render there is, made in full when its stems are asked for and
+        aren't there, or the user's own file. The demo's audio is made into what a club player
+        takes."""
         to = Path(asked["to"])
         if not to.resolve().is_relative_to(self.root.resolve()):
             said(OUTSIDE)
@@ -127,13 +149,18 @@ class Tools:
         if not report or not file:
             said("not delivered: the demo renders nothing, and this take has no render")
             return Result(1)
-        said(f"{track.id} [{asked['variant']}]: rendered in full, every check passes")
+        if "stems" in asked and not (
+            report["files"]["stems"] and feedback.has_stems(renders, report)
+        ):
+            self._render(track.id, asked, said)
+            report = feedback.latest(renders, track.id, asked["variant"]) or report
+        said(f"{track.id} [{asked['variant']}]: every check passes")
         self.pace()
         mine, song = (Path(asked[k]) if k in asked else None for k in ("own", "project-file"))
         want = delivery.Asked(
             *(track.id, asked["variant"], to),
             zipped=True,
-            stems="no-stems" not in asked,
+            stems="stems" in asked,
             own=mine,
             project_file=song,
         )

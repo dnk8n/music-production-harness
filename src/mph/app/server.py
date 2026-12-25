@@ -41,7 +41,8 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from mph import __version__
-from mph.app import audio, components, finalize, finalize_form, guard, pages, views
+from mph.app import audio, components, finalize, finalize_form, guard, pages, stems, views
+from mph.app.desk import Desk
 from mph.app.jobs import Jobs
 from mph.bench import feedback, projects, ratings, releases, score
 from mph.bench.storedzip import Sink
@@ -74,13 +75,13 @@ class Booth:
     home: Path = field(default_factory=Path.home)
     decode_limit: int = audio.DECODE_CACHE_MB * 1024 * 1024
     decodes: audio.Decodes = field(init=False)
-    desk: finalize.Desk = field(init=False)
+    desk: Desk = field(init=False)
 
     def __post_init__(self) -> None:
         self.decodes = audio.Decodes(self.runner, self.decode_limit)
         slow = self.slow or self.runner
         jobs = Jobs(slow, self.mph)
-        self.desk = finalize.Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home)
+        self.desk = Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home)
 
 
 def page(template: str, view: Any, status: HTTPStatus = HTTPStatus.OK, **context: Any) -> Response:
@@ -173,12 +174,15 @@ async def _benchmark(
     outcomes: Mapping[str, views.Outcome] | None = None,
     code: HTTPStatus = HTTPStatus.OK,
 ) -> Response:
+    desk = booth(request).desk
+
+    def made() -> views.BenchmarkView | None:
+        rendering = desk.jobs.every(stems.KIND)  # before what it leaves is read (REQ-APP-26)
+        found = views.benchmark_view(desk.lib, benchmark_id, take, status=status, outcomes=outcomes)
+        return stems.on_page(desk, found, rendering) if found else None
+
     try:
-        view = await run_in_threadpool(
-            lambda: views.benchmark_view(
-                booth(request).lib, benchmark_id, take, status=status, outcomes=outcomes
-            )
-        )
+        view = await run_in_threadpool(made)
     except (score.ScoreError, projects.ProjectError):
         LOG.exception("the score for %s won't load", benchmark_id)
         return problem_page(
@@ -311,10 +315,45 @@ async def open_in_renoise(request: Request) -> Response:
     return await _benchmark(request, benchmark_id, take, status=f"Opening {name} in Renoise.")
 
 
+async def render_stems(request: Request) -> Response:
+    """Render a take's stems beside its page (REQ-UX-03, REQ-APP-26)."""
+    benchmark_id, form = request.path_params["benchmark_id"], await request.form()
+    take = _field(form, "take")
+    said = await run_in_threadpool(stems.start, booth(request).desk, benchmark_id, take)
+    if not request.headers.get("hx-request"):
+        return _back(benchmark_id, take)
+    return await _benchmark(request, benchmark_id, take, status=said)
+
+
+async def stems_progress(request: Request) -> Response:
+    """How that goes, asked every second: its part of the page while it runs, and all of the
+    page once it has ended."""
+    desk, benchmark_id = booth(request).desk, request.path_params["benchmark_id"]
+    take = _take(request)
+    if (work := await run_in_threadpool(stems.progress, desk, benchmark_id, take)) is not None:
+        return _part("working.html", work=work)
+    said = await run_in_threadpool(stems.ended, desk, benchmark_id, take)
+    return _instead(await _benchmark(request, benchmark_id, take, status=said))
+
+
+WHOLE_PAGE = {"HX-Retarget": "#main", "HX-Reselect": "#main", "HX-Reswap": "outerMorph"}
+
+
+def _part(template: str, **context: Any) -> Response:
+    """A part of a page, for a question the page asks by itself."""
+    return HTMLResponse(pages.render(template, **context), headers={"Cache-Control": "no-store"})
+
+
+def _instead(whole: Response) -> Response:
+    """The whole page, in answer to a question that a part of it asked."""
+    whole.headers.update(WHOLE_PAGE)
+    return whole
+
+
 # --- finalizing a track (REQ-UX-18, REQ-APP-26) ------------------------------------------
 
 
-async def _finalizing(request: Request) -> tuple[finalize.Desk, score.Score, str] | Response:
+async def _finalizing(request: Request) -> tuple[Desk, score.Score, str] | Response:
     """The track and the take that an address is for, or the answer when it is another's:
     a block of a track is finalized as its whole track."""
     desk, asked = booth(request).desk, request.path_params["benchmark_id"]
@@ -333,7 +372,7 @@ async def finalize_page(request: Request) -> Response:
 
 
 async def _finalize_view(
-    desk: finalize.Desk, track: score.Score, take: str, went: finalize.Went | None = None
+    desk: Desk, track: score.Score, take: str, went: finalize.Went | None = None
 ) -> Response:
     try:
         view = await run_in_threadpool(finalize.view, desk, track, take, went)
@@ -376,9 +415,6 @@ async def finalize_act(request: Request) -> Response:
     return await _finalize_view(desk, track, take, went)
 
 
-WHOLE_PAGE = {"HX-Retarget": "#main", "HX-Reselect": "#main", "HX-Reswap": "outerMorph"}
-
-
 async def finalize_progress(request: Request) -> Response:
     """How long work goes, asked every second: its part of the page while it runs, and all
     of the page once it has ended."""
@@ -387,13 +423,10 @@ async def finalize_progress(request: Request) -> Response:
         return found
     kind = request.path_params["kind"]
     if (part := await run_in_threadpool(finalize.progress, *found, kind)) is not None:
-        body = pages.render("finalize_progress.html", part=part)
-        return HTMLResponse(body, headers={"Cache-Control": "no-store"})
+        return _part("working.html", work=part.work, cover=part.cover)
     desk, track, take = found
     went = finalize.Went(await run_in_threadpool(finalize.ended, desk, track, kind))
-    whole = await _finalize_view(desk, track, take, went)
-    whole.headers.update(WHOLE_PAGE)
-    return whole
+    return _instead(await _finalize_view(desk, track, take, went))
 
 
 async def finalize_cover(request: Request) -> Response:
@@ -689,6 +722,8 @@ def create(state: Booth) -> App:
         Route("/benchmarks/{benchmark_id}", benchmark_page),
         Route("/benchmarks/{benchmark_id}/ratings", rate, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/renoise", open_in_renoise, methods=["POST"]),
+        Route("/benchmarks/{benchmark_id}/stems", stems_progress),
+        Route("/benchmarks/{benchmark_id}/stems", render_stems, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/finalize", finalize_page),
         Route("/benchmarks/{benchmark_id}/finalize", finalize_act, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/finalize/progress/{kind}", finalize_progress),

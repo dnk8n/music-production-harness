@@ -52,7 +52,7 @@ class Release:
     text: str = ""  # the Bandcamp text, when the user changed it
     drawn: Drawn | None = None
     to: str = ""  # the folder it goes to
-    stems: bool = True
+    with_stems: bool = False
     own: str = ""  # a file the user finished (REQ-REL-10), in place of mph's render,
     project_file: str = ""  # and the song or code it came from
     offer: bool = True  # whether a drawn cover goes back to Setart (REQ-REL-09)
@@ -90,6 +90,7 @@ def load(data_dir: Path, benchmark_id: str) -> Release:
         return Release()
     try:
         raw = json.loads(path.read_text("utf-8"))
+        raw.pop("stems", None)  # it was on until somebody turned it off, so nobody asked for it
         drawn = raw.pop("drawn", None)
         found = Release(**raw, drawn=Drawn(**drawn) if drawn else None)
     except (ValueError, TypeError, AttributeError) as exc:

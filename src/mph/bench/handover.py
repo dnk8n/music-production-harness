@@ -1,9 +1,10 @@
 """The last step: a finished track handed over (spec/components/mastering.md, REQ-MST-02,
 and spec/components/release.md, REQ-REL-01).
 
-``mph deliver`` renders a mastered take in full and needs all of its checks to pass, or
-takes the version that the user finished by hand (``mph.bench.own``). What it does with the
-finished sound is ``mph.bench.delivery``'s.
+``mph deliver`` takes a mastered take's newest render, or makes one when something has
+changed since, and needs all of its checks to pass; or it takes the version that the user
+finished by hand (``mph.bench.own``). What it does with the finished sound is
+``mph.bench.delivery``'s.
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ def asked_for(args: argparse.Namespace) -> Asked:
         args.to,
         audio_only=args.audio_only,
         zipped=args.zip,
-        stems=not args.no_stems,
+        stems=args.stems,
         own=args.own and args.own.expanduser(),
         project_file=args.project_file and args.project_file.expanduser(),
     )
@@ -81,6 +82,8 @@ def _now(line: str) -> None:
 
 def refusal(cfg: Config, asked: Asked, home: Path) -> str:
     """Why this can't be delivered at all, or "": said before anything is rendered."""
+    if why := _at_odds(asked):
+        return why
     if asked.benchmark_id not in score.available():
         return f"no such benchmark: {asked.benchmark_id} (see `mph bench list`)"
     try:
@@ -94,10 +97,17 @@ def refusal(cfg: Config, asked: Asked, home: Path) -> str:
     return _no_file(cfg, asked, releases.said(cfg, found, variant, {}))
 
 
-def _no_file(cfg: Config, asked: Asked, found: Mapping[str, Said]) -> str:
-    """Which of the files it needs isn't there, or can't be written, or ""."""
+def _at_odds(asked: Asked) -> str:
+    """Which of the options don't go together, or ""."""
     if asked.project_file is not None and asked.own is None:
         return "--project-file goes with --own: it is what your own version came from"
+    if asked.stems and (asked.audio_only or asked.own is not None):
+        return "--stems goes with mph's own render and what made it, not --audio-only or --own"
+    return ""
+
+
+def _no_file(cfg: Config, asked: Asked, found: Mapping[str, Said]) -> str:
+    """Which of the files it needs isn't there, or can't be written, or ""."""
     for file in (asked.own, asked.project_file):
         if file is not None and not file.is_file():
             return f"there's no file at {file}"
@@ -121,7 +131,7 @@ def _asked_for(asked: Asked, home: Path) -> tuple[Score, str]:
 
 def _finished(cfg: Config, runner: Runner, asked: Asked, home: Path, work: Path) -> Take:
     if asked.own is None:
-        return _in_full(cfg, runner, asked, home)
+        return _rendered(cfg, runner, asked, home)
     found, variant = _asked_for(asked, home)
     report = _newest(cfg, found.id, variant)
     if report is None:
@@ -135,17 +145,18 @@ def _finished(cfg: Config, runner: Runner, asked: Asked, home: Path, work: Path)
     return Take(found, report, folder, mine.file, mine)
 
 
-def _in_full(cfg: Config, runner: Runner, asked: Asked, home: Path) -> Take:
-    """The take as it is now, rendered with its stems unless it is already."""
+def _rendered(cfg: Config, runner: Runner, asked: Asked, home: Path) -> Take:
+    """The take as it is now: its newest render, a trial too, unless something has changed
+    since. Only a render in full has the stems that were asked for."""
     found, variant = _asked_for(asked, home)
     renders = cfg.data_dir / commands.RENDERS
     before = _newest(cfg, found.id, variant)
-    pruned = before is not None and not _whole(renders, before)
-    failed, _ = commands.render_jobs(
-        cfg, runner, [(found.id, variant, True)], home=home, force=pruned, stems=True
+    pruned = before is not None and not _there(renders, before, stems=asked.stems)
+    done = commands.render_jobs(
+        cfg, runner, [(found.id, variant, True)], home=home, force=pruned, stems=asked.stems
     )
     report = _newest(cfg, found.id, variant)
-    if report is None or (failed and report == before):
+    if report is None or (done.failed and not done.made):
         raise NotDeliveredError(f"{found.id} [{variant}] didn't render")
     if wrong := [str(c["name"]) for c in report["measurements"] if not c["passed"]]:
         raise NotDeliveredError(f"it fails {len(wrong)} of its checks: {'; '.join(wrong)}")
@@ -159,11 +170,11 @@ def _newest(cfg: Config, benchmark_id: str, variant: str) -> dict[str, Any] | No
     return next((r for r in found if feedback.variant_of_report(r) == variant), None)
 
 
-def _whole(renders: Path, report: dict[str, Any]) -> bool:
-    """Whether a render still has its file and its stems (REQ-RET-01)."""
-    listed = report["files"].get("stems", ())
-    there = feedback.delivered(renders, report) is not None
-    return there and len(feedback.stems(renders, report)) == len(listed)
+def _there(renders: Path, report: dict[str, Any], *, stems: bool) -> bool:
+    """Whether a render still has its file (REQ-RET-01), and the ``stems`` it was made with."""
+    if feedback.delivered(renders, report) is None:
+        return False
+    return not stems or feedback.has_stems(renders, report)
 
 
 # --- what it says to people ---------------------------------------------------------------------

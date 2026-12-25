@@ -92,10 +92,13 @@ the compressor and without it.
 ### REQ-MST-02: One command hands over a finished track
 `mph deliver <benchmark id> [--variant TAKE] [--to FOLDER]` makes the copy of a
 mastered take that leaves mph (`~/Documents` unless `--to` names a folder):
-1. It renders the take in full (REQ-BEN-26), unless its newest render is one
-   already and nothing has changed since. This is the one step that needs every
-   part's stem, so tracks are tried as trials until they come here.
-2. It stops, and names them, when any of the take's checks fail (REQ-MST-03).
+1. It takes the take's newest render when nothing has changed since, a trial too
+   (REQ-BEN-26), and otherwise renders one. With `--stems` it takes only a render
+   in full, and makes one when there is none. `--stems` goes with a whole release
+   of mph's own render, so it is refused with `--audio-only` and `--own`.
+2. It stops, and names them, when any of the take's checks fail (REQ-MST-03). A
+   trial has passed those that its master can answer. Those that only a stem can
+   (each hit's time and level, what a duck does) aren't asked for, and mph says so.
 3. It tags the delivered AIFF (REQ-MST-12), reads it back, and stops unless its
    sound is the render's, byte for byte.
 4. It saves as much of the take's bundle (REQ-FBK-09) as may be passed on (REQ-REL-11),
@@ -113,7 +116,12 @@ render. A take with no `loudness` isn't mastered (a pattern, or a block of a
 track), and is refused by name.
 - **Why:** one well-tested place for the format change, and one command between
   a track Dean likes and a file Dean can play out. Dean, 2026-12-23: "except for
-  final delivery don't render stems/parts because they are so time consuming".
+  final delivery don't render stems/parts because they are so time consuming", and later
+  that day: stems are an option, "off by default, this way they are never unnecessarily
+  rendered except when applicable at the right time". So a track that has just been heard
+  is delivered without another render. What a listener or a club would hear wrong is
+  measured on the master (REQ-MST-03); the checks on stems are there to find mistakes in a
+  score or in mph, and `mph bench render --stems` still makes them.
 - **Verify:** test
 
 ### REQ-MST-03: What every master is checked for

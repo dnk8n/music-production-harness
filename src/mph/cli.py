@@ -275,11 +275,12 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
 def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     found = sub.add_parser(
         "deliver",
-        help="hand over a finished track: rendered in full, checked, tagged and saved",
-        description="Renders a mastered take in full, needs every check to pass, writes what "
-        "the track says about itself into its file for a DJ's player, and saves it with what "
-        "made it. The recordings it plays, and their stems, aren't to be passed on: they stay "
-        "on this computer, and a playlist beside the release says where.",
+        help="hand over a finished track: checked, tagged and saved",
+        description="Takes a mastered take's newest render, or makes one when something has "
+        "changed since, needs every check to pass, writes what the track says about itself into "
+        "its file for a DJ's player, and saves it with what made it. The recordings it plays "
+        "aren't to be passed on, and neither are their stems: they stay on this computer, and a "
+        "playlist beside the release says where.",
     )
     what = found.add_mutually_exclusive_group(required=True)
     what.add_argument("id", nargs="?", metavar="BM-ID", help="a whole track, e.g. BM-LTFS-05")
@@ -303,7 +304,12 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     how.add_argument(
         "--audio-only", action="store_true", help="save just the finished file, not what made it"
     )
-    found.add_argument("--no-stems", action="store_true", help="leave each voice alone out of it")
+    found.add_argument(
+        "--stems",
+        action="store_true",
+        help="with each voice alone too, for those that may be passed on (this renders every "
+        "voice, unless its stems are there already)",
+    )
     found.add_argument(
         "--own",
         type=Path,

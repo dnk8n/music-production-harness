@@ -28,7 +28,8 @@ is one folder of the same name:
 - `Bandcamp.md`, the text for its page (REQ-REL-02);
 - `Cover.jpg`, its artwork at full size, when it has one (REQ-REL-06);
 - as much of the take's bundle (REQ-FBK-09) as may be passed on (REQ-REL-11): its README,
-  project, code or song, sounds, master and stems. `--no-stems` leaves the stems out.
+  project, code or song, sounds and master, and its stems when they are asked for
+  (`--stems`, REQ-MST-02).
 
 The zip is written under a temporary name and renamed when it is whole. It never replaces
 a file: a second one is "name 2". When the folder can't take it (no room, no access, a drive

@@ -406,13 +406,13 @@ def _words_found(conn: sqlite3.Connection, digest: str, terms: Sequence[str]) ->
         "its path": [str(path) for path in paths],  # a phrase from a folder into the name
     }
     said = {place: "".join(map(search.words, texts)) for place, texts in places.items()}
-    found = []
+    found: dict[str, list[str]] = {}  # the words found in each place, in the order asked
     for term in terms:
         wanted = search.phrase(term)
         where = next((place for place, text in said.items() if f" {wanted} " in text), "")
         if wanted and where:
-            found.append(f"“{term}” in {where}")
-    return found
+            found.setdefault(where, []).append(f"“{term}”")
+    return [f"{views.listed(words)} in {where}" for where, words in found.items()]
 
 
 def _hit(

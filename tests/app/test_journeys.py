@@ -542,7 +542,7 @@ def test_search_the_catalogue(page: Page, served: Served) -> None:
     expect(groove.locator(".label")).to_have_text(
         ["drums", "124 BPM", "loop", "1.94 s", "-15.8 LUFS"]
     )
-    expect(groove).to_contain_text("Why: “demo” in its name; “124” in its name")
+    expect(groove).to_contain_text("Why: “demo” and “124” in its name")
     page.get_by_role("heading", level=1).click()
     page.keyboard.press("ArrowDown")
     page.keyboard.press(" ")

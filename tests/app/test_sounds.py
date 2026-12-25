@@ -94,7 +94,7 @@ def test_words_find_sounds_and_each_hit_says_where_they_are(library: demo.Demo) 
         "demo groove 124.wav",
         "The Made-Ups - Demo song.wav",
     }
-    assert named(found, "demo groove 124.wav").why == "“demo” in its name; “124” in its name"
+    assert named(found, "demo groove 124.wav").why == "“demo” and “124” in its name"
     song = named(found, "The Made-Ups - Demo song.wav")
     assert song.why == "“demo” in its name; “124” in its labels"  # analysis measured it
     assert ask(library, q="drums").hits[0].why == "“drums” in its folders"

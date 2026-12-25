@@ -418,6 +418,62 @@ id = "sound/vocal/second-dream-question"
 hash = "bafcdf5f544fd6ef"
 plays = ["vocal_wonder"]
 
+# What the seed drew for each slot, with the styles' tempo and grid: the track keeps
+# them while its brief has the same styles, seed and sounds, and `mph assemble --fresh`
+# draws them again (REQ-ASM-16). "" is none: that hat borrows no feel, or that line
+# plays as it was written.
+[drawn]
+asked = "756107b338d5794c"
+bpm = 127.821
+triplets = false
+
+[drawn.parts]
+"feel chh" = "pattern/chh/bm-drum-12"
+"feel conga" = "pattern/rim/bm-drum-12-wild"
+"feel shaker" = "pattern/chh/bm-drum-12-wild"
+"feel tom" = "pattern/rim/bm-drum-12"
+"pattern chh" = "pattern/chh/bm-drum-04"
+"pattern clave" = "pattern/clave/bm-drum-08"
+"pattern conga" = "pattern/conga/bm-drum-08"
+"pattern congas" = "pattern/congas/one-loop-a-bar"
+"pattern crackle" = "pattern/crackle/under-eight-bars"
+"pattern far" = "pattern/far/under-eight-bars"
+"pattern hey" = "pattern/hey/on-the-way-round"
+"pattern hum" = "pattern/hum/once-in-eight-bars"
+"pattern kalimba" = "pattern/kalimba/in-the-claves-gaps"
+"pattern keys_a" = "pattern/keys-a/off-the-beat-first-half"
+"pattern keys_b" = "pattern/keys-b/off-the-beat-second-half"
+"pattern place" = "pattern/place/under-eight-bars"
+"pattern ride" = "pattern/ride/ding-ding-a-ding"
+"pattern sax_a" = "pattern/sax-a/into-the-third-bar"
+"pattern sax_b" = "pattern/sax-b/into-the-fifth-bar"
+"pattern shaker" = "pattern/shaker/bm-drum-08"
+"pattern snare" = "pattern/snare/bm-drum-03"
+"pattern strings_a" = "pattern/strings-a/e-flat-for-four"
+"pattern strings_b" = "pattern/strings-b/a-flat-for-four"
+"pattern tamb" = "pattern/tamb/one-loop-in-four-bars"
+"pattern violin" = "pattern/violin/the-long-tune"
+"sound cello" = "sound/cello/a-cello-section"
+"sound chh" = "sound/chh/bm-drum-04"
+"sound clave" = "sound/clave/bm-drum-08-synth-kit"
+"sound conga" = "sound/conga/bm-drum-08-synth-kit"
+"sound congas" = "sound/congas/a-bar-of-congas"
+"sound crackle" = "sound/crackle/an-old-record"
+"sound far" = "sound/far/a-train-in-the-night"
+"sound hum" = "sound/hum/a-lullaby"
+"sound keys_a" = "sound/keys-a/electric-piano-c-minor"
+"sound keys_b" = "sound/keys-b/electric-piano-f-minor"
+"sound ride" = "sound/ride/a-909"
+"sound sax_a" = "sound/sax-a/a-soprano-calls"
+"sound sax_b" = "sound/sax-b/a-soprano-answers"
+"sound shaker" = "sound/shaker/bm-drum-08-synth-kit"
+"sound snare" = "sound/snare/bm-drum-03-synth-kit"
+"sound strings_a" = "sound/strings-a/a-viola-section"
+"sound strings_b" = "sound/strings-b/a-viola-section"
+"sound sub" = "sound/sub/a-round-sine"
+"sound tamb" = "sound/tamb/four-bars-of-tambourine"
+"sound violin" = "sound/violin/a-violin-section"
+
 [files]
 "BM-ACL-01.toml" = "482935eb7b229aa4"
 "BM-ACL-05.toml" = "923a2c02529e6feb"

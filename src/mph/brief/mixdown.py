@@ -31,7 +31,7 @@ from typing import Any
 from mph.bench import mix as mixing
 from mph.brief import choose, harmony, knobs
 from mph.brief.assembly import Voice, Work
-from mph.brief.choose import Choice, seeded
+from mph.brief.choose import Choice
 from mph.brief.follow import Moves
 from mph.brief.forms import Section
 from mph.brief.turns import plain, written
@@ -50,13 +50,7 @@ def chosen(work: Work) -> Choice | None:
         part = work.registry.get(pins[0])
         return None if part is None else choose.pinned(part, work.stars_of)
     tags = work.tagged(MIX, work.brief.tags.get(MIX, ())) or (PRODUCTION,)
-    found = choose.choose(
-        work.registry.of(MIX),
-        styles=work.brief.styles,
-        tags=tags,
-        draw=seeded(work.brief.seed, MIX, *tags),
-        stars_of=work.stars_of,
-    )
+    found = work.draw(work.registry.of(MIX), MIX, tags=tags)
     if found is None:
         work.gap("there is no mix part at all", "each voice plays at its role's level")
     elif found.stand_in:

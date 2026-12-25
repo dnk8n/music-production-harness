@@ -8,11 +8,16 @@ hash it wrote, and the project.toml ``mph brief new`` started the project
 with; a file someone edited since is kept as it is, unless ``force`` is set.
 Comparing the two records says what changed in between: the brief, a part or
 its stars, or else mph itself or its config.
+
+It also records what the seed drew for each slot, which the next assembly
+``had`` already and keeps, while the brief asks for the same styles, seed and
+kind of sounds (REQ-ASM-16).
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -22,7 +27,7 @@ from typing import Any
 from mph.bench import projects
 from mph.brief import brief as briefs
 from mph.brief import written
-from mph.brief.assembly import Assembly, Used
+from mph.brief.assembly import Assembly, Drawn, Used
 from mph.brief.brief import Brief
 from mph.parts.write import value
 
@@ -87,6 +92,41 @@ def record(folder: Path) -> dict[str, Any]:
         return {}
 
 
+def _asked(brief: Brief) -> str:
+    """What a brief's draws are made from, as a hash."""
+    asked = {"styles": dict(brief.styles), "seed": brief.seed, "sounds": brief.sounds}
+    return digest(json.dumps(asked, sort_keys=True).encode())
+
+
+def had(folder: Path, brief: Brief) -> Drawn:
+    """What the last assembly drew, or nothing when the brief asks for something else."""
+    drawn = record(folder).get("drawn", {})
+    if drawn.get("asked") != _asked(brief):
+        return Drawn()
+    return Drawn(drawn.get("parts", {}), drawn.get("bpm"), drawn.get("triplets"))
+
+
+def _drawn_lines(found: Assembly) -> list[str]:
+    said = (
+        "What the seed drew for each slot, with the styles' tempo and grid: the track keeps "
+        "them while its brief has the same styles, seed and sounds, and `mph assemble "
+        '--fresh` draws them again (REQ-ASM-16). "" is none: that hat borrows no feel, or '
+        "that line plays as it was written."
+    )
+    drawn = found.drawn
+    return [
+        "",
+        *written.comment(said),
+        "[drawn]",
+        f"asked = {value(_asked(found.brief))}",
+        f"bpm = {value(drawn.bpm)}",
+        f"triplets = {value(drawn.triplets)}",
+        "",
+        "[drawn.parts]",
+        *(f"{value(slot)} = {value(part)}" for slot, part in sorted(drawn.parts.items())),
+    ]
+
+
 def assembled_text(folder: Path, found: Assembly, hashes: Mapping[str, str]) -> str:
     brief = briefs.path_of(folder)
     lines = written.comment(
@@ -105,6 +145,7 @@ def assembled_text(folder: Path, found: Assembly, hashes: Mapping[str, str]) -> 
     ]
     for used in found.used():
         lines += ["", "[[part]]", *_part_lines(used)]
+    lines += _drawn_lines(found)
     lines += ["", "[files]", *(f"{value(name)} = {value(h)}" for name, h in sorted(hashes.items()))]
     return "\n".join(lines) + "\n"
 
@@ -116,6 +157,8 @@ def _part_lines(used: Used) -> list[str]:
     fields["plays"] = list(used.plays)
     if used.stand_in:
         fields["stand_in"] = True
+    if used.moved:
+        fields["moved"] = used.moved
     return [f"{k} = {value(v)}" for k, v in fields.items()]
 
 

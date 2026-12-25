@@ -7,7 +7,8 @@ only: a brief is ``brief.py``, its gaps ``check.py``, the parts
   (REQ-BRF-03).
 - ``brief log``: the runs made for briefs (REQ-BRF-05).
 - ``assemble``: the project a brief asks for, written beside it (REQ-ASM-01),
-  or with ``--explain`` why it is what it is, writing nothing (REQ-ASM-04).
+  or with ``--explain`` why it is what it is, writing nothing (REQ-ASM-04). It
+  keeps the parts it had, unless ``--fresh`` (REQ-ASM-16).
 
 Exit 1 only when a brief can't be assembled at all; 2 for a brief that can't
 be read or a project that isn't there (REQ-CLI-03).
@@ -21,6 +22,7 @@ import sqlite3
 import sys
 from collections.abc import Callable
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -72,13 +74,17 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
     made.add_argument(
         "--force", action="store_true", help="overwrite files someone changed since it wrote them"
     )
+    made.add_argument(
+        "--fresh", action="store_true", help="draw every part again, not keeping those it had"
+    )
 
 
 def dispatch(args: argparse.Namespace, cfg: Config, ctx: Context) -> int:
     projects.use(projects.settings_of(cfg))
     try:
         if args.command == "assemble":
-            return cmd_assemble(cfg, ctx, args.project, why=args.explain, force=args.force)
+            how = How(why=args.explain, force=args.force, fresh=args.fresh)
+            return cmd_assemble(cfg, ctx, args.project, how)
         if args.action == "new":
             return cmd_new(cfg, args.id, args.level, args.style, args.source)
         if args.action == "log":
@@ -151,7 +157,16 @@ def cmd_log(cfg: Config, ref: str | None) -> int:
     return 0
 
 
-def cmd_assemble(cfg: Config, ctx: Context, ref: str | None, *, why: bool, force: bool) -> int:
+@dataclass(frozen=True, slots=True)
+class How:
+    """How `mph assemble` was asked to assemble."""
+
+    why: bool  # say why it is what it is, and write nothing
+    force: bool  # overwrite what someone changed
+    fresh: bool  # draw every part again
+
+
+def cmd_assemble(cfg: Config, ctx: Context, ref: str | None, how: How) -> int:
     parts = registry.discover(cfg.parts.folders)
     folders = _folders(ref, examples=False)
     if not folders:
@@ -159,26 +174,27 @@ def cmd_assemble(cfg: Config, ctx: Context, ref: str | None, *, why: bool, force
             "no project of yours has a brief: `mph brief new <id>` writes one "
             "(an example is assembled only when you name it)"
         )
-    made = [_assembled(cfg, ctx, folder, parts, why=why, force=force) for folder in folders]
+    made = [_assembled(cfg, ctx, folder, parts, how) for folder in folders]
     for problem in parts.problems:
         print(f"! part {problem}")
     return 0 if all(made) else 1
 
 
-def _assembled(
-    cfg: Config, ctx: Context, folder: Path, parts: registry.Registry, *, why: bool, force: bool
-) -> bool:
+def _assembled(cfg: Config, ctx: Context, folder: Path, parts: registry.Registry, how: How) -> bool:
     """Assemble one project, or explain it; False when its brief can't be."""
     checked = _checked(cfg, ctx, folder, parts)
     if checked.blocked:
         _show_one(checked)
         return False
-    found = assemble.assemble(checked.brief, parts, cfg.master, cfg.audio, stars_of=_stars(cfg))
-    if why:
+    had = None if how.fresh else project.had(folder, checked.brief)
+    found = assemble.assemble(
+        checked.brief, parts, cfg.master, cfg.audio, stars_of=_stars(cfg), had=had
+    )
+    if how.why:
         print("\n".join(explain.lines(found)))
         print("  nothing written: `mph assemble` without --explain writes it")
         return True
-    outcome = project.write(folder, found, force=force)
+    outcome = project.write(folder, found, force=how.force)
     runs.append(cfg.data_dir, runs.of_assembly(found, datetime.now(UTC)))
     _show_made(folder, found, outcome)
     return True
@@ -200,6 +216,12 @@ def _show_made(folder: Path, found: Assembly, outcome: project.Outcome) -> None:
         )
     for change in outcome.changes:
         print(f"  since the last time: {change}")
+    if kept := explain.kept(found):
+        parts = "1 part is" if kept == 1 else f"{kept} parts are"
+        print(
+            f"  {parts} kept from the last time, where its seed would draw another now: "
+            f"`mph assemble {b.project} --fresh` draws them all again"
+        )
     for line in explain.gaps(found):
         print(line)
     engine = b.engines[0]

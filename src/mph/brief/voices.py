@@ -24,7 +24,7 @@ from typing import Any
 from mph.bench import kit
 from mph.brief import choose, feel, figures, fit, harmony, knobs, lines
 from mph.brief.assembly import Voice, Work
-from mph.brief.choose import Choice, seeded
+from mph.brief.choose import Choice
 from mph.brief.forms import Section
 from mph.brief.harmony import Harmony
 from mph.brief.turns import Knob, Turns
@@ -117,17 +117,18 @@ def _pinned(work: Work, section: Section, role: str) -> list[Part]:
 
 
 def _rhythm(work: Work, slot: Slot, section: Section, every: Sequence[Slot]) -> lines.Rhythm | None:
-    """The rhythm of its own that a line plays in (REQ-ASM-12), unless the brief pins
-    the line as it was written. It is the same wherever the track plays that line,
-    so it is drawn against every drum it plays with."""
+    """The drum's rhythm that a line plays in (REQ-ASM-12), unless the line is the
+    track's own or the brief pins it as it was written. It is the same wherever the
+    track plays that line, so it is drawn against every drum it plays with."""
     line, pins = slot.pattern.part, _pinned(work, section, slot.role)
     figure = next((p for p in pins if figures.for_line(p, slot.role)), None)
-    as_written = slot.pattern.pinned and figure is None
-    if slot.role not in figures.LINES or as_written or "gate" not in line.body:
+    if slot.role not in figures.LINES or "gate" not in line.body:
+        return None
+    if figure is None and (slot.pattern.pinned or lines.own(work, line)):
         return None
     alike = {s.section for s in every if s.role == slot.role and s.pattern.part.id == line.id}
     others = {s.pattern.part.id: s.pattern.part for s in every if s.section in alike}
-    return lines.rhythm(work, slot.role, list(others.values()), figure)
+    return lines.rhythm(work, line, list(others.values()), figure)
 
 
 def _for_role(found: Mapping[str, Any], section: Section, role: str) -> Any:
@@ -146,13 +147,7 @@ def _pick(
         candidates = choose.on_grid(choose.patterns(work.registry, role), triplets=work.triplets)
     else:
         candidates = choose.sounds(work.registry, role, work.brief)
-    found = choose.choose(
-        candidates,
-        styles=work.brief.styles,
-        tags=tags,
-        draw=seeded(work.brief.seed, kind, role, *tags),
-        stars_of=work.stars_of,
-    )
+    found = work.draw(candidates, kind, role, tags=tags)
     if found is not None and found.stand_in:
         kept = choose.carried(candidates, tags)
         tagged = f" tagged {' or '.join(kept)}" if kept else ""

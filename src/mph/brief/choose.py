@@ -17,7 +17,8 @@ sixteenths sounds like neither.
 
 A slot no part fits gets a stand-in: the choice is made again whatever the
 parts' styles. A tag that none of them carries doesn't count. A pinned part
-is taken as it is.
+is taken as it is, and one the track had already is kept (REQ-ASM-16), unless
+it stood in for one that has come since.
 """
 
 from __future__ import annotations
@@ -30,7 +31,17 @@ from dataclasses import dataclass
 from mph.bench.score import TRIPLETS, bars_of
 from mph.brief.brief import Brief
 from mph.catalogue.licences import CLEAR
-from mph.parts.registry import FORM, METER, MIX, PATTERN, ROLED, SOUND, Part, Registry
+from mph.parts.registry import (
+    DEFAULT_BPM,
+    FORM,
+    METER,
+    MIX,
+    PATTERN,
+    ROLED,
+    SOUND,
+    Part,
+    Registry,
+)
 
 MOST_STARS = 5
 UNRATED = 3  # the stars a part nobody rated counts as: a pass, no more (REQ-ASM-06)
@@ -62,6 +73,7 @@ class Choice:
     score: float
     stars: int | None
     pinned: bool = False
+    kept: bool = False  # the track had it, and the seed would draw another now (REQ-ASM-16)
     stand_in: bool = False  # chosen whatever its styles, as none fits the brief's
     others: tuple[Scored, ...] = ()  # the best of the rest
 
@@ -107,6 +119,21 @@ def mostly_triplets(registry: Registry, styles: Mapping[str, float]) -> bool:
     by how well it fits."""
     fits = [(fit(p, styles), in_triplets(p)) for p in registry.of(PATTERN)]
     return sum(f for f, triplets in fits if triplets) > sum(f for f, _ in fits) / 2
+
+
+def styled_tempo(registry: Registry, styles: Mapping[str, float]) -> float:
+    """A blend's tempo: the mean tempo of the patterns that fit each style, by its
+    weight. A pattern counts for a style by the style's share of all it fits: four
+    to the floor fits most styles, so it says little about the tempo of any one."""
+    blended, weights = 0.0, 0.0
+    for style, weight in styles.items():
+        fitting = [p for p in registry.of(PATTERN) if p.fit(style) > 0]
+        if fitting:
+            shares = [p.fit(style) / sum(p.styles.values()) for p in fitting]
+            mean = sum(s * p.bpm for s, p in zip(shares, fitting, strict=True)) / sum(shares)
+            blended += weight * mean
+            weights += weight
+    return round(blended / weights, 3) if weights else DEFAULT_BPM
 
 
 def on_grid(found: Sequence[Part], *, triplets: bool) -> list[Part]:
@@ -162,20 +189,34 @@ def choose(
     tags: Sequence[str] = (),
     stars_of: StarsOf = recorded_stars,
     worth: Worth = lambda part: 1.0,
+    had: str = "",
 ) -> Choice | None:
-    """A part drawn from the best few of those that fit, or a stand-in when none
-    fits the styles; None when there is nothing to choose from. ``worth`` counts
-    what else matters in this slot, from 0 to 1."""
+    """The part the track had here (``had``, its id), or one drawn from the best few
+    of those that fit, or a stand-in when none fits the styles; None when there is
+    nothing to choose from. ``worth`` counts what else matters in this slot, from 0
+    to 1."""
     asked = carried(candidates, tags)
     fitting = _scored(candidates, styles, asked, stars_of, worth)
     ranked = fitting or _scored(candidates, None, asked, stars_of, worth)
     if not ranked:
         return None
+    drawn = _drawn(ranked, draw)
+    chosen = next((s for s in ranked if s.part.id == had), drawn)
+    return Choice(
+        chosen.part,
+        chosen.score,
+        chosen.stars,
+        kept=chosen is not drawn,
+        stand_in=not fitting,
+        others=tuple(s for s in ranked if s.part is not chosen.part)[:OTHERS],
+    )
+
+
+def _drawn(ranked: Sequence[Scored], draw: random.Random) -> Scored:
+    """One of the best few, each as likely as its score."""
     best = ranked[0].score
     few = [s for s in ranked[:BEST_FEW] if s.score >= CLOSE * best]
-    chosen = draw.choices(few, weights=[s.score for s in few])[0] if best > 0 else few[0]
-    others = tuple(s for s in ranked if s.part is not chosen.part)[:OTHERS]
-    return Choice(chosen.part, chosen.score, chosen.stars, stand_in=not fitting, others=others)
+    return draw.choices(few, weights=[s.score for s in few])[0] if best > 0 else few[0]
 
 
 def pinned(part: Part, stars_of: StarsOf = recorded_stars) -> Choice:

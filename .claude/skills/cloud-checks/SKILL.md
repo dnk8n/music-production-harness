@@ -45,6 +45,27 @@ which once looked like a difference between the code and mph (2026-12-13).
 It prints harmless `FAILURE IN SERVER /n_set ... not found` lines, as the
 bundle's README says.
 
+### rtk, for shorter output (REQ-PRC-09)
+
+Where `rtk` is on the PATH, `.claude/settings.json` hands each Bash command
+to it through `scripts/rtk_hook.py`, so test runs, lint, pre-commit and `git
+status` come back short; file reads, searches, diffs, `git log` and `ls`
+don't go to it. A sandbox has no rtk unless the environment's setup script
+installs it. The sandbox's network refuses rtk's release downloads, so build
+the Apache-2.0 edition from its source, at a release (4 to 6 minutes on four
+cores; `cargo install rtk` would fetch another project of that name):
+
+```sh
+cargo install --locked --git https://github.com/rtk-ai/rtk --tag v1.4.0 \
+  --no-default-features rtk
+rtk telemetry status    # "this build has no telemetry endpoint"
+```
+
+A cut output ends with `[full output: rtk recall ID]`: `rtk recall ID`
+prints the rest. `rtk bypass COMMAND` runs one command without rtk, and
+`MPH_RTK=0` turns the hook off. `rtk gain` shows what it saved, for the
+trial's numbers (docs/research/agent-output-tools.md).
+
 ## While you work
 
 - Run what you changed first, then the whole suite once:

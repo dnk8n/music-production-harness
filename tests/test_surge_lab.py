@@ -772,7 +772,7 @@ class FadingSynth(FakeSynth):
             return super().play(notes, seconds, rate)
         now, self.now = self.now, surge.Patch(SONG_HORN)
         try:
-            return super().play(notes, seconds, rate) * np.float32(0.01)
+            return np.asarray(super().play(notes, seconds, rate) * np.float32(0.01))
         finally:
             self.now = now
 

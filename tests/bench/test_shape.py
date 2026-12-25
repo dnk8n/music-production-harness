@@ -51,7 +51,7 @@ def track(
 ) -> np.ndarray:
     middle = pumped(spread(tilts or {(30, 120): 4.0}), gap)
     sides = pumped(spread({}, seed=6), gap) * gain(sides_db)
-    return np.stack([middle + sides, middle - sides], axis=1) / 4
+    return np.asarray(np.stack([middle + sides, middle - sides], axis=1) / 4)
 
 
 def words(data: np.ndarray) -> list[str]:

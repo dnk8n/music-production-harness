@@ -72,6 +72,7 @@ def _head(part: Part) -> dict[str, Any]:
         (bool(part.made), "made", part.made),
         (bool(part.licence), "licence", part.licence),
         (bool(part.credit), "credit", part.credit),
+        (bool(part.form), "form", part.form),
     ]
     return {name: found for shown, name, found in fields if shown}
 

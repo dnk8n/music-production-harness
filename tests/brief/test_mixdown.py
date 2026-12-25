@@ -143,11 +143,19 @@ def test_a_mix_moves_in_a_track_with_its_own_takes_form() -> None:
 
 
 @pytest.mark.req("REQ-ASM-11")
-@pytest.mark.parametrize(
-    "form", [{"form": ["groove 16"]}, {"form": "form/house/long", "length": 32}]
-)
-def test_in_any_other_track_what_it_moves_is_held_at_the_middle(form: dict[str, Any]) -> None:
-    found = samples.assembled(registry_of(*GROOVE, *moving()), **form)
+@pytest.mark.req("REQ-ASM-15")
+def test_its_own_form_made_longer_stretches_what_it_does_there() -> None:
+    longer = track(*moving(), form="form/house/long", length=32)
+    bass = longer["voices"]["bass"]
+    assert bass["automate"] == {"lowpass": [[5, 1000], [23, 1000], [31, 2000], [33, 2000]]}
+    assert bass["mix"]["send"] == {"hall": -12}  # it had come up by the groove
+    assert longer["sends"]["hall"]["automate"] == {"level": [[1, -20], [3, 0], [33, 0]]}
+
+
+@pytest.mark.req("REQ-ASM-15")
+def test_with_no_form_to_read_it_by_what_it_moves_is_held_at_the_middle() -> None:
+    mixed, _ = moving()
+    found = samples.assembled(registry_of(*GROOVE, mixed), form=["groove 16"])
     bass, hall, master = (
         found.track["voices"]["bass"],
         found.track["sends"]["hall"],

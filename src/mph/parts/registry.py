@@ -9,10 +9,10 @@ part with the id of one of Dean's is used instead of it.
 
 Each part says what it is (``kind``, and ``role`` for a pattern or a sound),
 how well it fits each style, its tags and why, where it came from (one
-``[[source]]`` table per take, each with that take's stars, or ``made``), the
-tempo and bars it was played at, and its ``body``: what a score holds for it,
-written as a score writes it (``KIND_KEYS``). ``scores.score_of`` loads any
-part into a score.
+``[[source]]`` table per take, each with that take's stars, or ``made``, or both
+when a take played one that was made), the tempo and bars it was played at, and
+its ``body``: what a score holds for it, written as a score writes it
+(``KIND_KEYS``). ``scores.score_of`` loads any part into a score.
 
 Problems are collected rather than raised, so one broken part doesn't hide the
 rest, as projects do (REQ-PRJ-06).
@@ -82,7 +82,8 @@ REQUIRED: Mapping[str, frozenset[str]] = {
     MIX: frozenset(),
     FORM: frozenset({"sections"}),
 }
-STRIP_KEYS = frozenset({"mix", "automate"})  # what a mix holds for each role
+STRIP_KEYS = frozenset({"mix", "automate"})  # what a mix holds for each role, as a score does
+KNOB_KEYS = frozenset({"knobs", "synth"})  # and the knobs it turns, on the synth they belong to
 PART_KEYS = frozenset(
     {
         "kind",
@@ -102,6 +103,7 @@ PART_KEYS = frozenset(
         "key",
         "licence",
         "credit",
+        "form",
     }
 )
 SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars")
@@ -156,6 +158,7 @@ class Part:
     key: str = ""  # the key a pattern was written in, such as "C minor", if it says one
     licence: str = ""  # a recording's, as the catalogue writes it: cc0, cc-by (REQ-CAT-07)
     credit: str = ""  # and its name, who made it and where it is from
+    form: str = ""  # a mix's: the form its automation was written over, if it names one
 
     @property
     def stars(self) -> int | None:
@@ -293,6 +296,7 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
         key=_key(raw),
         licence=licence,
         credit=credit,
+        form=_form(kind, raw),
     )
 
 
@@ -341,8 +345,13 @@ def _mix_body(raw: Mapping[str, Any]) -> None:
     if not isinstance(voices, dict):
         raise PartError("a mix's voices is a table of roles")
     for role, table in voices.items():
-        if not isinstance(table, dict) or not set(table) <= STRIP_KEYS or not table:
-            raise PartError(f"a mix holds only each role's mix and automate tables ({role})")
+        if not isinstance(table, dict) or not table or set(table) - STRIP_KEYS - KNOB_KEYS:
+            raise PartError(
+                f"a mix holds only each role's mix and automate tables, and its synth's knobs "
+                f"({role})"
+            )
+        if len(KNOB_KEYS & set(table)) == 1:
+            raise PartError(f"a mix that turns a synth's knobs names the synth, and both ({role})")
 
 
 def _form_body(raw: Mapping[str, Any]) -> None:
@@ -372,7 +381,7 @@ def _sources(raw: Mapping[str, Any]) -> tuple[Source, ...]:
     entries = raw.get("source", [])
     if not isinstance(entries, list):
         raise PartError("each source is a [[source]] table")
-    if bool(entries) == bool(raw.get("made")):
+    if not entries and not raw.get("made"):
         raise PartError("give the takes it came from ([[source]]) or how it was made (made)")
     found = []
     for entry in entries:
@@ -447,6 +456,13 @@ def _key(raw: Mapping[str, Any]) -> str:
     if key and not KEY.fullmatch(key):
         raise PartError('key is one such as "A minor" or "F# major"')
     return key
+
+
+def _form(kind: str, raw: Mapping[str, Any]) -> str:
+    form = _text(raw, "form")
+    if form and (kind != MIX or not ID.fullmatch(form) or not form.startswith(f"{FORM}/")):
+        raise PartError("form is the id of the form part a mix's automation was written over")
+    return form
 
 
 def _flag(raw: object, key: str) -> bool:

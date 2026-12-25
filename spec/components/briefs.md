@@ -1,8 +1,8 @@
 # Briefs: projects assembled from a brief
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
-05, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, and REQ-ASM-01 to 05, 07
-and 09 to 13 built)
+06, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, 05 and 06, and REQ-ASM-01 to
+05 and 07 to 16 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -150,18 +150,18 @@ tokens it used where they are known. `mph brief log [project]` prints them.
 - **Verify:** test
 
 ### REQ-BRF-06: One prompt goes through a brief
-The `new-track` skill (REQ-PRJ-08) first sees whether mph's parts cover the
-genre a person names. When they do, it writes the prompt as a brief, and
-`mph assemble` makes the track. For any other genre it still writes the
-project by hand, until parts can hold all that a track by hand does (slice 4
-of #79: a mix whose automation follows a form it didn't come with). Then it
-writes a brief at level 3 there too, runs `mph brief check` and `mph
-assemble`, and writes by hand only what the gap report lists, each as a
-part. Its research on the genre goes into those parts (their styles, tags
-and why) as well as into the project's README.
+The `new-track` skill (REQ-PRJ-08) writes the prompt as a brief, whatever the
+genre a person names, and `mph assemble` makes the track. Where mph's parts cover
+the genre, that is all. For any other it writes the brief at level 3, runs `mph
+brief check`, and makes only what the gap report lists, each as a part in the
+person's own parts folder: a form, a mix, and a pattern and a sound for each role
+the genre needs. Its research on the genre goes into those parts (their styles,
+tags and why) as well as into the project's README. No score is written by hand.
 - **Why:** when the skill writes each project by hand, every track costs a
   whole conversation. Through a brief, a second track in the same genre
-  needs no agent at all.
+  needs no agent at all. Until a mix could follow any form (REQ-ASM-15), parts
+  couldn't hold all that a track by hand does, so other genres were still
+  written as scores.
 - **Verify:** inspect
 
 ## Parts
@@ -181,7 +181,8 @@ gives:
   (benchmark, variant, the render's score hash, and the voice for a
   pattern or a sound), each with `stars`, that take's stars when the part
   was made; or `made`: who made it and how (a level-3 agent in a PR, a
-  level-1 method);
+  level-1 method). A part that was made, and then played in a take that
+  passed (REQ-PRT-05), has both;
 - `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
   and a pattern's `swing` if its take swung, and its `key` (such as `C
   minor`) if whoever wrote it says one;
@@ -190,6 +191,8 @@ gives:
   from (`from`, REQ-BEN-16), which must have both: the licence as the
   catalogue writes it (`cc0`, `cc-by`), and the recording's name, who made it
   and its page;
+- `form`, for a mix whose automation moves and that came with no form: the id
+  of the form part its bars are counted in (REQ-ASM-15);
 - `body`: what it holds, as a score writes it (REQ-PRT-02).
 
 A part holds only text: it names a sound by its catalogue hash, or by role
@@ -208,7 +211,7 @@ credits its recording in the voice's comment.
 |---|---|---|
 | `pattern` | one role's notes, for a meter and a number of bars, with its syncopation class (REQ-BEN-22) | a score's voice table without its sound or mix: `grid` or `notes` and their rows, or `phrases`, its feel (`drop`, `double`, `fumble`, `nudge_ms`, REQ-BEN-20) and its `throws` (REQ-MIX-07) |
 | `sound` | how a role sounds: a SuperCollider synth and its settings, a Surge XT patch as REQ-REN-15 writes it (Init Saw, its routings and the knobs turned), or a pick from the catalogue | a voice's `sound`, `params`, `seconds`, `gain_db` and `renoise`; `pitched` says whether it plays notes |
-| `mix` | channel strips, sends, automation and the sidechain (REQ-MIX-01 to REQ-MIX-03, REQ-BEN-12), and the master | each role's `mix` and `automate` under `voices`, and a score's `[sends]`, `[sidechain]` and `[master]` tables |
+| `mix` | channel strips, sends, automation and the sidechain (REQ-MIX-01 to REQ-MIX-03, REQ-BEN-12), the knobs its track turned, and the master | each role's `mix` and `automate` under `voices`, with its synth's `knobs` (REQ-BEN-24) and the `synth` they turn, and a score's `[sends]`, `[sidechain]` and `[master]` tables |
 | `form` | sections and their bars, which roles play in each and how hard, cues and phrases (REQ-TRK-01, REQ-TRK-07, REQ-TRK-08), and the moves between them | a score's `sections`, with roles where a score has voices |
 
 A part's body is what a score holds, so a part written into a score plays
@@ -244,6 +247,11 @@ its track), so each of Dean's scores says the styles its takes fit. A part
 that more than one take played fits what each of them does: it has every
 style of theirs, at the most any of them gives it, and every tag.
 
+A form says when each role plays. Where a voice's strip is silent for the
+first bars of a section, or its last, counted in blocks of four, the form has
+two sections there, one without it. A take of a score that `mph assemble`
+wrote is made of parts already, and what it gives is in REQ-PRT-05.
+
 The mix of a whole track is tagged `production`, since it was made to carry
 a track (REQ-ASM-11). A variant's own `tags` stand in for its score's in its
 take, so a take can be tagged that way too: the sidechain's `exaggerated`
@@ -278,6 +286,48 @@ and changes no file (REQ-UX-17); a value Dean keeps goes into the brief's
   something (#79). A knob answers them with a render instead of an agent's
   turn, and the brief stays the one place a project's choices are kept.
 - **Verify:** test
+
+### REQ-PRT-05: A brief's track gives its parts back
+Backfill (REQ-PRT-03) doesn't copy what a passed take of an assembled score
+plays. While the score is as `assembled.toml` says `mph assemble` wrote it:
+- each pattern, sound, form and mix the record lists, if it still has the hash
+  there, gains the take and its stars, whatever was done to fit it (its key,
+  the feel it borrowed, the brief's knobs). One that an agent made keeps its
+  `made`. One that only lent its feel or its rhythm gains nothing, and nor does
+  one in another folder than the one backfill writes to;
+- a form the brief wrote out becomes a form part, its voices written as the
+  roles they play;
+- a mix the brief turned (REQ-ASM-13) becomes a mix part. A role with a voice of
+  its own in some sections gets one strip, which moves from section to section
+  as its voices did, and the knobs of its synth go with it;
+- a line that played in a rhythm of its own (REQ-ASM-12) becomes a pattern, in
+  the track's key.
+
+A score that someone changed since gives parts as any other does, each under
+the role its voice played.
+- **Why:** a brief's track that Dean loves is what later briefs should be made
+  of. In the first trial (2026-12-25, Acid clave at 5 stars) backfill copied the
+  track instead: 22 of the 35 parts that gained the take no longer loaded, since
+  a part was either made or played, and never both; second voices became roles
+  nobody asks for (`bass-bloom`, `cello-air`); and a hat that had only borrowed
+  its feel became another hat.
+- **Verify:** test
+
+### REQ-PRT-06: A whole track in every style
+Each style that one of mph's own forms fits can be a whole track at level 1,
+with synths alone: a mix made for production fits it, and so do a pattern and
+a synthesised sound for every role its forms name. A brief of two lines in that
+style, whatever its seed, assembles with no gap (REQ-ASM-05) and a full section
+that is full (REQ-ASM-14). parts/README.md lists the styles.
+
+What Dean's takes don't cover is written at level 3, from research that names
+its sources (docs/research/): how each style is laid out, what its bass and
+chords do, and how its mix moves. A line there is mph's own, written in the
+style, and never one copied from a record.
+- **Why:** until this slice, a brief of two lines in any style got remix 1's form,
+  its stabs and its organ, with 4 to 29 gaps (2026-12-25), so a level-1 brief was
+  a choice of one. Dean, 2026-12-25: "continue on adding more parts for briefs".
+- **Verify:** test, listen
 
 ## Assembling
 
@@ -325,7 +375,8 @@ A brief that remixes a song (`source`) isn't assembled yet, and says so: the
 
 ### REQ-ASM-02: The same brief gives the same project
 The same brief, seed, parts and stars give the same files, byte for byte.
-Another seed gives another project that still meets the brief.
+Another seed gives another project that still meets the brief. Other parts and
+stars leave a project that is there already as it is (REQ-ASM-16).
 `assembled.toml`, beside the brief, records the parts (by hash) and stars
 the files were made from, and each file's hash, so an assembly that comes
 out different later says what changed: a part, a star or the brief, or else
@@ -439,6 +490,7 @@ has (#79, slice 3).
 - **Why:** the assembler is worth having only if what it makes passes, by
   the checks and by ear. The first block Dean heard passed every check and
   was turned down by ear (2026-12-22), which is where REQ-ASM-12 comes from.
+  Acid clave, made from a brief, has 5 stars (Dean, 2026-12-25).
 - **Verify:** measure, listen
 
 ### REQ-ASM-09: Parts are fitted to each other
@@ -517,11 +569,8 @@ mix is fitted to the voices there are:
 - the sidechain's trigger is its role's voice in the fullest section, and it
   ducks its targets, or every voice that plays notes when none of them is
   here;
-- its automation follows the bars of the track it came from. In a track with
-  that take's form, no longer than it was, it moves as it did there. In any
-  other, each control it moves, an effect's own settings among them, is held
-  at the middle (the median) of the values it had. What moves in this track is
-  up to the brief (REQ-ASM-13).
+- its automation moves with the track's sections (REQ-ASM-15), and the brief's
+  knobs go in last (REQ-ASM-13).
 
 The master has the mix's own strip and Maximizer, where it has them, at the
 config's club or streaming targets (REQ-MST-06), and it settles where the
@@ -531,9 +580,7 @@ and it works in stages before the limiter: 1.5 dB of warmth, 2 dB of glue and
 - **Why:** the `exaggerated` duck is Dean's pick for production, "above all
   else" (examples/projects/sidechain/README.md). Drawn from every mix that
   fits, one of the first six trial blocks took the 12 dB duck instead, and
-  moved the whole mix by 1.84 dB where its check asks for 2 (REQ-BEN-12). A
-  filter that opens over 240 bars means nothing in a track of 48, but the
-  levels, echo and filter the remix spends its time at do. A brief's track had
+  moved the whole mix by 1.84 dB where its check asks for 2 (REQ-BEN-12). A brief's track had
   a limiter and nothing before it, which is one of the reasons Dean's tracks
   "sound cold, one dimensional and empty even though the beat is good"
   (2026-12-23; docs/research/warmth-and-depth.md).
@@ -542,9 +589,10 @@ and it works in stages before the limiter: 1.5 dB of warmth, 2 dB of glue and
 ### REQ-ASM-12: A track of its own
 An assembled track plays a bass line of its own, and mph says which take the
 track is closest to.
-- **The line:** a bass line (the roles `bass` and `acid`) keeps the notes of
-  the pattern chosen for it, in their order and each with its accent, and
-  plays them in the rhythm of a drum: the figure of a bell, clave, conga,
+- **The line:** a bass line (the roles `bass` and `acid`) that no other
+  project's take has played is this track's own, and plays as it was written.
+  One that another has keeps its notes, in their order and each with its accent,
+  and plays them in the rhythm of a drum: the figure of a bell, clave, conga,
   cowbell, dunun, rim, slap, tom or tone pattern in sixteenths that plays 3
   to 9 notes in every bar, not counting its ghost and maybe notes. With no
   such pattern among the parts, the line plays as it was written.
@@ -571,8 +619,9 @@ track is closest to.
   too similar to the free remix, use parts completely differently". Its bass
   line and sound, its mix and four of its other six patterns were remix 1's,
   and nothing had said so. A track is known by its bass line, and mph's parts
-  hold only two; the figures of drums that Dean has passed make many more of
-  them. Notes that keep their order stay in the line's key, and in a figure
+  held only two; the figures of drums that Dean has passed make many more of
+  them. A line written for its style has the style's own rhythm, so the first
+  track to play it keeps it (2026-12-26). Notes that keep their order stay in the line's key, and in a figure
   turned by whole eighths a note between two eighths stays between two.
   Three patterns in common are anybody's kick, clap and hats, but four of the
   five in a drum and bass groove are one take's groove.
@@ -591,9 +640,9 @@ in one section (`[knobs.climb.acid]`). A value is one of:
 Between two values a frequency turns evenly in octaves and anything else
 evenly in its own units, as in a score (REQ-BEN-24, REQ-MIX-03). So a
 frequency can't be 0: one that isn't from 10 to 30,000 Hz is an error that
-names the knob. In a section that says nothing of a knob it rests where its
-part left it, and while the voice doesn't play it stays where the last
-section left it.
+names the knob. In a section that says nothing of a knob it goes on as the mix
+moves it (REQ-ASM-15), or rests where its part left it, and while the voice
+doesn't play it stays where the last section left it.
 
 A knob goes to the first of these that has it:
 1. the voice's own field: `gain_db`, `seconds`, `humanise`, or a chance
@@ -613,9 +662,7 @@ return's strip. `[knobs.climb.master]` turns the master's strip, and
 (REQ-ASM-05), and so is a turn of one that only holds.
 Each voice's comment says what was turned.
 - **Why:** Dean, 2026-12-22, on Acid clave's first version: "We can get more
-  twisty with the effects and acid knobs too." A mix part's automation belongs
-  to another track's bars (REQ-ASM-11), so an assembled track had nothing in
-  it that moved but its notes. Which knob turns where is the track's own idea,
+  twisty with the effects and acid knobs too." Which knob turns where is the track's own idea,
   so it belongs in the brief, by section, where a level-1 brief can say it in
   one line and Dean can change it.
 - **Verify:** test, listen
@@ -639,6 +686,58 @@ the track all the same.
   nothing held (docs/research/warmth-and-depth.md). No mix or master puts back what
   nobody plays, and a brief can miss it at level 1, where no one listens before Dean
   does.
+- **Verify:** test
+
+### REQ-ASM-15: A mix moves with the track's sections
+A mix's automation (REQ-MIX-03) was written over the bars of its own track, so it
+is read by that track's form: the form part that shares a take with the mix, or
+the one the mix names (`form`, REQ-PRT-01). In a track with that form, no longer
+than it was, it moves exactly as it did there. In any other, each section of the
+track moves as a section of the mix's own track did:
+- **Which one:** the one most like it: by whether a kick or a break plays in
+  both, how full each is beside the fullest of its own track and where each falls
+  in it, and half as much by the roles they share. A voice takes its moves from the
+  most alike of the sections its role was heard in, and the sends and the master
+  from the most alike of them all. When the track has the mix's own form, made
+  longer, each section moves as itself.
+- **In a longer or a shorter section:** a move over in less than a bar (an echo
+  thrown on a word, a breath before the drop) keeps its length and its place in
+  the bar, and stays at the section's start or its end if it was there. A longer
+  turn stretches or shrinks with the section, and its points keep their places in
+  the bar and fall on lines of four bars where they fit.
+- **Not when a part comes in:** a strip's level that was silent for a bar or
+  longer isn't silent here, since when a role plays is the form's to say. It
+  takes the level next to the silence.
+- **A synth's knobs** (REQ-BEN-24) that a mix holds for a role turn the same way,
+  for a voice that plays the synth they were turned on.
+
+The brief's own knobs go in last (REQ-ASM-13): they say what a knob does in their
+sections, and in the others it goes on as the mix moves it. With no form to read
+it by, a mix that moves holds each control at the middle (the median) of the
+values it had. The score's comment and `--explain` say which section each of the
+track's moves as.
+- **Why:** a filter that opens over 240 bars means nothing in a track of 48, so
+  until this slice a mix's moves were held still in every track but its own, and
+  nothing in a track made from a brief moved but what the brief turned by hand.
+  What carries over is what a mix does in a kind of section: the filter that
+  opens in a build, the echo thrown at the end of a phrase, the tops that fall
+  away in a break. It was also all that a track written by hand could do and one
+  made from a brief couldn't (REQ-BRF-06).
+- **Verify:** test, listen
+
+### REQ-ASM-16: A track keeps its parts
+`assembled.toml` also records what the seed drew for each slot, the tempo the
+styles gave and the grid. Assembled again, a project keeps them while the brief
+has the same styles, `sounds` and seed: a slot whose tags are the same plays the
+same part, though new parts have come or stars have changed. So a change to the
+brief changes what it is about and nothing else. A part that stood in for one
+mph hadn't got (REQ-ASM-05) gives way as soon as one fits. `--fresh` draws every
+part again, as another seed does.
+- **Why:** each pull of mph brings parts and each rating changes stars, and either
+  changes what a seed draws. So assembling a loved track again to turn one knob
+  would have written another track over it: this slice's parts alone would have
+  changed the tempo and the hats of Acid clave, which Dean gave 5 stars
+  (2026-12-26).
 - **Verify:** test
 
 ## Later in #79

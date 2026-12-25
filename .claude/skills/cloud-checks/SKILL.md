@@ -97,9 +97,20 @@ bundle's README says.
   fetched them. Where the network refuses that, Playwright's own image has
   them: unpack `ms-playwright/` from the largest layer of
   `mcr.microsoft.com/playwright/python:v<Playwright's version>-noble` into a
-  folder, and name it in `PLAYWRIGHT_BROWSERS_PATH`. `uv run playwright
-  install-deps webkit` installs WebKit's libraries, and Firefox's player needs
-  a sound card, or one that plays to nobody: `pulseaudio -D --exit-idle-time=-1`.
+  folder, and name it in `PLAYWRIGHT_BROWSERS_PATH`. The registry answers
+  without a login: `/v2/playwright/python/manifests/v<version>-noble-amd64`
+  (with `Accept: application/vnd.oci.image.manifest.v1+json`) lists the
+  layers, and piping the largest blob, `/v2/playwright/python/blobs/<digest>`,
+  through `tar -xz --wildcards 'ms-playwright/firefox*'` takes Firefox alone
+  (322 MB, 2026-12-25). `uv run playwright install-deps webkit` installs
+  WebKit's libraries, and Firefox's player needs a sound card, or one that
+  plays to nobody: `apt-get install pulseaudio`, then
+  `pulseaudio -D --exit-idle-time=-1`.
+- Firefox gives a page a `focus` event of its own as it opens, while the page
+  is still loading, and Booth looks again on focus (REQ-UX-03). So a test that
+  holds a request Booth makes by itself routes it before `page.goto`: routed
+  after, a look the page started on its own went first, and the test's was
+  ignored while it was on its way (CI, 2026-12-25).
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under

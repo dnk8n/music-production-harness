@@ -136,6 +136,11 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
   syncopated and how loose each part plays, leaning into syncopation by
   default); and Renoise's own maybe-trigger (`Yxx`), so a song stays alive
   when Dean plays it live, on ADR-0016's terms.
+- **#114** Booth's north star (Dean, 2026-12-25): a pre-DAW that takes a person
+  from zero to their own DAW, with a starter kit out of the box or a longer
+  guided journey, built from what mph has and throwing nothing away. After
+  everything above; the research and a proposal are in
+  [research/pre-daw-learning-platform.md](research/pre-daw-learning-platform.md).
 
 ## Remixes
 

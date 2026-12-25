@@ -93,9 +93,12 @@ notes it plays, and the knobs to search with their ranges. The free
 remix's horn is the worked example:
 [matches/horn.toml](../../../examples/projects/love-train-remix-1-free-synthesised/matches/horn.toml).
 Its reference, and those of the free remix's drums, are sounds on Dean's
-Mac, so they run only there: copy one into a `matches/` folder of your own
-project, and point its `[reference]` at a sound in your catalogue and its
-`score` and `voice` at a voice of yours that plays the same synth.
+Mac, so they run only there. Your copy of the free remix
+([grade 6](grade-06-a-whole-track.md#1-copy-the-free-remix)) has all seven
+in its own `matches/` folder: to fit a voice of yours, copy one into a
+`matches/` folder of your project, and point its `[reference]` at a sound
+in your catalogue and its `score` and `voice` at a voice of yours that
+plays the same synth.
 
 ```sh
 uv run mph match analyse ~/Music/mph-projects/my-grooves/matches/kick.toml

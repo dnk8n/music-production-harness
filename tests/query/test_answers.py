@@ -699,6 +699,30 @@ def test_feedback_puts_takes_waiting_for_dean_last_with_what_came_before(
 
 
 @pytest.mark.req("REQ-QRY-12")
+@pytest.mark.req("REQ-FBK-06")
+def test_a_take_whose_score_changed_keeps_deans_note_in_feedback(full: Library) -> None:
+    """Issue #76: a changed score gives the take's new render a new score hash and no
+    rating of its own. Dean's unresolved rating and its note stay, waiting for him."""
+    changed = "9999999999999999"
+    render(full.cfg.data_dir, changed, variant="synth-kit", at="2026-11-12T09:00:00Z", kit=[])
+    work = ask(full, "feedback")
+    (take,) = work["unresolved"]["benchmarks"][0]["takes"]
+    assert (take["take"], take["score_hash"], take["waiting_for"]) == ("synth-kit", changed, "Dean")
+    rating = take["rating"]
+    assert (rating["id"], rating["stars"], rating["scope"], rating["rendered_again"]) == (
+        3,
+        2,
+        "take",  # its own, from the render before, not one for every take
+        True,
+    )
+    assert rating["notes"].startswith("0:42 hats too loud.")
+    assert work["unresolved"]["rendered_again_waiting_for_dean"] == 1
+    assert work["to_rate"] == 0  # rated, and waiting to be heard again
+    drum = next(b for b in ask(full, "benchmarks")["benchmarks"] if b["id"] == "BM-DRUM-02")
+    assert next(t for t in drum["takes"] if t["take"] == "synth-kit")["state"] == "unresolved"
+
+
+@pytest.mark.req("REQ-QRY-12")
 def test_feedback_lists_open_ideas_and_narrows(wider: Library) -> None:
     add_ideas(
         wider,

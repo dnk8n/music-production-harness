@@ -19,8 +19,11 @@ uv run pre-commit install          # the git hooks
 ```
 
 `scripts/cloud-check` runs every pre-commit hook, then every test but the
-macOS ones, real SuperCollider included (about 4 minutes). CI runs the same
-hooks but leaves out the tests marked `tools`.
+macOS ones, real SuperCollider included, one test at a time: nobody has
+tried its real SuperCollider tests side by side yet. That way the Linux
+tests alone took 13:29 on 2026-12-25. CI runs the same hooks but leaves out
+the tests marked `tools`, and runs the rest side by side, as the push hook
+does (REQ-ENG-12): about 4.5 minutes in a cloud copy with four cores.
 
 sclang is a Qt app. With no display, and as root, it needs these, which the
 script sets; export them yourself before running `tools` tests by hand or
@@ -46,7 +49,20 @@ bundle's README says.
 
 - Run what you changed first, then the whole suite once:
   `uv run pytest -q tests/bench/test_projects.py`, then `scripts/cloud-check`.
-  After a failure, re-run only the failing tests until they pass.
+  After a failure, re-run only the failing tests until they pass. The Linux
+  suite as the push hook runs it:
+  `uv run pytest -n auto --dist worksteal -m "not macos and not tools and not browser"`.
+- Tests run side by side (REQ-ENG-12), so a test shares nothing outside its
+  own `tmp_path` with another: no file in the repo or in a fixed place, no
+  fixed port (Booth's tests serve on port 0), and nothing a test before it
+  left. A session fixture runs once in each worker. Each worker's numpy keeps
+  to one thread (`tests/conftest.py`): with a thread per core in every
+  worker, OpenBLAS's spinning threads made the suite twice as slow (#109).
+- When a test is slow, look at what it repeats before what it renders: the
+  ten slowest of 2026-12-25 rendered no more audio than they needed, but one
+  worked out an 8-minute track's notes again for each voice, the demo library
+  made every drum hit again for each take, and the fake Surge XT played all
+  three of its oscillators for every note (#109).
 - `uv run mph spec check` before every commit. Two traps:
   - every ID it sees must exist in the spec, in code, tests, docs, example
     projects, skills and scripts alike. A made-up benchmark id in a test or
@@ -81,9 +97,20 @@ bundle's README says.
   fetched them. Where the network refuses that, Playwright's own image has
   them: unpack `ms-playwright/` from the largest layer of
   `mcr.microsoft.com/playwright/python:v<Playwright's version>-noble` into a
-  folder, and name it in `PLAYWRIGHT_BROWSERS_PATH`. `uv run playwright
-  install-deps webkit` installs WebKit's libraries, and Firefox's player needs
-  a sound card, or one that plays to nobody: `pulseaudio -D --exit-idle-time=-1`.
+  folder, and name it in `PLAYWRIGHT_BROWSERS_PATH`. The registry answers
+  without a login: `/v2/playwright/python/manifests/v<version>-noble-amd64`
+  (with `Accept: application/vnd.oci.image.manifest.v1+json`) lists the
+  layers, and piping the largest blob, `/v2/playwright/python/blobs/<digest>`,
+  through `tar -xz --wildcards 'ms-playwright/firefox*'` takes Firefox alone
+  (322 MB, 2026-12-25). `uv run playwright install-deps webkit` installs
+  WebKit's libraries, and Firefox's player needs a sound card, or one that
+  plays to nobody: `apt-get install pulseaudio`, then
+  `pulseaudio -D --exit-idle-time=-1`.
+- Firefox gives a page a `focus` event of its own as it opens, while the page
+  is still loading, and Booth looks again on focus (REQ-UX-03). So a test that
+  holds a request Booth makes by itself routes it before `page.goto`: routed
+  after, a look the page started on its own went first, and the test's was
+  ignored while it was on its way (CI, 2026-12-25).
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under
@@ -148,7 +175,7 @@ bundle's README says.
   renders, the Renoise bridge or the Keychain, and `scripts/renoise-check`
   for the bridge (the `mac-work` skill).
 - Don't change the checkout while a push runs: the pre-push hook's tests
-  take about 4 minutes, pre-commit fails a hook when files change under it
+  take about 4.5 minutes, pre-commit fails a hook when files change under it
   ("files were modified by this hook"), and a retry stashes the changes
   away until it ends. To keep working, push from a clean worktree of the
   commit instead: `git worktree add --detach <scratch>/push-wt HEAD`, then

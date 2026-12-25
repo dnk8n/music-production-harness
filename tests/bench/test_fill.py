@@ -132,6 +132,32 @@ def test_copy_makes_a_project_your_own(tmp_path: Path, capsys: pytest.CaptureFix
 
 
 @pytest.mark.req("REQ-PRJ-04")
+def test_copy_takes_the_text_files_in_a_projects_subfolders(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    free = projects.current().find("love-train-remix-1-free-synthesised")
+    mine = tmp_path / "mine"
+    assert run(cfg_with(tmp_path, {}), "copy", free.id, "--to", str(mine)) == 0
+    matches = sorted(p.name for p in (free.folder / "matches").glob("*.toml"))
+    assert len(matches) == 7  # the match files that fitted its synths (issue #102)
+    assert sorted(p.name for p in (mine / free.id / "matches").iterdir()) == matches
+    copied = sum(1 for p in (mine / free.id).rglob("*") if p.is_file())
+    assert f"copied {copied} files of {free.name}" in capsys.readouterr().out
+    plans = make_project(tmp_path / "plans", "plans", "Plans", "BM-PLAN-00")
+    (plans / "notes" / "older").mkdir(parents=True)
+    (plans / "notes" / "older" / "first.md").write_text("a first idea")
+    (plans / "notes" / "sketch.wav").write_bytes(b"RIFF....")  # not text: stays behind
+    (plans / ".hidden").mkdir()
+    (plans / ".hidden" / "secret.toml").write_text("")
+    (plans / ".draft.md").write_text("")
+    assert [p.relative_to(plans).as_posix() for p in project_commands.text_files(plans)] == [
+        "BM-PLAN-00.toml",
+        "project.toml",
+        "notes/older/first.md",
+    ]
+
+
+@pytest.mark.req("REQ-PRJ-04")
 def test_copy_needs_a_folder_and_never_writes_in_a_source(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

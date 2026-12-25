@@ -48,6 +48,14 @@ TWO = rated(2)  # a fail: unresolved by its stars
         ({**RENDERED, "passed": False}, TWO, False, "waiting for a change"),
         (RENDERED, None, False, "not rated yet, and nothing changed"),
         (RENDERED, FOUR, False, "resolved (4 stars)"),
+        # Rendered again since it was rated: what plays now waits for Dean's ear.
+        (RENDERED, replace(TWO, inputs="0" * 16), False, "rated: waiting for a rating"),
+        (
+            {**RENDERED, "variant": "renoise", "score_hash": "0" * 16},  # its score changed
+            replace(TWO, take="renoise"),
+            False,
+            "unresolved (2 stars), rendered again since it was rated: waiting for a rating",
+        ),
     ],
 )
 def test_a_take_renders_only_when_it_could_come_out_different(

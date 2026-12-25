@@ -10,7 +10,10 @@ benchmark is stored once for each take rendered at the time.
 
 ``standing`` picks the rating that stands for a take, and ``Rating.state``
 says what it means: resolved, unresolved or unrated. The render rule
-(``rerender``), the page and the query channel all read them from here.
+(``rerender``), the page and the query channel all read them from here. A
+take whose score or sounds changed renders under a new score hash, so an
+unresolved rating of its render before stands for it until Dean rates the
+new one (REQ-FBK-06).
 """
 
 from __future__ import annotations
@@ -183,21 +186,49 @@ def standing(
 ) -> Rating | None:
     """The rating that stands for one take's newest render (REQ-FBK-02), from
     ``found`` (newest first): its own, else the newest whole-benchmark one, else
-    one given on a ``main`` render (in ``legacy``) after this take was rendered.
-    A cleared rating of its own leaves the take to the others."""
-    own = [r for r in found if r.score_hash == report["score_hash"]]
+    one given on a ``main`` render (in ``legacy``) after this take was rendered,
+    else an unresolved one that stood for the take's render before
+    (REQ-FBK-06). A cleared rating of its own leaves the take to the others."""
+    if here := _stood_on(str(report["score_hash"]), found):
+        return here
+    rendered = str(report.get("rendered_at", ""))
+    old = next((r for r in found if r.score_hash in legacy and r.created_at >= rendered), None)
+    return old or _from_before(report, found)
+
+
+def _stood_on(score_hash: str, found: Sequence[Rating]) -> Rating | None:
+    """The rating given on one render that stands for it: the take's own, unless
+    cleared, else the newest whole-benchmark one."""
+    own = [r for r in found if r.score_hash == score_hash]
     mine = next((r for r in own if r.scope == "take"), None)
     if mine is not None and not mine.cleared:
         return mine
-    if whole := next((r for r in own if r.scope == "all"), None):
-        return whole
-    rendered = str(report.get("rendered_at", ""))
-    return next((r for r in found if r.score_hash in legacy and r.created_at >= rendered), None)
+    return next((r for r in own if r.scope == "all"), None)
+
+
+def on_earlier_render(rating: Rating, report: Mapping[str, Any]) -> bool:
+    """The rating was given on another render of this take than ``report``."""
+    take = str(report.get("variant") or "")
+    return bool(take) and rating.take == take and rating.score_hash != report["score_hash"]
+
+
+def _from_before(report: Mapping[str, Any], found: Sequence[Rating]) -> Rating | None:
+    """The rating that stood for the take's render before its newest, while it
+    is unresolved: what Dean asked for waits for his ear (REQ-FBK-06). A render
+    with only a cleared rating stood under the one before it, so it is passed over."""
+    earlier = dict.fromkeys(r.score_hash for r in found if on_earlier_render(r, report))
+    for score_hash in earlier:  # newest first
+        if stood := _stood_on(score_hash, found):
+            return stood if stood.state == UNRESOLVED else None
+    return None
 
 
 def rendered_again(rating: Rating, report: Mapping[str, Any]) -> bool:
-    """The take's newest render isn't what was rated (REQ-FBK-06): its inputs
-    differ, or, when the rating doesn't know them, it was rendered later."""
+    """The take's newest render isn't what was rated (REQ-FBK-06): the rating
+    was given on an earlier render of the take, or its inputs differ, or, when
+    the rating doesn't know them, it was rendered later."""
+    if on_earlier_render(rating, report):
+        return True
     now = str(report.get("inputs") or "")
     if rating.inputs and now:
         return rating.inputs != now

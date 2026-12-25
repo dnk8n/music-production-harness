@@ -38,7 +38,11 @@ The system shall ...
 - `test` means an automated test links the ID with `@pytest.mark.req("ID")`.
   `measure` means an automated audio measurement, `listen` means Dean's ear
   through the feedback page, `inspect` means human review.
-- IDs never get reused. Retire one by striking it through and saying why.
+- IDs never get reused. Retire one by striking it through and saying why:
+  strike the whole heading, `### ~~REQ-XXX-00: Short title~~`, and its
+  statement, and let its **Why:** say why it was retired. Its ID stays
+  defined, so a reference to it still finds it, and it needs no
+  **Verify:** and no test.
 
 ## Gates
 

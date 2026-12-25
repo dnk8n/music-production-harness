@@ -113,6 +113,24 @@ def test_a_passed_take_becomes_a_pattern_and_sound_per_voice(
 
 
 @pytest.mark.req("REQ-PRT-03")
+def test_a_rating_of_the_render_before_a_score_changed_makes_no_parts(
+    rated: tuple[Path, sqlite3.Connection],
+) -> None:
+    renders, conn = rated
+    digest = render(renders, conn, "BM-DRUM-01", "supercollider", 4)
+    conn.execute("UPDATE rating SET status = 'unresolved'")  # good, and still wanted more
+    assert [t.variant for t in backfill.passed_takes(renders, conn, ["drum-patterns"])] == [
+        "supercollider"
+    ]
+    report = json.loads((renders / "BM-DRUM-01" / digest / "report.json").read_text())
+    moved = renders / "BM-DRUM-01" / ("f" * 16)  # its score changed, so it rendered again
+    moved.mkdir()
+    newer = {**report, "score_hash": "f" * 16, "rendered_at": "2026-12-03T00:00:00Z"}
+    (moved / "report.json").write_text(json.dumps(newer))
+    assert backfill.passed_takes(renders, conn, ["drum-patterns"]) == []  # Dean hasn't heard it
+
+
+@pytest.mark.req("REQ-PRT-03")
 def test_the_same_body_gains_the_take_instead_of_a_second_part(
     tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
 ) -> None:

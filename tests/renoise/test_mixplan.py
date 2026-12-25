@@ -46,7 +46,8 @@ def params(device: dict[str, Any]) -> dict[str, Any]:
 
 
 def lane(track: dict[str, Any], device: int) -> dict[str, Any]:
-    return next(a for a in track["automation"] if a["device"] == device)
+    lanes: list[dict[str, Any]] = track["automation"]
+    return next(a for a in lanes if a["device"] == device)
 
 
 @pytest.mark.req("REQ-REN-10")

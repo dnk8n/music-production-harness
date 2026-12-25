@@ -1,8 +1,9 @@
 """A passed take becomes parts (spec/components/briefs.md: REQ-PRT-03).
 
 ``backfill`` reads each take of the projects asked for (every project that is
-on, by default) whose rating stands at 3 stars or more (REQ-FBK-02), and makes
-parts from it, each written as its score writes it:
+on, by default) whose rating stands at 3 stars or more (REQ-FBK-02), unless
+the rating is one that stood for the take's render before (REQ-FBK-06), and
+makes parts from it, each written as its score writes it:
 
 - for each voice, a **pattern** (its notes and feel) and a **sound** (what
   played it in that take: a synth and its settings, the Renoise take's
@@ -37,7 +38,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from mph.bench import feedback, kit, mix, projects, sc, score
+from mph.bench import feedback, kit, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
 from mph.parts import write
 from mph.parts.registry import (
@@ -122,7 +123,7 @@ def _takes(
     found = []
     for variant in score.all_variants(loaded):
         report, rating = feedback.standing(renders, conn, benchmark, variant.name)
-        if report is None or rating is None or rating.stars < PASS:
+        if report is None or rating is None or not _passed(rating, report):
             continue
         applied = applied_variant(tables, variant.name, report)
         title = str(raw.get("title", benchmark))
@@ -131,6 +132,12 @@ def _takes(
             Take(benchmark, variant.name, title, project.id, applied, report, rating, whole, took)
         )
     return found
+
+
+def _passed(rating: Rating, report: Mapping[str, Any]) -> bool:
+    """3 stars or more, and not a rating that stood for the take's render before:
+    Dean hasn't heard what this one plays (REQ-FBK-06)."""
+    return rating.stars >= PASS and not ratings.on_earlier_render(rating, report)
 
 
 def _origins(conn: sqlite3.Connection | None, report: Mapping[str, Any]) -> dict[str, Origin]:

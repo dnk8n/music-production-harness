@@ -67,7 +67,7 @@ repos:
       - id: pytest
         name: pytest (before push)
         language: system
-        entry: uv run pytest -q -x -m "not macos and not tools and not browser" --cov=mph
+        entry: uv run pytest -q -x -n auto --dist worksteal -m "not macos and not tools and not browser" --cov=mph
         pass_filenames: false
         always_run: true
         stages: [pre-push]

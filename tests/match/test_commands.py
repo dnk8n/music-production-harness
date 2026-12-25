@@ -181,6 +181,7 @@ def test_run_leaves_the_closest_candidates_to_hear_and_what_to_pin(
     going = runs.folder_of(cfg, "proj", "horn") / "check-work"
     going.mkdir()
     (going / "share-0.osc").write_bytes(b"in use")
+    path.write_text(MATCH.replace("budget = 360", "budget = 24"))  # files, not the fit, this time
     assert mph(cfg, runner(), mac_host, "match", "run", str(path)) == 0
     first, second, *_ = sorted(runs.folder_of(cfg, "proj", "horn").iterdir())
     assert [p.name for p in first.iterdir()] == [runs.REPORT]

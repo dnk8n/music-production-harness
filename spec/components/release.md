@@ -222,8 +222,10 @@ or run, mph says why in a line, and the release goes on without a drawn cover.
 `mph cover ID --offer` offers the picked cover to the repository in the config, as a pull
 request from the user's own GitHub login: the album Setart made of the track (code and a
 brief, never the picture), on a branch of its own, `mph/<album>`. A user who can't push there
-pushes to their own fork, which `gh` makes. Offered again, the same track adds to its open
-pull request. `git` and the GitHub CLI do the work, and mph holds no GitHub token.
+pushes to their own fork, which `gh` makes, and lets Setart's maintainers change that branch,
+so that its checks can put something small right by themselves. Offered again, the same track
+adds to its open pull request. `git` and the GitHub CLI do the work, and mph holds no GitHub
+token.
 
 Booth offers it when a release with a drawn cover is finished, unless the user turns that
 off, and says beside the switch what becomes public: the track's title, tempo and key, and

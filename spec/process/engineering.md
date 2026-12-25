@@ -181,5 +181,6 @@ that hangs is cut off.
   2026-12-25, the suite took 13:29 one test at a time and 6:30 side by side,
   until each worker's numpy was kept to one thread: OpenBLAS had started a
   thread for every core in every worker, and its threads wait for work by
-  spinning. Then it took 4:25.
+  spinning. Then it took 4:25. CI's check, 8:24 on main that day, took 2:40
+  to 4:19 in three runs, so its limit is 8 minutes.
 - **Verify:** test

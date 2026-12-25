@@ -150,6 +150,9 @@ Then the other open issues, in the order they had (agreed with Dean on
   2026-12-19: later, not a priority now).
 - **#103** mph's own hats and shakers play 4 dB under their level in takes
   at 96 kHz. Dean's call.
+- **REQ-FBK-04** The advisory reviewer, which answers a rating with a
+  proposed change. Kept for much later (Dean, 2026-12-25), perhaps as an
+  assistant that makes suggestions while a person reviews snippets.
 - **Feel, after #88** (Dean, 2026-12-12: lean into syncopation, and into
   missed, double-tapped and fumbled notes, across the board). #88 gave
   scores seeded chance (REQ-BEN-20) and every report a syncopation number

@@ -499,6 +499,28 @@ another site: no button in it had ever worked there, a rating's neither. Every b
 had run in Chrome. They run in Chrome, Firefox and Safari's engine now (REQ-APP-17,
 REQ-APP-23).
 
+## 2026-12-25: Booth, slice 2: the sounds
+
+Booth's second slice brings in the sample library. Sounds searches the
+catalogue by words and filters with the search that `mph catalogue search`
+and the agents use, and the address keeps the search; a filter it can't
+read is named beside its field, and nothing is searched. Each sound plays,
+says why it was found, and has a + that adds it to the selection beside
+the list, which plays its sounds one after another, or together from one
+start, each at its own level, and stays through a reload. A sound's page
+is the `sound` answer laid out: its files, its labels and where each came
+from, its analysis, what the file says about itself, its licence and the
+takes that played it, with how mph made it, step by step, each step with
+its own play button. Made by mph lists what mph cut or parted into stems,
+and says how to make again one whose cache was emptied.
+
+It fixed #63, which had been closed with its bug still there: the old
+page's made list wrote every setting as a number, so a song's stems, whose
+model and part are words, broke it. One function now writes a recipe
+wherever one is shown, and a test looks at each of those places. The demo
+library gained a sound of every kind these views show, so the tests and
+the pictures never need Dean's own.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

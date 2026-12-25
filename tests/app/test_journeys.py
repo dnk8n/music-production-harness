@@ -474,3 +474,257 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
         assert packed.read("Night rain (Club master)/Bandcamp.md").decode().strip() == mine
     assert {"Night rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "README.md"} <= inside
     assert not [name for name in inside if name.startswith("stems/")]
+
+
+# --- the sound views (REQ-UX-11 to REQ-UX-14) -------------------------------------------
+
+STEM = "0 to 0.484 s of the drums of The Made-Ups - Demo song.wav"
+
+
+def found_list(page: Page, name: str = "Sounds found") -> Locator:
+    return page.get_by_role("list", name=name).get_by_role("listitem")
+
+
+def more_sounds(served: Served, count: int) -> None:
+    """Sounds the catalogue lists with no file behind them, as a big library has."""
+    with served.library.lib.connect() as conn, conn:
+        for n in range(count):
+            digest = f"{n + 1:064x}"
+            conn.execute(
+                "INSERT INTO asset (hash, bytes, origin) VALUES (?, 1, 'source')", (digest,)
+            )
+            conn.execute(
+                "INSERT INTO source_file (source_id, rel_path, size, mtime_ns, asset_hash, scan_id)"
+                " VALUES ('demo', ?, 1, 0, ?, 1)",
+                (f"Extras/extra {n:02d}.wav", digest),
+            )
+
+
+@pytest.mark.req("REQ-UX-11")
+@pytest.mark.req("REQ-APP-13")
+def test_search_the_catalogue(page: Page, served: Served) -> None:
+    # 1. On Sounds, Dean searches by words and filters, and the address holds the
+    #    search. With nothing asked, it lists every sound by its folder and name. A
+    #    filter that can't be read is named beside its field, which keeps what was
+    #    typed, and nothing is searched.
+    page.goto("/projects")
+    page.get_by_role("navigation", name="Main").get_by_role("link", name="Sounds").click()
+    expect(page).to_have_title("Sounds · Booth")
+    expect(page.locator("#sounds-count")).to_have_text(
+        "10 sounds in the catalogue. Every sound, by its folder and name."
+    )
+    expect(found_list(page).first).to_contain_text("rain on a tin roof.wav")
+    form = page.get_by_role("search", name="Sounds")
+    form.get_by_role("searchbox", name="Words").fill("demo")
+    form.get_by_role("combobox", name="Role").select_option("bass")
+    form.get_by_role("textbox", name="Tempo (BPM)").fill("124")
+    form.get_by_role("button", name="Search").click()
+    expect(page.locator("#sounds-count")).to_have_text("1 sound matches.")
+    assert address(page) == "/sounds?q=demo&role=bass&bpm=124"
+    expect(found_list(page)).to_have_count(1)
+    key = form.get_by_role("textbox", name="Key")
+    key.fill("purple")
+    form.get_by_role("button", name="Search").click()
+    expect(page.locator("#main .problem")).to_have_text("Not searched: check Key.")
+    expect(key).to_have_value("purple")
+    expect(key).to_have_accessible_description(re.compile("“purple” isn't a key."))
+    expect(page.get_by_role("list", name="Sounds found")).to_have_count(0)
+    # 2. Each hit shows its name, pack, labels, why it matched and a play button; ↑
+    #    and ↓ move through the hits, and Space plays the one marked. A hit whose
+    #    file isn't where the catalogue last saw it says so, its play button off,
+    #    with the scan that finds it again.
+    page.get_by_role("link", name="Show every sound").click()
+    expect(page.locator("#sounds-count")).to_contain_text("10 sounds in the catalogue.")
+    form.get_by_role("searchbox", name="Words").fill("demo 124")
+    form.get_by_role("button", name="Search").click()
+    groove = found_list(page).filter(has_text="demo groove 124.wav")
+    expect(groove).to_contain_text("Demo Loops / Drums")
+    expect(groove.locator(".label")).to_have_text(
+        ["drums", "124 BPM", "loop", "1.94 s", "-15.8 LUFS"]
+    )
+    expect(groove).to_contain_text("Why: “demo” in its name; “124” in its name")
+    page.get_by_role("heading", level=1).click()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press(" ")
+    first = found_list(page).first.get_by_role("link").first
+    expect(page.get_by_role("region", name="Player").get_by_role("link")).to_have_text(
+        first.inner_text()
+    )
+    page.get_by_role("link", name="Show every sound").click()
+    shaker = found_list(page).filter(has_text="demo shaker.wav")
+    off = shaker.get_by_role("button", name="Play demo shaker.wav")
+    expect(off).to_have_attribute("aria-disabled", "true")
+    expect(shaker).to_contain_text("If it moved, scan the library again: mph catalogue scan")
+    # 3. Long results come in pages.
+    more_sounds(served, 45)
+    page.reload()
+    pages = page.get_by_role("navigation", name="Pages").first
+    expect(pages).to_contain_text("Page 1 of 2: 1 to 50 of 55")
+    pages.get_by_role("link", name="Next page").click()
+    expect(found_list(page)).to_have_count(5)
+    assert address(page) == "/sounds?page=2"
+    # 4. With no catalogue yet, Sounds says to run `mph catalogue scan`.
+    with served.library.lib.connect() as conn, conn:
+        conn.execute("DELETE FROM source_file")
+    page.goto("/sounds")
+    expect(page.locator("#main .empty").first).to_contain_text(
+        "The catalogue has no sounds yet. Scan your sample folders to fill it: mph catalogue scan"
+    )
+
+
+@pytest.mark.req("REQ-UX-12")
+def test_layer_a_selection(page: Page) -> None:
+    # 1. Dean adds hits to the selection, with + or `a`. It shows beside the list on
+    #    Sounds, on a sound's page and on Made by mph, and outlasts a reload. A
+    #    sound's + is pressed while it is in the selection, and pressing it again
+    #    takes it out.
+    page.goto("/sounds")
+    chosen = page.get_by_role("list", name="Sounds in the selection").get_by_role("link")
+    kick = page.get_by_role("button", name="demo kick.wav in the selection")
+    kick.click()
+    expect(kick).to_have_attribute("aria-pressed", "true")
+    clap = found_list(page).filter(has_text="demo clap.wav")
+    clap.get_by_role("button", name="Play demo clap.wav").focus()
+    page.keyboard.press("a")
+    expect(chosen).to_have_text(["demo kick.wav", "demo clap.wav"])
+    page.reload()
+    expect(chosen).to_have_text(["demo kick.wav", "demo clap.wav"])
+    page.get_by_role("link", name="demo kick.wav").first.click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("demo kick.wav")
+    expect(chosen).to_have_text(["demo kick.wav", "demo clap.wav"])
+    crumbs = page.get_by_role("navigation", name="Breadcrumbs")
+    crumbs.get_by_role("link", name="Sounds").click()
+    page.get_by_role("link", name="Made by mph").click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Made by mph")
+    expect(chosen).to_have_text(["demo kick.wav", "demo clap.wav"])
+    page.get_by_role("navigation", name="Main").get_by_role("link", name="Sounds").click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Sounds")
+    page.get_by_role("button", name="demo clap.wav in the selection").click()
+    expect(chosen).to_have_text(["demo kick.wav"])
+    page.get_by_role("button", name="demo bass 124 Am.wav in the selection").click()
+    expect(chosen).to_have_text(["demo kick.wav", "demo bass 124 Am.wav"])
+    # 2. "Play in order" plays them one after another. "Play together" starts them
+    #    at once from a common start, each at its own level, looping if asked. The
+    #    player bar says what plays, and its button pauses and plays them all.
+    chosen_region = page.get_by_role("region", name="Selection")
+    bar = page.get_by_role("region", name="Player")
+    chosen_region.get_by_role("button", name="Play in order").click()
+    expect(bar).to_contain_text("demo kick.wav (1 of 2)")
+    expect(bar).to_contain_text("demo bass 124 Am.wav (2 of 2)")
+    chosen_region.get_by_role("slider", name="Level of demo bass 124 Am.wav").fill("0.6")
+    chosen_region.get_by_role("checkbox", name="Loop").check()
+    chosen_region.get_by_role("button", name="Play together").click()
+    expect(bar).to_contain_text("2 sounds together, looping")
+    expect(bar.get_by_role("button", name="Pause")).to_be_enabled()
+    bar.get_by_role("button", name="Pause").click()
+    expect(bar.get_by_role("button", name="Play")).to_be_visible()
+    bar.get_by_role("button", name="Play").click()
+    expect(bar.get_by_role("button", name="Pause")).to_be_visible()
+    # 3. Stop stops them all, and Clear empties the selection.
+    chosen_region.get_by_role("button", name="Stop").click()
+    expect(bar.get_by_text("Nothing playing")).to_be_visible()
+    chosen_region.get_by_role("button", name="Clear").click()
+    expect(chosen).to_have_count(0)
+    expect(page.get_by_role("button", name="demo kick.wav in the selection")).to_have_attribute(
+        "aria-pressed", "false"
+    )
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-CAT-09")
+def test_trace_a_sound(page: Page) -> None:
+    # 1. A sound's page shows its files, its labels and where each came from, its
+    #    analysis, what the file says about itself, licence and stashes, and the
+    #    renders that used it, linking to their takes: a row for each take, newest
+    #    first, with how many of its renders used the sound.
+    page.goto("/sounds?q=kick")
+    page.get_by_role("link", name="demo kick.wav").click()
+    expect(page).to_have_title("demo kick.wav · Booth")
+    files = page.get_by_role("region", name="Files", exact=True)
+    expect(files).to_contain_text("Demo Kit/demo kick.wav")
+    labels = page.get_by_role("region", name="Labels", exact=True)
+    expect(labels.get_by_role("row", name=re.compile("^Role kick its folders"))).to_be_visible()
+    expect(page.get_by_role("region", name="Licence", exact=True)).to_contain_text(
+        "free to share made here"
+    )
+    takes = page.get_by_role("region", name="Takes that played it", exact=True)
+    expect(takes).to_contain_text("4 renders of 4 takes played it.")
+    expect(takes.get_by_role("row").nth(1)).to_contain_text("BM-DEMOX-01 renoise")
+    takes.get_by_role("link", name="BM-DEMO-01 renoise").click()
+    expect(page).to_have_title("BM-DEMO-01 Four on the floor · Booth")
+    page.go_back()
+    expect(page).to_have_title("demo kick.wav · Booth")
+    page.goto("/sounds?q=bass")
+    page.get_by_role("link", name="demo bass 124 Am.wav").click()
+    inside = page.get_by_role("region", name="What the file says about itself", exact=True)
+    expect(inside).to_contain_text("ACID: loop, 4 beats in 4/4 at 124 BPM")
+    expect(page.get_by_role("region", name="Analysis", exact=True)).to_contain_text("-12.7 LUFS")
+    # 2. Its lineage tree has a play button on every step back to the source, and
+    #    the sounds mph made from it are listed below it.
+    page.goto("/made")
+    page.get_by_role("link", name=STEM).first.click()
+    expect(page.locator("#main .meta")).to_contain_text("kept in demo-picks")
+    tree = page.locator("#lineage .tree")
+    expect(tree.get_by_role("button", name=re.compile("^Play "))).to_have_count(3)
+    expect(tree).to_contain_text("trim(start=0, end=0.484)")
+    expect(tree).to_contain_text("stems(model=htdemucs_ft, part=drums)")
+    tree.get_by_role("button", name="Play The Made-Ups - Demo song.wav").click()
+    expect(page.get_by_role("region", name="Player").get_by_role("link")).to_have_text(
+        "The Made-Ups - Demo song.wav"
+    )
+    tree.get_by_role("link", name="The drums of The Made-Ups - Demo song.wav").click()
+    made = page.get_by_role("list", name="Sounds mph made from it")
+    expect(made.get_by_role("link", name=STEM)).to_be_visible()
+    # 3. A sound that isn't on disk says so, its play button off, with the command
+    #    that makes it again: a scan for a sample that moved, a refresh for a sound
+    #    mph downloaded or made.
+    page.goto("/made")
+    page.get_by_role("link", name="The vocals of The Made-Ups - Demo song.wav").click()
+    off = page.locator("#main .found > .actions").get_by_role("button", name=re.compile("^Play "))
+    expect(off).to_have_attribute("aria-disabled", "true")
+    expect(page.locator("#main .found > .gone")).to_contain_text(
+        "The cache was emptied and no stash keeps it, so make it again: mph catalogue refresh"
+    )
+    page.goto("/sounds?q=shaker")
+    page.get_by_role("link", name="demo shaker.wav").click()
+    expect(page.locator("#main .found > .gone")).to_contain_text("mph catalogue scan")
+
+
+@pytest.mark.req("REQ-UX-14")
+def test_see_what_mph_made(page: Page) -> None:
+    # 1. Made by mph lists every derivative, newest first, with its recipe, what it
+    #    was made from, its length, when it was made and the stashes keeping it,
+    #    each playable and linking to its sound page. A recipe's settings show as
+    #    they were given: a number as a number, and a word as a word.
+    page.goto("/sounds")
+    page.get_by_role("link", name="Made by mph").click()
+    expect(page).to_have_title("Made by mph · Booth")
+    rows = found_list(page, "Sounds mph made")
+    expect(rows).to_have_count(6)
+    expect(rows.locator(".name")).to_have_text(
+        [
+            "0 to 0.968 s of demo groove 124.wav",
+            STEM,
+            "The vocals of The Made-Ups - Demo song.wav",
+            "The other instruments of The Made-Ups - Demo song.wav",
+            "The bass of The Made-Ups - Demo song.wav",
+            "The drums of The Made-Ups - Demo song.wav",
+        ]
+    )
+    beat = rows.nth(1)
+    expect(beat.locator("code")).to_have_text("trim(start=0, end=0.484)")
+    expect(beat).to_contain_text("Made from The drums of The Made-Ups - Demo song.wav")
+    expect(beat).to_contain_text("0.48 s · made 17 Dec 2026, 16:05 · kept in demo-picks")
+    expect(rows.nth(5).locator("code")).to_have_text("stems(model=htdemucs_ft, part=drums)")
+    beat.get_by_role("button", name=f"Play {STEM}").click()
+    expect(page.get_by_role("region", name="Player").get_by_role("link")).to_have_text(STEM)
+    beat.get_by_role("link", name=STEM).click()
+    expect(page.get_by_role("heading", level=1)).to_have_text(STEM)
+    page.go_back()
+    # 2. One that isn't on disk, because the cache was emptied and no stash keeps it,
+    #    says so, its play button off, with `mph catalogue refresh`.
+    vocals = rows.nth(2)
+    expect(vocals.get_by_role("button", name=re.compile("^Play "))).to_have_attribute(
+        "aria-disabled", "true"
+    )
+    expect(vocals).to_contain_text("so make it again: mph catalogue refresh")

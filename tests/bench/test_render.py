@@ -125,6 +125,20 @@ def test_kit_prefers_the_catalogue_and_falls_back_to_synths(
     assert kit.choose(score.load("BM-DRUM-04"), conn, tmp_path)[0].reason.startswith("the score")
 
 
+@pytest.mark.req("REQ-BEN-05")
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.parametrize(
+    ("licence", "free"),
+    [("own", True), ("cc0", True), ("cc-by", True), ("public-domain", True),
+     ("commercial-pack", False), ("private", False), ("unknown", False), ("", False)],
+)  # fmt: skip
+def test_a_sound_is_clear_to_publish_if_made_here_or_its_licence_allows_it(
+    licence: str, free: bool
+) -> None:
+    # The licence marker and a sound's page in Booth both go by it.
+    assert kit.clear(licence) is free
+
+
 def test_a_role_with_no_synth_of_its_own_needs_a_sound(tmp_path: Path) -> None:
     odd = score.load_text(
         'id = "BM-X"\nbpm = 120\nbars = 1\n[voices.zz]\ngrid = "x . . . . . . . . . . . . . . ."'

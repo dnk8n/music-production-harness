@@ -28,9 +28,15 @@ VIEWS = (
     "/benchmarks/BM-DEMOX-01",
     "/search?q=demo",
     "/search?q=nothing+like+this",
+    "/sounds",
+    "/sounds?q=demo+124",
+    "/sounds?key=purple&bpm=fast",  # fields that can't be read
+    "/made",
     "/components",
     "/benchmarks/BM-DEMO-99",  # a page that says it isn't there
+    "/sounds/" + "f" * 64,  # and a sound
 )
+SOUNDS = ("bass", "beat", "rain", "shaker")  # a sound's page: found, made, fetched, moved
 WCAG = ("wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa")
 WINDOWS: dict[str, tuple[ViewportSize, browser.Scheme]] = {
     "desktop-light": (browser.DESKTOP, "light"),
@@ -55,6 +61,7 @@ def shown(engine: Browser, served: Served, window: str) -> Iterator[Page]:
     page = context.new_page()
     console = browser.Console().watch(page)
     console.allow(r"^404 for .*/benchmarks/BM-DEMO-99$")
+    console.allow(r"^404 for .*/sounds/f{64}$")
     console.allow(r"status of 404 \(Not Found\)$")
     yield page
     context.close()
@@ -66,6 +73,12 @@ def everything_open(page: Page) -> None:
     page.evaluate("document.querySelectorAll('details').forEach(d => { d.open = true; })")
 
 
+def every_view(served: Served) -> tuple[str, ...]:
+    made = served.library.sounds()
+    gone = made.stems["vocals"]  # emptied from the cache
+    return (*VIEWS, *(f"/sounds/{getattr(made, name)}" for name in SOUNDS), f"/sounds/{gone}")
+
+
 def violations(page: Page) -> str:
     found = AXE.run(page, options={"runOnly": {"type": "tag", "values": list(WCAG)}})
     return "" if found.violations_count == 0 else found.generate_report()
@@ -73,9 +86,9 @@ def violations(page: Page) -> str:
 
 @pytest.mark.req("REQ-APP-09")
 @pytest.mark.req("REQ-APP-11")
-def test_every_view_meets_wcag_2_2_aa(shown: Page) -> None:
+def test_every_view_meets_wcag_2_2_aa(shown: Page, served: Served) -> None:
     found = {}
-    for view in VIEWS:
+    for view in every_view(served):
         shown.goto(view)
         everything_open(shown)
         if report := violations(shown):
@@ -100,7 +113,7 @@ def test_every_view_fits_a_phone_without_sideways_scrolling(
     context = engine.new_context(base_url=served.url, viewport=browser.PHONE)
     page = context.new_page()
     wide = {}
-    for view in VIEWS:
+    for view in every_view(served):
         page.goto(view)
         everything_open(page)
         width = page.evaluate("document.documentElement.scrollWidth")

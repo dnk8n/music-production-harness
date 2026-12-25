@@ -142,9 +142,9 @@ def synth_for(voice: Voice, reason: str) -> Choice:
     return Choice(voice.name, name, reason, label=name, params=dict(params))
 
 
-def _licence(conn: sqlite3.Connection, digest: str) -> str:
-    """A sound's licence: its download's or its folder's, or for a stem, its
-    recording's (REQ-TRK-05)."""
+def licence_of(conn: sqlite3.Connection, digest: str) -> str:
+    """A sound's licence, as a render records it: its download's or its folder's, or
+    for a stem, its recording's (REQ-TRK-05). Booth's Sound page says it too."""
     row = conn.execute("SELECT licence FROM download WHERE asset_hash = ?", (digest,)).fetchone()
     if row:
         return str(row[0])
@@ -156,7 +156,7 @@ def _licence(conn: sqlite3.Connection, digest: str) -> str:
     if row:
         return str(row[0])
     recording = _separated_from(conn, digest)
-    return _licence(conn, recording) if recording else "unknown"
+    return licence_of(conn, recording) if recording else "unknown"
 
 
 def tonal(path: Path) -> bool:
@@ -227,7 +227,7 @@ def _sample(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | 
             path=str(chosen.path),
             digest=chosen.digest,
             label=chosen.label,
-            licence=_licence(conn, chosen.digest),
+            licence=licence_of(conn, chosen.digest),
             bpm=chosen.bpm,
         )
     return None
@@ -333,7 +333,7 @@ def _kept(
         path=str(found.path),
         digest=kept.digest,
         label=kept.label,
-        licence=_licence(conn, kept.digest),
+        licence=licence_of(conn, kept.digest),
         bpm=found.bpm,
         params=found.params,
     )
@@ -379,7 +379,7 @@ def _picked(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | 
         path=str(found.path),
         digest=found.digest,
         label=found.label,
-        licence=_licence(conn, found.digest),
+        licence=licence_of(conn, found.digest),
         bpm=found.bpm,
         params=found.params,
     )
@@ -465,7 +465,13 @@ def choose(
     return choices
 
 
+def clear(licence: str) -> bool:
+    """Whether a sound with this licence may be published in a track: one made here, or
+    one whose licence allows it."""
+    return licence == OWN or licence in CLEAR
+
+
 def licence_marker(choices: list[Choice]) -> str:
     """``licence:clear`` only if every ingredient may be published."""
-    ok = all(c.licence == OWN or c.licence in CLEAR for c in choices)
+    ok = all(clear(c.licence) for c in choices)
     return "licence:clear" if ok else "licence:private"

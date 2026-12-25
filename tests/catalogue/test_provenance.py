@@ -448,3 +448,70 @@ def test_separating_and_rebuilding_may_take_an_hour() -> None:
     assert cli._timeout_s(args("derive", "vox.wav", "stems")) == cli.RECIPE_TIMEOUT_S
     assert cli._timeout_s(args("refresh")) == cli.RECIPE_TIMEOUT_S
     assert cli._timeout_s(args("stats")) == 30.0
+
+
+@pytest.mark.req("REQ-CAT-06")
+@pytest.mark.parametrize(
+    ("kind", "params", "said"),
+    [
+        ("trim", {"start": 0, "end": 0.484}, "trim(start=0, end=0.484)"),
+        ("trim", {"start": 1.0, "end": 2.5}, "trim(start=1, end=2.5)"),
+        (
+            "stems",
+            {"model": "htdemucs_ft", "part": "drums"},
+            "stems(model=htdemucs_ft, part=drums)",
+        ),
+        ("made-up", {"loud": True, "times": 3}, "made-up(loud=True, times=3)"),
+    ],
+)
+def test_a_recipe_writes_a_number_as_a_number_and_a_word_as_it_is(
+    kind: str, params: dict[str, object], said: str
+) -> None:
+    # Writing every setting as a number broke on a stem's model, a word (#63).
+    assert provenance.recipe_label(kind, params) == said
+
+
+@pytest.mark.req("REQ-CAT-06")
+@pytest.mark.req("REQ-UX-14")
+def test_what_mph_made_is_listed_newest_first_with_what_it_was_made_from(
+    setup: tuple[sqlite3.Connection, Workshop],
+    demucs: FakeDemucs,
+    ffmpeg: FakeFfmpeg,
+    tmp_path: Path,
+) -> None:
+    conn = setup[0]
+    ticks = iter(range(10, 60))
+    now = [""]  # each run's outputs are recorded at the time it ran
+
+    def clock() -> str:
+        now[0] = now[0] or f"2026-12-01T10:{next(ticks)}:00Z"
+        return now[0]
+
+    runner = FakeRunner(responses={"demucs": demucs, "ffmpeg": ffmpeg, "ffprobe": Result(0, PROBE)})
+    workshop = Workshop(conn, runner, tmp_path / "data", clock=clock)
+    vocals = workshop.derive(stem("vocals"), ["src1aaaaaa"])  # every stem, in one run
+    now[0] = ""
+    cut = workshop.derive(trim(0, 1), [vocals.digest])
+    provenance.stash(conn, tmp_path / "data", cut.digest, "picks")
+    with conn:  # a trim that cut nothing off: on record as made from itself
+        conn.execute("INSERT INTO recipe VALUES ('same', 'trim', 1, '{}')")
+        conn.execute("INSERT INTO derivation VALUES ('src1aaaaaa', 'same', ?, ?)",
+                     (json.dumps(["src1aaaaaa"]), "2026-12-04T10:00:00Z"))  # fmt: skip
+    made = provenance.derivatives(conn)
+    assert made[0].digest == cut.digest  # the newest first
+    assert "src1aaaaaa" not in [m.digest for m in made]  # it wasn't made at all
+    assert len(made) == 1 + len(provenance.DEMUCS_MODELS["htdemucs_ft"])
+    newest = made[0]
+    assert (newest.recipe, newest.inputs, newest.stashes) == (
+        "trim(start=0, end=1)",
+        (vocals.digest,),
+        ("picks",),
+    )
+    assert newest.created_at == "2026-12-01T10:11:00Z"
+    stems = {m.params["part"]: m for m in made[1:]}
+    assert stems["vocals"].recipe == "stems(model=htdemucs_ft, part=vocals)"
+    assert [m.digest for m in provenance.made_from_it(conn, vocals.digest)] == [cut.digest]
+    assert {m.digest for m in provenance.made_from_it(conn, "src1aaaaaa")} == {
+        m.digest for m in made[1:]
+    }
+    assert provenance.made_from_it(conn, cut.digest) == []

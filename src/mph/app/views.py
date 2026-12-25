@@ -84,7 +84,10 @@ class NavItem:
     href: str
 
 
-NAV = (NavItem("projects", "Projects", "/projects"),)  # the rest arrive with their slices
+NAV = (  # the rest arrive with their slices
+    NavItem("projects", "Projects", "/projects"),
+    NavItem("sounds", "Sounds", "/sounds"),
+)
 
 
 # --- long lists (REQ-APP-15) -------------------------------------------------------------
@@ -103,23 +106,30 @@ class Paging:
     following: str = ""
 
 
+def paging(total: int, number: int, href: Callable[[int], str]) -> tuple[int, Paging | None]:
+    """Which page of ``total`` items to show, ``number`` held to the pages there are, and
+    where it is among them; no paging when they fit on one page."""
+    count = max(1, -(-total // PAGE_SIZE))
+    number = min(max(number, 1), count)
+    if count == 1:
+        return number, None
+    start = (number - 1) * PAGE_SIZE
+    return number, Paging(
+        number,
+        count,
+        f"{start + 1} to {min(start + PAGE_SIZE, total)} of {total}",
+        href(number - 1) if number > 1 else "",
+        href(number + 1) if number < count else "",
+    )
+
+
 def paged[T](
     items: Sequence[T], number: int, href: Callable[[int], str]
 ) -> tuple[tuple[T, ...], Paging | None]:
     """Page ``number`` of ``items``, or all of them when they fit on one."""
-    if len(items) <= PAGE_SIZE:
-        return tuple(items), None
-    count = -(-len(items) // PAGE_SIZE)
-    number = min(max(number, 1), count)
+    number, found = paging(len(items), number, href)
     start = (number - 1) * PAGE_SIZE
-    chunk = tuple(items[start : start + PAGE_SIZE])
-    return chunk, Paging(
-        number,
-        count,
-        f"{start + 1} to {start + len(chunk)} of {len(items)}",
-        href(number - 1) if number > 1 else "",
-        href(number + 1) if number < count else "",
-    )
+    return tuple(items[start : start + PAGE_SIZE]), found
 
 
 def with_page(address: str, number: int) -> str:
@@ -1235,10 +1245,11 @@ def _whole_history(bench: Mapping[str, Any], tz: tzinfo | None) -> tuple[History
 
 @dataclass(frozen=True, slots=True)
 class Hit:
-    kind: str  # "Project" or "Benchmark"
+    kind: str  # "Project", "Benchmark" or "Sound"
     label: str
     href: str
     detail: str = ""
+    play: Playable | None = None  # a sound's
 
 
 @dataclass(frozen=True, slots=True)
@@ -1249,11 +1260,13 @@ class SearchView:
     exact: str = ""  # where an exact id leads: open it straight away
     groups: tuple[tuple[str, tuple[Hit, ...]], ...] = field(default=())
     paging: Paging | None = None
+    more_sounds: Crumb | None = None  # all the sounds that match, on Sounds
 
 
 def search_view(lib: Library, query: str, page: int = 1) -> SearchView:
     """Projects and benchmarks by id or title, best first; an exact id opens
-    its page (REQ-APP-07). Sounds and ideas join with their views."""
+    its page (REQ-APP-07). ``mph.app.sounds`` adds the sounds, and ideas join
+    with their view."""
     words = query.strip()
     frame = Frame(f"Search: {words}" if words else "Search")
     if not words:

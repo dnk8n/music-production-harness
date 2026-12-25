@@ -41,7 +41,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from mph import __version__
-from mph.app import audio, components, finalize, finalize_form, guard, pages, views
+from mph.app import audio, components, finalize, finalize_form, guard, pages, sounds, views
 from mph.app.jobs import Jobs
 from mph.bench import feedback, projects, ratings, releases, score
 from mph.bench.storedzip import Sink
@@ -193,10 +193,60 @@ async def _benchmark(
 
 async def search_page(request: Request) -> Response:
     query = request.query_params.get("q", "")
-    view = await run_in_threadpool(views.search_view, booth(request).lib, query, _page(request))
+    view = await run_in_threadpool(sounds.search_view, booth(request).lib, query, _page(request))
     if view.exact:
         return RedirectResponse(view.exact, status_code=HTTPStatus.SEE_OTHER)
     return page("search.html", view, query=query)
+
+
+# --- sounds (REQ-UX-11 to REQ-UX-14) -----------------------------------------------------
+
+
+def _no_sound(said: str) -> Response:
+    return missing(
+        views.Missing(
+            views.Frame("No such sound", sounds.SECTION),
+            said,
+            (views.Crumb("Sounds", sounds.SOUNDS), views.Crumb("Made by mph", sounds.MADE)),
+        )
+    )
+
+
+async def sounds_page(request: Request) -> Response:
+    """The catalogue searched (REQ-UX-11). The address holds the search, and only what
+    was asked: a search sent with empty fields goes to the address without them."""
+    params = request.query_params
+    asked = sounds.asked_of(params)
+    if any(not params[name].strip() for name in params if name in sounds.FIELDS):
+        there = sounds.address_of(asked, _page(request))
+        return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
+    view = await run_in_threadpool(sounds.sounds_view, booth(request).lib, asked, _page(request))
+    return page("sounds.html", view)
+
+
+async def sound_page(request: Request) -> Response:
+    """A sound's page (REQ-UX-13), at its full hash: the first 8 or more characters of
+    one lead there."""
+    asked = request.path_params["digest"]
+    state = booth(request)
+    if not HASH.match(asked.lower()):
+        return _no_sound(f"{asked} isn't a sound's hash.")
+    if len(asked) < sounds.HASH_LENGTH or asked != asked.lower():
+        digest = await run_in_threadpool(sounds.full_hash, state.lib, asked)
+        if not digest:
+            return _no_sound(f"No sound's hash begins with {asked}, or more than one's does.")
+        there = views.with_page(sounds.sound_href(digest), _page(request))
+        return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
+    view = await run_in_threadpool(sounds.sound_view, state.lib, asked, _page(request))
+    if view is None:
+        return _no_sound(f"The catalogue has no sound {asked[:12]}.")
+    return page("sound.html", view)
+
+
+async def made_page(request: Request) -> Response:
+    """Everything mph made (REQ-UX-14)."""
+    view = await run_in_threadpool(sounds.made_view, booth(request).lib, _page(request))
+    return page("made.html", view)
 
 
 async def components_page(request: Request) -> Response:
@@ -694,6 +744,9 @@ def create(state: Booth) -> App:
         Route("/benchmarks/{benchmark_id}/finalize/progress/{kind}", finalize_progress),
         Route("/benchmarks/{benchmark_id}/finalize/covers/{name}", finalize_cover),
         Route("/search", search_page),
+        Route("/sounds", sounds_page),
+        Route("/sounds/{digest}", sound_page),
+        Route("/made", made_page),
         Route("/components", components_page, methods=["GET", "POST"]),
         Route("/components/tone.wav", tone),
         Route("/audio/renders/{benchmark_id}/{render_hash}/{name:path}", render_audio),

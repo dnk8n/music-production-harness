@@ -217,7 +217,7 @@ def test_hits_carry_the_licence_a_render_would_record(library: sqlite3.Connectio
     assert hits["rain"].licence == "cc-by"  # its own, not its store's "varies"
     assert search.search(library, Query(licence="varies")).hits[0].licence == "cc-by"
     for digest, hit in hits.items():
-        assert hit.licence == kit._licence(library, digest)  # what a render's report says
+        assert hit.licence == kit.licence_of(library, digest)  # what a render's report says
 
 
 def test_limit_and_stable_order(library: sqlite3.Connection) -> None:
@@ -225,6 +225,15 @@ def test_limit_and_stable_order(library: sqlite3.Connection) -> None:
     assert result.matched == 7
     assert len(result.hits) == 2
     assert result.hits[0].path < result.hits[1].path  # equal scores fall back to path
+
+
+@pytest.mark.req("REQ-UX-11")
+def test_an_offset_pages_through_the_same_order(library: sqlite3.Connection) -> None:
+    every = paths(search.search(library, Query(limit=50)))
+    pages = [paths(search.search(library, Query(limit=3, offset=at))) for at in (0, 3, 6, 9)]
+    assert [len(page) for page in pages] == [3, 3, 1, 0]
+    assert [path for page in pages for path in page] == every  # each once, in the same order
+    assert search.search(library, Query(limit=3, offset=6)).matched == 7
 
 
 @pytest.mark.parametrize(

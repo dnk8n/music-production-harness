@@ -69,6 +69,14 @@ is no longer needed: when going straight into the DAW is more satisfying.
   at level 1, and that levels 2 and 3 add conversation and new lessons, which
   become reuse (REQ-PRC-08). One feature of it, much later, is an assistant that
   makes suggestions while a person reviews snippets (REQ-FBK-04).
+- Dean's answers, the same day: it is for people like Dean first, with little
+  music background and a passion for music, who learn by seeing or in more than
+  one way at once. Its ways in include tapping, humming and a rhythm drawn on a
+  circle, each matched to well-established structure and theory for context;
+  drum machines and MIDI controllers come later, a small piece at a time. It
+  hands over to Renoise and SuperCollider first, then SunVox (#68, #92). It runs
+  on macOS with Apple silicon, as the non-goals say, and if a web app limits it,
+  the architecture is discussed with Dean before it changes.
 - It comes after the work already in order ([docs/roadmap.md](../docs/roadmap.md)),
   and no requirement asks for it yet. The research and a proposal are in
   [docs/research/pre-daw-learning-platform.md](../docs/research/pre-daw-learning-platform.md),

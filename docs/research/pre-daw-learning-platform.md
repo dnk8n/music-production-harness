@@ -11,20 +11,23 @@ imagination". It should "deliver out of the box starting kit with little directi
 and also take "a longer more directed/iterated/controlled journey before final
 delivery of DAW project to proceed out of band". Success is when mph is no longer
 needed: "a state where dropping straight into the DAW is more satisfying". Nothing
-built is thrown away, only repurposed.
+built is thrown away, only repurposed. Dean answered the questions this research
+raised the same day: [Dean's answers](#deans-answers) says what was decided.
 
 **The short answer.** mph was built so that Dean could teach a machine by ear, and
 the same pieces can teach a person. A benchmark says what to hear, plays takes that
 differ in one thing and measures what changed. A part is a named example, `mph
 assemble --explain` is a worked example and a knob is one thing to change and hear.
 What a learning platform adds is small beside that: lessons kept as files, as parts
-are; a record of what each learner can do; pictures of what the ear hears; and a way
-out to any DAW, not only Renoise. The levels stay what they are, the dial for how
-much AI helps. Learning adds a second dial, for how much the learner decides, set
-skill by skill and turned down until Booth has nothing left to do. All of it works at
-level 1, out of the box, offline and with no model. Levels 2 and 3 add conversation
-and new lessons, and what they explain twice becomes a lesson that level 1 plays
-(REQ-PRC-08).
+are; a record of what each learner can do; pictures of what the ear hears; ways in
+that need no words, such as tapping, humming and a rhythm drawn on a circle, each
+matched to the music it comes closest to; and a map that carries the learning into
+the Renoise song and SuperCollider code a bundle already holds, with SunVox next.
+The levels stay what they are, the dial for how much AI helps. Learning adds a
+second dial, for how much the learner decides, set skill by skill and turned down
+until Booth has nothing left to do. All of it works at level 1, out of the box,
+offline and with no model. Levels 2 and 3 add conversation and new lessons, and what
+they explain twice becomes a lesson that level 1 plays (REQ-PRC-08).
 
 ## What others do
 
@@ -167,7 +170,8 @@ being made. What each step is, with what mph has:
 | Checks: timing, levels, the duck, loudness, syncopation, a full section (REQ-BEN-03, REQ-ASM-14) | feedback with no teacher | the same checks on a bounce from a DAW |
 | 19 tutorial grades at three levels | the path, already in grades | a home in Booth, not only the terminal |
 | The glossary and the research notes on syncopation, warmth and mastering | the theory, with its sources | lesson-sized pieces |
-| A copy saved as a bundle, and Finalize (REQ-FBK-09, REQ-UX-18) | the way out: a Renoise song, SuperCollider code, stems, samples and the project | MIDI and DAWproject for other DAWs |
+| A copy saved as a bundle, and Finalize (REQ-FBK-09, REQ-UX-18) | the way out: a Renoise song, SuperCollider code, stems, samples and the project | a map from each track to its part and lesson; SunVox (#68); other DAWs later |
+| The catalogue's measurements: tempo, key, loudness, bands (spec/components/catalogue.md) | what a learner's own rhythm, line or reference track is closest to | matching for a tapped rhythm or a hummed line |
 | The query tools over Booth's API (REQ-API-02) | what an assistant at level 2 or 3 reads | the assistant |
 | REQ-FBK-04, the reviewer | the assistant during snippet review, much later | all of it: it was never built |
 
@@ -253,16 +257,52 @@ Ways to say what they want, each at level 1 unless it says otherwise:
 - **A reference track**: the catalogue measures it (tempo, key, loudness, bands) and
   mph proposes a brief that comes close. It is measured, not sampled.
 - **Tapping**: a rhythm tapped on the laptop keys (ADR-0007) becomes a pattern part.
+- **A circle**: the Groove Pizza's circle [7] as a way in as well as a picture. The
+  learner turns slices on and off and hears the bar loop as they go.
 - **Choosing without words**: a slider between two takes, set where it sounds
   closest, then another, until a sound is right. Sequential line search tunes many
   settings this way, one slider at a time, by Bayesian optimisation with a person in
   the loop, and its authors found that a slider tells the search more than a choice
   between two [29]. It is optimisation, so it is level 1, and the learner needs no
   word for "cutoff".
-- **Humming**, if Dean agrees: Spotify's Basic Pitch (Apache 2.0, on the Mac's own
-  CoreML) writes notes from audio, the learner's own voice included [28]. It is a
-  neural model, used to analyse, and the vision allows neural tools only for
-  analysis and separation, so it is Dean's call.
+- **Humming** (Dean: yes, 2026-12-25): Spotify's Basic Pitch (Apache 2.0, on the
+  Mac's own CoreML) writes notes from audio, the learner's own voice included [28].
+  It is a neural model used to analyse, which the vision allows. Booth calls no
+  model (REQ-APP-03), so it runs as an `mph` command beside the app (REQ-APP-26),
+  and the recording stays on the learner's computer. Booth's page may ask for the
+  microphone because it comes from the Mac's own address, which browsers count as a
+  secure context [33].
+
+Drum machines and MIDI controllers come later, when the time is right and a small
+piece at a time (Dean, 2026-12-25). Their pads, keys and knobs stand in for the
+laptop keys: ADR-0007 already keeps controls as data, so a new controller is a
+binding file with no code changes, and live performance (#51) uses the same table.
+Booth would read a controller on the Mac, as Renoise does, and not in the browser:
+Safari has no Web MIDI [34].
+
+### Matched to music that exists
+
+Whatever the learner puts in, mph says what it comes closest to, among rhythms,
+keys and parts that are well established. Dean, 2026-12-25: such matching "is
+useful for providing context". The learner meets the name after the sound, in the
+order Gordon's sound before symbol has it [12]:
+
+- **A rhythm**, tapped or drawn on the circle: the nearest named rhythm (four on the
+  floor, the backbeat, the tresillo, the son and rumba claves) and the nearest
+  pattern parts. Toussaint compared ways to measure how far one rhythm is from
+  another on exactly such timelines, and found the swap and chronotonic distances
+  best [35]. With it come how syncopated the rhythm is, by the measure every report
+  uses (REQ-BEN-21), and the class of part it plays like (REQ-BEN-22).
+- **A line**, hummed or played: its key, by the profiles the catalogue finds a
+  loop's key with (Temperley's), its scale, and its intervals by name, which music21
+  can give [32]. When harmony's turn comes, chords are named by their place in the
+  key the same way.
+- **A reference track**: its tempo, key, loudness and bands, as the catalogue
+  measures any track (REQ-CAT-10), and the parts and styles nearest to it.
+
+Each match is a measurement and a comparison, so it works at level 1. It gives
+context, not a verdict: "close to a son clave, with its second half moved", with
+the two to hear side by side, and a lesson behind the name.
 
 ### Two journeys, one pipeline
 
@@ -286,10 +326,19 @@ track and its release, and both end in the learner's DAW.
 4. The whole track, the mix and the master, each checked and rated.
 5. Finalize (REQ-UX-18), and the DAW project, to go on with outside mph.
 
-### The way out, to any DAW
+### The way out, to the DAW
 
-A bundle already holds the Renoise song, the SuperCollider code, the stems, the
-samples and the project (REQ-FBK-09). To open in any DAW it also needs:
+Renoise and SuperCollider first, as Dean chose on 2026-12-25, and SunVox next. Its
+plans exist: #68's third part adds a SunVox take (free, though not open source, and
+opted in by default), and #92 sets up other free engines the same way. A bundle
+already holds the Renoise song, the SuperCollider code, the stems, the samples and
+the project (REQ-FBK-09), so the way out needs one more thing first:
+
+- **A map in the bundle's README**: what each track is, the part it came from and
+  the lesson behind it, so the learning carries on in Renoise or in the code.
+
+For another DAW, later and only when it is wanted, the research found two ways,
+kept here so nothing is lost:
 
 1. **MIDI for every voice, a tempo map and section markers.** Every DAW reads MIDI
    and audio, and mph has every note in its scores, so it can write them itself.
@@ -304,8 +353,6 @@ samples and the project (REQ-FBK-09). To open in any DAW it also needs:
    non-commercial licence and tested on macOS only [26], so it isn't one for mph to
    ship. Ableton Live isn't on that list, and in 2023 Ardour's developers said
    nobody was working on it [27]: for both, MIDI and stems.
-3. **A map in the bundle's README**: what each track is, the part it came from and
-   the lesson behind it, so the learning carries on in the DAW.
 
 A project changed by hand that comes back to mph is a new version of it, tied to it
 by lineage (#108). That is also how Booth can see a learner working in their DAW.
@@ -327,7 +374,9 @@ Claude, and what it explains twice becomes a lesson. Booth itself never calls a 
 | Pictures | drawn from what mph measures | the same | the same |
 | Suggestions | the checks, and the lesson they point to | a local model in snippet review | Claude in snippet review |
 | A brief from words | styles chosen by ear | free words read by a local model | Claude, and a part made for each gap (REQ-ASM-06) |
-| The way out | MIDI, stems, DAWproject, Renoise | the same | the same |
+| Ways in without words | tapping, a circle, sliders; humming through Basic Pitch, which only analyses | the same | the same |
+| What they make, matched | the nearest named rhythm, key and parts, measured | the same, put in words by a local model | the same, put in words by Claude |
+| The way out | Renoise and SuperCollider, then SunVox (#68) | the same | the same |
 
 ## How to tell it works
 
@@ -342,34 +391,53 @@ Success is mph made obsolete. It can be counted, from what mph already records:
 - **A growing curriculum**: lessons written at level 3 that level 1 now plays, and
   tokens spent per finished track (REQ-BRF-05 logs them for briefs).
 
-## For Dean
+## Dean's answers
 
-1. **Who first.** Newcomers with a Mac and no samples, the person the `new-track`
-   skill serves (REQ-PRJ-08), with Dean trying each slice; or Dean first?
-2. **Which DAWs.** After Renoise: MIDI and stems for every DAW first, then
-   DAWproject?
-3. **Humming.** In or out, given the vision's rule on neural models?
-4. **Other systems.** mph runs on macOS only, a non-goal today. A learning platform
-   may want Windows and Linux one day: Booth is a web app, and SuperCollider already
-   renders on Linux.
+The research asked Dean four questions. Dean answered them on 2026-12-25:
 
-Assumed until Dean says otherwise: the learner's record stays on their own computer;
-lessons are in the repo, under its licence, as the parts are; and Booth's slices 2
-to 6 (#31) are built as planned, with this in mind.
+1. **Who first.** For "people like me first, little music background but a passion
+   for music", who learn by seeing, or in more than one way at once. So pictures and
+   ways in by hand and voice come early, and every lesson can be seen and heard as
+   well as read.
+2. **Which DAWs.** Renoise and SuperCollider for now, then SunVox, which #68's third
+   part and #92 already plan. MIDI and DAWproject stay in
+   [the way out](#the-way-out-to-the-daw), for later.
+3. **Humming, tapping and a circle like the Groove Pizza.** Yes: "exactly the kind
+   of interactive multidimension interface I am imagining". Matching what a person
+   puts in to well-established structure and theory gives them context
+   ([Matched to music that exists](#matched-to-music-that-exists)). Drum machines
+   and MIDI controllers come when the time is right: "Small piece at a time."
+4. **Other systems.** macOS for now, and a first version that runs only on Macs with
+   Apple silicon is fine, as the vision's non-goals already say. "If web app is
+   limiting, we can discuss / iterate on architecture." Nothing proposed here needs
+   more than a web app gives so far: the microphone works on the Mac's own address
+   [33], the app draws the pictures (REQ-APP-02), and a controller can be read on the
+   Mac. If something does fall short, such as playing along in time, it is a
+   conversation with Dean, and an ADR, before any code.
+
+Still assumed until Dean says otherwise: the learner's record, and any recording of
+their voice, stays on their own computer; lessons are in the repo, under its
+licence, as the parts are; and Booth's slices 2 to 6 (#31) are built as planned,
+with this in mind.
 
 ## Possible slices, when its turn comes
 
-One pull request each, spec first:
+One pull request each, spec first, in an order that puts seeing and doing early:
 
 1. Spec and ADR: lessons, skills, the hand-over steps and the learner's record;
    Booth's Learn view and its journeys.
 2. The pictures, on the views that exist.
 3. Lessons as files, the first ten from the benchmarks, in a Learn view.
-4. The starter kit in Booth, after the brief form and knobs (#79, Booth's slice 6).
-5. The way out: MIDI, markers and stems in the bundle; then DAWproject.
-6. The learner's record: evidence, offers to hand over, spaced ear training.
-7. Ideas in without words: tapping, and choosing between takes.
+4. Ways in without words, each matched to music that exists: tapping and the circle
+   first, then choosing between takes, then humming.
+5. The starter kit in Booth, after the brief form and knobs (#79, Booth's slice 6).
+6. The way out: the map in the bundle, for Renoise and SuperCollider. SunVox comes
+   with #68's third part.
+7. The learner's record: evidence, offers to hand over, spaced ear training.
 8. The assistant in snippet review, at levels 2 and 3 (REQ-FBK-04).
+
+Later, a small piece at a time: drum machines and MIDI controllers (ADR-0007, #51),
+and MIDI and DAWproject for other DAWs.
 
 ## Sources
 
@@ -405,3 +473,6 @@ One pull request each, spec first:
 30. Wikipedia, [Bayesian knowledge tracing](https://en.wikipedia.org/wiki/Bayesian_knowledge_tracing) (Corbett and Anderson, 1995).
 31. Open Spaced Repetition, [FSRS](https://github.com/open-spaced-repetition).
 32. Cuthbert, [music21](https://github.com/cuthbertLab/music21).
+33. MDN, [Secure contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_contexts).
+34. Can I use, [Web MIDI API](https://caniuse.com/midi) (December 2026).
+35. Toussaint, [A comparison of rhythmic similarity measures](https://archives.ismir.net/ismir2004/paper/000134.pdf), ISMIR 2004; and *The Geometry of Musical Rhythm* (2013).

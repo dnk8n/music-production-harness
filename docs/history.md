@@ -568,6 +568,27 @@ project that is a git repository of its own went along with its whole history, n
 of its maker included, and a square photo for a cover kept the place where it was taken. Neither
 goes out now (REQ-FBK-09, REQ-REL-06).
 
+## 2026-12-25: Booth's north star, a pre-DAW
+
+The same day Dean gave Booth a north star, for later: a "pre-DAW" with music's structure
+and theory built in, which takes a person from zero to their own DAW, with a starter kit
+out of the box or a longer guided journey, and hands over a project to carry on with.
+Success is when mph is no longer needed, and nothing built is thrown away
+([spec/vision.md](../spec/vision.md#north-star-booth-as-a-pre-daw)). The research behind
+it ([research/pre-daw-learning-platform.md](research/pre-daw-learning-platform.md)) found
+that mph already holds most of a learning platform: a benchmark is a listening lesson, a
+part a named example, `mph assemble --explain` a worked example and a knob one thing to
+change and hear. It proposes a second dial beside the levels, for how much the learner
+decides, skill by skill, from Watch to Done.
+
+Dean answered its questions later that day. It is for people like Dean first, with little
+music background and a passion for music, who learn by seeing. Tapping, humming and a
+Groove Pizza-like circle are the ways in Dean imagined, each matched to well-established
+structure and theory for context; drum machines and MIDI controllers come later, a small
+piece at a time. Renoise and SuperCollider come first, then SunVox (#68, #92), and it
+stays on macOS with Apple silicon, the architecture discussed if the web app limits it.
+Building it waits its turn (#114).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

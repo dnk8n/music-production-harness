@@ -11,6 +11,8 @@ lists, and only inside the kinds of folder this module owns:
   folder (REQ-RET-03).
 - ``renders/<id>/<anything else>``: a render that never finished.
 - ``cache/<hh>/<hash>.wav``: a derivative no fresh render uses (REQ-RET-04).
+- ``releases/<id>/private/<take>/<hash>/``: what a release left out, once a newer one of
+  the same take replaced it (REQ-RET-09).
 - ``renoise/jobs/*``: job files the bridge left behind.
 - ``renoise/scratch/*``: songs the bridge saved so Renoise never asks to (REQ-REN-08).
 
@@ -21,8 +23,11 @@ Anything changed in the last hour is left alone, so a render in progress is safe
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -32,8 +37,11 @@ from mph.config import Retention
 
 RENDERS = "renders"
 CACHE = "cache"
+RELEASES = "releases"
+PRIVATE = "private"  # in a release's own folder: what it left out (REQ-RET-09)
 JOBS = Path("renoise") / "jobs"
 SCRATCH = Path("renoise") / "scratch"
+RELEASED = re.compile(rf"[^/]+/{PRIVATE}/[^/]+/[^/]+")  # a track, a take and a score hash
 REPORT = "report.json"
 WORK = "work"
 MAIN = "main"  # the variant of reports written before variants existed
@@ -43,9 +51,12 @@ SUPERSEDED = "superseded render"
 WORK_FILES = "render work files"
 UNFINISHED = "unfinished render"
 CACHED = "unused cached derivative"
+RELEASE_FILES = "private files of a release"
 JOB_FILES = "leftover Renoise job"
 SCRATCH_SONGS = "Renoise scratch song"
-KINDS = (SUPERSEDED, WORK_FILES, UNFINISHED, CACHED, JOB_FILES, SCRATCH_SONGS)
+KINDS = (
+    SUPERSEDED, WORK_FILES, UNFINISHED, CACHED, RELEASE_FILES, JOB_FILES, SCRATCH_SONGS,
+)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +77,8 @@ class Plan:
     items: list[Item] = field(default_factory=list)
     kept_renders: int = 0
     renders_size: int = 0  # everything under renders/ now
+    releases_size: int = 0  # what releases keep besides (REQ-RET-09),
+    kept_private: int = 0  # and how much of that will be theirs alone once the items are gone
     kept_chance: int = 0  # superseded renders that keep their delivered file (REQ-RET-08)
 
     @property
@@ -96,13 +109,35 @@ class Render:
 # --- measuring ----------------------------------------------------------------------
 
 
-def size_of(path: Path) -> int:
-    """Bytes on disk under ``path``, not following links."""
-    if path.is_symlink() or path.is_file():
-        return path.lstat().st_size
-    if not path.is_dir():
-        return 0
-    return sum(p.lstat().st_size for p in path.rglob("*") if p.is_symlink() or p.is_file())
+def _files(paths: Iterable[Path]) -> Iterator[os.stat_result]:
+    """What the disk says of each file under ``paths``, not following links."""
+    for path in paths:
+        if path.is_symlink() or path.is_file():
+            yield path.lstat()
+        elif path.is_dir():
+            yield from (p.lstat() for p in path.rglob("*") if p.is_symlink() or p.is_file())
+
+
+def size_of(*paths: Path) -> int:
+    """Bytes on disk under ``paths``: a file with two names there takes its room once."""
+    return sum({(f.st_dev, f.st_ino): f.st_size for f in _files(paths)}.values())
+
+
+class Room:
+    """What deleting one thing after another gives back. A file with two names gives its own
+    room back only when the second goes too (REQ-RET-09)."""
+
+    def __init__(self) -> None:
+        self._gone: Counter[tuple[int, int]] = Counter()
+
+    def freed(self, *paths: Path) -> int:
+        """The bytes that ``paths`` give back, once all that was asked for before is gone."""
+        size = 0
+        for file in _files(paths):
+            name = (file.st_dev, file.st_ino)
+            self._gone[name] += 1
+            size += file.st_size if self._gone[name] == file.st_nlink else 0
+        return size
 
 
 def _newest_change(path: Path) -> float:
@@ -222,78 +257,112 @@ def plan(
         found = [r for r in found if (r.benchmark, r.variant) == only]
         unfinished = []
     fresh, stale = split_fresh(found, keep)
-    result = Plan(kept_renders=len(fresh), renders_size=size_of(data_dir / RENDERS))
+    renders_size = size_of(data_dir / RENDERS)
+    result = Plan(kept_renders=len(fresh), renders_size=renders_size)
     chance = kept_by_chance(found, policy.keep_chance)
-    result.items += _superseded_items(stale, old, chance)
+    room = Room()
+    result.items += _superseded_items(stale, old, room, chance)
     result.kept_chance = sum(1 for r in stale if r.folder in chance)
     if not policy.keep_work:
-        result.items += _work_items(fresh, old)
+        result.items += _work_items(fresh, old, room)
     result.items += [
-        Item(f, UNFINISHED, size_of(f), "no report.json: the render stopped before it finished")
+        Item(f, UNFINISHED, room.freed(f), "no report.json: the render stopped before it finished")
         for f in unfinished
         if old(f)
     ]
     if only is None:
         used = frozenset().union(*(r.kit for r in fresh))
-        result.items += _cache_items(data_dir, used, old)
-        result.items += _job_items(data_dir, old)
-        result.items += _scratch_items(data_dir, old)
+        result.items += _cache_items(data_dir, used, old, room)
+        kept, rest = split_released(data_dir, keep)
+        result.items += _release_items(rest, old, room)
+        result.items += _job_items(data_dir, old, room)
+        result.items += _scratch_items(data_dir, old, room)
+        result.releases_size = size_of(data_dir / RENDERS, *kept, *rest) - renders_size
+        result.kept_private = room.freed(*kept)
     return result
 
 
+Old = Callable[[Path], bool]  # whether nothing in a file or folder changed for a while
+
+
 def _superseded_items(
-    stale: Iterable[Render], old: Callable[[Path], bool], chance: set[Path]
+    stale: Iterable[Render], old: Old, room: Room, chance: set[Path]
 ) -> list[Item]:
     items = []
     for render in stale:
         keep = frozenset({render.delivery}) if render.folder in chance else frozenset()
-        size = sum(size_of(p) for p in _audio(render.folder, keep))
-        if size and old(render.folder):
+        parts = list(_audio(render.folder, keep))
+        if size_of(*parts) and old(render.folder):
             why = f"{render.benchmark} {render.variant}: a newer render replaces it"
             if render.variant == MAIN:
                 why = f"{render.benchmark} main: from before takes were equal"
             if keep:
                 why += f"; it played by chance, so {render.delivery} stays"
-            items.append(Item(render.folder, SUPERSEDED, size, why, keep))
+            items.append(Item(render.folder, SUPERSEDED, room.freed(*parts), why, keep))
     return items
 
 
-def _work_items(fresh: Iterable[Render], old: Callable[[Path], bool]) -> list[Item]:
+def _work_items(fresh: Iterable[Render], old: Old, room: Room) -> list[Item]:
     items = []
     for render in fresh:
         work = render.folder / WORK
         if work.is_dir() and not work.is_symlink() and old(work):
             why = f"{render.benchmark} {render.variant}: only needed while rendering"
-            items.append(Item(work, WORK_FILES, size_of(work), why))
+            items.append(Item(work, WORK_FILES, room.freed(work), why))
     return items
 
 
-def _cache_items(data_dir: Path, used: frozenset[str], old: Callable[[Path], bool]) -> list[Item]:
+def _cache_items(data_dir: Path, used: frozenset[str], old: Old, room: Room) -> list[Item]:
     """Derivatives can be rebuilt from their recipe (REQ-CAT-06); stashes live elsewhere."""
     items = []
     for path in sorted((data_dir / CACHE).glob("*/*.wav")):
         if path.is_symlink() or not path.is_file() or path.stem in used or not old(path):
             continue
         why = "no fresh render uses it; `mph catalogue refresh` rebuilds it"
-        items.append(Item(path, CACHED, size_of(path), why))
+        items.append(Item(path, CACHED, room.freed(path), why))
     return items
 
 
-def _job_items(data_dir: Path, old: Callable[[Path], bool]) -> list[Item]:
+def split_released(data_dir: Path, keep: int) -> tuple[list[Path], list[Path]]:
+    """REQ-RET-09: the folders with the private files of the newest ``keep`` releases of
+    each take, and those of the rest."""
+    kept: list[Path] = []
+    rest: list[Path] = []
+    for take in sorted((data_dir / RELEASES).glob(f"*/{PRIVATE}/*")):
+        own = [p for p in take.glob("*") if p.is_dir() and not p.is_symlink()]
+        own.sort(key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
+        kept += own[:keep]
+        rest += own[keep:]
+    return kept, rest
+
+
+def _release_items(folders: Iterable[Path], old: Old, room: Room) -> list[Item]:
+    items = []
+    for folder in folders:
+        if size_of(folder) and old(folder):
+            why = (
+                f"{folder.parents[2].name} {folder.parent.name}: what the playlist of an "
+                "earlier release names"
+            )
+            items.append(Item(folder, RELEASE_FILES, room.freed(folder), why))
+    return items
+
+
+def _job_items(data_dir: Path, old: Old, room: Room) -> list[Item]:
     items = []
     for path in sorted((data_dir / JOBS).glob("*")):
         if path.is_file() and not path.is_symlink() and old(path):
-            items.append(Item(path, JOB_FILES, size_of(path), "the job it belonged to is over"))
+            items.append(Item(path, JOB_FILES, room.freed(path), "the job it belonged to is over"))
     return items
 
 
-def _scratch_items(data_dir: Path, old: Callable[[Path], bool]) -> list[Item]:
+def _scratch_items(data_dir: Path, old: Old, room: Room) -> list[Item]:
     """REQ-REN-08: saved only so Renoise could close them without asking."""
     items = []
     for path in sorted((data_dir / SCRATCH).glob("*")):
         if path.is_file() and not path.is_symlink() and old(path):
             why = "saved only so Renoise could close it without asking; renders keep their own song"
-            items.append(Item(path, SCRATCH_SONGS, size_of(path), why))
+            items.append(Item(path, SCRATCH_SONGS, room.freed(path), why))
     return items
 
 
@@ -309,7 +378,9 @@ def _owned(data_dir: Path, path: Path) -> bool:
     roots = [data_dir / RENDERS, data_dir / CACHE, data_dir / JOBS, data_dir / SCRATCH]
     if path.is_symlink():
         return path.parent.resolve().is_relative_to(data_dir.resolve())
-    real = path.resolve()
+    real, released = path.resolve(), (data_dir / RELEASES).resolve()
+    if real.is_relative_to(released):  # only what a release keeps for its playlist
+        return RELEASED.fullmatch(real.relative_to(released).as_posix()) is not None
     return any(real.is_relative_to(root.resolve()) and real != root.resolve() for root in roots)
 
 

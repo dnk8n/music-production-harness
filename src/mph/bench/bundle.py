@@ -10,7 +10,8 @@ as one zip, written as it is sent (``storedzip``).
 
 A finished track's bundle (REQ-MST-02, REQ-REL-01) has its own file and what goes with it
 in front of all that, or, when the user finished it by hand (REQ-REL-10), the take it
-started from in a folder of its own. ``write_zip_file`` saves one as a compressed zip.
+started from in a folder of its own. It has no more of the take than may be passed on
+(``Share``, REQ-REL-11). ``write_zip_file`` saves one as a compressed zip.
 
 Sources are only read (REQ-CAT-01). Git runs through the ``Runner`` seam.
 """
@@ -18,11 +19,12 @@ Sources are only read (REQ-CAT-01). Git runs through the ``Runner`` seam.
 from __future__ import annotations
 
 import filecmp
+import itertools
 import re
 import shutil
 import sqlite3
 import zipfile
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -30,10 +32,9 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from mph import checkout
-from mph.bench import feedback, projects, storedzip
+from mph.bench import feedback, played, projects, storedzip
 from mph.bench import scd as code
 from mph.bench.storedzip import Member as Entry  # one file: copied from a path, or data
-from mph.catalogue import provenance
 from mph.config import Config
 from mph.proc import Runner
 
@@ -42,15 +43,19 @@ PROJECT = "project"
 WORK = "work"
 PARTIAL = ".mph-partial"  # a file or folder being written, renamed when it is whole
 STEMS, SOUNDS, MASTER = "stems", "sounds", "master.wav"
-RENDERED = (STEMS, SOUNDS, MASTER)  # the audio of a render, but for its delivered file
+EACH_VOICE = "each voice alone"  # what the stems are, in the README
 STARTED_FROM = "started-from"  # the take that the user finished by hand (REQ-REL-10)
 SMALL_ALREADY = {".jpg", ".flac", ".ogg", ".mp3", ".m4a", ".xrns", ".zip"}
 FASTEST = 1  # deflate's: audio shrinks about as much as at its best, many times sooner
-ASSET_HASH = re.compile(r"[0-9a-f]{64}\Z")  # a catalogue sound's hash (BLAKE2b-256)
 REPO = "https://github.com/dnk8n/music-production-harness"
 SURGE = "https://surge-synthesizer.github.io"
 LOUDNESS = "integrated loudness as delivered"  # a mastered take's check (REQ-MST-05)
 LIMITER = "mph's limiter"
+YOURS = (
+    "This copy is yours alone: these recordings aren't to be passed on by themselves, and"
+    " neither is a stem or a song with one of them inside. `mph deliver`, and Finalize in"
+    " Booth, make a release without them."
+)
 BOOST = re.compile(r"([-+]?\d+(?:\.\d+)?) dB of boost")  # a boost may be a cut
 
 
@@ -59,6 +64,7 @@ class Bundle:
     name: str  # the folder it unpacks to: the take's saved name
     entries: tuple[Entry, ...]  # named by their paths in the bundle
     made: datetime  # when the take was rendered, which its zip's files say
+    stays: tuple[Entry, ...] = ()  # what may not be passed on, so isn't in it (REQ-REL-11)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,10 +78,21 @@ class Finished:
 
 
 @dataclass(frozen=True, slots=True)
+class Share:
+    """What of a take goes into a bundle that is made to be passed on (REQ-REL-11)."""
+
+    goes: Callable[[str], bool]  # whether a file may, by its name in the bundle
+    without: Collection[str] = ()  # the files and folders that nobody asked for (``stems``)
+    sounds: str = ""  # what the README says of the sound files, a section of it
+    stems: str = EACH_VOICE  # and which stems there are
+
+
+@dataclass(frozen=True, slots=True)
 class Notes:
     """What the README says about the parts found while gathering them."""
 
-    sounds: tuple[str, ...] = ()
+    sounds: str = ""  # its section on them
+    stems: str = EACH_VOICE
     project: str = ""
     finished: Finished | None = None
 
@@ -88,22 +105,27 @@ def make(
     conn: sqlite3.Connection | None,
     data_dir: Path,
     finished: Finished | None = None,
-    without: Collection[str] = (),
+    share: Share | None = None,
 ) -> Bundle:
-    """The bundle of the take rendered into ``folder``, with its finished file in
-    place of the delivered one when it has one, and ``without`` the files and folders
-    named (``stems``)."""
-    sounds, said = _sounds(report, conn, data_dir)
+    """The bundle of the take rendered into ``folder``: all of it for its user, or the
+    ``share`` of it that may be passed on, with its finished file in place of the
+    delivered one when it has one."""
+    files = played.files(report, conn, data_dir)
+    if share is None:
+        share = Share(lambda _: True, sounds=_sound_files(files))
     project, about = _project(report, runner)
-    entries = [*_rendered(folder), *sounds, *project]
-    entries = [e for e in entries if e.name.split("/")[0] not in without]
+    found = [Entry(file.name, file.path) for file in files if file.path is not None]
+    everything = [*_rendered(folder), *found, *project]
+    asked = [e for e in everything if e.name.split("/")[0] not in share.without]
+    entries = [e for e in asked if share.goes(e.name)]
+    stays = tuple(e for e in asked if not share.goes(e.name))
     if finished is not None:
         old = str(report["files"]["delivery"])
         own = [Entry(finished.name, finished.path), *(e for e, _ in finished.beside)]
         entries = [*own, *(e for e in entries if e.name != old)]
-    text = readme(report, entries, Notes(tuple(said), about, finished))
+    text = readme(report, entries, Notes(share.sounds, share.stems, about, finished))
     name = feedback.saved_name(dict(report), "")
-    return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report))
+    return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report), stays)
 
 
 def by_hand(whole: Bundle, finished: Finished) -> Bundle:
@@ -120,7 +142,7 @@ def by_hand(whole: Bundle, finished: Finished) -> Bundle:
         *(entry for entry, _ in finished.beside),
         *(replace(e, name=f"{STARTED_FROM}/{e.name}") for e in whole.entries),
     ]
-    return Bundle(title, tuple(entries), whole.made)
+    return Bundle(title, tuple(entries), whole.made, whole.stays)
 
 
 def _made(report: Mapping[str, Any]) -> datetime:
@@ -140,64 +162,22 @@ def _rendered(folder: Path) -> list[Entry]:
     ]
 
 
-def plays_a_file(entry: Mapping[str, Any]) -> bool:
-    """A kit entry for a sound file: it names the file in the bundle, or, in a
-    report from before that, its hash is a catalogue sound's. A plug-in's patch
-    has a hash of its own, and a synth none."""
-    return "file" in entry or bool(ASSET_HASH.match(str(entry.get("hash") or "")))
+def _sound_files(files: Sequence[played.File]) -> str:
+    """The README's section on the sound files in the user's own copy of a take."""
+    if not files:
+        return ""
+    return "\n".join(["## Sound files", "", YOURS, "", *map(_sound_file, files)])
 
 
-def _sounds(
-    report: Mapping[str, Any], conn: sqlite3.Connection | None, data_dir: Path
-) -> tuple[list[Entry], list[str]]:
-    """Each sound file the take played, and the files mph made it from."""
-    entries: list[Entry] = []
-    said: list[str] = []
-    for kit in (k for k in report.get("kit", []) if plays_a_file(k)):
-        voice, digest = str(kit["voice"]), str(kit["hash"])
-        found = provenance.locate(conn, data_dir, digest) if conn else None
-        if found is None or not found.is_file():
-            said.append(f"- {voice}: {kit['sound']} ({digest[:12]}) isn't on this computer")
-            continue
-        name = str(kit.get("file") or code.sample_file(voice, str(found)))
-        entries.append(Entry(name, found))
-        said.append(f"- `{name}`: {voice}, {kit['sound']} (licence: {kit.get('licence', '?')})")
-        if conn is not None:
-            made_from, notes = _made_from(conn, data_dir, voice, digest)
-            entries += made_from
-            said += notes
-    return entries, said
-
-
-def _made_from(
-    conn: sqlite3.Connection, data_dir: Path, voice: str, digest: str
-) -> tuple[list[Entry], list[str]]:
-    """The files mph made a sound from, however many steps back, in
-    ``samples/<voice>/from/``."""
-    entries: list[Entry] = []
-    said: list[str] = []
-    for node in _ancestors(conn, digest):
-        path = provenance.locate(conn, data_dir, node.digest)
-        if path is None or not path.is_file():
-            said.append(f"  - made from {node.label} ({node.digest[:12]}), not on this computer")
-            continue
-        name = f"samples/{voice}/from/{path.name}"
-        if any(e.name == name for e in entries):  # two files of that name
-            name = f"samples/{voice}/from/{path.stem} {node.digest[:8]}{path.suffix}"
-        entries.append(Entry(name, path))
-        said.append(f"  - made from `{name}`: {node.label}")
-    return entries, said
-
-
-def _ancestors(conn: sqlite3.Connection, digest: str) -> Iterator[provenance.Node]:
-    seen: set[str] = set()
-    todo = list(provenance.lineage_tree(conn, digest).inputs)
-    while todo:
-        node = todo.pop(0)
-        if node.digest not in seen:
-            seen.add(node.digest)
-            yield node
-            todo += node.inputs
+def _sound_file(file: played.File) -> str:
+    where, short = f"`{file.name}`", file.digest[:12]
+    if file.origin:
+        if file.path is None:
+            return f"  - made from {file.sound} ({short}), not on this computer"
+        return f"  - made from {where}: {file.sound}"
+    if file.path is None:
+        return f"- {file.voice}: {file.sound} ({short}) isn't on this computer"
+    return f"- {where}: {file.voice}, {file.sound} (licence: {file.licence})"
 
 
 def _project(report: Mapping[str, Any], runner: Runner) -> tuple[list[Entry], str]:
@@ -257,9 +237,9 @@ def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     files = report.get("files", {})
     parts = [
         f"# {title}\n\n{_summary(report)}\n\n## What's here\n\n{_table(report, entries, notes)}",
-        _renoise(report) if files.get("project") else "",
+        _renoise(report) if any(e.name == files.get("project") for e in entries) else "",
         _supercollider(report) if files.get("supercollider") else "",
-        "## Sound files\n\n" + "\n".join(notes.sounds) if notes.sounds else "",
+        notes.sounds,
         _again(report, notes.project),
     ]
     return "\n\n".join(p for p in parts if p) + "\n"
@@ -298,7 +278,7 @@ def _table(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     rows = [
         *own,
         (MASTER, f"the master before delivery: 32-bit float, {rate} Hz"),
-        (f"{STEMS}/", "each voice alone"),
+        (f"{STEMS}/", notes.stems),
         (f"{SOUNDS}/", "each sound alone, as the listening page plays it"),
         ("report.json", "every check and measurement, and each sound the take used"),
         (files.get("project", ""), "the Renoise song (below)"),
@@ -440,11 +420,21 @@ def in_a_source(cfg: Config, folder: Path) -> str:
     return ""
 
 
-def place_for(target: Path, rendered: Path) -> Path:
+def names(target: Path) -> Iterator[Path]:
+    """A file's name itself, then "name 2" and so on, for beside what has it already."""
+    yield target
+    for number in itertools.count(2):
+        yield target.with_name(f"{target.stem} {number}{target.suffix}")
+
+
+def place_for(target: Path, rendered: Path, private: Collection[str] = ()) -> Path:
     """Where a take's bundle goes: the folder that this very take is in already, or
-    else one that isn't there yet, "name 2" and so on when others are."""
+    else one that isn't there yet, "name 2" and so on when others are. One that has any
+    of the ``private`` files in it, by their names, is another copy (REQ-REL-11)."""
     named, count = target, 1
-    while named.exists() and not _same_take(named, rendered):
+    while named.exists() and (
+        not _same_take(named, rendered) or any((named / name).exists() for name in private)
+    ):
         count += 1
         named = target.with_name(f"{target.name} {count}")
     return named

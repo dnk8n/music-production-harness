@@ -118,6 +118,20 @@ def test_purge_then_refresh_rebuilds_identical_bytes(
 
 
 @pytest.mark.req("REQ-CAT-06")
+@pytest.mark.req("REQ-REL-11")
+def test_how_a_sound_was_made_is_said_in_words(setup: tuple[sqlite3.Connection, Workshop]) -> None:
+    conn, workshop = setup
+    first = workshop.derive(trim(), ["src1aaaaaa"])
+    second = workshop.derive(trim(0, 0.5), [first.digest])
+    made = provenance.made(conn, second.digest)
+    assert (made.steps, made.began) == (("0 to 0.5 s", "1 to 2 s"), "src1aaaaaa")
+    assert provenance.made(conn, "src1aaaaaa") == provenance.Made((), "src1aaaaaa")
+    with conn:  # as another version of mph might have made one
+        conn.execute("UPDATE recipe SET kind = 'warp', params_json = '{}'")
+    assert provenance.made(conn, first.digest).steps == ("a warp",)
+
+
+@pytest.mark.req("REQ-CAT-06")
 def test_stash_survives_purge(setup: tuple[sqlite3.Connection, Workshop], tmp_path: Path) -> None:
     conn, workshop = setup
     data = tmp_path / "data"

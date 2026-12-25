@@ -193,7 +193,9 @@ there and render it again:
 - `README.md`: what the take is (benchmark, take, score hash, when and from
   which commit it was rendered, its checks, levels and licence marker), what
   each file is, and how to open, change and render it again in Renoise, in
-  SuperCollider or with mph, with what mph's limiter and delivery did.
+  SuperCollider or with mph, with what mph's limiter and delivery did. When the take
+  plays recordings it says that they, and the stems and the song with them inside, are
+  for the user alone, and that `mph deliver` makes one without them (REQ-REL-11).
 
 On the listening page each rendered take in the list, and the take that's
 playing, has a "Save a copy" link, which saves the bundle as one zip, and an

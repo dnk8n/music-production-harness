@@ -113,8 +113,15 @@ def write_float(path: Path, data: Audio, rate: int) -> None:
     """
     frames = np.ascontiguousarray(data, dtype="<f4")
     channels = frames.shape[1] if frames.ndim > 1 else 1
+    _new(path).write_bytes(_float_head(len(frames), channels, rate) + frames.tobytes())
+
+
+def _new(path: Path) -> Path:
+    """Room for a new file. The one that was there goes first, since a release may keep it
+    under a second name, and writing into it would change that one too (REQ-RET-09)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(_float_head(len(frames), channels, rate) + frames.tobytes())
+    path.unlink(missing_ok=True)
+    return path
 
 
 def _float_head(frames: int, channels: int, rate: int) -> bytes:
@@ -186,8 +193,7 @@ def apart(source: Path, files: Sequence[Path]) -> None:
             raise ValueError(f"{source.name} has {whole.channels} channels, not {2 * len(files)}")
         head = _float_head(whole.frames, 2, whole.samplerate)
         for path in files:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(head)
+            _new(path).write_bytes(head)
         for block in whole.blocks(APART_FRAMES, dtype="float32", always_2d=True):
             for n, path in enumerate(files):
                 with path.open("ab") as out:

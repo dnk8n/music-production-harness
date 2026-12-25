@@ -294,6 +294,19 @@
 {% for one in c.notes %}<p class="note">{{ one }}</p>{% endfor %}
 {%- endmacro %}
 
+{#- The recordings that a release leaves out (REQ-REL-11). -#}
+{% macro staying(s) -%}
+<p>Left out of the zip, as recordings aren’t to be passed on by themselves: {{ s.said }}, and the stems with them inside. A playlist beside the zip says where each one is.</p>
+<details data-section="finalize-stays">
+  <summary>Which recordings</summary>
+  <ul class="recordings" role="list">
+    {% for one in s.recordings %}
+    <li>{% if one.link %}<a href="{{ one.link }}" target="_blank" rel="noreferrer">{{ one.title }}</a>{% else %}{{ one.title }}{% endif %} {{ one.by }}<span class="small">{{ one.does }}{% if one.made %} · {{ one.made }} of it{% endif %} · {{ one.licence }}</span></li>
+    {% endfor %}
+  </ul>
+</details>
+{%- endmacro %}
+
 {#- Words to copy whole, into a page elsewhere. -#}
 {% macro to_copy(key, label, text, lines=1) -%}
 <div class="field whole">
@@ -314,6 +327,7 @@
 {% macro finished(r, address, offering=None, wrong="", key="finished", live=true) -%}
 <p><strong>{{ r.name }}</strong> is in {{ r.folder }} <span class="small">({{ when(r.when, r.when_iso) }})</span></p>
 {% if r.shows %}{{ act(address, "show", "Show in Finder") }}{% endif %}
+{% if r.playlist %}<p>Left out, not to be passed on: {{ r.stays }}. The playlist beside it, <strong>{{ r.playlist }}</strong>, says where they are.</p>{% endif %}
 {% if wrong %}{{ problem(wrong) }}{% endif %}
 <p>{{ r.sound }}. {{ "Only an AIFF carries tags for a DJ’s player, so this has none." if not r.tagged else "Every CDJ since the first CDJ-2000 can play it." if not r.unsafe }}</p>
 {% for one in r.unsafe %}{{ problem("A club player would refuse it: " ~ one) }}{% endfor %}

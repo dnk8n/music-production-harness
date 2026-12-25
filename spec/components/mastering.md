@@ -98,10 +98,11 @@ mastered take that leaves mph (`~/Documents` unless `--to` names a folder):
 2. It stops, and names them, when any of the take's checks fail (REQ-MST-03).
 3. It tags the delivered AIFF (REQ-MST-12), reads it back, and stops unless its
    sound is the render's, byte for byte.
-4. It saves the take's bundle (REQ-FBK-09), with that file, named for its title
-   (`Loco Motion (Club master).aiff`), in place of the render's own, and beside it the text
-   for its Bandcamp page and its cover (REQ-REL-02, REQ-REL-06). `--zip` saves all of it as
-   one compressed file (REQ-REL-01), and `--audio-only` the finished file alone.
+4. It saves as much of the take's bundle (REQ-FBK-09) as may be passed on (REQ-REL-11),
+   with that file, named for its title (`Loco Motion (Club master).aiff`), in place of the
+   render's own, and beside it the text for its Bandcamp page and its cover (REQ-REL-02,
+   REQ-REL-06). `--zip` saves all of it as one compressed file (REQ-REL-01), and
+   `--audio-only` the finished file alone.
 5. It says what the file says about itself and where each value came from, what
    nobody has said yet, and whether a CDJ can play it (REQ-MST-13).
 

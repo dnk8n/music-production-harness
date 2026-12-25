@@ -15,8 +15,9 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Any
 
-from mph.bench import arrangement, bundle
+from mph.bench import arrangement
 from mph.bench.kit import OWN
+from mph.bench.played import File, plays_a_file
 from mph.catalogue import provenance
 from mph.catalogue.licences import CLEAR
 
@@ -46,6 +47,13 @@ class Recording:
     def licence_name(self) -> str:
         return licence_name(self.licence, self.terms)
 
+    @property
+    def called(self) -> str:
+        """ "Night market" by somebody, or "Conga 3" from its pack."""
+        where = f" from {self.pack}" if self.pack else ""
+        by = f" by {self.by}" if self.by else ""
+        return f'"{self.title}"{by}{where}'
+
 
 @dataclass(frozen=True, slots=True)
 class Instrument:
@@ -60,6 +68,8 @@ def licence_name(licence: str, terms: str = "") -> str:
     """A licence as people write it: cc-by with its address is CC BY 4.0."""
     if licence == "cc0":
         return "public domain (CC0)"
+    if licence == OWN:
+        return "own recording"
     if licence.startswith("cc-"):
         version = CREATIVE_COMMONS.search(terms)
         return " ".join(["CC", licence[3:].upper(), *([version[2]] if version else [])])
@@ -83,7 +93,8 @@ def unreleasable(recordings: Iterable[Recording]) -> list[str]:
 # --- what a take's report says it played -------------------------------------------------
 
 
-def _plays(kit: Mapping[str, Any]) -> str:
+def plays(kit: Mapping[str, Any]) -> str:
+    """What a voice plays, in plain words, from its entry in a take's report: "Congas"."""
     asked = kit.get("request") or {}
     synth = str(asked.get("synth") or kit.get("sound") or "")
     role = str(asked.get("role") or "")
@@ -93,20 +104,20 @@ def _plays(kit: Mapping[str, Any]) -> str:
 def recordings(report: Mapping[str, Any], conn: sqlite3.Connection | None) -> list[Recording]:
     """Each sound file a take played, once, in the order of its voices."""
     found: dict[str, Recording] = {}
-    for kit in (k for k in report.get("kit", ()) if bundle.plays_a_file(k)):
+    for kit in (k for k in report.get("kit", ()) if plays_a_file(k)):
         for digest in _origins(conn, str(kit["hash"])):
             before = found.get(digest) or _credit(conn, digest, kit)
-            found[digest] = replace(before, plays=_with(before.plays, _plays(kit)))
+            found[digest] = replace(before, plays=_with(before.plays, plays(kit)))
     return list(found.values())
 
 
 def synths(report: Mapping[str, Any]) -> tuple[str, ...]:
     """What mph's own SuperCollider synths play."""
-    plays: tuple[str, ...] = ()
+    found: tuple[str, ...] = ()
     for kit in report.get("kit", ()):
         if arrangement.SYNTH.fullmatch(str(kit["sound"])):
-            plays = _with(plays, _plays(kit))
-    return plays
+            found = _with(found, plays(kit))
+    return found
 
 
 def plugins(report: Mapping[str, Any]) -> list[Instrument]:
@@ -116,12 +127,33 @@ def plugins(report: Mapping[str, Any]) -> list[Instrument]:
         named = PATCH.fullmatch(str(kit["sound"]))
         name, patch = (named[1], PurePosixPath(named[2]).stem) if named else (kit["sound"], "")
         before = found.get((name, patch), Instrument((), str(name), patch))
-        found[name, patch] = replace(before, plays=_with(before.plays, _plays(kit)))
+        found[name, patch] = replace(before, plays=_with(before.plays, plays(kit)))
     return list(found.values())
 
 
-def _with(plays: tuple[str, ...], more: str) -> tuple[str, ...]:
-    return plays if more in plays else (*plays, more)
+def of(conn: sqlite3.Connection | None, file: File) -> tuple[Recording, tuple[str, ...]]:
+    """Who made a sound file that a take played, or the one it began as, and what mph made
+    of that (REQ-CAT-06): nothing, for one that plays as it was found."""
+    entry = {"sound": file.sound, "licence": file.licence}
+    if conn is None:
+        return _credit(None, file.digest, entry), ()
+    made = provenance.made(conn, file.digest)
+    return _credit(conn, made.began, entry), made.steps
+
+
+def said(conn: sqlite3.Connection | None, file: File) -> str:
+    """A sound file in words, for people who haven't got it."""
+    return in_full(*of(conn, file))
+
+
+def in_full(one: Recording, steps: Sequence[str]) -> str:
+    """What was made of a recording, its name and maker, where it is from and its licence."""
+    made = " of ".join([*steps, one.called])
+    return ", ".join(part for part in (made, one.site, one.licence_name, one.link) if part)
+
+
+def _with(before: tuple[str, ...], more: str) -> tuple[str, ...]:
+    return before if more in before else (*before, more)
 
 
 # --- what the catalogue knows about a file ------------------------------------------------
@@ -198,8 +230,10 @@ def _label(conn: sqlite3.Connection, digest: str, name: str) -> str:
     return str(row[0]) if row else ""
 
 
-def in_words(names: Sequence[str]) -> str:
-    """ "Kick, snare and hats"."""
-    first, *rest = names
-    lower = [first, *(name if name.isupper() else name[0].lower() + name[1:] for name in rest)]
-    return " and ".join([", ".join(lower[:-1]), lower[-1]] if rest else lower)
+def in_words(names: Sequence[str], *, first: bool = True) -> str:
+    """ "Kick, snare and hats", or "kick, snare and hats" for anywhere but ``first`` in a
+    line."""
+    lower = [name if name.isupper() else name[0].lower() + name[1:] for name in names]
+    if first:
+        lower[0] = names[0]
+    return " and ".join([", ".join(lower[:-1]), lower[-1]] if len(lower) > 1 else lower)

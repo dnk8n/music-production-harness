@@ -173,6 +173,9 @@ def _say(done: Delivered, found: Mapping[str, Said]) -> None:
     for note in done.notes:  # what may keep it from being released comes first
         print(f"  ! {note}")
     print(f"\ndelivered {done.path}")
+    if done.playlist:
+        print(f"  left out, not to be passed on: {done.stays}")
+        print(f"  where on this computer: {done.playlist}")
     if not done.tagged:
         print("  not tagged: only an AIFF is (audio.delivery_format in your config)")
         return

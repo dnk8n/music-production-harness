@@ -172,6 +172,61 @@ def test_recent_unfinished_and_foreign_things_are_safe(tmp_path: Path) -> None:
         retention.apply(data, root)
 
 
+def release(data: Path, digest: str, of: Path, *, take: str = "renoise", at: float) -> Path:
+    """The private files of a take's release: the stem of a render, under a second name."""
+    room = data / "releases" / "BM-DRUM-01" / "private" / take / digest
+    (room / "stems").mkdir(parents=True)
+    os.link(of / "stems" / "kick.wav", room / "stems" / "kick.wav")
+    age(room, at)
+    return room
+
+
+@pytest.mark.req("REQ-RET-09")
+def test_the_private_files_of_a_release_go_once_a_newer_one_replaced_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = cfg_for(tmp_path)
+    data = cfg.data_dir
+    typed = data / "releases" / "BM-DRUM-01" / "release.json"
+    renders = [make_render(data, d * 16, work=False, at=f"2026-11-0{n}T00:00:00Z")
+               for n, d in enumerate("abc", 1)]  # fmt: skip
+    first, second, third = (
+        release(data, folder.name, folder, at=LONG_AGO + n) for n, folder in enumerate(renders)
+    )
+    other = release(data, "a" * 16, renders[0], take="synth-kit", at=LONG_AGO)
+    typed.write_text("{}")
+    age(data)
+    for n, room in enumerate((first, second, third)):
+        os.utime(room, (LONG_AGO + n, LONG_AGO + n))
+
+    found = retention.plan(data, POLICY)
+    listed = {item.path: item for item in found.items if item.kind == retention.RELEASE_FILES}
+    assert set(listed) == {first, second}  # the newest of each take stays
+    assert "BM-DRUM-01 renoise: what the playlist of an earlier release" in listed[first].why
+    # The first render's stem has a name in the other take's release too, so it stays. The
+    # second's goes with the last of its names, and only then gives its room back.
+    assert (listed[first].size, listed[second].size) == (0, 1000)
+    superseded = {item.path: item.size for item in found.items if item.kind == retention.SUPERSEDED}
+    assert superseded == {renders[0]: 2500, renders[1]: 2500}
+    assert (found.releases_size, found.kept_private) == (0, 1000)
+
+    assert cli.cmd_prune(cfg, keep=None, delete=True, show_all=False) == 0
+    assert not first.exists() and not second.exists() and typed.is_file()
+    assert (third / "stems" / "kick.wav").is_file() and (other / "stems" / "kick.wav").is_file()
+    after = retention.plan(data, POLICY)
+    assert after.items == []
+    assert (after.releases_size, after.kept_private) == (1000, 1000)  # what the other take keeps
+    capsys.readouterr()
+    assert cli.cmd_prune(cfg, keep=None, delete=False, show_all=False) == 0
+    out = capsys.readouterr().out
+    assert "nothing to prune" in out and "Your releases keep 1.0 KB of private files" in out
+    assert {i.path for i in retention.plan(data, POLICY, keep=0).items} >= {third, other}
+    for own in (typed, third.parent, third.parents[1], typed.parent):  # never more than that
+        with pytest.raises(retention.PruneError, match="isn't mph's"):
+            retention.apply(data, retention.Plan([retention.Item(own, "any", 0, "")]))
+        assert own.exists()
+
+
 @pytest.mark.req("REQ-RET-05")
 @pytest.mark.req("REQ-REN-08")
 def test_old_renoise_scratch_songs_can_go(tmp_path: Path) -> None:
@@ -377,7 +432,13 @@ def test_status_shows_disk_use(
     make_render(cfg.data_dir, "b" * 16, at="2026-11-08T00:00:00Z")
     cli.cmd_status(cfg, Context(FakeRunner(), mac_host), FakeStore())
     out = capsys.readouterr().out
-    assert "disk         renders use 15." in out and "; 11.5 KB can be freed" in out
+    assert "disk         renders use 15.4 KB; 11.5 KB can be freed" in out
+    release(cfg.data_dir, "a" * 16, cfg.data_dir / "renders" / "BM-DRUM-01" / ("a" * 16), at=1.0)
+    assert cli.cmd_prune(cfg, keep=None, delete=True, show_all=False) == 0
+    capsys.readouterr()
+    cli.cmd_status(cfg, Context(FakeRunner(), mac_host), FakeStore())
+    out = capsys.readouterr().out
+    assert "renders use 3.9 KB, and the private files of releases 1.0 KB more; 0 B can be" in out
 
 
 @pytest.mark.req("REQ-CFG-07")

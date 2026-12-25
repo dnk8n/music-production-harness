@@ -11,7 +11,8 @@ Implementation: `src/mph/retention.py`, `src/mph/bench/jit.py`.
 
 What mph may delete is only what it can make again or what is throwaway,
 and only under `data_dir`: render audio, render work files, cached
-derivatives, Renoise job files and Renoise scratch songs (REQ-REN-08). It never deletes sources,
+derivatives, the private files of an older release (REQ-RET-09), Renoise job
+files and Renoise scratch songs (REQ-REN-08). It never deletes sources,
 stashes, downloads, the catalogue DB, compiled synthdefs, a render's
 `report.json`, or anything outside `data_dir`.
 
@@ -61,8 +62,9 @@ Stashes are never pruned.
 total, and deletes nothing. `--list` names every item and why it can go.
 `--yes` deletes exactly what the list shows. `--keep N` overrides
 `retention.keep_renders` for this run; `--keep 0` prunes every render's audio
-and relies on REQ-RET-06, but for the delivered files REQ-RET-08 keeps. It also deletes renders that never finished (no
-`report.json`), leftover Renoise job files, and Renoise scratch songs: copies
+and relies on REQ-RET-06, but for the delivered files REQ-RET-08 keeps. It also
+deletes the private files of releases that a newer one replaced (REQ-RET-09),
+renders that never finished (no `report.json`), leftover Renoise job files, and Renoise scratch songs: copies
 of songs Renoise had open, saved so it could close them without asking
 (REQ-REN-08). A render keeps its own song in its folder. It leaves alone anything
 changed in the last hour, so a render in progress is safe. It never follows a
@@ -86,8 +88,8 @@ comes back as the current version.
 - **Verify:** test
 
 ### REQ-RET-07: Status shows disk use
-`mph status` shows how much space renders use and how much `mph prune`
-would free.
+`mph status` shows how much space renders and the private files of releases
+(REQ-RET-09) use, and how much `mph prune` would free.
 - **Why:** Dean sees the cost of keeping renders without hunting for it.
 - **Verify:** test
 
@@ -109,3 +111,27 @@ doesn't count.
   a minute, a small part of a render: the stems and master, at the
   production rate in 32-bit float, are what make one big, and they still go.
 - **Verify:** test
+
+### REQ-RET-09: A release keeps its private files
+The playlist beside a release names the recordings, stems and song that stay on
+this computer (REQ-REL-12). Those that mph may delete are kept in the release's
+own folder, `data_dir/releases/<benchmark id>/private/<take>/<score hash>/`, so
+they outlive the render or the cache entry they came from. A stem or a sound is
+there as a hard link, a second name for the same bytes, which takes no room of
+its own until the first one goes, or as a copy on a disk without such links. A
+song is copied, since its user may go on changing the render's own.
+- Nothing deletes them by itself. `mph prune` lists those of a release that a
+  newer release of the same take replaced, and keeps the newest
+  `retention.keep_renders` of each take, or `--keep N`. It says how much the kept
+  ones take.
+- A size counts what deleting frees: a file that has another name somewhere
+  frees nothing until that one goes too.
+- mph never writes into a stem or a sound that it finds: one that is rendered
+  again is a new file, and the kept one stays as it was.
+- **Why:** a finished render prunes the one before (REQ-RET-01), and with it
+  went the stems a release had left out of its zip. Dean asked for a list of
+  "their final location" (2026-12-23), which has to be one that lasts. Acid
+  clave's private stems are 3 GB, so they have to be on the list of what can go.
+- **Verify:** test (the files are there after a newer render has pruned their
+  own; a render made again in the same folder doesn't change them; `mph prune`
+  lists an older release's, and only those)

@@ -3,16 +3,20 @@
 **Status:** built
 
 A track that Dean likes becomes a release: the file a DJ's player reads, the text its
-Bandcamp page needs, a cover that belongs to it, and all that made it, in one zip.
+Bandcamp page needs, a cover that belongs to it, and what made it, in one zip that can be
+passed on. The recordings it plays can't be, so they stay where they are, and a playlist
+beside the zip says where that is.
 Booth's Finalize form asks for what only a person can say (REQ-UX-18), and `mph deliver`
 and `mph cover` do the work, so the command line and Booth give the same files. What the
 file itself says and what a master is checked for are in [mastering.md](mastering.md).
 
 Implementation, in `src/mph/bench/`: `handover.py` (`mph deliver`), `delivery.py` and
-`packing.py` (what it saves), `releases.py` (what was typed), `credits.py` and
-`bandcamp.py` (the text), `own.py` (a version finished by hand), and `arrangement.py` and
-`covers.py` (`mph cover`); `src/mph/setart.py`; and Booth's form in
-`src/mph/app/finalize.py` and `finalize_form.py`.
+`packing.py` (what it saves), `played.py` (the sound files a take played), `sharing.py`
+(what may be passed on), `private.py` (what stays, and its playlist), `releases.py` (what
+was typed), `credits.py` and `bandcamp.py` (the text), `own.py` (a version finished by
+hand), and `arrangement.py` and `covers.py` (`mph cover`); `src/mph/m3u.py`;
+`src/mph/setart.py`; and Booth's form in `src/mph/app/finalize.py`, `finalize_stays.py` and
+`finalize_form.py`.
 
 ## The export
 
@@ -23,8 +27,8 @@ is one folder of the same name:
 - the finished file, tagged for a DJ's player (REQ-MST-12);
 - `Bandcamp.md`, the text for its page (REQ-REL-02);
 - `Cover.jpg`, its artwork at full size, when it has one (REQ-REL-06);
-- the rest of the take's bundle (REQ-FBK-09): its README, project, code or song, sounds,
-  master and stems. `--no-stems` leaves the stems out.
+- as much of the take's bundle (REQ-FBK-09) as may be passed on (REQ-REL-11): its README,
+  project, code or song, sounds, master and stems. `--no-stems` leaves the stems out.
 
 The zip is written under a temporary name and renamed when it is whole. It never replaces
 a file: a second one is "name 2". When the folder can't take it (no room, no access, a drive
@@ -32,11 +36,67 @@ that was taken out) mph says why in a line and leaves nothing half made. Without
 same files are saved as a folder.
 - **Why:** Dean, 2026-12-23: "export a copy of the full project 'finalized'", which "goes
   as a compressed file to a destination of their choice". Stems are most of a zip, and not
-  everyone wants to pass them on. Acid clave's, with its 38 stems, is 1.2 GB (5.3 GB
-  unpacked) and takes 41 seconds; without them it is 0.4 GB and 14 seconds. Both open with a
-  double-click, and fit on a stick for a CDJ, where FAT32 holds no file of 4 GB (Dean's Mac,
-  2026-12-23).
+  everyone wants to pass them on. With all of its 38 stems and its recordings, Acid clave's
+  was 1.2 GB (5.3 GB unpacked) and took 41 seconds; without the stems 0.4 GB and 14 seconds.
+  Both opened with a double-click, and fit on a stick for a CDJ, where FAT32 holds no file
+  of 4 GB (Dean's Mac, 2026-12-23).
 - **Verify:** test
+
+### REQ-REL-11: Only what may be passed on goes into a release
+A release is made to be passed on, as a zip or as a folder, so it holds only what may be.
+Each voice of a take is one of two kinds:
+- **fine to pass on**: it plays one of mph's synths or a plug-in's patch;
+- **private**: it plays any other sound file, whether from the user's own library, from
+  Freesound or from anywhere else, and whatever its licence. So is a voice whose sound mph
+  can't place.
+
+The release has the stems and the sounds of the first kind, and none of the second. A Renoise
+song has its samples inside, so it goes in only when none of them is private. The code, the
+scores, the report and the master go in: the master has every sound in it, mixed, as any
+record does. Of the project's own folder, and of what the user's own version came from
+(REQ-REL-10), only code, text and pictures go in, and a Renoise song with no samples inside;
+anything else is private.
+
+Its README names each recording that the code plays and that isn't there, with its maker,
+licence and page, so that whoever has the release can get it for themselves. It gives no
+address on the user's computer. What stays there is in a playlist (REQ-REL-12).
+
+A copy of a take is for the user, and stays whole: "Save a copy" and `mph bench export`
+(REQ-FBK-09). Its README says what in it isn't to be passed on.
+- **Why:** Dean, 2026-12-23: "External sounds and stems from external sounds (freesound and
+  private samples) are always private and never for sending to anyone (only package
+  synthesised sounds, or sounds originated completely from mph and their stems are to be
+  included)". A sample pack lets its sounds be used in a track, and rarely lets them be
+  passed on by themselves, and a stem with one recording in it is that recording. A sound
+  that anyone may pass on (CC0) stays out too, since a rule without exceptions is one a
+  person can trust. Of Acid clave's 38 voices, 14 play mph's synths and 24 a recording.
+- **Verify:** test (from a take with synths and recordings, nothing of a recording is in the
+  zip, by name or by content), inspect (a real release's zip)
+
+### REQ-REL-12: A playlist says where the private sounds are
+When anything private stays out of a release, a playlist beside it, never inside, says
+where on this computer each file is: `Acid clave (Club master), private sounds.m3u8`. A
+player opens it and plays them. It is an extended M3U file in UTF-8 with the track's title
+and cover, the recordings as one group and the stems as another. Each file has its length,
+its maker and its name, and in comments what it plays in the track, what mph did to it, its
+licence and its page. What no player can play, a Renoise song, and what isn't on this
+computer any more are named in comments. The release and its playlist take the first name
+that neither of them has yet, so the two always go together.
+
+The files have to stay where it says. Those that mph itself may delete one day, a render's
+stems and song (REQ-RET-01) and a sound in the cache (REQ-RET-04), are kept for the release
+in `data_dir/releases/<benchmark id>/private/<take>/<score hash>/`, where they take no more
+room than they do already (REQ-RET-09).
+
+Booth lists the recordings that will stay before a release is made (REQ-UX-18), and both it
+and `mph deliver` say how many recordings and stems did.
+- **Why:** Dean, 2026-12-23: "don't even zip the external ones, just create a manifest (maybe
+  M3U8 playlist format using all useful features) of their final location (alongside, not
+  inside, the zip)". It holds addresses on the user's own computer, which is one more reason
+  to keep it out of what is sent to people. A stem's render is deleted as soon as a newer
+  one is done, and a playlist is only as good as the files it names.
+- **Verify:** test (each private file is in it, and is there, also after a newer render of
+  the take and a prune), inspect (opened in a player)
 
 ### REQ-REL-02: The text for its Bandcamp page
 `Bandcamp.md` is what goes into Bandcamp's description field, whole: the final state of the
@@ -182,7 +242,8 @@ other, and mph says what it measures and what a club player or a listener would 
 (clipping, true peaks over full scale, an offset, a low end that isn't mono), but fails
 nothing: the ear that made it decides. The take it started from goes into the zip's
 `started-from/`, as a bundle without its audio, and the Bandcamp text starts from that
-take's sounds.
+take's sounds. What may be passed on is the same as for any release (REQ-REL-11): a song
+with samples inside stays out, and the playlist beside the zip names it.
 - **Why:** Dean, 2026-12-23: "I don't plan to release exactly what you output... it becomes
   the first step in the process".
 - **Verify:** test

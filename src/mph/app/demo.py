@@ -29,7 +29,7 @@ from mph.app import views
 from mph.app.demo_release import HERE, Tools
 from mph.bench import feedback, projects, releases
 from mph.bench.kit import OWN
-from mph.catalogue import db
+from mph.catalogue import db, provenance
 from mph.proc import Result
 
 RATE = 22050  # the demo's audio: small, and plays everywhere
@@ -59,6 +59,7 @@ GRIDS = {  # what each voice plays in a bar (REQ-BEN-01)
 ROLES = {"kick": "kick", "clap": "clap", "chh": "hat", "ohh": "hat_open", "rim": "rim"}
 VELOCITY = {"X": 1.0, "x": 0.8, "o": 0.8, "g": 0.45}
 CLAP = (300, 1800)  # a clap's hands: samples between them, and where its tail starts
+CUT = 0.2  # seconds of the open hat that the demo's track plays, cut out in mph
 
 
 @dataclass(slots=True)
@@ -179,13 +180,39 @@ def _sounds(root: Path, conn: sqlite3.Connection) -> dict[str, str]:
     return found
 
 
-def _add_sound(conn: sqlite3.Connection, rel: str, data: bytes, seconds: float) -> str:
+def _cut(conn: sqlite3.Connection, data_dir: Path, digest: str) -> str:
+    """The first part of a demo sound, as `mph catalogue derive` would have cut it out."""
+    recipe = provenance.recipe("trim", {"start": 0.0, "end": CUT})
+    made = data_dir / "cut.wav"
+    data = _wav(made, _drum("ohh")[: int(CUT * RATE)], 0.5)
+    cut = _add_asset(conn, data, CUT, "derivative")
+    kept = provenance.cache_path(data_dir, cut)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    made.rename(kept)
+    conn.execute(
+        "INSERT INTO recipe (id, kind, version, params_json) VALUES (?, ?, ?, ?)",
+        (recipe.id, recipe.kind.name, recipe.kind.version, json.dumps(recipe.params)),
+    )
+    conn.execute(
+        "INSERT INTO derivation (output_hash, recipe_id, inputs_json, created_at) "
+        "VALUES (?, ?, ?, ?)",
+        (cut, recipe.id, json.dumps([digest]), WHEN.format(0)),
+    )
+    return cut
+
+
+def _add_asset(conn: sqlite3.Connection, data: bytes, seconds: float, origin: str) -> str:
     digest = hashlib.blake2b(data, digest_size=32).hexdigest()
     conn.execute(
         "INSERT INTO asset (hash, bytes, container, codec, sample_rate, bit_depth, channels, "
-        "duration_s, origin) VALUES (?, ?, 'wav', 'pcm_s16le', ?, 16, 1, ?, 'source')",
-        (digest, len(data), RATE, seconds),
+        "duration_s, origin) VALUES (?, ?, 'wav', 'pcm_s16le', ?, 16, 1, ?, ?)",
+        (digest, len(data), RATE, seconds, origin),
     )
+    return digest
+
+
+def _add_sound(conn: sqlite3.Connection, rel: str, data: bytes, seconds: float) -> str:
+    digest = _add_asset(conn, data, seconds, "source")
     conn.execute(
         "INSERT INTO source_file (source_id, rel_path, size, mtime_ns, asset_hash, scan_id) "
         "VALUES (?, ?, ?, 0, ?, 1)",
@@ -481,10 +508,11 @@ def make(
     lib, settings = made.lib, made.settings
     with lib.connect() as conn:
         kit = _sounds(root, conn)
+        cut = {"ohh": _cut(conn, lib.data_dir, kit["ohh"])}
         _more_sounds(conn, sounds)
         conn.commit()
     _drums(root / "projects" / "demo-drums", lib.renders, kit)
-    _track(root / "projects" / "demo-track", lib.renders, kit)
+    _track(root / "projects" / "demo-track", lib.renders, kit | cut)
     earlier = releases.Release({"label": "Demo Records"}, to="~/Music/Releases")
     releases.save(lib.data_dir, "BM-DEMOY-01", earlier)  # what the next one starts with
     _elsewhere(lib.renders, kit)
@@ -618,7 +646,7 @@ def _track(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
         renders,
         "BM-DEMOT-05",
         title,
-        Take("renoise", "in Renoise", "renoise", 0.85, minute=30, song=True),
+        Take("renoise", "in Renoise", "renoise", 0.85, minute=30, song=True, plugged=("chh",)),
         voices=voices,
         kit=kit,
         bars=4,

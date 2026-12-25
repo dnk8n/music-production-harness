@@ -8,10 +8,12 @@ from __future__ import annotations
 import re
 import threading
 import zipfile
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from mph import m3u
 from mph.app.demo_release import PULL
 from mph.bench import ratings
 from tests.app import browser
@@ -398,7 +400,7 @@ def covered(page: Page) -> None:
 
 
 def written(page: Page) -> str:
-    """Steps 5 and 6. Returns the text for its page as it is left."""
+    """Steps 5 to 7. Returns the text for its page as it is left."""
     # 5. "On Bandcamp" holds mph's text, to change or to go back to, its tags and credits.
     page.get_by_label("Tags").fill("house, demo")
     page.get_by_label("Credits").fill("Mastered by nobody")
@@ -413,14 +415,24 @@ def written(page: Page) -> str:
     text.fill(mine)
     # 6. "What to export" says which version, with its stems or without, and where to.
     expect(page.get_by_role("radio", name=re.compile("^mph.s own render"))).to_be_checked()
-    page.get_by_label("With its stems").uncheck()
+    stems = page.get_by_label("With its stems")
+    expect(page.locator("label").filter(has=stems)).to_contain_text("1 of its 4 parts")
+    stems.uncheck()
     press(page, "Choose: Save it in")
     expect(field(page, "Save it in")).to_have_value("~/Music")
+    # 7. "What stays on this computer" lists the recordings that the release leaves out.
+    stays = page.get_by_role("region", name="What stays on this computer")
+    expect(stays).to_contain_text("to be passed on by themselves: 4 recordings")
+    stays.get_by_text("Which recordings").click()
+    recordings = stays.get_by_role("listitem")
+    expect(recordings).to_have_count(4)
+    expect(recordings.first).to_have_text(re.compile("^demo kick from Demo Kit.*own recording$"))
+    expect(recordings.nth(2)).to_contain_text("0 to 0.2 s of it")
     return mine
 
 
 def finalized(page: Page, served: Served) -> None:
-    """Step 7: a field that can't be used is named beside it, and nothing starts. While it
+    """Step 8: a field that can't be used is named beside it, and nothing starts. While it
     runs the page says what mph is doing, also after it is closed and opened again."""
     field(page, "Save it in").fill("Music")
     press(page, "Finalize")
@@ -446,15 +458,19 @@ def finalized(page: Page, served: Served) -> None:
 @pytest.mark.req("REQ-REL-01")
 @pytest.mark.req("REQ-REL-05")
 @pytest.mark.req("REQ-REL-07")
+@pytest.mark.req("REQ-REL-11")
+@pytest.mark.req("REQ-REL-12")
 def test_finalize_a_track(page: Page, served: Served) -> None:
     looked_over(page)
     covered(page)
     mine = written(page)
     finalized(page, served)
-    # 8. It says where the zip is and what a player would refuse, has the texts to copy, and
-    #    the pull request to Setart.
+    # 9. It says where the zip is, what stays on this computer and what a player would refuse,
+    #    has the texts to copy, and the pull request to Setart.
     done, status = page.get_by_role("region", name="The finished track"), page.get_by_role("status")
     expect(done).to_contain_text("Night rain (Club master).zip is in ~/Music")
+    expect(done).to_contain_text("Left out, not to be passed on: 4 recordings and 1 song.")
+    expect(done).to_contain_text("Night rain (Club master), private sounds.m3u8")
     expect(done).to_contain_text("Every CDJ since the first CDJ-2000 can play it.")
     expect(done.get_by_role("link", name=PULL)).to_be_visible()
     browser.may_copy(page, served.url)
@@ -469,8 +485,11 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
     press(page, "Show in Finder")
     expect(status).to_have_text("Showing Night rain (Club master).zip in the Finder.")
     made = served.library.home / "Music" / "Night rain (Club master).zip"
+    playlist = made.with_name("Night rain (Club master), private sounds.m3u8").read_text("utf-8")
+    listed = m3u.files(playlist)
+    assert len(listed) == 4 and all(Path(file).is_file() for file in listed)
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         assert packed.read("Night rain (Club master)/Bandcamp.md").decode().strip() == mine
     assert {"Night rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "README.md"} <= inside
-    assert not [name for name in inside if name.startswith("stems/")]
+    assert not [name for name in inside if name.startswith(("stems/", "samples/"))]

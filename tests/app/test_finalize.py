@@ -139,7 +139,7 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
         "Genre from [release] in its project",
         "Label as in your last release",
         "Year from the day it was rendered",
-        "With its stems (4 files, 1 MB unpacked)",
+        "With its stems (1 of its 4 parts, 1 MB unpacked; the rest play a recording)",
         "take renoise , or supercollider , synth-kit",
     ):
         assert value in said, value
@@ -181,6 +181,27 @@ def test_a_take_says_where_it_is_finalized(client: TestClient) -> None:
     assert link(f"/benchmarks/{TRACK}?take=supercollider") == [f"{ADDRESS}?take=supercollider"]
     assert link("/benchmarks/BM-DEMOT-01") == [f"{ADDRESS}?take=renoise"]  # a block: its track
     assert link("/benchmarks/BM-DEMO-01") == []  # it isn't mastered
+
+
+@pytest.mark.req("REQ-REL-11")
+def test_what_stays_on_this_computer_is_said_before_a_release_is_made(desk: Desk) -> None:
+    page = desk.page()
+    section = page[
+        page.index('<h2 id="stays-heading">') : page.index(
+            "</section>", page.index('<h2 id="stays-heading">')
+        )
+    ]
+    assert "aren't to be passed on by themselves: 4 recordings, and the stems" in words(section)
+    assert [words(row).strip() for row in re.findall(r"<li>.*?</li>", section)] == [
+        "demo kick from Demo Kit Kick · own recording",
+        "demo clap from Demo Kit Clap · own recording",
+        "demo hat open from Demo Kit Open hats · 0 to 0.2 s of it · own recording",
+        "demo hat open from Demo Kit what mph made the sound of open hats from · own recording",
+    ]
+    desk.take = "supercollider"  # never rendered, so nobody knows yet
+    said = words(desk.page())
+    assert "The recordings it plays are listed here once it is rendered." in said
+    assert "With its stems (one for each part, but for those that play a recording)" in said
 
 
 def test_a_sound_that_may_not_be_released_is_named_first(desk: Desk) -> None:
@@ -462,12 +483,16 @@ def test_a_release_is_made_beside_the_page_which_says_how_it_goes(
     assert "Finalized: Rain (Club master).zip" in said
     assert "Rain (Club master).zip is in ~/Music/Releases" in said
     assert "48 kHz, 24-bit AIFF" in said and "Every CDJ since the first CDJ-2000" in said
+    assert "Left out, not to be passed on: 4 recordings, 3 stems and 1 song." in said
+    playlist = "Rain (Club master), private sounds.m3u8"
+    assert f"The playlist beside it, {playlist} , says where they are." in said
+    assert (desk.library.home / "Music" / "Releases" / playlist).is_file()
     assert f'<a href="{PULL}" target="_blank" rel="noreferrer">' in whole.text
     (made,) = desk.zips()
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         text = packed.read("Rain (Club master)/Bandcamp.md").decode()
-    assert {"Rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "stems/kick.wav"} <= inside
+    assert {"Rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "stems/chh.wav"} <= inside
     copied = {name: forms_text(whole.text, f"finished-{name}") for name in ("text", "tags")}
     assert text.startswith(copied["text"].strip()[:200])
     assert "house, rain" in copied["tags"]

@@ -2,8 +2,10 @@
 
 ``data_dir/releases/<benchmark id>/`` belongs to one track: ``release.json`` holds what
 the user typed in Booth and how it was exported last, and beside it are the picture they
-gave and the covers drawn for it (``mph.bench.covers``). It is the user's own: mph never
-prunes it. ``said`` puts it before the project's ``[release]`` and the config's.
+gave and the covers drawn for it (``mph.bench.covers``). All that is the user's own, and
+mph never prunes it. ``room`` is where it keeps the private files of a release
+(``mph.bench.private``), which ``mph prune`` looks after (REQ-RET-09). ``said`` puts what
+was typed before the project's ``[release]`` and the config's.
 """
 
 from __future__ import annotations
@@ -15,13 +17,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mph import release
+from mph import release, retention
 from mph.bench import feedback, projects, score
 from mph.bench.score import Score
 from mph.config import Config, MasterTargets
 from mph.release import Said
 
-FOLDER = "releases"
+FOLDER = retention.RELEASES
 FILE = "release.json"
 TYPED = "typed for this release"
 MADE_BY = "made with mph"
@@ -73,6 +75,12 @@ def mastered(found: Score) -> bool:
 
 def folder(data_dir: Path, benchmark_id: str) -> Path:
     return data_dir / FOLDER / benchmark_id
+
+
+def room(data_dir: Path, report: Mapping[str, Any]) -> Path:
+    """Where the private files of a take's release are kept (REQ-RET-09)."""
+    own = folder(data_dir, str(report["id"])) / retention.PRIVATE
+    return own / feedback.variant_of_report(dict(report)) / str(report["score_hash"])
 
 
 def load(data_dir: Path, benchmark_id: str) -> Release:

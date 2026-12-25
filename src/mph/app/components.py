@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 
 from mph.app import views
 from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small, Work
+from mph.app.finalize_stays import Left, Staying
 from mph.app.views import (
     Badge,
     Cell,
@@ -44,6 +45,7 @@ class ReleaseParts:
     path: Field
     covers: tuple[tuple[str, str, Cover], ...]  # what each shows, and its key
     upload: Cover
+    staying: Staying
     working: Work
     finished: tuple[tuple[str, str, Result], ...]
 
@@ -111,6 +113,17 @@ def _cover(
     )
 
 
+def _staying() -> Staying:
+    page, cc0 = "https://example.org/sounds/1", "public domain (CC0)"
+    return Staying(
+        "2 recordings",
+        (
+            Left("Rain on a window", "by nobody", page, "Atmosphere", "", cc0),
+            Left("Congas 3", "from Made-up Pack", "", "Congas", "1.2 to 3.4 s", "commercial pack"),
+        ),
+    )
+
+
 def _release() -> ReleaseParts:
     drawing = Work("covers", "Drawing covers", "fetching Setart", "/components")
     done = Result(
@@ -127,6 +140,8 @@ def _release() -> ReleaseParts:
         credits="Mixed by nobody",
         pull=Pull("https://example.org/setart/pull/1", "", failed=False),
         shows=True,
+        stays="2 recordings and 2 stems",
+        playlist="Made up (Club master), private sounds.m3u8",
     )
     refused = replace(
         done,
@@ -156,6 +171,7 @@ def _release() -> ReleaseParts:
             picture=PICTURE,
             notes=refused.notes,
         ),
+        _staying(),
         Work("release", "Making the release", "drawing cover 2 at full size", "/components"),
         (("One that went well", "done", done), ("One with problems", "refused", refused)),
     )

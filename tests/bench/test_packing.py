@@ -193,12 +193,12 @@ def test_what_came_of_it_is_kept_for_booth(tmp_path: Path, music: Path) -> None:
     assert datetime.fromisoformat(done.at).tzinfo is not None
 
 
-def rendered(tmp_path: Path, cfg: Config) -> Path:
+def rendered(tmp_path: Path, cfg: Config, benchmark_id: str = ID) -> Path:
     """The take's render folder, as a first listen leaves it."""
-    args = cli.build_parser().parse_args(["bench", "render", ID])
+    args = cli.build_parser().parse_args(["bench", "render", benchmark_id])
     assert commands.dispatch(args, cfg, runner(), tmp_path) == 0
-    (folder,) = (cfg.data_dir / "renders" / ID).iterdir()
-    return folder
+    found = (cfg.data_dir / "renders" / benchmark_id).iterdir()
+    return max(found, key=lambda folder: (folder / "report.json").stat().st_mtime_ns)
 
 
 @pytest.mark.req("REQ-REL-10")
@@ -208,7 +208,8 @@ def test_a_version_finished_by_hand_goes_out_with_the_take_it_was_started_from(
     cfg = cfg_for(tmp_path)
     mine = file_of(tmp_path, tone(44100), 44100, "PCM_16", "my mix.wav")
     song = tmp_path / "my mix.xrns"
-    song.write_bytes(b"PK a song")
+    with zipfile.ZipFile(song, "w") as whole:  # a song that plays only synths
+        whole.writestr("Song.xml", "<RenoiseSong/>")
     asked = (ID, "--own", str(mine), "--project-file", str(song), "--zip")
     assert deliver(tmp_path, *asked, cfg=cfg) == 1
     assert "BM-MIX [supercollider] was never rendered" in capsys.readouterr().err

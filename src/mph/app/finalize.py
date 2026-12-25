@@ -17,7 +17,8 @@ from typing import Any
 from urllib.parse import quote
 
 from mph import release, setart
-from mph.app import finder, guard, views
+from mph.app import finalize_stays, finder, guard, views
+from mph.app.finalize_stays import Staying
 from mph.app.jobs import Jobs, Key
 from mph.app.views import Crumb, Frame
 from mph.bench import (
@@ -60,7 +61,6 @@ IN_USE = "in-use"  # the name of the artwork in use, among the covers' addresses
 SHOWS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})  # what every browser can show
 PICTURES = ".jpg"  # a command's words that end like this are a cover, which the page shows
 FAILED = ("not delivered: ", "not offered: ")  # how a command starts to say why
-GIGA, MEGA = 1e9, 1e6
 WIDE = 85  # letters of a text that fit on a line of its box, about
 ROWS = (6, 40)  # the fewest and the most lines it shows before it scrolls
 
@@ -303,6 +303,8 @@ class Result:
     credits: str
     pull: Pull | None
     shows: bool  # whether the Finder can show it
+    stays: str = ""  # what it left out, "24 recordings and 24 stems",
+    playlist: str = ""  # and the name of the playlist that says where that is
 
     @property
     def lines(self) -> int:
@@ -339,6 +341,7 @@ class FinalizeView:
     rendered: bool
     on_page: tuple[Field, ...]
     export: Export
+    stays: Staying | None  # what the release leaves out
     work: Work | None
     failed: str  # why the last release wasn't made
     result: Result | None
@@ -398,6 +401,7 @@ def view(desk: Desk, track: Score, variant: str, went: Went | None = None) -> Fi
         bool(found.report),
         tuple(_field(found, name, held, went) for name in ON_PAGE),
         _export(desk, found, held, went),
+        finalize_stays.staying(desk.cfg, found.report),
         going.get(RELEASE),
         _failed(desk, (RELEASE, found.id)),
         _result(desk, found),
@@ -538,11 +542,11 @@ def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Ex
             _path("own", "Your finished file", held, went, "A stereo WAV, AIFF or FLAC"),
             _path(
                 "project_file", "What it came from", held, went,
-                "Its Renoise song or SuperCollider code, if you want it in the zip",
+                "Its Renoise song or SuperCollider code. A song with recordings inside stays here",
             ),
         ),
         "stems" in held,
-        _stems(desk, found),
+        finalize_stays.stems(desk.lib.renders, found.report),
         _path("to", "Save it in", held, went, ""),
         finder.can_choose(desk.runner),
     )  # fmt: skip
@@ -550,17 +554,6 @@ def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Ex
 
 def _path(name: str, called: str, held: Mapping[str, str], went: Went, hint: str) -> Field:
     return Field(name, called, held.get(name, ""), hint=hint, error=_wrong(went, name))
-
-
-def _stems(desk: Desk, found: Known) -> str:
-    """How many stems a take has, and how big they are, once they are there. Zipped they are
-    a good deal smaller: a part is silent for much of a track."""
-    there = feedback.stems(desk.lib.renders, found.report) if found.report else []
-    if not there:
-        return f"{len(found.track.voices)} files, one for each part"
-    size = sum(path.stat().st_size for path in there)
-    much = f"{size / GIGA:.1f} GB" if size >= GIGA else f"{max(1, size / MEGA):.0f} MB"
-    return f"{len(there)} files, {much} unpacked"
 
 
 # --- long work, and what came of it ----------------------------------------------------------
@@ -635,6 +628,8 @@ def _result(desk: Desk, found: Known) -> Result | None:
         done.credits,
         _pull(desk, found, done),
         finder.can_show(desk.runner) and path.exists(),
+        done.stays,
+        Path(done.playlist).name,
     )
 
 

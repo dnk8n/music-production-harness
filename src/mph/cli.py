@@ -277,7 +277,9 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
         "deliver",
         help="hand over a finished track: rendered in full, checked, tagged and saved",
         description="Renders a mastered take in full, needs every check to pass, writes what "
-        "the track says about itself into its file for a DJ's player, and saves its bundle.",
+        "the track says about itself into its file for a DJ's player, and saves it with what "
+        "made it. The recordings it plays, and their stems, aren't to be passed on: they stay "
+        "on this computer, and a playlist beside the release says where.",
     )
     what = found.add_mutually_exclusive_group(required=True)
     what.add_argument("id", nargs="?", metavar="BM-ID", help="a whole track, e.g. BM-LTFS-05")
@@ -299,7 +301,7 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
         "--zip", action="store_true", help="save it all as one compressed file, named for the track"
     )
     how.add_argument(
-        "--audio-only", action="store_true", help="save just the finished file, not its bundle"
+        "--audio-only", action="store_true", help="save just the finished file, not what made it"
     )
     found.add_argument("--no-stems", action="store_true", help="leave each voice alone out of it")
     found.add_argument(
@@ -552,9 +554,11 @@ def cmd_status(cfg: config.Config, ctx: Context, store: secrets.SecretStore | No
         f"streaming {m.streaming_lufs_integrated} LUFS, <= {m.streaming_true_peak_dbtp} dBTP"
     )
     tidy = retention.plan(cfg.data_dir, cfg.retention)
+    more = retention.human(tidy.releases_size) if tidy.releases_size else ""
     print(
-        f"disk         renders use {retention.human(tidy.renders_size)}; "
-        f"{retention.human(tidy.size)} can be freed  -> `mph prune` shows what"
+        f"disk         renders use {retention.human(tidy.renders_size)}"
+        + (f", and the private files of releases {more} more" if more else "")
+        + f"; {retention.human(tidy.size)} can be freed  -> `mph prune` shows what"
     )
     print(
         f"health       {report.count(doctor.Status.OK)} ok, "
@@ -578,6 +582,14 @@ def _show_prune(cfg: config.Config, chosen: retention.Plan, *, show_all: bool) -
         )
 
 
+def _show_kept(cfg: config.Config, chosen: retention.Plan) -> None:
+    if chosen.kept_private:
+        print(
+            f"Your releases keep {retention.human(chosen.kept_private)} of private files, which "
+            f"their playlists name, in {cfg.data_dir / retention.RELEASES} (REQ-RET-09)."
+        )
+
+
 def cmd_prune(cfg: config.Config, *, keep: int | None, delete: bool, show_all: bool) -> int:
     """REQ-RET-05: show what can go; delete it only with --yes."""
     if keep is not None and keep < 0:
@@ -586,8 +598,10 @@ def cmd_prune(cfg: config.Config, *, keep: int | None, delete: bool, show_all: b
     chosen = retention.plan(cfg.data_dir, cfg.retention, keep=keep)
     if not chosen.items:
         print(f"nothing to prune in {cfg.data_dir}")
+        _show_kept(cfg, chosen)
         return 0
     _show_prune(cfg, chosen, show_all=show_all)
+    _show_kept(cfg, chosen)
     if not delete:
         print("Nothing deleted. Run `mph prune --yes` to delete this (--list names every item).")
         return 0

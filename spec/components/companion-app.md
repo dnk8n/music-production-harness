@@ -597,15 +597,21 @@ Built with #79's knobs (its slice 6).
 5. "On Bandcamp" holds the text for the page, as mph wrote it (REQ-REL-02), to change or to
    go back to, and Bandcamp's tags and credits.
 6. "What to export" says which version: mph's own render or a file the user finished
-   (REQ-REL-10), with the stems or without them, and into which folder. On a Mac, "Choose"
+   (REQ-REL-10), with the stems or without them, and into which folder. "With its stems" says
+   how many of them go into the zip, and that the rest can't (REQ-REL-11). On a Mac, "Choose"
    opens the system's own window for a folder or a file, at once and in front of the browser,
    one that fills the screen too, and the page says to choose there.
-7. "Finalize" saves the form and starts. A field that can't be used is named beside it and
+7. "What stays on this computer" lists the recordings that the release leaves out, each with
+   what it plays, its maker, its licence and its page, and says that a playlist beside the
+   zip names them (REQ-REL-12). One that was edited in mph says what was done to it. A track
+   whose sounds may all be passed on hasn't got this part.
+8. "Finalize" saves the form and starts. A field that can't be used is named beside it and
    gets the focus, and nothing starts. While it runs the page says what mph is doing, also
    after it is closed and opened again, and a second release waits its turn.
-8. When it is done the page shows where the zip is, with "Show in Finder"; the text, the
-   tags and the credits, each with "Copy"; what a club player would refuse, if anything; and
-   the pull request to Setart, or why there is none.
+9. When it is done the page shows where the zip is, with "Show in Finder"; how many
+   recordings and stems stay on this computer, and the playlist that names them; the text,
+   the tags and the credits, each with "Copy"; what a club player would refuse, if anything;
+   and the pull request to Setart, or why there is none.
 - **Why:** Dean, 2026-12-23: build it "into Booth app as part of a finalization workflow (an
   extended workflow to the shorter export a copy)": "A user at any point in the process can
   export a copy of the full project 'finalized' and it takes them to a form where they can

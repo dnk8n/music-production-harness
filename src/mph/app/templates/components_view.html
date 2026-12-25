@@ -49,6 +49,7 @@
     {{ ui.path(r.path, true) }}
     {{ ui.choices("made-up-version", "Which version", [("render", "mph’s own render"), ("own", "One I finished myself")], "render", "Say which") }}
     {{ ui.upload(r.upload) }}
+    {{ ui.staying(r.staying) }}
     {{ ui.working(r.working, live=false) }}
   </form>
   {% for words, key, cover in r.covers %}

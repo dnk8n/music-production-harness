@@ -1,0 +1,42 @@
+{#- Health (REQ-UX-15): the doctor's findings, each problem with its fix to copy; the
+    config in use and the data folder; and the disk renders use. It changes nothing. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>Health</h1>
+{{ ui.checked(view) }}
+<form class="inline" method="post" action="/health" hx-post="/health" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+  <button type="submit"{% if view.checking %} aria-disabled="true" data-why-off="It is checking now."{% endif %}>Check again</button>
+  <span class="small">The same checks in the terminal: {{ ui.command(view.doctor) }}</span>
+</form>
+{% if view.checked %}
+<section aria-labelledby="problems-heading">
+  <h2 id="problems-heading">Problems</h2>
+  {% if view.problems %}
+  <ul role="list" class="rows">{% for f in view.problems %}{{ ui.finding(f) }}{% endfor %}</ul>
+  {% else %}
+  {{ ui.empty("None: mph has what it needs.") }}
+  {% endif %}
+</section>
+{% if view.fine %}
+<details class="fine" data-section="health-fine">
+  <summary>Everything else ({{ view.fine | length }})</summary>
+  <ul role="list" class="rows">{% for f in view.fine %}{{ ui.finding(f) }}{% endfor %}</ul>
+</details>
+{% endif %}
+{% endif %}
+<section aria-labelledby="config-heading">
+  <h2 id="config-heading">Config and data</h2>
+  {% if view.config %}
+  <p>Config, each file over the one before:</p>
+  <ul>{% for one in view.config %}<li><code>{{ one }}</code></li>{% endfor %}</ul>
+  {% else %}
+  <p>No config file: mph's defaults.</p>
+  {% endif %}
+  <p>Data folder: <code>{{ view.data_dir }}</code></p>
+</section>
+<section aria-labelledby="disk-heading">
+  <h2 id="disk-heading">Disk</h2>
+  {% if view.renders %}<p>{{ view.renders }}</p>{% else %}<p>Measured with the next check.</p>{% endif %}
+  <p class="small">{{ ui.command(view.prune) }} lists what it would remove; with <code>--yes</code>, it removes it.</p>
+</section>
+{% endblock %}

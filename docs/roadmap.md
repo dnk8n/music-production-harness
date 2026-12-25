@@ -55,7 +55,10 @@ in the thread that already owns it.
    is built in six slices, one PR each; the spec's "Built so far" says which
    are done. Slice 1 (2026-12-18): `mph app`, the frame, and the Projects,
    Project and Benchmark views. Finalize came out of its turn, at Dean's
-   word (2026-12-23).
+   word (2026-12-23). Slice 2 (Sounds) is PR #117 and slice 3 (the Inbox,
+   Ideas, Health and the render queue, with #112) its own pull request,
+   each cut from main, both for Dean's review from 2026-12-26: slice 3 is
+   reviewed after slice 2, and whichever merges second takes main first.
 5. **#79** Slice 4, more parts for tracks made from briefs, once Dean has
    rated the free remix's four blocks and Acid clave: parts from the free
    remix (its fitted 909 kit, its mix); more bass lines, since the parts

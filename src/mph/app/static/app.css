@@ -223,13 +223,32 @@ button.primary[data-pressed]::before { border-color: color-mix(in srgb, var(--ac
 .row.block { margin-left: 1rem; padding-left: 1rem; border-left: 3px solid var(--soft); }
 .links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; list-style: none; margin: 0.5rem 0; padding: 0; }
 .links li { min-height: 1.5rem; }
-.ideas ul { list-style: none; padding: 0; }
-.ideas li { padding: 0.4rem 0; border-bottom: 1px solid var(--soft); }
+.ideas { list-style: none; margin: 0.5rem 0; padding: 0; }
+.idea { padding: 0.5rem 0; border-bottom: 1px solid var(--soft); }
+.idea.just { border-left: 3px solid var(--idea); padding-left: 0.75rem; }
+.idea-head { margin: 0; }
+.idea .inline { margin: 0.25rem 0; }
+.idea-form { margin: 0.75rem 0; max-width: 48rem; }
+.idea-form > summary { color: var(--accent); font-weight: 600; }
 .elsewhere { margin-top: 2rem; }
 
 details > summary { cursor: pointer; padding: 0.25rem 0; min-height: 1.5rem; }
 .history ul { list-style: none; padding: 0; margin: 0.25rem 0; }
 .history li { padding: 0.35rem 0; border-bottom: 1px solid var(--soft); }
+
+/* --- long work (REQ-APP-26, REQ-UX-01, REQ-UX-08) and Health (REQ-UX-15) ------------- */
+
+.work-line p { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; margin: 0.5rem 0 0; }
+.work-line .spinner { margin-top: 0; }
+.work-line .mark, .notice .mark { color: var(--ok); font-weight: 700; }
+.work-line.failed .mark, .notice.failed .mark { color: var(--bad); }
+.job, .notice { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; justify-content: space-between; }
+.job .working, .notice p { margin: 0; flex: 1 1 18rem; }
+.job .inline, .notice .inline, .rendering .inline { margin: 0.25rem 0; }
+.notice .actions { gap: 0.25rem 0.5rem; }
+.rendering { margin: 0.5rem 0; }
+.finding p { margin: 0.25rem 0; }
+.glance .links a { font-weight: 600; }
 
 /* --- take tabs (REQ-UX-03) ------------------------------------------------------------ */
 

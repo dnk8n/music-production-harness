@@ -89,8 +89,16 @@ bundle's README says.
   function (`"() => ..."`), never a bare expression, which Playwright would
   evaluate in the page and the CSP refuse. Playwright won't click a button
   marked `aria-disabled`: click it with `force=True` to check what it says.
-  Long work in the demo (Finalize, drawing covers) waits at each step for
-  `library.runner.tools.pace`, so a test can look at the page half way.
+  Long work in the demo (Finalize, drawing covers, a take's render) waits at
+  each step for `library.runner.tools.pace`, so a test can look at the page
+  half way; `tools.renders_fail` makes a render fail as when Renoise isn't
+  open. The header asks about long work by itself while it goes on, so a test
+  that makes Booth stop answering refuses `/work` too, not only the view's own
+  progress. To see Health checking, a test gives the Booth a doctor that
+  waits (`tests/app/test_journeys_inbox.py`).
+- When mypy says a module has no attribute that it plainly has (`Module
+  "mph.app" has no attribute "demo"`), its cache is stale: `rm -rf
+  .mypy_cache` and run it again. CI starts with no cache.
 - Dean's own browser is Firefox, and a Mac comes with Safari, so CI runs those
   tests in Firefox and in WebKit, Safari's engine, too. `MPH_BROWSER=firefox`
   or `webkit` does so here, once `uv run playwright install firefox webkit` has

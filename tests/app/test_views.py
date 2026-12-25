@@ -189,9 +189,10 @@ def test_a_pruned_take_says_how_to_render_it_again(library: demo.Demo) -> None:
     assert panel is not None and panel.pruned and panel.play is None and panel.saved is None
     assert panel.missing == views.Gone(
         views.RENDER,
-        "Its audio was pruned to save space. Render it again in the terminal:",
+        "Its audio was pruned to save space. Render it again here, or in the terminal:",
         "mph bench render BM-DEMO-02 --variant renoise --force-rerender",
     )
+    assert panel.rendering is not None and not panel.rendering.waiting  # Render, here
     # Its parts are off, and tied to that note: it already says to render it.
     assert [(s.voice, s.stem_gone) for s in panel.sounds if s.stem is None] == [
         ("kick", True),
@@ -203,7 +204,7 @@ def test_a_pruned_take_says_how_to_render_it_again(library: demo.Demo) -> None:
     assert never is not None and not never.rendered
     assert never.missing == views.Gone(
         views.RENDER,
-        "Not rendered yet. Render it in the terminal:",
+        "Not rendered yet. Render it here, or in the terminal:",
         "mph bench render BM-DEMO-03 --variant renoise",
     )
 
@@ -379,8 +380,10 @@ def test_search_opens_an_exact_id_and_lists_the_rest_by_kind(library: demo.Demo)
     assert views.search_view(library.lib, "bm-demo-02").exact == "/benchmarks/BM-DEMO-02"
     assert views.search_view(library.lib, "Demo drums").exact == "/projects/demo-drums"
     found = views.search_view(library.lib, "demo")
-    assert [kind for kind, _ in found.groups] == ["Benchmark", "Project"]
+    assert [kind for kind, _ in found.groups] == ["Benchmark", "Project", "Idea"]
     assert found.groups[0][1][0].label == "BM-DEMO-01 Four on the floor"
+    ideas_found = [hit.label for hit in found.groups[2][1]]  # by title or id (REQ-UX-10)
+    assert ideas_found == ["Demo breaks (demo-breaks)", "Half-time shuffle (BM-DEMO-04)"]
     assert views.search_view(library.lib, "nothing like this").hits == ()
     assert views.search_view(library.lib, "  ").frame.title == "Search"
 

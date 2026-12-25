@@ -174,17 +174,71 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro idea_list(found, heading) -%}
+{#- A button of its own form, which changes one thing and shows the view it is on
+    again (REQ-APP-17): ``back`` is that view. ``focus`` is what has the focus after. -#}
+{% macro button_to(address, words, back, label="", focus="", id="", fields=()) -%}
+<form class="inline" method="post" action="{{ address }}" hx-post="{{ address }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button type="submit"{% if id %} id="{{ id }}"{% endif %}{% if label %} aria-label="{{ label }}"{% endif %}{% if focus %} data-focus="{{ focus }}"{% endif %}>{{ words }}</button>
+</form>
+{%- endmacro %}
+
+{#- An idea, where it would go and how it stands (REQ-UX-10). One just dropped
+    keeps its place, with Undo (REQ-APP-12). -#}
+{% macro idea(i, back) -%}
+<li class="idea{% if i.just_added %} just{% endif %}" id="idea-{{ i.n }}">
+  {% if i.just_dropped %}
+  <p class="inline">Dropped “{{ i.title }}”. {{ button_to(i.undo, "Undo", back, "Undo: bring back “" ~ i.title ~ "”", "drop-" ~ i.n, "undo-" ~ i.n) }}</p>
+  {% else %}
+  <p class="idea-head">{{ badge(i.badge) }} <strong>{% if i.href %}<a href="{{ i.href }}">{{ i.title }}</a>{% else %}{{ i.title }}{% endif %}</strong> <span class="id">{{ i.ref }}</span></p>
+  <p class="meta">{{ i.where }} · added {{ when(i.added, i.added_iso) }}{% if i.dropped %} · dropped {{ i.dropped }}{% endif %}</p>
+  {% if i.notes %}<p class="said">{{ i.notes }}</p>{% endif %}
+  {% if i.drop %}{{ button_to(i.drop, "Drop", back, "Drop “" ~ i.title ~ "”", "undo-" ~ i.n, "drop-" ~ i.n) }}
+  {% elif i.undo %}{{ button_to(i.undo, "Bring back", back, "Bring back “" ~ i.title ~ "”", "drop-" ~ i.n, "undo-" ~ i.n) }}{% endif %}
+  {% endif %}
+</li>
+{%- endmacro %}
+
+{% macro idea_list(found, back) -%}
 {% if found %}
-<section class="ideas" aria-label="{{ heading }}">
-  <h3>{{ heading }}</h3>
-  <ul>
-    {% for i in found %}
-    <li><span class="badge idea">idea</span> <strong>{{ i.title }}</strong> <span class="id">{{ i.ref }}</span>{% if i.notes %}<span class="said">{{ i.notes }}</span>{% endif %}</li>
-    {% endfor %}
-  </ul>
-</section>
+<ul role="list" class="ideas">
+  {% for i in found %}{{ idea(i, back) }}{% endfor %}
+</ul>
 {% endif %}
+{%- endmacro %}
+
+{#- "+ Project idea", "+ Benchmark idea" or "+ Variant idea" (REQ-UX-10): what is typed
+    is kept until it is saved or discarded (REQ-APP-12), and one refused stays open on
+    what was typed, saying what is wrong beside it. -#}
+{% macro idea_form(f) -%}
+<details class="idea-form" data-section="{{ f.key }}"{% if f.refused %} open{% endif %}>
+  <summary>{{ f.summary }}</summary>
+  <form id="{{ f.key }}" method="post" action="{{ f.action }}" data-draft="{{ f.draft }}"{% if f.refused %} data-failed{% endif %}
+        hx-post="{{ f.action }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+    <input type="hidden" name="kind" value="{{ f.kind }}">
+    <input type="hidden" name="parent" value="{{ f.parent }}">
+    <input type="hidden" name="back" value="{{ f.back }}">
+    <div class="fields">{{ field(f.title) }}{{ field(f.ref) }}{{ field(f.notes) }}</div>
+    {% if f.error %}{{ problem(f.error) }}{% endif %}
+    <p class="actions">
+      <button type="submit" class="primary" id="{{ f.key }}-save">Save the idea</button>
+      <span class="htmx-indicator">Saving…</span>
+      <span class="small" data-unsaved hidden>Not saved yet.</span>
+      <button type="button" class="quiet" data-unsaved data-discard hidden>Discard changes</button>
+    </p>
+  </form>
+</details>
+{%- endmacro %}
+
+{#- A view's ideas, open ones only, with the form that adds one. -#}
+{% macro ideas_here(found, form, heading, back, key) -%}
+<section class="ideas-here" aria-labelledby="{{ key }}-heading">
+  <h2 id="{{ key }}-heading">{{ heading }}</h2>
+  {% if found %}{{ idea_list(found, back) }}{% else %}{{ empty("None open.") }}{% endif %}
+  {% if form %}{{ idea_form(form) }}{% endif %}
+  <p class="small"><a href="/ideas">Every idea</a>, built and dropped too.</p>
+</section>
 {%- endmacro %}
 
 {#- One thing to fill in, with where its value comes from, what goes in it,
@@ -327,4 +381,96 @@
 {{ to_copy(key ~ "-text", "Description", r.text, r.lines) }}
 {% if r.tags %}{{ to_copy(key ~ "-tags", "Tags", r.tags) }}{% endif %}
 {% if r.credits %}{{ to_copy(key ~ "-credits", "Credits", r.credits, 3) }}{% endif %}
+{%- endmacro %}
+
+
+{#- The header's line of long work (REQ-APP-26): what runs and how many wait, or what
+    ended, until it is opened. While work goes on it asks again every second. -#}
+{% macro work_line(line, live=true, key="work") -%}
+<div id="{{ key }}" class="work-line{% if line.failed %} failed{% endif %}"{% if line.going and live %} hx-get="/work" hx-trigger="every 1s" hx-target="this" hx-swap="outerHTML" data-asks{% endif %} data-ended="{{ line.ended }}">
+  {% if line.said %}
+  <p>{% if line.going %}<span class="spinner" aria-hidden="true"></span> {% elif line.failed %}<span class="mark" aria-hidden="true">✗</span> {% else %}<span class="mark" aria-hidden="true">✓</span> {% endif %}<a href="{{ line.href }}"{% if line.seen %} data-seen="{{ line.seen_address }}"{% endif %}>{{ line.said }}</a>{% if line.more %} <span class="small">· {% if line.going %}{{ line.more }}{% else %}<a href="/">{{ line.more }}</a>{% endif %}</span>{% endif %}</p>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{#- A job in the line, as the Inbox lists it (REQ-UX-01, step 3). -#}
+{% macro queued(q, back) -%}
+<li class="row job">
+  <p class="working">{% if q.running %}<span class="spinner" aria-hidden="true"></span>{% endif %}<span><strong>{{ q.place }}:</strong> <a href="{{ q.href }}">{{ q.said }}</a>{% if q.doing %} <span class="small">{{ q.doing }}</span>{% endif %}</span></p>
+  {% if not q.running %}{{ button_to(q.off, "Take off", back, "Take off “" ~ q.said ~ "”", fields=[("kind", q.kind), ("subject", q.subject)]) }}{% endif %}
+</li>
+{%- endmacro %}
+
+{#- Long work that ended, until it is opened or taken off (REQ-UX-01, step 4). -#}
+{% macro notice(n, back) -%}
+<li class="row notice{% if n.failed %} failed{% endif %}">
+  <p><span class="mark" aria-hidden="true">{{ "✗" if n.failed else "✓" }}</span> <a href="{{ n.href }}" data-seen="{{ n.seen }}">{{ n.said }}</a> <span class="small">· {{ when(n.at, n.at_iso) }}</span></p>
+  <div class="actions">
+    {% if n.show %}{{ button_to(n.show, "Show in Finder", back) }}{% endif %}
+    {% if n.again %}{{ button_to(n.again, "Try again", back) }}{% endif %}
+    {{ button_to(n.seen, "Take off", back, "Take off “" ~ n.said ~ "”") }}
+  </div>
+</li>
+{%- endmacro %}
+
+{#- The Inbox's long work: the line and what ended. While work goes on it asks every
+    second, and once the line is empty, the whole Inbox comes back. -#}
+{% macro inbox_work(w, live=true) -%}
+<section class="inbox-work" id="inbox-work" aria-labelledby="work-heading"{% if live %} data-looks{% endif %}{% if w.going %}{{ asks(w, live) }}{% endif %}>
+  <h2 id="work-heading">Long work</h2>
+  {% if w.queue %}
+  <ul role="list" class="rows">{% for q in w.queue %}{{ queued(q, w.back) }}{% endfor %}</ul>
+  {% endif %}
+  {% if w.ended %}
+  <h3>Ended</h3>
+  <ul role="list" class="rows">{% for n in w.ended %}{{ notice(n, w.back) }}{% endfor %}</ul>
+  {% endif %}
+  {% if not w.queue and not w.ended %}{{ empty("Nothing renders or finalizes now.") }}{% endif %}
+</section>
+{%- endmacro %}
+
+{#- A take's render, asked for from its page (REQ-UX-08): Render, its place in the line
+    with Take off, how it goes, or why the last one failed. -#}
+{% macro rendering(r, live=true) -%}
+<div class="rendering" id="rendering-{{ r.take }}"{% if r.waiting %}{{ asks(r, live) }}{% endif %}>
+  {% if r.waiting %}
+  <p class="working"><span class="spinner" aria-hidden="true"></span> <span><strong>{{ r.place }}:</strong> {{ "rendering" if r.doing else "waiting to render" }} {{ r.take }}{% if r.doing %} <span class="small">{{ r.doing }}</span>{% endif %}</span></p>
+  {% if r.can_take_off %}{{ button_to(r.off, "Take off", r.back, "Take off the render of " ~ r.take, fields=[("kind", r.kind), ("subject", r.subject)]) }}{% endif %}
+  {% else %}
+  {% if r.failed %}{{ problem("The last render failed: " ~ r.failed) }}{% endif %}
+  <form class="inline" method="post" action="{{ r.action }}" hx-post="{{ r.action }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+    <input type="hidden" name="take" value="{{ r.take }}">
+    <button type="submit">{{ "Try again" if r.failed else "Render " ~ r.take }}</button>
+  </form>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{#- A pruned take's play button, which renders it first and plays it once it is ready
+    (REQ-UX-08, step 4). -#}
+{% macro play_after(r, words) -%}
+<form class="inline" method="post" action="{{ r.action }}" hx-post="{{ r.action }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+  <input type="hidden" name="take" value="{{ r.take }}">
+  <button type="submit" class="play" data-play-after="{{ r.benchmark }}" data-take="{{ r.take }}" title="Render it, then play it"><span class="icon" aria-hidden="true">▶</span> {{ words }}</button>
+</form>
+{%- endmacro %}
+
+{#- One of the doctor's findings (REQ-UX-15): a problem comes with its fix, to copy. -#}
+{% macro finding(f) -%}
+<li class="row finding">
+  <p>{{ badge(f.badge) }} <strong>{{ f.check }}</strong></p>
+  <p>{{ f.detail }}</p>
+  {% if f.fix %}<p>To put it right: {{ command(f.fix) }}</p>{% endif %}
+</li>
+{%- endmacro %}
+
+{#- When Health last checked, and while it checks again, asking every second (REQ-UX-15). -#}
+{% macro checked(view, live=true) -%}
+<div class="checked" id="checked"{% if view.checking and live %} hx-get="{{ view.progress }}" hx-trigger="every 1s" hx-target="this" hx-swap="outerMorph" data-asks{% endif %}>
+  {% if view.checking %}<p class="working"><span class="spinner" aria-hidden="true"></span> <span>Checking: each tool is started to see that it works.</span></p>{% endif %}
+  {% if view.checked %}<p>Checked {{ when(view.checked, view.checked_iso) }}: {{ view.counts }}.</p>
+  {% elif not view.checking %}<p>Not checked yet.</p>{% endif %}
+  {% if view.broke %}{{ problem(view.broke) }}{% endif %}
+</div>
 {%- endmacro %}

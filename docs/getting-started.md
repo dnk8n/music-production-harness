@@ -235,9 +235,12 @@ uv run mph bench serve      # opens the listening page
 ```
 
 Booth, the app that will replace this page, is being built (issue #31):
-`uv run mph app` opens it at your projects, where you can hear, compare
-and rate takes, and `uv run mph app --demo` shows it with a made-up
-library, without touching yours.
+`uv run mph app` opens it on its Inbox, the takes waiting for your ear and
+the long work that runs or has ended. There you hear, compare and rate
+takes, render a take from its page, add ideas and see mph's health. `uv run
+mph app --demo` shows it with a made-up library, without touching yours.
+
+![Booth's Inbox, with the demo library](images/booth-inbox.png)
 
 ![Booth's benchmark view, with the demo library](images/booth-benchmark.png)
 

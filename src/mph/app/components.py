@@ -14,26 +14,52 @@ import wave
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from mph.app import views
+from mph import doctor
+from mph.app import health, views, work
 from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small, Work
+from mph.app.inbox import InboxWork
 from mph.app.views import (
     Badge,
     Cell,
     HistoryLine,
-    IdeaRow,
+    IdeaForm,
+    IdeaItem,
+    IdeaWent,
     Measurements,
     MeasureRow,
     Playable,
     RatingForm,
+    Rendering,
     TakeTab,
 )
-from mph.bench import ratings
+from mph.app.work import Notice, Queued
+from mph.bench import ideas, ratings
 
 DEMO_PLAY = Playable(
     "/components/tone.wav", "A made-up take", "/components", 0.71, 1.0, "BM-DEMO", "a"
 )
 PICTURE = "/static/booth.svg"
 TEMPO = "Tempo (BPM) is a number from 20 to 400"
+HERE = "/components"  # where every made-up form posts: nothing is saved
+WHEN = ("18 Dec 2026, 17:05", "2026-12-18T16:05:00Z")
+
+
+@dataclass(frozen=True, slots=True)
+class LongWork:
+    """Long work as the views show it (REQ-APP-26, REQ-UX-01, REQ-UX-08)."""
+
+    lines: tuple[tuple[str, str, work.Line], ...]  # what each shows, its key, and the line
+    part: InboxWork
+    renderings: tuple[tuple[str, Rendering], ...]
+    play_after: Rendering
+
+
+@dataclass(frozen=True, slots=True)
+class IdeaParts:
+    """Ideas where they would go (REQ-UX-10)."""
+
+    items: tuple[IdeaItem, ...]
+    forms: tuple[tuple[str, IdeaForm], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +84,9 @@ class ComponentsView:
     measurements: Measurements
     forms: tuple[tuple[str, RatingForm], ...]
     history: tuple[HistoryLine, ...]
-    ideas: tuple[IdeaRow, ...]
+    ideas: IdeaParts
+    work: LongWork
+    findings: tuple[health.FindingRow, ...]
     release: ReleaseParts
     command: str
     gone: views.Gone
@@ -161,6 +189,152 @@ def _release() -> ReleaseParts:
     )
 
 
+def _work() -> LongWork:
+    running = Queued(
+        "Rendering BM-DEMO-02, renoise", HERE, "measuring the master", "Runs now", "", "", True
+    )
+    waiting = Queued("Finalizing Demo track", HERE, "", "Next", work.RENDER, "made-up", False, HERE)
+    done = Notice(1, "Demo track is finalized", HERE, *WHEN, False, HERE, "", HERE)
+    failed = Notice(
+        2,
+        "Couldn't render BM-DEMO-03, renoise: Renoise isn't open",
+        HERE,
+        *WHEN,
+        True,
+        "",
+        HERE,
+        HERE,
+    )
+    asked = Rendering(HERE, "never-rendered", back=HERE)
+    return LongWork(
+        (
+            (
+                "While work goes on",
+                "work-going",
+                work.Line("Rendering BM-DEMO-02, renoise", HERE, "1 more waits", going=True),
+            ),
+            (
+                "Work that ended",
+                "work-done",
+                work.Line("Demo track is finalized", HERE, "2 more in the Inbox", seen=1),
+            ),
+            (
+                "Work that failed",
+                "work-failed",
+                work.Line(
+                    "Couldn't render BM-DEMO-03, renoise: Renoise isn't open",
+                    HERE,
+                    failed=True,
+                    seen=2,
+                ),
+            ),
+        ),
+        InboxWork((running, waiting), (done, failed), back=HERE),
+        (
+            ("Not rendered yet", asked),
+            (
+                "Waiting its turn",
+                Rendering(
+                    HERE,
+                    "waiting",
+                    "Next",
+                    progress=HERE,
+                    kind=work.RENDER,
+                    subject="made-up",
+                    back=HERE,
+                    off=HERE,
+                ),
+            ),
+            (
+                "Rendering",
+                Rendering(
+                    HERE,
+                    "running",
+                    "Runs now",
+                    "rendering the master in Renoise",
+                    progress=HERE,
+                    back=HERE,
+                ),
+            ),
+            ("When it failed", Rendering(HERE, "failed", failed="Renoise isn't open", back=HERE)),
+        ),
+        Rendering(HERE, "pruned", back=HERE, benchmark="BM-DEMO"),
+    )
+
+
+def _ideas() -> IdeaParts:
+    def item(n: int, kind: str, status: str, **more: object) -> IdeaItem:
+        found = IdeaItem(
+            n,
+            kind,
+            f"made-up-{n}",
+            f"A made-up {views.IDEA_KINDS[kind].lower()}",
+            "What it is, and why." if n % 2 else "",
+            views.IDEA_STATUS[status],
+            "A new benchmark in Demo drums" if kind == ideas.BENCHMARK else "A new project",
+            "",
+            *WHEN,
+        )
+        return replace(found, **more)  # type: ignore[arg-type]
+
+    refused = IdeaWent(
+        "Not saved: An id here looks like BM-DRUM-01.",
+        ideas.BENCHMARK,
+        "made-up",
+        {"ref": "An id here looks like BM-DRUM-01."},
+        {"title": "Half-time shuffle", "notes": "", "ref": "drums 1"},
+    )
+    form = views.idea_form(ideas.PROJECT, "", HERE)
+    return IdeaParts(
+        (
+            item(1, ideas.PROJECT, ideas.OPEN, drop=HERE),
+            item(2, ideas.BENCHMARK, ideas.OPEN, drop=HERE, just_added=True),
+            item(3, ideas.PROJECT, ideas.BUILT, href=HERE),
+            item(4, ideas.BENCHMARK, ideas.DROPPED, dropped=WHEN[0], undo=HERE),
+            item(5, ideas.PROJECT, ideas.DROPPED, undo=HERE, just_dropped=True),
+        ),
+        (
+            ("A form to add one", replace(form, action=HERE)),
+            (
+                "One that was refused",
+                replace(
+                    views.idea_form(ideas.BENCHMARK, "made-up", HERE, refused, "BM-DRUM-04"),
+                    action=HERE,
+                ),
+            ),
+        ),
+    )
+
+
+def _findings() -> tuple[health.FindingRow, ...]:
+    return (
+        health.FindingRow(
+            "component:renoise",
+            health.STATES[doctor.Status.FAIL][0],
+            "Renoise not found (renders and songs)",
+            "mph install renoise",
+            True,
+        ),
+        health.FindingRow(
+            "secrets:freesound",
+            health.STATES[doctor.Status.WARN][0],
+            "No Freesound key: downloads are off",
+            "mph secrets set freesound",
+            True,
+        ),
+        health.FindingRow(
+            "component:ffmpeg", health.STATES[doctor.Status.OK][0], "ffmpeg 7.1", "", False
+        ),
+        health.FindingRow(
+            "source:library",
+            health.STATES[doctor.Status.SKIP][0],
+            "Not checked: no sources configured",
+            "",
+            False,
+        ),
+    )
+
+
 def view() -> ComponentsView:
     tab = TakeTab(
         "renoise",
@@ -228,17 +402,9 @@ def view() -> ComponentsView:
                 ("for every take", "an earlier render"),
             ),
         ),
-        (
-            IdeaRow(
-                1,
-                "variant",
-                "dub-chords",
-                "Dub chords on the offbeat",
-                "Like Basic Channel.",
-                "2026-12-18",
-                "2026-12-18T16:05:00+00:00",
-            ),
-        ),
+        _ideas(),
+        _work(),
+        _findings(),
         _release(),
         "mph bench render BM-DEMO-01 --variant renoise",
         views.Gone(

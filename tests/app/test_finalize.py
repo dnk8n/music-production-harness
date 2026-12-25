@@ -20,7 +20,7 @@ from starlette.testclient import TestClient
 from mph import jpeg
 from mph.app import demo, server
 from mph.app.demo_release import OUTSIDE, PULL, Tools, picture
-from mph.app.jobs import Jobs, Key, Progress, Step
+from mph.app.jobs import About, Jobs, Key, Progress, Step
 from mph.bench import covers, releases
 from mph.proc import Result
 from tests.app import forms, live
@@ -578,8 +578,8 @@ def test_work_that_ended_at_once_says_how_it_went(
 ) -> None:
     start = Jobs.start
 
-    def and_wait(jobs: Jobs, key: Key, steps: Sequence[Step]) -> bool:
-        started = start(jobs, key, steps)
+    def and_wait(jobs: Jobs, key: Key, steps: Sequence[Step], about: About | None = None) -> bool:
+        started = start(jobs, key, steps, about)
         desk.ended(key[0])
         return started
 

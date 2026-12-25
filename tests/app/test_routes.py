@@ -31,6 +31,9 @@ from tests.fakes import FakeRunner
 pytestmark = pytest.mark.req("REQ-APP-23")
 
 PAGES = (
+    "/",
+    "/ideas",
+    "/health",
     "/projects",
     "/projects/demo-drums",
     "/projects/demo-track",
@@ -197,9 +200,12 @@ def test_the_current_section_and_the_breadcrumbs_are_marked(client: TestClient) 
 
 
 @pytest.mark.req("REQ-APP-01")
-def test_the_app_opens_on_projects_until_the_inbox_is_built(client: TestClient) -> None:
+@pytest.mark.req("REQ-UX-01")
+def test_the_app_opens_on_the_inbox(client: TestClient) -> None:
     answer = client.get("/")
-    assert answer.status_code == 302 and answer.headers["location"] == "/projects"
+    assert answer.status_code == 200
+    assert "<h1>Inbox</h1>" in answer.text
+    assert '<a class="brand" href="/">' in answer.text
 
 
 @pytest.mark.req("REQ-APP-01")
@@ -382,7 +388,7 @@ def test_only_the_finalize_form_takes_a_picture(client: TestClient) -> None:
 def test_an_error_gives_nothing_away_and_goes_to_the_log(
     booth: server.Booth, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def broken(lib: views.Library) -> views.ProjectsView:
+    def broken(lib: views.Library, went: object = None) -> views.ProjectsView:
         raise RuntimeError("secret at /Users/someone/library.sqlite")
 
     monkeypatch.setattr(views, "projects_view", broken)

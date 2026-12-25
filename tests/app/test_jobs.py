@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 
 import pytest
 
-from mph.app.jobs import BROKE, SHOWN, Jobs, Progress, Step
+from mph.app.jobs import BROKE, SHOWN, About, Ending, Jobs, Progress, Step
 from mph.proc import Result, SubprocessRunner
 from tests.fakes import FakeRunner
 
@@ -156,3 +156,67 @@ def test_the_command_is_a_real_one_that_says_what_it_does() -> None:
     gone = Jobs(SubprocessRunner(20), ("/no/such/program",))
     gone.start(A, [step("deliver")])
     assert ended(gone, A).last == "not found: /no/such/program"
+
+
+# --- the line: taking a job off, and hearing that one ended (REQ-APP-20, #112) ------------------
+
+
+@pytest.mark.req("REQ-APP-20")
+def test_a_job_that_waits_can_be_taken_off_but_one_that_runs_cant() -> None:
+    runner = Held()
+    jobs = Jobs(runner, MPH)
+    jobs.start(A, [step("deliver", "BM-A")])
+    jobs.start(B, [step("deliver", "BM-B")])
+    until(jobs, A, lambda found: found.doing != "")
+    assert [(w.key, w.before, bool(w.doing)) for w in jobs.line()] == [(A, 0, True), (B, 1, False)]
+    assert not jobs.take_off(A)  # it runs
+    assert jobs.take_off(B)
+    assert not jobs.take_off(B)  # it is gone
+    assert jobs.look(B) is None and [w.key for w in jobs.line()] == [A]
+    runner.go.release()
+    ended(jobs, A)
+    time.sleep(0.05)
+    assert runner.started == ["deliver BM-A"]  # what was taken off never ran
+    assert jobs.line() == ()
+    assert jobs.start(B, [step("deliver", "BM-B")])  # and it can be asked for again
+    runner.go.release()
+    ended(jobs, B)
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_the_end_of_each_job_is_heard_with_what_it_was() -> None:
+    heard: list[Ending] = []
+    runner = Held(says={"cover": Result(1, "drawing\nno network\n")})
+    jobs = Jobs(runner, MPH, on_end=heard.append)
+    about = About("Drawing covers for X", "The covers for X are drawn", "Couldn't draw", "/x")
+    jobs.start(A, [step("cover", "BM-A")], about)
+    jobs.start(B, [step("deliver", "BM-B")])
+    assert [w.about for w in jobs.line()] == [
+        about,
+        About("doing deliver", "BM-B: done", "BM-B: failed", ""),  # said for it
+    ]
+    runner.go.release(2)
+    ended(jobs, B)
+    deadline = time.monotonic() + 10
+    while len(heard) < 2:
+        assert time.monotonic() < deadline
+        time.sleep(0.005)
+    first, second = heard
+    assert (first.key, first.about, first.failed, first.last) == (A, about, True, "no network")
+    assert first.steps == (step("cover", "BM-A"),)  # what trying it again runs
+    assert (second.key, second.failed) == (B, False)
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_a_job_still_ends_when_its_end_cant_be_kept(caplog: pytest.LogCaptureFixture) -> None:
+    def broken(_: Ending) -> None:
+        raise OSError("the disk is full")
+
+    runner = Held()
+    jobs = Jobs(runner, MPH, on_end=broken)
+    jobs.start(A, [step("deliver", "BM-A")])
+    jobs.start(B, [step("deliver", "BM-B")])
+    runner.go.release(2)
+    assert not ended(jobs, B).failed  # the next one ran
+    assert ended(jobs, A).ended
+    assert "couldn't note that a job ended" in caplog.text

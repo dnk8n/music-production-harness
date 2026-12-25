@@ -14,6 +14,10 @@
   </li>
   {% endfor %}
 </ul>
+{% else %}
+{{ ui.empty("No project is turned on. Turn one on with [projects] in your config: `mph projects list` shows them all.") }}
+{% endif %}
+{{ ui.ideas_here(view.ideas, view.idea_form, "Project ideas", "/projects", "project-ideas") }}
 {% if view.elsewhere %}
 <section aria-labelledby="elsewhere-heading" class="elsewhere">
   <h2 id="elsewhere-heading">Not in this checkout</h2>
@@ -21,8 +25,4 @@
   <p><a href="{{ view.elsewhere.href }}">{{ view.elsewhere.benchmarks }} benchmark{{ '' if view.elsewhere.benchmarks == 1 else 's' }}</a> {{ ui.badges(view.elsewhere.standing.badges) }}</p>
 </section>
 {% endif %}
-{% else %}
-{{ ui.empty("No project is turned on. Turn one on with [projects] in your config: `mph projects list` shows them all.") }}
-{% endif %}
-{{ ui.idea_list(view.ideas, "Project ideas") }}
 {% endblock %}

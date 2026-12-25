@@ -16,6 +16,9 @@ from tests.app.conftest import Served
 pytestmark = pytest.mark.browser
 
 VIEWS = (
+    "/",
+    "/ideas",
+    "/health",
     "/projects",
     "/projects/demo-drums",
     "/projects/demo-track",
@@ -23,6 +26,7 @@ VIEWS = (
     "/benchmarks/BM-DEMO-01?take=synth-kit",
     "/benchmarks/BM-DEMO-01?take=fresh-take",
     "/benchmarks/BM-DEMO-02?take=renoise",
+    "/benchmarks/BM-DEMO-03",
     "/benchmarks/BM-DEMOT-05",
     "/benchmarks/BM-DEMOT-05/finalize?take=renoise",
     "/benchmarks/BM-DEMOX-01",

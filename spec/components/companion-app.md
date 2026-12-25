@@ -316,13 +316,16 @@ its request and isn't kept.
 ### REQ-APP-20: Renders wait in a queue
 Renders asked for in the app (REQ-RET-06, and knobs with #79) join a queue:
 one runs at a time, the others wait in order, and one that hasn't started
-can be taken off. The Inbox shows the queue, the running render's progress
-and the last failure with its error; the header shows that something is
-rendering; and views update by themselves when a render ends
-(REQ-APP-12).
+can be taken off. The queue is the line long work waits in (REQ-APP-26): a
+render runs as `mph bench render` with the take's id and variant, the command
+the take's page shows for the terminal, so it renders the take's master
+alone (REQ-BEN-26), and a take that is asked for twice waits once. The Inbox
+shows the queue and the running render's progress, and a render that failed
+waits there with its error (REQ-APP-26); the header shows that something is
+rendering; and views update by themselves when a render ends (REQ-APP-12).
 - **Why:** the old page refused a second render while one ran, so asking
   for several meant waiting by the screen (issue #31). One at a time keeps
-  the Mac usable.
+  the Mac usable, and a release and a render at once would both slow down.
 - **Verify:** test
 
 ### REQ-APP-26: Long work runs beside the app
@@ -333,9 +336,18 @@ stops nothing. What came of it is read from the files the command leaves in
 `data_dir/releases/`, so it is there after the app starts again. A page looks at whether
 the work goes on before it reads those files: work can end while a page is made, and what
 the page shows must never be older than what it says of the work.
+While work goes on, the header of every view says what it is, such as "Finalizing Acid
+clave", and how many more wait, linking to it. When it ends, the app notes what it was,
+whether it failed and why, in `data_dir/booth/ended.jsonl`, and the header says that it
+is ready or has failed, linking to it, until the user opens it from there or from the
+Inbox, or takes it off (REQ-UX-01). A failed one can be tried again: the same commands
+join the line once more.
 - **Why:** a release renders 38 parts and draws at full size, which takes minutes, and a
   page that hangs looks broken. The same command in a terminal does the same, so there is
-  one way to release a track.
+  one way to release a track. Dean, 2026-12-23 (#112): "As such finalization could take
+  some time, the form should be instant and a job happens in the background with
+  notification in inbox when ready." Work that takes minutes can only be left alone when
+  something says that it has ended.
 - **Verify:** test
 
 ### REQ-APP-21: Third-party files are pinned
@@ -361,15 +373,21 @@ journey changes here first, and its test changes with it.
    again since they were rated (REQ-FBK-06), then those never rated, each
    naming its project, benchmark and take, and linking to the benchmark
    with that take chosen.
-3. It shows the renders running or waiting, with progress, and the last one
-   that failed, with its error.
-4. It counts the open ideas and doctor's problems, linking to Ideas and
+3. It shows the renders and other long work running or waiting, with
+   progress, each waiting one with "Take off".
+4. It lists the long work that ended (REQ-APP-26), newest first, until Dean
+   opens it or takes it off: a release, with "Show in Finder"; covers
+   drawn; a render, linking to its take. One that failed says why, with
+   "Try again".
+5. It counts the open ideas and doctor's problems, linking to Ideas and
    Health, and lists the unresolved takes waiting for an agent
    (REQ-QRY-12) under a heading of their own, so Dean sees what is being
    worked on.
-5. With nothing waiting, it says so.
+6. With nothing waiting, it says so.
 - **Why:** Dean comes to the app to hear what changed and rate it. The old
-  page opened on a search form, with the takes to hear inside folds.
+  page opened on a search form, with the takes to hear inside folds. Long
+  work ends while Dean is elsewhere, so the Inbox is where it says so
+  (#112).
 - **Verify:** test
 
 ### REQ-UX-02: Find a benchmark
@@ -477,9 +495,10 @@ journey changes here first, and its test changes with it.
 ### REQ-UX-08: Render on demand
 1. A take whose audio was pruned, or never made, shows Render; pressing it
    puts the render in the queue (REQ-APP-20).
-2. While it waits the take shows its place in the queue, then the render's
-   progress.
-3. When it is done the take can play; if it failed, the take shows why.
+2. While it waits the take shows its place in the queue, with "Take off",
+   then the render's progress.
+3. When it is done the take can play, without a reload; if it failed, the
+   take shows why.
 4. Playing a pruned take queues its render and plays it when it is ready
    (REQ-RET-06).
 - **Why:** with only fresh renders kept, revisiting a take must not need the
@@ -496,13 +515,16 @@ journey changes here first, and its test changes with it.
 ### REQ-UX-10: Add and drop ideas
 1. "+ Project idea" on Projects, "+ Benchmark idea" on a project's page and
    "+ Variant idea" on a benchmark's page each open a form: title, notes and
-   an optional id.
+   an optional id. What is typed is kept until it is saved or discarded
+   (REQ-APP-12).
 2. Saving with no id fills one in (REQ-FBK-08) and shows the idea where it
    would go. A typed id that is taken or malformed is refused, with the
-   reason next to the field.
+   reason next to the field, and nothing typed is lost.
 3. Drop removes an open idea and the open ideas under it, and offers Undo,
    which brings back just those.
-4. Ideas lists every idea, open, built and dropped, by project.
+4. Ideas lists every idea, open, built and dropped, by project, each
+   built one linking to what it became; the header's search finds an idea
+   by its id or title (REQ-APP-07).
 - **Why:** ideas come while listening, and the page is where Dean is then
   (REQ-FBK-08).
 - **Verify:** test
@@ -548,9 +570,14 @@ journey changes here first, and its test changes with it.
 1. Health shows doctor's findings, each problem with its fix as a command to
    copy; the config files in use and the data folder; and the disk renders
    use with what `mph prune` would free (REQ-RET-07).
-2. It changes nothing: fixes run in the terminal.
+2. The doctor checks beside the page, from when the app starts: the page
+   opens at once with the last check and when it was made, says while it
+   checks, and "Check again" checks anew.
+3. It changes nothing: fixes run in the terminal.
 - **Why:** Dean sees whether mph is ready without opening the terminal; the
-  page stays read-only, as `mph doctor` is.
+  page stays read-only, as `mph doctor` is. The doctor starts each tool to
+  see that it works, which takes seconds, and a view must be ready within
+  one (REQ-APP-15).
 - **Verify:** test
 
 ### REQ-UX-16: Write a brief
@@ -750,23 +777,26 @@ The slice that replaces the old page also:
 
 ## Built so far
 
-Slice 1 of issue #31 (in order: 1 the frame with Projects, Project and
+Slices 1 and 3 of issue #31 (in order: 1 the frame with Projects, Project and
 Benchmark; 2 Sounds, Sound and Made by mph; 3 Inbox, Ideas, Health and the
 render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
 - `mph app` (REQ-APP-01), `--demo` (REQ-APP-25), and the `[app]` settings
-  `port` and `decode_cache_mb` (REQ-CFG-09). Until the Inbox comes, `/`
-  opens Projects, and the main navigation lists only Projects; `mph
+  `port` and `decode_cache_mb` (REQ-CFG-09). `/` opens the Inbox, and the
+  main navigation lists the Inbox, Projects, Ideas and Health; `mph
   catalogue browse` and `mph bench serve` still open the old page.
 - The frame (REQ-APP-05, REQ-APP-06, REQ-APP-08), the search box over
-  projects and benchmarks (REQ-APP-07; ideas and sounds join with their
-  views), the Components view (REQ-APP-11), and the Projects, Project and
-  Benchmark views with paging (REQ-APP-15).
+  projects, benchmarks and ideas (REQ-APP-07; sounds join with their view),
+  the Components view (REQ-APP-11), and the Inbox, Projects, Project,
+  Benchmark, Ideas and Health views with paging (REQ-APP-15).
+- The line of long work (REQ-APP-20, REQ-APP-26): a take's render asked for
+  from its page, Finalize's work, the header's line on every view, and what
+  ended, kept in `data_dir/booth/ended.jsonl` until it is opened. The doctor
+  checks beside the app from when it starts (REQ-UX-15).
 - Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
   htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
-- Journeys REQ-UX-02 to REQ-UX-06, REQ-UX-09 and REQ-UX-18 (Finalize, with
+- Journeys REQ-UX-01 to REQ-UX-10, REQ-UX-15 and REQ-UX-18 (Finalize, with
   REQ-APP-26, out of its turn at Dean's word, 2026-12-23), each with its
-  end-to-end test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the
-  render queue (REQ-APP-20).
+  end-to-end test.
 - The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the
   browser tests.
 

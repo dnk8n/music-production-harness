@@ -8,6 +8,7 @@ import { BoothPlayer, clock, itemOf } from "/static/player.js";
 
 const DRAFT = "booth.draft:"; // a form's unsaved choices and notes (REQ-APP-12)
 const OPEN = "booth.open:"; // which sections Dean left open (REQ-APP-12)
+const PLAY_AFTER = "booth.play-after"; // the take whose Play asked for its render first (REQ-UX-08)
 // A box Dean types in, where no shortcut acts, and a control, which keeps
 // its own Space (REQ-APP-10). A link doesn't use Space, so on a link, a take
 // tab say, Space plays and pauses.
@@ -438,7 +439,8 @@ function here() {
 
 function lookAgain() {
   if (looking || document.hidden || busy()) return;
-  if (!document.querySelector("#main [data-gone]")) return;
+  askLine();
+  if (!document.querySelector("#main [data-gone], #main [data-looks]")) return;
   looking = true;
   htmx.ajax("GET", here(), {
     source: "#main", target: "#main", select: "#main", swap: "outerMorph", headers: { [LOOK]: "true" },
@@ -447,6 +449,64 @@ function lookAgain() {
 
 window.addEventListener("focus", lookAgain);
 document.addEventListener("visibilitychange", lookAgain);
+
+// --- long work: the header's line, what ended, and a take that plays once it is rendered ---
+
+// The header says what long work does (REQ-APP-26). While work goes on it asks by itself;
+// coming back to Booth, it asks once, since work may have started or ended elsewhere.
+function askLine() {
+  const line = document.getElementById("work");
+  if (!line || line.hasAttribute("data-asks")) return;
+  htmx.ajax("GET", "/work", { source: line, target: line, swap: "outerHTML", headers: { [LOOK]: "true" } }).catch(() => {});
+}
+
+// Opening what ended, from the header or the Inbox, takes it off them (REQ-UX-01): that is
+// said first, so the view it opens no longer lists it, and then the link is followed.
+async function openEnded(link, event) {
+  if ("seenSent" in link.dataset) return; // followed now
+  const away = event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0;
+  const told = fetch(link.dataset.seen, { method: "POST", keepalive: true }).catch(() => {});
+  if (away) return; // another tab or window opens it
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  link.dataset.seenSent = "";
+  await told;
+  link.click();
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.("a[data-seen]");
+  if (link) openEnded(link, event);
+}, true);
+
+// A pruned take's Play renders it first (REQ-UX-08, step 4): once its render is done and
+// its page has its play button again, it plays. If it failed, or Dean went elsewhere, it
+// doesn't.
+document.addEventListener("submit", (event) => {
+  const asked = event.submitter;
+  if (asked?.dataset.playAfter) {
+    sessionStorage.setItem(PLAY_AFTER, JSON.stringify({ group: asked.dataset.playAfter, key: asked.dataset.take }));
+  }
+});
+
+function playWhenRendered() {
+  let wanted = null;
+  try {
+    wanted = JSON.parse(sessionStorage.getItem(PLAY_AFTER) ?? "null");
+  } catch {
+    sessionStorage.removeItem(PLAY_AFTER);
+  }
+  if (!wanted) return;
+  const ready = [...document.querySelectorAll("#main [data-play]")]
+    .find((one) => one.dataset.group === wanted.group && one.dataset.key === wanted.key);
+  if (ready) {
+    sessionStorage.removeItem(PLAY_AFTER);
+    player().play(itemOf(ready));
+    say(`Rendered: playing ${wanted.key}.`);
+  } else if (!document.querySelector(`#main .rendering[data-asks]`)) {
+    sessionStorage.removeItem(PLAY_AFTER);
+  }
+}
 
 // --- after htmx changes the page -------------------------------------------------------
 
@@ -458,6 +518,7 @@ function refresh(root = document) {
   for (const form of root.querySelectorAll("form[data-draft]")) restore(form);
   reopen(root);
   player()?.mark(root);
+  playWhenRendered();
 }
 
 document.addEventListener("htmx:before:request", (event) => {
@@ -494,6 +555,7 @@ document.addEventListener("htmx:finally:request", (event) => {
   const pressed = event.detail.ctx?.request?.submitter;
   form.removeAttribute?.("aria-busy");
   pressed?.removeAttribute("data-pressed");
+  if (pressed?.dataset.focus) named(pressed.dataset.focus)?.focus(); // Undo, where Drop was
   if (!form.isConnected || !sent.has(event.detail.ctx)) return;
   const wrong = form.querySelector(".problem a[href^='#']");
   if (wrong) goTo(wrong.hash.slice(1));
@@ -514,7 +576,10 @@ document.addEventListener("htmx:before:history:update", () => {
 // A new view: to the top and focus on it, as a page load would; Back goes
 // back to where the view was scrolled (REQ-APP-05).
 document.addEventListener("htmx:after:swap", (event) => {
-  const headers = event.detail.ctx?.request?.headers ?? {};
+  const { ctx } = event.detail;
+  const headers = ctx?.request?.headers ?? {};
+  // What Dean did there may have started or ended long work, which the header says.
+  if (ctx?.target === "#main" || ctx?.target?.id === "main") askLine();
   if (headers["HX-History-Restore-Request"] || headers["HX-Boosted"]) {
     const back = Boolean(headers["HX-History-Restore-Request"]);
     window.scrollTo(0, back ? (scrolls.get(location.pathname + location.search) ?? 0) : 0);

@@ -20,7 +20,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <div id="frame" class="frame" hx-history-elt>
     <header class="top">
-      <a class="brand" href="/projects"><span aria-hidden="true">◉</span> {{ app }}</a>
+      <a class="brand" href="/"><span aria-hidden="true">◉</span> {{ app }}</a>
       <nav class="sections" aria-label="Main">
         <ul role="list">
           {% for item in nav %}
@@ -29,12 +29,13 @@
         </ul>
       </nav>
       <form class="search" role="search" method="get" action="/search">
-        <label class="visually-hidden" for="search-box">Search projects and benchmarks, or type an id</label>
+        <label class="visually-hidden" for="search-box">Search projects, benchmarks and ideas, or type an id</label>
         <input id="search-box" name="q" type="search" value="{{ query | default('') }}"
                placeholder="Search, or type an id ( / )" autocomplete="off" spellcheck="false">
         <button type="submit">Search</button>
       </form>
     </header>
+    {{ ui.work_line(line) }}
     {% if frame.crumbs %}
     <nav class="crumbs" aria-label="Breadcrumbs">
       <ol role="list">
@@ -58,7 +59,7 @@
       <booth-player>
         <button type="button" class="toggle" data-toggle aria-label="Play" disabled><span aria-hidden="true">▶</span></button>
         <button type="button" class="quiet" data-stop aria-label="Stop" disabled><span aria-hidden="true">■</span></button>
-        <span class="now"><a data-now href="/projects" hidden></a><span data-now-plain hidden></span><span data-idle>Nothing playing</span></span>
+        <span class="now"><a data-now href="/" hidden></a><span data-now-plain hidden></span><span data-idle>Nothing playing</span></span>
         <span class="time"><span data-time>0:00</span> / <span data-length>0:00</span></span>
         <input class="seek" type="range" min="0" max="0" step="0.01" value="0" data-seek aria-label="Position" disabled>
         <label class="switch" title="Play every take at the loudness of the quietest one, so you compare the sound, not the level"><input type="checkbox" data-switch="match" checked> Match loudness</label>

@@ -1,0 +1,51 @@
+{#- The Inbox (REQ-UX-01): what needs Dean now. Takes to hear come first, so Tab
+    reaches the first of them (REQ-UX-07); then long work, the ideas and health, and
+    the takes an agent works on. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>Inbox</h1>
+{% if view.nothing %}{{ ui.empty("Nothing waits for you: every take is heard, and no work goes on.") }}{% endif %}
+<section class="to-hear" aria-labelledby="hear-heading">
+  <h2 id="hear-heading">To hear</h2>
+  {% if view.to_hear %}
+  <p>{{ view.hear_count }}</p>
+  {{ ui.pager(view.paging) }}
+  <ul role="list" class="rows">
+    {% for t in view.to_hear %}
+    <li class="row take-line">
+      <h3><a href="{{ t.href }}"><span class="id">{{ t.benchmark }}</span> {{ t.title }} · {{ t.take }}</a></h3>
+      <p class="meta">{{ t.project }} · rendered {{ ui.when(t.when, t.when_iso) }}</p>
+      {{ ui.badges(t.badges) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {{ ui.pager(view.paging) }}
+  {% else %}
+  {{ ui.empty("Every take is heard.") }}
+  {% endif %}
+</section>
+{{ ui.inbox_work(view.work) }}
+<section class="glance" aria-labelledby="glance-heading">
+  <h2 id="glance-heading">Ideas and health</h2>
+  <ul role="list" class="links">
+    <li><a href="/ideas">{{ view.ideas }}</a></li>
+    <li><a href="/health">Health: {{ view.health }}</a></li>
+  </ul>
+</section>
+{% if view.for_agents %}
+<section class="for-agents" aria-labelledby="agents-heading">
+  <h2 id="agents-heading">Waiting for an agent</h2>
+  <p class="small">Takes you rated unresolved: an agent works on them, and they come back here when they are rendered again.</p>
+  <ul role="list" class="rows">
+    {% for t in view.for_agents %}
+    <li class="row take-line">
+      <h3><a href="{{ t.href }}"><span class="id">{{ t.benchmark }}</span> {{ t.title }} · {{ t.take }}</a></h3>
+      <p class="meta">{{ t.project }} · rendered {{ ui.when(t.when, t.when_iso) }}</p>
+      {{ ui.badges(t.badges) }}
+      {% if t.notes %}<p class="said">{{ t.notes }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

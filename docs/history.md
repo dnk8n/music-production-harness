@@ -528,6 +528,11 @@ Trying it with sounds that can't be marked showed that a trim that cuts nothing 
 same file back, so the sound was recorded as made from itself, and its lineage had no end. Such
 an edit is refused now (REQ-CAT-06).
 
+**What else told too much.** A last look at what a release holds found two older things. A
+project that is a git repository of its own went along with its whole history, name and address
+of its maker included, and a square photo for a cover kept the place where it was taken. Neither
+goes out now (REQ-FBK-09, REQ-REL-06).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

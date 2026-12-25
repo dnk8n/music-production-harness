@@ -110,7 +110,8 @@ bundle's README says.
   (with `Accept: application/vnd.oci.image.manifest.v1+json`) lists the
   layers, and piping the largest blob, `/v2/playwright/python/blobs/<digest>`,
   through `tar -xz --wildcards 'ms-playwright/firefox*'` takes Firefox alone
-  (322 MB, 2026-12-25). `uv run playwright install-deps webkit` installs
+  (322 MB, 2026-12-25), and adding `'ms-playwright/webkit*'` WebKit too (301 MB
+  more; both in under 20 seconds). `uv run playwright install-deps webkit` installs
   WebKit's libraries, and Firefox's player needs a sound card, or one that
   plays to nobody: `apt-get install pulseaudio`, then
   `pulseaudio -D --exit-idle-time=-1`.
@@ -119,6 +120,14 @@ bundle's README says.
   holds a request Booth makes by itself routes it before `page.goto`: routed
   after, a look the page started on its own went first, and the test's was
   ignored while it was on its way (CI, 2026-12-25).
+- Firefox and WebKit break off a request still on its way as soon as the page
+  asks for another (`page.goto`, `page.reload`) or closes, and htmx logs that as
+  an error, which fails the console check; Chrome waits for the next page, so
+  it passes there. So Booth calls off htmx's reads when a page is left
+  (`beforeunload` and `pagehide` in `app.js`), and a form's answer carries the
+  header's line of long work in the same answer, as a partial, rather than
+  asking for it after. `test_leaving_a_page_calls_off_what_it_still_asks`
+  holds such a request with `page.route` and leaves (CI, 2026-12-25).
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under

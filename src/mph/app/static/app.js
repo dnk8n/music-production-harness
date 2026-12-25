@@ -439,9 +439,11 @@ function here() {
 
 function lookAgain() {
   if (looking || document.hidden || busy()) return;
-  askLine();
-  if (!document.querySelector("#main [data-gone], #main [data-looks]")) return;
-  looking = true;
+  if (!document.querySelector("#main [data-gone], #main [data-looks]")) {
+    askLine(); // the view stays as it is, but long work may have started or ended elsewhere
+    return;
+  }
+  looking = true; // the view's answer has the header's line too
   htmx.ajax("GET", here(), {
     source: "#main", target: "#main", select: "#main", swap: "outerMorph", headers: { [LOOK]: "true" },
   }).catch(() => {}).finally(() => { looking = false; });
@@ -449,6 +451,25 @@ function lookAgain() {
 
 window.addEventListener("focus", lookAgain);
 document.addEventListener("visibilitychange", lookAgain);
+
+// Leaving the page calls off what htmx still reads for it, which then ends quietly
+// (REQ-APP-24): Firefox and Safari break such a read off as soon as another page is asked
+// for, or the tab closes, and htmx logs that as an error. What Dean sent, such as a form,
+// goes on as it would.
+let leaving = new AbortController();
+
+document.addEventListener("htmx:before:request", (event) => {
+  const { request } = event.detail.ctx;
+  if (request.method === "GET" && AbortSignal.any) request.signal = AbortSignal.any([request.signal, leaving.signal]);
+});
+
+function leave() {
+  leaving.abort();
+  leaving = new AbortController(); // the page may stay, when what was asked for isn't a page
+}
+
+window.addEventListener("beforeunload", leave);
+window.addEventListener("pagehide", leave);
 
 // --- long work: the header's line, what ended, and a take that plays once it is rendered ---
 
@@ -576,10 +597,7 @@ document.addEventListener("htmx:before:history:update", () => {
 // A new view: to the top and focus on it, as a page load would; Back goes
 // back to where the view was scrolled (REQ-APP-05).
 document.addEventListener("htmx:after:swap", (event) => {
-  const { ctx } = event.detail;
-  const headers = ctx?.request?.headers ?? {};
-  // What Dean did there may have started or ended long work, which the header says.
-  if (ctx?.target === "#main" || ctx?.target?.id === "main") askLine();
+  const headers = event.detail.ctx?.request?.headers ?? {};
   if (headers["HX-History-Restore-Request"] || headers["HX-Boosted"]) {
     const back = Boolean(headers["HX-History-Restore-Request"]);
     window.scrollTo(0, back ? (scrolls.get(location.pathname + location.search) ?? 0) : 0);

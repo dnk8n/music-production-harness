@@ -67,11 +67,15 @@ class Structure(HTMLParser):
         self.buttons: list[tuple[dict[str, str], str]] = []
         self.links: list[str] = []
         self._labels = 0
+        self._inert = 0  # inside a <template>, which isn't part of the page until used
         self._button: dict[str, str] | None = None
         self._button_text = ""
         self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._inert += tag == "template"
+        if self._inert:
+            return
         found = {name: value or "" for name, value in attrs}
         if "id" in found:
             self.ids.append(found["id"])
@@ -104,6 +108,10 @@ class Structure(HTMLParser):
                 pass
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "template":
+            self._inert -= 1
+        if self._inert:
+            return
         if tag == "title":
             self._in_title = False
         elif tag == "label":
@@ -113,6 +121,8 @@ class Structure(HTMLParser):
             self._button = None
 
     def handle_data(self, data: str) -> None:
+        if self._inert:
+            return
         if self._in_title:
             self.title += data
         if self._button is not None:

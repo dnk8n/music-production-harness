@@ -55,6 +55,9 @@
   </footer>
   <div class="dock">
     <p id="status" class="status" role="status" hx-swap-oob="textContent">{{ status | default('') }}</p>
+    {#- The header's line again, for an answer that changes only #main, such as a form's: what
+        Dean did there may have started or ended long work (REQ-APP-26). -#}
+    <template hx type="partial" hx-target="#work" hx-swap="outerHTML">{{ ui.work_line(line) }}</template>
     <section class="player" aria-label="Player">
       <booth-player>
         <button type="button" class="toggle" data-toggle aria-label="Play" disabled><span aria-hidden="true">▶</span></button>

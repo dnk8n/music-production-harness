@@ -163,7 +163,9 @@ def in_the_line(page: Page) -> Locator:
     page.goto(f"/benchmarks/{RIMS}?take=renoise")
     page.get_by_role("button", name="Render renoise").click()
     expect(said(page)).to_have_text(f"Rendering {RIMS} renoise.")
-    page.goto(f"/benchmarks/{RIMS}?take=supercollider")
+    expect(page.locator("#work")).to_contain_text(f"Rendering {RIMS}, renoise")  # the header too
+    takes = page.get_by_role("list", name="Takes")
+    takes.get_by_role("link", name=re.compile("^supercollider")).click()
     page.get_by_role("button", name="Render supercollider").click()
     expect(said(page)).to_have_text("supercollider waits: 1 goes first.")
     nav(page, "Inbox")

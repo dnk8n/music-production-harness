@@ -64,11 +64,15 @@ on or off, with its benchmarks and what it needs.
 
 ### REQ-PRJ-04: Reuse a project by copying it
 `mph projects copy <project> [--to FOLDER]` copies a project's text files
-into a folder of the user's own: `--to`, or else the first of
-`[projects].folders`. It never overwrites a file, never writes inside a
-source (REQ-CAT-01), and says how to keep the copy and the example apart.
+(`.toml`, `.md` and `.txt`), those in its subfolders too, such as its match
+files in `matches/` (REQ-MAT-01), into a folder of the user's own: `--to`,
+or else the first of `[projects].folders`. Hidden files and folders stay
+behind. It never overwrites a file, never writes inside a source
+(REQ-CAT-01), and says how to keep the copy and the example apart.
 - **Why:** reuse starts from a copy the user owns and can change, while the
-  example stays as Dean left it.
+  example stays as Dean left it. Until 2026-12-25 only the top of the
+  folder was copied, so the free remix's copy lost the seven match files
+  that fitted its synths to recorded drums and a horn (issue #102).
 - **Verify:** test
 
 ### REQ-PRJ-05: Placeholder sounds from free sources

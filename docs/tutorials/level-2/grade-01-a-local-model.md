@@ -62,10 +62,10 @@ evolutionary search, parts and forms, or score text an agent writes
 ([spec/vision.md](../../../spec/vision.md), REQ-BRF-04). And Booth never
 calls a model at any level (REQ-APP-03).
 
-**Coming** (issue #79): the advisory reviewer that reads a rating, its
-report and its spec item and proposes a change, falling back to the local
-model (REQ-FBK-04); and decision models, such as Jev, choosing what to try
-next in Surge XT sound design.
+**Coming** (issue #79): decision models, such as Jev, choosing what to try
+next in Surge XT sound design. Much later: the advisory reviewer that reads
+a rating, its report and its spec item and proposes a change, falling back
+to the local model (REQ-FBK-04).
 
 ## You can now
 

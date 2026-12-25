@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2026-12-23. GitHub issues
+Where the work stands and what comes next, as of 2026-12-25. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -12,7 +12,7 @@ when an item ships or the order changes.
 | 1 | Spec, config, Keychain secrets, doctor and installers, CI | done |
 | 2 | Sample catalogue and search engine | done |
 | 3 | Benchmark kit and the listening page | most benchmarks built; effects, vocals and the rest of the north star to go |
-| 4 | Renoise bridge and mastering | bridge built for drums and arranged tracks; mastering, delivery and releases done (#10, #94, 2026-12-23); melodic parts in Renoise (#30) to go |
+| 4 | Renoise bridge and mastering | bridge built for drums and arranged tracks; mastering, delivery and releases done (#10, #94, 2026-12-25); melodic parts in Renoise (#30) to go |
 | 5 | The first track, a 13-minute piece in the north star palette | waits for step 3 |
 | later | Live performance from the laptop keyboard, then MIDI controllers | after full tracks render |
 
@@ -21,89 +21,116 @@ written only once Dean has passed the benchmarks it depends on.
 
 ## Next, in order
 
-Agreed with Dean on 2026-11-13; agents take the next item unless Dean
-reorders. On 2026-12-05 Dean put a first version of the free remix (item 5:
-#68's part 1, PR #71) ahead of the rest. Dean merged it on 2026-12-18, so
-item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
-#79 the focus.
+Dean approved this order on 2026-12-25, after asking on 2026-12-23 to
+finish what has already been started first, easiest items first, before
+anything new. Agents take the next item unless Dean reorders, one at a time,
+in the thread that already owns it.
 
-1. **#31** Rebuild the catalogue and benchmark site as mph's local companion
-   app, a prerequisite for #79: much easier to navigate, with a robust
+1. **Finalize in Booth** (#94, PR #106): a mastered track made into a
+   release, with the tags a DJ's player shows, a cover drawn by Setart, a
+   Bandcamp text and one zip (spec/components/release.md, ADR-0018). Merged
+   on 2026-12-25.
+2. **Small fixes** (PR #113): mypy 2.5 (PR #99); Dean's note stays in the
+   agents' list when its take's score changes (#76); `mph projects copy`
+   takes a project's subfolders too (#102); and the tests run side by side,
+   in CI and in the push hook (#109). Merged on 2026-12-25.
+3. **Dean's feedback on Finalize** (2026-12-23, PR #115): a release holds
+   only what may be passed on, and a playlist beside it says where the
+   private sounds and their stems are (#110); stems are rendered only when
+   somebody asks for them (#107); and a sample edited in mph can be marked
+   as its user's to share, once they agree to terms (#111). Built on
+   2026-12-25.
+4. **#31** Booth's next two slices: Sounds (the Sounds, Sound and Made by
+   mph views, which take over from the old page's sample browser, and with
+   it the derivatives view whose fault #63 found), then the Inbox (with
+   Ideas, Health and the render queue), including **#112**, which has the
+   Inbox say when a release, stems or covers are ready. Booth is the
+   catalogue and benchmark site rebuilt as mph's local companion app, a
+   prerequisite for #79: much easier to navigate, with a robust
    architecture and standard UI practice. The spec codifies its user
    experience and end-to-end tests match it, with unit and functional tests
    in the backend and frontend (Dean, 2026-12-05). It keeps its API for
-   exploring samples with an LLM, as an optional extra. Its spec
-   (spec/components/companion-app.md) and ADR-0015 are in, and Dean named
-   it Booth. It is built in six slices, one PR each; the spec's "Built so
-   far" says which are done. Slice 1 (2026-12-18): `mph app`, the frame,
-   and the Projects, Project and Benchmark views. Out of its turn, at Dean's
-   word (2026-12-23): Finalize, which makes a mastered track into a release.
-   Then **#79**, the focus since 2026-12-19: projects built from a brief at
-   one of three levels (Dean, 2026-12-05): with no LLM (established patterns and templates, plus local
-   statistics, machine learning and optimisation), with local LLMs, or with
-   Claude, whose findings become reuse for the first two. Its parts are data
-   files in the repo, `mph assemble` builds the project, a runner on Dean's
-   Mac renders it, and Booth has its knobs and intake form. It uses what
-   the remix work taught, and explores decision models such as Jev for
-   Surge XT sound design, with every parameter in the search and most left
-   at neutral (Dean, 2026-12-12). Its spec is spec/components/briefs.md
-   (ADR-0017), built in slices, one PR each: the spec; `mph brief check`
-   and parts made from passed takes; `mph assemble` for a drum and bass
-   block; forms and mixes from the remixes; the Mac runner; knobs in Booth;
-   gap reports and Booth's brief form. Slice 2 is PR #100: `mph brief
-   new|check`, parts as files, and `mph parts backfill`, with the styles
-   each of Dean's scores fits. Before slice 3, Dean asked for step-by-step
-   tutorials for each level (2026-12-21): [tutorials/](tutorials/README.md).
-   Slice 3 (2026-12-22) is `mph assemble`, with `--explain` and `mph brief
-   log`, and a project made from a brief,
-   [acid-clave](../examples/projects/acid-clave/README.md), whose block Dean
-   is to rate (REQ-ASM-08). Dean turned down the first one, which sounded too
-   much like the free remix, so a bass line now plays in a rhythm of its own
-   (REQ-ASM-12). Dean called acid-clave great and asked for vocals, a sound
-   from Freesound and more twisted effects, so a brief now turns knobs section
-   by section (REQ-ASM-13). Then Dean heard that mph's tracks "sound cold, one
-   dimensional and empty", and asked for a story told with real samples: so every
-   assembled track now gets a warm master made in stages, with a mono low end, and a
-   word when its fullest section has a hole in it (REQ-ASM-11, REQ-ASM-14), and
-   acid-clave is a finished track of 5:30 (2026-12-23). Slice 4 is next: parts
-   from the free remix (its fitted 909
-   kit, its mix), once Dean has rated its blocks; more bass lines, since the
-   parts hold three; forms other than the remix's; and a mix whose automation
-   can follow a form it didn't come with, so the `new-track` skill can write
-   every track as a brief (REQ-BRF-06).
-2. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
+   exploring samples with an LLM, as an optional extra. Its spec is
+   spec/components/companion-app.md (ADR-0015), and Dean named it Booth. It
+   is built in six slices, one PR each; the spec's "Built so far" says which
+   are done. Slice 1 (2026-12-18): `mph app`, the frame, and the Projects,
+   Project and Benchmark views. Finalize came out of its turn, at Dean's
+   word (2026-12-23).
+5. **#79** Slice 4, more parts for tracks made from briefs, once Dean has
+   rated the free remix's four blocks and Acid clave: parts from the free
+   remix (its fitted 909 kit, its mix); more bass lines, since the parts
+   hold three; forms other than the remix's; and a mix whose automation can
+   follow a form it didn't come with, so the `new-track` skill can write
+   every track as a brief (REQ-BRF-06). #79 builds projects from a brief at
+   one of three levels (Dean, 2026-12-05): with no LLM (established patterns
+   and templates, plus local statistics, machine learning and
+   optimisation), with local LLMs, or with Claude, whose findings become
+   reuse for the first two. Its parts are data files in the repo, `mph
+   assemble` builds the project, a runner on Dean's Mac renders it, and
+   Booth has its knobs and intake form. It uses what the remix work taught,
+   and explores decision models such as Jev for Surge XT sound design, with
+   every parameter in the search and most left at neutral (Dean,
+   2026-12-12). Its spec is spec/components/briefs.md (ADR-0017), built in
+   slices, one PR each: the spec; `mph brief check` and parts made from
+   passed takes; `mph assemble` for a drum and bass block; forms and mixes
+   from the remixes; the Mac runner; knobs in Booth; gap reports and
+   Booth's brief form. Slice 2 is PR #100: `mph brief new|check`, parts as
+   files, and `mph parts backfill`, with the styles each of Dean's scores
+   fits. Before slice 3, Dean asked for step-by-step tutorials for each
+   level (2026-12-21): [tutorials/](tutorials/README.md). Slice 3 (PR #104,
+   2026-12-23) is `mph assemble`, with `--explain` and `mph brief log`, and
+   a project made from a brief,
+   [acid-clave](../examples/projects/acid-clave/README.md). Dean turned down
+   the first one, which sounded too much like the free remix, so a bass line
+   now plays in a rhythm of its own (REQ-ASM-12). Dean called acid-clave
+   great and asked for vocals, a sound from Freesound and more twisted
+   effects, so a brief now turns knobs section by section (REQ-ASM-13).
+   Then Dean heard that mph's tracks "sound cold, one dimensional and
+   empty", and asked for a story told with real samples: so every assembled
+   track now gets a warm master made in stages, with a mono low end, and a
+   word when its fullest section has a hole in it (REQ-ASM-11,
+   REQ-ASM-14), and acid-clave is a finished track of 5:30 (2026-12-23).
+6. **#108** A project changed by hand comes back as a new version of it,
+   tied to it by lineage, with a form for what changed, on the project's
+   page and not in Finalize (Dean, 2026-12-23).
+
+Then the other open issues, in the order they had (agreed with Dean on
+2026-11-13, with the free remix put first on 2026-12-05 and merged on
+2026-12-18):
+
+7. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
    tech house pattern: Dean's ideas 15 and 16.
-3. **#7** Vocals: fit a local vocal, and spoken word from the Internet
+8. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).
-4. **#50** Effects benchmarks: delay throw, filter build, reverb wash, beat
+9. **#50** Effects benchmarks: delay throw, filter build, reverb wash, beat
    repeat. Then **#30**: Renoise takes for the acid line and the sidechain,
    and for what only SuperCollider plays so far: knobs that turn, a tune on a
    recording, a strip's width, the chorus, the phaser, the drive and effects that
    move.
-5. **#68** Remix 1 for everyone: a free version with no private sounds, so a
-   fresh install can render the remix. Dean's answers (2026-11-15): CC-BY is
-   fine, and two variants. Three PRs, in order:
-   1. the fully synthesised variant: a 909 kit and the horn, all synths
-      (`love-train-remix-1-free-synthesised`, BM-LTFS-01 to 05; PR #71),
-      instrumental since Dean scrapped its machines' voices (2026-11-29;
-      a vocals session is #78). Merged on 2026-12-18, it has the kit and
-      the horn fitted to sounds Dean chose (`mph match`, ADR-0014), Surge XT
-      explored for every voice (`scripts/surge_lab.py`), a Renoise take that
-      plays Dean's Surge XT picks without SuperCollider, and parts played
-      and syncopated rather than programmed. Dean loved it (2026-12-13): its
-      club master is its own and the default going forward, and a fresh
-      clone renders it in SuperCollider, mastered, in about 3 minutes. Its
-      follow-ups have their own issues: Renoise's own devices and automation
-      toward the Detroit note, then the other blocks in Renoise (#82); the
-      lab's three missing picks (#81); kick 3 as a lead (#83); and voices
-      built from Init Saw in the lab (#87). A compressor before the Maximizer
-      (#91) is built: its `club-glued` take waits for Dean's ear;
-   2. the cleared-samples variant: vocal samples from Freesound and other
-      free sources, with a command that fetches them and a track-analysis
-      command;
-   3. SunVox takes of both. Other free engines, each set up the same way
-      and optional, are #92.
+10. **#68** Remix 1 for everyone: a free version with no private sounds, so a
+    fresh install can render the remix. Dean's answers (2026-11-15): CC-BY is
+    fine, and two variants. Three PRs, in order:
+    1. the fully synthesised variant: a 909 kit and the horn, all synths
+       (`love-train-remix-1-free-synthesised`, BM-LTFS-01 to 05; PR #71),
+       instrumental since Dean scrapped its machines' voices (2026-11-29;
+       a vocals session is #78). Merged on 2026-12-18, it has the kit and
+       the horn fitted to sounds Dean chose (`mph match`, ADR-0014), Surge XT
+       explored for every voice (`scripts/surge_lab.py`), a Renoise take that
+       plays Dean's Surge XT picks without SuperCollider, and parts played
+       and syncopated rather than programmed. Dean loved it (2026-12-13): its
+       club master is its own and the default going forward, and a fresh
+       clone renders it in SuperCollider, mastered, in about 3 minutes. Its
+       follow-ups have their own issues: Renoise's own devices and automation
+       toward the Detroit note, then the other blocks in Renoise (#82); the
+       lab's three missing picks (#81); kick 3 as a lead (#83); and voices
+       built from Init Saw in the lab (#87). A compressor before the Maximizer
+       (#91) is built: its `club-glued` take waits for Dean's ear;
+    2. the cleared-samples variant: vocal samples from Freesound and other
+       free sources, with a command that fetches them and a track-analysis
+       command;
+    3. SunVox takes of both. Other free engines, each set up the same way
+       and optional, are #92.
 
 ## Later
 
@@ -115,18 +142,17 @@ item 1 is next. On 2026-12-19, with Booth's first slice merged, Dean made
 - **#41** The sermon and talking drum benchmarks (blocked on #7 and #30).
 - **#9** Renoise plug-ins with an install check, and other ways to drive
   Renoise.
-- **#8** Unresolved ratings as GitHub issues, and an advisory AI reviewer.
-  Maybe not worth building now that agents read ratings through the
-  `feedback` tool.
 - **#51** Live performance. A late phase on purpose (Dean, 2026-11-10): only
   after full tracks render, when the live setup is designed.
 - **#52** Search ranking when no tempo is given, and one-shots tagged as
   loops. Dean hasn't decided; don't build it unasked.
-- **#63** A bug: the derivatives page on the site doesn't open.
-- **Finalize, next** (Dean, 2026-12-23: "future issues, don't do now"): **#107**,
-  stems only when the form asks for them, so a release needs no render in full;
-  then **#108**, a version continued by hand kept as a version of its track, with
-  words, a cover, stems and lineage of its own.
+- **#97** Booth: switch between a take and its parts without a gap (Dean,
+  2026-12-19: later, not a priority now).
+- **#103** mph's own hats and shakers play 4 dB under their level in takes
+  at 96 kHz. Dean's call.
+- **REQ-FBK-04** The advisory reviewer, which answers a rating with a
+  proposed change. Kept for much later (Dean, 2026-12-25), perhaps as an
+  assistant that makes suggestions while a person reviews snippets.
 - **Feel, after #88** (Dean, 2026-12-12: lean into syncopation, and into
   missed, double-tapped and fumbled notes, across the board). #88 gave
   scores seeded chance (REQ-BEN-20) and every report a syncopation number

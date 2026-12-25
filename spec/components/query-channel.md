@@ -195,8 +195,9 @@ missing from the config.
 `feedback` lists what Dean's ratings and ideas ask for. Every unresolved take
 (REQ-FBK-06) that isn't retired (REQ-QRY-09), grouped by benchmark, with its stars, the feedback of its
 standing rating and of the ratings before it on the same take, its failed
-measurements, and whether it was rendered again since it was rated: then it
-waits for Dean's ear, not for an agent. Takes waiting for an agent come
+measurements, and whether it was rendered again since it was rated, which a
+take whose score changed was (REQ-FBK-06): then it waits for Dean's ear, not
+for an agent. Takes waiting for an agent come
 first. Each standing rating is given once, with its id, for a pull request
 to cite. Then every open idea (REQ-FBK-08), with where it goes. It can be
 narrowed to one project or one benchmark.

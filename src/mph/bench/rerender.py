@@ -143,9 +143,16 @@ def changed_sounds(report: Mapping[str, Any], choices: Sequence[kit.Choice]) -> 
     return f"it would choose other sounds now ({', '.join(moved)})" if moved else ""
 
 
-def _waiting(rating: Rating | None) -> Decision:
+def _waiting(report: Mapping[str, Any], rating: Rating | None) -> Decision:
+    """Why a take that isn't resolved is skipped: it waits for a rating, or for a change."""
     if rating is None:
         return Decision(False, "not rated yet, and nothing changed since its newest render")
+    if ratings.rendered_again(rating, report):  # what was rated isn't what plays now
+        return Decision(
+            False,
+            f"unresolved ({_stars(rating)}), rendered again since it was rated: "
+            "waiting for a rating",
+        )
     return Decision(
         False, f"unresolved ({_stars(rating)}), waiting for a change: nothing changed yet"
     )
@@ -175,7 +182,7 @@ def decide(
         return Decision(True, why)
     if chooses_afresh(rating) and sounds is not None and (why := sounds()):
         return Decision(True, why)
-    return _waiting(rating)
+    return _waiting(report, rating)
 
 
 def kept_sounds(report: Mapping[str, Any] | None, rating: Rating | None) -> dict[str, kit.Kept]:

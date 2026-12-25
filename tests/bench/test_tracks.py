@@ -412,13 +412,10 @@ def test_remix_ones_blocks_are_cut_from_the_whole_track(block: str) -> None:
     assert part.project == whole.project == "Love Train remix 1: Detroit x Jersey"
     assert _cued(part) == cues
     steps, bar_s = 16, whole.bar_s
+    track_plays, block_plays = score.events(whole), score.events(part)  # 8 minutes: once each
     for voice in (v for v in whole.voices if not v.clips):
-        inside = [
-            e for e in own(score.events(whole), voice.name) if first <= bar_of(e, voice) <= last
-        ]
-        assert rounded(own(score.events(part), voice.name)) == shifted(
-            inside, first - 1, steps, bar_s
-        )
+        inside = [e for e in own(track_plays, voice.name) if first <= bar_of(e, voice) <= last]
+        assert rounded(own(block_plays, voice.name)) == shifted(inside, first - 1, steps, bar_s)
 
 
 @pytest.mark.req("REQ-TRK-02")

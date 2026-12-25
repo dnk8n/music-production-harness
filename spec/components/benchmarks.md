@@ -436,7 +436,8 @@ render could come out different and its rating (REQ-FBK-06) doesn't hold it:
 
 A resolved take is skipped whatever changed. The others are skipped when
 nothing changed, and the output says why each was: resolved, unresolved and
-waiting for a change, or waiting for a rating. A failed measurement or new
+waiting for a change, or waiting for a rating (not rated yet, or rendered
+again since it was rated, REQ-FBK-06). A failed measurement or new
 feedback doesn't render a take again on its own, because the render would
 come out the same. `--force-rerender` renders the takes asked for anyway. A
 report written before `inputs` existed has none, so its take renders once

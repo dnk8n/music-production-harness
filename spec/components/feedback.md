@@ -63,7 +63,8 @@ from before takes were equal, counts for the whole benchmark: every take
 rendered by then.
 0 stars with neither resolved nor unresolved is no rating. Saved on a take
 that has a rating of its own, it clears that rating, so the take is unrated
-again, or back under the whole-benchmark rating it had. Otherwise there is
+again, or back under the rating it had before: the whole-benchmark one, or an
+unresolved one from the take's render before (REQ-FBK-06). Otherwise there is
 nothing to save, and the page says so.
 - **Why:** stars say how good a take is, not only whether it passes, so
   takes that all pass can still be ranked against each other (Dean,
@@ -72,13 +73,16 @@ nothing to save, and the page says so.
   should cover the rest. Clearing is how a mistaken rating is taken back.
 - **Verify:** test
 
-### REQ-FBK-03: Unresolved ratings become issues
-An unresolved rating can be turned into a GitHub issue, labelled
+### ~~REQ-FBK-03: Unresolved ratings become issues~~
+~~An unresolved rating can be turned into a GitHub issue, labelled
 `area:benchmarks`, `type:feedback` and the benchmark ID, with the
 description, measurements, stars and feedback. Uses `gh` if it's
-authenticated, otherwise writes a markdown draft for Dean to paste.
-- **Why:** context lives in GitHub, where agents and Dean can retrieve it later.
-- **Verify:** test
+authenticated, otherwise writes a markdown draft for Dean to paste.~~
+- **Why:** retired on 2026-12-25, unbuilt, when Dean closed issue #8. It was
+  asked for so that context lived in GitHub, where agents and Dean could
+  retrieve it later. Agents read Dean's unresolved ratings, with their
+  feedback, through the query channel's `feedback` tool instead
+  (REQ-QRY-12), so a rating needn't become an issue first.
 
 ### REQ-FBK-04: AI responds to feedback
 An advisory reviewer (configured LLM provider, falling back to local Ollama)
@@ -105,10 +109,16 @@ Dean sets either one on the rating form, by clicking it, and can add
 feedback with it. Until he does, the stars decide: a pass (3 to 5 stars) is
 resolved, and a fail (1 or 2 stars) unresolved. 0 stars needs one of the
 two, or it is no rating (REQ-FBK-02).
-A take was rendered again since it was rated when its newest render's
-`inputs` differ from those of the render the rating was given on (or, for a
-rating carried over from a verdict, which has none, when it was rendered
-after the rating). The page shows this on the take, and the query channel
+A take was rendered again since it was rated when its newest render isn't
+the one the rating was given on: another render of the take, made after its
+score or its sounds changed, which gives it a new score hash, or the same one
+made again with other `inputs` (or, for a rating carried over from a verdict,
+which has none, made after the rating). A new render has no rating of its
+own, so until Dean rates it, an unresolved rating that stood for the take's
+render before stands for it too, with its stars and feedback: what Dean
+asked for isn't done until he has heard what came of it. A resolved one
+stays with the render it was given on, and the new render is Dean's to rate.
+The page shows a take rendered again on the take, and the query channel
 marks it, because the take then waits for Dean's ear rather than for an
 agent.
 - **Why:** Dean, 2026-11-13. Stars rank takes, and resolved says whether
@@ -116,7 +126,10 @@ agent.
   lower than its siblings, which is useful contrast, and still be resolved.
   One that sucks but isn't a priority can be resolved too, so it stops
   costing renders. Unresolved takes are where agents find their work, and a
-  fix waiting to be heard shouldn't be worked on twice.
+  fix waiting to be heard shouldn't be worked on twice. On 2026-11-22 the free
+  remix's scores changed on the afternoon Dean rated its blocks 2 stars, so
+  every take rendered again under a new score hash and read as unrated: his
+  ratings and his note dropped out of the agents' list for a week (issue #76).
 - **Verify:** test
 
 ### REQ-FBK-07: Rating history, and verdicts carried over

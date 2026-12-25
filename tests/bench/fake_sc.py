@@ -145,7 +145,7 @@ def _clip(path: str, args: dict[str, float], rate: int) -> np.ndarray:
     speed = native / rate
     frames = round(round(args["dur"] * native) / speed)
     frames = min(frames, math.ceil((len(data) - first) / speed))  # it stops at the buffer's end
-    return (_playbuf(data, first, frames, speed) * args.get("amp", 1.0)).astype(np.float32)
+    return np.asarray(_playbuf(data, first, frames, speed) * args.get("amp", 1.0), dtype=np.float32)
 
 
 def _playbuf(data: np.ndarray, first: int, frames: int, speed: float) -> np.ndarray:

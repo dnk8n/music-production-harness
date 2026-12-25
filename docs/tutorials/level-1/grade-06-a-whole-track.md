@@ -23,10 +23,7 @@ Your copy keeps the ids, so mph renders yours from now on. It holds:
 | `BM-LTFS-01.toml` to `04` | four blocks of 28 to 32 bars, each an excerpt of the whole track |
 | `project.toml` | the project's name and what it is |
 | `README.md` | what Dean heard and chose in each round |
-
-The copy takes the files at the top of the project's folder. The
-example's `matches/` folder, which fitted its synths to recorded drums and
-a horn, stays behind ([grade 9](grade-09-stems-and-fitting.md#5-fit-a-synth-to-a-recorded-sound)).
+| `matches/` | seven match files, which fitted its synths to recorded drums and a horn ([grade 9](grade-09-stems-and-fitting.md#5-fit-a-synth-to-a-recorded-sound)) |
 
 More: [the project's README](../../../examples/projects/love-train-remix-1-free-synthesised/README.md),
 and the track's spec, [spec/tracks/love-train.md](../../../spec/tracks/love-train.md).

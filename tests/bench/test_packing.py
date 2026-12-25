@@ -282,3 +282,7 @@ def test_a_pages_cover_is_the_middle_square_at_its_own_size(tmp_path: Path) -> N
     for side, kept in ((3000, True), (3001, False)):
         image.write_bytes(picture_of("mine", side))
         assert (jpeg.large(fake, image) == picture_of("mine", side)) is kept
+    told = b"\xff\xe1" + (12).to_bytes(2) + b"Exif\0\0a sea"  # where a photo was taken
+    image.write_bytes(picture_of("mine")[:2] + told + picture_of("mine")[2:])
+    assert jpeg.large(fake, image) == picture_of("small")  # made again, without that
+    assert "-map_metadata -1" in " ".join(fake.calls[-1][0])

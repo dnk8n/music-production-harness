@@ -10,6 +10,7 @@ is the same square at its full size, for Bandcamp.
 from __future__ import annotations
 
 import struct
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +39,7 @@ START, SCAN = 0xD8, 0xDA  # the marker it starts with, and that of its picture's
 BASELINE = (0xC0, 0xC1)
 FRAMES = frozenset({*range(0xC0, 0xD0)} - {0xC4, 0xC8, 0xCC})  # every sort of frame header
 COLOURS = (1, 3)  # grey, or colour; four is a printer's CMYK
+TOLD = (0xE1, 0xED)  # Exif and XMP, and IPTC: where and when a photo was taken, and with what
 
 
 class CoverError(ValueError):
@@ -59,7 +61,8 @@ def cover(runner: Runner, image: Path) -> bytes:
 
 def large(runner: Runner, image: Path) -> bytes:
     """The middle square of an image as a JPEG at the size it has, up to 3000 x 3000. One
-    that is such a JPEG already is left as it is."""
+    that is such a JPEG already is left as it is, unless a camera wrote more in it than its
+    picture: this one is made to be passed on."""
     if image.is_file() and _is_large(data := image.read_bytes()):
         return data
     return _made(runner, image, AS_LARGE)
@@ -72,6 +75,7 @@ def _is_large(data: bytes) -> bool:
         and frame.width == frame.height <= LARGEST
         and frame.marker in BASELINE
         and frame.colours in COLOURS
+        and not any(marker in TOLD for marker, _ in _segments(data))
     )
 
 
@@ -87,19 +91,22 @@ def _made(runner: Runner, image: Path, how: tuple[str, ...]) -> bytes:
     return made.data
 
 
+def _segments(data: bytes) -> Iterator[tuple[int, int]]:
+    """A JPEG's segments before its picture's data: the marker of each, and where it is."""
+    if data[:2] != bytes([MARK, START]):
+        return
+    at = 2
+    while at + 4 <= len(data) and data[at] == MARK and data[at + 1] != SCAN:
+        yield data[at + 1], at
+        at += 2 + struct.unpack_from(">H", data, at + 2)[0]
+
+
 def frame_of(data: bytes) -> Frame | None:
     """A JPEG's own frame header, or None when it hasn't got one."""
-    if data[:2] != bytes([MARK, START]):
-        return None
-    at = 2
-    while at + 4 <= len(data) and data[at] == MARK:
-        marker, size = data[at + 1], struct.unpack_from(">H", data, at + 2)[0]
+    for marker, at in _segments(data):
         if marker in FRAMES and at + 10 <= len(data):
             height, width, colours = struct.unpack_from(">HHB", data, at + 5)
             return Frame(marker, width, height, colours)
-        if marker == SCAN:
-            return None
-        at += 2 + size
     return None
 
 

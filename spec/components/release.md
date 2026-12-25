@@ -184,9 +184,12 @@ A track's artwork is a picture the user gives, or one that Setart draws from the
 picture given in Booth is kept with what was typed (REQ-REL-05). It goes into the file as a
 small square (REQ-MST-12) and beside it as `Cover.jpg`: a square JPEG, its middle when it
 isn't square, no larger than it was, at most 3000 x 3000 pixels. Under 1400 x 1400 pixels,
-which is the least Bandcamp takes, mph says so and goes on.
+which is the least Bandcamp takes, mph says so and goes on. Neither copy tells where or when
+a photo was taken, or with what: its Exif, XMP and IPTC data stay out.
 - **Why:** Dean, 2026-12-23: "It must ask for album artwork upload, or 'generated now'
   setart integration." The CDJ's limits and Bandcamp's differ, so each gets its own copy.
+  Both are made to be passed on, and until 2026-12-25 a photo that was square already went
+  out as it was, with the place it was taken at.
 - **Verify:** test
 
 ### REQ-REL-07: Setart draws the cover from the track itself

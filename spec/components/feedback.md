@@ -73,13 +73,16 @@ nothing to save, and the page says so.
   should cover the rest. Clearing is how a mistaken rating is taken back.
 - **Verify:** test
 
-### REQ-FBK-03: Unresolved ratings become issues
-An unresolved rating can be turned into a GitHub issue, labelled
+### ~~REQ-FBK-03: Unresolved ratings become issues~~
+~~An unresolved rating can be turned into a GitHub issue, labelled
 `area:benchmarks`, `type:feedback` and the benchmark ID, with the
 description, measurements, stars and feedback. Uses `gh` if it's
-authenticated, otherwise writes a markdown draft for Dean to paste.
-- **Why:** context lives in GitHub, where agents and Dean can retrieve it later.
-- **Verify:** test
+authenticated, otherwise writes a markdown draft for Dean to paste.~~
+- **Why:** retired on 2026-12-25, unbuilt, when Dean closed issue #8. It was
+  asked for so that context lived in GitHub, where agents and Dean could
+  retrieve it later. Agents read Dean's unresolved ratings, with their
+  feedback, through the query channel's `feedback` tool instead
+  (REQ-QRY-12), so a rating needn't become an issue first.
 
 ### REQ-FBK-04: AI responds to feedback
 An advisory reviewer (configured LLM provider, falling back to local Ollama)

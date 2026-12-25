@@ -115,6 +115,7 @@ def test_a_cover_is_offered_from_the_users_own_fork(github: GitHub, tmp_path: Pa
         "main",
     )
     assert pull["title"] == 'Cover for "Night bus"' and pull["body"] == "Drawn from the track."
+    assert pull["maintainer_can_modify"] == "true"  # Setart's checks may fix a small thing
     files = github.files("someone/setart", BRANCH)
     assert files["albums/night_bus/brief.md"] == "# Night bus\n\nSeed 2\n"
     assert "albums/night_bus/brief.md" in files["README.md"]
@@ -140,6 +141,7 @@ def test_after_a_merge_only_a_change_is_offered(github: GitHub, tmp_path: Path) 
     github.login, github.may_push = "dnk8n", True  # an owner needs no fork
     offered(github, tmp_path, seed=2)
     assert not (github.root / "dnk8n" / "setart-1.git").exists()
+    assert "maintainer_can_modify" not in github.pulls[0]  # it is their own branch
     github.merge("dnk8n/setart", BRANCH)
     github.pulls[0]["open"] = ""
     assert offered(github, tmp_path, seed=2) == ""  # it is there already

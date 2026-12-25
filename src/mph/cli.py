@@ -176,6 +176,17 @@ def _add_provenance(cat_sub: argparse._SubParsersAction[argparse.ArgumentParser]
     cat_sub.add_parser("purge-cache", help="delete cached derivatives (stashes stay)")
     cat_sub.add_parser("refresh", help="rebuild missing derivatives from their recipes")
     cat_sub.add_parser("lineage", help="show how a sound was made").add_argument("sound")
+    mine = cat_sub.add_parser(
+        "share",
+        help="mark a sound you edited in mph as yours to pass on",
+        description="Shows how a sound was made, and the terms to agree to. Once it is marked, "
+        "a release holds it, and the stem of a voice that plays it. Without a sound, it lists "
+        "those that are marked.",
+    )
+    mine.add_argument("sound", nargs="?", help="source-relative path or hash prefix")
+    ends = mine.add_mutually_exclusive_group()
+    ends.add_argument("--agree", action="store_true", help="agree to the terms and mark the sound")
+    ends.add_argument("--take-back", action="store_true", help="end its mark")
     get = cat_sub.add_parser("fetch", help="download sounds from a free source, with licences")
     get.add_argument("connector", choices=["freesound", "archive", "librivox"])
     get.add_argument("query", nargs="+", help="search words, e.g. djembe solo")
@@ -275,9 +286,12 @@ def _add_bench(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
 def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     found = sub.add_parser(
         "deliver",
-        help="hand over a finished track: rendered in full, checked, tagged and saved",
-        description="Renders a mastered take in full, needs every check to pass, writes what "
-        "the track says about itself into its file for a DJ's player, and saves its bundle.",
+        help="hand over a finished track: checked, tagged and saved",
+        description="Takes a mastered take's newest render, or makes one when something has "
+        "changed since, needs every check to pass, writes what the track says about itself into "
+        "its file for a DJ's player, and saves it with what made it. The recordings it plays "
+        "aren't to be passed on, and neither are their stems: they stay on this computer, and a "
+        "playlist beside the release says where.",
     )
     what = found.add_mutually_exclusive_group(required=True)
     what.add_argument("id", nargs="?", metavar="BM-ID", help="a whole track, e.g. BM-LTFS-05")
@@ -299,9 +313,14 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
         "--zip", action="store_true", help="save it all as one compressed file, named for the track"
     )
     how.add_argument(
-        "--audio-only", action="store_true", help="save just the finished file, not its bundle"
+        "--audio-only", action="store_true", help="save just the finished file, not what made it"
     )
-    found.add_argument("--no-stems", action="store_true", help="leave each voice alone out of it")
+    found.add_argument(
+        "--stems",
+        action="store_true",
+        help="with each voice alone too, for those that may be passed on (this renders every "
+        "voice, unless its stems are there already)",
+    )
     found.add_argument(
         "--own",
         type=Path,
@@ -552,9 +571,11 @@ def cmd_status(cfg: config.Config, ctx: Context, store: secrets.SecretStore | No
         f"streaming {m.streaming_lufs_integrated} LUFS, <= {m.streaming_true_peak_dbtp} dBTP"
     )
     tidy = retention.plan(cfg.data_dir, cfg.retention)
+    more = retention.human(tidy.releases_size) if tidy.releases_size else ""
     print(
-        f"disk         renders use {retention.human(tidy.renders_size)}; "
-        f"{retention.human(tidy.size)} can be freed  -> `mph prune` shows what"
+        f"disk         renders use {retention.human(tidy.renders_size)}"
+        + (f", and the private files of releases {more} more" if more else "")
+        + f"; {retention.human(tidy.size)} can be freed  -> `mph prune` shows what"
     )
     print(
         f"health       {report.count(doctor.Status.OK)} ok, "
@@ -578,6 +599,14 @@ def _show_prune(cfg: config.Config, chosen: retention.Plan, *, show_all: bool) -
         )
 
 
+def _show_kept(cfg: config.Config, chosen: retention.Plan) -> None:
+    if chosen.kept_private:
+        print(
+            f"Your releases keep {retention.human(chosen.kept_private)} of private files, which "
+            f"their playlists name, in {cfg.data_dir / retention.RELEASES} (REQ-RET-09)."
+        )
+
+
 def cmd_prune(cfg: config.Config, *, keep: int | None, delete: bool, show_all: bool) -> int:
     """REQ-RET-05: show what can go; delete it only with --yes."""
     if keep is not None and keep < 0:
@@ -586,8 +615,10 @@ def cmd_prune(cfg: config.Config, *, keep: int | None, delete: bool, show_all: b
     chosen = retention.plan(cfg.data_dir, cfg.retention, keep=keep)
     if not chosen.items:
         print(f"nothing to prune in {cfg.data_dir}")
+        _show_kept(cfg, chosen)
         return 0
     _show_prune(cfg, chosen, show_all=show_all)
+    _show_kept(cfg, chosen)
     if not delete:
         print("Nothing deleted. Run `mph prune --yes` to delete this (--list names every item).")
         return 0

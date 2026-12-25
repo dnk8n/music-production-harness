@@ -23,6 +23,7 @@ VIEWS = (
     "/benchmarks/BM-DEMO-01?take=synth-kit",
     "/benchmarks/BM-DEMO-01?take=fresh-take",
     "/benchmarks/BM-DEMO-02?take=renoise",
+    "/benchmarks/BM-DEMO-02?take=supercollider",  # a trial, with its button for the stems
     "/benchmarks/BM-DEMOT-05",
     "/benchmarks/BM-DEMOT-05/finalize?take=renoise",
     "/benchmarks/BM-DEMOX-01",

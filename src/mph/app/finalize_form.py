@@ -2,8 +2,9 @@
 
 Every button of the form saves all of it first (REQ-REL-05), so nothing that was typed is
 lost, and then does its own: draws covers, opens a window to choose a folder in, goes back
-to mph's text, or starts the release. Drawing and releasing are ``mph cover``'s and
-``mph deliver``'s work, run beside the app (``mph.app.jobs``).
+to mph's text, marks a sound as the user's to share (REQ-CAT-13), or starts the release.
+Drawing and releasing are ``mph cover``'s and ``mph deliver``'s work, run beside the app
+(``mph.app.jobs``).
 """
 
 from __future__ import annotations
@@ -17,11 +18,14 @@ from typing import Any, Literal
 
 from mph import jpeg, release
 from mph.app import finalize, finder
-from mph.app.finalize import COVERS, DRAWN, NONE, OFFER, OWN, RELEASE, Desk, Known, Went
+from mph.app.desk import Desk
+from mph.app.finalize import COVERS, DRAWN, NONE, OFFER, OWN, RELEASE, Known, Went
 from mph.app.jobs import Step
-from mph.bench import bandcamp, bundle, covers, delivery, releases
+from mph.bench import bandcamp, bundle, covers, credits, delivery, releases
 from mph.bench.releases import Release
 from mph.bench.score import Score
+from mph.catalogue import shares
+from mph.catalogue.provenance import ProvenanceError
 
 SUFFIX = 5  # letters of a picture's own kind that are worth keeping
 CHOICES: Mapping[str, tuple[Literal["folder", "file"], str]] = {
@@ -73,6 +77,8 @@ def _then(desk: Desk, found: Known, sent: Sent, do: str, what: str) -> Went:
             return _draw(desk, found, what)
         case "choose" if what in CHOICES:
             return _choose(desk, found, what)
+        case "share" | "unshare":
+            return _mark(desk, what, mine=do == "share")
         case "finalize":
             return _start(desk, found, sent)
         case "mine":
@@ -129,7 +135,7 @@ def _typed(desk: Desk, found: Known, sent: Sent, *, back: bool) -> Release:
         said=said,
         text=text,
         to=fields.get("to", found.typed.to).strip(),
-        stems="stems" in fields,
+        with_stems="stems" in fields,
         own=own,
         project_file=fields.get("project_file", "").strip() if mine else "",
         offer="offer" in fields,
@@ -212,6 +218,21 @@ def _choose(desk: Desk, found: Known, what: str) -> Went:
     return Went(f"Chose {chosen.name}.")
 
 
+def _mark(desk: Desk, digest: str, *, mine: bool) -> Went:
+    """A sound that the user edited is theirs to share, once they have agreed to the terms
+    that stand above the button, or isn't any more."""
+    with desk.lib.connect() as conn:
+        try:
+            if mine:
+                shares.agree(conn, digest)
+            else:
+                shares.take_back(conn, digest)
+        except ProvenanceError as exc:
+            return Went(str(exc))
+        name = credits.called(*credits.in_catalogue(conn, digest))
+    return Went(f"{'It goes into the zip' if mine else 'It stays out of the zip'}: {name}.")
+
+
 def _path(desk: Desk, text: str) -> Path | None:
     """A path as people write it: a whole one, or one from ~. None for anything else."""
     path = Path(text.strip())
@@ -231,7 +252,7 @@ def _start(desk: Desk, found: Known, sent: Sent) -> Went:
         found.variant,
         to or desk.home,
         zipped=True,
-        stems=typed.stems,
+        stems=typed.with_stems and not typed.own,
         own=_path(desk, typed.own),
         project_file=_path(desk, typed.project_file),
     )

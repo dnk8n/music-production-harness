@@ -198,6 +198,7 @@ button.primary[data-pressed]::before { border-color: color-mix(in srgb, var(--ac
 .note { border-left: 3px solid var(--line); padding-left: 0.75rem; color: var(--muted); }
 .command { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; max-width: 100%; }
 .gone code { display: inline-block; max-width: 100%; } /* a command moves to the next line whole */
+.stems p { margin: 0.5rem 0; }
 
 .badges { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.25rem 0; }
 .badge { display: inline-block; max-width: 100%; padding: 0.05rem 0.55rem; border: 1px solid currentColor; border-radius: 0.8rem; font-size: 0.85rem; }
@@ -316,6 +317,10 @@ td .small { display: block; }
 .cover:has(:checked) { border-color: var(--accent); background: var(--panel); font-weight: 600; }
 .cover img, .own-picture { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 4px; background: var(--soft); }
 .own-picture { max-width: 16rem; }
+.recordings { list-style: none; margin: 0.5rem 0; padding: 0; }
+.recordings li { padding: 0.4rem 0; border-bottom: 1px solid var(--soft); overflow-wrap: anywhere; }
+.recordings li > .small { display: block; }
+.recordings p { margin: 0.35rem 0; }
 .problem ul { margin: 0.25rem 0; padding-left: 1.25rem; }
 .problem a { color: inherit; }
 .finished { margin-top: 1.5rem; padding-top: 0.25rem; border-top: 1px solid var(--line); scroll-margin-bottom: 7rem; }

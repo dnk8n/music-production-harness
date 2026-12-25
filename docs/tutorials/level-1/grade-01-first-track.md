@@ -113,13 +113,13 @@ What you need to know:
 uv run mph deliver BM-LTFS-05
 ```
 
-This is the last step for a finished track. It renders the take in full, once,
-since a delivery needs every stem and every check, and stops if one fails. Then it
-writes what the track is into its file (title, tempo, key), for a DJ's player to
-show, and saves it all as a bundle: a folder in `~/Documents` named "BM-LTFS-05 Remix
-1 for everyone, the whole track (in SuperCollider)", with the finished file in it.
-`--to FOLDER` saves it somewhere else, and `--audio-only` saves just the
-file:
+This is the last step for a finished track. It takes the render you just heard,
+stops if one of its checks failed, and writes what the track is into its file (title,
+tempo, key), for a DJ's player to show. Then it saves it with all that made it, as a
+bundle: a folder in `~/Documents` named "BM-LTFS-05 Remix 1 for everyone, the whole
+track (in SuperCollider)", with the finished file in it. `--to FOLDER` saves it
+somewhere else, `--stems` adds each voice on its own, which renders them all first,
+and `--audio-only` saves just the file:
 
 ```sh
 uv run mph deliver BM-LTFS-05 --to ~/Music/mph --audio-only
@@ -141,16 +141,23 @@ More: REQ-MST-02 and REQ-MST-12 in
 | In the bundle | What it is |
 |---|---|
 | `Loco Motion (Club master).aiff` | the finished track, under the title Dean gave it, 48 kHz / 24-bit: the one conversion from the render (ADR-0003) |
-| `master.wav`, `stems/` | the master and one stem per voice, 32-bit float at the render's own rate |
-| `sounds/` | each voice's sound on its own, as the take played it |
+| `master.wav` | the master, 32-bit float at the render's own rate |
+| `stems/` | one stem per voice, like the master, if you asked for them with `--stems` |
+| `sounds/` | each synth's sound on its own, as the take played it |
 | `report.json` | every measurement, every sound and why it was chosen, the commit that rendered it |
 | `supercollider/` | the take as SuperCollider code: `sclang BM-LTFS-05.scd` there renders it again without mph (REQ-BEN-23) |
 | `project/` | the project as it was rendered, to render it again with mph |
 | `README.md` | what each file is, and how to open, change and render it again |
 
 A Renoise take's bundle holds its song, `BM-LTFS-05.xrns`, in place of
-`supercollider/`. More: REQ-FBK-09 in
-[feedback.md](../../../spec/components/feedback.md#req-fbk-09-save-a-copy-of-a-take-as-a-bundle).
+`supercollider/`.
+
+Every sound of this track is synthesised, so all of it may be passed on. A track that
+plays recordings is delivered without them, and
+[grade 6](grade-06-a-whole-track.md#8-release-it) says where they stay. More: REQ-FBK-09 in
+[feedback.md](../../../spec/components/feedback.md#req-fbk-09-save-a-copy-of-a-take-as-a-bundle),
+and REQ-REL-11 in
+[release.md](../../../spec/components/release.md#req-rel-11-only-what-may-be-passed-on-goes-into-a-release).
 
 ## 7. See where mph keeps things
 

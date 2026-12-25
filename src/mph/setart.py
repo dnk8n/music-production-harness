@@ -281,4 +281,6 @@ def _pull_request(
     title, body = says
     fields = {"title": title, "head": head, "base": login.base, "body": body}
     words = [word for name, value in fields.items() for word in ("-f", f"{name}={value}")]
+    if login.repo != repo:  # so that Setart's own checks can put something small right
+        words += ["-F", "maintainer_can_modify=true"]
     return _must(runner, ["gh", "api", "-X", "POST", pulls, *words, "--jq", ".html_url"], problem)

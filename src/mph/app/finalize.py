@@ -11,14 +11,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from mph import release, setart
-from mph.app import finder, guard, views
-from mph.app.jobs import Jobs, Key
+from mph.app import finalize_stays, finder, guard, jobs, views
+from mph.app.desk import Desk
+from mph.app.finalize_stays import Staying
+from mph.app.jobs import Key, Work
 from mph.app.views import Crumb, Frame
 from mph.bench import (
     covers,
@@ -29,11 +31,12 @@ from mph.bench import (
     projects,
     releases,
     score,
+    stems,
 )
 from mph.bench.releases import TYPED
 from mph.bench.score import Score
+from mph.catalogue import shares
 from mph.config import Config
-from mph.proc import Runner
 from mph.release import Said
 
 ON_PLAYER = ("title", release.MIX, "artist", "genre", "key", "bpm", "year")
@@ -60,21 +63,8 @@ IN_USE = "in-use"  # the name of the artwork in use, among the covers' addresses
 SHOWS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})  # what every browser can show
 PICTURES = ".jpg"  # a command's words that end like this are a cover, which the page shows
 FAILED = ("not delivered: ", "not offered: ")  # how a command starts to say why
-GIGA, MEGA = 1e9, 1e6
 WIDE = 85  # letters of a text that fit on a line of its box, about
 ROWS = (6, 40)  # the fewest and the most lines it shows before it scrolls
-
-
-@dataclass(frozen=True, slots=True)
-class Desk:
-    """What the form works with."""
-
-    cfg: Config
-    lib: views.Library
-    runner: Runner
-    slow: Runner  # for a window that waits for its user
-    jobs: Jobs
-    home: Path
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,7 +158,7 @@ def values(desk: Desk, found: Known, text: str) -> dict[str, str]:
     typed, says = found.typed, said(desk, found)
     held = {name: says[name].value if name in says else "" for name in FIELDS}
     first = {name: value for name, value in found.started.items() if name not in typed.said}
-    ticked = {name: ON for name, on in (("stems", typed.stems), ("offer", typed.offer)) if on}
+    ticked = {name: ON for name, on in (("stems", typed.with_stems), ("offer", typed.offer)) if on}
     before = releases.last(desk.cfg.data_dir, besides=found.id).to
     picked = str(typed.drawn.seed) if typed.drawn and covers.is_drawn(typed) else ""
     return {
@@ -221,16 +211,6 @@ class Field:
     @property
     def key(self) -> str:
         return f"finalize-{self.name}"
-
-
-@dataclass(frozen=True, slots=True)
-class Work:
-    """Long work, as the page shows how it goes."""
-
-    kind: str
-    doing: str
-    last: str  # of its command's own words
-    address: str  # to ask how it goes
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,6 +283,8 @@ class Result:
     credits: str
     pull: Pull | None
     shows: bool  # whether the Finder can show it
+    stays: str = ""  # what it left out, "24 recordings and 24 stems",
+    playlist: str = ""  # and the name of the playlist that says where that is
 
     @property
     def lines(self) -> int:
@@ -339,6 +321,7 @@ class FinalizeView:
     rendered: bool
     on_page: tuple[Field, ...]
     export: Export
+    stays: Staying | None  # what the release leaves out
     work: Work | None
     failed: str  # why the last release wasn't made
     result: Result | None
@@ -398,6 +381,7 @@ def view(desk: Desk, track: Score, variant: str, went: Went | None = None) -> Fi
         bool(found.report),
         tuple(_field(found, name, held, went) for name in ON_PAGE),
         _export(desk, found, held, went),
+        finalize_stays.staying(desk, found.report),
         going.get(RELEASE),
         _failed(desk, (RELEASE, found.id)),
         _result(desk, found),
@@ -530,6 +514,9 @@ def picture(desk: Desk, track: Score, name: str) -> Path | None:
 
 def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Export:
     made = str(found.report.get("rendered_at", ""))
+    with desk.lib.connect() as conn:
+        wanted = stems.wanted(desk.cfg, conn, found.id, found.variant, desk.home)
+        marked = shares.standing(conn)
     return Export(
         held.get("version") == OWN,
         views.when(made, desk.lib.tz) if made else "",
@@ -538,11 +525,11 @@ def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Ex
             _path("own", "Your finished file", held, went, "A stereo WAV, AIFF or FLAC"),
             _path(
                 "project_file", "What it came from", held, went,
-                "Its Renoise song or SuperCollider code, if you want it in the zip",
+                "Its Renoise song or SuperCollider code. A song with recordings inside stays here",
             ),
         ),
         "stems" in held,
-        _stems(desk, found),
+        finalize_stays.stems(desk.lib.renders, found.report, marked, first=wanted is not None),
         _path("to", "Save it in", held, went, ""),
         finder.can_choose(desk.runner),
     )  # fmt: skip
@@ -550,17 +537,6 @@ def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Ex
 
 def _path(name: str, called: str, held: Mapping[str, str], went: Went, hint: str) -> Field:
     return Field(name, called, held.get(name, ""), hint=hint, error=_wrong(went, name))
-
-
-def _stems(desk: Desk, found: Known) -> str:
-    """How many stems a take has, and how big they are, once they are there. Zipped they are
-    a good deal smaller: a part is silent for much of a track."""
-    there = feedback.stems(desk.lib.renders, found.report) if found.report else []
-    if not there:
-        return f"{len(found.track.voices)} files, one for each part"
-    size = sum(path.stat().st_size for path in there)
-    much = f"{size / GIGA:.1f} GB" if size >= GIGA else f"{max(1, size / MEGA):.0f} MB"
-    return f"{len(there)} files, {much} unpacked"
 
 
 # --- long work, and what came of it ----------------------------------------------------------
@@ -599,13 +575,9 @@ def _work(desk: Desk, track: Score, variant: str, kind: str) -> Work | None:
     going = desk.jobs.look((kind, track.id))
     if going is None or going.ended:
         return None
-    ahead = f"Waiting for {going.before} other job{'s' if going.before > 1 else ''} to end"
-    return Work(
-        kind,
-        going.doing or (ahead if going.before else "Starting"),
-        "" if going.last.endswith(PICTURES) else going.last,
-        f"/benchmarks/{quote(track.id)}/finalize/progress/{kind}?take={quote(variant)}",
-    )
+    asks = f"/benchmarks/{quote(track.id)}/finalize/progress/{kind}?take={quote(variant)}"
+    shown = jobs.work(kind, going, asks)
+    return replace(shown, last="") if shown.last.endswith(PICTURES) else shown
 
 
 def _failed(desk: Desk, key: Key) -> str:
@@ -635,6 +607,8 @@ def _result(desk: Desk, found: Known) -> Result | None:
         done.credits,
         _pull(desk, found, done),
         finder.can_show(desk.runner) and path.exists(),
+        done.stays,
+        Path(done.playlist).name,
     )
 
 

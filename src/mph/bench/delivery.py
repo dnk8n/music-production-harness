@@ -1,5 +1,5 @@
 """A finished track, delivered (spec/components/mastering.md, REQ-MST-12 and REQ-MST-13;
-spec/components/release.md, REQ-REL-01 and REQ-REL-10).
+spec/components/release.md, REQ-REL-01 and REQ-REL-10 to REQ-REL-12).
 
 What ``mph deliver`` is asked for, and what it does once there is a finished sound: it
 puts the tag in, reads the file back, saves it with what goes with it, and keeps what came
@@ -18,7 +18,7 @@ from typing import Any
 
 from mph import aiff, id3, jpeg, release
 from mph.bench import bandcamp, covers, feedback, own, packing, releases
-from mph.bench.packing import Packed
+from mph.bench.packing import Packed, Saved
 from mph.bench.score import Score
 from mph.config import Config
 from mph.proc import Runner
@@ -42,15 +42,15 @@ class Asked:
     to: Path = DOCUMENTS
     audio_only: bool = False
     zipped: bool = False
-    stems: bool = True
+    stems: bool = False  # each voice alone, for those that may be passed on (REQ-REL-11)
     own: Path | None = None  # the version the user finished (REQ-REL-10),
     project_file: Path | None = None  # and the song or code it came from
 
 
 @dataclass(frozen=True, slots=True)
 class Take:
-    """What is handed over: a take rendered in full with every check passed, or the user's
-    own version of one."""
+    """What is handed over: a take's render with every check passed, or the user's own
+    version of one."""
 
     score: Score
     report: dict[str, Any]
@@ -74,11 +74,13 @@ class Delivered:
     unsafe: list[str]  # and what one would refuse
     missing: list[str]  # what nobody has said
     at: str
+    stays: str = ""  # what isn't in it and stays on this computer, "24 recordings"
+    playlist: str = ""  # and where the playlist of that is
 
 
 def words(asked: Asked) -> tuple[str, ...]:
     """The words after ``mph`` that ask for the same."""
-    flags = {"--zip": asked.zipped, "--audio-only": asked.audio_only, "--no-stems": not asked.stems}
+    flags = {"--zip": asked.zipped, "--audio-only": asked.audio_only, "--stems": asked.stems}
     files = {"--own": asked.own, "--project-file": asked.project_file}
     return (
         *("deliver", asked.benchmark_id, f"--variant={asked.variant}", f"--to={asked.to}"),
@@ -144,7 +146,7 @@ def _seconds(file: Path) -> float:
     return frames / rate
 
 
-def _save(cfg: Config, runner: Runner, packed: Packed, asked: Asked, say: covers.Say) -> Path:
+def _save(cfg: Config, runner: Runner, packed: Packed, asked: Asked, say: covers.Say) -> Saved:
     """Saves the finished file with what goes with it, or alone, and returns where it is."""
     into = asked.to.expanduser()
     try:
@@ -152,20 +154,20 @@ def _save(cfg: Config, runner: Runner, packed: Packed, asked: Asked, say: covers
         if asked.audio_only:
             return packing.alone(packed, into)
         if asked.own is not None:
-            whole = packing.by_hand(cfg, runner, packed, asked.project_file)
+            made = packing.by_hand(cfg, runner, packed, asked.project_file)
         else:
-            whole = packing.with_its_take(cfg, runner, packed, stems=asked.stems)
+            made = packing.with_its_take(cfg, runner, packed, stems=asked.stems)
         if asked.zipped:
-            return packing.as_zip(whole, packed.title, into, say)
-        return packing.as_folder(whole, packed, into)
+            return packing.as_zip(cfg, made, packed, into, say)
+        return packing.as_folder(cfg, made, packed, into)
     except OSError as exc:  # no room, not allowed, or a drive that was taken out
         raise NotDeliveredError(f"couldn't save it in {asked.to}: {exc.strerror or exc}") from exc
 
 
-def _delivered(take: Take, packed: Packed, saved: Path, unsafe: list[str]) -> Delivered:
+def _delivered(take: Take, packed: Packed, saved: Saved, unsafe: list[str]) -> Delivered:
     who = packed.found.get(release.CREDITS)
     return Delivered(
-        path=str(saved),
+        path=str(saved.path),
         title=packed.title,
         text=packed.page.text.strip(),
         tags=bandcamp.tags(packed.found),
@@ -176,12 +178,15 @@ def _delivered(take: Take, packed: Packed, saved: Path, unsafe: list[str]) -> De
         unsafe=unsafe,
         missing=release.missing(packed.found),
         at=datetime.now(UTC).isoformat(timespec="seconds"),
+        stays=saved.stays.said,
+        playlist=str(saved.playlist or ""),
     )
 
 
 def _made_of(take: Take) -> str:
     if take.mine is None:
-        return "the render's own samples"
+        checked = ", checked from its master alone" if take.report.get("trial") else ""
+        return f"the render's own samples{checked}"
     levels = take.mine.levels
     heard = f"{levels['integrated_lufs']:g} LUFS, true peak {levels['true_peak_dbtp']:g} dBTP"
     return f"your own version, {take.mine.did}: {heard}"

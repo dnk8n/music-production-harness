@@ -16,6 +16,8 @@ provenance. The first source is `/Users/dean/dj/samples` (about 4,000 files,
 - Later in step 2: `mph catalogue search`, `refresh`, `stash`, `fetch`.
 - `mph catalogue sound REF [--json]`: everything mph knows about one sound, every label
   with where it came from and how sure it is (REQ-CAT-09).
+- `mph catalogue share [REF] [--agree] [--take-back]`: mark a sound edited in mph as the
+  user's to pass on, or list those that are (REQ-CAT-13).
 
 ## Data model
 
@@ -35,6 +37,7 @@ analysis(asset_hash, analyser, version, analysed_at, result_json, error)
 recipe(id, kind, version, params_json)                -- id = hash of the canonical recipe
 derivation(output_hash, recipe_id, inputs_json, created_at)
 stash(name, asset_hash, created_at)
+share(id, asset_hash, terms, agreed_at, taken_back_at)  -- sounds that are the user's to pass on
 download(source_id, remote_id, asset_hash, rel_path, url, page_url, title, creator,
          licence, licence_url, fetched_at)
 ```
@@ -157,9 +160,10 @@ closed and hat), and a phrase ("open hat") matches in that order.
 by its hash, a unique hash prefix of 6 or more characters, or its path:
 every label with where it came from and how sure it is, its files and their
 licences, what the file says about itself (REQ-CAT-12), analysis, download
-source, what it was made from, stashes, whether it is on disk and which
-renders used it. It is the query channel's `sound`
-answer (REQ-QRY-03); `--json` prints that answer as it is.
+source, what it was made from, whether it is marked as the user's to share
+(REQ-CAT-13), stashes, whether it is on disk and which renders used it. It is
+the query channel's `sound` answer (REQ-QRY-03); `--json` prints that answer as
+it is.
 - **Why:** Dean couldn't check a label change kit-diff reported. Search shows
   no labels unless asked for a role and doesn't take a hash, and the only way
   in was `mph mcp call sound` (2026-11-12).
@@ -169,7 +173,9 @@ answer (REQ-QRY-03); `--json` prints that answer as it is.
 Every derivative records its recipe and inputs. `mph catalogue refresh` can
 rebuild any cache entry from source, and stashes survive cache purges. A
 rebuild must reproduce the recorded bytes exactly; if a tool upgrade changes
-them, refresh reports it instead of silently swapping the sound.
+them, refresh reports it instead of silently swapping the sound. An edit that
+changes nothing, such as a trim that cuts nothing off, is refused: it would be
+recorded as made from itself.
 - **Why:** the DB models sources, then downloads, then cache and stashes, and
   can always rebuild from source.
 - **Verify:** test
@@ -354,3 +360,39 @@ hashes depend on the audio alone.
   of 89 loops, beyond it on none of 1,097, and against main only 9 sounds'
   tempo or key changed, with no kit pick or role.
 - **Verify:** test; inspect on the Mac: kit-diff against main, and the first scan of Dean's library
+
+### REQ-CAT-13: Mine to share
+A sound that the user edited in mph can be marked as theirs to pass on by itself,
+so that a release holds it, and the stem of a voice that plays it, like a
+synthesised one (REQ-REL-11). `mph catalogue share REF` shows what the sound was
+made from, what was done to it, and these terms, and marks nothing until it is
+run again with `--agree`:
+
+> I have changed this sound, and I judge that passing it on by itself breaks no
+> copyright and no licence. That judgement is mine, and mph and the people who make
+> it are not responsible for what I do with it.
+
+- mph keeps the sound's hash, the date and the wording that was agreed to. The
+  terms are agreed to for each sound, and only by the user: an agent never runs
+  `--agree` for them.
+- The mark holds for that one sound. What it was made from has none, and a sound
+  made from it is a new one, without a mark.
+- `--take-back` ends it. A release that was made with it doesn't change; the next
+  one leaves the sound out again.
+- A sound that is as it was found can't be marked, whoever recorded it: only one
+  with a recipe (REQ-CAT-06), such as a trim, can.
+- It says nothing of the source's licence: `licence:clear` still goes by that
+  (REQ-MST-04), and a release still names its maker (REQ-REL-03).
+
+Without `REF` the command lists the marked sounds. `mph catalogue sound` says of a
+sound whether it is marked, and Booth's Finalize form marks one where it says what
+stays on the user's computer (REQ-UX-18).
+- **Why:** Dean, 2026-12-23: "samples with lineage and edits the user deemed suitable
+  to be uploaded on their own right without breaking copyright can be checked as such
+  and so included with the rest of the synthesised sounds, it is up to the user to be
+  honest and they have to confirm a terms and conditions stating as much and that mph
+  is not responsible for their actions". An edit can make something new of a sound, and
+  only a person can judge when it has.
+- **Verify:** test (nothing is marked without agreeing; the mark holds for one hash; a
+  sound as it was found is refused; a marked sound and its stem are in a release, and
+  out of the next one once the mark is taken back)

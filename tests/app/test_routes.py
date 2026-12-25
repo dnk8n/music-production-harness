@@ -596,9 +596,14 @@ def test_every_button_that_is_off_points_at_the_note_that_says_why(
     (folder / "sounds" / "ohh.wav").unlink()
     (folder / "stems" / "kick.wav").unlink()
     (library.root / "sounds" / "Demo Kit" / "demo clap.wav").unlink()
+    trial = feedback.latest(library.lib.renders, "BM-DEMO-02", "supercollider")
+    assert trial is not None
+    rendered = library.lib.renders / "BM-DEMO-02" / str(trial["score_hash"])
+    (rendered / "sounds" / "chh.wav").unlink()
     for address in (
         "/benchmarks/BM-DEMO-01?take=renoise",  # a sound, a part and a sample gone
         "/benchmarks/BM-DEMO-02?take=renoise",  # pruned: the take and its parts
+        "/benchmarks/BM-DEMO-02?take=supercollider",  # a trial, and one of its sounds gone
         "/components",
     ):
         text = client.get(address).text
@@ -607,7 +612,7 @@ def test_every_button_that_is_off_points_at_the_note_that_says_why(
         assert off and set(off) <= ids, address
     page = client.get("/benchmarks/BM-DEMO-01?take=renoise").text
     assert page.count("data-gone") == 2  # one note for the render, one for the library
-    assert "--force-rerender" in page and "mph catalogue scan" in page
+    assert "Render stems again" in page and "mph catalogue scan" in page
 
 
 @pytest.mark.req("REQ-APP-19")

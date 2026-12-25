@@ -15,7 +15,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from mph.app import views
-from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small, Work
+from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small
+from mph.app.finalize_stays import Edited, Recording, Staying
+from mph.app.jobs import Work
 from mph.app.views import (
     Badge,
     Cell,
@@ -44,6 +46,7 @@ class ReleaseParts:
     path: Field
     covers: tuple[tuple[str, str, Cover], ...]  # what each shows, and its key
     upload: Cover
+    staying: Staying
     working: Work
     finished: tuple[tuple[str, str, Result], ...]
 
@@ -62,6 +65,7 @@ class ComponentsView:
     release: ReleaseParts
     command: str
     gone: views.Gone
+    stems: tuple[tuple[str, str, views.Stems], ...]  # what each shows, and its key
     empty: str
     problem: str
 
@@ -111,6 +115,20 @@ def _cover(
     )
 
 
+def _staying() -> Staying:
+    page, cc0 = "https://example.org/sounds/1", "public domain (CC0)"
+    rain = Recording("Rain on a window", "by nobody", page, "Atmosphere", "", cc0)
+    congas = Recording(
+        "Congas 3", "from Made-up Pack", "", "Congas", "1.2 to 3.4 s", "commercial pack"
+    )
+    street = replace(rain, title="Street", made="the vocals")
+    return Staying(
+        "2 recordings",
+        (rain, congas),
+        (Edited("made-up-1", congas), Edited("made-up-2", street, "18 Dec 2026, 17:05")),
+    )
+
+
 def _release() -> ReleaseParts:
     drawing = Work("covers", "Drawing covers", "fetching Setart", "/components")
     done = Result(
@@ -127,6 +145,8 @@ def _release() -> ReleaseParts:
         credits="Mixed by nobody",
         pull=Pull("https://example.org/setart/pull/1", "", failed=False),
         shows=True,
+        stays="2 recordings and 2 stems",
+        playlist="Made up (Club master), private sounds.m3u8",
     )
     refused = replace(
         done,
@@ -156,8 +176,20 @@ def _release() -> ReleaseParts:
             picture=PICTURE,
             notes=refused.notes,
         ),
+        _staying(),
         Work("release", "Making the release", "drawing cover 2 at full size", "/components"),
         (("One that went well", "done", done), ("One with problems", "refused", refused)),
+    )
+
+
+def _stems() -> tuple[tuple[str, str, views.Stems], ...]:
+    said, button = "This is a trial: its master alone.", "Render stems"
+    going = Work("stems", "Rendering the stems of BM-DEMO-01 renoise", "", "/components")
+    failed = "SuperCollider isn't installed"
+    return (
+        ("A take whose stems weren't rendered", "trial", views.Stems(said, button)),
+        ("While they are rendered", "going", views.Stems(said, button, going)),
+        ("When that failed", "failed", views.Stems(said, button, failed=failed)),
     )
 
 
@@ -246,6 +278,7 @@ def view() -> ComponentsView:
             "A sound isn't on disk now. Render the take again to make it:",
             "mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender",
         ),
+        _stems(),
         "Nothing here yet.",
         "Something went wrong, and this says what to do.",
     )

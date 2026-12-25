@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Iterator
 
 import pytest
 from playwright.sync_api import Browser, FilePayload, Locator, Page, Route, expect
@@ -32,17 +31,6 @@ def form(page: Page) -> Page:
         "Finalize Demo track, the whole track"
     )
     return page
-
-
-@pytest.fixture
-def held(served: Served) -> Iterator[threading.Semaphore]:
-    """Long work goes on a step at a time, when a test says so."""
-    go = threading.Semaphore(0)
-    tools = served.library.runner.tools
-    assert tools is not None
-    tools.pace = lambda: go.acquire(timeout=20)
-    yield go
-    go.release(1000)
 
 
 def typed(served: Served) -> releases.Release:
@@ -85,19 +73,19 @@ def test_what_is_filled_in_is_kept_until_it_is_saved_or_discarded(
     field(form, "Title").fill("Typed")
     field(form, "Key").select_option("A minor")
     form.get_by_label("No cover").check()
-    form.get_by_label("With its stems").uncheck()
+    form.get_by_label("With its stems").check()
     field(form, "Description").fill("All my own words")
     form.reload()
     expect(field(form, "Title")).to_have_value("Typed")
     expect(field(form, "Key")).to_have_value("A minor")
     expect(form.get_by_label("No cover")).to_be_checked()
-    expect(form.get_by_label("With its stems")).not_to_be_checked()
+    expect(form.get_by_label("With its stems")).to_be_checked()
     expect(field(form, "Description")).to_have_value("All my own words")
     expect(unsaved).to_be_visible()
     press(form, discard)
     expect(field(form, "Title")).to_have_value("Demo track, the whole track")
     expect(form.get_by_label("No cover")).not_to_be_checked()
-    expect(form.get_by_label("With its stems")).to_be_checked()
+    expect(form.get_by_label("With its stems")).not_to_be_checked()
     expect(unsaved).to_be_hidden()
     assert typed(served) == releases.Release()  # all of it was in the browser alone
     field(form, "Title").fill("Typed")
@@ -137,6 +125,28 @@ def test_enter_in_a_field_saves_and_does_no_more(form: Page, served: Served) -> 
     expect(said(form)).to_have_text("Saved.")
     assert typed(served).said["artist"] == "Somebody"
     assert served.library.runner.calls and not list(served.library.home.rglob("*.zip"))
+
+
+@pytest.mark.req("REQ-APP-10")
+@pytest.mark.req("REQ-APP-12")
+@pytest.mark.req("REQ-CAT-13")
+def test_what_held_a_button_that_is_gone_has_the_focus(form: Page) -> None:
+    """By keyboard alone, a sound is marked as the user's to share, and Tab goes on from
+    there."""
+    form.get_by_text("Mine to share").focus()
+    form.keyboard.press("Enter")
+    form.keyboard.press("Tab")
+    expect(form.get_by_role("button", name="I agree")).to_be_focused()
+    form.keyboard.press("Enter")
+    back = form.get_by_role("button", name="Take it back: demo hat open")
+    expect(back).to_be_visible()
+    expect(form.get_by_role("listitem").filter(has=back)).to_be_focused()
+    form.keyboard.press("Tab")
+    expect(back).to_be_focused()
+    form.keyboard.press("Enter")
+    expect(form.get_by_text("Mine to share")).to_be_visible()
+    form.keyboard.press("Tab")
+    expect(form.locator("summary").filter(has_text="Mine to share")).to_be_focused()
 
 
 @pytest.mark.req("REQ-APP-13")

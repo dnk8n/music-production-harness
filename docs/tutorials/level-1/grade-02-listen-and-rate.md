@@ -67,10 +67,13 @@ for a take rendered in full, its part in the take (its stem), with why mph
 chose that sound and the level it plays at. A part keeps the playhead too, so
 you can hear the bass of one take against the bass of another.
 
-A trial has no parts to play, only its master: add `--stems` to its render to
-hear them (REQ-BEN-26). A button whose sound isn't on disk any more is off, and
-says the command that makes it again: usually a forced render, since mph keeps
-only the newest render of each take.
+A trial has no parts to play, only its master (REQ-BEN-26). **Render stems**
+makes them, there and then: the page says how far it is, you can go on listening
+and rating meanwhile, and the parts' buttons come on when it is done. When the
+take has changed since they were made, the button says **Render stems again**. On
+the command line, add `--stems` to its render. A button whose sound isn't on disk
+any more is off, and says the command that makes it again: usually a forced
+render, since mph keeps only the newest render of each take.
 
 ## 5. Rate a take
 

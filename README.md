@@ -21,14 +21,13 @@ uv run mph deliver BM-LTFS-05
 Your Documents folder now holds `BM-LTFS-05 Remix 1 for everyone, the whole
 track (in SuperCollider)`: an 8-minute Detroit techno remix of Love Train as
 a 48 kHz / 24-bit AIFF, every sound synthesised, mastered for the club, checked,
-and tagged for a DJ's player, with its stems, the SuperCollider code that renders
-it, its project and a README. It takes a few minutes. The sounds are free to
-share; the song belongs to its writers and publisher, so ask them before you
-post it.
+and tagged for a DJ's player, with the SuperCollider code that renders it, its
+project and a README. It takes a few minutes; `--stems` adds each voice on its own,
+which takes longer. The sounds are free to share; the song belongs to its writers
+and publisher, so ask them before you post it.
 
-While you work on a track, `uv run mph bench render BM-LTFS-05` renders its master
-alone, in a fraction of the time. To listen, rate takes and save copies in your
-browser:
+While you work on a track, `uv run mph bench render BM-LTFS-05` renders it and saves
+no copy. To listen, rate takes and save copies in your browser:
 
 ```sh
 uv run mph bench serve

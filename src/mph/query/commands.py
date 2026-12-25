@@ -274,6 +274,8 @@ def _provenance(answer: dict[str, Any]) -> list[str]:
         )
     if answer["made_from"]:
         lines.append(f"made from: {json.dumps(answer['made_from'])}")
+        since = answer["share"] and f"yes, since {answer['share']['agreed_at']}"
+        lines.append(f"yours to share: {since or 'no (see `mph catalogue share`)'}")
     if answer["stashes"]:
         lines.append(f"stashes: {', '.join(answer['stashes'])}")
     disk = answer["on_disk"]

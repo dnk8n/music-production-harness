@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import pytest
 
 from mph.bench import credits
 from mph.bench.credits import Instrument, Recording
+from mph.bench.played import File
 from tests.bench.test_render import add_sample, conn
 
 __all__ = ["conn"]  # the catalogue fixture, from the render tests
@@ -44,14 +47,21 @@ def fetched(
     return digest
 
 
-def made_from(conn: sqlite3.Connection, digest: str, *inputs: str) -> str:
+def made_from(
+    conn: sqlite3.Connection,
+    digest: str,
+    *inputs: str,
+    recipe: str = "trim",
+    params: Mapping[str, Any] = MappingProxyType({}),
+) -> str:
     with conn:
-        conn.execute("INSERT OR IGNORE INTO recipe VALUES ('r1', 'trim', 1, '{}')")
+        made = (f"r {digest}", recipe, json.dumps(dict(params)))
+        conn.execute("INSERT INTO recipe VALUES (?, ?, 1, ?)", made)
         conn.execute(
             "INSERT INTO asset (hash, bytes, origin) VALUES (?, 1, 'derivative')", (digest,)
         )
         conn.execute(
-            "INSERT INTO derivation VALUES (?, 'r1', ?, 't')", (digest, json.dumps(inputs))
+            "INSERT INTO derivation VALUES (?, ?, ?, 't')", (digest, made[0], json.dumps(inputs))
         )
     return digest
 
@@ -115,6 +125,27 @@ def test_ones_own_sound_is_its_name_its_pack_and_what_it_is_and_no_path(
     assert (slap.title, slap.pack, slap.kind) == ("Slap", "", "congas one-shot")
     assert "private" not in repr((tumbao, slap))
     assert credits.unreleasable([tumbao, slap]) == []
+
+
+@pytest.mark.req("REQ-REL-11")
+@pytest.mark.req("REQ-REL-12")
+def test_a_sound_is_said_in_words_with_what_mph_made_of_it(conn: sqlite3.Connection) -> None:
+    song = fetched(conn, "a" * 64, "7", "A choir")
+    part = {"model": "htdemucs_ft", "part": "vocals"}
+    voices = made_from(conn, "b" * 64, song, recipe="stems", params=part)
+    line = made_from(conn, "c" * 64, voices, params={"start": 1.5, "end": 3})
+
+    def played_as(digest: str) -> File:
+        return File("choir", "samples/choir/x.wav", digest, "x", None, "unknown")
+
+    one, steps = credits.of(conn, played_as(line))
+    assert (one.title, one.by, steps) == ("A choir", "Maker", ("1.5 to 3 s", "the vocals"))
+    assert credits.said(conn, played_as(line)) == (
+        '1.5 to 3 s of the vocals of "A choir" by Maker, Freesound, public domain (CC0), '
+        "https://freesound.org/s/7/"
+    )
+    assert credits.said(conn, played_as(song)).startswith('"A choir" by Maker, Freesound')
+    assert credits.said(None, played_as(line)) == '"x", unknown'  # no catalogue to ask
 
 
 @pytest.mark.req("REQ-REL-03")

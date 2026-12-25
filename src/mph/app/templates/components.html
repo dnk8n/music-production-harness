@@ -37,6 +37,24 @@
   {%- if g.command %} <button type="button" class="quiet" data-copy="{{ g.command }}">Copy</button>{% endif %}</p>
 {%- endmacro %}
 
+{#- Why a take's parts can't all be heard, with the button that renders them,
+    and how that goes in its place (REQ-UX-03). Off buttons point at the words. -#}
+{% macro stems(s, address, take, live=true) -%}
+<div class="stems"{% if live %} data-gone{% endif %}>
+  {% if s.said %}<p id="gone-stems-{{ take }}">{{ s.said }}</p>{% endif %}
+  {% if s.work %}{{ working(s.work, live) }}
+  {% else %}
+  {% if s.failed %}{{ problem("The stems weren’t rendered: " ~ s.failed) }}{% endif %}
+  {% if s.button %}
+  <form class="inline" method="post" action="{{ address }}" hx-post="{{ address }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+    <input type="hidden" name="take" value="{{ take }}">
+    <button type="submit" title="Render every part of {{ take }} alone, and run the checks that need them">{{ s.button }}</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{%- endmacro %}
+
 {% macro stars(n) -%}
 <span class="stars" role="img" aria-label="{{ n | star_words }} of 5">{{ n | stars }}</span>
 {%- endmacro %}
@@ -294,6 +312,40 @@
 {% for one in c.notes %}<p class="note">{{ one }}</p>{% endfor %}
 {%- endmacro %}
 
+{% macro recording(one) -%}
+{% if one.link %}<a href="{{ one.link }}" target="_blank" rel="noreferrer">{{ one.title }}</a>{% else %}{{ one.title }}{% endif %} {{ one.by }}<span class="small">{{ one.does }}{% if one.made %} · {{ one.made }} of it{% endif %} · {{ one.licence }}</span>
+{%- endmacro %}
+
+{#- The recordings that a release leaves out (REQ-REL-11), and those of its sounds that
+    were edited, which can be the user's to share (REQ-CAT-13). -#}
+{% macro staying(s) -%}
+<p>Left out of the zip, as recordings aren’t to be passed on by themselves: {{ s.said }}, and the stems with them inside. A playlist beside the zip says where each one is.</p>
+<details data-section="finalize-stays">
+  <summary>Which recordings</summary>
+  <ul class="recordings" role="list">
+    {% for one in s.recordings %}<li>{{ recording(one) }}</li>{% endfor %}
+  </ul>
+</details>
+{% if s.edited %}
+<h3>Edited in mph</h3>
+<ul class="recordings" role="list">
+  {% for one in s.edited %}
+  <li>{{ recording(one.sound) }}
+    {% if one.since %}
+    <p><strong>Yours to share</strong> since {{ one.since }}, so the zip holds it. <button type="submit" name="do" value="unshare:{{ one.digest }}" class="quiet" aria-label="Take it back: {{ one.sound.title }}">Take it back</button></p>
+    {% else %}
+    <details>
+      <summary>Mine to share<span class="visually-hidden">: {{ one.sound.title }}</span></summary>
+      <p id="terms-{{ one.digest }}">{{ s.terms }}</p>
+      <p><button type="submit" name="do" value="share:{{ one.digest }}" aria-describedby="terms-{{ one.digest }}">I agree</button> <span class="small">Then the zip holds it, and the stem it plays in.</span></p>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{%- endmacro %}
+
 {#- Words to copy whole, into a page elsewhere. -#}
 {% macro to_copy(key, label, text, lines=1) -%}
 <div class="field whole">
@@ -310,10 +362,11 @@
 </form>
 {%- endmacro %}
 
-{#- What came of a release (REQ-UX-18, step 8). -#}
+{#- What came of a release (REQ-UX-18, step 9). -#}
 {% macro finished(r, address, offering=None, wrong="", key="finished", live=true) -%}
 <p><strong>{{ r.name }}</strong> is in {{ r.folder }} <span class="small">({{ when(r.when, r.when_iso) }})</span></p>
 {% if r.shows %}{{ act(address, "show", "Show in Finder") }}{% endif %}
+{% if r.playlist %}<p>Left out, not to be passed on: {{ r.stays }}. The playlist beside it, <strong>{{ r.playlist }}</strong>, says where they are.</p>{% endif %}
 {% if wrong %}{{ problem(wrong) }}{% endif %}
 <p>{{ r.sound }}. {{ "Only an AIFF carries tags for a DJ’s player, so this has none." if not r.tagged else "Every CDJ since the first CDJ-2000 can play it." if not r.unsafe }}</p>
 {% for one in r.unsafe %}{{ problem("A club player would refuse it: " ~ one) }}{% endfor %}

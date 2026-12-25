@@ -224,6 +224,18 @@ MIGRATIONS: tuple[str, ...] = (
         error TEXT                           -- why the file couldn't be read, if it couldn't
     );
     """,
+    # 11: sounds edited in mph that are their user's to share (REQ-CAT-13). Every agreement
+    # is a row that stays, with the wording it was given to; one at a time stands.
+    """
+    CREATE TABLE share (
+        id INTEGER PRIMARY KEY,
+        asset_hash TEXT NOT NULL REFERENCES asset (hash) ON DELETE CASCADE,
+        terms TEXT NOT NULL,                 -- as the user read and agreed to them
+        agreed_at TEXT NOT NULL,
+        taken_back_at TEXT                   -- NULL while it stands
+    );
+    CREATE UNIQUE INDEX share_standing ON share (asset_hash) WHERE taken_back_at IS NULL;
+    """,
 )
 
 

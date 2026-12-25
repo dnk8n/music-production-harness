@@ -49,6 +49,7 @@ class ProvenanceError(ValueError):
 Param = float | str
 Params = Mapping[str, Param]
 ArgvBuilder = Callable[[Params, Sequence[Path], Path], list[str]]  # writes into a work folder
+Words = Callable[[Params], str]  # what a recipe takes of a sound, to be read before "of" it
 OutputFinder = Callable[[Params, Path], dict[str, Path]]  # part -> its file in the work folder
 Checker = Callable[[Mapping[str, object]], dict[str, Param]]
 
@@ -63,6 +64,7 @@ class RecipeKind:
     build: ArgvBuilder
     outputs: OutputFinder  # {"": file} for a recipe that makes one sound
     check: Checker  # validated, typed params
+    says: Words
     rate: int | None = None  # the one input rate it takes, when it would resample others
 
 
@@ -110,6 +112,10 @@ def _trim(params: Params, inputs: Sequence[Path], work: Path) -> list[str]:
     ]
 
 
+def _trimmed(params: Params) -> str:
+    return f"{float(params['start']):g} to {float(params['end']):g} s"
+
+
 # Demucs models and the stems each makes (REQ-CAT-11). All work at 44.1 kHz.
 DEMUCS_MODELS: dict[str, tuple[str, ...]] = {
     "htdemucs_ft": ("drums", "bass", "other", "vocals"),  # fine-tuned: best, ~4x slower
@@ -153,6 +159,10 @@ def _stems(params: Params, inputs: Sequence[Path], work: Path) -> list[str]:
     ]
 
 
+def _separated(params: Params) -> str:
+    return "the other instruments" if params["part"] == "other" else f"the {params['part']}"
+
+
 def _stem_files(params: Params, work: Path) -> dict[str, Path]:
     model = str(params["model"])  # Demucs writes into a folder named after the model
     return {part: work / model / f"{part}.wav" for part in DEMUCS_MODELS[model]}
@@ -168,6 +178,7 @@ RECIPES: dict[str, RecipeKind] = {
         _trim,
         _one_output,
         _numbers,
+        _trimmed,
     ),
     "stems": RecipeKind(
         "stems",
@@ -178,6 +189,7 @@ RECIPES: dict[str, RecipeKind] = {
         _stems,
         _stem_files,
         _stem_params,
+        _separated,
         rate=DEMUCS_RATE,
     ),
 }
@@ -302,6 +314,8 @@ class Workshop:
         if existing and (path := locate(self._conn, self._data_dir, existing)):
             return Derived(existing, path, reused=True)
         made = self._run(made_by, inputs)
+        if same := [digest for digest, _ in made.values() if digest in inputs]:
+            raise ProvenanceError(f"that {made_by.kind.name} changes nothing in {same[0][:12]}")
         for part, (digest, path) in made.items():  # a run's other sounds are kept too
             self._record(made_by.with_part(part), inputs, digest, path)
         digest, path = made[made_by.part]
@@ -494,11 +508,7 @@ class Node:
 
 
 def lineage_tree(conn: sqlite3.Connection, digest: str) -> Node:
-    row = conn.execute(
-        "SELECT r.kind, r.params_json, d.inputs_json FROM derivation d "
-        "JOIN recipe r ON r.id = d.recipe_id WHERE d.output_hash = ?",
-        (digest,),
-    ).fetchone()
+    row = _recipe_of(conn, digest)
     if row is None:
         path = conn.execute(
             "SELECT source_id || ':' || rel_path FROM source_file WHERE asset_hash = ? "
@@ -506,12 +516,12 @@ def lineage_tree(conn: sqlite3.Connection, digest: str) -> Node:
             (digest,),
         ).fetchone()
         return Node(digest, path[0] if path else "(gone)", "source" if path else "missing")
+    kind, given, inputs = row
     params = ", ".join(
-        f"{k}={v:g}" if isinstance(v, int | float) else f"{k}={v}"
-        for k, v in json.loads(row[1]).items()
+        f"{k}={v:g}" if isinstance(v, int | float) else f"{k}={v}" for k, v in given.items()
     )
-    parents = tuple(lineage_tree(conn, parent) for parent in json.loads(row[2]))
-    return Node(digest, f"{row[0]}({params})", "derivative", parents)
+    parents = tuple(lineage_tree(conn, parent) for parent in inputs)
+    return Node(digest, f"{kind}({params})", "derivative", parents)
 
 
 def lineage(conn: sqlite3.Connection, digest: str) -> list[str]:
@@ -526,3 +536,37 @@ def lineage(conn: sqlite3.Connection, digest: str) -> list[str]:
 
     walk(lineage_tree(conn, digest), 0)
     return lines
+
+
+@dataclass(frozen=True, slots=True)
+class Made:
+    """How a sound came to be: what mph did, the last of it first, and the hash of the file
+    it began with, which is the sound itself when it is as it was found."""
+
+    steps: tuple[str, ...]  # "1.2 to 3.4 s", "the vocals"
+    began: str
+
+
+def made(conn: sqlite3.Connection, digest: str) -> Made:
+    """How mph made a sound, in words. Every recipe takes one sound."""
+    steps: list[str] = []
+    while (row := _recipe_of(conn, digest)) is not None:
+        kind, params, inputs = row
+        known = RECIPES.get(kind)
+        whole = known is not None and set(known.params) == set(params)
+        steps.append(known.says(params) if known and whole else f"a {kind}")  # another mph's
+        digest = inputs[0]
+    return Made(tuple(steps), digest)
+
+
+def _recipe_of(conn: sqlite3.Connection, digest: str) -> tuple[str, Params, list[str]] | None:
+    """What a sound was made by, and from. One that is on record as made from itself, which
+    mph refuses to record since, isn't made from anything."""
+    row = conn.execute(
+        "SELECT r.kind, r.params_json, d.inputs_json FROM derivation d "
+        "JOIN recipe r ON r.id = d.recipe_id WHERE d.output_hash = ?",
+        (digest,),
+    ).fetchone()
+    if row is None or digest in (inputs := json.loads(row[2])):
+        return None
+    return str(row[0]), json.loads(row[1]), inputs

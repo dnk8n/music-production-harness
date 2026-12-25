@@ -71,7 +71,7 @@ def saved(tmp_path: Path) -> Path:
 
 @pytest.mark.req("REQ-MST-02")
 @pytest.mark.req("REQ-MST-12")
-def test_a_track_is_rendered_in_full_tagged_and_saved_with_all_that_made_it(
+def test_a_track_is_rendered_checked_tagged_and_saved_with_all_that_made_it(
     tmp_path: Path, music: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert deliver(tmp_path, ID) == 0
@@ -79,10 +79,11 @@ def test_a_track_is_rendered_in_full_tagged_and_saved_with_all_that_made_it(
     assert folder.name == f"{ID} A mixed test (in SuperCollider)"
     here = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
     file = "Night bus (Club master).aiff"
-    assert {file, "README.md", "report.json", "stems/kick.wav", "project/project.toml"} <= here
+    assert {file, "README.md", "report.json", "master.wav", "project/project.toml"} <= here
     assert f"{ID}.aiff" not in here  # the finished file is in its place
+    assert not (folder / "stems").exists()  # nobody asked for them
     report = json.loads((folder / "report.json").read_text())
-    assert "trial" not in report and report["passed"]
+    assert report["trial"] and report["passed"]
     found = by_mutagen(folder / file).tags
     said = {name: str(found.getall(name)[0]) for name in ("TIT2", "TPE1", "TALB", "TKEY", "TBPM")}
     assert said == {
@@ -100,10 +101,13 @@ def test_a_track_is_rendered_in_full_tagged_and_saved_with_all_that_made_it(
     readme = (folder / "README.md").read_text()
     line = "the finished track: Night bus (Club master) by The Whole Project, tagged for a DJ's"
     assert f"| `{file}` | {line} player |" in readme and f"`{ID}.aiff`" not in readme
+    checked = "every check passed (those that its master can answer: no part was rendered alone)"
+    assert checked in readme and "trial" not in readme
     out = capsys.readouterr().out
     assert "Night bus (Club master)" in out and "([release.BM-MIX] in its project)" in out
     assert "nobody has said its genre, artwork" in out
     assert "✓ every CDJ since the first CDJ-2000 can play it" in out
+    assert "the render's own samples, checked from its master alone\n" in out
 
 
 @pytest.mark.req("REQ-MST-02")
@@ -125,17 +129,39 @@ def test_a_new_title_needs_no_render_and_takes_the_old_files_place(
 
 @pytest.mark.req("REQ-MST-02")
 @pytest.mark.req("REQ-BEN-26")
-def test_a_trial_or_a_pruned_take_is_rendered_in_full_first(tmp_path: Path, music: Path) -> None:
+def test_a_take_renders_again_only_for_what_isnt_there(tmp_path: Path, music: Path) -> None:
+    def passes_for(*argv: str) -> int:
+        """How often SuperCollider ran for one more delivery."""
+        fake = runner()
+        assert deliver(tmp_path, ID, *argv, fake=fake) == 0
+        return passes(fake)
+
     cfg = cfg_for(tmp_path)
     args = cli.build_parser().parse_args(["bench", "render", ID])
-    assert commands.dispatch(args, cfg, runner(), tmp_path) == 0
-    fake = runner()
-    assert deliver(tmp_path, ID, fake=fake) == 0
-    assert passes(fake) > 3 and (saved(tmp_path) / "stems").is_dir()
+    assert commands.dispatch(args, cfg, runner(), tmp_path) == 0  # a trial,
+    assert passes_for() == 0  # which will do,
+    assert passes_for("--stems") > 3  # but for its stems
+    done = delivery.last_delivery(cfg.data_dir, ID)
+    assert done is not None and done.sound.endswith(", the render's own samples")
+    assert (Path(done.path).parent / "stems" / "kick.wav").is_file()
+    assert (passes_for(), passes_for("--stems")) == (0, 0)
     (render,) = (cfg.data_dir / "renders" / ID).iterdir()
     (render / "stems" / "kick.wav").unlink()  # as `mph prune` might leave it
+    assert passes_for() == 0 and passes_for("--stems") > 3
+    (render / f"{ID}.aiff").unlink()
+    assert passes_for() > 0 and not (render / "stems").exists()
+
+
+@pytest.mark.req("REQ-MST-02")
+def test_stems_go_with_what_made_a_track(
+    tmp_path: Path, music: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     fake = runner()
-    assert deliver(tmp_path, ID, fake=fake) == 0 and passes(fake) > 3
+    (tmp_path / "mine.wav").write_bytes(b"a version of my own")
+    for rest in (["--audio-only"], ["--own", str(tmp_path / "mine.wav")]):
+        assert deliver(tmp_path, ID, "--stems", *rest, fake=fake) == 2
+        assert "not --audio-only or --own" in capsys.readouterr().err
+    assert passes(fake) == 0
 
 
 @pytest.mark.req("REQ-MST-02")
@@ -265,7 +291,7 @@ def test_any_file_can_be_asked_about(
     "asked",
     [
         delivery.Asked(ID, "supercollider", Path("/some where")),
-        delivery.Asked(ID, "renoise", Path("/there"), zipped=True, stems=False),
+        delivery.Asked(ID, "renoise", Path("/there"), zipped=True, stems=True),
         delivery.Asked(
             ID, "a", Path("/b"), zipped=True, own=Path("/my mix.wav"), project_file=Path("/m.xrns")
         ),

@@ -64,10 +64,15 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def is_junk(name: str) -> bool:
+    """Whether a file is what another program left beside the sounds (REQ-CAT-08)."""
+    return name in JUNK_NAMES or name.startswith("._") or Path(name).suffix.lower() in JUNK_SUFFIXES
+
+
 def classify(name: str) -> str:
     """'audio', 'document' or 'skip' for a file name."""
     suffix = Path(name).suffix.lower()
-    if name in JUNK_NAMES or name.startswith("._") or suffix in JUNK_SUFFIXES:
+    if is_junk(name):
         return "skip"
     if suffix in AUDIO_SUFFIXES:
         return "audio"

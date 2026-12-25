@@ -30,16 +30,16 @@ in the thread that already owns it.
    release, with the tags a DJ's player shows, a cover drawn by Setart, a
    Bandcamp text and one zip (spec/components/release.md, ADR-0018). Merged
    on 2026-12-25.
-2. **Small fixes**, in one pull request: mypy 2.5 (PR #99); Dean's note
-   stays in the agents' list when its take's score changes (#76); `mph
-   projects copy` takes a project's subfolders too (#102); and the tests run
-   side by side, in CI and in the push hook (#109).
-3. **Dean's feedback on Finalize** (2026-12-23), in this order: **#110**, a
-   release holds only what may be passed on, so private sounds and their
-   stems are listed in a playlist beside the zip (until it is built, a
-   release's zip is for Dean alone); **#107**, stems only when they are
-   asked for; then **#111**, an edited sample marked as the user's to
-   share, after terms whose wording Dean approves.
+2. **Small fixes** (PR #113): mypy 2.5 (PR #99); Dean's note stays in the
+   agents' list when its take's score changes (#76); `mph projects copy`
+   takes a project's subfolders too (#102); and the tests run side by side,
+   in CI and in the push hook (#109). Merged on 2026-12-25.
+3. **Dean's feedback on Finalize** (2026-12-23, PR #115): a release holds
+   only what may be passed on, and a playlist beside it says where the
+   private sounds and their stems are (#110); stems are rendered only when
+   somebody asks for them (#107); and a sample edited in mph can be marked
+   as its user's to share, once they agree to terms (#111). Built on
+   2026-12-25.
 4. **#31** Booth's next two slices: Sounds (the Sounds, Sound and Made by
    mph views, which take over from the old page's sample browser, and with
    it the derivatives view whose fault #63 found), then the Inbox (with

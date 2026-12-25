@@ -507,6 +507,23 @@ function goTo(id) {
   (there?.matches(box) ? there : there?.querySelector(box))?.focus();
 }
 
+// What had the focus can be gone after a swap, as a button that has done its work is. What
+// held it has the focus then, so that Tab goes on from there (REQ-APP-12).
+let place = []; // what had the focus before a swap, and what holds that, from the inside out
+
+document.addEventListener("htmx:before:swap", () => {
+  place = [];
+  for (let one = document.activeElement; one; one = one.parentElement) place.push(one);
+});
+
+function keepPlace() {
+  if (place[0]?.isConnected || document.activeElement !== document.body) return;
+  const there = place.find((one) => one.isConnected);
+  if (!there || there === document.body) return;
+  there.setAttribute("tabindex", "-1");
+  there.focus({ preventScroll: true });
+}
+
 document.addEventListener("htmx:before:history:update", () => {
   scrolls.set(location.pathname + location.search, window.scrollY);
 });
@@ -519,6 +536,8 @@ document.addEventListener("htmx:after:swap", (event) => {
     const back = Boolean(headers["HX-History-Restore-Request"]);
     window.scrollTo(0, back ? (scrolls.get(location.pathname + location.search) ?? 0) : 0);
     document.getElementById("main")?.focus({ preventScroll: true });
+  } else {
+    keepPlace();
   }
   refresh();
 });

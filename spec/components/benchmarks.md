@@ -147,8 +147,8 @@ says `trial`, as the command line, the listening page and the bundle's README
 do.
 
 `--stems` renders the take in full: every voice alone, and every check
-(REQ-BEN-01 to REQ-BEN-03, REQ-AUD-05). That is what a delivery needs
-(REQ-MST-02), and what a benchmark's measurements are (REQ-BEN-02), so a take
+(REQ-BEN-01 to REQ-BEN-03, REQ-AUD-05). That is what a delivery with its stems
+needs (REQ-MST-02), and what a benchmark's measurements are (REQ-BEN-02), so a take
 whose newest render is a trial renders again when its stems are asked for,
 whatever its rating: the sound is the same. A trial isn't made in the place of
 a render in full that is still current (REQ-BEN-14), and one that is forced

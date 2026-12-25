@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import shutil
+import threading
 from collections.abc import Iterator
 from datetime import UTC
 from pathlib import Path
@@ -55,6 +56,16 @@ def library(demo_made: Path, tmp_path: Path) -> demo.Demo:
     made = demo.opened(root)
     projects.use(made.settings)
     return dataclasses.replace(made, lib=dataclasses.replace(made.lib, tz=UTC))
+
+
+@pytest.fixture
+def held(library: demo.Demo) -> Iterator[threading.Semaphore]:
+    """Long work goes on a step at a time, when a test says so (REQ-APP-26)."""
+    go = threading.Semaphore(0)
+    assert library.runner.tools is not None
+    library.runner.tools.pace = lambda: go.acquire(timeout=20)
+    yield go
+    go.release(1000)
 
 
 @pytest.fixture

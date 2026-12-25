@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from mph import checkout
-from mph.bench import bundle, projects, render
+from mph.bench import bundle, projects, render, sharing
 from mph.catalogue import provenance
 from mph.proc import Result
 from tests.bench.test_render import add_sample, cfg_for, conn, runner
@@ -314,3 +314,26 @@ def test_a_project_of_the_users_own_goes_as_it_is_now(
         "project/BM-DRUM-02.toml",
     }
     assert "a project of your own, as it is now" in made.entries[0].data.decode()
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_what_a_program_left_for_itself_stays_out_of_a_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mine = tmp_path / "mph-projects" / "forest"
+    (mine / ".git" / "logs").mkdir(parents=True)  # a repository of its own, with its history
+    (mine / ".git" / "logs" / "made.txt").write_text("whoever made it")
+    (mine / "project.toml").write_text('name = "Forest"\n')
+    (mine / "BM-DRUM-02.toml").write_text('id = "BM-DRUM-02"\n')
+    settings = projects.Settings(False, (tmp_path / "mph-projects",))
+    monkeypatch.setattr(projects, "current", lambda: projects.discover(settings))
+    folder = take_folder(tmp_path, {})
+    for left in (mine / ".DS_Store", folder / ".DS_Store", folder / "stems" / "kick.wav.asd"):
+        left.write_bytes(b"what Finder and Ableton Live leave in a folder")
+    report, git = report_in(folder), FakeRunner()
+    whole = bundle.make(report, folder, runner=git, conn=None, data_dir=tmp_path)
+    own = {"README.md", "BM-DRUM-02.aiff", "report.json", "stems/kick.wav"}
+    assert set(names(whole)) == own | {"project/project.toml", "project/BM-DRUM-02.toml"}
+    passed_on = sharing.share(sharing.kinds(report), (), None)
+    out = bundle.make(report, folder, runner=git, conn=None, data_dir=tmp_path, share=passed_on)
+    assert [entry.name for entry in out.stays] == ["stems/kick.wav"]  # nor does a release name it

@@ -197,6 +197,10 @@ there and render it again:
   plays recordings it says that they, and the stems and the song with them inside, are
   for the user alone, and that `mph deliver` makes one without them (REQ-REL-11).
 
+What a program left in those folders for itself stays behind: hidden files, such as
+Finder's notes, the pictures of waveforms that a scan skips too (REQ-CAT-08), and the
+history of a project that is a git repository of its own.
+
 On the listening page each rendered take in the list, and the take that's
 playing, has a "Save a copy" link, which saves the bundle as one zip, and an
 "audio only" link for the delivered file alone. Where the browser can ask
@@ -235,5 +239,7 @@ pruned one, which a plain render skips, REQ-BEN-14), and it exits 1.
   score has since moved past, as BM-LTFS-05's club master was when it
   became the track's own master, so a render is named by its hash. On
   Dean's Mac a HEAD request for the link got "501 Unsupported method"
-  (2026-12-13), and a download manager asks that way before it downloads.
+  (2026-12-13), and a download manager asks that way before it downloads. A
+  project's git history has the name and address of whoever made it, and until
+  2026-12-25 it went along.
 - **Verify:** test

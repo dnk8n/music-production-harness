@@ -35,6 +35,7 @@ from mph import checkout
 from mph.bench import feedback, played, projects, storedzip
 from mph.bench import scd as code
 from mph.bench.storedzip import Member as Entry  # one file: copied from a path, or data
+from mph.catalogue.scanner import is_junk
 from mph.config import Config
 from mph.proc import Runner
 
@@ -154,12 +155,21 @@ def _made(report: Mapping[str, Any]) -> datetime:
 
 def _rendered(folder: Path) -> list[Entry]:
     """The render folder as it was made, without its work files (REQ-RET-03)."""
-    found = (p for p in sorted(folder.rglob("*")) if p.is_file())
-    return [
-        Entry(p.relative_to(folder).as_posix(), p)
-        for p in found
-        if p.relative_to(folder).parts[0] != WORK
-    ]
+    return [Entry(str(name), path) for name, path in _files(folder) if name.parts[0] != WORK]
+
+
+def _files(folder: Path) -> Iterator[tuple[PurePosixPath, Path]]:
+    """Each file in a folder, by its name there."""
+    for path in sorted(folder.rglob("*")):
+        name = PurePosixPath(path.relative_to(folder).as_posix())
+        if path.is_file() and not _left(name):
+            yield name, path
+
+
+def _left(name: PurePosixPath) -> bool:
+    """Whether a program left a file there for itself: Finder's notes on a folder, a
+    waveform's picture, or the history of a project that is a git repository of its own."""
+    return any(part.startswith(".") for part in name.parts) or is_junk(name.name)
 
 
 def _sound_files(files: Sequence[played.File]) -> str:
@@ -205,8 +215,7 @@ def _project(report: Mapping[str, Any], runner: Runner) -> tuple[list[Entry], st
 
 
 def _now(folder: Path) -> list[Entry]:
-    files = [p for p in sorted(folder.rglob("*")) if p.is_file()]
-    return [Entry(f"{PROJECT}/{p.relative_to(folder).as_posix()}", p) for p in files]
+    return [Entry(f"{PROJECT}/{name}", path) for name, path in _files(folder)]
 
 
 def _at_commit(runner: Runner, inside: str, commit: str) -> list[Entry] | None:
@@ -219,10 +228,12 @@ def _at_commit(runner: Runner, inside: str, commit: str) -> list[Entry] | None:
         return None
     entries = []
     for name in (n for n in listed.stdout.split("\0") if n):
+        relative = PurePosixPath(name).relative_to(inside)
+        if _left(relative):
+            continue
         shown = runner.capture([*git, "show", f"{commit}:{name}"])  # bytes, as committed
         if not shown.ok:
             return None
-        relative = PurePosixPath(name).relative_to(inside)
         entries.append(Entry(f"{PROJECT}/{relative}", data=shown.data))
     return entries
 

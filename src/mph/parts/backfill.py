@@ -348,8 +348,14 @@ def _as_it_is(take: Take, part: Part, voice: str) -> bool:
         return False
     played = take.raw["voices"][voice]
     return part.kind == PATTERN or all(
-        played.get(key) == part.body.get(key) for key in ("sound", "renoise")
+        _but_its_level(played.get(key, {})) == _but_its_level(part.body.get(key, {}))
+        for key in ("sound", "renoise")
     )
+
+
+def _but_its_level(table: Mapping[str, Any]) -> dict[str, Any]:
+    """A sound without the role its level is matched by, which a track may add."""
+    return {k: v for k, v in table.items() if k != "role"}
 
 
 def _styles(raw: Mapping[str, Any]) -> dict[str, float]:

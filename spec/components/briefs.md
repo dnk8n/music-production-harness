@@ -343,7 +343,7 @@ chords do, and how its mix moves. A line there is mph's own, written in the
 style, and never one copied from a record.
 - **Why:** until this slice, a brief of two lines in any style got remix 1's form,
   its stabs and its organ, with 4 to 29 gaps (2026-12-25), so a level-1 brief was
-  a choice of one. Dean, 2026-12-25: "continue on adding more parts for briefs".
+  a choice of one. Dean, 2026-12-26: "continue on adding more parts for briefs".
 - **Verify:** test, listen
 
 ## Assembling
@@ -415,8 +415,8 @@ the other. A line's sound that only a declared variant's take gave (REQ-BEN-07),
 such as the 303 with its cutoff pushed to one end of its range (BM-BASS-01), is a
 candidate only when there is no other. Each candidate has a score from 0 to 1,
 three things multiplied:
-- how much of the brief's blend its styles cover, each style counted up to
-  its weight in the brief;
+- how well it goes with the brief's blend: how well it fits each of the styles,
+  by their weights in the brief;
 - its stars out of five: the best of the standing ratings in the catalogue
   of the takes it came from, or of the stars it recorded where there are
   none. A part nobody has rated counts as 3, a pass and no more
@@ -443,9 +443,10 @@ and the stars), and the score names each variation as one. The first of them
 gives a bass line a rhythm of its own (REQ-ASM-12).
 - **Why:** styles, stars and tags are what Dean and the backfill know about
   a part. Drawing from the best few gives variety without straying from
-  what Dean passed, and the seed makes it repeat. Counting how much of the
-  blend a part covers puts one from a take in the brief's own blend level
-  with one that fits every style of it. With no rule on the grid, 2 of 12
+  what Dean passed, and the seed makes it repeat. At first a style counted up to
+  its weight, so a part that only borrowed from the lighter style counted as much as
+  that style's own: of 1,056 tracks of two styles, 272 took their form, and with it who
+  plays, from a third one (2026-12-26). With no rule on the grid, 2 of 12
   seeds of the first two-style brief drew a shaker in triplets over hats in
   sixteenths (2026-12-22). With the grid that most patterns of the whole blend are
   on, a track three fifths West African and two fifths breakbeat took breakbeat's
@@ -518,7 +519,7 @@ has (#79, slice 3).
 - **Why:** the assembler is worth having only if what it makes passes, by
   the checks and by ear. The first block Dean heard passed every check and
   was turned down by ear (2026-12-22), which is where REQ-ASM-12 comes from.
-  Acid clave, made from a brief, has 5 stars (Dean, 2026-12-25).
+  Acid clave, made from a brief, has 5 stars (Dean, 2026-12-26).
 - **Verify:** measure, listen
 
 ### REQ-ASM-09: Parts are fitted to each other
@@ -556,6 +557,10 @@ one:
 - **Drums that ring:** a conga or a tom that mph synthesises is tuned to the
   nearest note of the key's own chord, unless its sound says how it is tuned
   (`tune`, in semitones).
+- **Hats:** one that mph synthesises plays at a hat's level (REQ-BEN-09), the
+  closed one as `hat` and the open one as `hat_open`, unless its sound names a
+  role itself. A track that already had it keeps it as loud as it was
+  (REQ-ASM-16).
 - **Knobs:** the brief's go in last (REQ-ASM-13).
 - **Why:** each part was right in its own take, at that take's tempo, key and
   swing. In the first trial each pattern moved on its own, and the remix's
@@ -572,7 +577,9 @@ one:
   but its bass alone was taken for F minor, and its stabs and strings each went
   somewhere else when a track drew them without it. All of them went to D flat
   in F minor, a note outside its scale, and not to A flat, which has the same
-  notes (2026-12-26).
+  notes (2026-12-26). The synth kits' hats, made for drum patterns of their own,
+  name no role for their level, so in mixes made for others a closed one came
+  out 4 dB too loud and an open one 3 dB (2026-12-26).
 - **Verify:** test
 
 ### REQ-ASM-10: An assembled track is played
@@ -610,6 +617,10 @@ mix is fitted to the voices there are:
   ducks its targets, or every voice that plays notes when none of them is
   here. When all of them rest through the sixteenth after each of its hits, there
   is no pump to hear, only room for the trigger (`pumps = false`, REQ-BEN-12);
+- one that is there to be heard pumping also ducks each voice that plays notes
+  in a role its mix hasn't got, and the drums that keep time over the hats: the
+  ride, the shaker and the tambourine. A voice that sings is ducked only where
+  the mix names it: it rides on top of the pump;
 - its automation moves with the track's sections (REQ-ASM-15), and the brief's
   knobs go in last (REQ-ASM-13).
 
@@ -626,7 +637,11 @@ and it works in stages before the limiter: 1.5 dB of warmth, 2 dB of glue and
   "sound cold, one dimensional and empty even though the beat is good"
   (2026-12-23; docs/research/warmth-and-depth.md). Under the remix's duck, a new
   bass line that plays only between the kicks failed its check, since nothing
-  was there to pump right after them (2026-12-26).
+  was there to pump right after them (2026-12-26). A mix says what it ducked in
+  its own track, and another track has other lines and other drums: under the two
+  mixes that pump, six Detroit tracks of sixteen moved by less than 2 dB, one of
+  them with its strings, which the mix had never had, at full level under the kick
+  (2026-12-26).
 - **Verify:** test
 
 ### REQ-ASM-12: A track of its own

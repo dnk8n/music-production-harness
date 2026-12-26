@@ -421,8 +421,8 @@ plays = ["vocal_wonder"]
 
 # What the seed drew for each slot, with the styles' tempo and grid: the track keeps
 # them while its brief has the same styles, seed and sounds, and `mph assemble --fresh`
-# draws them again (REQ-ASM-16). "" is none: that hat borrows no feel, or that line
-# plays as it was written.
+# draws them again (REQ-ASM-16). "" is none: that hat borrows no feel, or has the level
+# it had, or that line plays as it was written.
 [drawn]
 asked = "756107b338d5794c"
 bpm = 127.821
@@ -433,6 +433,8 @@ triplets = false
 "feel conga" = "pattern/rim/bm-drum-12-wild"
 "feel shaker" = "pattern/chh/bm-drum-12-wild"
 "feel tom" = "pattern/rim/bm-drum-12"
+"level chh" = ""
+"level ohh" = ""
 "pattern chh" = "pattern/chh/bm-drum-04"
 "pattern clave" = "pattern/clave/bm-drum-08"
 "pattern conga" = "pattern/conga/bm-drum-08"

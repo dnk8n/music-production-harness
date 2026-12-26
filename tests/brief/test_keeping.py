@@ -133,6 +133,21 @@ def test_a_line_that_played_as_it_was_written_still_does_once_another_track_has_
 
 
 @pytest.mark.req("REQ-ASM-16")
+@pytest.mark.req("REQ-ASM-09")
+def test_a_hat_a_track_already_had_stays_as_loud_as_it_was() -> None:
+    known = registry_of(*samples.groove())
+    first = samples.assembled(known, form=FORM)
+    assert voices(first)["chh"]["sound"]["role"] == "hat"
+    # a record from before mph levelled synth hats says nothing of how loud they were
+    before = {k: v for k, v in first.drawn.parts.items() if not k.startswith("level ")}
+    had = Drawn(before, first.drawn.bpm, first.drawn.triplets, frozenset({"sound/chh/909"}))
+    kept = samples.again(known, had, form=FORM)
+    assert "role" not in voices(kept)["chh"]["sound"]
+    assert voices(kept)["ohh"]["sound"]["role"] == "hat_open"  # this one is new to it
+    assert samples.again(known, kept.drawn, form=FORM).track == kept.track
+
+
+@pytest.mark.req("REQ-ASM-16")
 @pytest.mark.req("REQ-ASM-12")
 def test_a_loved_take_of_its_own_changes_nothing_about_a_track() -> None:
     """Its parts gain the take (REQ-PRT-05): it isn't what they are from, nor another
@@ -171,7 +186,9 @@ def test_the_record_holds_what_the_seed_drew(tmp_path: Path) -> None:
     assert had.parts["pattern kick"] == "pattern/kick/four" and had.parts["mix production"]
     assert had.parts["rhythm bass pattern/bass/rolling"] == ""
     text = (folder / projects.ASSEMBLED_FILE).read_text("utf-8")
-    assert '[drawn.parts]\n"feel chh" = ""\n"mix production" = "mix/house/plain"\n' in text
+    hats = '"level chh" = "hat"\n"level ohh" = "hat_open"\n'
+    said = f'[drawn.parts]\n"feel chh" = ""\n{hats}"mix production" = "mix/house/plain"\n'
+    assert said in text
 
 
 @pytest.mark.req("REQ-ASM-16")

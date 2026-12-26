@@ -1,8 +1,8 @@
 """Choosing the parts for a brief (spec/components/briefs.md: REQ-ASM-03,
 REQ-ASM-05, REQ-ASM-17).
 
-Each candidate is scored from 0 to 1: how much of the brief's blend its
-styles cover, times its stars out of five (a part nobody rated counts as a
+Each candidate is scored from 0 to 1: how well it fits the brief's styles, by
+their weights, times its stars out of five (a part nobody rated counts as a
 pass), times how many of the tags asked for it carries. The choice is drawn
 by seed from the best few, those with at least half the best score, each as
 likely as its score, so parts that fit equally well take turns and one that
@@ -180,10 +180,9 @@ def carried(parts: Iterable[Part], tags: Iterable[str]) -> tuple[str, ...]:
 
 
 def fit(part: Part, styles: Mapping[str, float]) -> float:
-    """How much of the brief's blend a part's styles cover, from 0 to 1: each
-    style counts up to its weight. So a part from a take with the same blend
-    covers it all, as one that fits each of its styles fully does."""
-    return sum(min(weight, part.fit(style)) for style, weight in styles.items())
+    """How well a part goes with the brief's blend, from 0 to 1: how well it fits each
+    of the styles, by their weights."""
+    return sum(weight * part.fit(style) for style, weight in styles.items())
 
 
 def _scored(

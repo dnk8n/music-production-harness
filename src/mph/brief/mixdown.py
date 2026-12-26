@@ -3,7 +3,9 @@ REQ-ASM-15).
 
 A mix part gives the track channel strips, sends and a sidechain, fitted to
 the voices it has: a strip goes to every voice of its role, and a sidechain
-whose targets aren't in the track ducks the voices that hold notes instead.
+ducks its targets, or every line when none of them is here. One that is there to
+be heard pumping also ducks the lines in roles that the mix hasn't got, and what
+keeps time over the hats.
 A track's mix is one made for production (the tag ``PRODUCTION``), unless
 the brief pins one or asks for other tags. One that doesn't fit the styles
 stands in before one that was only a trial.
@@ -40,6 +42,8 @@ from mph.parts.registry import MIX, PRODUCTION
 MAXIMIZER = {"boost": 10.0, "ceiling": -1.0}  # a start for Renoise's: SuperCollider's limiter
 # finds its own boost (REQ-MST-08)
 MASTERING = frozenset({"maximizer", "loudness", "true_peak", "settle"})
+VOCAL = "vocal"  # the role of a sound that is a voice (REQ-BEN-09)
+SWELLS = frozenset({"ride", "shaker", "tamb"})  # they swell between the kicks of a pumping mix
 STAGES = {"mono_below": 120.0, "warmth": 1.5, "glue": 2.0, "clipper": 2.0}  # REQ-MST-09, -10
 
 
@@ -94,7 +98,7 @@ def mix_into(
     if sends := _sends(body.get("sends", {}), tables, moves):
         track["sends"] = sends
     fullest = max(range(len(track["sections"])), key=lambda n: len(track["sections"][n]["play"]))
-    if chain := _sidechain(body.get("sidechain"), voices, fullest):
+    if chain := _sidechain(body, voices, fullest):
         track["sidechain"] = chain
     track["master"] = _master(work, _over_all(body.get("master", {}), moves))
     return Mixed(
@@ -224,33 +228,55 @@ def _fed_by(strip: Mapping[str, Any], table: Mapping[str, Any]) -> tuple[str, ..
 
 
 def _sidechain(
-    chain: Mapping[str, Any] | None, voices: tuple[Voice, ...], fullest: int
+    body: Mapping[str, Any], voices: tuple[Voice, ...], fullest: int
 ) -> dict[str, Any] | None:
-    """The mix's sidechain on this track's voices: its trigger is the trigger
-    role's voice in the fullest section, and it ducks its targets, or every
-    voice that holds notes when none of its targets is here. Where they all rest
-    until the duck is over, there is no pump to hear."""
-    if chain is None:
-        return None
+    """The mix's sidechain on this track's voices: its trigger is the trigger role's
+    voice in the fullest section. What it ducks is there to be heard pumping, with the
+    ride, shaker and tambourine (``SWELLS``), unless the mix or the lines say it isn't."""
+    chain: Mapping[str, Any] = body.get("sidechain") or {}
     triggers = [v for v in voices if v.role == str(chain.get("trigger"))]
-    if not triggers:
+    ducked = [v for v in _ducked(body, chain, voices) if v not in triggers]
+    if not triggers or not ducked:
         return None
     trigger = next((v for v in triggers if fullest in v.sections), triggers[0])
-    named = set(map(str, chain.get("targets", ())))
-    ducked = [v for v in voices if v.role in named] or [
-        v for v in voices if harmony.pitched(v.pattern.part.body)
-    ]
-    targets = [v for v in ducked if v not in triggers]
-    if not targets:
-        return None
     settings = {k: v for k, v in chain.items() if k not in ("trigger", "targets")}
-    if not any(
-        figures.sounds_after(v.table, trigger.table)
-        for v in targets
-        if set(v.sections) & set(trigger.sections)
-    ):
-        settings["pumps"] = False
-    return {"trigger": trigger.name, "targets": [v.name for v in targets], **settings}
+    if not _pumps(chain):
+        swelling = []
+    elif any(_sounds_under(v, trigger) for v in ducked):
+        swelling = [v for v in voices if v.role in SWELLS and v not in ducked]
+    else:
+        settings["pumps"], swelling = False, []
+    names = [v.name for v in (*ducked, *swelling)]
+    return {"trigger": trigger.name, "targets": names, **settings}
+
+
+def _ducked(
+    body: Mapping[str, Any], chain: Mapping[str, Any], voices: Sequence[Voice]
+) -> list[Voice]:
+    """The voices a sidechain ducks: its targets, or every line when none of them is
+    here. One that pumps also ducks a line in a role that its mix hasn't got. A voice
+    that sings rides on top of the pump, unless it is a target (REQ-BEN-12)."""
+    named = set(map(str, chain.get("targets", ())))
+    lines = [v for v in voices if harmony.pitched(v.pattern.part.body) and not _sings(v)]
+    if not any(v.role in named for v in voices):
+        named |= {v.role for v in lines}
+    elif _pumps(chain):
+        named |= {v.role for v in lines} - set(body.get("voices", {}))
+    return [v for v in voices if v.role in named]
+
+
+def _pumps(chain: Mapping[str, Any]) -> bool:
+    return bool(chain.get("pumps", True))
+
+
+def _sounds_under(line: Voice, trigger: Voice) -> bool:
+    """Whether the duck is still down on some note of a line: right after a hit."""
+    together = set(line.sections) & set(trigger.sections)
+    return bool(together) and figures.sounds_after(line.table, trigger.table)
+
+
+def _sings(voice: Voice) -> bool:
+    return "syllables" in voice.table or voice.table["sound"].get("role") == VOCAL
 
 
 def _master(work: Work, strip: Mapping[str, Any]) -> dict[str, Any]:

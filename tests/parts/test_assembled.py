@@ -312,7 +312,9 @@ def test_a_score_someone_changed_gives_parts_as_any_other_under_their_roles(
     done, every = given(kept, takes)
     wrote = ids(done, "wrote")
     assert every["pattern/kick/bm-demog-05"].body["grid"] == OFFBEATS  # the changed one
-    assert {every[i].role for i in wrote if every[i].role} == {"kick", "bass"}
+    assert {every[i].role for i in wrote if every[i].kind == "pattern"} == {"kick", "bass"}
+    hats = [every[i].body["sound"] for i in wrote if every[i].kind == "sound"]
+    assert {hat["role"] for hat in hats} == {"hat", "hat_open"}  # as loud as the track had them
     assert "pattern/chh/eighths" in ids(done, "added the take to")  # it chokes a role again
     mix = next(every[i] for i in wrote if i.startswith("mix/"))
     assert mix.roles() == ["bass", "kick"]  # and no bass_drop

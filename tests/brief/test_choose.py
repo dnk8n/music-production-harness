@@ -32,12 +32,13 @@ def drawn(candidates: list[registry.Part], seed: int = 1, **asked: object) -> ch
     ("styles", "score"),
     [
         (BOTH, 1.0),  # it fits every style of the blend
-        (BLEND, 1.0),  # it comes from a take in the same blend
-        (DETROIT, 0.6),  # it covers Detroit's share, and no more
-        ({"detroit-techno": 0.3, "jersey-garage": 0.4}, 0.7),
+        (DETROIT, 0.6),  # Detroit's share, and no more
+        (JERSEY, 0.4),
+        (BLEND, 0.52),  # it comes from a take in the same blend
+        ({"acid-house": 1.0, "jersey-garage": 0.4}, 0.16),  # it only borrows from Jersey
     ],
 )
-def test_a_part_scores_by_how_much_of_the_blend_it_covers(
+def test_a_part_scores_by_how_well_it_fits_each_style_of_the_blend(
     styles: dict[str, float], score: float
 ) -> None:
     assert drawn([grid("kick", "a", styles=styles)], styles=BLEND).score == pytest.approx(score)

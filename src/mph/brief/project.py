@@ -101,10 +101,12 @@ def _asked(brief: Brief) -> str:
 
 def had(folder: Path, brief: Brief) -> Drawn:
     """What the last assembly drew, or nothing when the brief asks for something else."""
-    drawn = record(folder).get("drawn", {})
+    last = record(folder)
+    drawn = last.get("drawn", {})
     if drawn.get("asked") != _asked(brief):
         return Drawn()
-    return Drawn(drawn.get("parts", {}), drawn.get("bpm"), drawn.get("triplets"))
+    played = frozenset(str(part["id"]) for part in last.get("part", ()))
+    return Drawn(drawn.get("parts", {}), drawn.get("bpm"), drawn.get("triplets"), played)
 
 
 def _drawn_lines(found: Assembly) -> list[str]:
@@ -112,7 +114,7 @@ def _drawn_lines(found: Assembly) -> list[str]:
         "What the seed drew for each slot, with the styles' tempo and grid: the track keeps "
         "them while its brief has the same styles, seed and sounds, and `mph assemble "
         '--fresh` draws them again (REQ-ASM-16). "" is none: that hat borrows no feel, or '
-        "that line plays as it was written."
+        "has the level it had, or that line plays as it was written."
     )
     drawn = found.drawn
     return [

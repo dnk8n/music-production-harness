@@ -16,6 +16,8 @@ DUCK = {"trigger": "kick", "targets": ["bass"], "depth_db": 24.0, "release_ms": 
 HALL = {"kind": "reverb", "decay_s": 3.2}
 GROOVE = [p for p in samples.groove() if p.kind != "mix"]  # each test brings its own
 HELD = "x" + " -" * 15
+SINGS = {"synth": "mph_singer", "role": "vocal"}
+SUNG = "a" + " -" * 15
 
 
 def mix(name: str, body: dict[str, Any], /, **fields: Any) -> Part:
@@ -134,6 +136,38 @@ def test_a_duck_over_lines_that_answer_the_kick_only_makes_room() -> None:
         form=["a 8: kick bass", "b 8: bass pad"],
     )
     assert found.track["sidechain"]["pumps"] is False  # the pad never plays with the kick
+
+
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-BEN-12")
+def test_a_mix_that_pumps_takes_along_new_lines_and_what_keeps_time_over_the_hats() -> None:
+    notes = " ".join(["A2"] * 16)
+    more = [
+        samples.line("strings", "long", notes, HELD),
+        samples.line("organ", "long", notes, HELD),
+        samples.part("pattern", "vox", "sung", {"notes": notes, "gate": HELD, "syllables": SUNG}),
+        samples.sound("vox", "sung", "mph_vox", pitched=True, body={"sound": SINGS}),
+        samples.grid("ride", "eighths", samples.EIGHTHS),
+        samples.grid("shaker", "sixteenths", samples.SIXTEENTHS),
+        samples.grid("rim", "offbeats", samples.OFFBEATS),
+    ]
+    form = ["groove 16: kick clap chh ride shaker rim bass strings organ vox"]
+    knows: dict[str, Any] = {"organ": {"mix": {"lowpass": 5000}}}  # but it doesn't duck it
+
+    def ducked(chain: dict[str, Any], *parts: Part) -> set[str]:
+        body = {"voices": knows, "sidechain": chain}
+        made = registry_of(*GROOVE, *more, *parts, mix("track", body))
+        return set(samples.assembled(made, form=form).track["sidechain"]["targets"])
+
+    assert ducked(DUCK) == {"bass", "strings", "ride", "shaker"}
+    # one that only makes room for the kick ducks what it says
+    assert ducked({**DUCK, "pumps": False}) == {"bass"}
+    # so does one whose lines have all come and gone before the kick lets go
+    late = " ".join([". . x -"] * 4)
+    answers = [samples.line(role, "long", notes, late) for role in ("bass", "strings")]
+    assert ducked({**DUCK, "targets": ["bass", "strings"]}, *answers) == {"bass", "strings"}
+    # a mix that ducks a voice that sings says so
+    assert "vox" in ducked({**DUCK, "targets": ["bass", "vox"]})
 
 
 # --- a mix that moves --------------------------------------------------------------------

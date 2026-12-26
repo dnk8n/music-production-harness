@@ -53,6 +53,7 @@ class Drawn:
     parts: Mapping[str, str] = field(default_factory=dict)  # a slot -> a part's id, "" for none
     bpm: float | None = None  # its styles' tempo
     triplets: bool | None = None  # the grid most of their patterns are on
+    played: frozenset[str] = field(default=frozenset(), compare=False)  # the ids of all it had
 
 
 @dataclass(slots=True)

@@ -33,6 +33,9 @@ from mph.parts.registry import PATTERN, SOUND, Part
 
 SLUG = re.compile(r"[^a-z0-9]+")
 CHORDED = "mph_pad"  # the synth that plays a chord on every note
+LEVEL = "level"  # the slot that says which role a synth hat is as loud as
+LEVELS = {"chh": "hat", "ohh": "hat_open"}  # as REQ-BEN-09 names them
+HATS = {"hat": "any closed hat", "hat_open": "any open hat"}  # and in words
 MISSING_SOUND = {"synth": "synthesised", "free": "synthesised or free", "library": "catalogue"}
 
 
@@ -47,6 +50,7 @@ class Slot:
     sound: Choice | None  # None: mph's own synth stands in
     feel: Choice | None  # the played pattern it borrows its feel from, if any
     knobs: tuple[tuple[str, Knob], ...]
+    level: str = ""  # the role its sound is as loud as, where its part names none
     rhythm: lines.Rhythm | None = None  # the drum's figure a line plays its notes in
     turned: bool = False  # its role's knobs turn in some section
 
@@ -111,7 +115,21 @@ def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
         sound=sound,
         feel=feel.borrowed(work, pattern.part),
         knobs=tuple(sorted(knobs.asked(work, section, role).items())),
+        level=_level(work, role, sound),
     )
+
+
+def _level(work: Work, role: str, sound: Choice | None) -> str:
+    """The role whose level a synth hat is matched to (REQ-BEN-09), when its part names
+    none, or "" for mph's default: a track that had it before mph did this keeps that."""
+    table = sound.part.body.get("sound", {}) if sound else {"synth": True}
+    if role not in LEVELS or not table.get("synth") or table.get("role"):
+        return ""
+    found = work.before(LEVEL, role)
+    if found is None:
+        found = "" if sound and sound.part.id in work.had.played else LEVELS[role]
+    work.keep(found, LEVEL, role)
+    return found
 
 
 def _pinned(work: Work, section: Section, role: str) -> list[Part]:
@@ -292,6 +310,8 @@ def _pattern(slot: Slot, keyed: Harmony) -> tuple[dict[str, Any], list[str]]:
     the feel it borrows, and each of those in words."""
     part = slot.pattern.part
     body, fitted = dict(slot.body), []
+    if slot.level:
+        fitted.append(f"as loud as {HATS[slot.level]}")
     if slot.rhythm is not None:
         fitted.append(slot.rhythm.said)
     if slot.turn:
@@ -314,8 +334,12 @@ def _sound(slot: Slot) -> dict[str, Any]:
     """The tables that play a voice: its sound part's, or mph's own synth."""
     if slot.sound is None:
         plays_notes = harmony.pitched(slot.pattern.part.body)
-        return {"sound": scores.stand_in_sound(slot.role, pitched=plays_notes)}
-    found = dict(slot.sound.part.body)
+        stand_in = scores.stand_in_sound(slot.level or slot.role, pitched=plays_notes)
+        found: dict[str, Any] = {"sound": stand_in}
+    else:
+        found = dict(slot.sound.part.body)
+    if slot.level:
+        found["sound"] = {**found["sound"], "role": slot.level}
     if "renoise" in found:  # it may ask for a duck this track hasn't got (REQ-REN-15)
         found["renoise"] = {k: v for k, v in found["renoise"].items() if k != "ducked"}
     return found

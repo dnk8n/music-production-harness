@@ -23,7 +23,7 @@ from typing import Any
 from mph.bench.score import BAR, STEPS, STRAIGHT, VELOCITY, bars_of
 
 ROWS = ("notes", "gate", "grid", "accent", "slide", "syllables")  # a voice's rows, bar by bar
-CHOP = ("chop", "pitch", "reverse", "roll")  # a chopped break's (REQ-BEN-27), bar by bar too
+CHOP = ("chop", "pitch", "reverse", "roll", "soft")  # a chopped break's (REQ-BEN-27)
 THROWS = "throws"  # and one more for each send it is thrown to (REQ-MIX-07)
 REST = "."
 PULSE_BARS = 16  # long enough for a pulse of any length to show where it lands

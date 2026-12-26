@@ -1,0 +1,22 @@
+# One of Dean's example projects (spec/components/projects.md).
+name = "Rave roots"
+about = """Two whole tracks made the way the rave records of 1988 to 1994 were: a live break cut \
+to pads and played again, a sub written before anything else, one chord on a sampler, one voice, \
+and a drop that is a gap. All night long is jungle techno at 160 BPM and It's a beat is bleep and \
+bass on tech house drums at 127, each mastered for a club."""
+spec = "spec/tracks/rave-roots.md"
+needs = """A few free recordings, which `mph projects fill rave-roots` fetches: until then mph's \
+own synths play their notes. Every other sound is synthesised."""
+
+# What each finished track says about itself (spec/components/mastering.md, REQ-MST-12).
+[release.BM-RAVE-01]
+title = "All night long"
+genre = "Jungle"
+key = "F minor"
+tags = "jungle, breakbeat hardcore, rave"
+
+[release.BM-RAVE-02]
+title = "It's a beat"
+genre = "Tech House"
+key = "A minor"
+tags = "tech house, bleep techno, rave"

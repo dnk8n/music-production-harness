@@ -23,7 +23,7 @@ from mph.catalogue import db
 from mph.parts import registry
 from mph.proc import SubprocessRunner
 from tests.bench import test_phrases as phrases
-from tests.bench.test_chop import catalogue_think
+from tests.bench.test_chop import CUT, CUTS, catalogue_think
 from tests.bench.test_recordings import tune
 from tests.bench.test_render import add_sample, cfg_for
 from tests.bench.test_singing import UNDER_RAIN
@@ -89,6 +89,38 @@ def test_a_chopped_breaks_pitched_and_reversed_slices_pass_with_real_supercollid
     assert [m for m in measured if not m["passed"]] == []
     chops = next(m for m in measured if m["name"].startswith("chops"))
     assert chops["value"] >= 0.99  # 0.998 in stereo and 0.999 in mono on 2026-12-26
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_pieces_cut_out_of_order_and_tuned_pass_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each strike plays its own piece of the recording, two semitones down, and no other."""
+    connection = db.connect(tmp_path / "data" / db.FILENAME)
+    loaded = score.load_text(CUT)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    try:
+        think = catalogue_think(connection, tmp_path / "lib")
+        outcome = render.run(loaded.id, cfg_for(tmp_path, rate=RATE), real, connection)
+    finally:
+        connection.close()
+    measured = cast("dict[str, Any]", outcome.report)["measurements"]
+    assert [m for m in measured if not m["passed"]] == []
+    signal, native = audio.read(think)
+    stem = audio.lowpassed(audio.read(outcome.folder / "stems" / "break.wav")[0], RATE, 4000)
+    speed = 165 / 170 * 2 ** (-2 / 12)
+    pieces = [
+        audio.lowpassed(audio.played_slice(
+            signal, native, round(a * native), round((b - a) * native),
+            speed=speed, backwards=False, to_rate=RATE,
+        ), RATE, 4000)[: round(loaded.step_s * RATE)]
+        for a, b in CUTS
+    ]  # fmt: skip
+    for event in (e for e in score.events(loaded) if not e.shift and not e.backwards):
+        heard = stem[round(event.time_s * RATE) :]
+        alike = [audio.likeness(heard, piece, RATE) for piece in pieces]
+        own = alike[event.slice - 1]  # its two snares are one sound, with a hat of its own each
+        assert own > 0.98 and own >= max(alike) - 0.01, event
 
 
 @pytest.mark.req("REQ-BEN-27")
@@ -404,6 +436,112 @@ def test_the_new_synths_pass_in_a_mix_with_real_supercollider(
     # sidechain's dip on its targets and on the whole mix, and determinism.
     master = _master(real, tmp_path, monkeypatch, NEW_SYNTHS)
     assert np.isfinite(master).all() and 0 < np.abs(master).max() < 1
+
+
+# --- the sounds of a rave (REQ-BEN-28) -------------------------------------------------------
+
+# role -> the synth that stands in for it, a note of its own, and what leaves that
+# note alone, to hear its pitch by: no chord, second pitch, sweep, organ or grit.
+RAVING: dict[str, tuple[str, str, dict[str, int]]] = {
+    "sub": ("mph_sub", "F1", {}),
+    "reese": ("mph_reese", "F2", {"detune": 0, "under": 0, "move": 0}),
+    "stab": (
+        "mph_rave",
+        "F4",
+        {"chord": 0, "detune": 0, "organ": 0, "chiff": 0, "bits": 24, "crush": 1},
+    ),
+    "hoover": ("mph_hoover", "F3", {"detune": 0, "under": 0, "swoop": 0, "pwm": 0, "chorus": 0}),
+    "siren": ("mph_siren", "F5", {"depth": 0}),
+}
+
+
+def _raving(*, bare: bool) -> score.Score:
+    """Each synth on its own beat, a plain note and then an accented one."""
+    bars, voices = len(RAVING), ""
+    rest = " ".join(["."] * 16)
+
+    def on(bar: int, row: str) -> str:
+        return " | ".join(row if n == bar else rest for n in range(bars))
+
+    for bar, (role, (_, note, alone)) in enumerate(RAVING.items()):
+        voices += (
+            f'[voices.{role}]\nnotes = "{" | ".join([" ".join([note] * 16)] * bars)}"\n'
+            f'gate = "{on(bar, "x - - - - - . . x - - - - - . .")}"\n'
+            f'accent = "{on(bar, ". . . . . . . . X . . . . . . .")}"\n'
+            f'sound = {{ role = "{role}" }}\n'
+        )
+        if bare and alone:
+            voices += "params = { " + ", ".join(f"{k} = {v}" for k, v in alone.items()) + " }\n"
+    return score.load_text(f'id = "BM-RAVING"\nbpm = 120\nbars = {bars}\n{voices}')
+
+
+@pytest.mark.req("REQ-BEN-28")
+@pytest.mark.req("REQ-AUD-04")
+@pytest.mark.parametrize("bare", [False, True])
+def test_the_rave_synths_stand_in_and_pass_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bare: bool
+) -> None:
+    """Every check passes, accents and aliasing among them, and a note alone is in tune."""
+    loaded = _raving(bare=bare)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run(loaded.id, cfg_for(tmp_path, rate=RATE), real, None)
+    report = cast("dict[str, Any]", outcome.report)
+    assert [(m["name"], m["value"]) for m in report["measurements"] if not m["passed"]] == []
+    heard = {k["voice"]: k["sound"] for k in report["kit"]}
+    assert heard == {role: synth for role, (synth, _, _) in RAVING.items()}
+    if not bare:
+        return
+    for event in score.events(loaded):
+        stem, _ = audio.read(outcome.folder / "stems" / f"{event.voice}.wav")
+        first = round((event.time_s + 0.15) * RATE)  # past an attack, and a filter's opening
+        piece = audio.mono(stem[first : first + round(0.4 * RATE)])
+        wanted = sc.hz(event.pitch)
+        found = audio.pitch_hz(piece, RATE, wanted * 0.8, wanted * 1.25)
+        assert found is not None, event
+        assert 1200 * math.log2(found / wanted) == pytest.approx(0, abs=3), event
+
+
+# Recordings nobody here has, and what mph plays for each: a whole chord, one note of a
+# piano, and one note of a stab whose chord is the score's. The semitones over the note it
+# plays that must sound, and those that a chord of the synth's own would add.
+MISSING: dict[str, tuple[str, str, tuple[int, ...], tuple[int, ...]]] = {
+    "chord": ('role = "keys", root = "A4", chord = [-5, 0, 3]', "", (-5, 0, 3), (10,)),
+    "note": ('role = "keys", root = "C4"', "", (0,), (3, 7, 10)),
+    "stab": ('role = "stab", root = "F4"', "chord = [0, 3, 7]", (0, 3, 7), (6, 10, 14)),
+}
+
+
+@pytest.mark.req("REQ-BEN-25")
+@pytest.mark.req("REQ-BEN-18")
+def test_a_missing_recordings_synth_plays_its_notes_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every check passes, accents and aliasing among them, and the harmony is the recording's."""
+    voices = "".join(
+        f'[voices.{name}]\nnotes = "{" ".join(["A4"] * 16)}"\n'
+        'gate = "x - - - - - . . x - - - - - . ."\n'
+        'accent = ". . . . . . . . X . . . . . . ."\n'
+        f'{row}\nsound = {{ hash = "{"ab" * 32}", why = "gone", {sound} }}\n'
+        for name, (sound, row, _, _) in MISSING.items()
+    )
+    loaded = score.load_text(f'id = "BM-MISSING"\nbpm = 120\nbars = 1\n{voices}')
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run(loaded.id, cfg_for(tmp_path, rate=RATE), real, None)
+    report = cast("dict[str, Any]", outcome.report)
+    assert [(m["name"], m["value"]) for m in report["measurements"] if not m["passed"]] == []
+    for name, (_, _, sounding, silent) in MISSING.items():
+        stem, _ = audio.read(outcome.folder / "stems" / f"{name}.wav")
+        piece = audio.mono(stem[round(0.1 * RATE) : round(0.6 * RATE)])
+        spectrum = np.abs(np.fft.rfft(piece * np.hanning(len(piece))))
+        at = np.fft.rfftfreq(len(piece), 1 / RATE)
+
+        def level(steps: int, spectrum: Any = spectrum, at: Any = at) -> float:
+            near = abs(at / (440 * 2 ** (steps / 12)) - 1) < 0.012  # a fifth of a tone
+            return 20 * math.log10(spectrum[near].max())
+
+        loudest = max(level(steps) for steps in sounding)
+        assert min(level(steps) for steps in sounding) > loudest - 20, name
+        assert max(level(steps) for steps in silent) < loudest - 35, name
 
 
 # --- twisted (REQ-MIX-06, REQ-MIX-07, REQ-BEN-24, REQ-BEN-25) --------------------------------

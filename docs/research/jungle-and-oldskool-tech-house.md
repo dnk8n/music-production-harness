@@ -12,6 +12,8 @@ Dean asked for a jungle take of the breakbeat chop, "More varied chops and
 pitches, echoes, other effects... take the leaf out of the Jungle and Jungle
 Techno genre's book", and for a tech house pattern from the oldskool that is
 unlike the patterns mph already has (ideas 15 and 16, 2026-11-13).
+This page is about the drums alone. What the records put with them, the sub
+bass first, is in [How rave records were made](rave-production.md).
 
 ## How jungle treats a break
 

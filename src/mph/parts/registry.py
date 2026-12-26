@@ -57,6 +57,7 @@ KIND_KEYS: Mapping[str, frozenset[str]] = {
             "pitch",
             "reverse",
             "roll",
+            "soft",
             "velocities",
             "ramp",
             "humanise",

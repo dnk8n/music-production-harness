@@ -3,6 +3,7 @@ that chop one at their own tempo, with their own mix (REQ-BEN-07)."""
 
 from __future__ import annotations
 
+import math
 import sqlite3
 import tomllib
 from dataclasses import replace
@@ -40,6 +41,26 @@ pitch   = ". . . . . . . . . . . -5 . +2 +4 +7"
 reverse = ". . . . R . . . . . . . . . . ."
 roll    = ". . . . . . . . . . . . . 2 3 ."
 sound = { role = "break" }
+"""
+
+# The made-up break below cut to pads a millisecond before their hits: its first snare is
+# slice 1, its kick slice 2 and the snare of its second bar slice 9. Two of them are struck
+# softer, and all of it is tuned down.
+PADS = [(4, 6), (0, 2), (2, 4), (6, 8), (8, 10), (10, 12), (12, 15), (15, 16), (20, 22)]
+CUTS = [[round(max(at * 60 / 170 / 4 - 0.001, 0.0), 4) for at in pad] for pad in PADS]
+CUT = f"""
+id = "BM-PADS"
+title = "A break cut to pads"
+bpm = 165
+bars = 1
+
+[voices.break]
+chop    = "2 . 3 . 1 . 2 1 . 1 2 . 9 . 4 9"
+pitch   = ". . . . . . . . . . . . . . . +3"
+reverse = ". . . . . . . . . . . . . . R ."
+soft    = ". . . . . . . 9 . 12 . . . . . ."
+params = {{ tune = -2 }}
+sound = {{ role = "break", hash = "{THINK}", bpm = 170, cuts = {CUTS}, why = "a test" }}
 """
 
 # A break in order, with a jungle take at its own tempo and mix, in Renoise and
@@ -125,7 +146,7 @@ def test_chop_mistakes_are_reported() -> None:
         )
 
     steps = '"1 . . . . . . . . . . . . . . ."'
-    with pytest.raises(ScoreError, match="pitch, reverse and roll rows say how a chop plays"):
+    with pytest.raises(ScoreError, match="pitch, reverse, roll and soft rows say how a chop"):
         chop(f"slices = [1, 2]\npitch = {steps}")
     with pytest.raises(ScoreError, match="pitch marks step 2 of bar 1, where no slice starts"):
         chop(f'chop = {steps}\npitch = ". +3 . . . . . . . . . . . . . ."')
@@ -135,8 +156,10 @@ def test_chop_mistakes_are_reported() -> None:
         chop(f'chop = {steps}\nreverse = "X . . . . . . . . . . . . . . ."')
     with pytest.raises(ScoreError, match="strikes from 2 to 4"):
         chop(f'chop = {steps}\nroll = "5 . . . . . . . . . . . . . . ."')
-    with pytest.raises(ScoreError, match="a slice from 1 to 8"):
-        chop('chop = "9 . . . . . . . . . . . . . . ."')
+    with pytest.raises(ScoreError, match="dB quieter from 1 to 24"):
+        chop(f'chop = {steps}\nsoft = "25 . . . . . . . . . . . . . . ."')
+    with pytest.raises(ScoreError, match="a slice from 1 to 16"):
+        chop('chop = "17 . . . . . . . . . . . . . . ."')
     with pytest.raises(ScoreError, match="16 steps"):
         chop('chop = "1 . . ."')
     with pytest.raises(ScoreError, match="exactly one of grid, pulse, slices, chop"):
@@ -152,6 +175,61 @@ def test_chop_mistakes_are_reported() -> None:
             )
         )
     assert chop(f'chop = {steps}\nroll = "4 . . . . . . . . . . . . . . ."').voice("break").chop
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_a_break_cut_to_pads_plays_any_hit_of_its_recording_softer_or_as_it_is() -> None:
+    loaded = score.load_text(CUT)
+    assert loaded.voice("break").sound.cuts == tuple((a, b) for a, b in CUTS)
+    found = _break(loaded)
+    full = found[0].velocity
+    assert [(e.step, e.slice) for e in found if e.velocity < full] == [(7, 1), (9, 1)]
+    softer = [20 * math.log10(e.velocity / full) for e in found if e.velocity < full]
+    assert softer == pytest.approx([-9, -12], abs=0.01)
+    # The same hit at two strengths is one sound: only its pitch and direction change it.
+    assert len({e.kind for e in found}) == 6
+    # What a score says of its recording is in its hash only once it says it.
+    assert "cuts" not in score.recorded(score.load_text(CHOPPED).voice("break").sound)
+
+
+@pytest.mark.req("REQ-BEN-27")
+@pytest.mark.parametrize(
+    ("cuts", "said"),
+    [
+        ("[]", "cuts are 1 to 16 pieces"),
+        ("[[0.2, 0.1]]", "each .start, end. in seconds"),
+        ("[[0.1, 0.3], [0.2, 0.4]]", "none over another"),
+        ("[[-0.1, 0.3]]", "cuts are 1 to 16 pieces"),
+        ("[[0.1]]", "each .start, end. in seconds"),
+        ("[[0.0, 0.1]]", "voice break plays slice 9 of 1"),
+        (str([[n, n + 1] for n in range(17)]), "cuts are 1 to 16 pieces"),
+    ],
+)
+def test_mistakes_in_cuts_are_reported(cuts: str, said: str) -> None:
+    with pytest.raises(ScoreError, match=said):
+        score.load_text(CUT.replace(str(CUTS), cuts))
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_cuts_belong_to_a_pinned_recording_and_a_chop() -> None:
+    with pytest.raises(ScoreError, match="bpm and cuts are about a sound pinned by hash"):
+        score.load_text(CUT.replace(f'hash = "{THINK}", bpm = 170, ', ""))
+    rows = CUT[CUT.index("chop ") : CUT.index("params")]
+    with pytest.raises(ScoreError, match="voice break has cuts, so give it a chop"):
+        drum = CUT.replace(rows, f'grid = "{" ".join("x" * 16)}"\n')
+        score.load_text(drum.replace("bpm = 170, ", ""))
+    in_order = score.load_text(CUT.replace(rows, "slices = [1, 2, 9, 4]\n")).voice("break")
+    assert (in_order.last_slice, len(in_order.sound.cuts)) == (9, len(CUTS))
+    with pytest.raises(ScoreError, match="voice break plays slice 11 of 9"):
+        score.load_text(CUT.replace(rows, "slices = [1, 2, 11, 4]\n"))
+    # A variant that plays another break has none of the cuts, and one that changes
+    # something else about the sound keeps them. One with fewer is found on load.
+    others = "\n[variants.other.voices.break]\nsound = {{ {} }}\n"
+    for change, left in (('hash = "", why = ""', 0), ('why = "still"', len(CUTS))):
+        taken, _ = score.variant_of(score.load_text(CUT + others.format(change)), "other")
+        assert len(taken.voice("break").sound.cuts) == left
+    with pytest.raises(ScoreError, match="voice break plays slice 9 of 1"):
+        score.load_text(CUT + others.format("cuts = [[0.0, 0.1]]"))
 
 
 @pytest.mark.req("REQ-BEN-27")
@@ -284,6 +362,59 @@ def test_supercollider_plays_a_slice_faster_for_its_pitch_or_backwards_from_its_
     )
 
 
+def _choice(path: Path, *, cuts: bool) -> kit.Choice:
+    """The break a voice plays: the one its score pins, or another."""
+    found = kit.Choice("break", "mph_play1", "catalogue", path=str(path), bpm=170.0)
+    return replace(found, cuts=tuple((a, b) for a, b in CUTS)) if cuts else found
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_a_score_cuts_and_tunes_its_own_recording_and_slices_any_other_in_eighths(
+    tmp_path: Path,
+) -> None:
+    drum_break(tmp_path / "break.wav")
+    loaded = score.load_text(CUT)
+    slices, speed, rate = render._slicing(loaded, [_choice(tmp_path / "break.wav", cuts=True)])
+    assert [(s.start, s.frames) for s in slices] == [
+        (round(a * rate), round((b - a) * rate)) for a, b in CUTS
+    ]
+    assert speed == pytest.approx(165 / 170 * 2 ** (-2 / 12))  # to the tempo, then two semitones
+    # Another break: its first bar's eighths, and the same eight again from slice 9.
+    other, _, _ = render._slicing(loaded, [_choice(tmp_path / "break.wav", cuts=False)])
+    assert len(other) == 16 and other[:8] == other[8:]
+    eighth = 60 / 170 / 2 * rate
+    assert [s.start / eighth for s in other[:8]] == pytest.approx(list(range(8)), abs=0.1)
+
+
+@pytest.mark.req("REQ-BEN-27")
+@pytest.mark.req("REQ-BEN-16")
+def test_only_the_recording_a_score_pins_is_cut_where_it_says(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    catalogue_think(conn, tmp_path / "lib")
+    loaded = score.load_text(CUT)
+    (own,) = kit.choose(loaded, conn, tmp_path / "data")
+    assert own.digest == THINK and [list(pair) for pair in own.cuts] == CUTS
+    away = score.load_text(CUT.replace(THINK, "0" * 64))
+    (found,) = kit.choose(away, conn, tmp_path / "data")
+    assert found.digest == THINK and found.cuts == ()  # a search found it
+
+
+@pytest.mark.req("REQ-BEN-27")
+@pytest.mark.req("REQ-BEN-05")
+def test_mphs_own_drums_play_a_spare_hit_as_the_one_it_is_spare_for() -> None:
+    loaded = score.load_text(CUT)
+    plan = sc.Plan(loaded, [kit.Choice("break", "mph_break", "no catalogue")], 48000, Path("/d"))
+    started = [
+        dict(zip(m.args[4::2], m.args[5::2], strict=True))
+        for b in sc.build(plan, _break(loaded))
+        for m in b.messages
+        if m.address == "/s_new" and m.args[0] == "mph_break"
+    ]
+    played = [e.slice for e in _break(loaded)]
+    assert 9 in played and [a["slice"] for a in started] == [1 if n == 9 else n for n in played]
+
+
 # --- Renoise --------------------------------------------------------------------------
 
 
@@ -345,6 +476,33 @@ def test_renoise_plays_each_pitch_and_direction_on_a_copy_of_the_sliced_break() 
     # A slice followed by a rest is let go at its own end, as SuperCollider stops it.
     offs = [n for n in track["notes"] if n.get("off")]
     assert offs and all(n["line"] >= 0 for n in offs)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-16")
+@pytest.mark.req("REQ-BEN-27")
+def test_cuts_out_of_order_play_from_the_keys_renoise_gives_them(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    catalogue_think(conn, tmp_path / "lib")
+    loaded = score.load_text(CUT)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+    outcome = render.run(loaded.id, cfg, runner(), conn, home=home, clock=fake.clock())
+    track = fake.performed[0]["songs"][0]["tracks"][0]
+    rate = 44100
+    assert track["slices"] == sorted(round(a * rate) for a, _ in CUTS)  # as they lie in the file
+    notes = [n for n in track["notes"] if not n.get("off")]
+    place = {n: 1 + sorted(CUTS).index(pair) for n, pair in enumerate(CUTS, start=1)}
+    played = [(e.slice, e.shift, e.backwards) for e in _break(loaded)]
+    assert [n["slice"] for n in notes] == [
+        len(CUTS) + 1 - place[n] if backwards else place[n] for n, _, backwards in played
+    ]
+    assert [m["name"] for m in track["more"]] == ["break +3", "break reversed"]
+    assert _measured(outcome, "chops: break")["passed"]
+    assert outcome.passed and outcome.report["engine"] == "renoise"
 
 
 @pytest.mark.lua

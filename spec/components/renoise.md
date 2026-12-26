@@ -908,7 +908,9 @@ the break to the tempo. A reversed copy loads the loop's first bar
 backwards, which mph writes into the render's `work/` folder at the loop's
 own rate and bit depth, so nothing is converted (ADR-0003), and slices it
 where the slices end, so its first slice is slice 8 backwards and its last
-is slice 1. Each note plays its slice on the copy its pitch and direction
+is slice 1. Renoise numbers slices in the order they lie in, so where a score
+cuts its own (`cuts`) in another order, each note plays the one its number means.
+Each note plays its slice on the copy its pitch and direction
 call for. A roll's strikes are notes of their own, each on a line of its
 own (REQ-REN-06), and a note-off stops a slice at its own end where the
 next note comes later, as the SuperCollider take stops it.
@@ -926,6 +928,7 @@ next note comes later, as the SuperCollider take stops it.
   it can't follow a strike that a delay column moves.
 - **Verify:** test, with the fake Renoise (a chop's pitches and reversals
   each get a copy of the instrument, sliced and tuned, with each note on
-  the copy it calls for and a note-off where a slice ends before the next);
+  the copy it calls for and a note-off where a slice ends before the next;
+  a score's own cuts, out of order, each play from the key they lie on);
   measure on the Mac (REQ-BEN-27's comparison of each pitched and reversed
   slice with the recording, in the jungle take)

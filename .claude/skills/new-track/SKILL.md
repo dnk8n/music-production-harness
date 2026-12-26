@@ -79,9 +79,12 @@ Research it before writing a note: tempo, form and its section lengths,
 the kick and bass pattern, the other parts and their roles, typical
 sounds and how they move, the mix (what sits where, sends, sidechain) and
 how loud it's mastered. Use more than one source and prefer producers'
-own words and analyses of real tracks. Write what you found, with the
-sources, into the project's `README.md` under "What the genre asks", and
-say there which of mph's defaults it overrides and why.
+own words and analyses of real tracks, back to the records that started the
+style. Write what you found, with the sources, into the project's `README.md`
+under "What the genre asks", and say there which of mph's defaults it
+overrides and why. [docs/research/rave-production.md](../../../docs/research/rave-production.md)
+is what that looks like for rave, and holds what is needed for jungle,
+hardcore, bleep and early tech house.
 
 ## 4. Start from what mph knows
 
@@ -108,6 +111,11 @@ Why, and the genre's research overrides them only where it says otherwise:
   turning (REQ-BEN-24), words thrown into an echo (REQ-MIX-07), a chorus and a
   strip's width (REQ-MIX-08), a phaser, a drive and an echo that bends
   (REQ-MIX-06).
+- For breaks, sub bass and sampled chords: `examples/projects/rave-roots/`, with
+  its rules in `spec/tracks/rave-roots.md`. A live break cut to pads and played
+  again, whole or in pieces beside a second one (REQ-BEN-27), `mph_sub`,
+  `mph_reese`, `mph_rave`, `mph_hoover` and `mph_siren` (REQ-BEN-28), and a
+  recording of a whole chord played as a note (REQ-BEN-25).
 - [docs/research/warmth-and-depth.md](../../../docs/research/warmth-and-depth.md):
   why a good beat can still sound cold, and what fills it. A full section needs a
   bass under the kick, something held between the hits and something busy on top.

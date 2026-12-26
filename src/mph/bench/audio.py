@@ -611,18 +611,22 @@ def pitch_hz(signal: Audio, rate: int, low: float, high: float) -> float:
     return float(rate / (lags[best] + shift))
 
 
-def flatness(signal: Audio, rate: int, above_hz: float = FLATNESS_FROM_HZ) -> float:
+def flatness(
+    signal: Audio, rate: int, above_hz: float = FLATNESS_FROM_HZ, below_hz: float = np.inf
+) -> float:
     """Spectral flatness above ``above_hz`` over the first half second: the
     geometric over the arithmetic mean of the power spectrum. Near 0 for a
     tone (energy in a few sharp peaks), near 1 for white noise. A real hi-hat
-    sits around 0.1 to 0.2; a hat that whistles sits under 0.05."""
+    sits around 0.1 to 0.2; a hat that whistles sits under 0.05. ``below_hz``
+    leaves out a top that holds nothing, which would read as a tone's."""
     flat = mono(signal)[: round(FLATNESS_SPAN_S * rate)].astype(np.float64)
     if len(flat) < FLATNESS_MIN_FRAMES or not np.any(flat):
         return 1.0  # too short or silent to call tonal
     padded = np.zeros(max(FLATNESS_FFT, len(flat)))
     padded[: len(flat)] = flat * np.hanning(len(flat))
     power = np.abs(np.fft.rfft(padded)) ** 2
-    band = power[np.fft.rfftfreq(len(padded), 1 / rate) >= above_hz] + 1e-30
+    hz = np.fft.rfftfreq(len(padded), 1 / rate)
+    band = power[(hz >= above_hz) & (hz <= below_hz)] + 1e-30
     return float(np.exp(np.mean(np.log(band))) / np.mean(band))
 
 

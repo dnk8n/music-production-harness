@@ -81,7 +81,7 @@ LEGACY_MAIN = "main"  # the variant of renders from before takes were equal
 ENGINE_NAMES = ("renoise", "supercollider")
 STANDARD_TAKES = ("renoise", "supercollider", "synth-kit")  # REQ-BEN-07
 # What a score says of the recording it pins, which is true of no other one (REQ-BEN-16).
-PINNED_KEYS = ("from", "start", "root", "cents", "bpm")
+PINNED_KEYS = ("from", "start", "root", "cents", "chord", "bpm", "cuts")
 SOUND_KEYS = ("role", "words", "synth", "pick", "hash", "why", *PINNED_KEYS)
 # Where a pinned sound came from, as a source and its id there: "freesound 331047".
 SOURCE = re.compile(r"[a-z]+ [A-Za-z0-9][A-Za-z0-9._/-]*")
@@ -125,10 +125,12 @@ VOWELS = ("a", "e", "i", "o", "u")
 HUM = "m"  # a syllable of its own: a hum
 SYLLABLE = re.compile(rf"[{''.join(ONSETS)}]?[{''.join(VOWELS)}]|{HUM}")
 PHRASE_ROWS = frozenset({"gate", "notes", "accent", "slide", "syllables"})  # REQ-TRK-08
-CHOP_ROWS = ("chop", "pitch", "reverse", "roll")  # a chopped break's rows (REQ-BEN-27)
+CHOP_ROWS = ("chop", "pitch", "reverse", "roll", "soft")  # a chopped break's rows (REQ-BEN-27)
 CHOP_SLICES = 8  # the slices of a break's first bar a chop picks from
+MAX_CUTS = 16  # or the pieces a score cuts from a recording itself, at most
 MAX_SHIFT = 12  # semitones a chopped slice is pitched up or down, at most
 REVERSED = "R"  # in a reverse row: the slice plays backwards
+MAX_SOFT_DB = 24  # how much quieter a chopped slice is struck, at most
 ROLLS = (2, 3, 4)  # strikes a roll gives its sixteenth
 LIKE = "like"  # a declared variant that starts from another's changes (REQ-BEN-07)
 TEMPOS = (20.0, 400.0)  # a variant's own tempo, in BPM
@@ -164,7 +166,9 @@ class Sound:
     start: float = 0.0  # seconds into the recording that a pinned sound starts from
     root: str = ""  # the note a recording sounds at, for a melodic voice (REQ-BEN-25)
     cents: float = 0.0  # and how far above that note it is
+    chord: tuple[int, ...] = ()  # the notes it holds, in semitones from its root, if several
     bpm: float = 0.0  # a pinned break's own tempo, where the catalogue hasn't measured it
+    cuts: tuple[tuple[float, float], ...] = ()  # where a chop cuts it, in seconds (REQ-BEN-27)
 
 
 def recorded(sound: Sound) -> dict[str, Any]:
@@ -177,7 +181,7 @@ def recorded(sound: Sound) -> dict[str, Any]:
     found.pop("source")
     if not sound.hash:
         found.pop("hash")
-    for key in ("start", "root", "cents", "bpm"):
+    for key in ("start", "root", "cents", "chord", "bpm", "cuts"):
         if not found[key]:
             found.pop(key)
     return found
@@ -304,6 +308,7 @@ class Chop:
     pitch: str = ""  # semitones each is played up or down ("+3", "-5"), "." for none
     reverse: str = ""  # REVERSED where one plays backwards
     roll: str = ""  # 2 to 4 where one is struck that many times in its sixteenth
+    soft: str = ""  # how many dB quieter each is struck, "." for none
 
     def at(self, row: str, step: int) -> str:
         """A row's symbol on a step of the track, "." for a row the chop hasn't."""
@@ -352,6 +357,12 @@ class Voice:
     def chopped(self) -> bool:
         """True when it plays a break's slices: eight to a bar, or chopped (REQ-BEN-27)."""
         return bool(self.slices or self.chop)
+
+    @property
+    def last_slice(self) -> int:
+        """The highest numbered of a break's slices it plays, 0 for none."""
+        chopped = [s for bar in bars_of(self.chop.slices) for s in bar] if self.chop else []
+        return max((*self.slices, *(int(s) for s in chopped if s != ".")), default=0)
 
     @property
     def sings(self) -> bool:
@@ -778,21 +789,49 @@ def _sound(raw: dict[str, Any], where: str) -> Sound:
         start=float(raw.get("start", 0.0)),
         root=str(raw.get("root", "")),
         cents=float(raw.get("cents", 0.0)),
+        chord=_chord(where, raw["chord"]) if "chord" in raw else (),
         bpm=float(raw.get("bpm", 0.0)),
+        cuts=_cuts(raw["cuts"], where) if "cuts" in raw else (),
     )
     if found.hash:
         return _pinned(found, where)
-    if found.source or found.start or found.root or found.cents or found.bpm:
+    about = (found.source, found.start, found.root, found.cents, found.chord, found.bpm)
+    if any((*about, found.cuts)):
         raise ScoreError(
-            f"{where}: from, start, root, cents and bpm are about a sound pinned by hash"
+            f"{where}: from, start, root, cents, chord, bpm and cuts are about a sound pinned "
+            "by hash"
         )
     return found
 
 
+def _cuts(raw: object, where: str) -> tuple[tuple[float, float], ...]:
+    """The pieces a chop cuts from a recording, each [start, end] in seconds, slice 1
+    first and none over another (REQ-BEN-27): a sampler's pads, up to MAX_CUTS."""
+    pairs = raw if isinstance(raw, list | tuple) else []
+    if 1 <= len(pairs) <= MAX_CUTS and all(_is_piece(pair) for pair in pairs):
+        found = tuple((float(start), float(end)) for start, end in pairs)
+        edges = [0.0, *(edge for pair in sorted(found) for edge in pair)]
+        if edges == sorted(edges) and math.isfinite(edges[-1]):
+            return found
+    raise ScoreError(
+        f"{where}: cuts are 1 to {MAX_CUTS} pieces of the recording, each [start, end] in "
+        "seconds and none over another"
+    )
+
+
+def _is_piece(pair: object) -> bool:
+    """True for a [start, end] with something between them."""
+    match pair:
+        case [start, end]:
+            return _number(start) and _number(end) and start < end
+    return False
+
+
 def _sound_table(sound: Sound) -> dict[str, Any]:
     """A sound as a score writes it, for a variant to change part of."""
-    found = asdict(sound)
-    return {**{k: v for k, v in found.items() if k != "source"}, "from": sound.source}
+    found = {k: v for k, v in asdict(sound).items() if v or k not in ("chord", "cuts")}
+    found.pop("source")
+    return {**found, "from": sound.source}
 
 
 def changed_sound(own: Mapping[str, Any], change: Mapping[str, Any]) -> dict[str, Any]:
@@ -836,8 +875,8 @@ def _check_recording(found: Sound, where: str) -> None:
         )
     if found.root:
         midi(found.root)
-    elif found.cents:
-        raise ScoreError(f"{where}: cents is how far a recording is above its root: give one")
+    elif found.cents or found.chord:
+        raise ScoreError(f"{where}: cents and chord are counted from a recording's root: give one")
 
 
 def _grids(
@@ -860,7 +899,7 @@ def _chop(where: str, raw: Mapping[str, Any]) -> Chop:
     each checked and written back with single spaces."""
     if "chop" not in raw:
         raise ScoreError(
-            f"{where}: pitch, reverse and roll rows say how a chop plays, so give a chop"
+            f"{where}: pitch, reverse, roll and soft rows say how a chop plays, so give a chop"
         )
     rows = {key: _chop_row(where, key, str(raw[key])) for key in CHOP_ROWS if key in raw}
     slices = [s for bar in bars_of(rows["chop"]) for s in bar]
@@ -877,16 +916,18 @@ def _chop(where: str, raw: Mapping[str, Any]) -> Chop:
         pitch=rows.get("pitch", ""),
         reverse=rows.get("reverse", ""),
         roll=rows.get("roll", ""),
+        soft=rows.get("soft", ""),
     )
 
 
 def _chop_row(where: str, key: str, text: str) -> str:
     """One of a chop's rows: 16 symbols a bar, each a rest or what its row takes."""
     takes: dict[str, tuple[str, Callable[[str], bool]]] = {
-        "chop": (f"a slice from 1 to {CHOP_SLICES}", _is_slice),
+        "chop": (f"a slice from 1 to {MAX_CUTS}", _is_slice),
         "pitch": (f"semitones up to {MAX_SHIFT} either way, like +3 or -5", _is_shift),
         "reverse": (f"{REVERSED} to play it backwards", lambda s: s == REVERSED),
         "roll": (f"strikes from {ROLLS[0]} to {ROLLS[-1]}", lambda s: s in {str(n) for n in ROLLS}),
+        "soft": (f"dB quieter from 1 to {MAX_SOFT_DB}", _is_soft),
     }
     what, fits = takes[key]
     bars = bars_of(text)
@@ -900,7 +941,11 @@ def _chop_row(where: str, key: str, text: str) -> str:
 
 
 def _is_slice(symbol: str) -> bool:
-    return symbol.isdigit() and 1 <= int(symbol) <= CHOP_SLICES
+    return symbol.isdigit() and 1 <= int(symbol) <= MAX_CUTS
+
+
+def _is_soft(symbol: str) -> bool:
+    return symbol.isdigit() and 1 <= int(symbol) <= MAX_SOFT_DB
 
 
 def _is_shift(symbol: str) -> bool:
@@ -908,6 +953,18 @@ def _is_shift(symbol: str) -> bool:
         return symbol.lstrip("+-").isdigit() and 0 < abs(int(symbol)) <= MAX_SHIFT
     except ValueError:
         return False
+
+
+def _check_slices(score: Score, voice: Voice) -> None:
+    """A break plays no more pieces than the score cuts from its recording. In any other,
+    slices 9 to 16 are its eighths again (REQ-BEN-27)."""
+    pieces = len(voice.sound.cuts)
+    if pieces and not voice.chopped:
+        raise ScoreError(f"{score.id}: voice {voice.name} has cuts, so give it a chop")
+    if pieces and voice.last_slice > pieces:
+        raise ScoreError(
+            f"{score.id}: voice {voice.name} plays slice {voice.last_slice} of {pieces}"
+        )
 
 
 def _check_rolls(score: Score, voice: Voice) -> None:
@@ -943,7 +1000,7 @@ def _variant_chops(
         rows: dict[str, Any] = {}
         if own.chop is not None:
             rows = {"chop": own.chop.slices, "pitch": own.chop.pitch}
-            rows |= {"reverse": own.chop.reverse, "roll": own.chop.roll}
+            rows |= {"reverse": own.chop.reverse, "roll": own.chop.roll, "soft": own.chop.soft}
             rows = {k: v for k, v in rows.items() if v}
         rows |= {key: change[key] for key in CHOP_ROWS if key in change}
         found.append((voice, _chop(where, rows)))
@@ -1143,18 +1200,19 @@ def _clip_voice(voice: Voice) -> Voice:
     return voice
 
 
-def _chord(name: str, raw: object) -> tuple[int, ...]:
-    """A chord shape: semitones above each note (REQ-BEN-18)."""
-    shape = raw if isinstance(raw, list) else []
+def _chord(where: str, raw: object) -> tuple[int, ...]:
+    """A chord shape: semitones above each note (REQ-BEN-18), or above the root of a
+    recording that holds it (REQ-BEN-25)."""
+    shape = raw if isinstance(raw, list | tuple) else []
     low, high = CHORD_RANGE
     whole = all(isinstance(n, int) and not isinstance(n, bool) for n in shape)
     if not 1 <= len(shape) <= MAX_CHORD or not whole or len(set(shape)) != len(shape):
         raise ScoreError(
-            f"voice {name}: chord lists 1 to {MAX_CHORD} different semitones above each "
+            f"{where}: chord lists 1 to {MAX_CHORD} different semitones above each "
             "note, like [0, 3, 7, 10]"
         )
     if not all(low <= n <= high for n in shape):
-        raise ScoreError(f"voice {name}: a chord's notes are {low} to {high} semitones away")
+        raise ScoreError(f"{where}: a chord's notes are {low} to {high} semitones away")
     return tuple(int(n) for n in shape)
 
 
@@ -1401,7 +1459,7 @@ def _voice(name: str, raw: dict[str, Any]) -> Voice:
         params=_params(raw.get("params", {}), f"voice {name}, params"),
         clips=_clips(name, raw["clips"]) if "clips" in raw else (),
         bar_one_s=float(raw.get("bar_one_s", 0.0)),
-        chord=_chord(name, raw["chord"]) if "chord" in raw else (),
+        chord=_chord(f"voice {name}", raw["chord"]) if "chord" in raw else (),
         cues=_voice_cues(name, raw["cues"]) if "cues" in raw else (),
         strip=_strip(name, raw),
         syllables=_tokens(raw.get("syllables", "")),
@@ -1780,12 +1838,19 @@ def parse(raw: dict[str, Any]) -> Score:
         raise ScoreError(f"{score.id}: swing must be from 0.5 (straight) to under 1")
     for voice in voices:
         _check_chokes(score, voice)
+        _check_slices(score, voice)
         _check_rolls(score, voice)
     _check_ducked(score)
     arranged = _arranged(score)
-    for variant in (v for v in declared if v.chops or v.bpm is not None or v.mixes):
+    for variant in (v for v in declared if _retold(v)):
         variant_of(arranged, variant.name)  # a mistake is reported on load
     return arranged
+
+
+def _retold(variant: Variant) -> bool:
+    """True for a variant whose own rows, tempo, mix or cuts can be wrong for the score."""
+    cut = any(sound.cuts for _, sound in variant.sounds)
+    return bool(variant.chops or variant.mixes or cut) or variant.bpm is not None
 
 
 def _flag(raw: object, key: str, score_id: str) -> bool:
@@ -2347,6 +2412,11 @@ def _beats(score: Score, index: int, voice: Voice) -> list[Event]:
     return _chopped(score, voice, found) if voice.chop else found
 
 
+def _softer(velocity: float, by_db: int) -> float:
+    """A strike's velocity, so many dB quieter; the same number for none."""
+    return round(velocity * 10 ** (-by_db / 20), 4) if by_db else velocity
+
+
 def _chopped(score: Score, voice: Voice, found: list[Event]) -> list[Event]:
     """Each chopped slice with its pitch and direction, and after it the rest
     of its roll's strikes, evenly through its sixteenth (REQ-BEN-27). A strike
@@ -2356,8 +2426,10 @@ def _chopped(score: Score, voice: Voice, found: list[Event]) -> list[Event]:
     out = []
     for event in found:
         shift = chop.at(chop.pitch, event.step)
+        soft = chop.at(chop.soft, event.step)
         played = replace(
             event,
+            velocity=_softer(event.velocity, 0 if soft == "." else int(soft)),
             shift=0 if shift == "." else int(shift),
             backwards=chop.at(chop.reverse, event.step) == REVERSED,
         )
@@ -2767,5 +2839,6 @@ def _variant_checked(score: Score, changed: Score, variant: Variant) -> Score:
             raise ScoreError(f"{where} gives the score a mix, and it has one of its own")
         _check_mix(changed)
     for voice in changed.voices:
+        _check_slices(changed, voice)
         _check_rolls(changed, voice)
     return changed

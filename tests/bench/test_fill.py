@@ -48,9 +48,9 @@ bars = 1
 [voices.kick]
 grid = "x . . . x . . . x . . . x . . ."
 sound = {{ role = "kick"{words} }}
-[voices.crash]
+[voices.block]
 grid = "x . . . . . . . . . . . . . . ."
-sound = {{ role = "crash" }}
+sound = {{ role = "perc" }}
 [voices.pad]
 notes = "C3 - - - - - - - - - - - - - - -"
 gate  = "x  - - - - - - - - - - - - - - ."
@@ -192,7 +192,7 @@ def test_the_plan_lists_what_the_catalogue_lacks(tmp_path: Path) -> None:
     try:
         bare = fill.plan(loaded, conn, tmp_path / "data")
         assert (bare.voices, bare.synths, bare.covered, bare.missing) == (3, 1, 0, 2)
-        crash, kick = bare.needs
+        kick, block = bare.needs
         assert (kick.role, kick.form, kick.meanwhile, kick.query) == (
             "kick",
             "oneshot",
@@ -200,12 +200,12 @@ def test_the_plan_lists_what_the_catalogue_lacks(tmp_path: Path) -> None:
             "kick drum",
         )
         assert kick.voices == ("BM-GRV-00 kick",)
-        assert (crash.meanwhile, crash.query) == ("", "crash cymbal")  # no synth stands in
-        assert crash.filters == ("duration:[0 TO 5]",)
+        assert (block.meanwhile, block.query) == ("", "percussion")  # no synth stands in
+        assert block.filters == ("duration:[0 TO 5]",)
         add_sample(conn, tmp_path / "lib", "Kick.wav", [("role", "kick")])
         found = fill.plan(loaded, conn, tmp_path / "data")
-        assert [n.role for n in found.needs] == ["crash"] and found.covered == 1
-        assert json.loads(json.dumps(found.to_dict()))["needs"][0]["query"] == "crash cymbal"
+        assert [n.role for n in found.needs] == ["perc"] and found.covered == 1
+        assert json.loads(json.dumps(found.to_dict()))["needs"][0]["query"] == "percussion"
     finally:
         conn.close()
     assert len(fill.plan(loaded, None, tmp_path).needs) == 2  # no catalogue at all
@@ -253,7 +253,7 @@ def test_a_sound_the_score_names_is_listed_by_its_id_not_searched_for(tmp_path: 
         found = fill.plan(loaded, conn, tmp_path / "data")
     finally:
         conn.close()
-    assert [n.role for n in found.needs] == ["crash"]
+    assert [n.role for n in found.needs] == ["perc"]
     assert found.named == (fill.Named("freesound", "7", ("BM-GRV-00 kick",), "mph_kick"),)
     assert (found.covered, found.missing) == (0, 2)  # another kick isn't the one it names
     assert json.loads(json.dumps(found.to_dict()))["named"] == [
@@ -293,11 +293,11 @@ def test_fill_fetches_the_named_sounds_by_id_in_one_search(
     calls, analyse = analysed_as("oneshot")
     store = FakeStore(dict(KEYS))
     assert fill_run(cfg, "--yes", "--limit", "1", store=store, http=http, analyse=analyse) == 1
-    named, crash = [parse_qs(urlsplit(url).query, keep_blank_values=True) for url in http.gets]
+    named, block = [parse_qs(urlsplit(url).query, keep_blank_values=True) for url in http.gets]
     assert named["query"] == [""] and "id:(7 OR 8)" in named["filter"][0]
     assert '"Creative Commons 0" OR "Attribution"' in named["filter"][0]  # only free ones
     assert "duration" not in named["filter"][0]  # it is the sound, however long
-    assert crash["query"] == ["crash cymbal"]
+    assert block["query"] == ["percussion"]
     out = capsys.readouterr().out
     assert "the ones the scores name: 1 found, 0 failed" in out
     assert "still missing: freesound 8" in out and "still missing: freesound 7" not in out
@@ -317,8 +317,8 @@ def test_a_sound_named_at_one_source_isnt_looked_for_at_another(
     mine = tmp_path / "mine"
     folder = groove(mine, NAMED.format(7))
     text = (folder / "BM-GRV-00.toml").read_text()
-    crash = text.index("[voices.crash]")
-    (folder / "BM-GRV-00.toml").write_text(text[:crash] + text[text.index("[voices.pad]") :])
+    block = text.index("[voices.block]")
+    (folder / "BM-GRV-00.toml").write_text(text[:block] + text[text.index("[voices.pad]") :])
     cfg = cfg_with(tmp_path, {"projects": {"examples": False, "folders": [str(mine)]}})
     http = FakeHttp()
     assert fill_run(cfg, "--from", "archive", http=http) == 0
@@ -343,7 +343,7 @@ def test_fill_lists_first_and_downloads_nothing_without_yes(
     out = capsys.readouterr().out
     assert "3 voices in 1 benchmarks: 1 are synths on purpose, 0 have a sound" in out
     assert '"kick drum", plays mph_kick meanwhile: BM-GRV-00 kick' in out
-    assert '"crash cymbal", can\'t render: BM-GRV-00 crash' in out
+    assert '"percussion", can\'t render: BM-GRV-00 block' in out
     assert "no catalogue yet" in out and "add --yes" in out
     db.connect(tmp_path / "data" / db.FILENAME).close()
     assert fill_run(cfg, http=http) == 0
@@ -363,7 +363,7 @@ def test_fill_takes_free_previews_labels_and_analyses_them(
     store = FakeStore(dict(KEYS))  # keys, but no sign-in: previews
     assert fill_run(cfg, "--yes", "--limit", "1", store=store, http=http, analyse=analyse) == 0
     asked = [parse_qs(urlsplit(url).query) for url in http.gets]
-    assert [a["query"][0] for a in asked] == ["crash cymbal", "kick drum"]
+    assert [a["query"][0] for a in asked] == ["kick drum", "percussion"]
     assert all('"Creative Commons 0" OR "Attribution"' in a["filter"][0] for a in asked)
     assert all("duration:[0 TO 5]" in a["filter"][0] for a in asked)
     assert all("type:" not in a["filter"][0] for a in asked)  # previews are all OGG
@@ -372,7 +372,7 @@ def test_fill_takes_free_previews_labels_and_analyses_them(
     conn = db.connect(tmp_path / "data" / db.FILENAME)
     try:
         roles = {r[0] for r in conn.execute("SELECT value FROM tag WHERE name = 'role'")}
-        assert {"kick", "crash"} <= roles  # what it was found for, both times
+        assert {"kick", "perc"} <= roles  # what it was found for, both times
         assert conn.execute("SELECT licence FROM download").fetchone()[0] == "cc0"
     finally:
         conn.close()

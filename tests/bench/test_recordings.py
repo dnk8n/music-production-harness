@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import soundfile
 
 from mph.bench import audio, kit, render, sc, score
 from mph.catalogue import db
@@ -107,7 +108,10 @@ def test_a_tune_without_its_recording_plays_a_synth_and_never_searches(
         ("pick = 1", "needs its root, the note it sounds at"),
         ('root = "H5"', "not a note: 'H5'"),
         ('root = "C5", cents = 140', "up to 100 either way"),
-        ("cents = 20", "cents is how far a recording is above its root: give one"),
+        ("cents = 20", "cents and chord are counted from a recording's root: give one"),
+        ("chord = [0, 3, 7]", "cents and chord are counted from a recording's root: give one"),
+        ('root = "C5", chord = [0, 0]', "chord lists 1 to 8 different semitones"),
+        ('root = "C5", chord = [0, 40]', "a chord's notes are -24 to 36 semitones away"),
         ('root = "C5", start = -1', "start is seconds from 0"),
         ('root = "C5", start = inf', "start is seconds from 0"),
         ('root = "C5", cents = nan', "up to 100 either way"),
@@ -139,6 +143,39 @@ def test_a_take_with_another_recording_says_which_note_that_one_is() -> None:
     low, _ = score.variant_of(score.load_text(f'{TUNE}{take}root = "A4"\n'), "low")
     # In tune as it is: it isn't the first one that was 8 cents sharp.
     assert low.voice("kalimba").sound == score.Sound("kalimba", hash=OTHER, why="it", root="A4")
+
+
+@pytest.mark.req("REQ-BEN-25")
+def test_a_recorded_chord_that_isnt_here_is_played_note_by_note(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    here = add_sample(conn, tmp_path / "lib", "A minor.wav", [], freq=440)
+    for shape, digest, sound, chord in (
+        ("", here, {"synthdef": "mph_sampler1"}, ()),  # the recording is the chord
+        ("", GONE, {"synthdef": "mph_keys", "params": {"chord": 0.0}}, (-5, 0, 3)),
+        ("chord = [0, 12]", GONE, {"synthdef": "mph_keys"}, (-5, 0, 3, 7, 12, 15)),
+    ):
+        pin = f'hash = "{digest}", why = "it", root = "A4", chord = [-5, 0, 3]'
+        text = TUNE.replace("kalimba", "keys").replace("params", f"{shape}\nparams")
+        loaded = score.load_text(f'{text}sound = {{ role = "keys", {pin} }}\n')
+        choices = kit.choose(loaded, conn, tmp_path / "data")
+        assert {key: getattr(choices[0], key) for key in sound} == sound
+        setup, *_ = render.prepare(cfg_for(tmp_path), runner(), loaded, choices, "supercollider")
+        assert setup.score.voice("keys").chord == chord
+    assert score.recorded(loaded.voice("keys").sound)["chord"] == (-5, 0, 3)  # it's in the hash
+
+
+@pytest.mark.req("REQ-BEN-25")
+def test_a_synth_in_place_of_a_stab_leaves_the_chord_to_the_score(tmp_path: Path) -> None:
+    """Mph's rave stab is a chord by itself, so it plays one note where the score has
+    the others; a voice that asks for it by name, or has no recording, gets it whole."""
+    text = TUNE.replace("kalimba", "stab").replace("params", "chord = [0, 3, 7]\nparams")
+    pinned = f'role = "stab", hash = "{GONE}", why = "one note", root = "F4"'
+    for sound, alone in ((pinned, {"chord": 0.0}), ('role = "stab"', {})):
+        loaded = score.load_text(f"{text}sound = {{ {sound} }}\n")
+        choices = kit.choose(loaded, None, tmp_path)
+        assert (choices[0].synthdef, choices[0].params) == ("mph_rave", alone)
+        assert kit.voiced(loaded, choices) == loaded
 
 
 @pytest.mark.req("REQ-BEN-25")
@@ -211,6 +248,50 @@ def test_a_pinned_sound_can_start_partway_into_its_recording(
         monkeypatch.setattr(render, "load", lambda _, late=late: late)
         with pytest.raises(sc.RenderError, match=r"starts 3.00 s into .* which is only 1.00 s"):
             render.run(late.id, cfg_for(tmp_path), runner(), conn, engine="supercollider")
+
+
+@pytest.mark.req("REQ-BEN-16")
+@pytest.mark.req("REQ-BEN-05")
+def test_a_cymbal_is_judged_by_the_part_of_its_recording_that_plays(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    """Rave roots' crash ends a drum fill, and the fill opens with something that rings."""
+    name = "A fill and a crash.wav"
+    fill = add_sample(conn, tmp_path / "lib", name, [("role", "crash")], seconds=2.0)
+    fetched(conn, fill, "478554")
+    second = np.arange(RATE) / RATE
+    rings = 0.5 * np.sin(2 * np.pi * 9000 * second)
+    hisses = np.random.default_rng(1).uniform(-0.5, 0.5, RATE)
+
+    def crash(recording: list[np.ndarray], digest: str) -> kit.Choice:
+        soundfile.write(str(tmp_path / "lib" / name), np.concatenate(recording), RATE)
+        pin = f'hash = "{digest}", from = "freesound 478554", why = "it", start = 1.0'
+        loaded = score.load_text(f'{SHOUT}sound = {{ role = "crash", {pin} }}\n')
+        (choice,) = kit.choose(loaded, conn, tmp_path / "data")
+        return choice
+
+    heard = crash([rings, hisses], fill)
+    assert (heard.reason, heard.params["start"]) == ("picked: it", RATE)
+    # One that rings where it starts is turned down, and the search that follows doesn't
+    # play the recording from its beginning, whichever file of it is here.
+    for digest in (fill, GONE):
+        turned_down = crash([hisses, rings], digest)
+        assert not turned_down.is_sample
+        assert turned_down.reason.endswith("whistles rather than hisses")
+
+
+@pytest.mark.req("REQ-BEN-05")
+def test_a_preview_of_a_cymbal_is_judged_as_high_as_it_holds_sound(tmp_path: Path) -> None:
+    """A lossy file is empty near the top, and that emptiness read as a whistle."""
+    hiss = np.fft.rfft(np.random.default_rng(1).uniform(-0.5, 0.5, RATE))
+    hiss[np.fft.rfftfreq(RATE, 1 / RATE) > 17000] = 0
+    crash = np.fft.irfft(hiss)
+    ring = 0.5 * np.sin(2 * np.pi * 9000 * np.arange(RATE) / RATE)
+    for name, sound in (("crash.ogg", crash), ("ring.ogg", ring)):
+        soundfile.write(str(tmp_path / name), sound, RATE, format="OGG", subtype="VORBIS")
+    assert audio.flatness(crash[:, None].astype(np.float32), RATE) < kit.TONAL_FLATNESS
+    assert not kit.tonal(tmp_path / "crash.ogg")
+    assert kit.tonal(tmp_path / "ring.ogg")
 
 
 @pytest.mark.req("REQ-BEN-24")

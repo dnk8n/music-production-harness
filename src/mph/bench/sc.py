@@ -55,7 +55,17 @@ from mph.bench.scmix import (
     VOICES_GROUP,
     Layout,
 )
-from mph.bench.score import HUM, MAX_CHORD, ONSETS, VOWELS, Event, Score, Voice, clip_start_s
+from mph.bench.score import (
+    CHOP_SLICES,
+    HUM,
+    MAX_CHORD,
+    ONSETS,
+    VOWELS,
+    Event,
+    Score,
+    Voice,
+    clip_start_s,
+)
 from mph.components import SC_APP
 from mph.proc import Runner
 
@@ -256,8 +266,8 @@ def _hit_args(
     for name, value in sorted({**params, **dict(event.knobs)}.items()):
         args += [name, float(value)]
     if not choice.is_sample:
-        if event.slice:  # a break mph plays itself (REQ-BEN-05)
-            args += ["slice", event.slice, "step", plan.score.step_s]
+        if event.slice:  # a break mph plays itself, whose ninth slice is its first again
+            args += ["slice", (event.slice - 1) % CHOP_SLICES + 1, "step", plan.score.step_s]
         return [*args, "seed", plan.seed(index), "rid", rid]
     args += ["buf", index]
     if event.clip:

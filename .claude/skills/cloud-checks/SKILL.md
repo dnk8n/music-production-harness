@@ -123,19 +123,43 @@ bundle's README says.
   choke check took 17 minutes of a whole track until it cut before mixing
   to mono).
 
-- Recordings from Freesound can be tried here without keys: a sound's preview is
-  at `cdn.freesound.org` once the environment allows that host, and a data folder
-  whose catalogue holds it by its hash plays it. Previews are lossy, so the part is
-  pinned to the original's hash once the Mac has fetched it, after checking that
-  its start and level still hold.
-- To let Dean hear a take while the Mac is out of reach, render it here and share it
-  as an MP3 in the thread (2026-12-26). Where a take pins one of Dean's samples, a
-  scratch data folder can hold a free recording under that hash instead: catalogue what
-  the file really is, since a stereo break catalogued as mono plays its left side
-  alone, and tell Dean what stands in for what. A block lasts seconds, so play it round
-  a few times, each round's tail ringing over the next, bring the takes to one loudness
-  with gain alone, and measure the MP3 once it is written. A real recording is also a
-  check of its own: this one showed where mph cut a chop's slices (REQ-BEN-27).
+- Recordings from Freesound can be played here without keys: a sound's preview is
+  at `cdn.freesound.org` once the environment allows that host. The address on the
+  sound's page has two numbers, the sound's and its uploader's, and that is all it takes:
+
+  ```sh
+  uv run python scripts/freesound_previews.py SCRATCH/data 50722_179538 86660_14771:cc-by
+  printf '[paths]\ndata_dir = "SCRATCH/data"\n' > SCRATCH/config.toml
+  uv run mph --config SCRATCH/config.toml bench render BM-RAVE-01 --variant supercollider
+  ```
+
+  A score that says a sound came `from = "freesound 50722"` then plays it, whichever file
+  of it the score pins. Give the licence its page says. Previews are lossy, so once the Mac
+  has fetched the originals, check that each `start` and level still holds and pin those.
+- To let Dean hear work while the Mac is out of reach, render it here and share it in the
+  thread. What Dean wants is a finished track for a club, with its sub bass and everything
+  that goes with it, mastered: two patterns alone, as MP3s balanced for a phone, got "These
+  don't cut it" (2026-12-26). Before sharing a render:
+  - Read what it played, not only its checks. Each voice is listed with its sound: one the
+    score pins says `picked`, and anything else says what plays instead and why. Two tracks
+    went to Dean without their crash because nobody read that line.
+  - Read its `shape` (REQ-MST-11). It had called both patterns empty, one thin and the other
+    narrow, before Dean did.
+  - Put it beside a master Dean loves, in numbers. A sound tagger is a second ear: YAMNet
+    heard "Video game music" in strings stretched too far, and leaving out one stem at a
+    time showed which it meant. It runs outside the repo's own environment, with
+    `uv run --no-project --with ai-edge-litert`, on 0.98 s of mono at 16 kHz at a time;
+    `storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/latest/yamnet.tflite`
+    is 4 MB, with the 521 names zipped inside it.
+  - Share the master as a FLAC, checked bit for bit, and as a 320 kbps MP3 whose own true
+    peak has been measured, since encoding raises it. Put the credits in both files' tags.
+    The project's shared folder adds a tag of its own to a media file, so compare the
+    decoded sound (`ffmpeg -i FILE -map 0:a -c:a pcm_s24le -f md5 -`), not the bytes.
+  - Say what was judged by measurement and not by ear, and what stands in for what.
+- A real recording is a check of its own: the first live kit chopped here showed where mph cut
+  a chop's slices (REQ-BEN-27). To stand one in for a sample of Dean's, catalogue it under that
+  hash in a scratch data folder, as what the file really is: a stereo break catalogued as mono
+  plays its left side alone.
 - Setart runs here for real: `uv run mph cover BM-ID` fetches it from GitHub into the
   data folder and draws six covers in about ten seconds, and `[artwork] ref = "BRANCH"` in a
   scratch config tries a branch of it. Don't use `--offer` here: it opens a pull request on

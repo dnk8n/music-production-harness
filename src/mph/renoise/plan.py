@@ -180,7 +180,9 @@ class Track:
     sample: str  # the sound file Renoise loads (read in place, never written)
     gain: float  # linear, on the sample's volume (REQ-BEN-09), or the plug-in's
     semitones: float = 0.0  # pitch change, e.g. to fit a break to the tempo
-    slices: tuple[int, ...] = ()  # slice start frames in the sample
+    slices: tuple[int, ...] = ()  # slice start frames in the sample, rising
+    # Which of those each of a chop's slices is, from 1, where its cuts aren't in order.
+    numbers: tuple[int, ...] = ()
     # A clip voice's (file, name), one sample each; None for any other voice.
     clips: tuple[tuple[str, str], ...] | None = None
     synth: Synth | None = None  # a melodic voice's sampled synth
@@ -374,11 +376,12 @@ def _offs(score: Score, events: Sequence[Event], name: str) -> list[float]:
 def _sliced(event: Event, track: Track | None) -> dict[str, Data]:
     """Which slice a note plays, and on which of a chopped break's copies, from
     1 (REQ-REN-16): a copy backwards has its slices the other way round."""
+    number = track.numbers[event.slice - 1] if track and track.numbers else event.slice
     copies = [(c.shift, c.backwards) for c in track.copies] if track else []
     if (event.shift, event.backwards) not in copies or track is None:
-        return {"slice": event.slice}
+        return {"slice": number}
     sound = copies.index((event.shift, event.backwards)) + 1
-    number = len(track.slices) + 1 - event.slice if event.backwards else event.slice
+    number = len(track.slices) + 1 - number if event.backwards else number
     return {"slice": number, "sound": sound}
 
 

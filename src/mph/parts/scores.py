@@ -23,7 +23,7 @@ from mph.parts.registry import FORM, MIX, PATTERN, SOUND, Part, PartError
 HIT_SYNTH = "mph_rim"  # an unpitched stand-in for a role kit.SYNTHS hasn't got
 NOTE_SYNTH = "mph_pad"  # a pitched stand-in
 PULSE = "X . . . X . . . X . . . X . . ."  # a stand-in pattern for an unpitched sound
-SLICES = {"slices": [1, 2, 3, 4, 5, 6, 7, 8]}  # and for a break
+SLICES = 8  # and for a break: its first slices in order
 THROWN = {"kind": "delay", "beats": 0.75}  # what a pattern throws to, whatever its track has
 NOTES = {"notes": "C3 - - - G3 - - - C3 - - - D#3 - - -", "gate": "x - - . x - - . x - - . x - - ."}
 
@@ -52,7 +52,8 @@ def raw_score(part: Part) -> dict[str, Any]:
     elif part.kind == SOUND:
         if "renoise" in body:  # it ducks only where a mix has a sidechain
             body["renoise"] = {k: v for k, v in body["renoise"].items() if k != "ducked"}
-        plays = SLICES if body["sound"].get("bpm") else _stand_in_notes(part.pitched)
+        found = body["sound"]
+        plays = _slices(found) if found.get("bpm") else _stand_in_notes(part.pitched)
         raw["voices"] = {part.role: {**body, **plays}}
     elif part.kind == MIX:
         strips = body.pop("voices", {})
@@ -79,6 +80,11 @@ def stand_in_sound(role: str, *, pitched: bool) -> dict[str, str]:
     if pitched:
         return {"synth": NOTE_SYNTH}
     return {"role": role, "synth": kit.AUTO if role in kit.SYNTHS else HIT_SYNTH}
+
+
+def _slices(sound: Mapping[str, Any]) -> dict[str, Any]:
+    """A break's eighths, or as many of the pieces its score cuts (REQ-BEN-27)."""
+    return {"slices": list(range(1, min(len(sound.get("cuts", ())) or SLICES, SLICES) + 1))}
 
 
 def _stand_in_notes(pitched: bool) -> dict[str, str]:

@@ -54,3 +54,8 @@ the report.
   Mac could render them, and got them as MP3s made in the cloud: the roller
   on mph's own drums, and the jungle take chopping Acid clave's live kit
   instead of the Think break.
+- 2026-12-26, having heard both: "These don't cut it." Dean asked for the
+  history first, then sub bass and other sounds with them, for a club, and
+  mastered. Both ideas were made again as whole tracks, in
+  [Rave roots](../rave-roots/README.md). Here they stay patterns, to learn
+  the chop and the shuffle from.

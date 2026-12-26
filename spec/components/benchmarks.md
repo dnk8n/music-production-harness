@@ -95,8 +95,9 @@ A voice asks the catalogue for a sound by role and words (e.g. a `kick`
 one-shot matching "909"), and takes the best match. For noise-like roles
 (hats, shakers, cymbals) it passes over tonal sounds: those whose spectral
 flatness above 2 kHz is under 0.05, so they ring at a few sharp pitches
-rather than hiss. It takes a tonal one only when nothing else matches, and
-the report says how many it passed over. A voice with no match,
+rather than hiss. A lossy file, such as a Freesound preview, is judged up to
+16 kHz, since it holds nothing near the top. It takes a tonal one only when
+nothing else matches, and the report says how many it passed over. A voice with no match,
 or one the score marks as synth, uses a SuperCollider drum voice instead. A
 voice can instead pin one exact catalogue sound by its hash (REQ-BEN-16). The
 report names every sound used, with its hash and licence, and the score hash
@@ -112,7 +113,9 @@ markers, so that take says it needs a loop and doesn't render.
   benchmarks for one jarring hat (BHG2_Analogue_Hat_17, flatness 0.009,
   sharp peaks at 7.6, 8.9 and 10.1 kHz), where real hats measured 0.11 to
   0.17. Level matching can't fix a whistle, and EQ can't turn one into a
-  hiss, so the fix is in the choosing. A break was the one drum with nothing
+  hiss, so the fix is in the choosing. An empty top reads as a whistle too:
+  the preview of a real crash measured 0.007 up to 24 kHz and 0.17 up to 16,
+  so every cymbal from Freesound was being passed over (2026-12-26). A break was the one drum with nothing
   to stand in for it, so without a sound library a score with one didn't
   render at all, and an assembled track couldn't have one (2026-12-22).
 - **Verify:** test
@@ -512,11 +515,15 @@ A pinned sound can say more about its recording:
   does the reason, since neither is heard.
 - `start`: how many seconds into the recording the sound starts, such as one
   word of a spoken line, or past the silence before a note. It fades in over
-  1 ms so it doesn't click, and its level is measured from there on.
+  1 ms so it doesn't click, its level is measured from there on, and a cymbal
+  is judged by its hiss (REQ-BEN-05) from there too. A search that looks for
+  something in its place never plays the same recording from its beginning,
+  which is another sound.
 - `bpm`: a break's own tempo, which its slices are cut by and sped up from,
   for a loop the catalogue hasn't measured or has read at half its speed.
 - `root` and `cents`: the note it sounds at, for a voice that plays notes on
-  it (REQ-BEN-25).
+  it, and `chord`: the notes it holds, where it is a whole chord (REQ-BEN-25).
+- `cuts`: the pieces of it a chop plays (REQ-BEN-27).
 
 They are true of that recording alone, so a sound the search finds in its
 place has none of them, and nor has one that a variant plays instead.
@@ -538,7 +545,11 @@ the fresh take asks for it, with why.
   that only one computer has. With where it came from, a fresh clone can
   fetch the sound and hear what Dean hears. A Freesound original and its
   preview are two files with two hashes, and the original needs a sign-in
-  where the preview needs only a key, so either one counts (2026-12-22).
+  where the preview needs only a key, so either one counts (2026-12-22). A
+  crash 5.9 s into a drum fill was turned down as a whistle (REQ-BEN-05), and
+  the search that followed found the same recording and played the fill from
+  its beginning: Dean got both Rave roots tracks with no crash where their
+  sections start (2026-12-26).
 - **Verify:** test, listen
 
 ### REQ-BEN-17: Patterns longer than a bar
@@ -866,8 +877,15 @@ filter, open unless set), `accent`, `glide`, and `loop` (1 to go round for as
 long as a note is held). A slide glides, and a chord plays one copy for each
 of its notes.
 
+A recording of a whole chord says which notes it holds: `chord = [-5, 0, 3]` is a
+minor triad with its fifth at the bottom, in semitones from its `root`. The
+recording plays the same with it or without.
+
 Without the recording, the voice plays its role's own synth. It isn't searched
-for, because no label says which note a sound plays. It has no aliasing
+for, because no label says which note a sound plays. Where the recording was a
+chord, each note of the voice is that chord, a synth for each of its notes
+(REQ-BEN-18), and a synth that is a chord by itself, such as mph's electric piano
+or its rave stab, plays one note alone for each. It has no aliasing
 probe: that looks for energy between one note's harmonics (REQ-AUD-04), and a
 recording has plenty of its own. Only SuperCollider plays one so far, so such
 a score has no `renoise` take.
@@ -877,15 +895,20 @@ a score has no `renoise` take.
   strings are one long note each of a cello, a viola and a violin section. An
   acoustic note is rarely in tune to the cent, and one that is 15 cents flat
   sounds wrong beside a synth, so its pitch is measured once and written down.
+  A rave stab is a chord on a sampler: Rave roots plays recorded major and minor
+  chords of a real piano (2026-12-26). In their place mph's electric piano played
+  its own minor seventh for all of them, single notes too, so a major chord
+  clashed for anyone without the recordings.
 - **Verify:** test (with the real SuperCollider: a recording 11 cents flat
-  plays its tune within 4 cents), listen
+  plays its tune within 4 cents, and with recordings missing each voice sounds its
+  recording's own notes and no others), listen
 
 ### REQ-BEN-27: A break chopped the jungle way
 A break can be chopped on sixteenths instead of eighths. Its `chop` is a
 row of 16 steps a bar with the number of the slice that starts on each step
 (1 to 8, the loop's first bar in eighths, each cut at its hit), or `.` where
 none does. It can be several bars long and repeats from bar 1, as a pattern
-does (REQ-BEN-17). Three more rows, written the same way, say how each slice
+does (REQ-BEN-17). Four more rows, written the same way, say how each slice
 plays:
 - `pitch`: how many semitones it is played up (`+3`) or down (`-5`), up to
   12 either way, as a sampler plays it: faster and higher, or slower and
@@ -895,6 +918,8 @@ plays:
   each from its start: a 2 rolls it in thirty-second notes. Strikes come at
   least a 64th note or 25 ms apart (REQ-BEN-20), so a 4 needs a slow enough
   tempo.
+- `soft`: how many dB quieter it is struck, from 1 to 24, as a drummer's
+  ghost notes and the first strikes of a roll are.
 
 A mark falls only on a step where a slice starts. A slice plays until the
 voice's next strike or to its own end at its own rate, whichever comes
@@ -910,6 +935,22 @@ isn't taken for it, and to be 6 dB or more; where none is, the slice is cut on
 its eighth. It ends at the next slice's cut, and slice 8 at the next bar's
 first hit. A row of `slices` keeps the cuts it had when Dean rated its takes,
 at the strongest rise of a single millisecond.
+
+A break's sound can say where its recording is cut instead: `cuts` on a pinned
+sound (REQ-BEN-16) lists up to 16 pieces, each `[start, end]` in seconds into it
+and none over another. Slice 1 is the first of the list, wherever in the recording
+it lies, so a chop can play any hit of a long take, as a sampler's pads do. A chop
+that plays a piece past the last is an error, and so are cuts with no chop, nor
+row of `slices`, to play them. Cuts are true of that recording alone. Any other
+break is sliced in eighths, and so is mph's own, with slices 9 to 16 the same as 1
+to 8. A score whose second kick is at 9 and second snare at 11, where the first
+ones are 1 and 3, so plays on any break.
+
+`tune` in a chopped voice's `params` tunes all of the break at once, in semitones
+from the pitch that fitting it to the tempo gives it, as a sampler's tuning knob
+does: a break played at 160 BPM that was recorded at 97.5 is 8.6 semitones up,
+and with `tune = -4.6` it is 4 up. Its hits play that much longer or shorter
+and start where the chop says all the same.
 
 Each engine plays it the way its own users chop a break. SuperCollider
 plays each strike from the slice's start at the rate that fits the break to
@@ -956,10 +997,45 @@ recording, so it has nothing to compare.
   for some 25 ms after it is struck, so the strongest single millisecond came
   12 to 26 ms into five of the bar's eight hits. In a row of `slices` most
   slices follow in the recording's order, where a late cut isn't heard.
+  Dean, 2026-12-26, on that break alone: "These don't cut it. Look into rave
+  history from late 80s and early 90s for their techniques." The makers of those
+  records laid single hits out on a sampler's keys, from wherever in a record the
+  best ones were, and tuned them by ear (docs/research/rave-production.md). One bar
+  of eighths has at most two snares, each with the hat that came with it, and the
+  same snare every time is what a machine sounds like. The strength each hit was
+  played at is what makes a pattern of them groove, so a slice can be struck softer.
 - **Verify:** test (hits like a live kit's, early, late, growing after they
   start and over a kick's ring, are each cut at their start; with the real
   SuperCollider, a pitched and a reversed slice each match the recording's
-  slice changed the same way), measure, listen
+  slice changed the same way, and pieces cut out of order each play their own
+  part of it, tuned), measure, listen
+
+### REQ-BEN-28: The sounds of a rave
+Five synths play what the rave records of 1988 to 1994 were made of. A voice asks
+for one by name, or gets it for its role when the recording it wants isn't here
+(REQ-BEN-05):
+
+| synth | role | what it is, and the controls that make it so |
+|---|---|---|
+| `mph_sub` | sub | one sine at its note. `drop` starts it that many semitones higher and lets it fall within `drop_s` seconds, as an 808's kick does; `fade` is how long it takes to die away, 0 to hold it as long as its note; `drive` is dB of overdrive, with more on an accent |
+| `mph_reese` | reese | two saws `detune` cents apart, a third an octave under them (`under`), and a low-pass that a slow wave opens and closes by `move` octaves every `move_s` seconds. Under 120 Hz both sides are the same; `width` spreads the rest |
+| `mph_rave` | stab | a whole chord as one sampled sound: saws and an organ on a minor chord (`third = 4` makes it major, `chord = 0` leaves its root), kept at a few `bits`, so played lower it is slower and darker and played higher faster and brighter (`tape`) |
+| `mph_hoover` | hoover | Roland's Alpha Juno and its preset "What the?": saws with a part of each cycle cut out (`pwm`), squares one and two octaves down (`under`), a pitch that falls from `swoop` semitones up, and a deep, fast chorus |
+| `mph_siren` | siren | a sound system's siren: a hollow tone swept up by `depth` semitones `speed` times a second, slowing down as it goes (`slower`) |
+
+A `crash` falls back on the ride's metal, left to ring for longer. Each is checked
+as any other synth is: its accents are louder and brighter, and its notes add nothing
+between their harmonics (REQ-AUD-04). That probe holds one steady note, so it leaves
+out what spreads a note on purpose: a chord, a second pitch, a sweep, a sampler's grit.
+- **Why:** Dean, 2026-12-26: "Combine with sub base and other sounds that combine."
+  Until then a sub was `mph_bass` with its filter nearly shut, which gives a low note
+  but not the drop of an 808 or a note that can be driven harder than the last, and
+  a crash or a hoover had nothing to stand in for it. Where each sound comes from and
+  who used it is in docs/research/rave-production.md. The recordings come first
+  (Dean: "rather focus on real samples"): Rave roots plays a real Juno-2, a real JX-3P
+  and a real piano, and these are what is heard without them.
+- **Verify:** test (with the real SuperCollider: each plays its note in tune, louder and
+  brighter when it is accented, and passes the aliasing probe), listen
 
 ## Drum patterns
 

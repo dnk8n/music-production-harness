@@ -26,6 +26,12 @@ RELEASE_DEFAULT_S = {  # the `release` control
     "mph_talkbox": 0.12,
     "mph_horn": 0.6,
     "mph_kalimba": 0.12,
+    "mph_sub": 0.03,
+    "mph_reese": 0.06,
+    "mph_rave": 0.06,
+    "mph_hoover": 0.18,
+    "mph_siren": 0.05,
+    "mph_keys": 0.005,
     "mph_sampler1": 0.12,
     "mph_sampler2": 0.12,
 }
@@ -37,6 +43,9 @@ GLIDE_DEFAULT_S = {  # the `glide` control
     "mph_vocoder": 0.04,
     "mph_talkbox": 0.06,
     "mph_kalimba": 0.02,
+    "mph_sub": 0.05,
+    "mph_reese": 0.09,
+    "mph_hoover": 0.12,
     "mph_sampler1": 0.05,
     "mph_sampler2": 0.05,
 }

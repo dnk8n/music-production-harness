@@ -212,6 +212,15 @@ pan = -0.4
 room = -14
 
 
+[body.voices.place.mix]
+highpass = 300
+width = 1.3
+level = -7
+
+[body.voices.place.automate]
+level = [[1, 0], [17, -6], [49, -8], [81, -8], [81, 0], [105, 0], [105, -10], [153, -10], [177, -6], [201, 0]]
+
+
 [body.sends.chorus]
 kind = "chorus"
 rate = 0.4

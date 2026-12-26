@@ -89,7 +89,9 @@ and every drum its form names, with synths alone. All but tribal techno have cho
   fall 12 to 21. Its intro is as dry as theirs, but from bar 9 a ride washes over it, its
   hats ring for a tenth of a second, and its chords' echo is loud. So open hats, a ride or
   a shaker now come in with the second or third block, the hats ring longer, and the drums'
-  room and the chords' echo are as loud as in the two mixes Dean loves.
+  room and the chords' echo are as loud as in the two mixes Dean loves. Afro house and the
+  West African circle, all hands and short notes, have the air of a courtyard at night under
+  them, which steps back when the drums play, as the rain in Acid clave does.
 - **What was there stays recognisable.** The outro is the intro with one thing less.
 - **The mix tells the story where the notes don't.** Filters move over 16 to 100 bars,
   echoes open on the last beat of a block, and a clap or a rim is thrown into the hall

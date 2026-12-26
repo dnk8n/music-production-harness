@@ -8,12 +8,12 @@ made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79
 
 [body]
 sections = [
-  { name = "Bell", bars = [1, 16], play = ["bell", "shaker"] },
-  { name = "Hands", bars = [17, 32], play = ["bell", "shaker", "tone", "slap", "call"] },
-  { name = "Floor", bars = [33, 64], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "sub", "call"] },
-  { name = "Thumbs", bars = [65, 96], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "sub", "kalimba", "call"] },
-  { name = "Circle", bars = [97, 112], play = ["bell", "shaker", "kalimba", "pad"] },
-  { name = "Fire", bars = [113, 160], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "conga", "sub", "kalimba", "pad", "call"] },
-  { name = "Hands again", bars = [161, 176], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "call"] },
-  { name = "Bell again", bars = [177, 192], play = ["bell", "shaker"] },
+  { name = "Bell", bars = [1, 16], play = ["place", "bell", "shaker"] },
+  { name = "Hands", bars = [17, 32], play = ["place", "bell", "shaker", "tone", "slap", "call"] },
+  { name = "Floor", bars = [33, 64], play = ["place", "kick", "bell", "shaker", "tone", "slap", "dunun", "sub", "call"] },
+  { name = "Thumbs", bars = [65, 96], play = ["place", "kick", "bell", "shaker", "tone", "slap", "dunun", "sub", "kalimba", "call"] },
+  { name = "Circle", bars = [97, 112], play = ["place", "bell", "shaker", "kalimba", "pad"] },
+  { name = "Fire", bars = [113, 160], play = ["place", "kick", "bell", "shaker", "tone", "slap", "dunun", "conga", "sub", "kalimba", "pad", "call"] },
+  { name = "Hands again", bars = [161, 176], play = ["place", "kick", "bell", "shaker", "tone", "slap", "dunun", "call"] },
+  { name = "Bell again", bars = [177, 192], play = ["place", "bell", "shaker"] },
 ]

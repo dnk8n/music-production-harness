@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "pattern"
 role = "place"
-styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8 }
+styles = { electro = 1.0, acid-house = 1.0, afro-house = 0.8, west-african = 0.8, tribal-techno = 0.5 }
 tags = ["place"]
 why = "One long recording under eight bars, struck again as they come round, so it never stops."
 made = "by an agent at level 3, for Acid clave (issue #79)"

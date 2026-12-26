@@ -569,7 +569,7 @@ as parts for others (REQ-PRT-05).
 **A cast for each style.** From bar-by-bar studies of records people still play
 ([research/forms-and-lines.md](research/forms-and-lines.md)), each of the twelve styles mph
 knows got a form, a mix that moves over it, two or more bass lines, something held, chords or
-a thumb piano in most, and every drum its form names: 159 parts, all with synths alone
+a thumb piano in most, and every drum its form names: 160 parts, all with synths alone
 (REQ-PRT-06). A mix moves with a form it didn't come with now, each section as the one most
 like it (REQ-ASM-15), which was the last thing a track written by hand could do and one from
 a brief couldn't. So the `new-track` skill writes every track as a brief, and an agent makes
@@ -596,7 +596,8 @@ and a blend "empty", by the measure made when Dean heard Acid clave as cold (REQ
 blend had five voices of twelve that its mix knew nothing of, dry and in the middle, so a role
 without a strip now borrows one from another mix (REQ-ASM-11). And the forms held their hats
 and rides back too long: beside the free remix, whose ride comes in at bar 9, there was silence
-between the hits. They come in earlier now, and ring longer.
+between the hits. They come in earlier now, and ring longer. Afro house and the West African
+circle, the driest two, got the air of a place, as Acid clave has its rain.
 
 ## Outside the repo
 

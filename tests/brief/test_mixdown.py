@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from mph.brief import mixdown
+from mph.brief import explain, mixdown
 from mph.parts import registry
 from mph.parts.registry import PRODUCTION, Part
 from tests.brief import samples
@@ -88,6 +88,38 @@ def test_a_strip_goes_to_each_voice_of_its_role_and_a_send_stays_when_something_
     assert voices["bass"]["mix"] == voices["bass_drop"]["mix"] == body["voices"]["bass"]["mix"]
     assert "mix" not in voices["kick"]
     assert list(found["sends"]) == ["echo", "hall"]  # the bass's echo feeds the hall
+
+
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-ASM-04")
+def test_a_voice_the_mix_has_no_strip_for_borrows_one_as_it_stands() -> None:
+    own = {"voices": {"kick": {"mix": {"highpass": 28}}}, "sends": {"hall": HALL}}
+    placed = {"lowpass": 900, "pan": 0.2, "send": {"hall": -12, "room": -9}}
+    moves = {"lowpass": [[1, 200], [9, 900]], "room": [[1, -9], [9, -3]]}
+    theirs = {
+        "voices": {
+            "kick": {"mix": {"highpass": 60}},
+            "bass": {"mix": placed, "automate": moves},
+        },
+        "sends": {"hall": HALL, "room": {"kind": "reverb", "decay_s": 0.8}},
+    }
+    trial = mix("trial", {"voices": {"clap": {"mix": {"pan": -0.5}}}}, tags=())
+    found = samples.assembled(
+        registry_of(*GROOVE, mix("own", own), mix("lender", theirs), trial),
+        form=["groove 16"],
+        parts={"mix": "mix/house/own"},
+    )
+    voices = found.track["voices"]
+    assert voices["kick"]["mix"] == {"highpass": 28}  # it has its own
+    assert voices["bass"]["mix"] == {**placed, "send": {"hall": -12}}  # there is no room here
+    assert "automate" not in voices["bass"]
+    assert list(found.track["sends"]) == ["hall"]
+    assert "mix" not in voices["clap"]  # nobody has one for it but a trial
+    assert {u.part.id: u.plays for u in found.used() if u.part.kind == "mix"} == {
+        "mix/house/own": ("mix",),
+        "mix/house/lender": ("bass's strip",),
+    }
+    assert any(line.startswith("    strip    mix/house/lender") for line in explain.lines(found))
 
 
 @pytest.mark.req("REQ-ASM-11")

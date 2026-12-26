@@ -28,8 +28,12 @@ def two_lines(seed: int, **styles: float) -> Assembly:
 
 
 def whole(made: Assembly, seed: int) -> None:
-    """Whether a track misses nothing, lasts, and its lines go together."""
+    """Whether a track misses nothing, lasts, each voice has a place, and its lines go
+    together."""
     assert [gap.what for gap in made.gaps if CLOSE not in gap.what] == [], seed
+    assert made.mix is not None
+    placed = made.mix.part.body["voices"].keys()
+    assert [v.name for v in made.voices if v.role not in placed and v.strip is None] == [], seed
     assert made.thin == (), seed
     assert made.track["bars"] * 240 / made.bpm > 300, seed  # five minutes or more
     lines = [v.pattern.part for v in made.voices if harmony.pitched(v.pattern.part.body)]

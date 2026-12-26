@@ -151,6 +151,7 @@ class Voice:
     rhythm: Choice | None = None  # the drum whose figure a line plays its notes in, if any
     turns: Turns = field(default_factory=Turns)  # the brief's knobs for it, by section
     left: tuple[str, ...] = ()  # those that aren't its own, for its strip
+    strip: Choice | None = None  # the mix that lends it a strip, when the track's has none
 
 
 def closest(brief: Brief, voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]]:
@@ -213,6 +214,7 @@ class Assembly:
             choices += [
                 (voice.feel, f"{voice.name}'s feel"),
                 (voice.rhythm, f"{voice.name}'s rhythm"),
+                (voice.strip, f"{voice.name}'s strip"),
             ]
         for choice, plays in choices:
             if choice is None:

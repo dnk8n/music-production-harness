@@ -41,7 +41,7 @@ def _choice(kind: str, choice: Choice) -> Iterator[str]:
 
 def kept(found: Assembly) -> int:
     """How many parts it has only because it had them (REQ-ASM-16)."""
-    each = [(v.pattern, v.sound, v.rhythm) for v in found.voices]
+    each = [(v.pattern, v.sound, v.rhythm, v.strip) for v in found.voices]
     choices = [choice for own in (*each, (found.form, found.mix)) for choice in own if choice]
     return len({choice.part.id for choice in choices if choice.kept})
 
@@ -56,6 +56,8 @@ def _voice(voice: Voice, sections: tuple[Section, ...]) -> Iterator[str]:
         yield from _choice("sound", voice.sound)
     if voice.rhythm is not None:
         yield from _choice("rhythm", voice.rhythm)
+    if voice.strip is not None:
+        yield from _choice("strip", voice.strip)
     for fitted in voice.fitted:
         yield f"    fitted   {fitted}"
 

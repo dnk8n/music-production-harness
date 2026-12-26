@@ -306,8 +306,8 @@ plays. While the score is as `assembled.toml` says `mph assemble` wrote it:
 - each pattern, sound, form and mix the record lists, if it still has the hash
   there, gains the take and its stars, whatever was done to fit it (its key,
   the feel it borrowed, the brief's knobs). One that an agent made keeps its
-  `made`. One that only lent its feel or its rhythm gains nothing, and nor does
-  one in another folder than the one backfill writes to;
+  `made`. One that only lent its feel, its rhythm or a strip gains nothing, and nor
+  does one in another folder than the one backfill writes to;
 - a form the brief wrote out becomes a form part, its voices written as the
   roles they play;
 - a mix the brief turned (REQ-ASM-13) becomes a mix part. A role with a voice of
@@ -613,6 +613,10 @@ trial, and with no mix part at all each voice plays at its role's level. The
 mix is fitted to the voices there are:
 - a role's strip goes to each of its voices, and a send is kept when one of
   them, or another send that is kept, feeds it;
+- a role it has no strip for borrows one from another mix made for production,
+  as it stands: its filters, its place and its level, and those of its sends
+  that this mix has too, but nothing that moves. It is drawn as every part is, and a mix
+  that has more of the missing roles is likelier, so that they share a room;
 - the sidechain's trigger is its role's voice in the fullest section, and it
   ducks its targets, or every voice that plays notes when none of them is
   here. When all of them rest through the sixteenth after each of its hits, there
@@ -641,7 +645,10 @@ and it works in stages before the limiter: 1.5 dB of warmth, 2 dB of glue and
   its own track, and another track has other lines and other drums: under the two
   mixes that pump, six Detroit tracks of sixteen moved by less than 2 dB, one of
   them with its strings, which the mix had never had, at full level under the kick
-  (2026-12-26).
+  (2026-12-26). In a blend of dub techno and Afro house, five of twelve voices had no
+  strip, so they played dry and in the middle. It fell 24 dB between its hits, as far as
+  the version of Acid clave that Dean heard as cold and empty (2026-12-26,
+  REQ-MST-11).
 - **Verify:** test
 
 ### REQ-ASM-12: A track of its own

@@ -2,8 +2,9 @@
 REQ-ASM-15).
 
 A mix part gives the track channel strips, sends and a sidechain, fitted to
-the voices it has: a strip goes to every voice of its role, and a sidechain
-ducks its targets, or every line when none of them is here. One that is there to
+the voices it has: a strip goes to every voice of its role, a role it has none for
+borrows one from another mix, and a sidechain ducks its targets, or every line
+when none of them is here. One that is there to
 be heard pumping also ducks the lines in roles that the mix hasn't got, and what
 keeps time over the hats.
 A track's mix is one made for production (the tag ``PRODUCTION``), unless
@@ -43,6 +44,7 @@ MAXIMIZER = {"boost": 10.0, "ceiling": -1.0}  # a start for Renoise's: SuperColl
 # finds its own boost (REQ-MST-08)
 MASTERING = frozenset({"maximizer", "loudness", "true_peak", "settle"})
 VOCAL = "vocal"  # the role of a sound that is a voice (REQ-BEN-09)
+STRIP = "strip"  # the slot of a strip that another mix lends
 SWELLS = frozenset({"ride", "shaker", "tamb"})  # they swell between the kicks of a pumping mix
 STAGES = {"mono_below": 120.0, "warmth": 1.5, "glue": 2.0, "clipper": 2.0}  # REQ-MST-09, -10
 
@@ -63,6 +65,14 @@ def chosen(work: Work, roles: Collection[str]) -> Choice | None:
     elif found.stand_in:
         work.gap(f"no mix fits {work.blend()}", f"{found.part.id} stands in")
     return found
+
+
+@dataclass(frozen=True, slots=True)
+class Strip:
+    """What a role's voices go through, and the mix that lent it, if one did."""
+
+    table: Mapping[str, Any]
+    lent: Choice | None = None
 
 
 @dataclass(slots=True)
@@ -92,8 +102,8 @@ def mix_into(
     body: Mapping[str, Any] = {} if mix is None else mix.part.body
     here = None if form is None else form.part
     moves = None if mix is None else Moves.of(mix.part, here, tuple(sections), work.registry)
-    tables = track["voices"]
-    synths = {v.name: _on_voice(tables, v, _strip(body, v.role), moves) for v in voices}
+    tables, strips = track["voices"], _strips(work, mix, voices)
+    synths = {v.name: _on_voice(tables, v, strips[v.role].table, moves) for v in voices}
     turned = knobs.on_voices(tables, work, voices, list(body.get("sends", {})))
     if sends := _sends(body.get("sends", {}), tables, moves):
         track["sends"] = sends
@@ -108,6 +118,7 @@ def mix_into(
             replace(
                 v,
                 table=tables[v.name],
+                strip=strips[v.role].lent,
                 fitted=(*v.fitted, *synths[v.name], *_turned("its strip", turned.get(v.name, ()))),
             )
             for v in voices
@@ -115,9 +126,36 @@ def mix_into(
     )
 
 
+def _strips(work: Work, mix: Choice | None, voices: Sequence[Voice]) -> Mapping[str, Strip]:
+    """A strip for each role: the mix's own, or one that another mix lends."""
+    body: Mapping[str, Any] = {} if mix is None else mix.part.body
+    roles = dict.fromkeys(v.role for v in voices)
+    found = {role: Strip(_strip(body, role)) for role in roles}
+    without = [role for role in roles if role not in body.get("voices", {})]
+    for role in without if mix else ():
+        if lender := _lender(work, role, without):
+            theirs = _strip(lender.part.body, role).get("mix", {})
+            found[role] = Strip({"mix": _lent(theirs, body.get("sends", {}))}, lender)
+    return found
+
+
 def _strip(body: Mapping[str, Any], role: str) -> Mapping[str, Any]:
     found: Mapping[str, Any] = body.get("voices", {}).get(role, {})
     return found
+
+
+def _lender(work: Work, role: str, without: Collection[str]) -> Choice | None:
+    """A mix made for production that has a place for a role which the track's has none
+    for. One that has more of those roles is likelier, so that they share a room."""
+    having = [m for m in work.registry.of(MIX) if PRODUCTION in m.tags and _strip(m.body, role)]
+    return work.draw(having, STRIP, role, worth=lambda mix: together.mixes(mix, without))
+
+
+def _lent(strip: Mapping[str, Any], sends: Collection[str]) -> dict[str, Any]:
+    """Another mix's strip as it stands, with those of its sends that this mix has too."""
+    send = {name: level for name, level in strip.get("send", {}).items() if name in sends}
+    settings = {name: value for name, value in strip.items() if name != "send"}
+    return {**settings, **({"send": send} if send else {})}
 
 
 def _turned(what: str, said: Sequence[str]) -> tuple[str, ...]:

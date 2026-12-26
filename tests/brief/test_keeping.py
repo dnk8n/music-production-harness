@@ -71,6 +71,23 @@ def test_the_explanation_says_which_parts_are_kept() -> None:
 
 
 @pytest.mark.req("REQ-ASM-16")
+@pytest.mark.req("REQ-ASM-11")
+def test_a_track_keeps_the_strip_it_borrowed() -> None:
+    def lender(name: str, pan: float, stars: int) -> Part:
+        body = {"voices": {"bass": {"mix": {"pan": pan}}}}
+        return samples.part("mix", "house", name, body, stars=stars, tags=(registry.PRODUCTION,))
+
+    asked: dict[str, Any] = {"form": FORM, "parts": {"mix": "mix/house/plain"}}
+    parts = [*samples.groove(), lender("first", 0.1, 1)]
+    first = samples.assembled(registry_of(*parts), **asked)
+    assert voices(first)["bass"]["mix"] == {"pan": 0.1}
+    later = registry_of(*parts, lender("second", 0.2, 5))
+    kept = samples.again(later, first.drawn, **asked)
+    assert (kept.track, explain.kept(kept)) == (first.track, 1)
+    assert voices(samples.assembled(later, **asked))["bass"]["mix"] == {"pan": 0.2}
+
+
+@pytest.mark.req("REQ-ASM-16")
 def test_a_change_to_the_brief_changes_only_what_it_is_about() -> None:
     first = samples.assembled(registry_of(*samples.groove()), form=FORM)
     tagged = grid("clap", "dry", EIGHTHS, tags=("dry",))

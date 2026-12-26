@@ -29,7 +29,8 @@ from mph.parts.registry import PATTERN, ROLED, STRIP_KEYS
 
 BLOCK = 4  # bars: a form counts in these where a voice comes in or stops inside a section
 LOOKS = 4  # how many times a bar is looked at, to say whether a voice is heard in it
-FEEL, RHYTHM = "'s feel", "'s rhythm"  # how a part that only lent something is listed
+FEEL, RHYTHM, STRIP = "'s feel", "'s rhythm", "'s strip"  # how a part that only lent
+# something is listed
 AT_REST = {**knobs.OPEN, "width": mix.AS_IT_IS}  # what a strip that doesn't say has; else 0
 
 Roles = Mapping[str, str]  # a voice's name -> the role it plays
@@ -72,6 +73,8 @@ def read(folder: Path, files: Iterable[str]) -> Made | None:
     parts, roles, in_rhythm = [], dict[str, str](), set[str]()
     for entry in record.get("part", []):
         part_id, plays = str(entry["id"]), [str(name) for name in entry["plays"]]
+        if all(name.endswith(STRIP) for name in plays):  # a mix that isn't the track's
+            continue
         kind, group, _ = part_id.split("/", 2)
         voices = [n for n in plays if kind in ROLED and not n.endswith((FEEL, RHYTHM))]
         if kind == PATTERN:  # a role's voices are named after it: bass, bass_drop

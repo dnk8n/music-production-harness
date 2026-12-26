@@ -271,6 +271,19 @@ def test_a_block_gives_the_take_only_to_what_it_plays(tmp_path: Path, rated: Rat
 
 
 @pytest.mark.req("REQ-PRT-05")
+def test_a_mix_that_only_lent_a_strip_gains_nothing(tmp_path: Path, rated: Rated) -> None:
+    hat = {"voices": {"chh": {"mix": {"pan": 0.3}}}}
+    lender = samples.part("mix", "house", "lender", hat, tags=(PRODUCTION,))
+    pinned = {"mix": "mix/house/plain"}
+    kept, made, takes = track(tmp_path, parts(lender), rated, form=["groove 16"], parts=pinned)
+    assert made.track["voices"]["chh"]["mix"] == {"pan": 0.3}
+    done, _ = given(kept, takes)
+    added = ids(done, "added the take to")
+    assert pinned["mix"] in added and lender.id not in added
+    assert "mix/night-drive" not in " ".join(ids(done, "wrote"))
+
+
+@pytest.mark.req("REQ-PRT-05")
 def test_a_sound_another_stood_in_for_gains_nothing(tmp_path: Path, rated: Rated) -> None:
     """The recording wasn't on this computer, so Dean heard mph's own synth."""
     digest = "ab" * 32

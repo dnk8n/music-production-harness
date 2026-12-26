@@ -883,10 +883,10 @@ a score has no `renoise` take.
 ### REQ-BEN-27: A break chopped the jungle way
 A break can be chopped on sixteenths instead of eighths. Its `chop` is a
 row of 16 steps a bar with the number of the slice that starts on each step
-(1 to 8, the same eight slices of the loop's first bar as BM-DRUM-09's), or
-`.` where none does. It can be several bars long and repeats from bar 1, as
-a pattern does (REQ-BEN-17). Three more rows, written the same way, say how
-each slice plays:
+(1 to 8, the loop's first bar in eighths, each cut at its hit), or `.` where
+none does. It can be several bars long and repeats from bar 1, as a pattern
+does (REQ-BEN-17). Three more rows, written the same way, say how each slice
+plays:
 - `pitch`: how many semitones it is played up (`+3`) or down (`-5`), up to
   12 either way, as a sampler plays it: faster and higher, or slower and
   lower.
@@ -900,6 +900,16 @@ A mark falls only on a step where a slice starts. A slice plays until the
 voice's next strike or to its own end at its own rate, whichever comes
 first, so a rest after it is silent once it has run out. A chopped break
 takes no chances, as a break's slices don't.
+
+A chopped slice has the whole of its hit and nothing of the next one. It is
+cut just before the greatest rise in level within 30 ms of its eighth, where
+10 ms of sound stands furthest above the 10 ms before it, in the whole sound
+or in its top, since a hat over a kick's ring shows only there. The rise has
+to end within 12 dB of the loudest nearby, so a soft stroke just before a hit
+isn't taken for it, and to be 6 dB or more; where none is, the slice is cut on
+its eighth. It ends at the next slice's cut, and slice 8 at the next bar's
+first hit. A row of `slices` keeps the cuts it had when Dean rated its takes,
+at the strongest rise of a single millisecond.
 
 Each engine plays it the way its own users chop a break. SuperCollider
 plays each strike from the slice's start at the rate that fits the break to
@@ -932,15 +942,24 @@ recording, so it has nothing to compare.
   timing check can't tell; the recording, changed by mph, is the reference
   instead. Below 4 kHz, because a sampler tunes in steps (Renoise's are
   1/128 of a semitone), and above it so small a step turns a hat's fizz
-  round while the slice still sounds the same. Measured with SuperCollider
-  on a made-up break (2026-12-26): its pitched and reversed slices scored
-  0.987 to 0.998, a slice played a quarter of a semitone out of tune about
-  0.85, half a semitone out (the tempo's fit left out) under 0.8, and the
-  wrong way round about 0.05. Time-stretching, which jungle producers did
-  too, is left for later.
-- **Verify:** test (with the real SuperCollider: a pitched and a reversed
-  slice each match the recording's slice changed the same way), measure,
-  listen
+  round while the slice still sounds the same. Measured on a made-up break
+  and on a live kit (2026-12-26): SuperCollider's pitched and reversed slices
+  scored 0.997 to 1.000, and one as far out of tune as Renoise's steps can
+  leave it would score 0.98 or more. A quarter of a semitone out, a slice
+  scores 0.80 to 0.91 on the made-up break and under 0.4 on the live kit,
+  whose snares are nearer noise; half a semitone out (the tempo's fit left
+  out), 0.81 at most; and the wrong way round, under 0.1. Time-stretching,
+  which jungle producers did too, is left for later. A chop takes a hit away
+  from its neighbours, so one cut late loses its crack, and the slice before
+  it ends on it. The first render on a live kit (Tama_2_breaks, the one Acid
+  clave plays; 2026-12-26) showed this: a real drum gets louder in bursts
+  for some 25 ms after it is struck, so the strongest single millisecond came
+  12 to 26 ms into five of the bar's eight hits. In a row of `slices` most
+  slices follow in the recording's order, where a late cut isn't heard.
+- **Verify:** test (hits like a live kit's, early, late, growing after they
+  start and over a kick's ring, are each cut at their start; with the real
+  SuperCollider, a pitched and a reversed slice each match the recording's
+  slice changed the same way), measure, listen
 
 ## Drum patterns
 

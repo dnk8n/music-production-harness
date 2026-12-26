@@ -54,19 +54,21 @@ roll = """
   . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
   . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .
 """
-mix = { send = { echo = -2 } }
+mix = { send = { echo = 0 } }
 throws = { echo = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . ." }
 
 [variants.jungle.voices.break.sound]
 hash = "c568b434015668e66b3cfd95cf758e0c9278b2ff59fdc9037916f774140a11b0"
 why = "The 170 bpm Think break the renoise and supercollider takes chop (kept from their passed render 5814b0d6302b5bc1): at 165 it plays only 3% slower."
 
-# A dotted eighth, each repeat darker and a little quieter: the dub echo.
+# A dotted eighth, each repeat darker and a little quieter: the dub echo. Loud
+# enough to be heard over the break it rings into: on a live kit its first three
+# repeats are within 4 dB of the break between 300 Hz and 3 kHz.
 [variants.jungle.sends.echo]
 kind = "delay"
 beats = 0.75
-feedback = 0.5
-lowpass = 2500
+feedback = 0.6
+lowpass = 3000
 highpass = 250
 level = -3
 

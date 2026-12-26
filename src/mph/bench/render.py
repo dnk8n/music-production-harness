@@ -229,7 +229,8 @@ def _slicing(score: Score, choices: Sequence[kit.Choice]) -> tuple[list[sc.Slice
             signal, rate = audio.read(Path(choice.path))
             own = choice.bpm == voice.sound.bpm  # the score's word for it, taken as it is
             bpm = choice.bpm if own else audio.fit_tempo(choice.bpm, score.bpm)
-            points = audio.slice_points(audio.mono(signal), rate, bpm)
+            cut = audio.hit_slices if voice.chop else audio.slice_points
+            points = cut(audio.mono(signal), rate, bpm)
             return [sc.Slice(s, n) for s, n in points], score.bpm / bpm, rate
     return [], 1.0, 0
 

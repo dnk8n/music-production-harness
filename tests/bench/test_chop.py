@@ -377,11 +377,14 @@ def test_the_tool_builds_a_chopped_breaks_copies(tmp_path: Path) -> None:
 # --- rendered -------------------------------------------------------------------------
 
 
-def drum_break(path: Path, bpm: float = 170.0, rate: int = 44100, bars: int = 2) -> None:
+def drum_break(
+    path: Path, bpm: float = 170.0, rate: int = 44100, bars: int = 2, channels: int = 1
+) -> None:
     """A made-up break to chop: a kick and a snare where the Think break has
-    them, and a hat on every sixteenth, at 16 bits."""
+    them, and a hat on every sixteenth, at 16 bits. In stereo the snare leans
+    left and the hats right."""
     step = 60 / bpm / 4
-    out = np.zeros(round(bars * 16 * step * rate))
+    out = np.zeros((round(bars * 16 * step * rate), channels))
     noise = np.random.default_rng(7)
     t = np.arange(round(0.25 * rate)) / rate
     kick = np.sin(2 * np.pi * (50 * t + 4 * (1 - np.exp(-t * 30)))) * np.exp(-t * 14)
@@ -390,24 +393,27 @@ def drum_break(path: Path, bpm: float = 170.0, rate: int = 44100, bars: int = 2)
     hat = np.diff(noise.uniform(-1, 1, round(0.05 * rate) + 1)) * 0.5
     hat *= np.exp(-np.arange(len(hat)) / rate * 90)
     for at in range(bars * 16):
-        sounds = [(0.5 if at % 2 == 0 else 0.3, hat)]
-        sounds += [(0.9, kick)] if at % 16 in (0, 10) or at == 22 else []
-        sounds += [(0.7, snare)] if at % 16 in (4, 12) or at == 15 else []
+        sounds = [(0.5 if at % 2 == 0 else 0.3, hat, (0.4, 1.0))]
+        sounds += [(0.9, kick, (1.0, 1.0))] if at % 16 in (0, 10) or at == 22 else []
+        sounds += [(0.7, snare, (1.0, 0.5))] if at % 16 in (4, 12) or at == 15 else []
         first = round(at * step * rate)
-        for level, sound in sounds:
-            piece = sound[: len(out) - first]
-            out[first : first + len(piece)] += level * piece
+        for level, sound, sides in sounds:
+            piece = sound[: len(out) - first, None]
+            lean = np.array(sides if channels == 2 else (1.0,))
+            out[first : first + len(piece)] += level * piece * lean
     soundfile.write(str(path), out / (1.05 * np.abs(out).max()), rate, subtype="PCM_16")
 
 
-def catalogue_think(conn: sqlite3.Connection, lib: Path) -> Path:
+def catalogue_think(conn: sqlite3.Connection, lib: Path, channels: int = 1) -> Path:
     """A made-up Think break, catalogued at 170 BPM under the jungle takes' hash."""
     name = "Think Break 170bpm.wav"
     add_sample(
         conn, lib, name, [("role", "break"), ("bpm", "170")], form="loop",
         seconds=2 * 4 * 60 / 170, digest=THINK,
     )  # fmt: skip
-    drum_break(lib / name)
+    with conn:
+        conn.execute("UPDATE asset SET channels = ? WHERE hash = ?", (channels, THINK))
+    drum_break(lib / name, channels=channels)
     return lib / name
 
 
@@ -467,6 +473,77 @@ def test_without_a_break_mph_plays_the_chop_on_its_own_drums(tmp_path: Path) -> 
     assert report["kit"][0]["sound"] == "mph_break"
     assert not [m for m in report["measurements"] if m["name"].startswith("chops")]
     assert _measured(outcome, "timing")["passed"]
+
+
+# --- where a chop is cut --------------------------------------------------------------
+
+
+def live_kit(bpm: float, rate: int) -> tuple[np.ndarray, list[float | None]]:
+    """A bar and a beat of a drummer, and where each eighth's hit starts, in
+    seconds: early or late, a snare that goes on growing for 25 ms after the
+    stick lands, a soft hat over a kick's ring, and an eighth with no hit."""
+    noise = np.random.default_rng(3)
+    t = np.arange(round(0.6 * rate)) / rate
+    kick = np.sin(2 * np.pi * 52 * t) * np.exp(-t * 5)
+    kick[: rate // 200] += 0.2 * noise.uniform(-1, 1, rate // 200)
+    bursts = np.repeat(noise.uniform(0.5, 1.0, 1 + len(t) * 1000 // rate), rate // 1000)[: len(t)]
+    snare = noise.uniform(-1, 1, len(t)) * np.where(t < 0.025, 0.3 + 28 * t, np.exp(-18 * t + 0.45))
+    snare *= np.pad(bursts, (0, len(t) - len(bursts)), mode="edge")
+    hat = np.diff(noise.uniform(-1, 1, len(t) + 1)) * np.exp(-60 * t)
+    drums = {"kick": 0.8 * kick, "snare": 0.5 * snare, "hat": 0.06 * hat}
+    eighth = 60 / bpm / 2
+    played = [
+        ("kick", 0.0), ("hat", 0.012), ("snare", -0.008), ("hat", 0.015), ("", 0.0),
+        ("kick", 0.006), ("snare", -0.018), ("hat", 0.01), ("kick", -0.012),
+    ]  # fmt: skip
+    out = 0.0005 * noise.uniform(-1, 1, round(10 * eighth * rate))
+    starts: list[float | None] = []
+    for n, (drum, late) in enumerate(played):
+        starts.append(n * eighth + late if drum else None)
+        if drum:
+            first = round((n * eighth + late) * rate)
+            piece = drums[drum][: len(out) - first]
+            out[first : first + len(piece)] += piece
+    return out, starts
+
+
+@pytest.mark.req("REQ-BEN-27")
+@pytest.mark.parametrize(("bpm", "rate"), [(90.0, 44100), (120.0, 48000), (170.0, 96000)])
+def test_a_chops_slices_are_cut_where_their_hits_start(bpm: float, rate: int) -> None:
+    signal, starts = live_kit(bpm, rate)
+    slices = audio.hit_slices(signal, rate, bpm)
+    assert len(slices) == 8 and slices[0][0] == 0
+    cuts = [first for first, _ in slices] + [slices[-1][0] + slices[-1][1]]
+    # Each has the whole of its hit, from at most 3 ms before it, and ends where the
+    # next one's starts: the last at the next bar's kick, though that came early.
+    for n, (cut, start) in enumerate(zip(cuts, starts, strict=True)):
+        if start is None:  # no hit: the eighth itself
+            assert cut == round(n * 60 / bpm / 2 * rate)
+        else:
+            assert 0 <= start - cut / rate <= 0.003, f"slice {n + 1}"
+    assert all(a + frames == b for (a, frames), b in zip(slices, cuts[1:], strict=True))
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_silence_and_a_recording_shorter_than_a_bar_are_cut_on_the_beat() -> None:
+    eighth = 24000  # at 60 BPM and 48 kHz
+    silence = audio.hit_slices(np.zeros(8 * eighth), 48000, 60.0)
+    assert silence == [(n * eighth, eighth) for n in range(8)]
+    short = audio.hit_slices(np.zeros(eighth), 48000, 60.0)
+    assert short[0] == (0, eighth) and all(start == eighth for start, _ in short[1:])
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_a_row_of_slices_keeps_the_cuts_dean_rated(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    sound, rate = audio.read(catalogue_think(conn, tmp_path / "lib"))
+    signal = audio.mono(sound)
+    for text, cut in ((CHOPPED, audio.hit_slices), (JUNGLE, audio.slice_points)):
+        loaded = score.load_text(text)
+        slices, _, native = render._slicing(loaded, kit.choose(loaded, conn, tmp_path / "data"))
+        assert native == rate
+        assert [(s.start, s.frames) for s in slices] == cut(signal, rate, 170.0)
 
 
 # --- the measures ---------------------------------------------------------------------

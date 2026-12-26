@@ -569,12 +569,21 @@ now have its own tempo and mix, and start from another's changes, so BM-DRUM-09'
 takes chop the same Think break at 165 BPM, with a dub echo on the snare that ends every
 fourth bar, in Renoise and in SuperCollider (REQ-BEN-07). The new measurement compares
 each pitched or reversed slice with the recording's slice, changed the same way by mph,
-below 4 kHz: on a made-up break, real SuperCollider scored 0.987 to 0.998, a slice a
-quarter of a semitone out of tune about 0.85, so the limit is 0.9. BM-DRUM-11, the Tech
-house roller, takes the number kept for it: hats swung hard and accented on the offbeats,
-a skippy snare before beat 3, and a conga playing the rumba clave over two bars. Every
-score that chops nothing keeps its hash, so a take Dean resolved stays as it is; any other
-renders once more, as the code that renders it changed.
+below 4 kHz: real SuperCollider scored 0.997 or more, on a made-up break and on a live
+kit, and a slice a quarter of a semitone out of tune about 0.85 on the first and under 0.4
+on the second, so the limit is 0.9. BM-DRUM-11, the Tech house roller, takes the number
+kept for it: hats swung hard and accented on the offbeats, a skippy snare before beat 3,
+and a conga playing the rumba clave over two bars. Every score that chops nothing keeps its
+hash, so a take Dean resolved stays as it is; any other renders once more, as the code that
+renders it changed.
+
+Dean asked to hear them before the Mac could render them, so both were rendered in the
+cloud and shared as MP3s: the roller on mph's own drums, and the jungle take on Acid
+clave's live kit, sped up. That was the chop's first real recording, and it showed two
+things a made-up break hadn't. mph cut five of the bar's eight slices 12 to 26 ms into their
+hits, so a snare lost its crack and the slice before it ended on it; a chop now cuts where
+each hit starts, and the takes Dean rated keep their cuts (REQ-BEN-27). And the echo could
+hardly be heard under the break it rings into, so it was turned up.
 
 ## Outside the repo
 

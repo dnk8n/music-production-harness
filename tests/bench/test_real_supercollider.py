@@ -70,14 +70,15 @@ def test_a_break_mph_plays_itself_passes_with_real_supercollider(
 
 
 @pytest.mark.req("REQ-BEN-27")
+@pytest.mark.parametrize("channels", [1, 2])
 def test_a_chopped_breaks_pitched_and_reversed_slices_pass_with_real_supercollider(
-    real: SubprocessRunner, tmp_path: Path
+    real: SubprocessRunner, tmp_path: Path, channels: int
 ) -> None:
     """Each pitched and reversed slice matches the recording's slice changed the
     same way by mph, and not the slice played plain or the other way round."""
     connection = db.connect(tmp_path / "data" / db.FILENAME)
     try:
-        catalogue_think(connection, tmp_path / "lib")
+        catalogue_think(connection, tmp_path / "lib", channels)
         outcome = render.run(
             "BM-DRUM-09", cfg_for(tmp_path, rate=96000), real, connection,
             engine="supercollider", variant="jungle-supercollider",
@@ -87,7 +88,7 @@ def test_a_chopped_breaks_pitched_and_reversed_slices_pass_with_real_supercollid
     measured = cast("dict[str, Any]", outcome.report)["measurements"]
     assert [m for m in measured if not m["passed"]] == []
     chops = next(m for m in measured if m["name"].startswith("chops"))
-    assert chops["value"] >= 0.95  # 0.988 on 2026-12-26
+    assert chops["value"] >= 0.99  # 0.998 in stereo and 0.999 in mono on 2026-12-26
 
 
 @pytest.mark.req("REQ-BEN-27")

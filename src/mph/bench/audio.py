@@ -19,6 +19,7 @@ import math
 import struct
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +44,10 @@ LRA_RELATIVE_GATE_LU = 20.0  # nor those this far under the rest's mean
 LRA_PERCENTILES = (10, 95)  # the range runs between these
 SLICES_PER_BAR = 8
 ONSET_SNAP_S = 0.03
+HIT_LOOK_MS = 10  # a chop's hit is a rise in level: this long against as long before (REQ-BEN-27)
+HIT_RISE_DB = 6.0  # by at least this much, or the slice is cut on its beat
+HIT_NEAR_DB = 12.0  # to within this of the loudest nearby, so a soft stroke before a hit isn't it
+HIT_FLOOR_DB = 40.0  # quieter than this, against the recording's loudest, counts as silence
 WAVE_FLOAT = 3  # WAVE_FORMAT_IEEE_FLOAT
 FLOAT_BYTES = 4  # and each of its samples
 APART_FRAMES = 2**18  # what ``apart`` reads of a file at a time
@@ -673,8 +678,9 @@ def _quietest_before(signal: Audio, at: int, reach: int) -> int:
 
 def slice_points(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
     """Eight slices of the first bar, each start moved to the strongest onset
-    within 30 ms, then back to the quietest sample just before it, so the cut
-    never lands inside an attack. (start, frames) pairs."""
+    within 30 ms, then back to the quietest sample just before it. (start,
+    frames) pairs. The strongest single millisecond can come well into a live
+    snare, so a chop is cut by ``hit_slices``; the takes Dean rated keep this."""
     eighth = round(60 / bpm / 2 * rate)
     hop = max(rate // 1000, 1)
     flux = _flux(signal, hop)
@@ -687,6 +693,51 @@ def slice_points(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
         starts.append(_quietest_before(signal, best * hop, hop) if n else 0)
     ends = [*starts[1:], min(SLICES_PER_BAR * eighth, len(signal))]
     return [(s, max(e - s, 1)) for s, e in zip(starts, ends, strict=True)]
+
+
+def hit_slices(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
+    """Eight slices of the first bar for a chop (REQ-BEN-27), each with the whole
+    of its hit and nothing of the next: cut just before the greatest rise in
+    level within 30 ms of its eighth, and ending at the next one's cut, which
+    for slice 8 is the next bar's first hit. (start, frames) pairs."""
+    eighth = 60 / bpm / 2 * rate
+    hop = max(rate // 1000, 1)
+    # Its top as well as the whole sound: a hat over a kick's ring shows only there.
+    rises = [_rise(part, hop) for part in (signal, np.diff(signal, prepend=0.0))]
+    beats = [min(round(n * eighth), len(signal)) for n in range(SLICES_PER_BAR + 1)]
+    cuts = [_hit_near(signal, rises, beat, rate) for beat in beats]
+    return [(start, max(end - start, 1)) for start, end in pairwise(cuts)]
+
+
+def _rise(part: Audio, hop: int) -> tuple[Audio, Audio]:
+    """The level in dB of the HIT_LOOK_MS from each millisecond on, and how far it
+    is above the level of as long before. Before a recording there is silence."""
+    frames = len(part) // hop
+    energy = np.sum(part[: frames * hop].reshape(frames, hop).astype(np.float64) ** 2, axis=1)
+    total = np.concatenate(([0.0], np.cumsum(energy)))
+    at = np.arange(frames)
+    after = total[np.minimum(at + HIT_LOOK_MS, frames)] - total[at]
+    before = total[at] - total[np.maximum(at - HIT_LOOK_MS, 0)]
+    floor = max(float(after.max(initial=0.0)), QUIET) * 10 ** (-HIT_FLOOR_DB / 10)
+    level = 10 * np.log10(after + floor)
+    return level, level - 10 * np.log10(before + floor)
+
+
+def _hit_near(signal: Audio, rises: Sequence[tuple[Audio, Audio]], beat: int, rate: int) -> int:
+    """Where the hit nearest a beat starts, or the beat itself if none does."""
+    hop = max(rate // 1000, 1)
+    reach = round(ONSET_SNAP_S * rate) // hop
+    first = max(beat // hop - reach, 0)
+    most, hit = HIT_RISE_DB, -1
+    for levels, risen in rises:
+        level, rise = (part[first : beat // hop + reach + 1] for part in (levels, risen))
+        if not len(level):
+            continue
+        rise = np.where(level >= level.max() - HIT_NEAR_DB, rise, 0.0)
+        best = int(np.argmax(rise))
+        if rise[best] >= most:
+            most, hit = float(rise[best]), first + best
+    return beat if hit < 0 else _quietest_before(signal, hit * hop, 2 * hop)
 
 
 # --- loudness and levels -------------------------------------------------------------

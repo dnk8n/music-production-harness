@@ -43,11 +43,14 @@ the report.
   oldskool tech house (issue #49). The spec gets its benchmark first.
   Built in #49: the jungle takes, which chop the Think break the other
   takes play (idea 15), and BM-DRUM-11, the Tech house roller (idea 16),
-  whose Why says how it differs from BM-DRUM-01, 02, 06, 10 and 12. Not
-  yet heard by Dean.
+  whose Why says how it differs from BM-DRUM-01, 02, 06, 10 and 12.
 - 2026-12-12: Dean asked to lean into syncopation, and into missed,
   double-tapped and fumbled notes, across the board, and to let
   repeatability give way when it costs options (#88). BM-DRUM-12 is where
   that is heard first. Once PR #89 was merged, Dean rendered every
   benchmark, listened and rated them all 5 stars, BM-DRUM-12's played,
   tight and wild takes included. The Mac checks passed on main.
+- 2026-12-26: Dean asked to hear BM-DRUM-11 and the jungle take before the
+  Mac could render them, and got them as MP3s made in the cloud: the roller
+  on mph's own drums, and the jungle take chopping Acid clave's live kit
+  instead of the Think break.

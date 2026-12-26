@@ -282,12 +282,30 @@ def test_a_written_out_form_asks_for_its_roles_and_no_form_part(tmp_path: Path) 
     assert [g.what for g in found.gaps] == [
         "no part fits the style jersey-garage",
         "no mix fits jersey-garage",
+        "no bass pattern and no sound fits jersey-garage",
+        "no kick pattern and no sound fits jersey-garage",
     ]
     assert found.roles == ("bass", "kick")
     # a section that names no roles plays a drum and bass groove
     groove = checked(tmp_path / "b", text.format("groove 32"))
     assert groove.roles == ("bass", "chh", "clap", "kick", "ohh")
     assert "no pattern for ohh in 4/4" in [g.what for g in groove.gaps]
+
+
+@pytest.mark.req("REQ-BRF-03")
+def test_a_role_whose_parts_are_all_for_other_styles_is_a_gap(tmp_path: Path) -> None:
+    """For a genre mph doesn't know, the check lists all there is to make."""
+    text = 'level = 3\nstyles = { house = 1 }\nform = ["groove 32: kick bass"]\n'
+    found = checked(tmp_path / "a", text)
+    assert [(g.what, g.fill.partition(":")[0]) for g in found.gaps if "bass" in g.what] == [
+        ("no bass pattern and no sound fits house", "a pattern and a sound part for bass")
+    ]
+    assert not [g for g in found.gaps if "kick" in g.what and "pattern" in g.what]
+    pinned = checked(tmp_path / "b", f'{text}[parts]\nbass = "pattern/bass/rolling"\n')
+    assert [g.what for g in pinned.gaps if "bass" in g.what] == ["no bass sound fits house"]
+    both = "styles = { house = 0.9, detroit-techno = 0.1 }"
+    some = checked(tmp_path / "c", text.replace("styles = { house = 1 }", both))
+    assert not [g for g in some.gaps if "bass" in g.what]  # they fit a tenth of it
 
 
 @pytest.mark.req("REQ-BRF-03")

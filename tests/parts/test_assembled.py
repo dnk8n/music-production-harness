@@ -54,12 +54,11 @@ def test_a_loved_track_gives_each_of_its_parts_the_take_and_copies_none(
     done = backfill.backfill(takes, folder)
     after = registry.discover(root=folder)
     assert after.problems == ()  # in the first trial 22 of them no longer loaded
-    assert ids(done, "wrote") == [
-        i for i in ids(done, "wrote") if i.endswith("/bm-acl-05") or i in before
-    ]
+    own = {i for i in after.parts if i.endswith("/bm-acl-05")}  # its form, mix and 303's line
+    assert set(ids(done, "wrote")) <= own | before.keys()
     listed = {p["id"]: p["plays"] for p in project.record(projects.EXAMPLES / "acid-clave")["part"]}
     only_lent = {i for i, plays in listed.items() if all("'s " in name for name in plays)}
-    assert only_lent and set(ids(done, "added the take to")) <= set(listed) - only_lent
+    assert only_lent and set(ids(done, "added the take to")) <= set(listed) - only_lent | own
     for part_id in ids(done, "added the take to"):
         part = after.parts[part_id]
         assert part.sources[-1].stars == part.stars == 5

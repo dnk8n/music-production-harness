@@ -425,3 +425,21 @@ def test_backfill_needs_no_catalogue_and_finds_no_take_without_one(
     projects.use(projects.Settings())
     assert parts_commands.dispatch(args("backfill"), cfg_with(tmp_path)) == 0
     assert "0 passed takes: wrote 0 parts" in capsys.readouterr().out
+
+
+@pytest.mark.req("REQ-PRT-01")
+def test_the_list_of_parts_can_be_narrowed_by_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(registry, "ROOT", write_parts(tmp_path / "parts"))
+
+    def listed(*words: str) -> list[str]:
+        assert parts_commands.dispatch(args("list", *words), cfg_with(tmp_path)) == 0
+        return [line.partition("  (")[0] for line in capsys.readouterr().out.splitlines()]
+
+    assert listed() == sorted(PARTS)
+    assert listed("kick") == ["pattern/kick/four-floor", "sound/kick/909"]
+    assert listed("House", "kick", "pattern") == ["pattern/kick/four-floor"]  # one of its styles
+    assert listed("mechanical") == ["pattern/kick/four-floor"]  # one of its tags
+    (nothing,) = listed("kick", "banjo")
+    assert nothing.endswith("tags: kick, banjo")

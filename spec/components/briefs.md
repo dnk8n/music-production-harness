@@ -89,7 +89,8 @@ the schema itself and on good and bad briefs.
 ### REQ-BRF-03: Check a brief
 `mph brief check [project]` reads a brief, validates it against the schema
 and lists what the parts can't supply for it: a style no part is tagged
-with, a role the form needs that has no part in the brief's meter, a form
+with, a role the form needs that has no part in the brief's meter or none
+that fits its styles, a form
 or a mix that fits none of its styles, a tag no part of its role carries, a
 pinned part that doesn't exist, two pinned patterns or two pinned sounds for
 one role, a source the catalogue hasn't got, an engine
@@ -105,7 +106,10 @@ gap gets a stand-in or leaves a role out (REQ-ASM-05). mph plays four beats
 to the bar, so a brief's meter is 4/4.
 - **Why:** Dean sees what a brief asks of mph that it doesn't know yet
   before anything is made, in the terminal or in Booth (REQ-UX-16, step 4),
-  and a gap found early costs nothing.
+  and a gap found early costs nothing. For a genre mph doesn't know, the list is
+  what there is to make (REQ-BRF-06): in a dry run with forest psytrance it named
+  the style and the mix, and none of the 14 patterns and sounds that stood in
+  (2026-12-26).
 - **Verify:** test
 
 ### REQ-BRF-04: Three levels
@@ -199,12 +203,17 @@ gives:
 A part holds only text: it names a sound by its catalogue hash, or by role
 and words (REQ-BEN-05), and never holds a copy. The score made from a part
 credits its recording in the voice's comment.
+
+`mph parts list` lists the parts with their styles and stars, and any that won't
+load. Words after it keep those that have every one of them, in their id, their
+styles or their tags: `mph parts list bass uk-garage`.
 - **Why:** Dean, 2026-12-05: parts are data files in the repo, reviewed and
   versioned like the scores, and in every fresh clone (REQ-PRJ-07). Where a
   part came from, and the stars it earned there, say how far to trust it. A
   track made from a free recording can only be published by someone who knows
   its licence, and a CC-BY one has to name who made it, so both travel with
-  the part (2026-12-22).
+  the part (2026-12-22). With more than 400 parts, an agent that wants a bass for
+  one style shouldn't pay to read them all (Dean, 2026-12-04, on token spend).
 - **Verify:** test
 
 ### REQ-PRT-02: The kinds of part

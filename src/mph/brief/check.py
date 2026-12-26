@@ -2,8 +2,8 @@
 (spec/components/briefs.md: REQ-BRF-03).
 
 ``check`` lists each gap and what would fill it: a style no part fits, a role
-the brief's forms ask for with no pattern or no sound it allows, a form or a
-mix that fits none of its styles, a tag no part of its role carries, a pinned
+the brief's forms ask for with no pattern or no sound it allows, or none that
+fits its styles, a form or a mix that fits none, a tag no part of its role carries, a pinned
 part that doesn't exist, is for something else or is pinned beside another of
 its kind, a source the catalogue hasn't got, an engine that isn't installed. A
 gap that stops the brief from being assembled at all is ``blocking``; any
@@ -15,7 +15,7 @@ brief, the parts, and what it is told about the catalogue and the engines.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -221,19 +221,39 @@ def _tags(brief: Brief, registry: Registry) -> Iterable[Gap]:
 
 def _role(brief: Brief, registry: Registry, role: str) -> Iterable[Gap]:
     silent = OWN_SYNTH
-    if not choose.patterns(registry, role):
+    patterns, allowed = choose.patterns(registry, role), choose.sounds(registry, role, brief)
+    if not patterns:
         silent = f"{role} is left out"
         yield Gap(
             f"no pattern for {role} in {METER}",
             f"a pattern part for {role}: {BACKFILL}; {_later(brief, silent)}",
         )
     sounds = registry.of(SOUND, role)
-    if not choose.sounds(registry, role, brief):
+    if not allowed:
         rule = SOUND_RULES[brief.sounds]
         had = f" (it has {len(sounds)} the brief's sounds rule out)" if sounds else ""
         yield Gap(
             f"no sound for {role} {rule}{had}",
             f"a sound part for {role}: {BACKFILL}; {_later(brief, silent)}",
+        )
+    yield from _strange(brief, registry, role, {PATTERN: patterns, SOUND: allowed})
+
+
+def _strange(
+    brief: Brief, registry: Registry, role: str, found: Mapping[str, Sequence[Part]]
+) -> Iterable[Gap]:
+    """A role whose patterns or sounds are all for other styles than the brief's."""
+    ids = [i for key, pins in brief.parts.items() if key.rpartition(".")[2] == role for i in pins]
+    pinned = {part.kind for i in ids if (part := registry.get(i)) is not None}
+    kinds = [
+        kind
+        for kind, parts in found.items()
+        if parts and kind not in pinned and not any(choose.fit(p, brief.styles) > 0 for p in parts)
+    ]
+    if brief.styles and kinds:
+        yield Gap(
+            f"no {role} {' and no '.join(kinds)} fits {', '.join(brief.styles)}",
+            f"a {' and a '.join(kinds)} part for {role}: {BACKFILL}; {_later(brief)}",
         )
 
 

@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { jersey-garage = 1.0, chicago-house = 0.6 }
+why = "Two chords with their sevenths at the bottom, struck before the beat they belong to."
+bpm = 122.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - - F3 - - - - - F3 - - F3 - - - | - - - F3 - - - - - F3 - - - - A#3 - | - - - - - - A#3 - - - - - A#3 - - - | - - - A#3 - - - - - A#3 - - - - F3 -"
+gate = ". . . x - . . . . x . . x - . . | . . . x - . . . . x . . . . x - | . . . . . . x - . . . . x - . . | . . . x - . . . . x . . . . x -"
+accent = ". . . X . . . . . . . . . . . . | . . . X . . . . . . . . . . X . | . . . . . . . . . . . . . . . . | . . . X . . . . . . . . . . X ."
+chord = [-2, 3, 7, 14]

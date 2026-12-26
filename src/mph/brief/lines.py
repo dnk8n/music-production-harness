@@ -1,10 +1,11 @@
 """A bass line of a track's own (spec/components/briefs.md, REQ-ASM-12).
 
-A track is known by its bass line, and mph's parts hold few of them. So an
-assembled track keeps a line's notes, in their order, and plays them in the
-rhythm of a drum: a figure (``figures.py``) from a take that passed, turned to
-where it answers the kick best and no drum of the track plays it already. Each
-phrase's last bar turns it again, so a phrase comes round.
+A track is known by its bass line. One that no other project's take has played
+is the track's ``own``, and plays as it was written. An assembled track keeps
+the notes of any other, in their order, and plays them in the rhythm of a drum:
+a figure (``figures.py``) from a take that passed, turned to where it answers
+the kick best and no drum of the track plays it already. Each phrase's last bar
+turns it again, so a phrase comes round.
 
 A line of several bars, with a chord to each, keeps each bar's notes in that
 bar. Every note plays, takes its accent with it and rings until a step before
@@ -23,14 +24,14 @@ from typing import Any
 
 from mph.bench.score import BAR, HOLD, STEPS, VELOCITY, bars_of
 from mph.brief import choose, figures
-from mph.brief.assembly import Work
+from mph.brief.assembly import Work, elsewhere
 from mph.brief.choose import Choice, seeded
 from mph.brief.figures import Figure
 from mph.parts.registry import Part
 
-KICK = "kick"
+KICK, RHYTHM = "kick", "rhythm"
 PHRASE = 4  # bars
-REST, SLIDE = ".", "S"
+REST, SLIDE, ACCENT = ".", "S", "X"
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,29 +69,45 @@ def _later(eighths: int) -> str:
     return "an eighth later" if eighths == 1 else f"{eighths} eighths later"
 
 
-def rhythm(work: Work, role: str, others: Sequence[Part], pin: Part | None = None) -> Rhythm | None:
+def own(work: Work, line: Part) -> bool:
+    """Whether a line is the track's own, and so plays as it was written: no other
+    project's take has played it, or it played as written when the track first did."""
+    slot = (RHYTHM, line.role, line.id)
+    before = work.before(*slot)
+    found = not (elsewhere(work.brief, line) if before is None else before)
+    if found:
+        work.keep("", *slot)
+    return found
+
+
+def rhythm(
+    work: Work, line: Part, others: Sequence[Part], pin: Part | None = None
+) -> Rhythm | None:
     """The rhythm of a line that plays with these other patterns: a figure drawn as
     every part is, but weighed by how well it answers the kick; or the one pinned.
     None when mph knows no figure."""
     kicks = [found for p in others if p.role == KICK and (found := figures.of(p.body))]
     taken = {figures.of(p.body) for p in others}
-    draw = seeded(work.brief.seed, "rhythm", role)
+
+    def turns(part: Part) -> tuple[int, int]:
+        # numbers of its own, so that a figure turns the same whatever others there are
+        return _turns(part, kicks, taken, seeded(work.brief.seed, RHYTHM, line.role, part.id))
+
     if pin is not None:
-        return Rhythm(choose.pinned(pin, work.stars_of), *_turns(pin, kicks, taken, draw))
-    known = figures.known(work.registry)
-    turns = {p.id: _turns(p, kicks, taken, draw) for p in known}
-    chosen = choose.choose(
-        known,
-        styles=work.brief.styles,
-        draw=draw,
-        stars_of=work.stars_of,
-        worth=lambda p: figures.answers(figures.turned(figures.of(p.body), turns[p.id][0]), kicks),
+        return Rhythm(choose.pinned(pin, work.stars_of), *turns(pin))
+    chosen = work.draw(
+        figures.known(work.registry),
+        RHYTHM,
+        line.role,
+        line.id,
+        worth=lambda p: figures.answers(figures.turned(figures.of(p.body), turns(p)[0]), kicks),
     )
     if chosen is None:
         return None
     if chosen.stand_in:
-        work.gap(f"no drum's figure fits {work.blend()}", f"the {role} plays {chosen.part.id}'s")
-    return Rhythm(chosen, *turns[chosen.part.id])
+        plays = f"the {line.role} plays {chosen.part.id}'s"
+        work.gap(f"no drum's figure fits {work.blend()}", plays)
+    return Rhythm(chosen, *turns(chosen.part))
 
 
 def _turns(
@@ -143,9 +160,10 @@ def played(line: Mapping[str, Any], rhythm: Rhythm) -> dict[str, Any]:
     starts = sorted(placed)
     for start, following in zip(starts, [*starts[1:], starts[0] + length], strict=True):
         note, slides = placed[start]
+        falls = note.accent == ACCENT != placed[following % length][0].accent
         rows["notes"][start], rows["gate"][start] = note.pitch, "x"
         rows["accent"][start] = note.accent
-        rows["slide"][start] = SLIDE if slides else REST
+        rows["slide"][start] = SLIDE if slides and not falls else REST
         for held in range(start + 1, following - 1):
             rows["gate"][held % length] = HOLD
     return {**line, **{name: _row(cells) for name, cells in rows.items() if name in line}}

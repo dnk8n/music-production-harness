@@ -1,0 +1,25 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "pad"
+styles = { dub-techno = 1.0, afro-house = 1.0, west-african = 1.0, chicago-house = 1.0, jersey-garage = 1.0, acid-house = 0.6, tribal-techno = 0.6 }
+why = "Soft saws, wide apart, that take a second to arrive and two to leave."
+bpm = 122.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = 3
+
+[body.sound]
+synth = "mph_strings"
+role = "strings"
+why = "Soft saws, wide apart, that take a second to arrive and two to leave."
+
+[body.params]
+attack = 1.1
+release = 2.0
+cutoff = 1300
+resonance = 0.05
+detune = 16
+vibrato = 0.03
+width = 1.0

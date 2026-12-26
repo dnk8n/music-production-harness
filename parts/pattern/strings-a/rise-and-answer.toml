@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "strings_a"
+styles = { jersey-garage = 1.0, detroit-techno = 0.8 }
+why = "Two bars of the root's chord, and then the other half answers."
+bpm = 122.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "G#3 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+chord = [0, 4, 7]

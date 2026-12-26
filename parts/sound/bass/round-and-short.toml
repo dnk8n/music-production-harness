@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "bass"
+styles = { chicago-house = 1.0, jersey-garage = 1.0, detroit-techno = 0.8, afro-house = 0.6 }
+why = "A round bass with a short front, that leaves room for the kick."
+bpm = 124.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_bass"
+why = "A round bass with a short front, that leaves room for the kick."
+
+[body.params]
+cutoff = 420
+resonance = 0.2
+envmod = 0.5
+decay = 0.14
+sub = 0.9

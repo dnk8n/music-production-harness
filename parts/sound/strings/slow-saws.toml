@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "strings"
+styles = { detroit-techno = 1.0, chicago-house = 1.0, jersey-garage = 1.0, electro = 0.8, breakbeat = 1.0, tribal-techno = 0.8 }
+why = "A string machine: slow, wide and a little out of tune with itself."
+bpm = 128.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = 2
+
+[body.sound]
+synth = "mph_strings"
+role = "strings"
+why = "A string machine: slow, wide and a little out of tune with itself."
+
+[body.params]
+attack = 0.8
+release = 1.8
+cutoff = 3800
+vibrato = 0.08

@@ -30,13 +30,20 @@ def _choice(kind: str, choice: Choice) -> Iterator[str]:
     first = next(iter(part.sources), None)
     others = f" and {len(part.sources) - 1} more" if len(part.sources) > 1 else ""
     came = f"{first.benchmark} {first.variant}{others}" if first else part.made or "made by hand"
-    how = "pinned" if choice.pinned else f"{choice.score:.2f}"
+    how = "pinned" if choice.pinned else f"{choice.score:.2f}{', kept' * choice.kept}"
     yield f"    {kind:<8} {part.id}  ({how}, {_stars(choice.stars)}, {came})"
     if choice.stand_in:
         yield "             a stand-in: no part for it fits the brief's styles"
     if choice.others:
         listed = ", ".join(f"{o.part.id} {o.score:.2f}" for o in choice.others)
         yield f"             others: {listed}"
+
+
+def kept(found: Assembly) -> int:
+    """How many parts it has only because it had them (REQ-ASM-16)."""
+    each = [(v.pattern, v.sound, v.rhythm, v.strip) for v in found.voices]
+    choices = [choice for own in (*each, (found.form, found.mix)) for choice in own if choice]
+    return len({choice.part.id for choice in choices if choice.kept})
 
 
 def _voice(voice: Voice, sections: tuple[Section, ...]) -> Iterator[str]:
@@ -49,6 +56,8 @@ def _voice(voice: Voice, sections: tuple[Section, ...]) -> Iterator[str]:
         yield from _choice("sound", voice.sound)
     if voice.rhythm is not None:
         yield from _choice("rhythm", voice.rhythm)
+    if voice.strip is not None:
+        yield from _choice("strip", voice.strip)
     for fitted in voice.fitted:
         yield f"    fitted   {fitted}"
 
@@ -59,6 +68,8 @@ def lines(found: Assembly) -> Iterator[str]:
     blend = ", ".join(f"{s} {w:.0%}" for s, w in brief.styles.items())
     yield f"{brief.project}: level {brief.level}, seed {brief.seed}, {blend}"
     yield "  each part is drawn by the seed from the best few, weighed by score (0 to 1)"
+    if kept(found):
+        yield "  a kept one is what it had: the seed would draw another now, as --fresh does"
     form = "written out in the brief" if found.form is None else found.form.part.id
     laid = ", ".join(f"{s.name} {s.first}-{s.last}" for s in found.sections)
     yield f"  form     {form}: {laid}"
@@ -71,7 +82,7 @@ def lines(found: Assembly) -> Iterator[str]:
         yield f"  key      {found.key}{'' if brief.key else ', the key its bass plays in'}"
     first, last = found.block
     yield f"  block    {found.block_id}: bars {first} to {last} of {found.track_id}"
-    benchmark, shared = closest(found.voices)
+    benchmark, shared = closest(brief, found.voices)
     if shared:
         roles = len({voice.role for voice in found.voices})
         of = f"{len(shared)} of its {roles} parts: {', '.join(shared)}"

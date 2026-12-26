@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { detroit-techno = 1.0, tribal-techno = 0.4 }
+why = "A line first and its chords later: the machine runs for sixty-four bars, strings take over at night, and then the two play together, but for eight bars of kick and bass."
+bpm = 128.0
+bars = 200
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Kick", bars = [1, 16], play = ["kick", "chh"] },
+  { name = "Line", bars = [17, 32], play = ["kick", "chh", "ohh", "rim", "bass"] },
+  { name = "Machine", bars = [33, 64], play = ["kick", "clap", "chh", "ohh", "rim", "shaker", "bass", "stabs"] },
+  { name = "Night", bars = [65, 80], play = ["bass", "stabs", "strings"] },
+  { name = "Machine soul", bars = [81, 128], play = ["kick", "clap", "chh", "ohh", "rim", "ride", "shaker", "bass", "stabs", "strings"] },
+  { name = "Bare", bars = [129, 136], play = ["kick", "bass"] },
+  { name = "Machine soul again", bars = [137, 168], play = ["kick", "clap", "chh", "ohh", "rim", "ride", "shaker", "tom", "bass", "stabs", "strings"] },
+  { name = "Line again", bars = [169, 184], play = ["kick", "clap", "chh", "ride", "bass", "stabs"] },
+  { name = "Out", bars = [185, 200], play = ["kick", "chh", "rim"] },
+]

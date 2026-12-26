@@ -1,7 +1,8 @@
 """`mph parts ...` (spec/components/briefs.md). Rendering only: the parts are
 ``registry.py`` and the backfill ``backfill.py``.
 
-- ``list``: every part, Dean's and the user's own, and any that won't load.
+- ``list``: every part, Dean's and the user's own, or those that have the words
+  asked for, and any that won't load.
 - ``backfill``: parts from the takes Dean passed (REQ-PRT-03), into ``parts/``
   in the repo, or with ``--own`` into the first of ``[parts].folders``.
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter
+from collections.abc import Sequence
 from contextlib import closing, nullcontext
 from pathlib import Path
 
@@ -25,7 +27,10 @@ from mph.query import readonly
 def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     found = sub.add_parser("parts", help="parts: the music briefs are assembled from")
     found_sub = found.add_subparsers(dest="action", required=True)
-    found_sub.add_parser("list", help="every part, and any that won't load")
+    listed = found_sub.add_parser("list", help="every part, and any that won't load")
+    listed.add_argument(
+        "word", nargs="*", help="only those with every word in their id, styles or tags"
+    )
     filled = found_sub.add_parser(
         "backfill", help="make parts from the takes Dean passed (3 stars or more)"
     )
@@ -38,7 +43,7 @@ def add_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None
 def dispatch(args: argparse.Namespace, cfg: Config) -> int:
     projects.use(projects.settings_of(cfg))
     if args.action == "list":
-        return cmd_list(cfg)
+        return cmd_list(cfg, args.word)
     try:
         return cmd_backfill(cfg, args.project, own=args.own)
     except projects.ProjectError as exc:
@@ -46,13 +51,21 @@ def dispatch(args: argparse.Namespace, cfg: Config) -> int:
         return 2
 
 
-def cmd_list(cfg: Config) -> int:
+def cmd_list(cfg: Config, words: Sequence[str] = ()) -> int:
     found = registry.discover(cfg.parts.folders)
-    for part in found.parts.values():
+    asked = {word.lower() for word in words}
+    chosen = [
+        part
+        for part in found.parts.values()
+        if asked <= {*part.id.split("/"), *part.styles, *part.tags}
+    ]
+    for part in chosen:
         stars = "unrated" if part.stars is None else f"{part.stars}★"
         mine = ", yours" if part.own else ""
         styles = ", ".join(found_style for found_style in part.styles) or "no style"
         print(f"{part.id}  ({styles}; {stars}{mine})")
+    if asked and not chosen:
+        print(f"no part has all of these in its id, styles or tags: {', '.join(words)}")
     for problem in found.problems:
         print(f"! {problem}")
     return 1 if found.problems else 0

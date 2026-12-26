@@ -13,18 +13,38 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 from mph.bench import score
 from mph.bench.score import CUE
-from mph.brief import choose, feel, fit, forms, fullness, harmony, knobs, mixdown, voices
-from mph.brief.assembly import TRACK, Assembly, Voice, Work, benchmark_id, closest
+from mph.brief import (
+    choose,
+    feel,
+    fit,
+    forms,
+    fullness,
+    harmony,
+    knobs,
+    mixdown,
+    voices,
+)
+from mph.brief.assembly import (
+    TRACK,
+    Assembly,
+    Drawn,
+    Voice,
+    Work,
+    benchmark_id,
+    closest,
+    elsewhere,
+)
 from mph.brief.brief import Brief, BriefError
-from mph.brief.choose import Choice, StarsOf, seeded
+from mph.brief.choose import Choice, StarsOf
 from mph.brief.forms import Section
+from mph.brief.harmony import Harmony
 from mph.config import AudioPolicy, MasterTargets
-from mph.parts.registry import DEFAULT_BPM, FORM, MIX, PATTERN, Part, Registry
+from mph.parts.registry import FORM, MIX, Part, Registry
 
 SPOKEN = {"uk": "UK"}  # style words that aren't written as plain words
 A_FEW = 4  # fewer parts than this in common are anybody's beat
@@ -39,28 +59,30 @@ def assemble(
     audio: AudioPolicy,
     *,
     stars_of: StarsOf = choose.recorded_stars,
+    had: Drawn | None = None,
 ) -> Assembly:
-    """The track the brief asks for, from the parts there are."""
+    """The track the brief asks for, from the parts there are, with those it ``had``
+    the last time (REQ-ASM-16)."""
     if brief.source is not None:
         raise BriefError(
             f"{brief.project} remixes a song, which `mph assemble` can't do yet: the `remix` "
             "skill makes remixes (level 3)"
         )
-    work = Work(brief, registry, targets, stars_of)
+    work = Work(brief, registry, targets, stars_of, had or Drawn())
     bpm = tempo(work)
     form, sections = _form(work, bpm)
     slots = voices.slots(work, sections)
     if not slots:
         raise BriefError(f"{brief.project}: no part plays any of the roles its form asks for")
     patterns = {s.pattern.part.id: s for s in slots}
-    keyed = harmony.of(brief.key, [s.pattern.part for s in patterns.values()])
+    keyed = harmony.of(brief.key, [s.pattern.part for s in patterns.values()], work.played)
     playing = voices.voices(work, sections, slots, keyed)
     _like_another(work, playing)
     own = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values() if _swings(s))
     swing = own if brief.swing is None else brief.swing
     rate = audio.delivery_sample_rate  # where a mix's levels hold (REQ-ASM-01)
     track = _track(work, sections, playing, bpm=bpm, swing=swing, rate=rate)
-    mix = mixdown.chosen(work)
+    mix = mixdown.chosen(work, {voice.role for voice in playing})
     mixed = mixdown.mix_into(track, work, mix, form, playing, sections=sections)
     _unused_knobs(work, sections, track)
     track["hear"] = _hear(brief, mixed.voices, bpm, track)
@@ -78,33 +100,32 @@ def assemble(
         gaps=tuple(work.gaps),
         thin=fullness.thin(mixed.voices, sections, bpm),
         track=track,
+        drawn=Drawn({**work.had.parts, **work.drawn}, work.styled, work.triplets),
+        moved=frozenset(_moved(keyed, form, sections, mix if mixed.moves else None)),
     )
+
+
+def _moved(
+    keyed: Harmony, form: Choice | None, sections: tuple[Section, ...], mix: Choice | None
+) -> Iterator[str]:
+    """The parts that play in another key, or over other sections, than they have."""
+    yield from (part_id for part_id, semitones in keyed.moves.items() if semitones)
+    if form is not None and forms.of_part(form.part) != sections:
+        yield form.part.id
+    if mix is not None:
+        yield mix.part.id
 
 
 # --- the brief's choices ------------------------------------------------------------------
 
 
 def tempo(work: Work) -> float:
-    """The brief's tempo, or its styles' by weight: the mean tempo of the patterns
-    that fit each, in whole bpm. A pattern counts for a style by the style's share
-    of all it fits: four to the floor fits most styles, so it says little about
-    the tempo of any one. A range holds the tempo."""
-    brief = work.brief
-    if isinstance(brief.bpm, int | float):
-        return float(brief.bpm)
-    blended, weights = 0.0, 0.0
-    for style, weight in brief.styles.items():
-        fitting = [p for p in work.registry.of(PATTERN) if p.fit(style) > 0]
-        if fitting:
-            shares = [p.fit(style) / sum(p.styles.values()) for p in fitting]
-            mean = sum(s * p.bpm for s, p in zip(shares, fitting, strict=True)) / sum(shares)
-            blended += weight * mean
-            weights += weight
-    found = blended / weights if weights else DEFAULT_BPM
-    if isinstance(brief.bpm, tuple):
-        low, high = brief.bpm
-        found = min(max(found, low), high)
-    return float(round(found))
+    """The brief's tempo, or its styles' in whole bpm. A range holds the tempo."""
+    asked = work.brief.bpm
+    if isinstance(asked, int | float):
+        return float(asked)
+    low, high = asked if isinstance(asked, tuple) else (work.styled, work.styled)
+    return float(round(min(max(work.styled, low), high)))
 
 
 def _form(work: Work, bpm: float) -> tuple[Choice | None, tuple[Section, ...]]:
@@ -120,7 +141,7 @@ def _form(work: Work, bpm: float) -> tuple[Choice | None, tuple[Section, ...]]:
         sections = forms.of_part(form.part)
     if brief.length is not None:
         sections = forms.fitted(sections, forms.bars_of(brief.length, bpm))
-    work.bars = sections[-1].last
+    work.sections = sections
     for key in dict.fromkeys((*brief.parts, *brief.tags)):
         if key not in (MIX, FORM):
             _unplayed(work, sections, key)
@@ -137,10 +158,11 @@ def _unplayed(work: Work, sections: Sequence[Section], key: str) -> None:
 
 
 def _swings(slot: voices.Slot) -> bool:
-    """Whether a pattern has a say in the track's swing: one that a take played, or
-    that says its own. One that was only written swings with the others."""
+    """Whether a pattern has a say in the track's swing: one that says its own, or
+    that came from a take. One that was written swings with the others, in every take
+    that plays it."""
     part = slot.pattern.part
-    return bool(part.sources) or part.swing is not None
+    return part.swing is not None or not part.made
 
 
 def _unused_knobs(work: Work, sections: Sequence[Section], track: Mapping[str, Any]) -> None:
@@ -163,12 +185,12 @@ def _form_part(work: Work) -> Choice | None:
         if part is None or part.kind != FORM:
             raise BriefError(f"{brief.project}: form {pinned} isn't a form part")
         return choose.pinned(part, work.stars_of)
-    found = choose.choose(
+    tags = work.tagged(FORM, brief.tags.get(FORM, ()))
+    found = work.draw(
         work.registry.of(FORM),
-        styles=brief.styles,
-        tags=work.tagged(FORM, brief.tags.get(FORM, ())),
-        draw=seeded(brief.seed, FORM),
-        stars_of=work.stars_of,
+        FORM,
+        tags=tags,
+        worth=lambda form: choose.playable(work.registry, brief, form),
     )
     if found is None:
         work.gap("there is no form part at all", f"{forms.FALLBACK[0]!r} stands in")
@@ -179,7 +201,7 @@ def _form_part(work: Work) -> Choice | None:
 
 def _like_another(work: Work, playing: Sequence[Voice]) -> None:
     """A gap when most of a track is what one take already plays (REQ-ASM-12)."""
-    benchmark, shared = closest(playing)
+    benchmark, shared = closest(work.brief, playing)
     roles = {voice.role for voice in playing}
     if len(shared) >= A_FEW and len(shared) * 2 > len(roles):
         work.gap(
@@ -255,14 +277,12 @@ def _hear(brief: Brief, playing: Sequence[Voice], bpm: float, track: Mapping[str
     first = [v for v in playing if v.name == v.role]
     came, new = [], dict[str, None]()
     for voice in first:
-        if not voice.pattern.part.sources:
+        if not elsewhere(brief, voice.pattern.part):
             new[_said(voice.role)] = None
             continue
-        notes = _from(voice.role, voice.pattern.part)
+        notes = _from(brief, voice.pattern.part)
         rhythm = None if voice.rhythm is None else voice.rhythm.part
-        came.append(
-            notes if rhythm is None else f"{notes} in the rhythm of {_from(rhythm.role, rhythm)}"
-        )
+        came.append(notes if rhythm is None else f"{notes} in the rhythm of {_from(brief, rhythm)}")
     most = sorted(brief.styles.items(), key=lambda style: -style[1])
     blend = _listed([f"{spoken(style)} ({weight:.0%})" for style, weight in most])
     says = f"{blend} at {bpm:g} bpm"
@@ -279,11 +299,11 @@ def _hear(brief: Brief, playing: Sequence[Voice], bpm: float, track: Mapping[str
     return says
 
 
-def _from(role: str, part: Part) -> str:
-    """'the clave of BM-DRUM-08', or 'a new clave' for a part with no take of its own."""
-    if not part.sources:
-        return f"a new {_said(role)}"
-    return f"the {_said(role)} of {part.sources[0].benchmark}"
+def _from(brief: Brief, part: Part) -> str:
+    """'the clave of BM-DRUM-08', or 'a new clave' for a part no other project played."""
+    if not (takes := elsewhere(brief, part)):
+        return f"a new {_said(part.role)}"
+    return f"the {_said(part.role)} of {takes[0].benchmark}"
 
 
 def _said(role: str) -> str:

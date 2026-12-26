@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "bass"
+styles = { speed-garage = 1.0, uk-garage = 0.8, jersey-garage = 0.6, chicago-house = 0.5 }
+why = "An organ bass that bends into its next note."
+bpm = 132.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_organ"
+why = "An organ bass that bends into its next note."
+
+[body.params]
+cutoff = 900
+envmod = 3
+decay = 0.16
+fifth = 0.2
+glide = 0.08
+chorus = 0.15

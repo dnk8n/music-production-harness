@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "pad"
+styles = { chicago-house = 1.0, afro-house = 1.0, jersey-garage = 0.8, breakbeat = 0.6 }
+why = "Two bars of the root's chord, two of the fourth's, each spread wide."
+bpm = 124.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A2 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | D3 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - . . | x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - . ."
+chord = [0, 7, 10, 15]

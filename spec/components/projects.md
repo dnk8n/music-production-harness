@@ -140,24 +140,24 @@ takes it from nothing to a rendered track of the user's own:
 - install what a render needs (REQ-PRJ-07), clone the URL and check the
   setup with `mph doctor`;
 - write a config with Dean's example projects off (`[projects] examples =
-  false`) and a folder for the user's projects (`~/Music/mph-projects`), so
-  the user goes straight to their own track; `examples = true`, or a list,
-  brings the examples back whenever they like (REQ-PRJ-03);
-- research the genre (tempo, form, groove, sounds, mix and loudness) and
-  write what it found, with its sources, into the project's README;
-- start from what mph knows (each part played and syncopated by its class,
+  false`), a folder for the user's projects (`~/Music/mph-projects`) and one for
+  their parts (`~/Music/mph-parts`, REQ-PRT-02), so the user goes straight to
+  their own track; `examples = true`, or a list, brings the examples back
+  whenever they like (REQ-PRJ-03);
+- write the prompt as a brief (REQ-BRF-06), in a project of the user's own
+  (REQ-PRJ-01). Where mph's parts cover the genre, there is nothing else to write;
+- for any other genre, research it (tempo, form, groove, sounds, mix and loudness),
+  write what it found, with its sources, into the project's README, and make only
+  the parts that the brief's check lists;
+- start those from what mph knows (each part played and syncopated by its class,
   REQ-BEN-20 and REQ-BEN-22; the club master, REQ-MST-06; the rest of the
   spec), and where the genre asks otherwise, such as a psytrance bass's
-  straight sixteenths or a louder master, override it in the project's
-  scores and say why in its README;
-- write the track as a project (REQ-PRJ-01): a short block to get the
-  groove right, then the whole track, rendered in SuperCollider, or in
-  Renoise too if the user has it, until every check passes; then export
-  it as a bundle (REQ-FBK-09) to the user's Documents and ask them to
-  listen, rate and say what to change.
-
-Where mph's parts cover the genre, the skill makes the track from a brief
-instead, with nothing written by hand (REQ-BRF-06).
+  straight sixteenths or a louder master, override it in the part or the
+  brief and say why there and in the README;
+- assemble the track, and render a short block of its fullest section first,
+  then the whole of it, in SuperCollider, or in Renoise too if the user has it,
+  until every check passes; then export it as a bundle (REQ-FBK-09) to the
+  user's Documents and ask them to listen, rate and say what to change.
 
 "Default settings" mean mph's defaults: no samples (every sound
 synthesised), SuperCollider, the club master, 48 kHz / 24-bit AIFF.

@@ -1,0 +1,17 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "chh"
+styles = { acid-house = 1.0, breakbeat = 1.0, detroit-techno = 0.8, chicago-house = 0.8, tribal-techno = 0.8, afro-house = 0.6 }
+why = "mph's 909 closed hat, tight and a little metallic."
+bpm = 126.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_hat909"
+role = "hat"
+why = "mph's 909 closed hat, tight and a little metallic."
+
+[body.params]
+decay = 0.07
+metal = 0.45

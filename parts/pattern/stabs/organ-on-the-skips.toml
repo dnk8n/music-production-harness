@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { uk-garage = 1.0, speed-garage = 0.8 }
+tags = ["skippy"]
+why = "A minor ninth where the kick isn't, two bars on the root and two on the fourth."
+bpm = 132.0
+bars = 4
+key = "G minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - - G3 - - G3 - - - - - - G3 - - | - - - G3 - - G3 - - - - G3 - - - - | - - - C4 - - C4 - - - - - - C4 - - | - - - C4 - - C4 - - - - C4 - - - -"
+gate = ". . . x . . x - . . . . . x . . | . . . x . . x - . . . x . . . . | . . . x . . x - . . . . . x . . | . . . x . . x - . . . x . . . ."
+accent = ". . . . . . X . . . . . . . . . | . . . . . . X . . . . . . . . . | . . . . . . X . . . . . . . . . | . . . . . . X . . . . . . . . ."
+chord = [0, 3, 7, 10, 14]

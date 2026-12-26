@@ -1,0 +1,95 @@
+"""A whole track in every style that one of mph's own forms fits, from a brief of two
+lines (spec/components/briefs.md, REQ-PRT-06)."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from mph.brief import check, choose, harmony, together
+from mph.brief.assembly import Assembly
+from mph.parts import registry
+from mph.parts.registry import FORM, MIX, PATTERN, PRODUCTION, ROOT
+from tests.brief import samples
+
+KNOWN = registry.discover()
+PLAYED = harmony.by_take(KNOWN.of(PATTERN))
+PAGE = (ROOT / "README.md").read_text(encoding="utf-8")
+STYLES = re.findall(r"^\| `([a-z-]+)` \| `[a-z-]+` \|", PAGE, re.MULTILINE)  # its table of them
+SEEDS = range(1, 7)
+CLOSE = "parts play together in BM-"  # the one thing it may be told (REQ-ASM-12)
+RUB = 1 / 3  # of the time a line sounds with the others, in which it clashes at most
+
+
+def two_lines(seed: int, **styles: float) -> Assembly:
+    """The track of a brief that says its styles and a seed, with synths alone."""
+    return samples.assembled(KNOWN, styles=styles, seed=seed)
+
+
+def whole(made: Assembly, seed: int) -> None:
+    """Whether a track misses nothing, lasts, each voice has a place, and its lines go
+    together."""
+    assert [gap.what for gap in made.gaps if CLOSE not in gap.what] == [], seed
+    assert made.mix is not None
+    placed = made.mix.part.body["voices"].keys()
+    assert [v.name for v in made.voices if v.role not in placed and v.strip is None] == [], seed
+    assert made.thin == (), seed
+    assert made.track["bars"] * 240 / made.bpm > 300, seed  # five minutes or more
+    lines = [v.pattern.part for v in made.voices if harmony.pitched(v.pattern.part.body)]
+    for part in lines:
+        others = [p for p in lines if p.role != part.role and not p.takes & part.takes]
+        rubs = together.clash(part, others, made.key, PLAYED) if others else 0
+        assert rubs < RUB, (seed, part.id)
+
+
+@pytest.mark.req("REQ-PRT-06")
+def test_the_page_about_the_parts_lists_every_style_a_form_fits() -> None:
+    assert sorted(STYLES) == sorted({style for form in KNOWN.of(FORM) for style in form.styles})
+
+
+@pytest.mark.req("REQ-PRT-06")
+@pytest.mark.parametrize("style", STYLES)
+def test_a_style_has_a_form_a_mix_and_parts_of_its_own(style: str) -> None:
+    """Whoever its form names has a pattern and a synthesised sound, and a mix made to
+    carry a whole track has a place for them all."""
+    own = [form for form in KNOWN.of(FORM) if form.styles.get(style) == 1.0]
+    assert own
+    for form in own:
+        assert choose.playable(KNOWN, samples.brief_of(styles={style: 1.0}), form) == 1.0, form.id
+        mixes = [m for m in KNOWN.of(MIX) if m.fit(style) and PRODUCTION in m.tags]
+        assert max(together.mixes(m, form.roles()) for m in mixes) == 1.0, form.id
+
+
+@pytest.mark.req("REQ-PRT-06")
+@pytest.mark.parametrize("style", STYLES)
+def test_two_lines_make_a_whole_track_with_nothing_missing(style: str) -> None:
+    for seed in SEEDS:
+        whole(two_lines(seed, **{style: 1.0}), seed)
+
+
+@pytest.mark.req("REQ-PRT-06")
+@pytest.mark.req("REQ-BRF-03")
+@pytest.mark.parametrize("style", STYLES)
+def test_a_blend_of_two_styles_misses_nothing_either(style: str) -> None:
+    """The one that comes first is the heavier. The brief's check says the same."""
+    for other in (s for s in STYLES if s != style):
+        blend = {style: 0.6, other: 0.4}
+        asked = samples.brief_of(styles=blend)
+        found = check.check(asked, KNOWN, has_sound=None, installed=lambda engine: True)
+        assert [gap.what for gap in found.gaps] == [], other
+        for seed in (1, 2):
+            whole(two_lines(seed, **blend), seed)
+
+
+@pytest.mark.req("REQ-PRT-06")
+@pytest.mark.parametrize("style", STYLES)
+def test_a_style_has_more_than_one_track_in_it(style: str) -> None:
+    """Another seed is another track, not the same one with another hat."""
+    heard = set()
+    for seed in SEEDS:
+        made = two_lines(seed, **{style: 1.0})
+        low = next(v for v in made.voices if v.role in ("bass", "sub", "acid"))
+        assert low.sound is not None
+        heard.add((low.pattern.part.id, low.sound.part.id))
+    assert len(heard) > 1

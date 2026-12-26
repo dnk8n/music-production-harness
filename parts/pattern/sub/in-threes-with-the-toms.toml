@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "sub"
+styles = { tribal-techno = 1.0, afro-house = 0.4 }
+why = "Low notes in threes against the kick, twice a bar."
+bpm = 130.0
+key = "E minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - - E1 - - E1 - - - - E1 - - E1 -"
+gate = ". . . x - . x - . . . x - . x -"

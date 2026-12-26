@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "shaker"
+styles = { chicago-house = 1.0, jersey-garage = 1.0, speed-garage = 1.0, uk-garage = 1.0, detroit-techno = 0.6, afro-house = 0.6 }
+why = "Beads that swell and thin out in every stroke."
+bpm = 124.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_beads"
+role = "shaker"
+why = "Beads that swell and thin out in every stroke."

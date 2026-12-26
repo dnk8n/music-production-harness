@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,18 @@ def test_a_part_is_a_file_named_by_its_path(tmp_path: Path) -> None:
     assert [p.id for p in found.of("pattern", "bass")] == ["pattern/bass/rolling"]
     assert found.parts["mix/detroit-techno/ducked"].roles() == ["bass", "kick"]
     assert found.parts["form/detroit-techno/short"].roles() == ["bass", "kick"]
+
+
+@pytest.mark.req("REQ-PRT-01")
+def test_a_parts_file_says_whether_a_take_made_it(tmp_path: Path) -> None:
+    found = registry.discover(root=write_parts(tmp_path)).parts
+    by_take, by_hand = found["pattern/kick/four-floor"], found["sound/kick/909"]
+    first = "# A part (spec/components/briefs.md, REQ-PRT-01)"
+    assert write.text(by_take).startswith(f"{first}, made by `mph parts backfill`.\n")
+    assert write.text(by_hand).startswith(f"{first}.\n")
+    # as it does for one an agent made that has been played in a take since
+    played = replace(by_hand, sources=by_take.sources)
+    assert write.text(played).startswith(f"{first}.\n")
 
 
 @pytest.mark.req("REQ-PRT-01")
@@ -99,6 +112,27 @@ BROKEN = [
         "mix/house/x",
         {"kind": "mix", "made": "me", "body": {"voices": {"bass": {"grid": "x"}}}},
         "only each role's mix and automate",
+    ),
+    (
+        "mix/house/x",
+        {"kind": "mix", "made": "me", "body": {"voices": {"acid": {"knobs": {}}}}},
+        "names the synth",
+    ),
+    (
+        "sound/kick/x",
+        {
+            "kind": "sound",
+            "role": "kick",
+            "made": "me",
+            "form": "form/house/x",
+            "body": {"sound": {}},
+        },
+        "form is the id of the form part",
+    ),
+    (
+        "mix/house/x",
+        {"kind": "mix", "made": "me", "form": "mix/house/y", "body": {"voices": {}, "master": {}}},
+        "form is the id of the form part",
     ),
     (
         "form/house/x",
@@ -232,6 +266,55 @@ why = "a live kit"
     assert (again.licence, again.credit, again.body) == (part.licence, part.credit, part.body)
     # A break that says its own tempo is one a score chops.
     assert scores.score_of(part).voice("break").slices == (1, 2, 3, 4, 5, 6, 7, 8)
+
+
+TURNING = """kind = "mix"
+styles = { acid-house = 1 }
+made = "written by hand for the tests"
+form = "form/acid-house/long"
+
+[[source]]
+benchmark = "BM-DEMO-00"
+variant = "supercollider"
+score = "0123456789abcdef"
+stars = 5
+
+[body.voices.acid]
+synth = "mph_acid"
+
+[body.voices.acid.mix]
+highpass = 60
+
+[body.voices.acid.knobs]
+cutoff = [[1, 300], [5, 1800]]
+
+[body.voices.shaker]
+synth = "mph_shaker"
+knobs = { decay = [[1, 0.03], [5, 0.08]] }
+"""
+
+
+@pytest.mark.req("REQ-PRT-01")
+@pytest.mark.req("REQ-PRT-02")
+def test_a_mix_may_turn_a_synths_knobs_over_a_form_it_names(tmp_path: Path) -> None:
+    root = write_parts(tmp_path, {"mix/acid-house/moving": TURNING})
+    found = registry.discover(root=root)
+    assert found.problems == ()
+    part = found.parts["mix/acid-house/moving"]
+    assert part.form == "form/acid-house/long"
+    assert part.made and part.stars == 5  # made, and then played in a take that passed
+    again = registry.parse(part.id, tomllib.loads(write.text(part)))
+    assert (again.form, again.made, again.sources, again.body) == (
+        part.form,
+        part.made,
+        part.sources,
+        part.body,
+    )
+    played = scores.score_of(part)
+    acid, shaker = played.voice("acid"), played.voice("shaker")
+    assert (acid.sound.synth, acid.melodic) == ("mph_acid", True)
+    assert (shaker.sound.synth, shaker.melodic) == ("mph_shaker", False)
+    assert [lane.target for lane in (*acid.knobs, *shaker.knobs)] == ["cutoff", "decay"]
 
 
 @pytest.mark.req("REQ-PRT-01")

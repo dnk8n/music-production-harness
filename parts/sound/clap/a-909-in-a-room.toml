@@ -1,0 +1,17 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "clap"
+styles = { acid-house = 1.0, chicago-house = 1.0, detroit-techno = 0.8, speed-garage = 0.8, jersey-garage = 0.8, tribal-techno = 0.8 }
+why = "mph's 909 clap with the short room a 909 adds."
+bpm = 126.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_clap909"
+why = "mph's 909 clap with the short room a 909 adds."
+
+[body.params]
+decay = 0.17
+room = 0.35
+room_s = 0.28

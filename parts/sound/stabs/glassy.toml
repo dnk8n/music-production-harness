@@ -1,0 +1,25 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "stabs"
+styles = { detroit-techno = 1.0, tribal-techno = 1.0, electro = 0.8 }
+why = "A hollow, glassy chord with a quick filter: a sampled chord, played from its keys."
+bpm = 128.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = -4
+
+[body.sound]
+synth = "mph_stab"
+why = "A hollow, glassy chord with a quick filter: a sampled chord, played from its keys."
+
+[body.params]
+cutoff = 900
+resonance = 0.3
+envmod = 4
+decay = 0.16
+detune = 8
+square = 0.5
+release = 0.12
+accent = 0.6

@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "kick"
+styles = { dub-techno = 1.0, afro-house = 0.8, detroit-techno = 0.4 }
+why = "mph's 909 kick with hardly any click: felt more than heard."
+bpm = 122.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_kick909"
+why = "mph's 909 kick with hardly any click: felt more than heard."
+
+[body.params]
+tune = 45
+decay = 0.42
+punch = 1.2
+click = 0.08
+bright = 4000

@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { dub-techno = 1.0, detroit-techno = 0.5 }
+tags = ["dub"]
+why = "One minor ninth, struck late and struck again harder: the echo plays the rest."
+bpm = 122.0
+bars = 2
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - - A3 - - - - - - A3 - - - - - | - - - A3 - - - - - - - - - - A3 -"
+gate = ". . . x . . . . . . x . . . . . | . . . x . . . . . . . . . . x ."
+accent = ". . . . . . . . . . X . . . . . | . . . . . . . . . . . . . . . ."
+chord = [0, 3, 7, 10, 14]

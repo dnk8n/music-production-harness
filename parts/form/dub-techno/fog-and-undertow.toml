@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { dub-techno = 1.0, detroit-techno = 0.4 }
+why = "Nearly seven minutes of one chord: the drums come in a few at a time, the beat goes out once in the middle, and the fog at the start is the fog at the end."
+bpm = 122.0
+bars = 208
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Fog", bars = [1, 16], play = ["crackle", "stabs"] },
+  { name = "Pulse", bars = [17, 32], play = ["crackle", "stabs", "kick", "chh"] },
+  { name = "Deep", bars = [33, 64], play = ["crackle", "stabs", "kick", "chh", "sub", "rim"] },
+  { name = "Drift", bars = [65, 96], play = ["crackle", "stabs", "kick", "chh", "sub", "rim", "ohh", "shaker", "pad"] },
+  { name = "Hollow", bars = [97, 112], play = ["crackle", "stabs", "pad", "shaker"] },
+  { name = "Undertow", bars = [113, 160], play = ["crackle", "stabs", "kick", "clap", "chh", "sub", "rim", "ohh", "shaker", "pad"] },
+  { name = "Drift again", bars = [161, 184], play = ["crackle", "stabs", "kick", "chh", "sub", "ohh", "shaker", "pad"] },
+  { name = "Ebb", bars = [185, 200], play = ["crackle", "stabs", "kick", "sub"] },
+  { name = "Fog again", bars = [201, 208], play = ["crackle", "stabs"] },
+]

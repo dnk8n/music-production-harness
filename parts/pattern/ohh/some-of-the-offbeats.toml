@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "ohh"
+styles = { dub-techno = 1.0, afro-house = 1.0, west-african = 0.4 }
+why = "Open hats on a few of the offbeats, so each has room to ring."
+bpm = 122.0
+bars = 2
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . x . . . . . . . . . . . x . | . . x . . . x . . . . . . . x ."

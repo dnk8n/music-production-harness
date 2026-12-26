@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "kick"
+styles = { west-african = 1.0 }
+tags = ["four-to-the-floor"]
+why = "Four to the floor on a triplet grid, under drums that count in threes."
+bpm = 118.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "X . . X . . X . . X . ."

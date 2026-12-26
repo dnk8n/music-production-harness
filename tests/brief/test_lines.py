@@ -12,7 +12,7 @@ from mph.bench.score import bars_of
 from mph.brief import explain, figures, lines
 from mph.brief.assembly import Assembly, Voice, closest
 from mph.parts import registry
-from mph.parts.registry import Part
+from mph.parts.registry import Part, Source
 from tests.brief import samples
 from tests.brief.samples import (
     BACKBEAT,
@@ -34,6 +34,7 @@ FIVE = {  # a note to each of the clave's, the second and the last accented
     "accent": ". . X . . . . . X . . . . . . .",
 }
 TWO_OFF = ". . x . . x . . x . . . x . x ."  # the clave an eighth later
+LINE = samples.line("bass", "five", FIVE["notes"], FIVE["gate"])
 
 
 def bar(body: Mapping[str, Any], row: str, number: int) -> str:
@@ -50,7 +51,7 @@ def son(**fields: Any) -> Part:
 
 def played(body: dict[str, Any], *others: Part, seed: int = 1) -> dict[str, Any]:
     """A line's body in the rhythm drawn for it among these patterns."""
-    found = lines.rhythm(samples.work(registry_of(*others), seed=seed), "bass", others)
+    found = lines.rhythm(samples.work(registry_of(*others), seed=seed), LINE, others)
     assert found is not None
     return lines.played(body, found)
 
@@ -103,7 +104,7 @@ def test_the_figure_turns_to_answer_the_kick_and_again_every_fourth_bar() -> Non
     kick = grid("kick", "broken", BROKEN)
     for seed in range(1, 6):
         work = samples.work(registry_of(kick, son()), seed=seed)
-        found = lines.rhythm(work, "bass", [kick, son()])
+        found = lines.rhythm(work, LINE, [kick, son()])
         assert found is not None and (found.eighths, found.last) == (1, 6)
         assert found.said == (
             "its notes in the rhythm of pattern/clave/son, an eighth later "
@@ -119,18 +120,18 @@ def test_a_line_leaves_a_drum_of_the_track_its_own_figure() -> None:
     that answers the kick best, it takes the next best."""
     kick, cowbell = grid("kick", "broken", BROKEN), grid("cowbell", "a", TWO_OFF)
     work = samples.work(registry_of(kick, son()))
-    found = lines.rhythm(work, "bass", [kick, cowbell])
+    found = lines.rhythm(work, LINE, [kick, cowbell])
     assert found is not None and (found.eighths, found.last) == (6, 4)
     free = {
         found.eighths
         for seed in range(1, 31)
-        if (found := lines.rhythm(samples.work(registry_of(son()), seed=seed), "bass", []))
+        if (found := lines.rhythm(samples.work(registry_of(son()), seed=seed), LINE, []))
     }
     assert free == set(range(8))  # with no kick to answer every turn is as good
     taken = {
         found.eighths
         for seed in range(1, 31)
-        if (found := lines.rhythm(samples.work(registry_of(son()), seed=seed), "bass", [son()]))
+        if (found := lines.rhythm(samples.work(registry_of(son()), seed=seed), LINE, [son()]))
     }
     assert taken == set(range(1, 8))
 
@@ -141,7 +142,7 @@ def test_a_figure_scores_by_how_well_it_answers_the_kick() -> None:
     kick = grid("kick", "four", FOUR)
     on = grid("rim", "on", ". x . . . x . . . x . . . x . .")
     work = samples.work(registry_of(kick, on, son()))
-    found = lines.rhythm(work, "bass", [kick])
+    found = lines.rhythm(work, LINE, [kick])
     assert found is not None
     scores = {found.figure.part.id: found.figure.score}
     scores |= {other.part.id: other.score for other in found.figure.others}
@@ -200,13 +201,28 @@ def test_notes_that_touch_slide_only_in_a_line_that_slides() -> None:
     four = {row: f"{cells} {'. ' * 11}." for row, cells in four.items()}
     four["notes"] = four["notes"].replace(".", "-")
     work = samples.work(registry_of(pair))
-    found = lines.rhythm(work, "acid", [], pin=pair)
+    found = lines.rhythm(work, LINE, [], pin=pair)
     assert found is not None
     assert "S" not in lines.played(four, found)["slide"]
     slid = lines.played({**four, "slide": f"S {'. ' * 14}."}, found)
     gate, slide = cells(slid["gate"]), cells(slid["slide"])
     touching = [n for n in range(len(gate) - 1) if gate[n] == gate[n + 1] == "x"]
     assert touching and all(slide[n] == "S" for n in touching)
+
+
+@pytest.mark.req("REQ-ASM-12")
+def test_an_accent_slides_only_into_another() -> None:
+    """The note it slid into would drop in level."""
+    run = grid("rim", "run", "x x x x x x . . . . . . . . . .")
+    found = lines.rhythm(samples.work(registry_of(run)), LINE, [], pin=run)
+    assert found is not None
+    rest = f"{' .' * 12}"
+    four = {"notes": f"C2 D2 E2 G2{' -' * 12}", "gate": f"x x x x{rest}", "slide": f"S . . .{rest}"}
+    body = lines.played({**four, "accent": f"X X . .{rest}"}, found)
+    gate, slide, accent = (cells(body[row]) for row in ("gate", "slide", "accent"))
+    pairs = [(accent[n : n + 2], slide[n]) for n in range(63) if gate[n] == gate[n + 1] == "x"]
+    assert {" ".join(two) for two, slid in pairs if slid == "S"} == {"X X", ". .", ". X"}
+    assert {" ".join(two) for two, slid in pairs if slid != "S"} == {"X ."}
 
 
 # --- in a track --------------------------------------------------------------------------
@@ -226,6 +242,22 @@ def test_an_assembled_tracks_bass_plays_in_a_drums_rhythm() -> None:
     said = "the bass of BM-BASSROLLING-00 in the rhythm of the clave of BM-CLAVESON-00"
     assert said in found.track["hear"]
     assert "    rhythm   pattern/clave/son  (" in "\n".join(explain.lines(found))
+
+
+@pytest.mark.req("REQ-ASM-12")
+@pytest.mark.parametrize("take", ["", "BM-DEMOG-05"], ids=["never played", "in its own take"])
+def test_a_line_no_other_project_has_played_plays_as_it_was_written(take: str) -> None:
+    parts = [p for p in samples.groove() if p.id != "pattern/bass/rolling"]
+    theirs = next(p for p in samples.groove() if p.id == "pattern/bass/rolling")
+    sources = [Source(take, "supercollider", "ab" * 8, "bass", 5)] if take else []
+    ours = samples.made(theirs, *sources)
+    found = samples.assembled(registry_of(*parts, ours, son()), form=["groove 16"])
+    bass = bass_of(found)
+    assert bass.rhythm is None and bass.table["gate"] == ours.body["gate"]
+    assert found.track["hear"].endswith("New here: the bass.")
+    pinned = {"bass": "pattern/clave/son"}  # a drum's rhythm, asked for
+    found = samples.assembled(registry_of(*parts, ours, son()), form=["groove 16"], parts=pinned)
+    assert bass_of(found).rhythm is not None
 
 
 @pytest.mark.req("REQ-ASM-12")
@@ -291,7 +323,7 @@ def shared_groove(*roles: str) -> list[Part]:
 def test_a_track_that_is_mostly_one_takes_says_so() -> None:
     form = ["groove 16"]
     four = samples.assembled(registry_of(*shared_groove("kick", "clap", "chh", "ohh")), form=form)
-    assert closest(four.voices) == ("BM-HIT-00", ("kick", "clap", "chh", "ohh"))
+    assert closest(four.brief, four.voices) == ("BM-HIT-00", ("kick", "clap", "chh", "ohh"))
     said = {g.what: g.fill for g in four.gaps}
     assert "another seed" in said.pop("4 of its 5 parts play together in BM-HIT-00 already")
     assert said == {}
@@ -299,20 +331,22 @@ def test_a_track_that_is_mostly_one_takes_says_so() -> None:
     assert "closest  BM-HIT-00, which plays 4 of its 5 parts: kick, clap, chh, ohh" in text
     # a kick, a clap and hats are anybody's, and so are four parts of nine
     three = samples.assembled(registry_of(*shared_groove("kick", "clap", "chh")), form=form)
-    assert len(closest(three.voices)[1]) == 3 and three.gaps == ()
+    assert len(closest(three.brief, three.voices)[1]) == 3 and three.gaps == ()
     more = [grid(role, "own", SON) for role in ("rim", "tom", "conga", "bell")]
     big = samples.assembled(
         registry_of(*shared_groove("kick", "clap", "chh", "ohh"), *more),
         form=["groove 16: kick clap chh ohh bass rim tom conga bell"],
     )
-    assert len(closest(big.voices)[1]) == 4
+    assert len(closest(big.brief, big.voices)[1]) == 4
     assert not [g.what for g in big.gaps if "play together" in g.what]
 
 
 @pytest.mark.req("REQ-ASM-12")
 def test_deans_parts_give_each_seed_a_bass_line_of_its_own() -> None:
-    """The one bass line among them is the remix's, and no track plays it as it was."""
-    found, heard = registry.discover(), set()
+    """The remix's line fits this blend, and no track plays it as it was."""
+    known, heard = registry.discover().parts, set()
+    lines = {i for i in known if i.startswith("pattern/bass/")} - {"pattern/bass/bm-ltdj-05"}
+    found = registry.Registry({i: part for i, part in known.items() if i not in lines})
     for seed in range(1, 11):
         made = samples.assembled(found, styles=BLEND, seed=seed, form=["groove 32"])
         bass, kick = bass_of(made), bass_of(made, "kick")

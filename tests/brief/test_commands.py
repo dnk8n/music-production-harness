@@ -1,5 +1,5 @@
 """`mph assemble` and `mph brief log` (spec/components/briefs.md: REQ-ASM-01,
-REQ-ASM-03, REQ-ASM-04, REQ-ASM-07, REQ-BRF-04, REQ-BRF-05)."""
+REQ-ASM-03, REQ-ASM-04, REQ-ASM-07, REQ-ASM-16, REQ-BRF-04, REQ-BRF-05)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from mph.components import Context
 from mph.parts import registry
 from mph.platform_info import Host
 from tests.fakes import FakeRunner
-from tests.parts.samples import write_parts
+from tests.parts.samples import PARTS, write_parts
 
 BRIEF = 'level = 1\nstyles = { detroit-techno = 1 }\ncode = "DEMOG"\n'
 TRACK, BLOCK = "BM-DEMOG-05", "BM-DEMOG-01"
@@ -159,6 +159,36 @@ def test_a_changed_file_is_kept_and_the_command_says_how_to_keep_the_change(
     assert track.read_text("utf-8").endswith("# mine\n")
     assert run(tmp_path, "assemble", "night-drive", "--force") == 0
     assert not track.read_text("utf-8").endswith("# mine\n")
+
+
+@pytest.mark.req("REQ-ASM-16")
+def test_a_track_keeps_its_parts_until_it_is_asked_for_fresh_ones(
+    tmp_path: Path, mine: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(tmp_path, "assemble", "night-drive")
+    first = (mine / f"{TRACK}.toml").read_bytes()
+    worn = {i: text.replace("stars = 5", "stars = 1") for i, text in PARTS.items()}
+    better = PARTS["pattern/kick/four-floor"].replace("X . . . X . . .", "X . . . X . x .")
+    write_parts(registry.ROOT, {**worn, "pattern/kick/newer": better})
+    capsys.readouterr()
+    run(tmp_path, "assemble", "night-drive")
+    said = capsys.readouterr().out
+    assert "since the last time: pattern/kick/four-floor went from 5 to 1 stars" in said
+    assert (
+        "1 part is kept from the last time, where its seed would draw another now: "
+        "`mph assemble night-drive --fresh` draws them all again" in said
+    )
+    assert b"X . . . X . . . X" in (mine / f"{TRACK}.toml").read_bytes()
+    before = files(mine)
+    for more, mark in (([], "(0.20, kept, 1 stars"), (["--fresh"], "pattern/kick/newer  (1.00, ")):
+        assert run(tmp_path, "assemble", "night-drive", "--explain", *more) == 0
+        assert mark in capsys.readouterr().out and files(mine) == before
+    run(tmp_path, "assemble", "night-drive", "--fresh")
+    assert "kept from the last time" not in capsys.readouterr().out
+    assert (mine / f"{TRACK}.toml").read_bytes() not in (first, before[f"{TRACK}.toml"])
+    kept = files(mine)
+    run(tmp_path, "assemble", "night-drive")  # and what it drew then is what it has now
+    assert files(mine) == kept
 
 
 # --- the catalogue's stars (REQ-ASM-03) --------------------------------------------------

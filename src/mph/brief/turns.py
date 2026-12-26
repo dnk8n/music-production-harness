@@ -6,7 +6,8 @@ turns it evenly from the section's first bar to its end; or as [bar, value]
 points, their bars counted from the section's first (``placed``). Here each
 becomes a value or points in the track's own bars, and ``Turns`` joins a
 voice's knobs over the sections it plays in: where a section doesn't set one,
-it rests where its part left it. ``knobs.py`` puts them where they go.
+it goes on as the mix moves it (REQ-ASM-15) or rests where its part left it.
+``knobs.py`` puts them where they go.
 """
 
 from __future__ import annotations
@@ -85,19 +86,31 @@ class Turns:
     def names(self) -> tuple[str, ...]:
         return tuple(dict.fromkeys(name for _, _, own in self.spans for name in own))
 
-    def over(self, name: str, rest: float) -> Knob:
-        """One knob over them all, at ``rest`` where a section doesn't set it."""
-        return joined([(first, last, own.get(name, rest)) for first, last, own in self.spans])
+    def over(self, name: str, rest: Knob) -> Knob:
+        """One knob over them all, at ``rest`` where a section doesn't set it, which may
+        be a lane of the track's own."""
+        return joined(
+            [
+                (first, last, own.get(name, between(rest, name, first, last)))
+                for first, last, own in self.spans
+            ]
+        )
+
+
+def plain(value: float) -> float:
+    """A number as a score writes it: a whole one without a decimal point."""
+    value = round(value, DIGITS)
+    return int(value) if value.is_integer() else value
 
 
 def written(knob: Points) -> list[list[float]]:
-    """A lane as a score writes it: whole numbers without a decimal point."""
-
-    def plain(value: float) -> float:
-        value = round(value, DIGITS)
-        return int(value) if value.is_integer() else value
-
+    """A lane as a score writes it."""
     return [[plain(float(bar)), plain(value)] for bar, value in knob]
+
+
+def read(raw: Sequence[Sequence[float]]) -> Points:
+    """A lane as a score writes it, as points."""
+    return tuple((float(bar), float(value)) for bar, value in raw)
 
 
 def said(name: str, knob: Knob) -> str:

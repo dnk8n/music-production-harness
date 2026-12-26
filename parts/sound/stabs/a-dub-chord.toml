@@ -1,0 +1,24 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "stabs"
+styles = { dub-techno = 1.0, detroit-techno = 0.5, speed-garage = 0.6, breakbeat = 0.6 }
+why = "A chord behind a closed filter that opens a little as it is struck, for echoes to repeat."
+bpm = 122.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = -3
+
+[body.sound]
+synth = "mph_stab"
+why = "A chord behind a closed filter that opens a little as it is struck, for echoes to repeat."
+
+[body.params]
+cutoff = 450
+resonance = 0.45
+envmod = 2.5
+decay = 0.18
+detune = 10
+square = 0.5
+release = 0.25

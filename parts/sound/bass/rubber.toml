@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "bass"
+styles = { uk-garage = 1.0, speed-garage = 0.8, electro = 0.6, breakbeat = 0.8 }
+why = "A bass with some spring in its filter, and a glide."
+bpm = 132.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_bass"
+why = "A bass with some spring in its filter, and a glide."
+
+[body.params]
+cutoff = 700
+resonance = 0.45
+envmod = 0.8
+decay = 0.2
+sub = 0.8
+glide = 0.07

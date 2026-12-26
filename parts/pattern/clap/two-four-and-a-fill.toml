@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "clap"
+styles = { acid-house = 1.0, chicago-house = 0.8, speed-garage = 1.0, detroit-techno = 0.6, tribal-techno = 0.6 }
+tags = ["backbeat"]
+why = "The backbeat, with two quick claps into every fifth bar."
+bpm = 126.0
+bars = 4
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . g x"

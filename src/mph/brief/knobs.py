@@ -10,6 +10,9 @@ synth, or of the player of its recording; or its strip's resonance and its
 sends, by their names, for how much of the voice goes there. A send's knobs are
 its effect's settings and its return's strip, and the master's are its strip. A
 knob nothing has is a gap, and so is a turn of one that only holds.
+
+A mix turns some of them too (REQ-ASM-15), and in the sections where the brief
+says nothing of one, it goes on as the mix moves it.
 """
 
 from __future__ import annotations
@@ -23,13 +26,19 @@ from mph.bench import mix as mixing
 from mph.bench.score import CHANCES, STAGES
 from mph.brief import harmony
 from mph.brief.assembly import Voice, Work
+from mph.brief.brief import Brief
 from mph.brief.forms import Section
-from mph.brief.turns import Knob, Turns, between, placed, said, written
+from mph.brief.turns import Knob, Turns, between, placed, plain, read, said, written
 
 MASTER = "master"
 FIELDS = frozenset({"gain_db", "seconds", "humanise", *CHANCES})  # knobs a voice has itself
 FILTERED = (*mixing.FREQUENCIES, *mixing.LEVELS, "pan")  # a strip's, and no synth's
 OPEN = {"highpass": mixing.LOWEST_HZ, "lowpass": mixing.HIGHEST_HZ}  # a filter that is off
+
+
+def turn_the_mix(brief: Brief) -> bool:
+    """Whether a brief's knobs do more than set a voice's own fields."""
+    return any(name not in FIELDS for own in brief.knobs.values() for name in own)
 
 
 def asked(work: Work, section: Section, role: str) -> dict[str, Knob]:
@@ -121,6 +130,25 @@ def on_voice(table: Mapping[str, Any], role: str, asked_of: Turns) -> Set:
     return found
 
 
+def on_synth(table: Mapping[str, Any], moves: Mapping[str, Knob], asked_of: Turns) -> Set:
+    """A voice with its synth's knobs as its mix turns them (REQ-ASM-15), and as the
+    brief does in the sections where it sets one."""
+    found = Set(dict(table))
+    params, lanes = dict(table.get("params", {})), dict(table.get("knobs", {}))
+    for name, move in moves.items():
+        knob = asked_of.over(name, move) if name in asked_of.names else move
+        lanes.pop(name, None)
+        if isinstance(knob, float):
+            params[name] = plain(knob)
+        else:
+            lanes[name] = written(knob)
+        found.said.append(said(name, knob))
+    found.table.pop("knobs", None)
+    found.table.update({"params": params} if params else {})
+    found.table.update({"knobs": lanes} if lanes else {})
+    return found
+
+
 def on_strip(
     settings: Mapping[str, Any],
     moves: Mapping[str, Any],
@@ -140,8 +168,8 @@ def on_strip(
         rest = levels.get(name, mixing.SILENT_DB) if sent else None
         if rest is None:
             rest = found.table.get(name, OPEN.get(name, 0.0))
-        knob = asked_of.over(name, float(rest))
-        moving.pop(name, None)
+        lane = moving.pop(name, None)
+        knob = asked_of.over(name, read(lane) if lane else float(rest))
         if not isinstance(knob, float):
             moving[name] = written(knob)
         still = knob if isinstance(knob, float) else max(value for _, value in knob)
@@ -190,7 +218,8 @@ def on_send(table: Mapping[str, Any], name: str, asked_of: Turns, sends: Sequenc
             rest.append(knob_name)
             continue
         at_rest = float(found.table.get(knob_name, known[knob_name]))
-        knob = asked_of.over(knob_name, at_rest)
+        lane = moving.get(knob_name)
+        knob = asked_of.over(knob_name, read(lane) if lane else at_rest)
         if isinstance(knob, float):
             found.table[knob_name] = knob
             moving.pop(knob_name, None)

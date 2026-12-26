@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "kalimba"
+styles = { electro = 1.0, detroit-techno = 0.4 }
+tags = ["hook"]
+why = "Glass bells that fall in threes in one bar and climb back in the next."
+bpm = 130.0
+bars = 2
+key = "F minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "C5 - - G#4 - - F4 - - - D#4 - F4 - - - | - - - - - - - - G#4 - - A#4 - - C5 -"
+gate = "x . . x . . x . . . x . x . . . | . . . . . . . . x . . x . . x ."

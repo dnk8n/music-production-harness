@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "bass"
+styles = { speed-garage = 1.0, uk-garage = 0.6 }
+tags = ["warped"]
+why = "A low bar that asks, and a bar that answers from above and slides home."
+bpm = 132.0
+bars = 2
+key = "F minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - F1 - - - - - F1 - F1 - - G#1 F1 - | - - F2 D#2 - C2 - - G#1 - - A#1 C2 - - -"
+gate = ". . x - - - . . x . x - . x x . | . . x x . x . . x - . x x . . ."
+slide = ". . . . . . . . . . . . . . . . | . . S . . . . . . . . S . . . ."

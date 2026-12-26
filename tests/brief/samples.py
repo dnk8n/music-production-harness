@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from mph.brief import assemble, brief, choose, schema, written
-from mph.brief.assembly import Assembly, Work
+from mph.brief.assembly import Assembly, Drawn, Work
 from mph.brief.feel import FEEL
 from mph.config import AudioPolicy, MasterTargets
 from mph.parts import registry
@@ -76,6 +77,11 @@ def sound(role: str, name: str, synth: str = "", /, **fields: Any) -> Part:
     return part("sound", role, name, body, **fields)
 
 
+def made(part: Part, *sources: Source) -> Part:
+    """The part as an agent makes one, with no take of its own but these."""
+    return replace(part, sources=sources, made="for a test")
+
+
 def registry_of(*parts: Part) -> Registry:
     return Registry({p.id: p for p in parts})
 
@@ -112,6 +118,11 @@ def work(found: Registry, **fields: Any) -> Work:
 
 def assembled(found: Registry, **fields: Any) -> Assembly:
     """The track a brief makes of these parts, once its files have loaded as scores."""
-    made = assemble.assemble(brief_of(**fields), found, TARGETS, AUDIO)
-    written.texts(made)
-    return made
+    return again(found, None, **fields)
+
+
+def again(found: Registry, had: Drawn | None, /, **fields: Any) -> Assembly:
+    """The same for a track that had some of its parts already."""
+    track = assemble.assemble(brief_of(**fields), found, TARGETS, AUDIO, had=had)
+    written.texts(track)
+    return track

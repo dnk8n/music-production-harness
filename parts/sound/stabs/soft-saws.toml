@@ -1,0 +1,24 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "stabs"
+styles = { chicago-house = 0.8, jersey-garage = 0.8, uk-garage = 0.6, acid-house = 1.0, electro = 0.8 }
+why = "Two soft saws a side, slow to close: a chord with some warmth left in it."
+bpm = 124.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = -4
+
+[body.sound]
+synth = "mph_stab"
+why = "Two soft saws a side, slow to close: a chord with some warmth left in it."
+
+[body.params]
+cutoff = 1200
+resonance = 0.15
+envmod = 2
+decay = 0.35
+detune = 14
+square = 0.2
+release = 0.2

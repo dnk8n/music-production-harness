@@ -38,15 +38,18 @@ and Claude takes them to the repo in a pull request, like any change
 
 ## 3. Give Claude a level-3 brief
 
+Take a genre that mph has no parts for, such as amapiano:
+
 ```sh
-uv run mph brief new garage-roller --level 3 --style uk-garage=0.7 --style detroit-techno=0.3
-uv run mph brief check garage-roller
+uv run mph brief new log-drums --level 3 --style amapiano=1
+uv run mph brief check log-drums
 ```
 
 At level 3, each gap ends "at level 3 Claude makes it, as a part". Ask
-Claude to fill the brief's gaps: it makes each missing part as a part file,
-in the repo's `parts/` or your own parts folder, with its styles, tags and
-why, renders it to check it, and leaves the project's scores to `mph
+Claude to fill the brief's gaps: it writes a form first, and then the check
+lists each role in it that nothing can play. It makes each missing part as a
+part file, in the repo's `parts/` or your own parts folder, with its styles,
+tags and why, renders it to check it, and leaves the project's scores to `mph
 assemble`. A part Claude made has no
 stars until you rate a take that plays it, and then it competes with
 Dean's parts on its stars.
@@ -57,12 +60,12 @@ More: REQ-ASM-06 in
 ## 4. Check that it worked
 
 The test of reuse is the next brief. Write a second brief in the same
-styles at level 1, and check it:
+style at level 1, and check it:
 
 ```sh
-uv run mph brief new garage-roller-2 --level 1 --style uk-garage=0.7 --style detroit-techno=0.3
-uv run mph brief check garage-roller-2
-uv run mph assemble garage-roller-2
+uv run mph brief new log-drums-2 --level 1 --style amapiano=1
+uv run mph brief check log-drums-2
+uv run mph assemble log-drums-2
 ```
 
 Every gap Claude filled for the first brief is gone from the second's

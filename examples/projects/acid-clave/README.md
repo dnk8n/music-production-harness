@@ -214,5 +214,7 @@ from 3:45 to 4:45, it falls 9 to 11 dB.
 
 - 2026-12-23, this version: "I am happy with this, before I rate it 5 stars..." and then
   what a release of it needs, which is Finalize in Booth (REQ-UX-18).
+- 2026-12-26, with its release ready: 5 stars. So other tracks can have its form, its
+  mix and the lines that were made for it (REQ-PRT-05).
 
-Slice 3 is right when the block earns 3 stars or more from Dean (REQ-ASM-08).
+Slice 3 is right when the block earns 3 stars or more from Dean (REQ-ASM-08), and it did.

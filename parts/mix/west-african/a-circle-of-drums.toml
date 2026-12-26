@@ -13,6 +13,7 @@ form = "form/west-african/round-the-circle"
 
 [body.voices.kick.mix]
 highpass = 28
+level = -1
 
 
 [body.voices.bell.mix]
@@ -31,7 +32,7 @@ level = [[1, -1], [33, -3], [177, -3], [193, -1]]
 [body.voices.shaker.mix]
 highpass = 600
 pan = 0.35
-level = 4
+level = 6
 
 [body.voices.shaker.mix.send]
 room = -16
@@ -50,7 +51,7 @@ hall = -22
 [body.voices.slap.mix]
 highpass = 200
 pan = 0.2
-level = 4
+level = 6
 
 [body.voices.slap.mix.send]
 room = -11
@@ -77,7 +78,7 @@ room = -12
 
 [body.voices.call.mix]
 highpass = 140
-level = 1
+level = 3
 
 [body.voices.call.mix.send]
 room = -9
@@ -131,6 +132,7 @@ echo = -16
 [body.voices.sub.mix]
 highpass = 26
 lowpass = 140
+level = -3
 
 
 [body.voices.bass.mix]

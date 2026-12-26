@@ -37,6 +37,7 @@ hall = -22
 [body.voices.chh.mix]
 highpass = 350
 pan = 0.12
+level = 3
 
 [body.voices.chh.mix.send]
 room = -18
@@ -45,6 +46,7 @@ room = -18
 [body.voices.ohh.mix]
 highpass = 400
 pan = -0.15
+level = 3
 
 [body.voices.ohh.mix.send]
 room = -18

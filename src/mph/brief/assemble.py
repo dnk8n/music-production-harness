@@ -18,7 +18,18 @@ from typing import Any
 
 from mph.bench import score
 from mph.bench.score import CUE
-from mph.brief import choose, feel, fit, forms, fullness, harmony, knobs, mixdown, voices
+from mph.brief import (
+    choose,
+    feel,
+    fit,
+    forms,
+    fullness,
+    harmony,
+    knobs,
+    mixdown,
+    together,
+    voices,
+)
 from mph.brief.assembly import (
     TRACK,
     Assembly,
@@ -72,7 +83,7 @@ def assemble(
     swing = own if brief.swing is None else brief.swing
     rate = audio.delivery_sample_rate  # where a mix's levels hold (REQ-ASM-01)
     track = _track(work, sections, playing, bpm=bpm, swing=swing, rate=rate)
-    mix = mixdown.chosen(work)
+    mix = mixdown.chosen(work, {voice.role for voice in playing})
     mixed = mixdown.mix_into(track, work, mix, form, playing, sections=sections)
     _unused_knobs(work, sections, track)
     track["hear"] = _hear(brief, mixed.voices, bpm, track)
@@ -176,7 +187,9 @@ def _form_part(work: Work) -> Choice | None:
             raise BriefError(f"{brief.project}: form {pinned} isn't a form part")
         return choose.pinned(part, work.stars_of)
     tags = work.tagged(FORM, brief.tags.get(FORM, ()))
-    found = work.draw(work.registry.of(FORM), FORM, tags=tags)
+    found = work.draw(
+        work.registry.of(FORM), FORM, tags=tags, worth=lambda form: together.playable(work, form)
+    )
     if found is None:
         work.gap("there is no form part at all", f"{forms.FALLBACK[0]!r} stands in")
     elif found.stand_in:

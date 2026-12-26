@@ -79,8 +79,9 @@ def _head(part: Part) -> dict[str, Any]:
 
 def text(part: Part) -> str:
     head = _head(part)
+    wrote = "" if part.made else ", made by `mph parts backfill`"  # which adds takes to any
     lines = [
-        "# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.",
+        f"# A part (spec/components/briefs.md, REQ-PRT-01){wrote}.",
         *(f"{key(k)} = {value(v)}" for k, v in head.items()),
     ]
     for source in part.sources:

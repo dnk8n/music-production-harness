@@ -66,6 +66,8 @@ class Work:
     had: Drawn = field(default_factory=Drawn)  # the last time, when the brief asks the same
     gaps: list[Gap] = field(default_factory=list)
     drawn: dict[str, str] = field(default_factory=dict)  # this time
+    choices: dict[str, Choice | None] = field(default_factory=dict)  # and what each was
+    lines: list[Part] = field(default_factory=list)  # those with notes, as the track gets them
     bars: int = 0  # the whole track's, once its form is laid out
     styled: float = field(init=False)  # its styles' tempo
     triplets: bool = field(init=False)  # the grid it plays on; False: sixteenths
@@ -91,19 +93,22 @@ class Work:
         worth: Worth = lambda part: 1.0,
     ) -> Choice | None:
         """A part for a slot, named by what it is for: the one the track had, or else
-        one the seed draws."""
+        one the seed draws. A slot is drawn once, whatever the track gets after it."""
         named = (*slot, *tags)
-        found = choose.choose(
-            candidates,
-            styles=self.brief.styles,
-            tags=tags,
-            draw=seeded(self.brief.seed, *named),
-            stars_of=self.stars_of,
-            worth=worth,
-            had=self.before(*named) or "",
-        )
-        self.keep("" if found is None else found.part.id, *named)
-        return found
+        label = " ".join(named)
+        if label not in self.choices:
+            found = choose.choose(
+                candidates,
+                styles=self.brief.styles,
+                tags=tags,
+                draw=seeded(self.brief.seed, *named),
+                stars_of=self.stars_of,
+                worth=worth,
+                had=self.before(*named) or "",
+            )
+            self.choices[label] = found
+            self.keep("" if found is None else found.part.id, *named)
+        return self.choices[label]
 
     def gap(self, what: str, instead: str) -> None:
         """What was asked for that no part fits, and what stands in for it."""

@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from mph.bench import kit
-from mph.brief import choose, feel, figures, fit, harmony, knobs, lines
+from mph.brief import choose, feel, figures, fit, harmony, knobs, lines, together
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
 from mph.brief.forms import Section
@@ -32,6 +32,7 @@ from mph.parts import scores
 from mph.parts.registry import PATTERN, SOUND, Part
 
 SLUG = re.compile(r"[^a-z0-9]+")
+CHORDED = "mph_pad"  # the synth that plays a chord on every note
 MISSING_SOUND = {"synth": "synthesised", "free": "synthesised or free", "library": "catalogue"}
 
 
@@ -95,6 +96,8 @@ def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
     if pattern is None:
         work.gap(f"no {role} pattern among the parts", f"{role} is left out")
         return None
+    if harmony.pitched(pattern.part.body) and pattern.part not in work.lines:
+        work.lines.append(pattern.part)
     sound = _pick(work, SOUND, role, tags, pins)
     if sound is None:
         kind = MISSING_SOUND[brief.sounds]
@@ -144,15 +147,19 @@ def _pick(
     if mine := [p for p in pins if (p.kind, p.role) == (kind, role)]:
         return choose.pinned(mine[0], work.stars_of)
     if kind == PATTERN:
-        candidates = choose.on_grid(choose.patterns(work.registry, role), triplets=work.triplets)
+        found = choose.on_grid(choose.patterns(work.registry, role), triplets=work.triplets)
+        candidates = together.with_its_half(work, role, found)
+        drawn = work.draw(
+            candidates, kind, role, tags=tags, worth=lambda part: together.line(work, part)
+        )
     else:
         candidates = choose.sounds(work.registry, role, work.brief)
-    found = work.draw(candidates, kind, role, tags=tags)
-    if found is not None and found.stand_in:
+        drawn = work.draw(candidates, kind, role, tags=tags)
+    if drawn is not None and drawn.stand_in:
         kept = choose.carried(candidates, tags)
         tagged = f" tagged {' or '.join(kept)}" if kept else ""
-        work.gap(f"no {role} {kind}{tagged} fits {work.blend()}", f"{found.part.id} stands in")
-    return found
+        work.gap(f"no {role} {kind}{tagged} fits {work.blend()}", f"{drawn.part.id} stands in")
+    return drawn
 
 
 # --- the voices they become ---------------------------------------------------------------
@@ -229,8 +236,7 @@ def _voice(
         chokes = [n for role in body.pop("chokes") for n in by_role.get(str(role), ())]
         body.update({"chokes": chokes} if chokes else {})
     table = {**body, **_sound(slot)}
-    if said := _tune(table, slot.role, keyed.key):
-        fitted.append(said)
+    fitted += filter(None, (_one_chord(table, slot.role), _tune(table, slot.role, keyed.key)))
     own = knobs.on_voice(table, slot.role, turns)
     if own.said:
         fitted.append(f"the brief's knobs: {', '.join(own.said)}")
@@ -247,6 +253,21 @@ def _voice(
         turns,
         tuple(own.left),
     )
+
+
+def _one_chord(table: dict[str, Any], role: str) -> str:
+    """Let a voice play its pattern's chord or its synth's, and not one on the other,
+    and say so in words."""
+    if not table["sound"].get("synth") or not harmony.pitched(table):
+        return ""
+    adds = knobs.player(table, role) == CHORDED
+    if adds and table.get("chord"):
+        table["params"] = {**table.get("params", {}), "chord": 0}
+        return "its synth plays its pattern's chord, and adds none of its own"
+    if role == harmony.PAD and not adds and not table.get("chord"):
+        table["chord"] = list(harmony.TRIAD)
+        return "with the minor triad that mph's pad synth plays on each note"
+    return ""
 
 
 def _tune(table: dict[str, Any], role: str, key: str | None) -> str:

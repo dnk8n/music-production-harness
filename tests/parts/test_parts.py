@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,18 @@ def test_a_part_is_a_file_named_by_its_path(tmp_path: Path) -> None:
     assert [p.id for p in found.of("pattern", "bass")] == ["pattern/bass/rolling"]
     assert found.parts["mix/detroit-techno/ducked"].roles() == ["bass", "kick"]
     assert found.parts["form/detroit-techno/short"].roles() == ["bass", "kick"]
+
+
+@pytest.mark.req("REQ-PRT-01")
+def test_a_parts_file_says_whether_a_take_made_it(tmp_path: Path) -> None:
+    found = registry.discover(root=write_parts(tmp_path)).parts
+    by_take, by_hand = found["pattern/kick/four-floor"], found["sound/kick/909"]
+    first = "# A part (spec/components/briefs.md, REQ-PRT-01)"
+    assert write.text(by_take).startswith(f"{first}, made by `mph parts backfill`.\n")
+    assert write.text(by_hand).startswith(f"{first}.\n")
+    # as it does for one an agent made that has been played in a take since
+    played = replace(by_hand, sources=by_take.sources)
+    assert write.text(played).startswith(f"{first}.\n")
 
 
 @pytest.mark.req("REQ-PRT-01")

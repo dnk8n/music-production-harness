@@ -2,7 +2,7 @@
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
 06, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, 05 and 06, and REQ-ASM-01 to
-05 and 07 to 16 built)
+05 and 07 to 18 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -320,8 +320,10 @@ the role its voice played.
 Each style that one of mph's own forms fits can be a whole track at level 1,
 with synths alone: a mix made for production fits it, and so do a pattern and
 a synthesised sound for every role its forms name. A brief of two lines in that
-style, whatever its seed, assembles with no gap (REQ-ASM-05) and a full section
-that is full (REQ-ASM-14). parts/README.md lists the styles.
+style, whatever its seed, assembles with nothing left out, no stand-in
+(REQ-ASM-05) and a full section that is full (REQ-ASM-14). All it may be told is
+that it is close to a take Dean knows (REQ-ASM-12). parts/README.md lists the
+styles.
 
 What Dean's takes don't cover is written at level 3, from research that names
 its sources (docs/research/): how each style is laid out, what its bass and
@@ -414,7 +416,9 @@ that fit equally well take turns, and a part that fits only one of two
 styles gets a turn now and then. Each draw has random numbers of its own,
 made from the seed and the slot, so a change to one slot leaves the others
 as they were. A pinned part is taken as it is. A form is chosen the same
-way, when the brief names none.
+way, when the brief names none. Three things count for more than styles, stars
+and tags: a form that the parts can play (REQ-ASM-17), a mix with a place for
+the voices there are, and lines that go together (REQ-ASM-18).
 
 At level 1 mph's own methods may also vary a part (statistics or
 evolutionary search over its notes, seeded, scored against the measurements
@@ -523,6 +527,9 @@ one:
   weighed by the notes it plays, as it plays them here, on the sixteenths
   that swing moves. A pattern that was written, not played (`made`), swings
   with the others unless it says how much it does.
+- **One chord:** mph's pad synth plays a minor triad on every note. Under a
+  pattern that writes its own chord it plays the notes alone, and a pad's
+  pattern without a chord brings that triad to any other synth.
 - **Drums that ring:** a conga or a tom that mph synthesises is tuned to the
   nearest note of the key's own chord, unless its sound says how it is tuned
   (`tune`, in semitones).
@@ -679,8 +686,8 @@ which of them nobody there plays:
 - a **floor**: a line that goes under C3;
 - a **middle**: a note above that held for half a bar or longer, or a
   recording that lasts as long;
-- a **top**: a hat, a shaker, a ride or a tambourine that plays eight times a
-  bar or more, or a played loop of one.
+- a **top**: hats, a shaker, a ride or a tambourine that between them play on
+  eight steps of a bar or more, or a played loop of one.
 
 It says so after the gaps (REQ-ASM-05), with what would fill it, and assembles
 the track all the same.
@@ -743,6 +750,43 @@ part again, as another seed does.
   would have written another track over it: this slice's parts alone would have
   changed the tempo and the hats of Acid clave, which Dean gave 5 stars
   (2026-12-26).
+- **Verify:** test
+
+### REQ-ASM-17: A form and a mix that the parts can fill
+A form counts in full (REQ-ASM-03) when every role it names has a pattern and a
+sound that fit the brief's styles, of the sounds it allows, or a part the brief
+pins. One with a role that nothing fits counts for half the share of its roles
+that are covered, so it plays only when no other comes near. A mix counts by the
+share of the track's roles that it has a strip for.
+- **Why:** a form is a cast as much as a plan. Acid clave's asks for a saxophone, a
+  singer and a cello, which a brief for synths alone could only leave out or
+  fake. The mix that Dean picked "for the production sound" is a duck and not one
+  strip, since its take was a kick and a pad: a two-line brief for Detroit techno
+  drew it for thirteen voices, and none of them had a place (2026-12-26).
+- **Verify:** test
+
+### REQ-ASM-18: Lines that go together
+The lines of a track are drawn in the order it first plays them. Each counts for
+less the more it clashes with those before it, of other roles, once all of them
+are in one key (REQ-ASM-09): twice the share of the time they sound together in
+which a note of one is a semitone above a lower note of another, whatever the
+octave. A minor chord's own third over its ninth is no clash, as long as its root
+sounds below them. So of two lines that fit equally well, one that clashes for a
+quarter of the time is drawn half as often, and one that does for half of it only
+when there is nothing else. Lines that one take played together don't count
+against each other.
+
+Two halves of one part, whose roles end in `_a` and `_b`, go together: one take
+played both, or both have one name. The second is drawn from those that go with
+the first, when there are any.
+- **Why:** with one bass line a style, every line was heard with it before Dean
+  passed it. With several, two bars of the root under two of the fourth can meet
+  a chord that stays where it is, and nobody at level 1 listens before Dean does.
+  Of the 648 pairs of lines that some style could draw together, 12 clash for
+  more than 30% of the time they share, such as Acid clave's A flat chord over a
+  pad that holds C minor (2026-12-26). A semitone above a lower note is the one
+  interval that sounds wrong in every key and in every style here; the ninth
+  under a minor third is what makes a house chord sound like one.
 - **Verify:** test
 
 ## Later in #79

@@ -1,0 +1,235 @@
+"""Whether a track's parts go together: a form and a mix the parts can fill, and
+lines that don't clash (spec/components/briefs.md: REQ-ASM-17, REQ-ASM-18)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+import pytest
+
+from mph.brief import together
+from mph.brief.assembly import Assembly
+from mph.parts.registry import PRODUCTION, Part
+from tests.brief import samples
+from tests.brief.samples import grid, line, part, registry_of, sound
+
+HELD = "x" + " -" * 15
+ONCE = "x" + " ." * 15
+SEEDS = range(1, 21)
+
+
+def form(name: str, *roles: str, **fields: Any) -> Part:
+    sections = [{"name": "A", "bars": [1, 16], "play": list(roles)}]
+    return part("form", "house", name, {"sections": sections}, **fields)
+
+
+def mix(name: str, *roles: str, **fields: Any) -> Part:
+    strips = {role: {"level": -1} for role in roles}
+    return part("mix", "house", name, {"voices": strips}, **{"tags": (PRODUCTION,), **fields})
+
+
+def held(role: str, note: str, name: str = "", /, **fields: Any) -> Part:
+    """A line that holds one note, in C minor unless it says another key."""
+    chord = fields.pop("chord", None)
+    body = {"notes": " ".join([note] * 16), "gate": fields.pop("gate", HELD)}
+    body |= {"chord": list(chord)} if chord else {}
+    called = name or note.lower().replace("#", "s")
+    return part("pattern", role, called, body, **{"key": "C minor", **fields})
+
+
+def played(found: Assembly, role: str) -> set[str]:
+    """The names of the patterns a role plays, one for each voice it has."""
+    return {v.pattern.part.name for v in found.voices if v.role == role}
+
+
+# --- a form and a mix the parts can fill (REQ-ASM-17) ------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-17")
+def test_a_form_that_the_parts_can_play_comes_before_one_they_cant() -> None:
+    whole, more = form("whole", "kick", "clap"), form("more", "kick", "clap", "vox")
+    for seed in SEEDS:
+        track = samples.assembled(registry_of(*samples.groove(), whole, more), seed=seed)
+        assert track.form is not None and track.form.part is whole
+    alone = samples.assembled(registry_of(*samples.groove(), more))
+    assert alone.form is not None and alone.form.part is more  # there is no other
+    assert [(g.what, g.fill) for g in alone.gaps] == [
+        ("no vox pattern among the parts", "vox is left out")
+    ]
+
+
+@pytest.mark.req("REQ-ASM-17")
+def test_a_role_is_covered_by_a_pattern_and_a_sound_that_fit() -> None:
+    """The styles, the sounds the brief allows and the parts it pins all count."""
+    asks = form("asks", "kick", "clap", "bell")
+    ring, struck = grid("bell", "ring"), sound("bell", "bronze", "mph_bell")
+
+    def share(*parts: Part, **fields: Any) -> float:
+        work = samples.work(registry_of(*samples.groove(), *parts), **fields)
+        return round(together.playable(work, asks), 3)
+
+    some = round(2 / 3 * together.UNPLAYED, 3)
+    assert share(ring, struck) == 1
+    assert share(ring) == share(struck) == some
+    assert share(ring, sound("bell", "bronze", "mph_bell", styles=samples.JERSEY)) == some
+    recorded = sound("bell", "temple")
+    assert share(ring, recorded) == some  # synths alone, unless the brief says so
+    assert share(ring, recorded, sounds="library") == round(1 / 3 * together.UNPLAYED, 3)
+    assert share(ring, parts={"bell": "pattern/bell/ring"}) == 1
+
+
+@pytest.mark.req("REQ-ASM-17")
+def test_a_mix_counts_by_the_voices_it_has_a_strip_for() -> None:
+    roles = {"kick", "clap", "chh", "bass"}
+    assert together.mixes(mix("all", *roles, "vox"), roles) == 1
+    assert together.mixes(mix("half", "kick", "bass", "vox"), roles) == 0.5
+    assert together.mixes(mix("none"), roles) == 0
+    parts = [p for p in samples.groove() if p.kind != "mix"]
+    whole, bare = mix("whole", *roles, stars=3), mix("bare", stars=5)
+    for seed in SEEDS:
+        track = samples.assembled(registry_of(*parts, whole, bare), form=["a 16"], seed=seed)
+        assert track.mix is not None and track.mix.part is whole
+
+
+# --- lines that go together (REQ-ASM-18) -------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-18")
+@pytest.mark.parametrize(
+    ("ours", "theirs", "share"),
+    [
+        ("C3", "C#3", 1.0),
+        ("C#5", "C3", 1.0),  # whatever the octave, and whichever of them is above
+        ("C3", "B2", 1.0),
+        ("C3", "B3", 0.0),  # the same two notes the other way up: a major seventh
+        ("C3", "C4", 0.0),
+        ("C3", "F#3", 0.0),
+    ],
+)
+def test_a_note_clashes_with_one_a_semitone_below_it(ours: str, theirs: str, share: float) -> None:
+    assert together.clash(held("stabs", ours), [held("bass", theirs)], None) == share
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_minor_chords_third_sits_over_its_ninth() -> None:
+    third = held("strings", "D#4")
+    ninth, root = held("stabs", "D4"), held("bass", "C2")
+    assert together.clash(third, [ninth], None) == 1
+    assert together.clash(third, [held("stabs", "C3", chord=(0, 14))], None) == 0
+    assert together.clash(third, [held("stabs", "D4", chord=(0, 10))], None) == 1  # C is above
+    # the root counts from the two lines that meet, as an ear in the breakdown hears them
+    assert together.clash(third, [root, ninth], None) == 1
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_only_the_time_that_lines_sound_together_counts() -> None:
+    high = held("strings", "C#4")
+    halves = f"{'C3 ' * 8}{'G3 ' * 7}G3"
+    turns = "x - - - - - - - x - - - - - - -"
+    both = line("bass", "both", halves, turns, key="C minor")
+    assert together.clash(both, [high], None) == 0.5
+    rests = line("bass", "rests", halves, "x - - - - - - - . . . . . . . .", key="C minor")
+    assert together.clash(rests, [high], None) == 1
+    late = held("strings", "C#4", gate=". . . . . . . . x - - - - - - -")
+    assert together.clash(rests, [late], None) == 0  # they never meet
+    # over as many bars as it takes them all to come round, here six
+    two = line("stabs", "two", f"{'C3 ' * 16}| {'G3 ' * 16}", f"{HELD} | {HELD}", key="C minor")
+    rows = " | ".join(["C#3 " * 16] * 3), f"{HELD} | {HELD} | {ONCE}"
+    three = line("bass", "three", *rows, key="C minor")
+    assert together.clash(two, [three], None) == (16 + 1 + 16) / (4 * 16 + 2)
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_lines_are_heard_in_one_key_with_their_chords() -> None:
+    c, a = held("bass", "C2"), held("stabs", "A#3", key="A minor")
+    assert together.clash(a, [c], None) == 1  # C sharp, once it has moved to C minor
+    assert together.clash(held("stabs", "A#3"), [c], None) == 0
+    e = held("strings", "E4")
+    assert together.clash(e, [held("stabs", "C3", chord=(0, 3, 7))], None) == 1
+    assert together.clash(e, [held("stabs", "C3", chord=(0, 7))], None) == 0
+    assert together.clash(e, [held("pad", "C3")], None) == 1  # mph's pad synth adds the third
+    assert together.clash(e, [held("pad", "C3", chord=(0, 7))], None) == 0
+
+
+def counts(part: Part, *others: Part) -> float:
+    """What a line counts for in a track that has these."""
+    work = samples.work(registry_of(*samples.groove()))
+    work.lines += others
+    return together.line(work, part)
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_line_counts_for_less_by_twice_the_time_it_clashes() -> None:
+    high = held("strings", "C#4")
+
+    def low(sixteenths: int) -> Part:
+        notes = " ".join(["C3"] * sixteenths + ["G3"] * (16 - sixteenths))
+        return line("bass", "low", notes, " ".join(["x"] * 16), key="C minor")
+
+    assert [counts(low(n), high) for n in (0, 4, 8, 16)] == [1, 0.5, 0, 0]
+    assert counts(low(16)) == 1  # the first line has nothing to clash with
+    assert counts(grid("kick", "four"), high) == 1  # nor has a drum
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_lines_of_one_role_or_of_one_take_dont_count_against_each_other() -> None:
+    low, high = held("bass", "C3"), held("strings", "C#4")
+    assert counts(low, high) == 0
+    assert counts(low, held("bass", "C#3")) == 1  # they take turns, and never meet
+    assert counts(held("bass", "C3", take="one"), held("strings", "C#4", take="one")) == 1
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_line_that_clashes_plays_only_when_no_other_fits() -> None:
+    clear, wrong = held("stabs", "G3", "clear"), held("stabs", "C#3", "wrong")
+    parts = [*samples.groove(), held("pad", "C3", "c"), sound("stabs", "x", "mph_stab")]
+    plays = ["groove 16: kick pad stabs"]
+    drawn = [
+        played(samples.assembled(registry_of(*parts, clear, wrong), form=plays, seed=s), "stabs")
+        for s in SEEDS
+    ]
+    assert drawn == [{"clear"}] * len(SEEDS)
+    assert played(samples.assembled(registry_of(*parts, wrong), form=plays), "stabs") == {"wrong"}
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_the_line_that_plays_first_is_drawn_first_and_once() -> None:
+    """The stabs open the track, so the bass goes by them; and they stay the same
+    where both play, though the bass is there by then."""
+    parts = [p for p in samples.groove() if p.id != "pattern/bass/rolling"]
+    parts += [held("bass", "C2", "on-c"), held("bass", "B1", "on-b")]
+    parts += [held("stabs", "C3", "over-c"), held("stabs", "C#3", "over-b")]
+    plays = ["intro 8: stabs", "groove 16: kick bass stabs"]
+    pairs = set()
+    for seed in SEEDS:
+        found = samples.assembled(registry_of(*parts), form=plays, seed=seed, key="C minor")
+        (stabs,), (bass,) = played(found, "stabs"), played(found, "bass")
+        pairs.add((stabs, bass))
+    assert pairs == {("over-c", "on-c"), ("over-b", "on-b")}
+
+
+def halves(name: str, take: str, *, sides: Sequence[str] = "ab", note: str = "C4") -> list[Part]:
+    return [held(f"strings_{side}", note, name, take=take or f"{name}{side}") for side in sides]
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_two_halves_of_one_part_go_together() -> None:
+    """One take played both, or both have one name."""
+    taken = [
+        *(held(f"strings_{side}", "C4", f"{side}-one", take="one") for side in "ab"),
+        *(held(f"strings_{side}", "G4", f"{side}-two", take="two") for side in "ab"),
+    ]
+    named = [*halves("rise", ""), *halves("fall", "", note="G4")]
+    plays = ["groove 16: kick strings_a strings_b"]
+    for parts in (taken, named):
+        seen = set()
+        for seed in SEEDS:
+            track = samples.assembled(registry_of(*samples.groove(), *parts), form=plays, seed=seed)
+            a, b = (next(iter(played(track, f"strings_{side}"))) for side in "ab")
+            assert a.removeprefix("a-") == b.removeprefix("b-")
+            seen.add(a)
+        assert len(seen) == 2  # each pair gets its turn
+    odd = [*halves("rise", "", sides="a"), *halves("fall", "", sides="b")]
+    found = samples.assembled(registry_of(*samples.groove(), *odd), form=plays)
+    assert played(found, "strings_b") == {"fall"}  # its other half isn't there

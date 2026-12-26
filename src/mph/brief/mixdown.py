@@ -24,12 +24,12 @@ mix part's own strip, stages and Maximizer where it has them.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from mph.bench import mix as mixing
-from mph.brief import choose, harmony, knobs
+from mph.brief import choose, harmony, knobs, together
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
 from mph.brief.follow import Moves
@@ -43,14 +43,17 @@ MASTERING = frozenset({"maximizer", "loudness", "true_peak", "settle"})
 STAGES = {"mono_below": 120.0, "warmth": 1.5, "glue": 2.0, "clipper": 2.0}  # REQ-MST-09, -10
 
 
-def chosen(work: Work) -> Choice | None:
+def chosen(work: Work, roles: Collection[str]) -> Choice | None:
     """The mix the brief pins, or one drawn from those made for production, or with
-    the tags it asks for; None when there isn't a mix at all."""
+    the tags it asks for, by the roles it has a strip for (REQ-ASM-17); None when
+    there isn't a mix at all."""
     if pins := work.brief.parts.get(MIX):
         part = work.registry.get(pins[0])
         return None if part is None else choose.pinned(part, work.stars_of)
     tags = work.tagged(MIX, work.brief.tags.get(MIX, ())) or (PRODUCTION,)
-    found = work.draw(work.registry.of(MIX), MIX, tags=tags)
+    found = work.draw(
+        work.registry.of(MIX), MIX, tags=tags, worth=lambda mix: together.mixes(mix, roles)
+    )
     if found is None:
         work.gap("there is no mix part at all", "each voice plays at its role's level")
     elif found.stand_in:

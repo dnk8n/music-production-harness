@@ -232,12 +232,9 @@ def test_the_master_is_the_briefs_and_settles_where_the_limiter_saturates() -> N
 def test_deans_production_mixes_duck_as_dean_chose() -> None:
     """The remix's and the sidechain's exaggerated take: 24 dB, 430 ms."""
     found = registry.discover()
-    made = [p for p in found.of("mix") if PRODUCTION in p.tags]
-    assert {p.id for p in made} >= {
-        "mix/detroit-techno/bm-ltdj-05",
-        "mix/detroit-techno/bm-sc-01-exaggerated",
-    }
-    for part in made:
+    for name in ("bm-ltdj-05", "bm-sc-01-exaggerated"):
+        part = found.get(f"mix/detroit-techno/{name}")
+        assert part is not None and PRODUCTION in part.tags
         chain = part.body["sidechain"]
-        assert (chain["depth_db"], chain["release_ms"]) == (24.0, 430.0), part.id
-    assert mixdown.chosen(samples.work(found)) is not None
+        assert (chain["depth_db"], chain["release_ms"]) == (24.0, 430.0), name
+    assert mixdown.chosen(samples.work(found), {"kick", "bass"}) is not None

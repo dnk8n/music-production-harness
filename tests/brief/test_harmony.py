@@ -4,10 +4,12 @@ REQ-ASM-09)."""
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
 from mph.brief import harmony
+from mph.brief.assembly import Voice
 from mph.catalogue.names import SHARP_NAMES
 from mph.parts.registry import Part
 from tests.brief import samples
@@ -122,6 +124,28 @@ def test_a_synth_drum_that_rings_is_tuned_to_the_track() -> None:
     assert kept.voices[0].table["params"] == {"tune": 3}
     keyless = samples.assembled(registry_of(drums[0], synths[0]), form=["groove 16: conga"])
     assert "params" not in keyless.voices[0].table
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_a_pad_plays_its_patterns_chord_or_its_synths_and_not_both() -> None:
+    plain = line("pad", "x", " ".join(["C3"] * 16), HELD)
+    opened = replace(plain, body={**plain.body, "chord": [0, 7, 15]})
+
+    def pad(pattern: Part, synth: str, **body: Any) -> Voice:
+        played = sound("pad", "x", synth, body=body, pitched=True)
+        parts = registry_of(*samples.groove(), pattern, played)
+        return samples.assembled(parts, form=["groove 16: kick pad"]).voices[1]
+
+    own = pad(plain, "mph_pad", params={"cutoff": 900})
+    assert own.table["params"] == {"cutoff": 900} and "chord" not in own.table
+    alone = pad(opened, "mph_pad", params={"cutoff": 900})
+    assert alone.table["params"] == {"cutoff": 900, "chord": 0}
+    assert alone.table["chord"] == [0, 7, 15]
+    assert "its synth plays its pattern's chord, and adds none of its own" in alone.fitted
+    lent = pad(plain, "mph_strings")
+    assert lent.table["chord"] == [0, 3, 7] and "params" not in lent.table
+    assert "with the minor triad that mph's pad synth plays on each note" in lent.fitted
+    assert pad(opened, "mph_strings").table["chord"] == [0, 7, 15]
 
 
 @pytest.mark.req("REQ-ASM-09")

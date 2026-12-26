@@ -31,6 +31,7 @@ OCTAVE = 12  # semitones, and pitch classes
 FARTHEST = 6  # semitones: a tritone either way reaches every key
 CONCERT_A, CONCERT_A_HZ = 69, 440.0  # its place in semitones from C-1, and its pitch
 MINOR_THIRD = 3  # semitones from a minor key's tonic to that of the major with its notes
+PAD, TRIAD = "pad", (0, 3, 7)  # the chord mph_pad plays on every note
 MOVE_COST = 0.02  # correlation a semitone's move must earn, so a line moves only for a clear fit
 
 
@@ -102,6 +103,18 @@ def lines(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def pitched(body: Mapping[str, Any]) -> bool:
     return any("notes" in line for line in lines(body))
+
+
+def notes_of(line: Mapping[str, Any]) -> list[int | None]:
+    """A line's note at each step, in semitones from C-1; None where it names none."""
+    return [_semitone(note) for note in str(line["notes"]).replace(BAR, " ").split()]
+
+
+def chord_of(part: Part) -> tuple[int, ...]:
+    """The chord a pattern plays on each of its notes. A pad's that has none written
+    was played by a synth that adds it."""
+    written = tuple(int(c) for c in part.body.get("chord", ()))
+    return written or (TRIAD if part.role == PAD else (0,))
 
 
 def reach(body: Mapping[str, Any]) -> tuple[int, int]:

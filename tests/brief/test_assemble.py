@@ -282,7 +282,8 @@ def test_explain_says_why_each_part_was_chosen() -> None:
     assert f"others: {other.part.id} {other.score:.2f}" in text
     assert "played with the feel of pattern/shaker/played (drop 0.1, nudge_ms 3)" in text
     assert "moved by +3 semitones, to fit C minor" in text
-    assert "mix      mix/house/plain  (1.00, 5 stars, BM-HOUSEPLAIN-00 house-plain)" in text
+    # the mix has a strip for none of the five voices (REQ-ASM-17), and there is no other
+    assert "mix      mix/house/plain  (0.00, 5 stars, BM-HOUSEPLAIN-00 house-plain)" in text
     assert "24 bars, 0:48" in text  # at 120 bpm
 
 

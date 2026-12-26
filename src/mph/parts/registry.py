@@ -164,6 +164,11 @@ class Part:
     form: str = ""  # a mix's: the form its automation was written over, if it names one
 
     @property
+    def name(self) -> str:
+        """The last part of its id, which two halves of one part share."""
+        return self.id.rpartition("/")[2]
+
+    @property
     def stars(self) -> int | None:
         """The most stars a take it came from earned, or None if none was rated."""
         rated = [s.stars for s in self.sources if s.stars is not None]

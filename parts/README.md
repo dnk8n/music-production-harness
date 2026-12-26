@@ -78,15 +78,15 @@ tempo, length or form.
 | Style | Its form | About | What happens |
 |---|---|---|---|
 | `detroit-techno` | `machine-and-soul` | 124 bpm, 6:30 | a line first and its chords later; strings when the kick is out |
-| `chicago-house` | `drums-chords-strings` | 124 bpm, 6:10 | drums, a chord, a bass and strings in turn; one break and one dub |
+| `chicago-house` | `drums-chords-strings` | 124 bpm, 6:10 | drums, then a bass and its chords, then strings; one break and one dub |
 | `acid-house` | `one-line-and-its-knobs` | 128 bpm, 6:15 | one 303 line, and its knobs are the tune |
 | `electro` | `short-circuits` | 129 bpm, 5:15 | short blocks that switch: a bass, a tune, a machine, a night |
 | `uk-garage` | `skip-and-drop` | 132 bpm, 5:05 | skippy drums and an organ, and the bass comes in with the drop |
 | `speed-garage` | `two-drops` | 130 bpm, 5:55 | the first drop is drums and a bass that bends, the second everything |
 | `jersey-garage` | `keys-and-a-long-vamp` | 123 bpm, 6:15 | keys, a hook with strings, a dub, and a vamp in no hurry to end |
-| `dub-techno` | `fog-and-undertow` | 123 bpm, 6:45 | one chord and its echo; things come in one at a time |
+| `dub-techno` | `fog-and-undertow` | 123 bpm, 6:45 | one chord and its echo; the drums come in a few at a time |
 | `afro-house` | `hands-then-thumbs` | 124 bpm, 6:30 | hands on skins, a bass, a thumb piano, a night with no kick |
-| `west-african` | `round-the-circle` | 120 bpm, 6:25 | a bell first and last, and a lead drum that calls each change |
+| `west-african` | `round-the-circle` | 120 bpm, 6:25 | a bell first and last, and a lead drum that calls every eighth bar |
 | `tribal-techno` | `skins-and-steel` | 127 bpm, 6:35 | skins alone, a kick under them, then steel on top |
 | `breakbeat` | `break-bass-rave` | 131 bpm, 5:20 | a break, a low line, stabs, then a tune with no drums at all |
 
@@ -98,9 +98,9 @@ neighbouring style too, for less, so some seeds in `chicago-house` and
 `jersey-garage` borrow one.
 
 A blend of any two makes a whole track as well. It takes the form of one of them, the
-heavier more often, and with it who plays: a 303 comes with acid house's form, a thumb
-piano with afro house's. The lines, the sounds and the mix are drawn from both. To
-choose whose form it is, name it in the brief:
+heavier more often, or now and then a close neighbour's, and with it who plays: a 303
+comes with acid house's form, a thumb piano with afro house's. The lines, the sounds and
+the mix are drawn from both. To choose whose form it is, name it in the brief:
 `form = "form/acid-house/one-line-and-its-knobs"`.
 
 ## Checking and using them

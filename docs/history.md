@@ -568,12 +568,12 @@ as parts for others (REQ-PRT-05).
 
 **A cast for each style.** From bar-by-bar studies of records people still play
 ([research/forms-and-lines.md](research/forms-and-lines.md)), each of the twelve styles mph
-knows got a form, a mix that moves over it, two or more bass lines, chords, something held,
-and every drum its form names: 159 parts, all with synths alone (REQ-PRT-06). A mix moves
-with a form it didn't come with now, each section as the one most like it (REQ-ASM-15), which
-was the last thing a track written by hand could do and one from a brief couldn't. So the
-`new-track` skill writes every track as a brief, and an agent makes only the parts a new
-genre lacks (REQ-BRF-06).
+knows got a form, a mix that moves over it, two or more bass lines, something held, chords or
+a thumb piano in most, and every drum its form names: 159 parts, all with synths alone
+(REQ-PRT-06). A mix moves with a form it didn't come with now, each section as the one most
+like it (REQ-ASM-15), which was the last thing a track written by hand could do and one from
+a brief couldn't. So the `new-track` skill writes every track as a brief, and an agent makes
+only the parts a new genre lacks (REQ-BRF-06).
 
 **Parts that had never met.** With one line a style, every line had been heard beside the
 others. With several, mph has to listen for itself: it counts a line down when it rubs against

@@ -67,9 +67,9 @@ notes stay the same: a filter, an echo, a singer, a drum.
 
 ## What mph does with it
 
-Each style has a form, a mix written over it, two or more bass lines, two chord parts,
-something held, and every drum its form names, with synths alone. They go together
-because of a few rules:
+Each style has a form, a mix written over it, two or more bass lines, something held,
+and every drum its form names, with synths alone. All but tribal techno have chords, a
+303 or a thumb piano over that, too. They go together because of a few rules:
 
 - **One frame for every line.** Each says its key. Its first two bars are on the
   tonic, and its last two may go to the fourth or the sixth, so any bass of a style

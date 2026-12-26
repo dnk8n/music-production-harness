@@ -141,9 +141,9 @@ takes it from nothing to a rendered track of the user's own:
   setup with `mph doctor`;
 - write a config with Dean's example projects off (`[projects] examples =
   false`), a folder for the user's projects (`~/Music/mph-projects`) and one for
-  their parts (`~/Music/mph-parts`, REQ-PRT-02), so
-  the user goes straight to their own track; `examples = true`, or a list,
-  brings the examples back whenever they like (REQ-PRJ-03);
+  their parts (`~/Music/mph-parts`, REQ-PRT-02), so the user goes straight to
+  their own track; `examples = true`, or a list, brings the examples back
+  whenever they like (REQ-PRJ-03);
 - write the prompt as a brief (REQ-BRF-06), in a project of the user's own
   (REQ-PRJ-01). Where mph's parts cover the genre, there is nothing else to write;
 - for any other genre, research it (tempo, form, groove, sounds, mix and loudness),
@@ -154,11 +154,10 @@ takes it from nothing to a rendered track of the user's own:
   spec), and where the genre asks otherwise, such as a psytrance bass's
   straight sixteenths or a louder master, override it in the part or the
   brief and say why there and in the README;
-- assemble the track, and render a short block of its fullest section first, then
-  the whole of it, in SuperCollider, or in
-  Renoise too if the user has it, until every check passes; then export
-  it as a bundle (REQ-FBK-09) to the user's Documents and ask them to
-  listen, rate and say what to change.
+- assemble the track, and render a short block of its fullest section first,
+  then the whole of it, in SuperCollider, or in Renoise too if the user has it,
+  until every check passes; then export it as a bundle (REQ-FBK-09) to the
+  user's Documents and ask them to listen, rate and say what to change.
 
 "Default settings" mean mph's defaults: no samples (every sound
 synthesised), SuperCollider, the club master, 48 kHz / 24-bit AIFF.

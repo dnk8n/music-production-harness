@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { breakbeat = 1.0, uk-garage = 0.3 }
-why = "A break by itself, a low line under it, stabs, then a tune with no drums at all; the second half is louder than the first."
+why = "A break and its hats, a low line under them, stabs, then a tune with no drums at all; the second half is fuller than the first."
 bpm = 132.0
 bars = 176
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

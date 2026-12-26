@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { west-african = 1.0, afro-house = 0.3 }
-why = "A bell first and last. The hands join it, then the floor, then a thumb piano; a lead drum calls before every change, and the circle sings once without its kick."
+why = "A bell first and last. The hands join it, then the floor, then a thumb piano; a lead drum calls every eighth bar, and the circle plays on once without its kick."
 bpm = 118.0
 bars = 192
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

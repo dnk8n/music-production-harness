@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { jersey-garage = 1.0, chicago-house = 0.5 }
-why = "Keys before the bass, a hook with strings, a dub, sixteen bars with the drums gone and a vamp that is in no hurry to end."
+why = "Keys before the bass, a hook with strings, a dub, sixteen bars where only a shaker keeps time, and a vamp that is in no hurry to end."
 bpm = 122.0
 bars = 192
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

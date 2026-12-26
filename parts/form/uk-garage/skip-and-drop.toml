@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { uk-garage = 1.0, speed-garage = 0.4 }
-why = "Skippy drums and an organ before the beat drops out for eight bars, and the bass that nobody has heard yet comes in with it at bar 41."
+why = "Skippy drums and an organ, then eight bars without the beat; it comes back at bar 41 with the bass, which nobody has heard until then."
 bpm = 132.0
 bars = 168
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

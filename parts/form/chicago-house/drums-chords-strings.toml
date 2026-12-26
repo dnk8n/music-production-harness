@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { chicago-house = 1.0, jersey-garage = 0.5 }
-why = "Sixteen bars of drums, then a chord, a bass and strings in turn; the kick leaves the band alone once, and a dub of drums and bass splits the two big halves."
+why = "Sixteen bars of drums, then a bass and its chords, then strings; the kick leaves the band alone once, and a dub of drums and bass splits the two big halves."
 bpm = 124.0
 bars = 192
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

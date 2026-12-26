@@ -2,7 +2,7 @@
 kind = "mix"
 styles = { speed-garage = 1.0, uk-garage = 0.5 }
 tags = ["production"]
-why = "The bass has the middle to itself until the second drop; the organ's echo fills the two hushes and is shut off on the bar the drums come back."
+why = "The bass has the middle to itself for the first drop; the organ's echo fills the two hushes and is shut off on the bar the drums come back."
 bpm = 132.0
 bars = 192
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

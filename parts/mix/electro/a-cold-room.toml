@@ -2,7 +2,7 @@
 kind = "mix"
 styles = { electro = 1.0, breakbeat = 0.3 }
 tags = ["production"]
-why = "Everything short and close, and one long hall that only the bells, the strings and the last snare of a block are sent to."
+why = "Everything short and close, and one long hall behind it for the glass bells, the strings and the last snare of a block."
 bpm = 130.0
 bars = 168
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { acid-house = 1.0, chicago-house = 0.4, detroit-techno = 0.4 }
-why = "One 303 line from bar 17 to the end, and its knobs are the tune: bare for eight bars, alone with a pad for sixteen, and at its loudest after that."
+why = "One 303 line from bar 17 until the outro, and its knobs are the tune: bare for eight bars, alone with a pad for sixteen, and at its loudest after that."
 bpm = 126.0
 bars = 200
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { detroit-techno = 1.0, tribal-techno = 0.4 }
-why = "A line first and its chords later: the machine runs for sixty-four bars, strings take over at night, and the two play together until eight bars of kick and bass alone."
+why = "A line first and its chords later: the machine runs for sixty-four bars, strings take over at night, and then the two play together, but for eight bars of kick and bass."
 bpm = 128.0
 bars = 200
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

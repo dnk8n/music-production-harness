@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "form"
 styles = { dub-techno = 1.0, detroit-techno = 0.4 }
-why = "Nearly seven minutes of one chord: things come in one at a time, the beat goes out once in the middle, and the fog at the start is the fog at the end."
+why = "Nearly seven minutes of one chord: the drums come in a few at a time, the beat goes out once in the middle, and the fog at the start is the fog at the end."
 bpm = 122.0
 bars = 208
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

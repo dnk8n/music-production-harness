@@ -1,5 +1,5 @@
 """The figures drums play, for a bass line to play its notes in
-(spec/components/briefs.md, REQ-ASM-12).
+(spec/components/briefs.md, REQ-ASM-12), and when a drum plays at all.
 
 A figure is the steps a drum of the clave family plays, a bar at a time. It is
 turned by whole eighth notes, so the notes it plays between the eighths stay
@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Collection, Mapping
+from fractions import Fraction
 from typing import Any
 
 from mph.bench.score import GHOST, MAYBE, STEPS, VELOCITY, bars_of
-from mph.brief import choose
+from mph.brief import choose, harmony
 from mph.parts.registry import PATTERN, Part, Registry
 
 LINES = frozenset({"bass", "acid"})  # the roles that play a line of their own
@@ -45,6 +46,37 @@ def known(registry: Registry) -> list[Part]:
 def for_line(part: Part, role: str) -> bool:
     """Whether a part pinned to a role is a drum's, for a line to play in its rhythm."""
     return role in LINES and part.kind == PATTERN and any(of(part.body))
+
+
+def struck(table: Mapping[str, Any]) -> tuple[int, set[Fraction]]:
+    """The bars a drum's row lasts, and where in them it plays, its ghost and maybe
+    notes too."""
+    if pulse := int(table.get("pulse", 0)):
+        steps = math.lcm(pulse, STEPS)
+        return steps // STEPS, {Fraction(at, STEPS) for at in range(0, steps, pulse)}
+    bars = bars_of(str(table.get("grid", ""))) or [[]]
+    return len(bars), {
+        number + Fraction(step, len(bar))
+        for number, bar in enumerate(bars)
+        for step, symbol in enumerate(bar)
+        if symbol != "."
+    }
+
+
+def sounds_after(line: Mapping[str, Any], drum: Mapping[str, Any]) -> bool:
+    """Whether a line sounds in the sixteenth after any of a drum's hits; it may, when
+    its notes aren't in one row."""
+    rows = [str(written.get("gate", "")) for written in harmony.lines(line)]
+    cells = [symbol != "." for row in rows for bar in bars_of(row) for symbol in bar]
+    if len(rows) != 1 or not cells:
+        return True
+    bars, hits = struck(drum)
+    every = math.lcm(bars * STEPS, len(cells)) // STEPS
+    return any(
+        cells[int((start + hit) * STEPS + 1) % len(cells)]
+        for start in range(0, every, bars)
+        for hit in hits
+    )
 
 
 def turned(figure: Figure, eighths: int) -> Figure:

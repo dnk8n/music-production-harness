@@ -1,8 +1,8 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "mix"
 styles = { electro = 1.0, afro-house = 1.0, acid-house = 1.0, west-african = 1.0 }
-tags = ["production"]
-why = "A broken kick, hand drums left and right in a short room, and a 303 with a ping-pong echo between its notes."
+tags = ["dry"]
+why = "A broken kick, hand drums left and right in a short room, and a 303 with a ping-pong echo between its notes. Dry on purpose: a track made with it sounded cold and empty (Dean, 2026-12-23), so it is only for one that asks for it."
 made = "by an agent at level 3, for BM-ACL-05 (PR #104)"
 bpm = 127.0
 bars = 32

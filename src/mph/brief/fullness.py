@@ -10,11 +10,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from fractions import Fraction
 from typing import Any
 
 from mph.bench.score import HOLD, STEPS, VELOCITY, bars_of
-from mph.brief import harmony
+from mph.brief import figures, harmony
 from mph.brief.assembly import Voice
 from mph.brief.forms import Section
 
@@ -72,24 +71,9 @@ def _held(line: Mapping[str, Any]) -> int:
 
 def _fine(playing: Sequence[Voice]) -> bool:
     """Whether the hats, the shaker and the like keep a bar moving between them."""
-    struck = [_struck(voice.table) for voice in playing if voice.role in TOPS]
+    struck = [figures.struck(voice.table) for voice in playing if voice.role in TOPS]
     bars = math.lcm(*(length for length, _ in struck))
     every = {
         start + at for length, hits in struck for start in range(0, bars, length) for at in hits
     }
     return len(every) / bars >= FINE
-
-
-def _struck(table: Mapping[str, Any]) -> tuple[int, set[Fraction]]:
-    """The bars a drum's row lasts, and where in them it plays, its ghost and maybe
-    notes too."""
-    if pulse := int(table.get("pulse", 0)):
-        steps = math.lcm(pulse, STEPS)
-        return steps // STEPS, {Fraction(at, STEPS) for at in range(0, steps, pulse)}
-    bars = bars_of(str(table.get("grid", ""))) or [[]]
-    return len(bars), {
-        number + Fraction(step, len(bar))
-        for number, bar in enumerate(bars)
-        for step, symbol in enumerate(bar)
-        if symbol != "."
-    }

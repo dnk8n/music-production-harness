@@ -15,6 +15,7 @@ from tests.brief.samples import JERSEY, registry_of
 DUCK = {"trigger": "kick", "targets": ["bass"], "depth_db": 24.0, "release_ms": 430.0}
 HALL = {"kind": "reverb", "decay_s": 3.2}
 GROOVE = [p for p in samples.groove() if p.kind != "mix"]  # each test brings its own
+HELD = "x" + " -" * 15
 
 
 def mix(name: str, body: dict[str, Any], /, **fields: Any) -> Part:
@@ -101,6 +102,38 @@ def test_the_duck_finds_its_trigger_and_targets_among_the_voices() -> None:
     # nothing triggers it, or nothing is left to duck
     assert "sidechain" not in track(pads, form=["groove 16: clap bass"])
     assert "sidechain" not in track(pads, form=["groove 16: kick clap"])
+
+
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-BEN-12")
+def test_a_duck_over_lines_that_answer_the_kick_only_makes_room() -> None:
+    ducked = mix("track", {"sidechain": DUCK})
+
+    def pumps(gate: str, *more: Part, form: str = "groove 16: kick bass") -> bool:
+        line = samples.line("bass", "x", " ".join(["A1"] * 16), gate, key="A minor")
+        found = samples.assembled(
+            registry_of(*GROOVE[:4], *GROOVE[5:], ducked, line, *more), form=[form]
+        )
+        return bool(found.track["sidechain"].get("pumps", True))
+
+    assert pumps(". x . . . x . . . x . . . x . .")  # right after each kick
+    assert pumps("x - . . . . . . . . . . . . . .")  # or held over it, if only once
+    assert not pumps(". . x - . . x - . . x - . . x -")
+    assert not pumps("x . x . x . x . x . x . x . x .")  # a note on the kick is over by then
+    pad = samples.part("pattern", "pad", "x", {"notes": " ".join(["A2"] * 16), "gate": HELD})
+    offbeat = ". . x - . . x - . . x - . . x -"
+    wide = mix("track", {"sidechain": {**DUCK, "targets": ["bass", "pad"]}})
+    found = samples.assembled(
+        registry_of(
+            *GROOVE[:4],
+            *GROOVE[5:],
+            wide,
+            pad,
+            samples.line("bass", "x", " ".join(["A1"] * 16), offbeat),
+        ),
+        form=["a 8: kick bass", "b 8: bass pad"],
+    )
+    assert found.track["sidechain"]["pumps"] is False  # the pad never plays with the kick
 
 
 # --- a mix that moves --------------------------------------------------------------------

@@ -580,7 +580,8 @@ mix is fitted to the voices there are:
   them, or another send that is kept, feeds it;
 - the sidechain's trigger is its role's voice in the fullest section, and it
   ducks its targets, or every voice that plays notes when none of them is
-  here;
+  here. When all of them rest through the sixteenth after each of its hits, there
+  is no pump to hear, only room for the trigger (`pumps = false`, REQ-BEN-12);
 - its automation moves with the track's sections (REQ-ASM-15), and the brief's
   knobs go in last (REQ-ASM-13).
 
@@ -595,7 +596,9 @@ and it works in stages before the limiter: 1.5 dB of warmth, 2 dB of glue and
   moved the whole mix by 1.84 dB where its check asks for 2 (REQ-BEN-12). A brief's track had
   a limiter and nothing before it, which is one of the reasons Dean's tracks
   "sound cold, one dimensional and empty even though the beat is good"
-  (2026-12-23; docs/research/warmth-and-depth.md).
+  (2026-12-23; docs/research/warmth-and-depth.md). Under the remix's duck, a new
+  bass line that plays only between the kicks failed its check, since nothing
+  was there to pump right after them (2026-12-26).
 - **Verify:** test
 
 ### REQ-ASM-12: A track of its own

@@ -29,7 +29,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from mph.bench import mix as mixing
-from mph.brief import choose, harmony, knobs, together
+from mph.brief import choose, figures, harmony, knobs, together
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
 from mph.brief.follow import Moves
@@ -228,7 +228,8 @@ def _sidechain(
 ) -> dict[str, Any] | None:
     """The mix's sidechain on this track's voices: its trigger is the trigger
     role's voice in the fullest section, and it ducks its targets, or every
-    voice that holds notes when none of its targets is here."""
+    voice that holds notes when none of its targets is here. Where they all rest
+    until the duck is over, there is no pump to hear."""
     if chain is None:
         return None
     triggers = [v for v in voices if v.role == str(chain.get("trigger"))]
@@ -236,14 +237,20 @@ def _sidechain(
         return None
     trigger = next((v for v in triggers if fullest in v.sections), triggers[0])
     named = set(map(str, chain.get("targets", ())))
-    ducked = [v.name for v in voices if v.role in named] or [
-        v.name for v in voices if harmony.pitched(v.pattern.part.body)
+    ducked = [v for v in voices if v.role in named] or [
+        v for v in voices if harmony.pitched(v.pattern.part.body)
     ]
-    targets = [name for name in ducked if name not in {v.name for v in triggers}]
+    targets = [v for v in ducked if v not in triggers]
     if not targets:
         return None
     settings = {k: v for k, v in chain.items() if k not in ("trigger", "targets")}
-    return {"trigger": trigger.name, "targets": targets, **settings}
+    if not any(
+        figures.sounds_after(v.table, trigger.table)
+        for v in targets
+        if set(v.sections) & set(trigger.sections)
+    ):
+        settings["pumps"] = False
+    return {"trigger": trigger.name, "targets": [v.name for v in targets], **settings}
 
 
 def _master(work: Work, strip: Mapping[str, Any]) -> dict[str, Any]:

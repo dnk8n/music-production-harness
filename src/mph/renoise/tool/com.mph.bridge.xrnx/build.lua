@@ -1,5 +1,6 @@
 -- Builds one song from a plan table (spec/components/renoise.md: REQ-REN-01, REQ-REN-06,
--- REQ-REN-09 to REQ-REN-13, REQ-REN-15; spec/components/tracks.md: REQ-TRK-02, REQ-TRK-04).
+-- REQ-REN-09 to REQ-REN-13, REQ-REN-15, REQ-REN-16; spec/components/tracks.md: REQ-TRK-02,
+-- REQ-TRK-04).
 -- Pure use of the Renoise API, so tests can run it against a fake `renoise`.
 --
 -- A song plan:
@@ -11,6 +12,8 @@
 --                label (its instrument's name), release (seconds),
 --                more = { { name, zones, instrument }, ... } or nil: its other
 --                       instruments, accented or for a syllable (REQ-BEN-19),
+--                       or a chopped break's copies, each { name, sample, volume,
+--                       transpose, fine_tune, slices, instrument } (REQ-REN-16),
 --                plugin = { name, kind, chunk, settings = { { name, value, unit, shows }, ... },
 --                           types, describe } or nil: a plug-in instrument (REQ-REN-13,
 --                           REQ-REN-15),
@@ -444,7 +447,22 @@ local function setup_sound(song, plan, index, described)
       return note.note
     end
   end
-  return setup_instrument(instrument, plan)
+  local own = setup_instrument(instrument, plan)
+  if not plan.more then
+    return own
+  end
+  -- A chopped break's copies (REQ-REN-16): each sliced and tuned as the break is.
+  local copies = {}
+  for k, more in ipairs(plan.more) do
+    slice.pause()
+    copies[k] = setup_instrument(song:instrument(more.instrument), more)
+  end
+  return function(note)
+    if note.sound then
+      return copies[note.sound](note)
+    end
+    return own(note)
+  end
 end
 
 local function write_note(song, starts, index, plan, note, pitch)
@@ -551,7 +569,7 @@ function M.shown(song, plan)
   local envelopes = {}
   for index, track in ipairs(plan.tracks) do
     local numbers = track.zones and { track.instrument or index } or {}
-    for _, more in ipairs(track.more or {}) do
+    for _, more in ipairs(track.zones and track.more or {}) do
       numbers[#numbers + 1] = more.instrument
     end
     for _, k in ipairs(numbers) do

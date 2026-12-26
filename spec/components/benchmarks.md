@@ -178,9 +178,10 @@ standard variants:
 | `supercollider` | the score as written, rendered in SuperCollider (ADR-0009's fallback engine) |
 | `synth-kit` | every part a SuperCollider synth voice (not for scores with a break, which mph's own drums only stand in for (REQ-BEN-05), nor for scores whose every part is a synth already) |
 
-A benchmark with a melodic voice, a sidechain or a mix has only
-`supercollider` as a standard variant, because it always renders there
-(REQ-BEN-10, REQ-BEN-12) until #30 and #50 build its Renoise take. An
+A benchmark with a melodic voice or a sidechain has only `supercollider` as
+a standard variant, because it always renders there (REQ-BEN-10,
+REQ-BEN-12) until #30 builds its Renoise take, and so does one with a mix
+Renoise doesn't build yet (REQ-MIX-04). An
 arranged track (a score with sections, REQ-TRK-04) has a `renoise` take
 whatever it holds, because a track is a Renoise song: its synths, mix and
 ducking are built the Renoise way (REQ-REN-09 to REQ-REN-11).
@@ -189,12 +190,19 @@ A score can add its own under `[variants.<name>]`: a title, an engine,
 and per-voice changes to `sound` (role, words, `synth`, `pick`, the Nth
 best catalogue match, or `hash`, one exact catalogue sound, with `why` it
 was picked: REQ-BEN-16), `gain_db`, synth `params` (such as a filter
-cutoff), a drum voice's `grid`, and a voice's chances: `drop`, `double`,
+cutoff), a drum voice's `grid`, a break's `chop` rows in place of its
+`slices` (REQ-BEN-27), and a voice's chances: `drop`, `double`,
 `fumble`, `nudge_ms` and `maybe` (REQ-BEN-20). A score with a sidechain can
 also change its `depth_db`, `attack_ms`, `hold_ms` and `release_ms`
 (REQ-BEN-12), and any score its `feel` (REQ-BEN-13), its `seed` (another
 roll of its chance and humanising), or `chance = false`, which plays every
-note as written, in its place (REQ-BEN-20). A declared variant with no engine uses
+note as written, in its place (REQ-BEN-20). A benchmark can also change its
+`bpm`, unless it plays a recording's clips or phrases, which keep the
+recording's own tempo, and one without a mix can have one of its own:
+`sends`, and a voice's `mix` and `throws` (spec/components/mix.md).
+`like = "<variant>"` starts from another declared variant's changes and
+adds its own, so the same take can be made in each engine without writing
+it twice. A declared variant with no engine uses
 the engine REQ-BEN-10 picks.
 `mph bench render BM-...` renders every variant that has something new
 (REQ-BEN-14); one whose engine isn't installed here is skipped with a note,
@@ -214,6 +222,10 @@ renders and ratings, and the query channel lists it as retired (REQ-QRY-09).
   all synths, so its synth-kit take was its renoise take over again. Dean,
   rating 156 (2026-11-13): it "ends up sounding exactly the same as the
   supercollider/renoise variants. Not much purpose even though I like it."
+  Dean's idea 15 (2026-11-13) asks for a jungle take of BM-DRUM-09: the
+  same break at jungle's tempo, chopped and echoed the jungle way, so a take
+  needs its own tempo, rows and mix. Each piece of software gets a take of
+  it (#30), and the second take is the first one in another engine.
 - **Verify:** test
 
 ### REQ-BEN-09: Kit sounds are level-matched
@@ -278,7 +290,7 @@ other voice's sound reaches into its templates. Without Renoise, or with
 before. A benchmark with a melodic voice (glides, per-note filter
 envelopes) renders in SuperCollider either way, and asking for Renoise is
 refused with a plain reason. So does one with a sidechain (REQ-BEN-12) or a
-mix. An arranged track's `renoise` take renders all of them in Renoise
+mix Renoise doesn't build yet (REQ-MIX-04). An arranged track's `renoise` take renders all of them in Renoise
 (REQ-REN-09 to REQ-REN-11), and its `supercollider` take in SuperCollider.
 The report names the engine and its version.
 - **Why:** the song Dean hears is the one Dean can open and change, while
@@ -868,6 +880,68 @@ a score has no `renoise` take.
 - **Verify:** test (with the real SuperCollider: a recording 11 cents flat
   plays its tune within 4 cents), listen
 
+### REQ-BEN-27: A break chopped the jungle way
+A break can be chopped on sixteenths instead of eighths. Its `chop` is a
+row of 16 steps a bar with the number of the slice that starts on each step
+(1 to 8, the same eight slices of the loop's first bar as BM-DRUM-09's), or
+`.` where none does. It can be several bars long and repeats from bar 1, as
+a pattern does (REQ-BEN-17). Three more rows, written the same way, say how
+each slice plays:
+- `pitch`: how many semitones it is played up (`+3`) or down (`-5`), up to
+  12 either way, as a sampler plays it: faster and higher, or slower and
+  lower.
+- `reverse`: `R` plays it backwards, from its end to its start.
+- `roll`: 2, 3 or 4 strikes it that many times in its sixteenth, evenly,
+  each from its start: a 2 rolls it in thirty-second notes. Strikes come at
+  least a 64th note or 25 ms apart (REQ-BEN-20), so a 4 needs a slow enough
+  tempo.
+
+A mark falls only on a step where a slice starts. A slice plays until the
+voice's next strike or to its own end at its own rate, whichever comes
+first, so a rest after it is silent once it has run out. A chopped break
+takes no chances, as a break's slices don't.
+
+Each engine plays it the way its own users chop a break. SuperCollider
+plays each strike from the slice's start at the rate that fits the break to
+the tempo, times 2^(semitones/12), and a reversed one from the slice's end
+at the same rate backwards, ending at its start; the 1 ms fades of
+BM-DRUM-09 keep every edge free of clicks. Renoise plays sliced instruments,
+one for each pitch and direction (REQ-REN-16). Without a loop to chop,
+`mph_break` plays the chop's slices and rolls on mph's own drums
+(REQ-BEN-05), but not its pitches or reversals, which it has nothing
+recorded to turn round.
+
+Measured: every strike's timing (REQ-BEN-01), each roll's included, and
+every level but a roll's later strikes, which start while the strike before
+them still rings, as a double tap's second strike does (REQ-BEN-20); clicks
+at every slice edge; and each pitched or reversed slice. That slice, alone
+and dry (its template), is compared with the same slice cut from the
+recording and pitched and reversed by mph: the correlation of their shapes
+below 4 kHz, at the best lag within 5 ms, is at least 0.9, and higher than
+against the slice played plain or the other way round. A stand-in plays no
+recording, so it has nothing to compare.
+- **Why:** Dean's idea 15 (2026-11-13), a jungle take of BM-DRUM-09: "More
+  varied chops and pitches, echoes, other effects... take the leaf out of
+  the Jungle and Jungle Techno genre's book." Jungle producers cut breaks
+  into hits on Akai samplers, sequenced them on sixteenths, pitched single
+  hits up and down, played them backwards and rolled snares in
+  thirty-seconds into a new phrase
+  (docs/research/jungle-and-oldskool-tech-house.md). Eight slices on eighth
+  notes can only put the break in another order. An engine that pitched or
+  reversed a slice wrongly would still match its own template, so the
+  timing check can't tell; the recording, changed by mph, is the reference
+  instead. Below 4 kHz, because a sampler tunes in steps (Renoise's are
+  1/128 of a semitone), and above it so small a step turns a hat's fizz
+  round while the slice still sounds the same. Measured with SuperCollider
+  on a made-up break (2026-12-26): its pitched and reversed slices scored
+  0.987 to 0.998, a slice played a quarter of a semitone out of tune about
+  0.85, half a semitone out (the tempo's fit left out) under 0.8, and the
+  wrong way round about 0.05. Time-stretching, which jungle producers did
+  too, is left for later.
+- **Verify:** test (with the real SuperCollider: a pitched and a reversed
+  slice each match the recording's slice changed the same way), measure,
+  listen
+
 ## Drum patterns
 
 Grid notation: 16 steps per bar, `x` hit (80% velocity), `X` accent (100%),
@@ -1012,8 +1086,35 @@ stutter. No clicks at slice boundaries.
 Its fresh take (REQ-BEN-16) chops a 125 BPM funk break from another pack
 instead, which plays only 4% faster at 130 BPM. Without a sound library,
 SuperCollider plays the same slices on mph's own drums (REQ-BEN-05).
+
+Its jungle takes (Dean's idea 15) play the same break at 165 BPM, chopped
+on sixteenths (REQ-BEN-27) over eight bars. Slices 1, 5 and 6 are its
+kicks, 3 and 7 its snares, and 2, 4 and 8 its hats, as `mph_break` has
+them:
+
+    bar 1  1 . 2 . 3 . 4 . 5 . 6 . 7 . 8 .   the break as it plays
+    bar 2  1 . 2 . 3 . 4 6 . . 6 . 7 . 8 8   a kick pushed early, a hat stutter
+    bar 3  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 .   a ghost snare 5 semitones down
+    bar 4  1 . 2 . 3 . 4 6 . . 6 . 7 7 7 7   a roll rising +2, +4, +7
+    bar 5  1 . 2 . 3 . 1 . 2 . 6 . 7 . 4 .   a two-step kick
+    bar 6  1 . 2 . 3 . 4 6 . . 6 . 7 . 3 .   a reversed snare into bar 7
+    bar 7  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 .   the ghost snare again
+    bar 8  1 . 2 . 3 . 4 6 . . 6 . 7 . 7 .   a reversed snare to the end
+
+The roll strikes each of its last three sixteenths twice, in
+thirty-seconds. The snare on beat 4 of bars 4 and 8 is thrown into an echo
+a dotted eighth long, each repeat darker than the one before (REQ-MIX-07).
+`jungle` is made in Renoise and `jungle-supercollider` in SuperCollider.
+Hear: the break's own feel in bar 1, then the same hits pushed around it on
+sixteenths, the low ghost snares, a snare roll that climbs into the next
+phrase and dub echoes that ring over the bar line. The reversed snares
+swell into the beat after them. No clicks where a slice is cut.
 - **Why:** tests onset slicing, re-sequencing and click-free edits (fades of
-  1 ms or less at zero crossings).
+  1 ms or less at zero crossings). The jungle takes test the jungle way of
+  chopping a break (REQ-BEN-27): jungle runs from about 160 to 180 BPM, and
+  Roni Size went "straight in at 165" (1995). There the 170 BPM Think break
+  the other takes chop plays only 3% slower, where at 130 it plays 24%
+  slower.
 - **Verify:** measure, listen
 
 ### BM-DRUM-10: Speed garage drive
@@ -1041,6 +1142,45 @@ The snare is a garage one from the catalogue (words `garage`), as in BM-DRUM-03.
   the open hat as in 02 and 06, all of which he passed. Both patterns are
   garage, so the snare comes from a garage pack, like the kick and hats:
   its layered snare-clap has 1.6% of its energy below 400 Hz.
+- **Verify:** measure, listen
+
+### BM-DRUM-11: Tech house roller
+127 BPM, 16th swing 60%.
+```
+kick   X . . . X . . . X . . . X . . .
+clap   . . . . x . . . . . . . x . . .
+snare  . . . . . . . x . . . . . . . .
+chh    g g X g . g X g g g X g . g X g
+conga  x . . . . . x . . . . g . . x .
+```
+The conga's second bar answers its first, `. . . . x . . . x . . . . g . .`,
+so over two bars it plays the rumba clave, 3 then 2. In every fourth bar
+the kick skips, with a ghost kick on the "and" of 4, and a ghost clap on
+the bar's last sixteenth picks up into the next phrase. The closed hat
+plays by chance (REQ-BEN-20): a hit may be missed (6%) or double-tapped
+(4%), and every hit moves up to 2 ms either way. Its sounds are tech house
+ones from the catalogue where it has them (words `tech`).
+Hear: a short, deep kick locked four to the floor under hats that swing
+hard, accented on the offbeats with ghost notes between, and a snare a
+sixteenth before beat 3 of every bar that makes the groove skip. The conga
+answers the kick across two bars. Drier and more stripped down than the
+Jersey or Chicago patterns: no open hat.
+- **Why:** Dean's idea 16 (2026-11-13): "Lets look to the oldskool for Tech
+  House patterns that differentiated it compared to what we already have
+  here." London's tech house of the mid to late 1990s, from the Wiggle
+  parties and later The End, brought together "the toughness of techno and
+  the swing of house" (Mixmag), so 127 BPM sits between them
+  (docs/research/jungle-and-oldskool-tech-house.md). Against the patterns
+  here: BM-DRUM-01 (Detroit) is straight, and this swings its percussion
+  hard, "the tight, highly swung percussion" of UK tech house (Beatport);
+  BM-DRUM-02 (Jersey) and BM-DRUM-06 (Chicago jack) lift every offbeat with
+  an open hat, and this is stripped down to a closed hat accented there;
+  BM-DRUM-10 (speed garage) builds a snare roll into each phrase, and this
+  has one skippy snare before beat 3 of each bar, the snare "just before"
+  the third kick of chugging tech house (Attack); and its conga's clave is
+  the "tribal feel" Eddie Richards heard in Swag's records, over two bars
+  where BM-DRUM-12's rim plays 3-3-2 in one. Mixmag calls tech house "the
+  rolling, rhythmic, bassy hybrid", hence a roller.
 - **Verify:** measure, listen
 
 ### BM-DRUM-12: Played, not programmed

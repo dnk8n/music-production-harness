@@ -23,6 +23,8 @@ CHOKE_LIMIT_DB = -60.0
 CHOKE_SETTLE_S = 0.008  # a choke fades: 5 ms in SuperCollider, about 7 ms in Renoise
 CHOKE_LIFT_BEATS = 1 / 64  # Renoise lifts a Choke a tick early: 16 ticks a line, 4+ lines a beat
 EDGE_LIMIT = 3.0  # a hard cut is many times bigger than the jumps around it
+CHOP_LIKENESS = 0.9  # a pitched or reversed slice's shape against mph's own (REQ-BEN-27)
+CHOP_BAND_HZ = 4000.0  # compared below this, where a sampler's tuning steps don't show
 LEAD_IN_LIMIT_MS = 10.0  # REQ-AUD-06
 HUMANISE_SLACK = 0.02
 ACCENT_LOUDER_DB = 2.0
@@ -257,6 +259,39 @@ def edges(name: str, stem: Audio, edges_s: Sequence[float], rate: int) -> Check:
         round(jump, 4),
         f"<= {EDGE_LIMIT}",
         jump <= EDGE_LIMIT,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Chopped:
+    """One pitched or reversed slice a take plays, against the recording's
+    (REQ-BEN-27): how alike it is to the recording's slice, changed the same
+    way by mph, and to the likeliest mistake, that slice played plain or the
+    other way round."""
+
+    slice: int
+    shift: int
+    backwards: bool
+    likeness: float
+    rival: float
+
+    @property
+    def label(self) -> str:
+        pitch = f" {self.shift:+d}" if self.shift else ""
+        return f"slice {self.slice}{pitch}{' reversed' if self.backwards else ''}"
+
+
+def chops(name: str, found: Sequence[Chopped]) -> Check:
+    """A chopped break's pitched and reversed slices against the recording's (REQ-BEN-27)."""
+    worst = min(found, key=lambda c: c.likeness)
+    beaten = [c for c in found if c.rival >= c.likeness]
+    wrong = "; ".join(f"{c.label} is more like it played plain or the other way" for c in beaten)
+    return Check(
+        f"chops: {name}'s worst pitched or reversed slice against the recording's (correlation)",
+        round(worst.likeness, 3),
+        f">= {CHOP_LIKENESS}, and closer than played plain or the other way",
+        worst.likeness >= CHOP_LIKENESS and not beaten,
+        note=wrong or f"{len(found)} checked; worst {worst.label}",
     )
 
 

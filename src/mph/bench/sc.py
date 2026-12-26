@@ -14,7 +14,9 @@ while it sounds, so its noise is the same wherever it plays (REQ-AUD-05).
 
 A clip (spec/components/tracks.md, REQ-TRK-02) is a ``/s_new`` that plays
 the voice's whole recording from the clip's first frame, for as long as the
-clip plays, with a short fade at each end.
+clip plays, with a short fade at each end. A chopped break's slice
+(REQ-BEN-27) plays from its start, faster or slower for its pitch, or
+backwards from its end at a negative rate, until the voice's next strike.
 
 Voices play in one group and the sidechain (REQ-BEN-12) in a group after
 it: every trigger hit starts an ``mph_duck`` envelope on a private bus, at
@@ -31,6 +33,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import itertools
+import math
 import re
 import shutil
 from collections.abc import Mapping, Sequence
@@ -215,7 +218,35 @@ class Plan:
         return {**own, **dict(event.knobs)} if event else own
 
 
-def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, rid: int) -> list[Arg]:
+def chop_speed(plan: Plan, event: Event) -> float:
+    """How fast a slice plays: the rate that fits the break to the tempo, times
+    its pitch, as a sampler pitches it (REQ-BEN-27)."""
+    return plan.slice_rate * 2 ** (event.shift / 12)
+
+
+def slice_seconds(plan: Plan, event: Event) -> float:
+    """How long a slice plays to its own end, at its own speed."""
+    return plan.slices[event.slice - 1].frames / plan.break_rate / chop_speed(plan, event)
+
+
+def _chopped_args(plan: Plan, event: Event, until: float) -> list[Arg]:
+    """A chopped slice (REQ-BEN-27): from its start, or backwards from its end,
+    until the voice's next strike, where it fades into that one as BM-DRUM-09's
+    slices do, or to its own end, which its fade stops on: a slice followed by
+    a rest never plays into the next slice's sound."""
+    piece = plan.slices[event.slice - 1]
+    speed = chop_speed(plan, event)
+    seconds = min(slice_seconds(plan, event) - SLICE_FADE_S, until)
+    if event.backwards:
+        return ["start", piece.start + piece.frames - 1, "dur", seconds, "rate", -speed]
+    return ["start", piece.start, "dur", seconds, "rate", speed]
+
+
+def _hit_args(
+    plan: Plan, index: int, voice: Voice, event: Event, rid: int, *, until: float = math.inf
+) -> list[Arg]:
+    """A hit's synth arguments. ``until`` is how long the voice's next strike
+    comes after it, which ends a chopped slice (REQ-BEN-27)."""
     choice = plan.choices[index]
     gain = plan.gains[index] if plan.gains else 1.0
     args: list[Arg] = ["out", plan.layout.out(index), "amp", event.velocity * gain]
@@ -234,6 +265,9 @@ def _hit_args(plan: Plan, index: int, voice: Voice, event: Event, rid: int) -> l
         start = round(clip_start_s(plan.score, voice, clip) * plan.clip_rates[voice.name])
         args += ["start", start, "dur", event.length_s, "attack", CLIP_FADE_S]
         args += ["release", CLIP_FADE_S]
+    elif event.slice and voice.chop:
+        args += _chopped_args(plan, event, until)
+        args += ["attack", SLICE_FADE_S, "release", SLICE_FADE_S]
     elif event.slice:
         piece = plan.slices[event.slice - 1]
         # A slice stops where the next one starts, so slices never overlap.
@@ -251,11 +285,17 @@ def _dies_away_s(plan: Plan, index: int, event: Event) -> float:
     return max(controls.get("length", 0.0), controls.get("decay", 0.0))
 
 
-def _cut(plan: Plan, index: int, event: Event, node: int) -> list[Bundle]:
+def _cut(
+    plan: Plan, index: int, event: Event, node: int, *, until: float = math.inf
+) -> list[Bundle]:
     """The end of a synth's hit where the score says how long one plays, with the
     voice's ``seconds`` or a ``dur`` knob, which a recording's player has as a
-    control: a synth hasn't, so its gate closes then (REQ-BEN-24)."""
-    limit = 0.0 if event.slice else plan.score.voices[index].seconds
+    control: a synth hasn't, so its gate closes then (REQ-BEN-24). A stand-in's
+    chopped slice ends at the voice's next strike, ``until`` after it."""
+    voice = plan.score.voices[index]
+    limit = 0.0 if event.slice else voice.seconds
+    if voice.chop and until < math.inf:
+        limit = until
     seconds = dict(event.knobs).get("dur", limit)
     if plan.choices[index].is_sample or not seconds:
         return []
@@ -435,6 +475,7 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
     latest: dict[str, list[int]] = {}  # voice -> its latest note's strikes, for chokes
     held: dict[str, tuple[int, ...]] = {}  # melodic voice -> the notes sliding into the next
     generators = Generators()
+    untils = until_next(events)
     for node, event in enumerate(events, start=FIRST_NODE):
         n = index[event.voice]
         voice = plan.score.voices[n]
@@ -450,16 +491,29 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
         ]
         name = plan.choices[n].synthdef
         rid = generators.lend(node, at, _dies_away_s(plan, n, event))
-        args = _hit_args(plan, n, voice, event, rid)
+        until = untils[node - FIRST_NODE]
+        args = _hit_args(plan, n, voice, event, rid, until=until)
         messages.append(Message("/s_new", (name, node, TAIL, VOICES_GROUP, *args)))
         messages += _duck(plan, event)
-        bundles += [Bundle(at, tuple(messages)), *_cut(plan, n, event, node)]
+        bundles += [Bundle(at, tuple(messages)), *_cut(plan, n, event, node, until=until)]
         # A double tap's second strike is the same note again (REQ-BEN-20), so a
         # choke cuts both strikes.
         latest[event.voice] = [*latest.get(event.voice, []), node] if event.strike else [node]
     end = round(plan.score.length_s * plan.rate) / plan.rate
     bundles.append(Bundle(end, (Message("/c_set", (0, 0)),)))
     return bundles
+
+
+def until_next(events: Sequence[Event]) -> list[float]:
+    """How long after each event its voice's next one starts, in samples' time
+    as the render places them; infinite for a voice's last."""
+    found = [math.inf] * len(events)
+    later: dict[str, float] = {}
+    for n in range(len(events) - 1, -1, -1):
+        event = events[n]
+        found[n] = later.get(event.voice, math.inf) - event.time_s
+        later[event.voice] = event.time_s
+    return found
 
 
 def render(runner: Runner, tools: Tools, plan: Plan, events: Sequence[Event], out: Path) -> Path:

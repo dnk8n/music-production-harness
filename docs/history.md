@@ -555,6 +555,27 @@ piece at a time. Renoise and SuperCollider come first, then SunVox (#68, #92), a
 stays on macOS with Apple silicon, the architecture discussed if the web app limits it.
 Building it waits its turn (#114).
 
+## 2026-12-26: a break chopped the jungle way, and oldskool tech house
+
+Dean's ideas 15 and 16 (2026-11-13, #49) were built once the rtk trial was up for review.
+A jungle take had to do more than put a break's eight slices in another order, so a break
+can now be chopped on sixteenths, each slice pitched up or down, played backwards or
+rolled, as jungle producers did on their samplers
+([research/jungle-and-oldskool-tech-house.md](research/jungle-and-oldskool-tech-house.md)).
+SuperCollider plays a slice faster or slower, or backwards from its end; Renoise, whose
+slices are keys and can't each be pitched, plays a copy of the sliced break for each pitch,
+and the first bar written backwards for a reversed slice (REQ-REN-16). A declared take can
+now have its own tempo and mix, and start from another's changes, so BM-DRUM-09's jungle
+takes chop the same Think break at 165 BPM, with a dub echo on the snare that ends every
+fourth bar, in Renoise and in SuperCollider (REQ-BEN-07). The new measurement compares
+each pitched or reversed slice with the recording's slice, changed the same way by mph,
+below 4 kHz: on a made-up break, real SuperCollider scored 0.987 to 0.998, a slice a
+quarter of a semitone out of tune about 0.85, so the limit is 0.9. BM-DRUM-11, the Tech
+house roller, takes the number kept for it: hats swung hard and accented on the offbeats,
+a skippy snare before beat 3, and a conga playing the rumba clave over two bars. Every
+score that chops nothing keeps its hash, so a take Dean resolved stays as it is; any other
+renders once more, as the code that renders it changed.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

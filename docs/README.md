@@ -18,6 +18,7 @@ where a page here and the spec differ, the spec wins.
 | [research/club-mastering.md](research/club-mastering.md) | how to master for a competent DJ playing out on a CDJ-2000 and a Xone:92, and for streaming, each claim checked against its sources |
 | [research/warmth-and-depth.md](research/warmth-and-depth.md) | how producers make club tracks warm, full and human, what ours lacked against two records Dean loves, and what mph does about it |
 | [research/syncopation-by-instrument.md](research/syncopation-by-instrument.md) | how to syncopate each class of instrument, from groove studies, dance-music theory and practice |
+| [research/jungle-and-oldskool-tech-house.md](research/jungle-and-oldskool-tech-house.md) | how jungle producers chop, pitch, reverse, roll and echo a break, and what set oldskool tech house's drums apart (#49) |
 | [research/pre-daw-learning-platform.md](research/pre-daw-learning-platform.md) | Booth's north star, for later: how mph could become a pre-DAW that takes a person from zero to their own DAW, built from what it already has |
 | [images/](images/) | the screenshots these pages show |
 

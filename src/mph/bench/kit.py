@@ -181,7 +181,7 @@ class _Found:
 def _candidates(
     conn: sqlite3.Connection, data_dir: Path, voice: Voice, words: tuple[str, ...]
 ) -> list[_Found]:
-    form = "loop" if voice.slices else "oneshot"
+    form = "loop" if voice.chopped else "oneshot"
     query = search.Query(roles=(voice.sound.role,), form=form, text=words, limit=SEARCH_DEPTH)
     found = []
     for hit in search.search(conn, query).hits:
@@ -190,7 +190,7 @@ def _candidates(
         ).fetchone()
         if not row or row[0] not in READABLE or row[1] not in (1, 2):
             continue
-        if voice.slices and not hit.facts.get("bpm"):
+        if voice.chopped and not hit.facts.get("bpm"):
             continue  # slicing a break needs its tempo
         path = provenance.locate(conn, data_dir, hit.digest)
         if path is None or not path.is_file():
@@ -201,7 +201,7 @@ def _candidates(
 
 
 def _sample(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | None:
-    form = "loop" if voice.slices else "oneshot"
+    form = "loop" if voice.chopped else "oneshot"
     attempts = [voice.sound.words, ()] if voice.sound.words else [()]
     for words in attempts:
         found = _candidates(conn, data_dir, voice, words)
@@ -284,10 +284,10 @@ def _exact(conn: sqlite3.Connection, data_dir: Path, voice: Voice, digest: str) 
     path = provenance.locate(conn, data_dir, digest)
     if path is None or not path.is_file():
         return "isn't on disk"
-    timed = bool(voice.slices or voice.clips)  # a break is sliced by its tempo, clips placed by it
+    timed = bool(voice.chopped or voice.clips)  # a break is sliced by its tempo, clips placed by it
     bpm = (voice.sound.bpm or _best_bpm(conn, digest)) if timed else 0.0
     if timed and not bpm:
-        use = "slice it by" if voice.slices else "place its clips by"
+        use = "slice it by" if voice.chopped else "place its clips by"
         return f"has no known tempo to {use}"
     synthdef, params = _player(voice, row[1], row[2])
     return _Found(digest, path, _label(conn, digest), synthdef, bpm, params)

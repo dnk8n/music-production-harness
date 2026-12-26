@@ -23,6 +23,7 @@ from typing import Any
 from mph.bench.score import BAR, STEPS, STRAIGHT, VELOCITY, bars_of
 
 ROWS = ("notes", "gate", "grid", "accent", "slide", "syllables")  # a voice's rows, bar by bar
+CHOP = ("chop", "pitch", "reverse", "roll")  # a chopped break's (REQ-BEN-27), bar by bar too
 THROWS = "throws"  # and one more for each send it is thrown to (REQ-MIX-07)
 REST = "."
 PULSE_BARS = 16  # long enough for a pulse of any length to show where it lands
@@ -32,7 +33,7 @@ def repeats_every(body: Mapping[str, Any]) -> int:
     """The bars a voice's rows repeat over: 1 when it has no rows of several bars."""
     if any(k in body for k in ("pulse", "slices", "phrases")):
         return 1
-    rows = [str(body[row]) for row in ROWS if row in body]
+    rows = [str(body[row]) for row in (*ROWS, *CHOP) if row in body]
     rows += [str(row) for row in body.get(THROWS, {}).values()]
     return max((len(bars_of(row)) for row in rows), default=1)
 
@@ -42,7 +43,8 @@ def rotated(body: Mapping[str, Any], bars: int) -> dict[str, Any]:
     every = repeats_every(body)
     if every == 1 or bars % every == 0:
         return dict(body)
-    found: dict[str, Any] = {k: _turned(str(v), bars) if k in ROWS else v for k, v in body.items()}
+    turns = (*ROWS, *CHOP)
+    found: dict[str, Any] = {k: _turned(str(v), bars) if k in turns else v for k, v in body.items()}
     if THROWS in found:
         found[THROWS] = {send: _turned(str(row), bars) for send, row in found[THROWS].items()}
     return found
@@ -77,7 +79,8 @@ def _repeats(bars: list[str], every: int) -> bool:
 
 
 def offbeats(body: Mapping[str, Any]) -> float:
-    """Notes a bar on the sixteenths swing moves: every second one (REQ-BEN-13)."""
+    """Notes a bar on the sixteenths swing moves: every second one (REQ-BEN-13),
+    a chopped break's slices among them (REQ-BEN-27)."""
     if pulse := int(body.get("pulse", 0)):
         steps = range(0, PULSE_BARS * STEPS, pulse)
         return sum(step % 2 for step in steps) / PULSE_BARS
@@ -86,10 +89,10 @@ def offbeats(body: Mapping[str, Any]) -> float:
     found, bars = 0, 0
     phrases = body.get("phrases")
     for line in phrases.values() if phrases else [body]:
-        rows = bars_of(str(line.get("gate") or line.get("grid") or ""))
+        rows = bars_of(str(line.get("gate") or line.get("grid") or line.get("chop") or ""))
         bars += len(rows)
         found += sum(
-            symbol in VELOCITY and len(row) == STEPS and step % 2 == 1
+            (symbol in VELOCITY or symbol.isdigit()) and len(row) == STEPS and step % 2 == 1
             for row in rows
             for step, symbol in enumerate(row)
         )

@@ -42,6 +42,14 @@ A choked plug-in voice also gets a Choke in the mixer (mixplan). A song with
 a plug-in starts with a lead-in, an empty pattern of whole bars, at least
 LEAD_IN_S long, because Surge XT loses the notes that start just after a
 render starts; whoever reads a render cuts the lead-in off (``lead_in_s``).
+
+A break chopped the jungle way (REQ-BEN-27, REQ-REN-16) plays its slices on
+its own sliced instrument and on a copy of it for each pitch and direction
+the chop plays: a copy transposed before it is sliced, or the break's first
+bar backwards, sliced where its slices end, so its slices run the other way.
+A roll's strikes are notes of their own, so they too raise the lines per
+beat, and a note-off ends a slice at its own end where the next strike
+comes later.
 """
 
 from __future__ import annotations
@@ -52,7 +60,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from mph.bench.score import Event, Score, events
+from mph.bench.score import Event, Score, Voice, events
 from mph.renoise import mixplan
 from mph.renoise.luadata import Data
 
@@ -152,6 +160,19 @@ class Plugin:
 
 
 @dataclass(frozen=True, slots=True)
+class Copy:
+    """A copy of a chopped break's sliced instrument, at another pitch or
+    backwards (REQ-REN-16)."""
+
+    name: str  # e.g. "break +3", "break reversed"
+    sample: str  # the break, or its first bar backwards
+    semitones: float  # its pitch change, the tempo's fit included
+    slices: tuple[int, ...]  # slice start frames in its sample
+    shift: int = 0  # the semitones the chop asks for
+    backwards: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Track:
     """One voice's track and instrument."""
 
@@ -164,6 +185,8 @@ class Track:
     clips: tuple[tuple[str, str], ...] | None = None
     synth: Synth | None = None  # a melodic voice's sampled synth
     plugin: Plugin | None = None  # a voice that plays a plug-in (REQ-REN-13)
+    copies: tuple[Copy, ...] = ()  # a chopped break's other instruments (REQ-REN-16)
+    lengths: tuple[float, ...] = ()  # a chopped break's slices, in seconds at the tempo
 
 
 def lpb(score: Score) -> int:
@@ -192,13 +215,19 @@ def _apart(score: Score, lines: int) -> int:
     at least a 64th note apart, can't share a line (REQ-REN-06). A template,
     level or framing song has no bars of its own: it plays the notes it is
     given, as given, and its voices' cues name sections it doesn't have."""
-    if not score.bars or not any(v.performed for v in score.voices):
+    if not score.bars or not any(v.performed or _rolls(v) for v in score.voices):
         return lines
     found = events(score)
     most = CHANCE_TRIPLET_LPB if score.triplets else CHANCE_LPB
     while lines < most and _crowded(score, found, score.beat_s / lines):
         lines *= 2
     return lines
+
+
+def _rolls(voice: Voice) -> bool:
+    """True when a chopped break rolls a slice (REQ-BEN-27): its strikes come
+    closer than a line, as chance's can."""
+    return voice.chop is not None and bool(voice.chop.roll)
 
 
 def _crowded(score: Score, found: Sequence[Event], line_s: float) -> bool:
@@ -342,6 +371,31 @@ def _offs(score: Score, events: Sequence[Event], name: str) -> list[float]:
     return sorted(times)
 
 
+def _sliced(event: Event, track: Track | None) -> dict[str, Data]:
+    """Which slice a note plays, and on which of a chopped break's copies, from
+    1 (REQ-REN-16): a copy backwards has its slices the other way round."""
+    copies = [(c.shift, c.backwards) for c in track.copies] if track else []
+    if (event.shift, event.backwards) not in copies or track is None:
+        return {"slice": event.slice}
+    sound = copies.index((event.shift, event.backwards)) + 1
+    number = len(track.slices) + 1 - event.slice if event.backwards else event.slice
+    return {"slice": number, "sound": sound}
+
+
+def _slice_ends(own: Sequence[Event], track: Track) -> list[float]:
+    """Where a chopped slice ends at its own length before the voice's next
+    strike, as SuperCollider stops it (REQ-REN-16)."""
+    if not track.lengths:
+        return []
+    found = []
+    for n, event in enumerate(own):
+        end = event.time_s + track.lengths[event.slice - 1] / 2 ** (event.shift / 12)
+        later = own[n + 1].time_s if n + 1 < len(own) else math.inf
+        if later > end + 1e-9:
+            found.append(end)
+    return found
+
+
 def _gate_offs(own: Sequence[Event]) -> list[float]:
     """Where a melodic voice's gates end: after each note, unless it ties into
     the next or the next starts first (then the new note releases it)."""
@@ -391,10 +445,16 @@ def hit_held_s(score: Score) -> float:
 
 
 def notes(
-    score: Score, events: Sequence[Event], name: str, *, held_s: float = 0.0
+    score: Score,
+    events: Sequence[Event],
+    name: str,
+    *,
+    held_s: float = 0.0,
+    track: Track | None = None,
 ) -> list[dict[str, Data]]:
     """A voice's hits, slices or clips, each cut where it must stop and, with
-    ``held_s``, let go that long after it starts unless the next comes first."""
+    ``held_s``, let go that long after it starts unless the next comes first.
+    A chopped break's ``track`` says which copy each slice plays on (REQ-REN-16)."""
     line_s = seconds_per_line(score)
     placed: list[tuple[int, int, dict[str, Data]]] = []
     taken: set[int] = set()
@@ -403,12 +463,12 @@ def notes(
         line, delay = place(event.time_s, line_s)
         note: dict[str, Data] = {"line": line, "delay": delay, "volume": volume(event.velocity)}
         if event.slice:
-            note["slice"] = event.slice
+            note |= _sliced(event, track)
         if event.clip:
             note["clip"] = event.clip
         placed.append((line, delay, note))
         taken.add(line)
-    offs = _offs(score, events, name)
+    offs = _offs(score, events, name) + (_slice_ends(own, track) if track else [])
     if held_s:
         starts = sorted(e.time_s for e in own)
         nexts = [*starts[1:], math.inf][: len(starts)]
@@ -591,7 +651,7 @@ def _track_plan(score: Score, events: Sequence[Event], track: Track) -> dict[str
         found["notes"] = plugin_notes(score, events, track.name, track.plugin.transpose)
         return found
     if track.synth is None:
-        found["notes"] = notes(score, events, track.name)
+        found["notes"] = notes(score, events, track.name, track=track)
         return found
     own = track.synth.families[0]
     found["label"] = own.name(track.name)
@@ -615,6 +675,20 @@ def _instruments(plans: Sequence[dict[str, Data]], tracks: Sequence[Track]) -> i
             entry["zones"] = _zones(family.zones)
             entry["instrument"] = count
             more.append(entry)
+        for copy in track.copies:  # a chopped break's (REQ-REN-16)
+            count += 1
+            transpose, fine_tune = tuning(copy.semitones)
+            more.append(
+                {
+                    "name": copy.name,
+                    "sample": copy.sample,
+                    "volume": found["volume"],
+                    "transpose": transpose,
+                    "fine_tune": fine_tune,
+                    "slices": list(copy.slices),
+                    "instrument": count,
+                }
+            )
         if more:
             found["more"] = more
     return count

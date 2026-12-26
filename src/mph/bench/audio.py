@@ -86,6 +86,19 @@ def read_frames(path: Path, first: int, count: int) -> Audio:
     return np.asarray(data)
 
 
+def reversed_copy(source: Path, frames: int, target: Path) -> Path:
+    """The first ``frames`` of a recording backwards, written at its own rate,
+    depth and format, so nothing is converted (ADR-0003): a chopped break's
+    reversed copy for Renoise (REQ-REN-16). Whole numbers are read as whole
+    numbers, so every sample comes back exactly as stored."""
+    found = soundfile.info(str(source))
+    dtype = "float64" if found.subtype in ("FLOAT", "DOUBLE") else "int32"
+    data, rate = soundfile.read(str(source), frames=frames, dtype=dtype, always_2d=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    soundfile.write(str(target), data[::-1], rate, subtype=found.subtype, format=found.format)
+    return target
+
+
 def common_step_s(native: int, rate: int) -> float:
     """The shortest time that is a whole number of samples at both rates:
     1/300 s for 44.1 and 48 or 96 kHz."""
@@ -332,6 +345,53 @@ def residue_after(stem: Audio, start_s: float, end_s: float, rate: int) -> float
     # Cut before mixing to mono: a whole track's hats are checked 2,400 times.
     piece = np.abs(mono(stem[lo:hi]))
     return float(piece.max()) if piece.size else 0.0
+
+
+def played_slice(
+    signal: Audio,
+    rate: int,
+    start: int,
+    frames: int,
+    *,
+    speed: float,
+    backwards: bool,
+    to_rate: int,
+) -> Audio:
+    """A slice of a recording as a sampler plays it (REQ-BEN-27): ``speed``
+    times as fast, its pitch going with it, backwards if asked, heard at
+    ``to_rate``. mph's own making, to hold an engine's against."""
+    piece = signal[start : start + frames].astype(np.float64)
+    if backwards:
+        piece = piece[::-1]
+    return np.asarray(soxr.resample(piece, rate * speed, to_rate, quality="VHQ"))
+
+
+def lowpassed(signal: Audio, rate: int, below_hz: float) -> Audio:
+    """A sound's mono mix below ``below_hz``: its spectrum shaped as a 4-pole
+    low-pass run forwards and then back would shape it, so nothing in it moves
+    in time. Padded with silence, so its end doesn't wrap round into its start."""
+    flat = mono(signal).astype(np.float64)
+    if not len(flat):
+        return flat
+    size = 2 * len(flat)
+    gain = 1 / (1 + (np.fft.rfftfreq(size, 1 / rate) / below_hz) ** 8)
+    return np.asarray(np.fft.irfft(np.fft.rfft(flat, size) * gain, size)[: len(flat)])
+
+
+def likeness(heard: Audio, wanted: Audio, rate: int, reach_s: float = SEARCH_S) -> float:
+    """How alike two sounds are in shape, levels aside, from -1 to 1: their
+    correlation over all of ``wanted``, at the lag within ``reach_s`` where
+    ``heard`` agrees with it best."""
+    shape = mono(wanted).astype(np.float64)
+    energy = float(np.dot(shape, shape))
+    if not energy:
+        return 0.0
+    reach = round(reach_s * rate)
+    segment = _window(mono(heard), -reach, 2 * reach + len(shape))
+    scores = np.correlate(segment, shape, mode="valid")
+    sums = np.concatenate(([0.0], np.cumsum(segment * segment)))
+    power = np.maximum(sums[len(shape) :] - sums[: -len(shape)], energy * QUIET)
+    return float(np.max(scores / np.sqrt(power * energy)))
 
 
 def edge_jumps(stem: Audio, edges_s: Sequence[float], rate: int) -> float:

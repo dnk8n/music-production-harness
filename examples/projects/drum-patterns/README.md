@@ -1,15 +1,18 @@
 # Drum patterns
 
-Eleven drum patterns, each a benchmark: BM-DRUM-01 to BM-DRUM-10, and
-BM-DRUM-12 (number 11 is kept for issue #49's oldskool tech house
-pattern). What each should sound like, and how it is measured, is in
+Twelve drum patterns, each a benchmark: BM-DRUM-01 to BM-DRUM-12. What
+each should sound like, and how it is measured, is in
 [spec/components/benchmarks.md](../../../spec/components/benchmarks.md)
 (section "Drum patterns"). Every pattern has a Renoise take, a SuperCollider
 take, a synth-kit take where it has sampled voices, and a fresh take with
 sounds an agent picked from Dean's catalogue by hash (REQ-BEN-16).
 BM-DRUM-12 plays its hats and rim like a person (REQ-BEN-20), and has two
 takes of its own to compare with: `tight`, as programmed, and `wild`, a
-looser player.
+looser player. BM-DRUM-09 has two jungle takes too, `jungle` in Renoise and
+`jungle-supercollider`: the same break at 165 BPM, chopped on sixteenths,
+with slices pitched, reversed and rolled, and a dub echo (REQ-BEN-27).
+BM-DRUM-11, the oldskool tech house roller, has no fresh take yet: its
+sounds get picked on Dean's Mac.
 
 ```sh
 uv run mph projects fill drum-patterns          # what your catalogue lacks
@@ -38,6 +41,10 @@ the report.
   sounds with the newest tools. All of them passed their measurements.
 - Open ideas: a jungle take of BM-DRUM-09 and an eleventh pattern,
   oldskool tech house (issue #49). The spec gets its benchmark first.
+  Built in #49: the jungle takes, which chop the Think break the other
+  takes play (idea 15), and BM-DRUM-11, the Tech house roller (idea 16),
+  whose Why says how it differs from BM-DRUM-01, 02, 06, 10 and 12. Not
+  yet heard by Dean.
 - 2026-12-12: Dean asked to lean into syncopation, and into missed,
   double-tapped and fumbled notes, across the board, and to let
   repeatability give way when it costs options (#88). BM-DRUM-12 is where

@@ -10,8 +10,11 @@ and brighter. An ``mph_duck`` starts a dip on its bus at its sample, and an
 (REQ-BEN-12). A clip (a buffer played from a ``start`` frame for ``dur``
 seconds at its own rate, REQ-TRK-02) plays the real recording at the
 render's rate, read through cubic interpolation as the real PlayBuf reads
-it. That's enough for the matching, swing, choke, accent, slide, sidechain,
-clip and determinism checks to mean something.
+it, and so does a break's slice (a clip with a ``rate``), that many times
+its own speed, backwards when the rate is below zero (REQ-BEN-27), with its
+fades in and out. That's
+enough for the matching, swing, choke, accent, slide, sidechain, clip, chop
+and determinism checks to mean something.
 
 A mix (spec/components/mix.md) runs on private buses past the output
 channels, in the real graph's order: taps of the sidechain's targets, the
@@ -148,6 +151,26 @@ def _clip(path: str, args: dict[str, float], rate: int) -> np.ndarray:
     return np.asarray(_playbuf(data, first, frames, speed) * args.get("amp", 1.0), dtype=np.float32)
 
 
+def _sliced(path: str, args: dict[str, float], rate: int) -> np.ndarray:
+    """A break's slice: a buffer played from its ``start`` frame at ``rate``
+    times its own speed, backwards when that is below zero, faded in over
+    ``attack`` and out over ``release`` once ``dur`` seconds have played."""
+    data, native = soundfile.read(path, dtype="float32", always_2d=True)
+    if data.shape[1] == 1:
+        data = np.repeat(data, 2, axis=1)
+    first = int(args["start"])
+    speed = native / rate * args["rate"]
+    held, fade = round(args["dur"] * rate), round(args.get("release", 0.0) * rate)
+    room = first / -speed if speed < 0 else (len(data) - first) / speed
+    frames = min(held + fade, math.floor(room))  # it stops at the buffer's end
+    level = np.ones(held + fade)
+    rise = round(args.get("attack", 0.0) * rate)
+    level[:rise] = np.arange(rise) / max(rise, 1)
+    level[held:] = 1 - np.arange(fade) / max(fade, 1)
+    played = _playbuf(data, first, frames, speed) * level[:frames, None]
+    return np.asarray(played * args.get("amp", 1.0), dtype=np.float32)
+
+
 def _playbuf(data: np.ndarray, first: int, frames: int, speed: float) -> np.ndarray:
     """``frames`` samples of ``data`` from frame ``first``, read as scsynth's
     PlayBuf reads a buffer at another rate: ``speed`` frames a sample (a 32-bit
@@ -234,8 +257,8 @@ def _hit_message(
     if message.address == "/s_new":
         args = _args(message)
         buffer = playing.buffers.get(int(args.get("buf", -1)), "")
-        if buffer and {"start", "dur"} <= args.keys() and "rate" not in args:
-            wave = _clip(buffer, args, rate)
+        if buffer and {"start", "dur"} <= args.keys():
+            wave = _sliced(buffer, args, rate) if "rate" in args else _clip(buffer, args, rate)
         else:
             wave = np.repeat(_hit(str(message.args[0]), args, rate)[:, None], 2, axis=1)
         channel = int(args["out"])

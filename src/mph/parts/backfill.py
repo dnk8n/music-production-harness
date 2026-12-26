@@ -167,9 +167,11 @@ def applied_variant(
     the plug-ins only the Renoise take plays kept only there (REQ-REN-15),
     each synth the synth-kit take chose named, and the one that stood in for a
     recording that wasn't there, and chance left out of a take that plays every
-    note as written (REQ-BEN-20)."""
+    note as written (REQ-BEN-20). A variant ``like`` another starts from that
+    one's changes, and one that changes the tempo or adds a mix brings those
+    (REQ-BEN-07)."""
     found = {k: v for k, v in raw.items() if k != "variants"}
-    changes = raw.get("variants", {}).get(variant, {})
+    changes = score.declared_tables(raw).get(variant, {})
     voices = {name: dict(table) for name, table in raw.get("voices", {}).items()}
     for name, change in changes.get("voices", {}).items():
         voices[name] = _changed(voices[name], change)
@@ -180,7 +182,9 @@ def applied_variant(
     for key in ("sidechain", "master"):
         if key in changes and key in raw:
             found[key] = {**raw[key], **changes[key]}
-    found.update({key: changes[key] for key in ("swing", "feel", "tags") if key in changes})
+    found.update(
+        {key: changes[key] for key in ("swing", "feel", "tags", "bpm", "sends") if key in changes}
+    )
     return found
 
 
@@ -213,6 +217,8 @@ def _as_played(
 
 def _changed(voice: Mapping[str, Any], change: Mapping[str, Any]) -> dict[str, Any]:
     found = dict(voice)
+    if "chop" in change:  # a break chopped in place of its slices in order (REQ-BEN-27)
+        found.pop("slices", None)
     for key, new in change.items():
         if key == "params":
             found["params"] = {**voice.get("params", {}), **new}
@@ -284,7 +290,8 @@ def _part(
 def _pattern(take: Take, role: str, voice: Mapping[str, Any], common: Mapping[str, Any]) -> Part:
     body = {k: v for k, v in voice.items() if k in KIND_KEYS[PATTERN]}
     phrases = list(body.get("phrases", {}).values())
-    grid = str(body.get("gate") or body.get("grid") or (phrases[0].get("gate") if phrases else ""))
+    first = phrases[0].get("gate") if phrases else ""
+    grid = str(body.get("gate") or body.get("grid") or body.get("chop") or first)
     bars = len(score.bars_of(grid)) if grid else 1
     why = f"The {role} of {take.benchmark}, {take.title} ({take.variant})."
     swing = float(take.raw.get("swing", score.STRAIGHT))

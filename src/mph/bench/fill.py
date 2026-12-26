@@ -136,7 +136,7 @@ class Plan:
 
 
 def _form(voice: Voice) -> str:
-    return LOOP if voice.slices else ONESHOT
+    return LOOP if voice.chopped else ONESHOT
 
 
 def _meanwhile(voice: Voice) -> str:

@@ -11,7 +11,7 @@ import shutil
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -23,6 +23,7 @@ from mph.catalogue import db
 from mph.parts import registry
 from mph.proc import SubprocessRunner
 from tests.bench import test_phrases as phrases
+from tests.bench.test_chop import catalogue_think
 from tests.bench.test_recordings import tune
 from tests.bench.test_render import add_sample, cfg_for
 from tests.bench.test_singing import UNDER_RAIN
@@ -63,6 +64,40 @@ def test_a_break_mph_plays_itself_passes_with_real_supercollider(
     """With no sound library, its own kick, snare and hats play each slice."""
     cfg = cfg_for(tmp_path, rate=96000)
     outcome = render.run("BM-DRUM-09", cfg, real, None, engine="supercollider")
+    failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
+    assert failures == []
+    assert outcome.report["kit"][0]["sound"] == "mph_break"  # type: ignore[index]
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_a_chopped_breaks_pitched_and_reversed_slices_pass_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    """Each pitched and reversed slice matches the recording's slice changed the
+    same way by mph, and not the slice played plain or the other way round."""
+    connection = db.connect(tmp_path / "data" / db.FILENAME)
+    try:
+        catalogue_think(connection, tmp_path / "lib")
+        outcome = render.run(
+            "BM-DRUM-09", cfg_for(tmp_path, rate=96000), real, connection,
+            engine="supercollider", variant="jungle-supercollider",
+        )  # fmt: skip
+    finally:
+        connection.close()
+    measured = cast("dict[str, Any]", outcome.report)["measurements"]
+    assert [m for m in measured if not m["passed"]] == []
+    chops = next(m for m in measured if m["name"].startswith("chops"))
+    assert chops["value"] >= 0.95  # 0.988 on 2026-12-26
+
+
+@pytest.mark.req("REQ-BEN-27")
+@pytest.mark.req("REQ-BEN-05")
+def test_a_chop_mph_plays_itself_passes_with_real_supercollider(
+    real: SubprocessRunner, tmp_path: Path
+) -> None:
+    """With no sound library, its own drums play the jungle take's slices and rolls."""
+    cfg = cfg_for(tmp_path, rate=96000)
+    outcome = render.run("BM-DRUM-09", cfg, real, None, variant="jungle-supercollider")
     failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]
     assert failures == []
     assert outcome.report["kit"][0]["sound"] == "mph_break"  # type: ignore[index]

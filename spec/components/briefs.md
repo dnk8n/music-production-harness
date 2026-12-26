@@ -516,7 +516,9 @@ one:
   with the bass set the key, by how long each of their notes sounds (the
   profiles the catalogue finds a loop's key with), and stay as they are. The
   rest move to it by up to six semitones either way, and only as far as
-  fitting it better is worth. A pattern that says its `key` isn't guessed at:
+  fitting it better is worth; time spent on notes outside the key's scale
+  counts against a move. A take's patterns are heard together for this, those
+  the track leaves out too. A pattern that says its `key` isn't guessed at:
   it moves from that key to the track's by the shorter way, or, where one is
   major and the other minor, to the key with the same notes.
 - **Bars:** a pattern repeats from the track's first bar to each section's
@@ -544,7 +546,12 @@ one:
   to A flat, and a bass line round four roots down to G, so a part can say
   what it is in; and nine new patterns that nobody had played pulled a track's
   swing from 0.514 to straight. mph's conga rings at 320 Hz, halfway between D
-  sharp and E, under strings that held a D sharp (all 2026-12-23).
+  sharp and E, under strings that held a D sharp (all 2026-12-23). One line of a
+  take says less of its key than all of them do: remix 1 is plainly in C major,
+  but its bass alone was taken for F minor, and its stabs and strings each went
+  somewhere else when a track drew them without it. All of them went to D flat
+  in F minor, a note outside its scale, and not to A flat, which has the same
+  notes (2026-12-26).
 - **Verify:** test
 
 ### REQ-ASM-10: An assembled track is played
@@ -781,7 +788,8 @@ against each other.
 
 Two halves of one part, whose roles end in `_a` and `_b`, go together: one take
 played both, or both have one name. The second is drawn from those that go with
-the first, when there are any.
+the first, when there are any, so the first counts for no more than the best of
+those does.
 - **Why:** with one bass line a style, every line was heard with it before Dean
   passed it. With several, two bars of the root under two of the fourth can meet
   a chord that stays where it is, and nobody at level 1 listens before Dean does.

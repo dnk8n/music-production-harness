@@ -21,8 +21,8 @@ from collections.abc import Collection, Iterable, Sequence
 from mph.bench.score import HOLD, VELOCITY, bars_of
 from mph.brief import choose, harmony
 from mph.brief.assembly import Work
-from mph.brief.harmony import OCTAVE
-from mph.parts.registry import Part
+from mph.brief.harmony import OCTAVE, Played
+from mph.parts.registry import PATTERN, Part
 
 HALF = re.compile(r"_[ab]$")  # strings_a and strings_b are two halves of one part
 UNPLAYED = 0.5  # what a form with a role that nobody can play counts for, at most
@@ -59,32 +59,45 @@ def mixes(mix: Part, roles: Collection[str]) -> float:
 
 
 def line(work: Work, part: Part) -> float:
-    """How well a pattern goes with the lines of other roles the track has already."""
+    """How well a pattern goes with the lines of other roles the track has already. One
+    half of a part goes no better than the best of its other halves does, since one of
+    them plays with it."""
+    halves = [p for p in work.registry.of(PATTERN) if _halves(p.role, part.role) and _one(p, part)]
+    return min(_beside(work, part), max((_beside(work, half) for half in halves), default=1.0))
+
+
+def _beside(work: Work, part: Part) -> float:
     others = [p for p in work.lines if p.role != part.role and not p.takes & part.takes]
     if not others or not harmony.pitched(part.body):
         return 1.0
-    return max(0.0, 1 - 2 * clash(part, others, work.brief.key))
+    return max(0.0, 1 - 2 * clash(part, others, work.brief.key, work.played))
 
 
 def with_its_half(work: Work, role: str, candidates: Sequence[Part]) -> list[Part]:
     """The patterns of one half of a part that go with the half the track has already,
-    since one take played both or both have one name; or every one when none does."""
-    other = next((p for p in work.lines if HALF.search(role) and _halves(p.role, role)), None)
+    or every one when none does."""
+    other = next((p for p in work.lines if _halves(p.role, role)), None)
     if other is None:
         return list(candidates)
-    return [p for p in candidates if p.takes & other.takes or p.name == other.name] or list(
-        candidates
-    )
+    return [p for p in candidates if _one(p, other)] or list(candidates)
 
 
 def _halves(one: str, other: str) -> bool:
+    """Whether two roles are the halves of one, such as strings_a and strings_b."""
     return one != other and HALF.sub("", one) == HALF.sub("", other) and bool(HALF.search(one))
 
 
-def clash(part: Part, others: Sequence[Part], key: str | None) -> float:
+def _one(part: Part, other: Part) -> bool:
+    """Whether two halves are one part's: one take played both, or both have one name."""
+    return bool(part.takes & other.takes) or part.name == other.name
+
+
+def clash(
+    part: Part, others: Sequence[Part], key: str | None, played: Played | None = None
+) -> float:
     """The share of the time a line sounds together with others, all in one key, in
     which it clashes with one of them."""
-    moves = harmony.of(key, [*others, part]).moves
+    moves = harmony.of(key, [*others, part], played).moves
     mine, *theirs = (_heard(p, moves.get(p.id, 0)) for p in (part, *others))
     together = rubbed = 0
     for step in range(math.lcm(len(mine), *map(len, theirs))):

@@ -328,7 +328,7 @@ def test_a_track_that_is_mostly_one_takes_says_so() -> None:
 
 @pytest.mark.req("REQ-ASM-12")
 def test_deans_parts_give_each_seed_a_bass_line_of_its_own() -> None:
-    """The one bass line among them is the remix's, and no track plays it as it was."""
+    """The line that fits this blend best is the remix's, and no track plays it as it was."""
     found, heard = registry.discover(), set()
     for seed in range(1, 11):
         made = samples.assembled(found, styles=BLEND, seed=seed, form=["groove 32"])

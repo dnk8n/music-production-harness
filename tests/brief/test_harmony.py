@@ -99,6 +99,37 @@ def test_a_pattern_that_says_its_key_moves_from_it() -> None:
 
 
 @pytest.mark.req("REQ-ASM-09")
+def test_a_line_drawn_alone_is_heard_with_the_rest_of_its_take() -> None:
+    """A take in A minor has a line of one E, which fits other keys as well as its own
+    until the bass it was played with is heard."""
+    bass, gate = tune("bass", "A", "one"), "x - - - . . . . . . . . . . . ."
+    chord = line("strings", "one-note", " ".join(["E4"] * 16), gate, take="one")
+    other = tune("organ", "C", "two")
+    played = harmony.by_take([bass, chord, other, samples.grid("kick", "four", take="one")])
+    assert {take: [p.id for p in lines] for take, lines in played.items()} == {
+        next(iter(bass.takes)): [bass.id, chord.id],
+        next(iter(other.takes)): [other.id],
+    }
+    assert harmony.of("C minor", [chord]).moves == {chord.id: -4}  # taken for E minor
+    assert harmony.of("C minor", [chord], played).moves == {chord.id: 3}
+    home = harmony.of(None, [replace(chord, role="bass"), other], played)
+    assert (home.key, dict(home.moves)) == ("A minor", {chord.id: 0, other.id: -3})
+    told = [replace(bass, key="E minor"), chord]  # the bass's own word for it goes for both
+    assert harmony.of("C minor", [chord], harmony.by_take(told)).moves == {chord.id: -4}
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_notes_outside_the_scale_count_against_a_move() -> None:
+    """The notes of C major are A minor's too, so in another minor key it goes where they
+    are that key's own, and not to the major chord that shares its tonic."""
+    major = [16.0, 0, 6, 0, 10, 6, 0, 12, 0, 8, 0, 6]  # sixteenths of each pitch, from C
+    for key, move in (("A minor", 0), ("C minor", 3), ("F minor", -4), ("G minor", -2)):
+        assert harmony.move_to(major, key) == move == harmony.between("C major", key), key
+    pedal = [16.0, *([0] * 11)]  # one note is in every one of them, and stays
+    assert harmony.move_to(pedal, "C minor") == harmony.move_to(pedal, "C major") == 0
+
+
+@pytest.mark.req("REQ-ASM-09")
 def test_a_pitch_moves_to_the_nearest_note_of_its_keys_chord() -> None:
     assert harmony.to_chord(440.0, "A minor") == (0, "A")
     assert harmony.to_chord(440.0, "F major") == (0, "A")  # its third

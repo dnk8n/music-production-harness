@@ -233,3 +233,26 @@ def test_two_halves_of_one_part_go_together() -> None:
     odd = [*halves("rise", "", sides="a"), *halves("fall", "", sides="b")]
     found = samples.assembled(registry_of(*samples.groove(), *odd), form=plays)
     assert played(found, "strings_b") == {"fall"}  # its other half isn't there
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_the_first_half_counts_as_the_two_of_them_do() -> None:
+    """The half that clashes comes with the one that doesn't, so neither is drawn while
+    another pair goes with the track."""
+    clean = halves("clean", "", note="G4")
+    first, second = halves("sour", "", sides="a", note="G4"), halves("sour", "", sides="b")
+    second = [held("strings_b", "C#4", "sour", take="sourb")]
+    parts = [*samples.groove(), held("pad", "C3", "c"), *clean, *first, *second]
+    plays = ["groove 16: kick pad strings_a strings_b"]
+    for seed in SEEDS:
+        track = samples.assembled(registry_of(*parts), form=plays, seed=seed, key="C minor")
+        assert played(track, "strings_a") == played(track, "strings_b") == {"clean"}
+    work = samples.work(registry_of(*parts), key="C minor")
+    work.lines.append(held("pad", "C3", "c"))
+    assert together.line(work, first[0]) == together.line(work, second[0]) == 0
+    assert together.line(work, clean[0]) == 1
+    # with two answers to it, it counts as the better one does
+    third = held("strings_b", "G4", "sour-too", take="soura")
+    work = samples.work(registry_of(*parts, third), key="C minor")
+    work.lines.append(held("pad", "C3", "c"))
+    assert together.line(work, first[0]) == 1

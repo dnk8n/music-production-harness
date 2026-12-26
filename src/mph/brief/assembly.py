@@ -12,14 +12,14 @@ from typing import Any
 
 from mph.bench import score
 from mph.bench.score import Score, ScoreError
-from mph.brief import choose
+from mph.brief import choose, harmony
 from mph.brief.brief import Brief, BriefError
 from mph.brief.check import Gap
 from mph.brief.choose import Choice, StarsOf, Worth, seeded
 from mph.brief.forms import Section
 from mph.brief.turns import Turns
 from mph.config import MasterTargets
-from mph.parts.registry import Part, Registry, Source
+from mph.parts.registry import PATTERN, Part, Registry, Source
 
 TRACK, BLOCK = "05", "01"  # a project's benchmarks (the new-track skill's layout)
 
@@ -68,6 +68,7 @@ class Work:
     drawn: dict[str, str] = field(default_factory=dict)  # this time
     choices: dict[str, Choice | None] = field(default_factory=dict)  # and what each was
     lines: list[Part] = field(default_factory=list)  # those with notes, as the track gets them
+    played: harmony.Played = field(init=False)  # the lines of each take
     bars: int = 0  # the whole track's, once its form is laid out
     styled: float = field(init=False)  # its styles' tempo
     triplets: bool = field(init=False)  # the grid it plays on; False: sixteenths
@@ -76,6 +77,7 @@ class Work:
         had, known = self.had, (self.registry, self.brief.styles)
         self.styled = choose.styled_tempo(*known) if had.bpm is None else had.bpm
         self.triplets = choose.mostly_triplets(*known) if had.triplets is None else had.triplets
+        self.played = harmony.by_take(self.registry.of(PATTERN))
 
     def before(self, *slot: str) -> str | None:
         """The part a slot had by its id, "" for none, or None when the track hadn't it."""

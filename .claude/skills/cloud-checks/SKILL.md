@@ -128,6 +128,14 @@ bundle's README says.
   whose catalogue holds it by its hash plays it. Previews are lossy, so the part is
   pinned to the original's hash once the Mac has fetched it, after checking that
   its start and level still hold.
+- To let Dean hear a take while the Mac is out of reach, render it here and share it
+  as an MP3 in the thread (2026-12-26). Where a take pins one of Dean's samples, a
+  scratch data folder can hold a free recording under that hash instead: catalogue what
+  the file really is, since a stereo break catalogued as mono plays its left side
+  alone, and tell Dean what stands in for what. A block lasts seconds, so play it round
+  a few times, each round's tail ringing over the next, bring the takes to one loudness
+  with gain alone, and measure the MP3 once it is written. A real recording is also a
+  check of its own: this one showed where mph cut a chop's slices (REQ-BEN-27).
 - Setart runs here for real: `uv run mph cover BM-ID` fetches it from GitHub into the
   data folder and draws six covers in about ten seconds, and `[artwork] ref = "BRANCH"` in a
   scratch config tries a branch of it. Don't use `--offer` here: it opens a pull request on

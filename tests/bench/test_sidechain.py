@@ -377,6 +377,37 @@ def test_a_note_that_ends_on_the_kick_has_no_dip_to_measure() -> None:
 
 
 @pytest.mark.req("REQ-BEN-12")
+def test_a_tail_gone_as_the_gain_comes_down_has_no_dip_to_measure_either() -> None:
+    # A kick a quarter of a millisecond into a window: a shaker's tail that ends in the
+    # last window of the fall, 18.7 dB down of 24.
+    chain = Sidechain("kick", ("shaker",), depth_db=24)
+    at = 0.25025
+    curve = np.concatenate([np.zeros(round(at * RATE)), _dip(24, 0.002, 0.2)])
+    wet, dry = _gain(curve)
+    ends = round((at + 0.002) * RATE)
+    wet[ends:], dry[ends:] = 0.0, 0.0
+    found = checks.sidechain(chain, "shaker", wet, dry, [at], rate=RATE)
+    assert [c.note for c in found] == ["silent at every hit"]
+
+
+@pytest.mark.req("REQ-BEN-12")
+def test_silence_between_two_strokes_isnt_time_the_dip_took() -> None:
+    # A shaker's stroke that ends on the kick, and its next one 12 ms later, with the
+    # gain already down.
+    chain = Sidechain("kick", ("shaker",), depth_db=24)
+    wet, dry = _gain(_dip(24, 0.002, 0.2))
+    rests = slice(round(0.001 * RATE), round(0.012 * RATE))
+    wet[rests], dry[rests] = 0.0, 0.0
+    found = checks.sidechain(chain, "shaker", wet, dry, [0.0], rate=RATE)
+    assert all(c.passed for c in found)
+    assert found[1].value == 1.5  # two windows of the tail, and the first of the next stroke
+    # A dip that never comes is as slow as the check can say.
+    never = checks.sidechain(chain, "shaker", dry, dry, [0.0], rate=RATE)
+    assert [c.passed for c in never] == [False, False, True, True]
+    assert never[1].value > 20
+
+
+@pytest.mark.req("REQ-BEN-12")
 def test_a_dip_cut_short_by_the_next_hit_is_followed_up_to_it() -> None:
     # A kick pushed onto the last eighth: its dip is still on the way back
     # when the downbeat's dip starts, 250 ms later.

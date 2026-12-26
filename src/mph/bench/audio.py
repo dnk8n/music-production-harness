@@ -379,7 +379,7 @@ class Dip:
     """One trigger hit's dip in a gain curve (REQ-BEN-12)."""
 
     depth_db: float  # how far the level fell
-    reach_ms: float  # from the hit (or the target's first sound) until it had fallen ``reached_db``
+    reach_ms: float  # how long the target sounded after the hit until it had fallen ``reached_db``
     recovered_db: float  # the level ``recover_s`` after the hit, or as soon as heard after it
     # (nan if silent until the next hit, or cut short by it)
     step_db: float  # the biggest change between neighbouring windows on the way back
@@ -401,12 +401,12 @@ def dips(
     recover_s: float,
     reached_db: float,
 ) -> list[Dip]:
-    """The dip at each trigger, from ``wet`` against ``dry``; hits where the
-    dry signal is silent are left out, and so are those where it is gone before
-    the ``attack_s`` is over: a note that ends on the kick leaves nothing for
-    the dip to be heard in. How fast the dip came is counted from
-    the hit, or from the target's first sound after it if it starts later (a
-    pad fading in on the kick): a dip can't be heard, or measured, in silence.
+    """The dip at each trigger, from ``wet`` against ``dry``. A dip can't be heard,
+    or measured, in silence: hits where the dry signal is silent are left out, and
+    so are those where it is gone before the ``attack_s`` is over, as a note that
+    ends on the kick is. How fast the dip came is counted from the hit, in the
+    windows where the target sounds: a pad may fade in on the kick, and a shaker
+    rest between the end of one stroke and the next.
     A dip that the next hit interrupts is followed only up to that hit, and has
     no recovery to measure. Its steps are counted on the way back, which ends
     at its highest point before the next dip starts to fall."""
@@ -419,12 +419,12 @@ def dips(
     for n, at in enumerate(ordered):
         start = int(at / window)
         near = gain[start : start + math.ceil(search_s / window)]
-        if np.isnan(near[math.ceil(attack_s / window) :]).all():
+        down = math.ceil(round((at + attack_s) / window, 6)) - start  # the first all the way down
+        if np.isnan(near[down:]).all():
             continue
         deepest = start + int(np.nanargmin(near))
-        heard = int(np.flatnonzero(~np.isnan(near))[0])
-        reached = np.flatnonzero(near[heard:] <= -reached_db)
-        reach = (reached[0] + 1) if reached.size else len(near) - heard + 1
+        reached = np.flatnonzero(near[~np.isnan(near)] <= -reached_db)
+        reach = (reached[0] + 1) if reached.size else len(near) + 1
         end = start + round(recover_s / window)
         following = int(ordered[n + 1] / window) if n + 1 < len(ordered) else len(gain)
         last = min(end, following - 1)

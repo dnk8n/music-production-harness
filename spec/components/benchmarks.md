@@ -326,9 +326,9 @@ The note timing checks use that dry render, and two kinds of measurement
 compare against it:
 - **Each target.** The gain is the ratio of the ducked target to the dry
   one, in 0.5 ms windows. At every hit, the target dips by the depth
-  (±1 dB) within 5 ms. That's counted from the hit, or from the target's
-  first sound when it starts after the hit, like a pad fading in on the
-  kick. It is back within 0.5 dB of full level 10 ms after
+  (±1 dB) within 5 ms. That's counted from the hit, while the target
+  sounds: a pad may fade in on the kick, and a shaker rest between the end
+  of one stroke and the next. It is back within 0.5 dB of full level 10 ms after
   the release ends, or as soon as it sounds after that (a bass line can
   be between notes then). On the way back, from the dip's deepest point to
   its highest before the next dip starts to fall, the gain never changes by
@@ -391,7 +391,9 @@ compare against it:
   eighth: a 3.7 dB step half a millisecond before the next kick, with the
   bass's own level steady (2026-11-21). One blend of 66 failed for a bass note
   that ended on the kick: the last half millisecond of its tail, at -67 dBFS, read as
-  a dip of 0 dB (2026-12-26). Pumping stays Dean's production
+  a dip of 0 dB. Two others failed for a shaker: one stroke's tail ended as the gain
+  came down, and the 11 ms of silence before the next counted as the dip's own
+  (2026-12-26). Pumping stays Dean's production
   sound, and it isn't every track's: Dean wants Acid clave to have "less EDM
   vibes and more timeless rave classic" (2026-12-23), and producers name an
   obvious pump as what makes a track "sound like an EDM record"

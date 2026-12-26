@@ -5,7 +5,8 @@ reads the job mph wrote (through LuaJIT or Lua 5.1, so the job is checked to
 be valid Lua), plays each song the way Renoise would, and writes the result file.
 Playing a song means: every note starts at its line plus delay, at its
 volume times the sample's gain; a later note or a note-off in the same track
-cuts it; slices play from their marker to the next one; a clip voice's note
+cuts it; slices play from their marker to the next one, on the copy of the
+instrument a chopped break's note names (REQ-REN-16); a clip voice's note
 plays that clip's sample (REQ-TRK-02); the pitch change resamples the sound.
 A sampled synth (REQ-REN-09) plays the zone its note falls in, from the
 instrument the note names (accented, or for its syllable), transposed from
@@ -137,9 +138,11 @@ def _player(
     if "clips" in track:
         clips = [_played(clip["file"], track, rate)[0] for clip in track["clips"]]
         return lambda note: clips[note["clip"] - 1]
-    sound, bounds = _sound(track, rate)
+    sounds: list[tuple[np.ndarray, list[tuple[int, int]]]] = [_sound(track, rate)]
+    sounds += [_sound(copy, rate) for copy in track.get("more", ())]
 
     def piece(note: dict[str, Any]) -> np.ndarray:
+        sound, bounds = sounds[int(note.get("sound", 0))]
         if "slice" in note:
             first, last = bounds[note["slice"] - 1]
             return sound[first:last]

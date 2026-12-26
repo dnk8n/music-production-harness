@@ -89,7 +89,10 @@ def _synthdef(name: str) -> tuple[dict[str, float], str]:
     controls = body[body.index("|") + 1 : body.index("|", body.index("|") + 1)]
     defaults = {k: float(v) for k, v in re.findall(r"(\w+)\s*=\s*(-?[\d.]+)", controls)}
     level = re.search(r"\blevel = EnvGen\.ar\(Env\.(asr|adsr)\(([^)]*)\)", body)
-    assert level is not None, name
+    if level is None:  # a struck synth, which dies away by itself: its choke's
+        choke = re.search(r"\bchoke = EnvGen\.ar\(Env\(\[1, 1, 0\], \[0, ([\w.]+)\]", body)
+        assert choke is not None, name
+        return defaults, choke.group(1)
     args = [a.strip() for a in level.group(2).split(",")]
     return defaults, args[2] if level.group(1) == "asr" else args[3]
 

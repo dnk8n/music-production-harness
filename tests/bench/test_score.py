@@ -345,8 +345,8 @@ def test_a_melodic_voice_plays_notes_with_303_slides() -> None:
     assert not found[9].tie and found[9].length_s == pytest.approx(step)
     assert not found[15].tie and found[15].length_s == pytest.approx(step)
     assert {e.kind for e in (found[2], found[0])} == {
-        (0, 48, True, "", ()),
-        (0, 36, False, "", ()),
+        (0, 48, True, "", (), 0, False),
+        (0, 36, False, "", (), 0, False),
     }
 
 

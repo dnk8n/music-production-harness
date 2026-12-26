@@ -555,6 +555,66 @@ piece at a time. Renoise and SuperCollider come first, then SunVox (#68, #92), a
 stays on macOS with Apple silicon, the architecture discussed if the web app limits it.
 Building it waits its turn (#114).
 
+## 2026-12-26: a break chopped the jungle way, and oldskool tech house
+
+Dean's ideas 15 and 16 (2026-11-13, #49) were built once the rtk trial was up for review.
+A jungle take had to do more than put a break's eight slices in another order, so a break
+can now be chopped on sixteenths, each slice pitched up or down, played backwards or
+rolled, as jungle producers did on their samplers
+([research/jungle-and-oldskool-tech-house.md](research/jungle-and-oldskool-tech-house.md)).
+SuperCollider plays a slice faster or slower, or backwards from its end; Renoise, whose
+slices are keys and can't each be pitched, plays a copy of the sliced break for each pitch,
+and the first bar written backwards for a reversed slice (REQ-REN-16). A declared take can
+now have its own tempo and mix, and start from another's changes, so BM-DRUM-09's jungle
+takes chop the same Think break at 165 BPM, with a dub echo on the snare that ends every
+fourth bar, in Renoise and in SuperCollider (REQ-BEN-07). The new measurement compares
+each pitched or reversed slice with the recording's slice, changed the same way by mph,
+below 4 kHz: real SuperCollider scored 0.997 or more, on a made-up break and on a live
+kit, and a slice a quarter of a semitone out of tune about 0.85 on the first and under 0.4
+on the second, so the limit is 0.9. BM-DRUM-11, the Tech house roller, takes the number
+kept for it: hats swung hard and accented on the offbeats, a skippy snare before beat 3,
+and a conga playing the rumba clave over two bars. Every score that chops nothing keeps its
+hash, so a take Dean resolved stays as it is; any other renders once more, as the code that
+renders it changed.
+
+Dean asked to hear them before the Mac could render them, so both were rendered in the
+cloud and shared as MP3s: the roller on mph's own drums, and the jungle take on Acid
+clave's live kit, sped up. That was the chop's first real recording, and it showed two
+things a made-up break hadn't. mph cut five of the bar's eight slices 12 to 26 ms into their
+hits, so a snare lost its crack and the slice before it ended on it; a chop now cuts where
+each hit starts, and the takes Dean rated keep their cuts (REQ-BEN-27). And the echo could
+hardly be heard under the break it rings into, so it was turned up.
+
+## 2026-12-26: not a beat, a record
+
+Dean heard both on the road: "I think we need to step up the research effort to produce
+viable results. These don't cut it. Look into rave history from late 80s and early 90s for
+their techniques. Combine with sub base and other sounds that combine. Don't optimize for
+a phone, keep to the club. Do a mastered sample so I can hear it in its fullness." mph's own
+measurements had called one loop thin and empty and the other narrow and empty (REQ-MST-11),
+and nobody had read them before sharing.
+
+So the research went back to the people who made the records, in their own words: LFO,
+Unique 3, 4hero, 2 Bad Mice, The Prodigy, Rob Playford and others
+([research/rave-production.md](research/rave-production.md)). A bare break was never the
+record. The sub came first, the break was cut to pads and played like an instrument, and
+over them went one chord, one voice and one sound nobody knew. The two ideas were made again
+that way, as whole tracks: [Rave roots](../examples/projects/rave-roots/README.md) holds
+**All night long**, jungle techno at 160 BPM, and **It's a beat**, bleep and bass on tech
+house drums at 127.
+
+What mph gained: a break cut to pads from anywhere in its recording, softer hits and a
+tuning of its own (REQ-BEN-27); a sub, a reese, a rave stab, a hoover and a siren
+(REQ-BEN-28); and a recording of a whole chord that says which notes it holds, so that a
+copy of mph without the recording plays the same harmony (REQ-BEN-25). Both were rendered
+and mastered in the cloud from Freesound's public previews, and shared as FLAC and MP3.
+
+The first files Dean got had no crash cymbal. mph took the crash for a whistle, because a
+preview holds nothing near the top of what was measured, then found the same recording by
+searching and played the drum fill at its beginning instead. The render's list of sounds
+said so, but only its checks had been read. Both causes were fixed the same day (REQ-BEN-05,
+REQ-BEN-16), and both tracks were sent again.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

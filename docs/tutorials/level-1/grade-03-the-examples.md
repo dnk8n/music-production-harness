@@ -114,6 +114,7 @@ More: [getting-started.md, "Then the rest"](../../getting-started.md#then-the-re
 | [love-train-remix-1-free-synthesised](../../../examples/projects/love-train-remix-1-free-synthesised/README.md) | a whole 8-minute track and four blocks cut from it, every sound synthesised ([grade 6](grade-06-a-whole-track.md) works on it) |
 | [love-train-remix-1-detroit-x-jersey](../../../examples/projects/love-train-remix-1-detroit-x-jersey/README.md) | the same remix with the song's own vocals and horn, for your own listening only |
 | [acid-clave](../../../examples/projects/acid-clave/README.md) | a whole track that tells a story, 5:30 long, from a brief and parts with no AI model ([grade 7](grade-07-briefs-and-parts.md) makes one): real players from Freesound, a 303 with every knob turning, and what makes a track warm, each with the minute you hear it |
+| [rave-roots](../../../examples/projects/rave-roots/README.md) | two whole tracks made the way rave records were, 1988 to 1994: a live break cut to pads and played again, a sub written before anything else, one sampled chord moved up and down, a real hoover, each with the minute you hear it |
 | [delivery-and-professional-qa](../../../examples/projects/delivery-and-professional-qa/README.md) | two minutes mastered for the club, to hear what a master does and to compare two ways out of Renoise |
 | effects, vocals | plans with no scores yet: `uv run mph projects show effects` |
 

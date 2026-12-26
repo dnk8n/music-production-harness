@@ -1,0 +1,579 @@
+# spec/tracks/rave-roots.md#bm-rave-01: a whole jungle techno track, the way the
+# records of 1991 to 1994 were made (docs/research/rave-production.md).
+id = "BM-RAVE-01"
+title = "All night long: jungle techno, the whole track"
+hear = "the drums sound played, not looped, and loud without being harsh. The sub is felt at 0:24 before it is heard as a tune, and it moves at half the drums' speed. Every eight bars something enters or leaves. The hoover at 1:36 is the biggest moment, and the piano at 2:00 the happiest."
+project = "Rave roots"
+styles = { jungle = 0.6, breakbeat = 0.4 }
+bpm = 160
+bars = 128
+rate = 48000
+swing = 0.53
+seed = 7
+
+sections = [
+  { name = "outside", bars = [1, 8], play = ["crowd", "break", "weight", "sub", "soul_1", "soul_2"] },
+  { name = "doors", bars = [9, 16], play = ["crowd", "break", "weight", "sub", "stab", "stab_p", "night_x", "yeah", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g"] },
+  { name = "drop", bars = [17, 24], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub", "crash", "boom"] },
+  { name = "stabs", bars = [25, 32], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub", "crash", "stab", "stab_p", "stab_o", "hats", "night_1"] },
+  { name = "all night", bars = [33, 48], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub", "crash", "stab", "stab_p", "stab_o", "night_1", "night_1b", "night_2", "night_3", "yeah", "hats"] },
+  { name = "lights", bars = [49, 56], play = ["crowd", "boom", "piano_m", "piano_M", "piano_l", "soul_1", "soul_2", "cello"] },
+  { name = "strings", bars = [57, 64], play = ["piano_m", "piano_M", "piano_l", "cello", "violin_1", "violin_2", "sub_long", "soul_3", "soul_4", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crowd"] },
+  { name = "hoover", bars = [65, 80], play = ["break", "four", "open", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crash", "sub_off", "hoover", "boom", "hats", "night_1"] },
+  { name = "hands up", bars = [81, 96], play = ["break", "four", "open", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crash", "sub_piano", "piano_m", "piano_M", "piano_t", "piano_l", "cello", "violin_1", "violin_2", "night_1", "night_1b", "night_2", "night_3", "yeah", "hats"] },
+  { name = "dub", bars = [97, 112], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub_dub", "reese", "siren", "skank", "crash", "boom", "soul_3", "hats"] },
+  { name = "out", bars = [113, 128], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crash", "skank", "soul_4", "crowd", "sub_dub"] },
+]
+
+[voices.break]
+chop = "1 . 14 . 3 . 2 4 10 4 6 6 7 . 13 4 | 1 . 14 . 3 . 10 12 2 4 1 . 7 . 5 4 | 9 . 14 . 3 . 2 4 10 4 6 6 7 . 13 12 | 1 . 14 . 3 . 10 12 . 4 1 . 5 . 7 4 | 9 . 14 . 3 . 2 4 10 4 6 6 7 . 5 4 | 1 . 6 . 15 . 5 4 7 . 1 . 10 4 7 . | 1 . 14 . 3 . 10 4 2 12 6 6 7 . 13 4 | 1 . 6 . 3 . 7 . 1 . 7 . 7 7 7 7 | 9 . 14 . 3 . 2 4 10 4 6 6 7 . 13 4 | 1 . 14 . 3 . 10 12 2 4 1 . 7 . 8 . | 16 4 1 . 3 . 10 4 2 4 6 6 7 . 5 12 | 1 . 14 . 3 . 2 4 . 4 1 . 13 . 7 4 | 9 . 14 . 3 . 10 4 2 4 6 6 7 . 13 4 | 1 . 6 . 15 . 7 4 1 . 7 . 10 6 7 . | 1 . 14 . 3 . 2 12 10 4 6 6 7 . 5 4 | 1 . 3 . 6 . 3 . 7 4 6 . 11 . . ."
+soft = ". . . . . . . 2 . . 3 . . . . 2 | . . . . . . . 9 . . . . . . . 2 | . . . . . . . 2 . . 3 . . . . 9 | . . . . . . . 9 . . . . . . 2 2 | . . . . . . . 2 . . 3 . . . . 2 | . . . . . . . 2 2 . . . . . 2 . | . . . . . . . 2 . 9 3 . . . . 2 | . . . . . . . . . . . . 5 4 2 . | . . . . . . . 2 . . 3 . . . . 2 | . . . . . . . 9 . . . . . . . . | . . . . . . . 2 . . 3 . . . . 9 | . . . . . . . 2 . . . . . . 2 2 | . . . . . . . 2 . . 3 . . . . 2 | . . . . . . 2 2 . . . . . . 2 . | . . . . . . . 9 . . 3 . . . . 2 | . . . . . . . . 3 . . . . . . ."
+pitch = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . -2 . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . -3 . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . -2 -4 -7 | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . +3 . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . -2 . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . -3 . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+reverse = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . R . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . R . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+roll = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 2 2 | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . 2 . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+params = { tune = -4.24 }
+sound = { hash = "665d5ee143e8296fb439bec7fd1291674a1ba9646e83afeb3a9e1b26d77f6408", from = "freesound 50722", role = "break", bpm = 97.5, cuts = [[8.49, 8.793], [7.277, 7.563], [4.508, 4.968], [7.121, 7.276], [5.738, 6.032], [6.792, 6.949], [3.572, 3.901], [9.087, 9.381], [0.014, 0.365], [0.722, 1.046], [9.539, 10.11], [3.14, 3.281], [2.341, 2.645], [5.122, 5.447], [8.018, 8.489], [0.366, 0.722]], why = "A live funk beat with a ride cymbal, one microphone in a room: each hit cut to a pad and played again, tuned up four semitones." }
+mix = { pan = -0.08, send = { grit = -7, room = -11 } }
+
+[voices.break.automate]
+lowpass = [[1, 170], [9, 170], [13, 600], [16.5, 2600], [17, 2600], [17, 20000], [121, 20000], [125, 900], [129, 170]]
+level = [[1, -4], [9, -2], [16.5, 0], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [65, -90], [65, -1], [81, -2], [96.75, -2], [96.75, -90], [97, -90], [97, 0], [129, -2]]
+highpass = [[1, 45], [16.9, 45], [17, 52], [65, 52], [65, 120], [97, 120], [97, 52], [125, 45], [129, 45]]
+
+[voices.weight]
+grid = "X . o . . . . . . . X . . . . . | X . o . . . . . . . X . . . . . | X . o . . . . . . . X . . . . . | X . o . . . . . . . X . . . . . | X . o . . . . . . . X . . . . . | X . o . . . . . . . X . . . . . | X . o . . . . . . . X . . . . . | X . o . . . . . X . . . . . . ."
+gain_db = -4.5
+params = { tune = 65.4, decay = 0.18, punch = 2.4, click = 0.15, sweep = 4, drop = 0.03 }
+sound = { synth = "mph_kick909", role = "kick" }
+mix = { highpass = 34 }
+
+[voices.weight.automate]
+level = [[1, -10], [9, -6], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [97, -90], [97, 0], [121, 0], [129, -6]]
+
+[voices.snare]
+grid = ". . . . X . . . . . . . X . . . | . . . . X . . . . . . . X . . . | . . . . X . . . . . . . X . . . | . . . . X . . . . . . . . . X . | . . . . X . . . . . . . X . . . | . . . . X . . . o . . . . . X . | . . . . X . . . . . . . X . . . | . . . . X . o . . . X . . . . ."
+gain_db = -7
+params = { decay = 0.14 }
+sound = { synth = "mph_snare", role = "snare" }
+mix = { highpass = 170, send = { room = -8, grit = -12 } }
+
+[voices.snare.automate]
+level = [[17, -90], [17, 0], [48.5, 0], [48.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [121, 0], [121, -90]]
+
+[voices.top_a]
+grid = ". . . . X . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 0.735
+gain_db = -1.5
+params = { rate = 1.0133, attack = 0.002, release = 0.01 }
+sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 0.4315, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
+
+[voices.top_a.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+[voices.top_b]
+grid = ". . . . . . . . . . . . X . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . ."
+seconds = 0.735
+gain_db = -1.5
+params = { rate = 1.0133, attack = 0.002, release = 0.01 }
+sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 1.1805, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
+
+[voices.top_b.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+[voices.top_c]
+grid = ". . . . . . . . . . . . . . . . | . . . . X . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 0.735
+gain_db = -1.5
+params = { rate = 1.0133, attack = 0.002, release = 0.01 }
+sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 3.4795, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
+
+[voices.top_c.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+[voices.top_d]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 0.735
+gain_db = -1.5
+params = { rate = 1.0133, attack = 0.002, release = 0.01 }
+sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 4.2205, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
+
+[voices.top_d.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+[voices.top_e]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . X . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 0.735
+gain_db = -1.5
+params = { rate = 1.0133, attack = 0.002, release = 0.01 }
+sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 1.9465, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
+
+[voices.top_e.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+[voices.top_f]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . . | . . . . . . . . . . . . . . . ."
+seconds = 0.735
+gain_db = -1.5
+params = { rate = 1.0133, attack = 0.002, release = 0.01 }
+sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 2.7125, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
+
+[voices.top_f.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+[voices.top_g]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . X . . . . . . . . . . ."
+seconds = 0.735
+gain_db = -1.5
+params = { rate = 1.0133, attack = 0.002, release = 0.01 }
+sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 4.9625, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
+
+[voices.top_g.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+[voices.hats]
+grid = "x . o x x . o . x . o x x . o x"
+humanise = 0.15
+gain_db = -4
+params = { decay = 0.05, tone = 8800 }
+sound = { synth = "mph_hat909", role = "hat" }
+mix = { highpass = 6000, pan = -0.25, send = { room = -15 } }
+
+[voices.hats.automate]
+level = [[25, -90], [25, -3], [48.5, 0], [48.5, -90], [65, -90], [65, -2], [96.75, -2], [96.75, -90], [97, -90], [97, -4], [121, -4], [121, -90]]
+
+[voices.crash]
+grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 4.5
+gain_db = 0
+params = { attack = 0.001, release = 0.6, rate = 1.06 }
+sound = { hash = "a43de14e1422bcdb15fc636b3c369ef70b6e825e0d1def7efaa2478254d885ed", from = "freesound 478554", role = "crash", start = 5.913, why = "A real crash, struck with the kick at the end of a drum fill." }
+mix = { highpass = 420, pan = -0.15, send = { hall = -13 } }
+
+[voices.four]
+grid = "X . . . X . . . X . . . X . . ."
+gain_db = -0.5
+params = { tune = 51.9, decay = 0.3, punch = 2.8, click = 0.5, sweep = 6, drop = 0.045 }
+sound = { synth = "mph_kick909", role = "kick" }
+mix = { highpass = 32, send = { grit = -16 } }
+
+[voices.four.automate]
+level = [[65, -90], [65, 0], [80.75, 0], [80.75, -90], [81, -90], [81, 0], [96.75, 0], [96.75, -90]]
+
+[voices.open]
+grid = ". . X . . . X . . . X . . . X ."
+gain_db = -3
+params = { decay = 0.22, tone = 8200 }
+sound = { synth = "mph_hat909", role = "hat_open" }
+mix = { highpass = 5000, pan = -0.12, send = { room = -16 } }
+
+[voices.sub]
+notes = "F1 - - - - - - - - - F1 - Ab1 - - - | F1 - - - - - - - C2 - Bb1 - Ab1 - - - | F1 - - - - - - - - - F1 - Ab1 - - - | Bb1 - - - - - - - C2 - - - Eb2 - C2 - | F1 - - - - - - - - - F1 - Ab1 - - - | F1 - - - - - - - C2 - Bb1 - Ab1 - - - | Db2 - - - - - - - - - Db2 - C2 - - - | Bb1 - - - - - - - Ab1 - - - Bb1 - C2 -"
+gate = "x - - - - - . . . . x - x - - - | x - - - - - . . x - x - x - - - | x - - - - - . . . . x - x - - - | x - - - - - . . x - - - x - x - | x - - - - - . . . . x - x - - - | x - - - - - . . x - x - x - - - | x - - - - - . . . . x - x - - - | x - - - - - . . x - - - x - x -"
+accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."
+gain_db = -3.5
+params = { drop = 5, drop_s = 0.02, drive = 6, glide = 0.05, release = 0.035, accent = 0.5 }
+sound = { synth = "mph_sub", role = "sub" }
+mix = { highpass = 28, lowpass = 900 }
+
+[voices.sub.automate]
+level = [[1, -9], [9, -7], [16.5, -4], [16.5, -90], [18, -90], [18, -1], [24.9, -1], [25, 0], [48.5, 0]]
+
+[voices.sub_off]
+notes = "- - F1 - - - F1 - - - F1 - - - Gb1 - | - - F1 - - - F1 - - - Eb2 - - - Eb2 - | - - F1 - - - F1 - - - F1 - - - Ab1 - | - - Gb1 - - - Gb1 - - - Eb2 - - - F1 -"
+gate = ". . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x -"
+accent = ". . X . . . . . . . X . . . . . | . . X . . . . . . . X . . . . . | . . X . . . . . . . X . . . . . | . . X . . . . . . . X . . . . ."
+gain_db = -3.5
+params = { drop = 5, drop_s = 0.02, drive = 6, glide = 0.05, release = 0.035, accent = 0.5 }
+sound = { synth = "mph_sub", role = "sub" }
+mix = { highpass = 28, lowpass = 900 }
+
+[voices.sub_off.automate]
+level = [[66, -90], [66, 0], [80.95, 0], [80.95, -90]]
+
+[voices.sub_piano]
+notes = "- - F1 - - - F1 - - - F1 - F1 - C2 - | - - Db2 - - - Db2 - - - Db2 - Db2 - C2 - | - - Ab1 - - - Ab1 - - - Ab1 - Ab1 - C2 - | - - Eb2 - - - Eb2 - - - Eb2 - C2 - G1 -"
+gate = ". . x - . . x - . . x - x - x - | . . x - . . x - . . x - x - x - | . . x - . . x - . . x - x - x - | . . x - . . x - . . x - x - x -"
+accent = ". . X . . . . . . . X . . . . . | . . X . . . . . . . X . . . . . | . . X . . . . . . . X . . . . . | . . X . . . . . . . X . . . . ."
+gain_db = -3.5
+params = { drop = 5, drop_s = 0.02, drive = 6, glide = 0.05, release = 0.035, accent = 0.5 }
+sound = { synth = "mph_sub", role = "sub" }
+mix = { highpass = 28, lowpass = 900 }
+
+[voices.sub_dub]
+notes = "F1 - - - - - - - - - - - Ab1 - - - | Bb1 - - - - - - - - - - - Ab1 - - - | F1 - - - - - - - - - - - Ab1 - - - | C2 - - - B1 - - - Bb1 - - - Ab1 - - -"
+gate = "x - - - - - - - - - . . x - - - | x - - - - - - - . . . . x - - - | x - - - - - - - - - . . x - - - | x - - - x - - - x - - - x - - -"
+accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."
+gain_db = -3.5
+params = { drop = 5, drop_s = 0.02, drive = 8, glide = 0.05, release = 0.035, accent = 0.5 }
+sound = { synth = "mph_sub", role = "sub" }
+mix = { highpass = 28, lowpass = 900 }
+
+[voices.sub_dub.automate]
+level = [[98, -90], [98, 0], [129, -7]]
+
+[voices.sub_long]
+notes = "F1 - - - - - - - - - - - - - - - | Db2 - - - - - - - - - - - - - - - | Ab1 - - - - - - - - - - - - - - - | Eb2 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - . | x - - - - - - - - - - - - - - . | x - - - - - - - - - - - - - - . | x - - - - - - - - - - - - - - ."
+gain_db = -7
+params = { drive = 5, attack = 0.03, release = 0.12, glide = 0.05 }
+sound = { synth = "mph_sub", role = "sub" }
+mix = { highpass = 28, lowpass = 700 }
+
+[voices.sub_long.automate]
+level = [[57, -90], [57, 0], [64.5, 0], [64.5, -90]]
+
+[voices.boom]
+notes = "F1 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+accent = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+gain_db = -2.5
+params = { drop = 24, drop_s = 0.4, drive = 9, release = 0.06 }
+sound = { synth = "mph_sub", role = "sub" }
+mix = { highpass = 26, send = { hall = -15 } }
+
+[voices.reese]
+notes = "F2 - - - - - - - - - - - Ab2 - - - | Bb2 - - - - - - - - - - - Ab2 - - - | F2 - - - - - - - - - - - Ab2 - - - | C3 - - - B2 - - - Bb2 - - - Ab2 - - -"
+gate = "x - - - - - - - - - - - x - - - | x - - - - - - - - - - - x - - - | x - - - - - - - - - - - x - - - | x - - - x - - - x - - - x - - -"
+gain_db = 1
+params = { detune = 38, cutoff = 900, move = 1.0, move_s = 3.0, drive = 10, under = 0.2, width = 0.7 }
+sound = { synth = "mph_reese", role = "bass" }
+mix = { highpass = 100, send = { grit = -12, chorus = -14, room = -17 } }
+
+[voices.reese.automate]
+level = [[97, -90], [97, -4], [112.75, 0], [112.75, -90]]
+
+[voices.stab]
+notes = "F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Bb4 - - - Ab4 - - - F4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - Bb4 - | C5 - - - Bb4 - - - Ab4 - - - Eb4 - - -"
+gate = "x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | x - - . x - - . x - . . x - . ."
+accent = "X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | X . . . . . . . X . . . . . . ."
+chord = [0, 3, 7, 12]
+gain_db = -5
+params = { attack = 0.001, release = 0.05, accent = 0.5 }
+sound = { hash = "e02c74faeef7104c40f387932cc96c60de86f0858f4733fdf2480eda9ee34414", from = "freesound 307100", role = "stab", root = "F4", cents = -12, why = "One note of a real Roland JX-3P, 1983, on its player's patch called Rave Stabbing: played as one chord." }
+mix = { highpass = 270, send = { grit = -12, room = -12, hall = -17, echo = -13 } }
+
+[voices.stab.automate]
+lowpass = [[9, 500], [16.4, 1800], [16.5, 1800], [25, 1800], [25, 6000], [33, 16000], [128, 16000]]
+level = [[9, -90], [9, -9], [16.5, -3], [16.5, -90], [25, -90], [25, 0], [48.5, 0], [48.5, -90]]
+echo = [[9, -4], [16.9, -4], [25, -13], [47.9, -13], [48, -4], [49, -4]]
+
+[voices.stab_p]
+notes = "F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Bb4 - - - Ab4 - - - F4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - Bb4 - | C5 - - - Bb4 - - - Ab4 - - - Eb4 - - -"
+gate = "x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | x - - . x - - . x - . . x - . ."
+accent = "X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | X . . . . . . . X . . . . . . ."
+gain_db = -1
+params = { attack = 0.001, release = 0.06, accent = 0.4 }
+sound = { hash = "b506097c04c5254de62545a83ef9acb7f3144b94cbe04083a5c7342bd3d8792d", from = "freesound 112567", role = "keys", root = "A4", cents = 46, chord = [-5, 0, 3], why = "One minor chord on a real piano, struck short: a sampler plays the whole chord up and down." }
+mix = { highpass = 260, pan = 0.12, send = { grit = -10, room = -12, echo = -13 } }
+
+[voices.stab_p.automate]
+lowpass = [[9, 500], [16.4, 1800], [16.5, 1800], [25, 1800], [25, 6000], [33, 16000], [128, 16000]]
+level = [[9, -90], [9, -9], [16.5, -3], [16.5, -90], [25, -90], [25, 0], [48.5, 0], [48.5, -90]]
+echo = [[9, -4], [16.9, -4], [25, -13], [47.9, -13], [48, -4], [49, -4]]
+
+[voices.stab_o]
+notes = "F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Bb4 - - - Ab4 - - - F4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - Bb4 - | C5 - - - Bb4 - - - Ab4 - - - Eb4 - - -"
+gate = "x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | x - - . x - - . x - . . x - . ."
+accent = "X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | X . . . . . . . X . . . . . . ."
+gain_db = -5.5
+params = { cutoff = 1900 }
+sound = { synth = "mph_rave", role = "stab" }
+mix = { highpass = 220, send = { room = -14, echo = -13 } }
+
+[voices.stab_o.automate]
+lowpass = [[9, 500], [16.4, 1800], [16.5, 1800], [25, 1800], [25, 6000], [33, 16000], [128, 16000]]
+level = [[9, -90], [9, -9], [16.5, -3], [16.5, -90], [25, -90], [25, 0], [48.5, 0], [48.5, -90]]
+echo = [[9, -4], [16.9, -4], [25, -13], [47.9, -13], [48, -4], [49, -4]]
+
+[voices.hoover]
+notes = "F3 - - - - - - - F3 - - - Gb3 - - - | F3 - - - - - - - Eb3 - - - - - - - | F3 - - - - - - - F3 - - - Ab3 - - - | Gb3 - - - - - - - Eb3 - - - F3 - - -"
+gate = "x - - - - - . . x - - - x - - - | x - - - - - . . x - - - - - - - | x - - - - - . . x - - - x - - - | x - - - - - . . x - - - x - - -"
+accent = "X . . . . . . . . . . . X . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . X . . . | X . . . . . . . . . . . . . . ."
+gain_db = 0
+params = { attack = 0.003, release = 0.09, accent = 0.4 }
+sound = { hash = "f30d8b4a113859276b62818b61d2a9a58734339ec79fa81fdbe40e8c98f75691", from = "freesound 11506", role = "hoover", root = "G#3", cents = 8, why = "The hoover itself: a real Roland Juno-2, as on the records of 1991." }
+mix = { highpass = 130, send = { grit = -15, echo = -18, hall = -15 } }
+
+[voices.hoover.automate]
+lowpass = [[65, 1500], [69, 2800], [73, 4300], [81, 4300]]
+level = [[65, -90], [65, 0], [80.75, 0], [80.75, -90]]
+
+[voices.piano_m]
+notes = "F4 - - F4 - - F4 - - F4 - - F4 - F4 - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - . x - . x - . x - . x - x - | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+accent = "X . . . . . X . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+gain_db = 0.5
+params = { attack = 0.001, release = 0.09, accent = 0.35 }
+sound = { hash = "b506097c04c5254de62545a83ef9acb7f3144b94cbe04083a5c7342bd3d8792d", from = "freesound 112567", role = "keys", root = "A4", cents = 46, chord = [-5, 0, 3], why = "One minor chord on a real piano, struck short." }
+mix = { highpass = 180, send = { room = -10, grit = -13, echo = -21, hall = -18 } }
+
+[voices.piano_m.automate]
+level = [[49, -90], [49, -1], [64.5, 0], [64.5, -90], [81, -90], [81, 0], [96.5, 0], [96.5, -90]]
+lowpass = [[49, 1500], [53, 5000], [57, 14000], [96, 14000]]
+
+[voices.piano_M]
+notes = "- - - - - - - - - - - - - - - - | Db4 - - Db4 - - Db4 - - Db4 - - Db4 - Db4 - | Ab4 - - Ab4 - - Ab4 - - Ab4 - - Ab4 - Ab4 - | Eb4 - - Eb4 - - Eb4 - Eb4 - Eb4 - Eb4 - Eb4 -"
+gate = ". . . . . . . . . . . . . . . . | x - . x - . x - . x - . x - x - | x - . x - . x - . x - . x - x - | x - . x - . x - x - x - x - x -"
+accent = ". . . . . . . . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . . . X . . . X . . ."
+gain_db = 0.5
+params = { attack = 0.001, release = 0.09, accent = 0.35 }
+sound = { hash = "4aa181cb675b11ba6a8d3cad5e2d3a7eaf7c3a3c8716ebbbb18bde107f44d68c", from = "freesound 112564", role = "keys", root = "E4", cents = 41, chord = [0, 4, 7], why = "One major chord on the same piano." }
+mix = { highpass = 180, send = { room = -10, grit = -13, echo = -21, hall = -18 } }
+
+[voices.piano_M.automate]
+level = [[49, -90], [49, -1], [64.5, 0], [64.5, -90], [81, -90], [81, 0], [96.5, 0], [96.5, -90]]
+lowpass = [[49, 1500], [53, 5000], [57, 14000], [96, 14000]]
+
+[voices.piano_t]
+notes = "C5 - - F5 - - C5 - - F5 - - Ab5 - F5 - | Db5 - - F5 - - Db5 - - F5 - - Ab5 - F5 - | C5 - - Eb5 - - C5 - - Eb5 - - Ab5 - Eb5 - | Bb4 - - Eb5 - - Bb4 - Eb5 - G5 - Eb5 - Bb4 -"
+gate = "x - . x - . x - . x - . x - x - | x - . x - . x - . x - . x - x - | x - . x - . x - . x - . x - x - | x - . x - . x - x - x - x - x -"
+accent = "X . . . . . X . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . . . X . . . X . . ."
+gain_db = -2
+params = { attack = 0.001, release = 0.08, accent = 0.4 }
+sound = { hash = "612971c5c3b552603ff1c987683a1e16ed662ad8a8b12d9575b94b6596fbf8ed", from = "freesound 794435", role = "keys", root = "C4", why = "One note of an upright piano, close up." }
+mix = { highpass = 300, pan = 0.1, send = { room = -10, grit = -14, hall = -16 } }
+
+[voices.piano_t.automate]
+level = [[81, -90], [81, 0], [96.5, 0], [96.5, -90]]
+
+[voices.piano_l]
+notes = "F2 - - - - - F3 - - - - - F2 - - - | Db3 - - - - - Db3 - - - - - Db3 - - - | Ab2 - - - - - Ab3 - - - - - Ab2 - - - | Eb3 - - - - - Eb3 - - - - - Eb3 - - -"
+gate = "x - - - - - x - - - . . x - - - | x - - - - - x - - - . . x - - - | x - - - - - x - - - . . x - - - | x - - - - - x - - - . . x - - -"
+accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."
+gain_db = 0.5
+params = { attack = 0.001, release = 0.1, accent = 0.3 }
+sound = { hash = "612971c5c3b552603ff1c987683a1e16ed662ad8a8b12d9575b94b6596fbf8ed", from = "freesound 794435", role = "keys", root = "C4", why = "One note of an upright piano, close up." }
+mix = { highpass = 80, send = { room = -13, grit = -16 } }
+
+[voices.piano_l.automate]
+level = [[49, -90], [49, 0], [64.5, 0], [64.5, -90], [81, -90], [81, -3], [96.5, -3], [96.5, -90]]
+
+[voices.skank]
+notes = "- - - - F4 - - - - - - - F4 - - - | - - - - F4 - - - - - - - F4 - F4 - | - - - - F4 - - - - - - - F4 - - - | - - - - - - - - Bb4 - - - F4 - - -"
+gate = ". . . . x - . . . . . . x - . . | . . . . x - . . . . . . x . x - | . . . . x - . . . . . . x - . . | . . . . . . . . x - . . x - . ."
+gain_db = 3
+params = { attack = 0.001, release = 0.06, accent = 0.3 }
+sound = { hash = "f23650f3f5be5f9eae2a29ad32cecbaacb596248d17603de07edb0179a6d0cfc", from = "freesound 112566", role = "keys", root = "A3", cents = 36, chord = [-5, 0, 3], why = "The same piano an octave down: a reggae chop." }
+mix = { highpass = 260, lowpass = 5200, pan = -0.2, send = { echo = -6, hall = -16, grit = -15 } }
+
+[voices.skank.automate]
+level = [[97, -90], [97, 0], [121, -3], [121, -3], [129, -12]]
+
+[voices.cello]
+notes = "F2 - - - - - - - - - - - - - - - | Db3 - - - - - - - - - - - - - - - | Ab2 - - - - - - - - - - - - - - - | Eb3 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"
+gain_db = 1
+params = { attack = 0.3, release = 0.9, cutoff = 6500 }
+sound = { hash = "a4468eb8b0961661a1d69042c68eb1710fec8dc2c1fc0d6220f7490b58167707", from = "freesound 372839", role = "strings", root = "G2", why = "One long note of a cello section, bowed by real players." }
+mix = { highpass = 110, pan = -0.2, send = { chorus = -12, hall = -12 } }
+
+[voices.cello.automate]
+level = [[49, -90], [49, -6], [64.5, 0], [64.5, -90], [81, -90], [81, -5], [96.75, -5], [96.75, -90]]
+
+[voices.violin_1]
+notes = "Ab4 - - - - - - - - - - - - - - - | Ab4 - - - - - - - - - - - - - - - | Ab4 - - - - - - - - - - - - - - - | G4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"
+gain_db = 2
+params = { attack = 0.3, release = 0.9, cutoff = 6500 }
+sound = { hash = "3700644da000e0ce5f9488d80ca7f8c83ea77d83ab968af25c14a1e92c2083c0", from = "freesound 374592", role = "strings", root = "C5", why = "One long note of a violin section, bowed by real players." }
+mix = { highpass = 240, pan = 0.3, send = { chorus = -7, hall = -11 } }
+
+[voices.violin_1.automate]
+level = [[57, -90], [57, -4], [64.5, 0], [64.5, -90], [81, -90], [81, -3], [96.75, -3], [96.75, -90]]
+
+[voices.violin_2]
+notes = "C5 - - - - - - - - - - - - - - - | Db5 - - - - - - - - - - - - - - - | C5 - - - - - - - - - - - - - - - | Bb4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"
+gain_db = 1
+params = { attack = 0.3, release = 0.9, cutoff = 6500 }
+sound = { hash = "3700644da000e0ce5f9488d80ca7f8c83ea77d83ab968af25c14a1e92c2083c0", from = "freesound 374592", role = "strings", root = "C5", why = "One long note of a violin section, bowed by real players." }
+mix = { highpass = 240, pan = -0.3, send = { chorus = -7, hall = -11 } }
+
+[voices.violin_2.automate]
+level = [[57, -90], [57, -4], [64.5, 0], [64.5, -90], [81, -90], [81, -3], [96.75, -3], [96.75, -90]]
+
+[voices.soul_1]
+grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 5.0
+gain_db = 2
+params = { attack = 0.01, release = 0.6 }
+sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 0.0, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+mix = { highpass = 190, send = { hall = -9, echo = -15 } }
+
+[voices.soul_1.automate]
+lowpass = [[1, 900], [9, 2200], [17, 16000], [128, 16000]]
+
+[voices.soul_2]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 4.5
+gain_db = 2
+params = { attack = 0.01, release = 0.6 }
+sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 6.85, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+mix = { highpass = 190, send = { hall = -9, echo = -15 } }
+
+[voices.soul_2.automate]
+lowpass = [[1, 900], [9, 2200], [17, 16000], [128, 16000]]
+
+[voices.soul_3]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 3.5
+gain_db = 2
+params = { attack = 0.01, release = 0.6 }
+sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 13.55, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+mix = { highpass = 190, send = { hall = -9, echo = -15 } }
+
+[voices.soul_4]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 4.5
+gain_db = 2
+params = { attack = 0.01, release = 0.6 }
+sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 19.5, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+mix = { highpass = 190, send = { hall = -9, echo = -15 } }
+
+[voices.night_1]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X"
+seconds = 1.28
+gain_db = 3.5
+params = { rate = 1.386, attack = 0.004, release = 0.05 }
+sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 2.66, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
+
+[voices.night_1.automate]
+level = [[32.9, -90], [32.9, 0], [48.9, 0], [48.9, -90], [80.9, -90], [80.9, 0], [96.9, 0], [96.9, -90]]
+
+[voices.night_2]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 1.42
+gain_db = 3.5
+params = { rate = 1.386, attack = 0.004, release = 0.05 }
+sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 0.36, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
+
+[voices.night_3]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 1.5
+gain_db = 3.5
+params = { rate = 1.386, attack = 0.004, release = 0.05 }
+sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 4.925, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
+
+[voices.yeah]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . X . . . . . . . ."
+seconds = 0.82
+gain_db = 0
+params = { rate = 1.386, attack = 0.004, release = 0.05 }
+sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 16.18, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
+
+[voices.night_1b]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . X . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 0.28
+gain_db = 0.5
+params = { rate = 1.386, attack = 0.004, release = 0.05 }
+sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 2.7, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
+
+[voices.night_x]
+grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 1.28
+gain_db = 3.5
+params = { rate = 1.386, attack = 0.004, release = 0.05 }
+sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 2.66, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
+
+[voices.siren]
+notes = "- - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | F5 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | F5 - - - - - - - - - - - - - - -"
+gate = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | x - - - - - - - - - - - . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | x - - - - - - - - - - - . . . ."
+accent = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."
+gain_db = -8
+params = { length = 1.05, speed = 7, slower = 0.4, depth = 8, drive = 6 }
+sound = { synth = "mph_siren", role = "siren" }
+mix = { highpass = 320, send = { echo = -6, hall = -15 } }
+
+[voices.crowd]
+grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
+seconds = 22
+gain_db = 6
+params = { attack = 1.5, release = 3.0 }
+sound = { hash = "d307188c3d2e4b1b955ffc26c483749ddd6b51b22578563b8ddd3cf8cb8bc6fb", from = "freesound 729994", role = "place", start = 16.0, why = "Thirty thousand people, cheering and whistling." }
+mix = { highpass = 250, width = 1.4, send = { hall = -14 } }
+
+[voices.crowd.automate]
+level = [[1, 0], [9, -5], [16.5, -8], [17, -90], [49, -90], [49, -1], [57, -9], [64, -12], [65, -90], [113, -90], [121, -6], [129, 0]]
+lowpass = [[1, 1200], [9, 1800], [16.5, 7000], [49, 12000], [129, 12000]]
+
+[sends.grit]
+kind = "drive"
+drive = 22
+tone = 11000
+highpass = 120
+level = -4
+
+[sends.chorus]
+kind = "chorus"
+rate = 0.4
+sweep_ms = 3.5
+tone = 8000
+highpass = 200
+
+[sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.5
+lowpass = 2800
+pingpong = true
+highpass = 350
+level = -2
+send = { room = -16, hall = -13 }
+
+[sends.room]
+kind = "reverb"
+decay_s = 0.6
+damping = 7000
+predelay_ms = 5
+highpass = 200
+level = -2
+
+[sends.hall]
+kind = "reverb"
+decay_s = 3.2
+damping = 4500
+predelay_ms = 30
+highpass = 280
+level = -3
+
+[sidechain]
+trigger = "four"
+targets = ["sub_off", "sub_piano", "boom", "piano_l", "cello"]
+depth_db = 8.0
+attack_ms = 2.0
+release_ms = 110.0
+pumps = false
+
+[master]
+mono_below = 120.0
+warmth = 1.5
+glue = 2.0
+clipper = 2.0
+highpass = 25
+maximizer = { boost = 10.0, ceiling = -1.0 }
+loudness = -8.0
+true_peak = -0.3
+settle = true
+
+[master.automate]
+level = [[1, -1.5], [16.9, -1.5], [17, 1.5], [24.9, 1.5], [25, 0.3], [48.9, 0.3], [49, -1.5], [64.9, -1], [65, 0], [96.9, 0.3], [97, 1.2], [120.9, 1.2], [121, 0], [129, -1]]

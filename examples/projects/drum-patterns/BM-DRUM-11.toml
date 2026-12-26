@@ -1,0 +1,43 @@
+# spec/components/benchmarks.md#bm-drum-11: oldskool tech house, swung hard, a skippy snare
+id = "BM-DRUM-11"
+title = "Tech house roller"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { tech-house = 1.0 }
+hear = "a short, deep kick locked four to the floor under hats that swing hard, accented on the offbeats with ghost notes between, and a snare a sixteenth before beat 3 of every bar that makes the groove skip. The conga answers the kick across two bars. Drier and more stripped down than the Jersey or Chicago patterns: no open hat."
+bpm = 127
+swing = 0.6
+project = "Drum patterns"
+bars = 8
+
+# Every fourth bar the kick skips: a ghost on the "and" of 4.
+[voices.kick]
+grid = """
+  X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . |
+  X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . g .
+"""
+sound = { role = "kick", words = ["tech"] }
+
+# And a ghost clap on its last sixteenth picks up into the next phrase.
+[voices.clap]
+grid = """
+  . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . |
+  . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . g
+"""
+sound = { role = "clap" }
+
+# A sixteenth before beat 3: the snare "just before" the third kick.
+[voices.snare]
+grid = ". . . . . . . x . . . . . . . ."
+sound = { role = "snare", words = ["tech"] }
+
+[voices.chh]
+grid = "g g X g . g X g g g X g . g X g"
+sound = { role = "hat", words = ["tech"] }
+drop = 0.06
+double = 0.04
+nudge_ms = 2
+
+# The rumba clave over two bars, 3 then 2, with a ghost between.
+[voices.conga]
+grid = "x . . . . . x . . . . g . . x . | . . . . x . . . x . . . . g . ."
+sound = { role = "conga" }

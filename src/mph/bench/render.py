@@ -113,16 +113,34 @@ GLIDE_SEARCH = 2**0.5  # look for the pitch within half an octave of the target
 # a horn without its air, its growl or the ground's reflection, a 303 without its
 # drive (probed at its furthest on its own) and a kalimba without its box. A note
 # that swells is up before it is measured: its rise spreads each harmonic too.
+# A rave synth (REQ-BEN-28) holds one steady note: no second pitch under it, no
+# fall or sweep of its pitch or filter, no organ and no sampler's grit.
+ONE_NOTE = {
+    "chord": 0.0,
+    "held": 1.0,
+    "detune": 0.0,
+    "chorus": 0.0,
+    "under": 0.0,
+    "drop": 0.0,
+    "fade": 0.0,
+    "move": 0.0,
+    "swoop": 0.0,
+    "pwm": 0.0,
+    "depth": 0.0,
+    "organ": 0.0,
+    "chiff": 0.0,
+    "bits": 24.0,
+    "crush": 1.0,
+    "tape": 0.0,
+}
 PROBE_PARAMS = {
+    **ONE_NOTE,
     "attack": 0.05,
     "cutoff": 8000.0,
     "resonance": 0.9,
     "envmod": 0.0,
     "accent": 0.0,
-    "chord": 0.0,
-    "detune": 0.0,
     "vibrato": 0.0,
-    "chorus": 0.0,
     "fifth": 0.0,
     "breath": 0.0,
     "hiss": 0.0,
@@ -135,7 +153,9 @@ PROBE_PARAMS = {
     "tines": 0.0,
     "knock": 0.0,
 }
-AT_REST = {"envmod": 0.0, "accent": 0.0}  # the driven probe's: a filter that holds still
+TUNE = "tune"  # a chopped break's own, in semitones from the pitch that fits its tempo
+# The driven probe's: a filter that holds still, and one note.
+AT_REST = {**ONE_NOTE, "envmod": 0.0, "accent": 0.0}
 STEADY_PARAMS = {"vibrato": 0.0, "waver": 0.0}  # the glide probe's: a pitch that holds still
 DELIVERY_CEILING_DBTP = -1.0  # benchmarks aren't mastered: keep them clear of clipping
 RENDERS = "renders"
@@ -225,12 +245,19 @@ def renders_dir(cfg: Config) -> Path:
 
 def _slicing(score: Score, choices: Sequence[kit.Choice]) -> tuple[list[sc.Slice], float, int]:
     for voice, choice in zip(score.voices, choices, strict=True):
-        if voice.slices and choice.is_sample:
+        if voice.chopped and choice.is_sample:
             signal, rate = audio.read(Path(choice.path))
             own = choice.bpm == voice.sound.bpm  # the score's word for it, taken as it is
             bpm = choice.bpm if own else audio.fit_tempo(choice.bpm, score.bpm)
-            points = audio.slice_points(audio.mono(signal), rate, bpm)
-            return [sc.Slice(s, n) for s, n in points], score.bpm / bpm, rate
+            if choice.cuts:  # where the score says (REQ-BEN-27)
+                points = [(round(a * rate), round((b - a) * rate)) for a, b in choice.cuts]
+            else:
+                cut = audio.hit_slices if voice.chop else audio.slice_points
+                points = cut(audio.mono(signal), rate, bpm)
+                if voice.last_slice > len(points):  # its spares: the same again
+                    points = [*points, *points]
+            tuned = 2 ** (dict(voice.params).get(TUNE, 0.0) / 12)  # as a sampler tunes it
+            return [sc.Slice(s, n) for s, n in points], score.bpm / bpm * tuned, rate
     return [], 1.0, 0
 
 
@@ -517,7 +544,7 @@ def measure(
         if slid := [e for e in own if _slid_into(own, e)]:
             found_checks += checks.slides(voice.name, stems[voice.name], slid, rate)
     for voice in score.voices:
-        if voice.slices:
+        if voice.chopped:
             edges = slice_edges(score, [e for e in found if e.voice == voice.name])
             found_checks.append(checks.edges(voice.name, stems[voice.name], edges, rate))
     return found_checks
@@ -872,10 +899,15 @@ def renoise_tracks(
     plan = setup.plan
     tracks = []
     for n, (voice, choice) in enumerate(zip(setup.score.voices, setup.choices, strict=True)):
-        semitones, starts = 0.0, tuple[int, ...]()
-        if voice.slices:
+        semitones, starts, numbers = 0.0, tuple[int, ...](), tuple[int, ...]()
+        copies, lengths = tuple[song_plan.Copy, ...](), tuple[float, ...]()
+        if voice.chopped:
             semitones = 12 * math.log2(plan.slice_rate)
-            starts = tuple(s.start for s in plan.slices)
+            starts = tuple(sorted({s.start for s in plan.slices}))
+            numbers = tuple(starts.index(s.start) + 1 for s in plan.slices)
+        if voice.chop and choice.is_sample:
+            copies = chop_copies(setup, voice, Path(choice.path), semitones)
+            lengths = tuple(s.frames / plan.break_rate / plan.slice_rate for s in plan.slices)
         cut = (clips or {}).get(voice.name, [])
         synth = (synths or {}).get(voice.name)
         plugin = (plugins or {}).get(voice.name)
@@ -887,14 +919,54 @@ def renoise_tracks(
                 gain=plan.gains[n] if plan.gains else 1.0,
                 semitones=semitones,
                 slices=starts,
+                numbers=numbers if numbers != tuple(range(1, len(numbers) + 1)) else (),
                 clips=tuple((str(f), c.name) for f, c in zip(cut, voice.clips, strict=True))
                 if voice.clips
                 else None,
                 synth=synth,
                 plugin=plugin,
+                copies=copies,
+                lengths=lengths,
             )
         )
     return tracks
+
+
+def chop_copies(
+    setup: Setup, voice: Voice, sample: Path, semitones: float
+) -> tuple[song_plan.Copy, ...]:
+    """A chopped break's other instruments in Renoise (REQ-REN-16): one for each
+    pitch and direction its slices play at, besides plain. A reversed one plays
+    the break's first bar backwards, which is written once into ``work/`` at
+    the break's own rate and depth, sliced where the slices end."""
+    plan = setup.plan
+    wanted = sorted(
+        {(e.shift, e.backwards) for e in setup.found if e.voice == voice.name} - {(0, False)},
+        key=lambda pair: (pair[1], pair[0]),
+    )
+    if not wanted:
+        return ()
+    starts = tuple(sorted({s.start for s in plan.slices}))
+    bar = max(s.start + s.frames for s in plan.slices)
+    backwards = ""
+    if any(reverse for _, reverse in wanted):
+        target = setup.folder / "work" / f"{voice.name} reversed{sample.suffix}"
+        backwards = str(audio.reversed_copy(sample, bar, target))
+    ends = tuple(sorted({bar - (s.start + s.frames) for s in plan.slices}))
+    copies = []
+    for shift, reverse in wanted:
+        words = [*(["reversed"] if reverse else []), *([f"{shift:+d}"] if shift else [])]
+        copies.append(
+            song_plan.Copy(
+                name=" ".join([voice.name, *words]),
+                sample=backwards if reverse else str(sample),
+                semitones=semitones + shift,
+                slices=ends if reverse else starts,
+                shift=shift,
+                backwards=reverse,
+            )
+        )
+    return tuple(copies)
 
 
 def synth_samples(runner: Runner, tools: sc.Tools, setup: Setup) -> dict[str, song_plan.Synth]:
@@ -1852,6 +1924,7 @@ def prepare(
 ) -> tuple[Setup, sc.Tools | None, dict[str, float]]:
     """What a take renders from: its sounds, their levels and its render folder,
     with SuperCollider's tools where it is here, and each voice's gain in dB."""
+    score = kit.voiced(score, choices)
     tools = sc.find_tools(runner)
     plugged = _plugged(score)  # played on a plug-in, in a Renoise take (REQ-REN-15)
     needs_sc = engine == "supercollider" or any(
@@ -1863,7 +1936,7 @@ def prepare(
     for choice in choices:
         _starts_at(choice)  # or say that it is past the end, before anything renders
     if engine == "renoise" and any(
-        v.slices and not c.is_sample for v, c in zip(score.voices, choices, strict=True)
+        v.chopped and not c.is_sample for v, c in zip(score.voices, choices, strict=True)
     ):
         raise kit.KitError(
             f"{score.id} needs a break loop in the catalogue, with a known tempo, for Renoise "
@@ -1929,7 +2002,61 @@ def _part_checks(setup: Setup, rendered: Rendered, variant: Variant) -> list[che
         by_chance=rendered.chance,
         plugged=tuple(rendered.sounds),
     )
-    return found + rendered.extra_checks + clip_checks(setup, rendered.stems)
+    chopped = chop_checks(setup, rendered.reference, rendered.templates)
+    return found + rendered.extra_checks + clip_checks(setup, rendered.stems) + chopped
+
+
+def chop_checks(
+    setup: Setup, reference: Mapping[str, audio.Audio], templates: Sequence[Event]
+) -> list[checks.Check]:
+    """Each chopped break's pitched and reversed slices, alone, against the
+    recording's own slice, pitched and turned round by mph, and against that
+    slice played plain or the other way (REQ-BEN-27). A stand-in plays no
+    recording, so it has nothing to compare."""
+    found: list[checks.Check] = []
+    for voice, choice in zip(setup.score.voices, setup.choices, strict=True):
+        own = [t for t in templates if t.voice == voice.name and (t.shift or t.backwards)]
+        if voice.chop and choice.is_sample and own:
+            alone = reference[voice.name]
+            heard = _chops_heard(setup, Path(choice.path), alone, templates, own)
+            found.append(checks.chops(voice.name, heard))
+    return found
+
+
+def _chops_heard(
+    setup: Setup,
+    sample: Path,
+    alone: audio.Audio,
+    templates: Sequence[Event],
+    own: Sequence[Event],
+) -> list[checks.Chopped]:
+    """A voice's pitched and reversed templates, each against the recording's
+    slice made the same way and the two likeliest mistakes, below CHOP_BAND_HZ."""
+    plan, rate = setup.plan, setup.rate
+    signal, native = audio.read(sample)
+
+    def low(sound: audio.Audio) -> audio.Audio:
+        return audio.lowpassed(sound, rate, checks.CHOP_BAND_HZ)
+
+    def made(piece: sc.Slice, shift: int, backwards: bool) -> audio.Audio:
+        speed = plan.slice_rate * 2 ** (shift / 12)
+        return low(audio.played_slice(
+            signal, native, piece.start, piece.frames, speed=speed, backwards=backwards,
+            to_rate=rate,
+        ))  # fmt: skip
+
+    heard = []
+    for template in own:
+        piece = plan.slices[template.slice - 1]
+        sound = low(_template(alone, templates, template.voice, template.kind, rate))
+        likeness = audio.likeness(sound, made(piece, template.shift, template.backwards), rate)
+        rivals = [(template.shift, not template.backwards)]
+        rivals += [(0, template.backwards)] if template.shift else []
+        rival = max(audio.likeness(sound, made(piece, *r), rate) for r in rivals)
+        heard.append(
+            checks.Chopped(template.slice, template.shift, template.backwards, likeness, rival)
+        )
+    return heard
 
 
 def _null_test(rendered: Rendered, engine: str, before: str) -> checks.Check:

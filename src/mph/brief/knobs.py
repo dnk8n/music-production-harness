@@ -75,9 +75,9 @@ def player(table: Mapping[str, Any], role: str) -> str:
 
 def controls(table: Mapping[str, Any], role: str) -> Mapping[str, float]:
     """The knobs of what plays a voice, at their defaults; none for a break's
-    slices or a synth mph doesn't know."""
+    slices, chopped or in order, or a synth mph doesn't know."""
     name = player(table, role)
-    if not name or "slices" in table:
+    if not name or "slices" in table or "chop" in table:
         return {}
     try:
         return sc.knobs_of(name, notes=harmony.pitched(table))

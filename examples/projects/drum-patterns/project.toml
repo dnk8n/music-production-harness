@@ -1,10 +1,12 @@
 # One of Dean's example projects (spec/components/projects.md).
 name = "Drum patterns"
-about = """Eleven drum patterns from the music Dean plays and wants mph to make: Detroit \
+about = """Twelve drum patterns from the music Dean plays and wants mph to make: Detroit \
 four-to-the-floor, Jersey garage shuffle, UK garage 2-step, electro, dub techno with \
-ghost notes, Chicago jack, tribal techno, Afro house clave, a breakbeat chop, speed \
-garage, and a groove played rather than programmed, with missed, double-tapped and \
-fumbled hats. Each is measured for timing, swing and chokes, and rated by ear."""
+ghost notes, Chicago jack, tribal techno, Afro house clave, a breakbeat chop (with \
+jungle takes: pitched, reversed and rolled slices, and dub echoes), speed garage, \
+oldskool tech house, and a groove played rather than programmed, with missed, \
+double-tapped and fumbled hats. Each is measured for timing, swing and chokes, and \
+rated by ear."""
 spec = "spec/components/benchmarks.md (section Drum patterns)"
 needs = """Nothing to start: a drum sound the catalogue lacks falls back to a SuperCollider \
 synth. BM-DRUM-09 slices a breakbeat, so its Renoise take needs a break loop with a known \

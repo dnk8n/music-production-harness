@@ -99,7 +99,16 @@ Then the other open issues, in the order they had (agreed with Dean on
 2026-12-18):
 
 7. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
-   tech house pattern: Dean's ideas 15 and 16.
+   tech house pattern: Dean's ideas 15 and 16. Built (2026-12-26): a break
+   chopped on sixteenths, with slices pitched, reversed and rolled
+   (REQ-BEN-27, REQ-REN-16), BM-DRUM-09's `jungle` and
+   `jungle-supercollider` takes at 165 BPM with a dub echo, and BM-DRUM-11,
+   the Tech house roller. Heard on their own they "don't cut it" (Dean,
+   the same day), so both ideas were made again as whole tracks with their
+   sub bass, researched and mastered for a club: the project
+   [Rave roots](../examples/projects/rave-roots/README.md), which waits
+   for Dean's ear. Left for Dean's Mac: rendering all of them with Dean's
+   library, a fresh take for BM-DRUM-11, and the Renoise check.
 8. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).

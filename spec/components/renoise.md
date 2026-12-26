@@ -117,8 +117,9 @@ voice's strip already filters it (REQ-REN-10). Notes
 use the volume and delay columns, so velocity and swing are visible and
 editable in the pattern. Choked voices get a note-off (and a plug-in
 voice its Choke as well, REQ-REN-13). Every note keeps a
-line of its own: where chance (REQ-BEN-20) would put two notes of a track
-on one line, or a note-off 8 ms or more before a note on its line, the song
+line of its own: where chance (REQ-BEN-20) or a roll (REQ-BEN-27) would
+put two notes of a track on one line, or a note-off 8 ms or more before a
+note on its line, the song
 doubles its lines per beat until none do, up to 16 (24 with triplets), or
 as far as Renoise's 512-line patterns allow.
 - **Why:** Dean should be able to tame a sound, or move a note, without
@@ -895,3 +896,39 @@ for it:
   retriggered, no drift), shows what its recipe says, plays the new type's
   sound, and renders the same twice after a warm-up, as a take renders; a track that sends, muted, is silent,
   its sends too; the take of a score with a lab pick passes its null test
+
+### REQ-REN-16: A chopped break
+A break chopped the jungle way (REQ-BEN-27) plays from sliced instruments,
+as a Renoise user pitches and reverses slices: the break's own instrument,
+sliced at the eight slice starts as before, and a copy of it for each pitch
+and direction the chop plays, named for it (`break +3`, `break reversed`,
+`break reversed -5`). A copy's sample is transposed before it is sliced, so
+each of its slices plays at the copy's pitch, on top of the tuning that fits
+the break to the tempo. A reversed copy loads the loop's first bar
+backwards, which mph writes into the render's `work/` folder at the loop's
+own rate and bit depth, so nothing is converted (ADR-0003), and slices it
+where the slices end, so its first slice is slice 8 backwards and its last
+is slice 1. Renoise numbers slices in the order they lie in, so where a score
+cuts its own (`cuts`) in another order, each note plays the one its number means.
+Each note plays its slice on the copy its pitch and direction
+call for. A roll's strikes are notes of their own, each on a line of its
+own (REQ-REN-06), and a note-off stops a slice at its own end where the
+next note comes later, as the SuperCollider take stops it.
+- **Why:** Dean's rule (2026-11-11): each take reaches the intent the way
+  its own software does. Renoise picks a slice by the key it is played on,
+  so a note can't pitch a slice, and its pitch commands slide rather than
+  jump; a Renoise user transposes a slice, or a copy of the instrument,
+  instead. The reverse command (`0B00`) on a slice plays from the end of
+  the whole sample unless the slice is set to stop at its own end (Renoise
+  forums, "Slices and 0Bxx Command"), a setting its API doesn't reach, so a
+  copy that is backwards already is the safe way. A copy is one sample
+  read in place, or one written once beside the render, like the samples
+  of a synth (REQ-REN-09). The retrigger command (`0Rxy`) is the other way
+  a tracker rolls a hit, but it counts ticks from the start of the line, so
+  it can't follow a strike that a delay column moves.
+- **Verify:** test, with the fake Renoise (a chop's pitches and reversals
+  each get a copy of the instrument, sliced and tuned, with each note on
+  the copy it calls for and a note-off where a slice ends before the next;
+  a score's own cuts, out of order, each play from the key they lie on);
+  measure on the Mac (REQ-BEN-27's comparison of each pitched and reversed
+  slice with the recording, in the jungle take)

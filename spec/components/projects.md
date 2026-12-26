@@ -90,11 +90,17 @@ length, as long as its licence is still one of those. `--limit` doesn't count
 it.
 A voice that plays a recording (a clip, REQ-TRK-02) can't be filled, so the
 list names the recording it needs.
+Where there are no keys, as in a cloud copy, `scripts/freesound_previews.py`
+fetches the public previews of Freesound sounds named by their numbers, and
+records each as a download of that sound, so a score that says it came `from`
+there plays it (REQ-BEN-16).
 - **Why:** a demo of Dean's projects should render from a fresh install with
   real sounds, not only synths, without Dean's sample packs. Free,
   publishable placeholders do that, and the user can swap in their own later.
   A track made of free sounds should play the very ones Dean heard, and any
   spoken line of the right length is no stand-in for its words (2026-12-22).
+  Dean asked to hear tracks while the Mac was out of reach (2026-12-26), and
+  only the previews let a cloud copy play their recordings.
 - **Verify:** test
 
 ### REQ-PRJ-06: Doctor and status see the projects

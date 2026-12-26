@@ -396,12 +396,15 @@ def dips(
     *,
     rate: int,
     window_s: float,
+    attack_s: float,
     search_s: float,
     recover_s: float,
     reached_db: float,
 ) -> list[Dip]:
     """The dip at each trigger, from ``wet`` against ``dry``; hits where the
-    dry signal is silent are left out. How fast the dip came is counted from
+    dry signal is silent are left out, and so are those where it is gone before
+    the ``attack_s`` is over: a note that ends on the kick leaves nothing for
+    the dip to be heard in. How fast the dip came is counted from
     the hit, or from the target's first sound after it if it starts later (a
     pad fading in on the kick): a dip can't be heard, or measured, in silence.
     A dip that the next hit interrupts is followed only up to that hit, and has
@@ -416,7 +419,7 @@ def dips(
     for n, at in enumerate(ordered):
         start = int(at / window)
         near = gain[start : start + math.ceil(search_s / window)]
-        if near.size == 0 or np.isnan(near).all():
+        if np.isnan(near[math.ceil(attack_s / window) :]).all():
             continue
         deepest = start + int(np.nanargmin(near))
         heard = int(np.flatnonzero(~np.isnan(near))[0])

@@ -491,6 +491,7 @@ def sidechain(
         triggers_s,
         rate=rate,
         window_s=DUCK_WINDOW_S,
+        attack_s=sidechain.attack_ms / 1000,
         search_s=sidechain.attack_ms / 1000 + DUCK_DIP_SEARCH_S,
         recover_s=(dip_ms + after_ms) / 1000,
         reached_db=sidechain.depth_db - DUCK_DEPTH_SLACK_DB,

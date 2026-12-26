@@ -355,6 +355,28 @@ def test_a_dip_is_timed_from_the_targets_first_sound_when_it_starts_late() -> No
 
 
 @pytest.mark.req("REQ-BEN-12")
+def test_a_note_that_ends_on_the_kick_has_no_dip_to_measure() -> None:
+    # The last half millisecond of a bass note's tail, 0.25 s in, read as a dip of 0 dB.
+    chain = Sidechain("kick", ("bass",))
+    first = 1 - 10 ** (_dip(6, 0.002, 0.2, length_s=0.75) / 20)
+    second = np.zeros_like(first)
+    second[round(0.25 * RATE) :] = 1 - 10 ** (_dip(6, 0.002, 0.2) / 20)
+    wet, dry = _gain(20 * np.log10(1 - first - second))
+    ends = round(0.2505 * RATE)
+    wet[ends:], dry[ends:] = 0.0, 0.0
+    found = checks.sidechain(chain, "bass", wet, dry, [0.0, 0.25], rate=RATE)
+    assert all(c.passed for c in found)
+    assert found[0].note == "1 of 2 hits measured"
+    # One that is still there once the gain is down is measured, however soon it goes.
+    ends = round(0.253 * RATE)
+    wet, dry = _gain(20 * np.log10(1 - first - second))
+    wet[ends:], dry[ends:] = 0.0, 0.0
+    found = checks.sidechain(chain, "bass", wet, dry, [0.0, 0.25], rate=RATE)
+    assert all(c.passed for c in found)
+    assert found[0].note == "2 of 2 hits measured"
+
+
+@pytest.mark.req("REQ-BEN-12")
 def test_a_dip_cut_short_by_the_next_hit_is_followed_up_to_it() -> None:
     # A kick pushed onto the last eighth: its dip is still on the way back
     # when the downbeat's dip starts, 250 ms later.

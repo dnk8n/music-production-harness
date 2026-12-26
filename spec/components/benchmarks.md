@@ -337,7 +337,8 @@ compare against it:
   and the dry target's own level there, so a step in the duck can be told
   from a note starting. A dip that the next hit cuts short,
   like one after a kick pushed onto the last eighth of a bar, is followed
-  only up to that hit, so its recovery isn't checked. A target with no
+  only up to that hit, so its recovery isn't checked. A hit that finds only the
+  end of a note, gone before the gain is down, isn't measured. A target with no
   note held under any hit in the render is skipped: an excerpt can leave
   a target out, and a pad may only play where the kick rests. So is a
   target whose plug-in plays by chance (REQ-REN-15): its dry render parts
@@ -388,7 +389,9 @@ compare against it:
   next dip, whose speed is checked on its own. Counted as the last dip's way
   back, it failed the remix's Renoise takes at the kick pushed onto the last
   eighth: a 3.7 dB step half a millisecond before the next kick, with the
-  bass's own level steady (2026-11-21). Pumping stays Dean's production
+  bass's own level steady (2026-11-21). One blend of 66 failed for a bass note
+  that ended on the kick: the last half millisecond of its tail, at -67 dBFS, read as
+  a dip of 0 dB (2026-12-26). Pumping stays Dean's production
   sound, and it isn't every track's: Dean wants Acid clave to have "less EDM
   vibes and more timeless rave classic" (2026-12-23), and producers name an
   obvious pump as what makes a track "sound like an EDM record"

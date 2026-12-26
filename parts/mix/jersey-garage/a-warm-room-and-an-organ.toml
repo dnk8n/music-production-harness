@@ -1,0 +1,236 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "mix"
+styles = { jersey-garage = 1.0, chicago-house = 0.6 }
+tags = ["production", "warm"]
+why = "A warm room: chords through a chorus, a round low end, claps that bloom at the end of a block, and a filter that closes on the vamp as if somebody were leaving."
+bpm = 122.0
+bars = 192
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+form = "form/jersey-garage/keys-and-a-long-vamp"
+
+
+
+
+[body.voices.kick.mix]
+highpass = 28
+
+
+[body.voices.clap.mix]
+highpass = 180
+
+[body.voices.clap.mix.send]
+room = -13
+hall = -22
+
+[body.voices.clap.automate]
+hall = [[1, -22], [32.75, -22], [32.75, -7], [33, -7], [33, -22], [64.75, -22], [64.75, -7], [65, -7], [65, -22], [96.75, -22], [96.75, -7], [97, -7], [97, -22], [144.75, -22], [144.75, -7], [145, -7], [145, -22], [176.75, -22], [176.75, -7], [177, -7], [177, -22], [193, -22]]
+
+
+[body.voices.chh.mix]
+highpass = 350
+pan = 0.12
+
+[body.voices.chh.mix.send]
+room = -18
+
+
+[body.voices.ohh.mix]
+highpass = 400
+pan = -0.15
+
+[body.voices.ohh.mix.send]
+room = -18
+
+
+[body.voices.ride.mix]
+highpass = 500
+pan = 0.25
+
+[body.voices.ride.mix.send]
+room = -18
+
+
+[body.voices.rim.mix]
+highpass = 300
+pan = -0.3
+level = -2
+
+[body.voices.rim.mix.send]
+echo = -14
+room = -14
+
+
+[body.voices.shaker.mix]
+highpass = 600
+pan = 0.35
+
+[body.voices.shaker.mix.send]
+room = -16
+
+
+[body.voices.tamb.mix]
+highpass = 700
+pan = -0.4
+
+[body.voices.tamb.mix.send]
+room = -16
+
+
+[body.voices.tom.mix]
+highpass = 60
+pan = -0.2
+level = -1
+
+[body.voices.tom.mix.send]
+room = -12
+echo = -16
+
+
+[body.voices.conga.mix]
+highpass = 90
+pan = 0.3
+
+[body.voices.conga.mix.send]
+room = -12
+
+
+[body.voices.bass.mix]
+highpass = 28
+lowpass = 1600
+
+[body.voices.bass.automate]
+lowpass = [[33, 700], [65, 1500], [81, 1500], [81, 600], [97, 900], [113, 2000], [145, 2000], [177, 700]]
+
+
+[body.voices.sub.mix]
+highpass = 26
+lowpass = 180
+
+
+[body.voices.organ.mix]
+highpass = 40
+lowpass = 5000
+
+[body.voices.organ.mix.send]
+hall = -18
+
+
+[body.voices.stabs.mix]
+highpass = 220
+pan = 0.12
+lowpass = 5000
+
+[body.voices.stabs.mix.send]
+echo = -12
+hall = -13
+chorus = -9
+
+[body.voices.stabs.automate]
+lowpass = [[17, 800], [33, 3000], [65, 5000], [97, 5000], [113, 2000], [113, 7000], [145, 7000], [177, 1200]]
+echo = [[17, -14], [32.5, -14], [32.5, -5], [33, -5], [33, -14], [64.5, -14], [64.5, -5], [65, -5], [65, -14], [112.5, -14], [112.5, -5], [113, -5], [113, -14], [144.5, -14], [144.5, -5], [145, -5], [145, -14], [177, -14]]
+level = [[97, 0.0], [97, -3.0], [113, -3.0], [113, 0.0]]
+
+
+[body.voices.strings.mix]
+highpass = 240
+
+[body.voices.strings.mix.send]
+chorus = -8
+hall = -9
+
+[body.voices.strings.automate]
+lowpass = [[65, 2500], [81, 6000], [97, 1500], [113, 6000], [145, 8000]]
+level = [[97, 0.0], [97, -3.0], [113, -3.0], [113, 0.0]]
+
+
+[body.voices.strings_a.mix]
+highpass = 220
+pan = -0.15
+
+[body.voices.strings_a.mix.send]
+chorus = -8
+hall = -9
+
+
+[body.voices.strings_b.mix]
+highpass = 220
+pan = 0.15
+
+[body.voices.strings_b.mix.send]
+chorus = -8
+hall = -9
+
+
+[body.voices.pad.mix]
+highpass = 180
+
+[body.voices.pad.mix.send]
+chorus = -4
+hall = -10
+
+[body.voices.pad.automate]
+level = [[97, -6], [97, -9], [105, -3], [113, -3.0], [113, 0]]
+
+
+[body.voices.vox.mix]
+highpass = 140
+level = -3
+
+[body.voices.vox.mix.send]
+echo = -10
+hall = -13
+
+
+[body.voices.siren.mix]
+highpass = 120
+level = -3
+
+[body.voices.siren.mix.send]
+hall = -8
+
+
+[body.sends.chorus]
+kind = "chorus"
+rate = 0.4
+sweep_ms = 3.5
+tone = 7000
+highpass = 200
+
+[body.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.42
+lowpass = 2800
+pingpong = true
+highpass = 300
+level = -2
+
+[body.sends.echo.send]
+hall = -14
+
+[body.sends.room]
+kind = "reverb"
+decay_s = 0.8
+damping = 6500
+predelay_ms = 8
+highpass = 220
+level = -3
+
+[body.sends.hall]
+kind = "reverb"
+decay_s = 3.0
+damping = 5000
+predelay_ms = 28
+highpass = 260
+level = -4
+
+[body.master]
+highpass = 25
+
+[body.sidechain]
+trigger = "kick"
+targets = ["bass", "sub", "organ", "pad", "strings", "strings_a", "strings_b"]
+depth_db = 12.0
+attack_ms = 2.0
+release_ms = 220.0
+pumps = false

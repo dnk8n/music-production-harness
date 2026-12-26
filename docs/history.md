@@ -555,6 +555,42 @@ piece at a time. Renoise and SuperCollider come first, then SunVox (#68, #92), a
 stays on macOS with Apple silicon, the architecture discussed if the web app limits it.
 Building it waits its turn (#114).
 
+## 2026-12-26: a form and a cast for every style
+
+Dean gave Acid clave 5 stars and asked for more parts for briefs (#79). Until then a brief
+of two lines, in any style, became a cousin of the free remix: mph knew one form, three bass
+lines, and mixes that stood still in any track but their own. Before anything was written, a
+trial put the 5 stars in a copy of the catalogue, and two things broke that nobody had
+asked about. The rating's own parts wouldn't load, 22 of 35, and Acid clave, assembled again,
+would have been another track: new parts change what a seed draws. So a track now keeps the
+parts it has (REQ-ASM-16), and one that Dean rates gives its form, its mix and its lines back
+as parts for others (REQ-PRT-05).
+
+**A cast for each style.** From bar-by-bar studies of records people still play
+([research/forms-and-lines.md](research/forms-and-lines.md)), each of the twelve styles mph
+knows got a form, a mix that moves over it, two or more bass lines, chords, something held,
+and every drum its form names: 159 parts, all with synths alone (REQ-PRT-06). A mix moves
+with a form it didn't come with now, each section as the one most like it (REQ-ASM-15), which
+was the last thing a track written by hand could do and one from a brief couldn't. So the
+`new-track` skill writes every track as a brief, and an agent makes only the parts a new
+genre lacks (REQ-BRF-06).
+
+**Parts that had never met.** With one line a style, every line had been heard beside the
+others. With several, mph has to listen for itself: it counts a line down when it rubs against
+those a track has (REQ-ASM-18), and a form or a mix that the parts can't fill (REQ-ASM-17).
+Blends were the harder test. Of 396 tracks of two styles, 32 had a line that clashed, hats too
+thin for the room, or triplets over straight drums; and one in four took its form, and with it
+who plays, from a third style that nobody had named. Now none of the first do, and only close
+neighbours lend a form (REQ-ASM-03, REQ-ASM-10). Tests hold all 66 pairs to it.
+
+**What the renders found.** Every style's whole track and hundreds of blocks were rendered and
+measured before anyone heard them. With the kick gone, the club master lifted the breakdowns to
+within half a decibel of the drops, so a line's floor now leaves with the kick, and they fall
+2 to 5 dB, as they do in the track Dean loves. mph's own hats, made for drum patterns of their
+own, came out 4 dB too loud in every other mix (REQ-ASM-09). And Dean's pump, 24 dB deep, was
+too weak to hear in 6 Detroit tracks of 16: it ducked only what it had ducked in the remix, so
+it takes along new lines, and what keeps time over the hats (REQ-ASM-11).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

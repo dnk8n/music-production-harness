@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { detroit-techno = 1.0, tribal-techno = 0.8 }
+tags = ["chord-memory"]
+why = "A minor ninth on the upbeat, and two more before the bar is out."
+bpm = 128.0
+key = "F minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - F3 - - - - F3 - - F3 - - - - -"
+gate = ". . x . . . . x . . x . . . . ."
+accent = ". . X . . . . . . . . . . . . ."
+chord = [0, 3, 7, 10, 14]

@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "kick"
+styles = { breakbeat = 1.0 }
+why = "A kick that doubles a break's own first beat and answers it late in the bar: weight, and not another rhythm."
+bpm = 132.0
+bars = 2
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "X . . . . . . . . . X . . . . . | X . . . . . . . . . X . . x . ."

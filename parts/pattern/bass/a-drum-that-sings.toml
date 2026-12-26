@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "bass"
+styles = { afro-house = 1.0 }
+why = "Short notes in the clave's own rhythm, so the line is one more drum."
+bpm = 121.0
+bars = 2
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A1 - - - A1 - - C2 - - - E1 - G1 - - | A1 - - - A1 - - C2 - - - D2 - C2 - -"
+gate = "x - . . x . . x - . . x . x - . | x - . . x . . x - . . x . x - ."

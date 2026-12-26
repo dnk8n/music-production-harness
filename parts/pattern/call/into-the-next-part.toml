@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "call"
+styles = { west-african = 1.0, afro-house = 0.4 }
+tags = ["call"]
+why = "The lead drum's call: silent for seven bars, then the phrase that tells everybody the next part is coming."
+bpm = 118.0
+bars = 8
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . . . . . . . . . . . | . . . . . . . . . . . . | . . . . . . . . . . . . | . . . . . . . . . . . . | . . . . . . . . . . . . | . . . . . . . . . . . . | . . . . . . . . . . . . | x . x x x . x . x x x ."

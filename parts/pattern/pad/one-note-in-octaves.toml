@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "pad"
+styles = { electro = 0.8, acid-house = 0.8, breakbeat = 0.8, detroit-techno = 0.6, tribal-techno = 0.6, dub-techno = 0.6, chicago-house = 0.6, jersey-garage = 0.6, afro-house = 0.6, west-african = 0.6, uk-garage = 0.6, speed-garage = 0.6 }
+why = "The root and nothing else, in octaves for four bars: any chord can move over it."
+bpm = 130.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A2 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - . ."
+chord = [0, 12]

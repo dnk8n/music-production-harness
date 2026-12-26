@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "clap"
+styles = { afro-house = 1.0, chicago-house = 0.5 }
+tags = ["backbeat"]
+why = "The backbeat, and in every other bar a quiet clap that answers the clave."
+bpm = 121.0
+bars = 2
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . . . x . . . . . . . x . . . | . . . . x . . g . . . . x . . ."

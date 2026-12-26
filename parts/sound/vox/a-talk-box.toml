@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "vox"
+styles = { detroit-techno = 1.0, jersey-garage = 1.0 }
+why = "A synth played through a mouth, the way a talk box is."
+bpm = 128.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = -4
+
+[body.sound]
+synth = "mph_talkbox"
+role = "vocal"
+why = "A synth played through a mouth, the way a talk box is."

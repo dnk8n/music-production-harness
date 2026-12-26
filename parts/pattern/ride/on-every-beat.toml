@@ -1,0 +1,10 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "ride"
+styles = { breakbeat = 1.0, detroit-techno = 0.5, jersey-garage = 0.5 }
+why = "A ride on every beat, over a break or a rolling line."
+bpm = 132.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "x . . . x . . . x . . . x . . ."

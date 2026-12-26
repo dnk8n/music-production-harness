@@ -1,0 +1,10 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "bell"
+styles = { electro = 1.0 }
+why = "A cowbell in threes, that turns at the end of the bar."
+bpm = 130.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "x . . x . . x . . . x . x . . ."

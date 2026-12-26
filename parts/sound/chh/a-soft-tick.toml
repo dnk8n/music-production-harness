@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "chh"
+styles = { afro-house = 1.0, dub-techno = 0.8, jersey-garage = 0.8, uk-garage = 0.8 }
+why = "A closed hat that is nearly only air."
+bpm = 121.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_hat909"
+role = "hat"
+why = "A closed hat that is nearly only air."
+
+[body.params]
+decay = 0.03
+metal = 0.25
+tone = 10500
+low = 7000

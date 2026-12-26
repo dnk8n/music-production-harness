@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { tribal-techno = 1.0, detroit-techno = 0.4, afro-house = 0.3 }
+why = "Skins alone, then a kick under them, then steel on top: one trance in the middle without the kick, and everything after it."
+bpm = 130.0
+bars = 208
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Skins", bars = [1, 16], play = ["tom", "conga", "shaker"] },
+  { name = "Floor", bars = [17, 48], play = ["kick", "tom", "conga", "shaker", "chh"] },
+  { name = "Pulse", bars = [49, 80], play = ["kick", "tom", "conga", "shaker", "chh", "rim", "sub"] },
+  { name = "Lift", bars = [81, 96], play = ["kick", "tom", "conga", "shaker", "chh", "ohh", "rim", "ride", "sub"] },
+  { name = "Trance", bars = [97, 112], play = ["tom", "conga", "shaker", "pad"] },
+  { name = "Fire", bars = [113, 168], play = ["kick", "clap", "tom", "conga", "shaker", "chh", "ohh", "rim", "ride", "sub", "pad"] },
+  { name = "Pulse again", bars = [169, 192], play = ["kick", "tom", "conga", "shaker", "chh", "sub"] },
+  { name = "Skins again", bars = [193, 208], play = ["kick", "tom", "conga", "shaker"] },
+]

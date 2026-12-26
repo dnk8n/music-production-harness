@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { breakbeat = 1.0, uk-garage = 0.3 }
+why = "A break by itself, a low line under it, stabs, then a tune with no drums at all; the second half is louder than the first."
+bpm = 132.0
+bars = 176
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Break", bars = [1, 16], play = ["break", "chh"] },
+  { name = "Bass", bars = [17, 32], play = ["break", "chh", "sub"] },
+  { name = "Stabs", bars = [33, 64], play = ["break", "kick", "chh", "sub", "stabs"] },
+  { name = "Strings", bars = [65, 80], play = ["stabs", "strings", "pad"] },
+  { name = "Both", bars = [81, 112], play = ["break", "kick", "chh", "ride", "sub", "stabs", "strings"] },
+  { name = "Hush", bars = [113, 120], play = ["sub", "strings"] },
+  { name = "Rave", bars = [121, 152], play = ["break", "kick", "chh", "ohh", "ride", "tom", "sub", "stabs", "strings"] },
+  { name = "Bass again", bars = [153, 168], play = ["break", "kick", "chh", "sub"] },
+  { name = "Out", bars = [169, 176], play = ["break", "chh"] },
+]

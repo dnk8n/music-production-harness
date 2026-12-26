@@ -1,0 +1,174 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "mix"
+styles = { dub-techno = 1.0, detroit-techno = 0.4 }
+tags = ["production", "dub"]
+why = "The echo is the lead: chords behind a filter that opens for a hundred bars and closes again, long repeats when the beat is out, and a kick that everything breathes with."
+bpm = 122.0
+bars = 208
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+form = "form/dub-techno/fog-and-undertow"
+
+
+
+
+[body.voices.kick.mix]
+highpass = 28
+
+
+[body.voices.clap.mix]
+highpass = 180
+
+[body.voices.clap.mix.send]
+room = -12
+hall = -12
+echo = -14
+
+
+[body.voices.chh.mix]
+highpass = 350
+pan = 0.12
+
+[body.voices.chh.mix.send]
+room = -18
+echo = -20
+
+[body.voices.chh.automate]
+level = [[17, -10], [25, 0], [185, 0]]
+
+
+[body.voices.ohh.mix]
+highpass = 400
+pan = -0.15
+
+[body.voices.ohh.mix.send]
+room = -18
+hall = -18
+
+
+[body.voices.rim.mix]
+highpass = 300
+pan = -0.3
+level = -2
+
+[body.voices.rim.mix.send]
+echo = -10
+room = -14
+hall = -16
+
+[body.voices.rim.automate]
+echo = [[33, -12], [48.5, -12], [48.5, -4], [49, -4], [49, -12], [64.5, -12], [64.5, -4], [65, -4], [65, -12], [128.5, -12], [128.5, -4], [129, -4], [129, -12], [144.5, -12], [144.5, -4], [145, -4], [145, -12], [161, -12]]
+
+
+[body.voices.shaker.mix]
+highpass = 600
+pan = 0.35
+
+[body.voices.shaker.mix.send]
+room = -16
+
+
+[body.voices.crackle.mix]
+highpass = 400
+width = 1.3
+
+
+[body.voices.sub.mix]
+highpass = 26
+lowpass = 180
+level = -2
+
+
+[body.voices.stabs.mix]
+highpass = 220
+pan = 0.12
+lowpass = 900
+resonance = 0.3
+level = 2
+
+[body.voices.stabs.mix.send]
+echo = -5
+hall = -11
+
+[body.voices.stabs.automate]
+lowpass = [[1, 500], [17, 700], [33, 900], [65, 1500], [97, 2600], [105, 900], [113, 1600], [145, 3600], [161, 2200], [185, 1200], [209, 450]]
+echo = [[1, -4], [17, -7], [97, -7], [97, -3], [113, -3], [113, -7], [185, -7], [185, -3], [209, -3]]
+level = [[97, 2], [97, 0], [113, 0.0], [113, 2]]
+
+
+[body.voices.pad.mix]
+highpass = 180
+lowpass = 1600
+level = 1.5
+
+[body.voices.pad.mix.send]
+chorus = -4
+hall = -10
+
+[body.voices.pad.automate]
+lowpass = [[65, 500], [97, 1800], [113, 900], [161, 2600], [185, 900]]
+level = [[97, 1.5], [97, -0.5], [113, -0.5], [113, 1.5]]
+
+
+[body.voices.strings.mix]
+highpass = 240
+
+[body.voices.strings.mix.send]
+chorus = -8
+hall = -9
+
+
+[body.voices.bass.mix]
+highpass = 28
+
+
+[body.sends.chorus]
+kind = "chorus"
+rate = 0.4
+sweep_ms = 3.5
+tone = 7000
+highpass = 200
+
+[body.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.6
+lowpass = 2000
+pingpong = true
+highpass = 280
+level = -2
+
+[body.sends.echo.send]
+hall = -10
+
+[body.sends.echo.automate]
+feedback = [[1, 0.62], [33, 0.55], [97, 0.55], [97, 0.75], [111, 0.75], [113, 0.55], [185, 0.55], [185, 0.75], [209, 0.7]]
+
+[body.sends.room]
+kind = "reverb"
+decay_s = 0.7
+damping = 6500
+predelay_ms = 8
+highpass = 220
+level = -3
+
+[body.sends.hall]
+kind = "reverb"
+decay_s = 5.0
+damping = 3600
+predelay_ms = 35
+highpass = 260
+level = -4
+
+[body.sends.hall.automate]
+decay_s = [[1, 6.5], [17, 4.5], [97, 4.5], [97, 7.5], [113, 7.5], [113, 4.5], [185, 4.5], [201, 7.5], [209, 7.5]]
+
+[body.master]
+highpass = 25
+
+[body.sidechain]
+trigger = "kick"
+targets = ["sub", "bass", "stabs", "pad", "strings"]
+depth_db = 16.0
+attack_ms = 2.0
+release_ms = 300.0
+pumps = false

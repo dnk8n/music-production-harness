@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "clap"
+styles = { electro = 1.0, uk-garage = 1.0, dub-techno = 1.0, afro-house = 1.0, breakbeat = 0.5 }
+why = "A short, soft clap, for a room to make bigger."
+bpm = 130.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_clap"
+why = "A short, soft clap, for a room to make bigger."
+
+[body.params]
+decay = 0.13

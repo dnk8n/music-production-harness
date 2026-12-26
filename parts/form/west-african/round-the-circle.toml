@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { west-african = 1.0, afro-house = 0.3 }
+why = "A bell first and last. The hands join it, then the floor, then a thumb piano; a lead drum calls before every change, and the circle sings once without its kick."
+bpm = 118.0
+bars = 192
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Bell", bars = [1, 16], play = ["bell", "shaker"] },
+  { name = "Hands", bars = [17, 32], play = ["bell", "shaker", "tone", "slap", "call"] },
+  { name = "Floor", bars = [33, 64], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "sub", "call"] },
+  { name = "Thumbs", bars = [65, 96], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "sub", "kalimba", "call"] },
+  { name = "Circle", bars = [97, 112], play = ["bell", "shaker", "kalimba", "pad"] },
+  { name = "Fire", bars = [113, 160], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "conga", "sub", "kalimba", "pad", "call"] },
+  { name = "Hands again", bars = [161, 176], play = ["kick", "bell", "shaker", "tone", "slap", "dunun", "call"] },
+  { name = "Bell again", bars = [177, 192], play = ["bell", "shaker"] },
+]

@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "bass"
+styles = { chicago-house = 1.0, jersey-garage = 0.6 }
+tags = ["octaves"]
+why = "Octaves on the root, that walk to the fourth in the third bar and home through the seventh."
+bpm = 124.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A1 - - A2 - - A1 - - A2 - - A1 - G1 A1 | A1 - - A2 - - A1 - - C2 - - A1 - C2 - | D2 - - D2 - - A1 - - D2 - - C2 - A1 C2 | D2 - - D2 - - A1 - - G1 - - G1 - E1 G1"
+gate = "x - . x . . x . . x - . x . x x | x - . x . . x . . x - . x . x . | x - . x . . x . . x - . x . x x | x - . x . . x . . x - . x . x x"

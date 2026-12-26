@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "acid"
+styles = { acid-house = 1.0, detroit-techno = 0.5 }
+tags = ["303"]
+why = "One bar that never stops, for its knobs to tell the story."
+bpm = 126.0
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A1 A1 A2 G2 A1 - C2 A1 - A1 A2 E2 - D2 A1 G1"
+gate = "x x x x x . x x . x x x . x x x"
+accent = "X . . . . . X . . . . . . X . ."
+slide = ". . S . . . . . . . S . . . . ."

@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "kick"
+styles = { uk-garage = 1.0 }
+tags = ["two-step"]
+why = "A two-step kick that leaves out the first beat of every other bar, so the snare carries it across."
+bpm = 132.0
+bars = 2
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "X . . . . . . . . . x . . . . . | . . x . . . . . . . X . . x . ."

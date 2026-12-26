@@ -11,12 +11,13 @@ and this level's [grade 1](grade-01-a-local-model.md).
 ## 1. Write a level-2 brief
 
 ```sh
-uv run mph brief new local-blend --level 2 --style detroit-techno=0.6 --style jersey-garage=0.4
+uv run mph brief new local-blend --level 2 --style amapiano=0.6 --style afro-house=0.4
 ```
 
 The brief is the same as at level 1 but for its `level`. Everything else
 about it, the fields, the defaults, the parts it's assembled from, is the
-same.
+same. mph has all it needs for afro house, and no parts for amapiano yet
+([parts/README.md](../../../parts/README.md) lists the styles it knows).
 
 ## 2. Check what the agent would have to make
 
@@ -55,7 +56,7 @@ refuses an endpoint that isn't on it, so only 127.0.0.1, ::1 or a local
 socket (REQ-BRF-04). The loop's parts and renders stay on your Mac like
 everything else mph makes.
 
-**Coming** in issue #79: forms and mixes from the remixes, the runner on
+**Coming** in issue #79: parts from the remixes, the runner on
 Dean's Mac, knobs in Booth, and gap
 reports with Booth's brief form. The local agent loop, and decision models
 such as Jev choosing what to try next, come later in #79, each with spec

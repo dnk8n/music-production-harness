@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "siren"
+styles = { detroit-techno = 1.0, jersey-garage = 1.0 }
+why = "A train's horn, some way off."
+bpm = 128.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = -3
+
+[body.sound]
+synth = "mph_horn"
+role = "sax"
+why = "A train's horn, some way off."
+
+[body.params]
+far = 0.05
+travel = 0.6
+space = 0.5

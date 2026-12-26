@@ -1,0 +1,25 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "pad"
+styles = { electro = 1.0, breakbeat = 1.0, tribal-techno = 1.0, detroit-techno = 0.6, acid-house = 0.6 }
+why = "Saws with some of their top left on and a quicker front, for a cold room."
+bpm = 130.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = 2
+
+[body.sound]
+synth = "mph_strings"
+role = "strings"
+why = "Saws with some of their top left on and a quicker front, for a cold room."
+
+[body.params]
+attack = 0.5
+release = 1.2
+cutoff = 2600
+resonance = 0.25
+detune = 11
+vibrato = 0.0
+width = 0.9

@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { chicago-house = 1.0, jersey-garage = 0.5 }
+why = "Sixteen bars of drums, then a chord, a bass and strings in turn; the kick leaves the band alone once, and a dub of drums and bass splits the two big halves."
+bpm = 124.0
+bars = 192
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Drums", bars = [1, 16], play = ["kick", "clap", "chh", "conga"] },
+  { name = "Chords", bars = [17, 32], play = ["kick", "clap", "chh", "conga", "bass", "stabs"] },
+  { name = "Jack", bars = [33, 48], play = ["kick", "clap", "chh", "ohh", "conga", "rim", "bass", "stabs"] },
+  { name = "Strings", bars = [49, 64], play = ["kick", "clap", "chh", "ohh", "conga", "rim", "bass", "stabs", "strings"] },
+  { name = "Break", bars = [65, 80], play = ["conga", "bass", "stabs", "strings", "pad"] },
+  { name = "House", bars = [81, 112], play = ["kick", "clap", "chh", "ohh", "conga", "rim", "tamb", "tom", "bass", "stabs", "strings"] },
+  { name = "Dub", bars = [113, 128], play = ["kick", "chh", "conga", "rim", "bass"] },
+  { name = "House again", bars = [129, 160], play = ["kick", "clap", "chh", "ohh", "conga", "rim", "tamb", "tom", "bass", "stabs", "strings", "pad"] },
+  { name = "Strip", bars = [161, 176], play = ["kick", "clap", "chh", "ohh", "conga", "stabs"] },
+  { name = "Out", bars = [177, 192], play = ["kick", "clap", "chh", "conga"] },
+]

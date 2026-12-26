@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "shaker"
+styles = { dub-techno = 1.0, tribal-techno = 1.0 }
+why = "A shaker of fine sand, short and soft."
+bpm = 122.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_shaker"
+role = "shaker"
+why = "A shaker of fine sand, short and soft."
+
+[body.params]
+decay = 0.05

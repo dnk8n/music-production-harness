@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "strings"
+styles = { chicago-house = 1.0, jersey-garage = 1.0 }
+why = "One voice in octaves that steps down over the second chord, and up the next time."
+bpm = 124.0
+bars = 8
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "E4 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | D4 - - - - - - - - - - - - - - - | C4 - - - - - - - - - - - - - - - | E4 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | G4 - - - - - - - - - - - - - - - | A4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"
+chord = [0, 12]

@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "conga"
+styles = { chicago-house = 1.0, tribal-techno = 1.0, jersey-garage = 0.8 }
+why = "A conga struck near the rim: short, and in the track's key."
+bpm = 124.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_conga"
+why = "A conga struck near the rim: short, and in the track's key."
+
+[body.params]
+decay = 0.15

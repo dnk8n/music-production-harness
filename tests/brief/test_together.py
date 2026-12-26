@@ -4,11 +4,12 @@ lines that don't clash (spec/components/briefs.md: REQ-ASM-17, REQ-ASM-18)."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
-from mph.brief import together
+from mph.brief import choose, together
 from mph.brief.assembly import Assembly
 from mph.parts.registry import PRODUCTION, Part
 from tests.brief import samples
@@ -66,16 +67,16 @@ def test_a_role_is_covered_by_a_pattern_and_a_sound_that_fit() -> None:
     ring, struck = grid("bell", "ring"), sound("bell", "bronze", "mph_bell")
 
     def share(*parts: Part, **fields: Any) -> float:
-        work = samples.work(registry_of(*samples.groove(), *parts), **fields)
-        return round(together.playable(work, asks), 3)
+        known = registry_of(*samples.groove(), *parts)
+        return round(choose.playable(known, samples.brief_of(**fields), asks), 3)
 
-    some = round(2 / 3 * together.UNPLAYED, 3)
+    some = round((2 / 3) ** 2 * choose.UNPLAYED, 3)
     assert share(ring, struck) == 1
     assert share(ring) == share(struck) == some
     assert share(ring, sound("bell", "bronze", "mph_bell", styles=samples.JERSEY)) == some
     recorded = sound("bell", "temple")
     assert share(ring, recorded) == some  # synths alone, unless the brief says so
-    assert share(ring, recorded, sounds="library") == round(1 / 3 * together.UNPLAYED, 3)
+    assert share(ring, recorded, sounds="library") == round((1 / 3) ** 2 * choose.UNPLAYED, 3)
     assert share(ring, parts={"bell": "pattern/bell/ring"}) == 1
 
 
@@ -173,6 +174,17 @@ def test_a_line_counts_for_less_by_twice_the_time_it_clashes() -> None:
 
 
 @pytest.mark.req("REQ-ASM-18")
+def test_a_clash_counts_by_the_line_it_bothers_most() -> None:
+    """A pad under a bass that goes with it, and two stabs that don't."""
+    pad, bass = held("pad", "C3", chord=(0, 7)), held("bass", "C2")
+    stabs = held("stabs", "G#3", gate="x . . . . . . . x . . . . . . .")
+    assert together.clash(pad, [bass], None) == 0
+    assert together.clash(pad, [bass, stabs], None) == 1  # not two of its sixteen steps
+    assert together.clash(stabs, [bass, pad], None) == 1
+    assert counts(pad, bass, stabs) == 0
+
+
+@pytest.mark.req("REQ-ASM-18")
 def test_lines_of_one_role_or_of_one_take_dont_count_against_each_other() -> None:
     low, high = held("bass", "C3"), held("strings", "C#4")
     assert counts(low, high) == 0
@@ -207,6 +219,28 @@ def test_the_line_that_plays_first_is_drawn_first_and_once() -> None:
         (stabs,), (bass,) = played(found, "stabs"), played(found, "bass")
         pairs.add((stabs, bass))
     assert pairs == {("over-c", "on-c"), ("over-b", "on-b")}
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_line_that_cant_give_way_counts_before_it_plays() -> None:
+    """The brief's own bass, and a role's only pad, come in after the stabs do."""
+    over = [held("stabs", "C3", "over-c"), held("stabs", "C#3", "over-b")]
+    bass = [held("bass", "C2", "on-c"), held("bass", "B1", "on-b")]
+    known = [p for p in samples.groove() if p.id != "pattern/bass/rolling"]
+    plays = ["intro 8: stabs", "groove 16: kick bass stabs"]
+    asked = {"form": plays, "key": "C minor", "parts": {"bass": "pattern/bass/on-b"}}
+    for seed in SEEDS:
+        found = samples.assembled(registry_of(*known, *over, *bass), seed=seed, **asked)
+        assert played(found, "stabs") == {"over-b"}
+
+    plays = ["intro 8: stabs", "groove 16: kick pad stabs"]
+    pads = [held("pad", "C3", "ours", chord=(0, 7)), held("pad", "C#3", "theirs", chord=(0, 7))]
+    pads[1] = replace(pads[1], styles=samples.JERSEY)  # nobody would draw it here
+    for seed in SEEDS:
+        found = samples.assembled(
+            registry_of(*samples.groove(), *over, *pads), form=plays, key="C minor", seed=seed
+        )
+        assert played(found, "stabs") == {"over-c"} and played(found, "pad") == {"ours"}
 
 
 def halves(name: str, take: str, *, sides: Sequence[str] = "ab", note: str = "C4") -> list[Part]:

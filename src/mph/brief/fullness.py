@@ -9,7 +9,7 @@ where the most voices play, and says which of them nobody there plays.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from mph.bench.score import HOLD, STEPS, VELOCITY, bars_of
@@ -38,7 +38,7 @@ def thin(voices: Sequence[Voice], sections: Sequence[Section], bpm: float) -> tu
     here = sections[fullest]
     playing = [v for v in voices if fullest in v.sections]
     has = {part for v in playing for part in _gives(v, bpm)}
-    has |= {"top"} if _fine(playing) else set()
+    has |= {"top"} if moving(v.table for v in playing if v.role in TOPS) >= 1 else set()
     where = f"{here.name} (bars {here.first} to {here.last}), its fullest section"
     return tuple(f"in {where}, {words}" for part, words in MISSING.items() if part not in has)
 
@@ -69,11 +69,12 @@ def _held(line: Mapping[str, Any]) -> int:
     return longest
 
 
-def _fine(playing: Sequence[Voice]) -> bool:
-    """Whether the hats, the shaker and the like keep a bar moving between them."""
-    struck = [figures.struck(voice.table) for voice in playing if voice.role in TOPS]
+def moving(tables: Iterable[Mapping[str, Any]]) -> float:
+    """How far hats, a shaker and the like keep a bar moving between them: 1 once they
+    play on enough of its steps."""
+    struck = [figures.struck(table) for table in tables]
     bars = math.lcm(*(length for length, _ in struck))
     every = {
         start + at for length, hits in struck for start in range(0, bars, length) for at in hits
     }
-    return len(every) / bars >= FINE
+    return min(1.0, len(every) / bars / FINE)

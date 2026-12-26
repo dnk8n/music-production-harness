@@ -69,7 +69,7 @@ class Work:
     choices: dict[str, Choice | None] = field(default_factory=dict)  # and what each was
     lines: list[Part] = field(default_factory=list)  # those with notes, as the track gets them
     played: harmony.Played = field(init=False)  # the lines of each take
-    bars: int = 0  # the whole track's, once its form is laid out
+    sections: tuple[Section, ...] = ()  # the track's, once its form is laid out
     styled: float = field(init=False)  # its styles' tempo
     triplets: bool = field(init=False)  # the grid it plays on; False: sixteenths
 
@@ -78,6 +78,11 @@ class Work:
         self.styled = choose.styled_tempo(*known) if had.bpm is None else had.bpm
         self.triplets = choose.mostly_triplets(*known) if had.triplets is None else had.triplets
         self.played = harmony.by_take(self.registry.of(PATTERN))
+
+    @property
+    def bars(self) -> int:
+        """The whole track's."""
+        return self.sections[-1].last if self.sections else 0
 
     def before(self, *slot: str) -> str | None:
         """The part a slot had by its id, "" for none, or None when the track hadn't it."""

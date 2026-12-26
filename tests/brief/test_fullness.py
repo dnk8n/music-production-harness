@@ -10,7 +10,7 @@ import pytest
 from mph.brief import explain
 from mph.parts.registry import Part
 from tests.brief import samples
-from tests.brief.samples import FOUR, OFFBEATS, SIXTEENTHS, part, registry_of
+from tests.brief.samples import FOUR, OFFBEATS, SIXTEENTHS, grid, part, registry_of, sound
 
 HELD = "x" + " -" * 15
 EMPTY = " ".join("." * 16)
@@ -38,6 +38,27 @@ def test_a_beat_by_itself_is_missing_all_three() -> None:
     assert missing("groove 16: kick clap ohh") == ["floor", "middle", "top"]  # four a bar
     assert missing("groove 16: kick clap chh bass") == ["middle"]
     assert missing("groove 16: kick clap chh bass pad", pad("E3")) == []
+
+
+@pytest.mark.req("REQ-ASM-14")
+def test_a_hat_that_is_alone_on_top_is_one_that_fills_it() -> None:
+    """Upbeats alone are drawn only beside a shaker, which keeps a bar moving anyway."""
+    known = [p for p in samples.groove() if p.role != "chh" or p.kind != "pattern"]
+    known += [grid("chh", "upbeats", OFFBEATS), grid("chh", "all", SIXTEENTHS)]
+    known += [grid("ride", "beats", FOUR), sound("ride", "x", "mph_ride909")]
+    known += [grid("shaker", "all", SIXTEENTHS), sound("shaker", "x", "mph_shaker")]
+
+    def hats(plays: str) -> set[str]:
+        found = set()
+        for seed in range(1, 21):
+            track = samples.assembled(
+                registry_of(*known), form=["in 8: kick chh", plays], seed=seed
+            )
+            found |= {v.pattern.part.name for v in track.voices if v.role == "chh"}
+        return found
+
+    assert hats("groove 16: kick chh ohh bass ride") == {"all"}
+    assert hats("groove 16: kick chh ohh bass shaker") == {"all", "upbeats"}
 
 
 @pytest.mark.req("REQ-ASM-14")

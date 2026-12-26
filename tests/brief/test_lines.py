@@ -210,6 +210,21 @@ def test_notes_that_touch_slide_only_in_a_line_that_slides() -> None:
     assert touching and all(slide[n] == "S" for n in touching)
 
 
+@pytest.mark.req("REQ-ASM-12")
+def test_an_accent_slides_only_into_another() -> None:
+    """The note it slid into would drop in level."""
+    run = grid("rim", "run", "x x x x x x . . . . . . . . . .")
+    found = lines.rhythm(samples.work(registry_of(run)), LINE, [], pin=run)
+    assert found is not None
+    rest = f"{' .' * 12}"
+    four = {"notes": f"C2 D2 E2 G2{' -' * 12}", "gate": f"x x x x{rest}", "slide": f"S . . .{rest}"}
+    body = lines.played({**four, "accent": f"X X . .{rest}"}, found)
+    gate, slide, accent = (cells(body[row]) for row in ("gate", "slide", "accent"))
+    pairs = [(accent[n : n + 2], slide[n]) for n in range(63) if gate[n] == gate[n + 1] == "x"]
+    assert {" ".join(two) for two, slid in pairs if slid == "S"} == {"X X", ". .", ". X"}
+    assert {" ".join(two) for two, slid in pairs if slid != "S"} == {"X ."}
+
+
 # --- in a track --------------------------------------------------------------------------
 
 

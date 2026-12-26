@@ -1,5 +1,5 @@
 """Choosing the parts for a brief (spec/components/briefs.md: REQ-ASM-03,
-REQ-ASM-05).
+REQ-ASM-05, REQ-ASM-17).
 
 Each candidate is scored from 0 to 1: how much of the brief's blend its
 styles cover, times its stars out of five (a part nobody rated counts as a
@@ -10,10 +10,15 @@ fits only one style of a blend gets a turn now and then. Each draw has its
 own random numbers, made from the seed and what it is for, so a change to
 one slot leaves the other choices alone.
 
-A track plays on one grid, sixteenths or triplets: the one most patterns that
-fit its styles are written on. A pattern on the other is chosen only for a
-role that has nothing else, since a shaker in triplets over hats in
-sixteenths sounds like neither.
+A track plays on one grid, sixteenths or triplets: the one its styles' patterns are
+mostly written on, by the styles' weights. A pattern on the other is chosen only for
+a role that has nothing else, since a shaker in triplets over hats in sixteenths
+sounds like neither.
+
+A line's sound that only a variant with a control pushed to the end of its range
+gave is drawn when there is no other.
+
+A form counts by how much of its cast the parts can play, too.
 
 A slot no part fits gets a stand-in: the choice is made again whatever the
 parts' styles. A tag that none of them carries doesn't count. A pinned part
@@ -23,12 +28,14 @@ it stood in for one that has come since.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from mph.bench.score import TRIPLETS, bars_of
+from mph.bench.score import STANDARD_TAKES, TRIPLETS, bars_of
+from mph.brief import harmony
 from mph.brief.brief import Brief
 from mph.catalogue.licences import CLEAR
 from mph.parts.registry import (
@@ -47,6 +54,7 @@ MOST_STARS = 5
 UNRATED = 3  # the stars a part nobody rated counts as: a pass, no more (REQ-ASM-06)
 BEST_FEW = 4  # at most this many parts take turns
 CLOSE = 0.5  # those whose score is at least this share of the best
+UNPLAYED = 0.5  # what a form with a role that nobody can play counts for, at most
 OTHERS = 3  # how many of the parts it wasn't are named
 
 StarsOf = Callable[[Part], int | None]
@@ -114,23 +122,32 @@ def in_triplets(part: Part) -> bool:
     return any(len(bar) == TRIPLETS for bar in bars_of(str(rows)))
 
 
+def _its_own(registry: Registry, style: str) -> list[tuple[Part, float]]:
+    """The patterns that fit a style, and how much each says about it: the style's share
+    of all it fits. Four to the floor fits most styles, so it says little of any one."""
+    fitting = [p for p in registry.of(PATTERN) if p.fit(style) > 0]
+    return [(p, p.fit(style) / sum(p.styles.values())) for p in fitting]
+
+
 def mostly_triplets(registry: Registry, styles: Mapping[str, float]) -> bool:
-    """Whether the patterns that fit a blend are mostly in triplets, each counted
-    by how well it fits."""
-    fits = [(fit(p, styles), in_triplets(p)) for p in registry.of(PATTERN)]
-    return sum(f for f, triplets in fits if triplets) > sum(f for f, _ in fits) / 2
+    """Whether a blend plays in triplets: each style says which grid its own patterns
+    are mostly on, with its weight behind it."""
+    said = {True: 0.0, False: 0.0}
+    for style, weight in styles.items():
+        shares = {True: 0.0, False: 0.0}
+        for part, share in _its_own(registry, style):
+            shares[in_triplets(part)] += share
+        if any(shares.values()):
+            said[shares[True] > shares[False]] += weight
+    return said[True] > said[False]
 
 
 def styled_tempo(registry: Registry, styles: Mapping[str, float]) -> float:
-    """A blend's tempo: the mean tempo of the patterns that fit each style, by its
-    weight. A pattern counts for a style by the style's share of all it fits: four
-    to the floor fits most styles, so it says little about the tempo of any one."""
+    """A blend's tempo: the mean tempo of each style's own patterns, by its weight."""
     blended, weights = 0.0, 0.0
     for style, weight in styles.items():
-        fitting = [p for p in registry.of(PATTERN) if p.fit(style) > 0]
-        if fitting:
-            shares = [p.fit(style) / sum(p.styles.values()) for p in fitting]
-            mean = sum(s * p.bpm for s, p in zip(shares, fitting, strict=True)) / sum(shares)
+        if own := _its_own(registry, style):
+            mean = sum(share * p.bpm for p, share in own) / sum(share for _, share in own)
             blended += weight * mean
             weights += weight
     return round(blended / weights, 3) if weights else DEFAULT_BPM
@@ -142,8 +159,18 @@ def on_grid(found: Sequence[Part], *, triplets: bool) -> list[Part]:
 
 
 def sounds(registry: Registry, role: str, brief: Brief) -> list[Part]:
-    """The sounds that could play a role, of those the brief allows."""
-    return [p for p in registry.of(SOUND, role) if allowed(brief, p)]
+    """The sounds that could play a role, of those the brief allows. One that only a
+    declared variant's take gave stands back for a line's others: a control pushed to
+    the end of its range needn't answer an accent, and a track's sounds must."""
+    found = [p for p in registry.of(SOUND, role) if allowed(brief, p)]
+    if any(harmony.pitched(p.body) for p in registry.of(PATTERN, role)):
+        return [p for p in found if not _pushed(p)] or found
+    return found
+
+
+def _pushed(part: Part) -> bool:
+    """Whether every take a part came from is of a variant its score declares."""
+    return bool(part.sources) and all(s.variant not in STANDARD_TAKES for s in part.sources)
 
 
 def carried(parts: Iterable[Part], tags: Iterable[str]) -> tuple[str, ...]:
@@ -214,11 +241,44 @@ def choose(
 
 def _drawn(ranked: Sequence[Scored], draw: random.Random) -> Scored:
     """One of the best few, each as likely as its score."""
-    best = ranked[0].score
-    few = [s for s in ranked[:BEST_FEW] if s.score >= CLOSE * best]
-    return draw.choices(few, weights=[s.score for s in few])[0] if best > 0 else few[0]
+    few = _few(ranked)
+    return draw.choices(few, weights=[s.score for s in few])[0] if few[0].score > 0 else few[0]
+
+
+def _few(ranked: Sequence[Scored]) -> list[Scored]:
+    """The best few, those the seed draws from."""
+    return [s for s in ranked[:BEST_FEW] if s.score >= CLOSE * ranked[0].score]
 
 
 def pinned(part: Part, stars_of: StarsOf = recorded_stars) -> Choice:
     """A part the brief pins, taken as it is."""
     return Choice(part, 1.0, stars_of(part), pinned=True)
+
+
+# --- a form (REQ-ASM-17) -------------------------------------------------------------------
+
+
+def forms(registry: Registry, brief: Brief, stars_of: StarsOf = recorded_stars) -> list[Part]:
+    """The forms that fit a brief's styles and that some seed would draw for it."""
+    found = registry.of(FORM)
+    tags = carried(found, brief.tags.get(FORM, ()))
+    worth = functools.partial(playable, registry, brief)
+    return [s.part for s in _few(_scored(found, brief.styles, tags, stars_of, worth))]
+
+
+def playable(registry: Registry, brief: Brief, form: Part) -> float:
+    """How much of a form's cast the parts can play, from 0 to 1. The more of it they
+    can't, the faster it counts for less."""
+    roles, triplets = form.roles(), mostly_triplets(registry, brief.styles)
+    share = sum(_covered(registry, brief, role, triplets) for role in roles) / len(roles)
+    return 1.0 if share == 1 else share**2 * UNPLAYED
+
+
+def _covered(registry: Registry, brief: Brief, role: str, triplets: bool) -> bool:
+    """Whether a pattern on the track's grid and a sound that the brief allows fit its
+    styles for a role."""
+    if any(role == key.rpartition(".")[2] for key in brief.parts):
+        return True
+    written = on_grid(patterns(registry, role), triplets=triplets)
+    kinds = (written, sounds(registry, role, brief))
+    return all(any(fit(part, brief.styles) > 0 for part in found) for found in kinds)

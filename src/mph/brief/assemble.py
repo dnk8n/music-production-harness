@@ -27,7 +27,6 @@ from mph.brief import (
     harmony,
     knobs,
     mixdown,
-    together,
     voices,
 )
 from mph.brief.assembly import (
@@ -142,7 +141,7 @@ def _form(work: Work, bpm: float) -> tuple[Choice | None, tuple[Section, ...]]:
         sections = forms.of_part(form.part)
     if brief.length is not None:
         sections = forms.fitted(sections, forms.bars_of(brief.length, bpm))
-    work.bars = sections[-1].last
+    work.sections = sections
     for key in dict.fromkeys((*brief.parts, *brief.tags)):
         if key not in (MIX, FORM):
             _unplayed(work, sections, key)
@@ -188,7 +187,10 @@ def _form_part(work: Work) -> Choice | None:
         return choose.pinned(part, work.stars_of)
     tags = work.tagged(FORM, brief.tags.get(FORM, ()))
     found = work.draw(
-        work.registry.of(FORM), FORM, tags=tags, worth=lambda form: together.playable(work, form)
+        work.registry.of(FORM),
+        FORM,
+        tags=tags,
+        worth=lambda form: choose.playable(work.registry, brief, form),
     )
     if found is None:
         work.gap("there is no form part at all", f"{forms.FALLBACK[0]!r} stands in")

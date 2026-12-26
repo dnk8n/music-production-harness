@@ -77,10 +77,12 @@ def check(
     *,
     has_sound: Callable[[str], bool] | None,
     installed: Callable[[str], bool],
+    stars_of: choose.StarsOf = choose.recorded_stars,
 ) -> Checked:
     """The brief's gaps. ``has_sound`` says whether the catalogue has a sound by
-    its hash (None: there is no catalogue yet); ``installed`` whether an engine is."""
-    found = _forms(brief, registry)
+    its hash (None: there is no catalogue yet); ``installed`` whether an engine is;
+    ``stars_of`` what a part is rated now."""
+    found = _forms(brief, registry, stars_of)
     roles = sorted(_form_roles(brief, found) | _pinned_roles(brief))
     gaps = [
         *_nothing_to_play(registry),
@@ -176,15 +178,15 @@ def _styles(brief: Brief, registry: Registry) -> Iterable[Gap]:
             )
 
 
-def _forms(brief: Brief, registry: Registry) -> list[Part]:
-    """The form parts the brief could take: the one it pins, or those that fit its
-    styles. A form written out in the brief asks for no parts."""
+def _forms(brief: Brief, registry: Registry, stars_of: choose.StarsOf) -> list[Part]:
+    """The form parts the brief could take: the one it pins, or those a seed would
+    draw. A form written out in the brief asks for no parts."""
     if brief.form_part:
         found = registry.get(brief.form_part)
         return [found] if found is not None and found.kind == FORM else []
     if brief.form is not None:
         return []
-    return [f for f in registry.of(FORM) if any(f.fit(s) > 0 for s in brief.styles)]
+    return choose.forms(registry, brief, stars_of)
 
 
 def _form(brief: Brief, forms: list[Part]) -> Iterable[Gap]:

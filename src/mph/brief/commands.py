@@ -140,6 +140,7 @@ def _checked(cfg: Config, ctx: Context, folder: Path, parts: registry.Registry) 
         parts,
         has_sound=_catalogue(cfg),
         installed=lambda engine: _installed(ctx, engine),
+        stars_of=_stars(cfg),
     )
 
 

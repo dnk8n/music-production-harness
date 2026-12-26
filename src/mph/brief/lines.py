@@ -31,7 +31,7 @@ from mph.parts.registry import Part
 
 KICK, RHYTHM = "kick", "rhythm"
 PHRASE = 4  # bars
-REST, SLIDE = ".", "S"
+REST, SLIDE, ACCENT = ".", "S", "X"
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,9 +160,10 @@ def played(line: Mapping[str, Any], rhythm: Rhythm) -> dict[str, Any]:
     starts = sorted(placed)
     for start, following in zip(starts, [*starts[1:], starts[0] + length], strict=True):
         note, slides = placed[start]
+        falls = note.accent == ACCENT != placed[following % length][0].accent
         rows["notes"][start], rows["gate"][start] = note.pitch, "x"
         rows["accent"][start] = note.accent
-        rows["slide"][start] = SLIDE if slides else REST
+        rows["slide"][start] = SLIDE if slides and not falls else REST
         for held in range(start + 1, following - 1):
             rows["gate"][held % length] = HOLD
     return {**line, **{name: _row(cells) for name, cells in rows.items() if name in line}}

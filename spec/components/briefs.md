@@ -94,8 +94,9 @@ that fits its styles, a form
 or a mix that fits none of its styles, a tag no part of its role carries, a
 pinned part that doesn't exist, two pinned patterns or two pinned sounds for
 one role, a source the catalogue hasn't got, an engine
-that isn't installed. The roles are those its form names, written out or in
-a form part, and those it pins. Each gap says what would fill it. It calls
+that isn't installed. The roles are those it pins, and those of its form: the one
+it writes out or names, or else each that a seed would draw for it (REQ-ASM-03,
+REQ-ASM-17). Each gap says what would fill it. It calls
 no model, makes no network request and writes nothing, and it exits non-zero
 only when the brief can't be assembled at all: it breaks the schema, a pinned
 part doesn't exist, is of another kind or role (but for a drum's pattern
@@ -109,7 +110,9 @@ to the bar, so a brief's meter is 4/4.
   and a gap found early costs nothing. For a genre mph doesn't know, the list is
   what there is to make (REQ-BRF-06): in a dry run with forest psytrance it named
   the style and the mix, and none of the 14 patterns and sounds that stood in
-  (2026-12-26).
+  (2026-12-26). A form that no seed draws asks nothing of the parts: with one for
+  each of twelve styles, looking at every form that fits a little listed gaps for 43
+  of the 66 pairs of them, and none of those tracks missed anything (2026-12-26).
 - **Verify:** test
 
 ### REQ-BRF-04: Three levels
@@ -331,8 +334,8 @@ with synths alone: a mix made for production fits it, and so do a pattern and
 a synthesised sound for every role its forms name. A brief of two lines in that
 style, whatever its seed, assembles with nothing left out, no stand-in
 (REQ-ASM-05) and a full section that is full (REQ-ASM-14). All it may be told is
-that it is close to a take Dean knows (REQ-ASM-12). parts/README.md lists the
-styles.
+that it is close to a take Dean knows (REQ-ASM-12). So does a blend of any two of
+them. parts/README.md lists the styles.
 
 What Dean's takes don't cover is written at level 3, from research that names
 its sources (docs/research/): how each style is laid out, what its bass and
@@ -405,9 +408,13 @@ For each slot the candidates are the parts of the right kind, role and
 meter, with the sounds the brief allows, on the track's grid. A brief whose
 `sounds` is `free` allows synths, and recordings whose part says they are CC0,
 public domain or CC-BY (REQ-CAT-07). A track plays
-on one grid, sixteenths or triplets: the one most of the patterns that fit
-its styles are written on (REQ-BEN-13). A role that has nothing on it keeps
-the other. Each candidate has a score from 0 to 1, three things multiplied:
+on one grid, sixteenths or triplets (REQ-BEN-13): each style says the one that most
+of its patterns are written on, each counted by the style's share of all it fits, and
+the brief's weights decide. A role that has nothing on it keeps
+the other. A line's sound that only a declared variant's take gave (REQ-BEN-07),
+such as the 303 with its cutoff pushed to one end of its range (BM-BASS-01), is a
+candidate only when there is no other. Each candidate has a score from 0 to 1,
+three things multiplied:
 - how much of the brief's blend its styles cover, each style counted up to
   its weight in the brief;
 - its stars out of five: the best of the standing ratings in the catalogue
@@ -425,9 +432,10 @@ that fit equally well take turns, and a part that fits only one of two
 styles gets a turn now and then. Each draw has random numbers of its own,
 made from the seed and the slot, so a change to one slot leaves the others
 as they were. A pinned part is taken as it is. A form is chosen the same
-way, when the brief names none. Three things count for more than styles, stars
-and tags: a form that the parts can play (REQ-ASM-17), a mix with a place for
-the voices there are, and lines that go together (REQ-ASM-18).
+way, when the brief names none. Four things count besides styles, stars and tags: a
+form that the parts can play (REQ-ASM-17), a mix with a place for the voices there
+are, lines that go together (REQ-ASM-18), and a hat that fills the top where it is
+alone there (REQ-ASM-14).
 
 At level 1 mph's own methods may also vary a part (statistics or
 evolutionary search over its notes, seeded, scored against the measurements
@@ -439,7 +447,11 @@ gives a bass line a rhythm of its own (REQ-ASM-12).
   blend a part covers puts one from a take in the brief's own blend level
   with one that fits every style of it. With no rule on the grid, 2 of 12
   seeds of the first two-style brief drew a shaker in triplets over hats in
-  sixteenths (2026-12-22).
+  sixteenths (2026-12-22). With the grid that most patterns of the whole blend are
+  on, a track three fifths West African and two fifths breakbeat took breakbeat's
+  sixteenths and played West Africa's drums over them in triplets. A variant that pushes a control isn't held to accents
+  that sound brighter, and a track is: one acid house brief in four drew a 303
+  too open to answer an accent, and failed its checks (2026-12-26).
 - **Verify:** test
 
 ### REQ-ASM-04: Explain the choices
@@ -637,7 +649,8 @@ track is closest to.
 - **The notes:** each bar of the line keeps its own notes, so a chord stays
   in its bar. A note rings until a sixteenth before the next. In a line that
   slides, a note that slid leads into the next one from the sixteenth before
-  it, and notes that touch slide.
+  it, and notes that touch slide, but for an accent into a note without one: the
+  slid note would drop in level (BM-BASS-01).
 - **Pins:** a line that the brief pins plays as it was written. A drum's
   pattern pinned to a bass line, such as `bass = "pattern/clave/bm-drum-08"`,
   is the rhythm it plays in.
@@ -709,14 +722,17 @@ which of them nobody there plays:
   eight steps of a bar or more, or a played loop of one.
 
 It says so after the gaps (REQ-ASM-05), with what would fill it, and assembles
-the track all the same.
+the track all the same. Where the form leaves the top to hats and a ride, with no
+shaker or tambourine, a closed hat is drawn for it: one that plays on fewer than eight
+steps of a bar counts for less (REQ-ASM-03), by the square of its share of them.
 - **Why:** Dean, 2026-12-23: the tracks "sound cold, one dimensional and empty
   even though the beat is good". Between its hits, Acid clave's second version
   fell 23 dB, averaged over the octaves from 60 Hz up, where both remixes, which
   Dean loves, and a record Dean plays fall 15 to 17: it had drums and a 303, and
   nothing held (docs/research/warmth-and-depth.md). No mix or master puts back what
   nobody plays, and a brief can miss it at level 1, where no one listens before Dean
-  does.
+  does. Of 396 tracks of two styles, 13 had a closed hat that played only between the
+  beats and nothing finer beside it (2026-12-26).
 - **Verify:** test
 
 ### REQ-ASM-15: A mix moves with the track's sections
@@ -772,24 +788,28 @@ part again, as another seed does.
 - **Verify:** test
 
 ### REQ-ASM-17: A form and a mix that the parts can fill
-A form counts in full (REQ-ASM-03) when every role it names has a pattern and a
-sound that fit the brief's styles, of the sounds it allows, or a part the brief
-pins. One with a role that nothing fits counts for half the share of its roles
-that are covered, so it plays only when no other comes near. A mix counts by the
-share of the track's roles that it has a strip for.
+A form counts in full (REQ-ASM-03) when every role it names has a pattern on the
+track's grid and a sound that fit the brief's styles, of the sounds it allows, or a
+part the brief pins. One with a role that nothing fits counts for half the square of the share of
+its roles that are covered, so it plays only when no other comes near. A mix counts
+by the share of the track's roles that it has a strip for.
 - **Why:** a form is a cast as much as a plan. Acid clave's asks for a saxophone, a
   singer and a cello, which a brief for synths alone could only leave out or
-  fake. The mix that Dean picked "for the production sound" is a duck and not one
+  fake: at half the share itself, one brief in five for electro and acid house
+  still drew it, with 16 of its 31 roles missing. The mix that Dean picked "for the
+  production sound" is a duck and not one
   strip, since its take was a kick and a pad: a two-line brief for Detroit techno
   drew it for thirteen voices, and none of them had a place (2026-12-26).
 - **Verify:** test
 
 ### REQ-ASM-18: Lines that go together
-The lines of a track are drawn in the order it first plays them. Each counts for
-less the more it clashes with those before it, of other roles, once all of them
-are in one key (REQ-ASM-09): twice the share of the time they sound together in
-which a note of one is a semitone above a lower note of another, whatever the
-octave. A minor chord's own third over its ninth is no clash, as long as its root
+The lines of a track are drawn in the order it first plays them. Those that can't give
+way, since the brief pins them or nothing else fits their role, count as there from
+the start. Each line counts for less the more it clashes with those there already, of
+other roles, once all of them are in one key (REQ-ASM-09): twice the share of the
+time they sound together in which a note of one is a semitone above a lower note of
+another, whatever the octave. That share is taken with all of them and with each, and
+the largest counts. A minor chord's own third over its ninth is no clash, as long as its root
 sounds below them. So of two lines that fit equally well, one that clashes for a
 quarter of the time is drawn half as often, and one that does for half of it only
 when there is nothing else. Lines that one take played together don't count
@@ -806,7 +826,10 @@ those does.
   more than 30% of the time they share, such as Acid clave's A flat chord over a
   pad that holds C minor (2026-12-26). A semitone above a lower note is the one
   interval that sounds wrong in every key and in every style here; the ninth
-  under a minor third is what makes a house chord sound like one.
+  under a minor third is what makes a house chord sound like one. Of 396 tracks of two
+  styles, 8 still had stabs that clashed for up to half their time, with the only pad
+  that fitted, drawn after them. A pad that rubs against every other stab does so for
+  little of its own time, so its share alone said nothing (2026-12-26).
 - **Verify:** test
 
 ## Later in #79

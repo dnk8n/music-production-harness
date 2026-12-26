@@ -1,11 +1,12 @@
 """Whether the parts of a track go together (spec/components/briefs.md:
-REQ-ASM-17, REQ-ASM-18).
+REQ-ASM-14, REQ-ASM-17, REQ-ASM-18).
 
-``choose.py`` scores a part by what is true of it alone: its styles, its stars
-and its tags. This says how it goes with the rest of the track, from 0 to 1. A
-form counts by the roles that the parts can play (``playable``), a mix by the
-voices it has a place for (``mixes``), and a line by how little it clashes with
-the lines chosen before it (``line``).
+``choose.py`` scores a part by its styles, its stars and its tags, and a form by
+how much of its cast the parts can play. This says how a part goes with the rest
+of the track, from 0 to 1: a mix counts by the voices it has a place for
+(``mixes``), a line by how little it clashes with the lines chosen before it and
+those that are bound to come (``line``, ``standing``), and a closed hat that is alone
+on top by how it keeps a bar moving (``hat``).
 
 Two notes clash when one is a semitone above a lower one, whatever the octave
 between them. A minor chord's ninth and third are the exception, with their
@@ -16,38 +17,23 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 
 from mph.bench.score import HOLD, VELOCITY, bars_of
-from mph.brief import choose, harmony
+from mph.brief import choose, forms, fullness, harmony
 from mph.brief.assembly import Work
 from mph.brief.harmony import OCTAVE, Played
 from mph.parts.registry import PATTERN, Part
 
 HALF = re.compile(r"_[ab]$")  # strings_a and strings_b are two halves of one part
-UNPLAYED = 0.5  # what a form with a role that nobody can play counts for, at most
+HAT = "chh"
+SPARSE = frozenset({HAT, "ohh", "ride"})  # those that mostly play four times a bar
 RUB, NINTH = 1, 2  # semitones: above a lower note, and of a chord's ninth above its root
 
 Heard = Sequence[frozenset[int]]  # the notes that sound in each sixteenth
 
 
-# --- a form and a mix --------------------------------------------------------------------
-
-
-def playable(work: Work, form: Part) -> float:
-    """How much of a form's cast the parts can play."""
-    roles = form.roles()
-    share = sum(_covered(work, role) for role in roles) / len(roles)
-    return share if share == 1 else share * UNPLAYED
-
-
-def _covered(work: Work, role: str) -> bool:
-    """Whether a pattern and a sound that the brief allows fit its styles for a role."""
-    if any(role == key.rpartition(".")[2] for key in work.brief.parts):
-        return True
-    known, styles = work.registry, work.brief.styles
-    kinds = (choose.patterns(known, role), choose.sounds(known, role, work.brief))
-    return all(any(choose.fit(part, styles) > 0 for part in found) for found in kinds)
+# --- a mix -------------------------------------------------------------------------------
 
 
 def mixes(mix: Part, roles: Collection[str]) -> float:
@@ -56,6 +42,25 @@ def mixes(mix: Part, roles: Collection[str]) -> float:
 
 
 # --- lines -------------------------------------------------------------------------------
+
+
+def standing(work: Work) -> Iterator[Part]:
+    """The lines that can't give way to others: those the brief pins, and a role's only
+    one."""
+    for role in dict.fromkeys(role for section in work.sections for role in section.roles):
+        ids = [i for key, pins in work.brief.parts.items() if _role(key) == role for i in pins]
+        pinned = [p for i in ids if (p := work.registry.get(i)) is not None and p.kind == PATTERN]
+        fitting = [p for p in _written(work, role) if choose.fit(p, work.brief.styles) > 0]
+        only = fitting if len(fitting) == 1 else []
+        yield from (p for p in pinned or only if harmony.pitched(p.body))
+
+
+def _role(key: str) -> str:
+    return key.rpartition(".")[2]
+
+
+def _written(work: Work, role: str) -> list[Part]:
+    return choose.on_grid(choose.patterns(work.registry, role), triplets=work.triplets)
 
 
 def line(work: Work, part: Part) -> float:
@@ -71,6 +76,15 @@ def _beside(work: Work, part: Part) -> float:
     if not others or not harmony.pitched(part.body):
         return 1.0
     return max(0.0, 1 - 2 * clash(part, others, work.brief.key, work.played))
+
+
+def hat(work: Work, part: Part) -> float:
+    """How well a closed hat keeps a bar moving by itself, in a track whose fullest
+    section has no shaker or the like to do it (REQ-ASM-14)."""
+    if part.role != HAT or not work.sections:
+        return 1.0
+    beside = set(work.sections[forms.fullest(work.sections)].roles) & fullness.TOPS
+    return 1.0 if beside - SPARSE else fullness.moving([part.body]) ** 2
 
 
 def with_its_half(work: Work, role: str, candidates: Sequence[Part]) -> list[Part]:
@@ -96,9 +110,14 @@ def clash(
     part: Part, others: Sequence[Part], key: str | None, played: Played | None = None
 ) -> float:
     """The share of the time a line sounds together with others, all in one key, in
-    which it clashes with one of them."""
+    which it clashes with one of them. It is the most that any of them has it, too: a
+    pad that rubs against every stab does so for little of its own time."""
     moves = harmony.of(key, [*others, part], played).moves
     mine, *theirs = (_heard(p, moves.get(p.id, 0)) for p in (part, *others))
+    return max(_rubbing(mine, found) for found in (theirs, *([one] for one in theirs)))
+
+
+def _rubbing(mine: Heard, theirs: Sequence[Heard]) -> float:
     together = rubbed = 0
     for step in range(math.lcm(len(mine), *map(len, theirs))):
         notes = mine[step % len(mine)]

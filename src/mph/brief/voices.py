@@ -74,6 +74,7 @@ class Slot:
 
 
 def slots(work: Work, sections: Sequence[Section]) -> list[Slot]:
+    work.lines += together.standing(work)
     found = [_slot(work, n, s, role) for n, s in enumerate(sections) for role in s.roles]
     kept = [slot for slot in found if slot is not None]
     turned = {s.role for s in kept if any(not isinstance(knob, float) for _, knob in s.knobs)}
@@ -150,7 +151,11 @@ def _pick(
         found = choose.on_grid(choose.patterns(work.registry, role), triplets=work.triplets)
         candidates = together.with_its_half(work, role, found)
         drawn = work.draw(
-            candidates, kind, role, tags=tags, worth=lambda part: together.line(work, part)
+            candidates,
+            kind,
+            role,
+            tags=tags,
+            worth=lambda part: together.line(work, part) * together.hat(work, part),
         )
     else:
         candidates = choose.sounds(work.registry, role, work.brief)

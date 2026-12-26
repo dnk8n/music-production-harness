@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import socket
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ from mph.components import Context
 from mph.parts import registry
 from mph.platform_info import Host
 from tests.fakes import FakeRunner
-from tests.parts.samples import write_parts
+from tests.parts.samples import PARTS, write_parts
 
 HASH = "cd" * 32
 SC_ON_PATH = {"sclang": "/usr/bin/sclang", "scsynth": "/usr/bin/scsynth"}
@@ -290,6 +291,30 @@ def test_a_written_out_form_asks_for_its_roles_and_no_form_part(tmp_path: Path) 
     groove = checked(tmp_path / "b", text.format("groove 32"))
     assert groove.roles == ("bass", "chh", "clap", "kick", "ohh")
     assert "no pattern for ohh in 4/4" in [g.what for g in groove.gaps]
+
+
+@pytest.mark.req("REQ-BRF-03")
+@pytest.mark.req("REQ-ASM-17")
+def test_only_a_form_that_a_seed_would_draw_asks_for_its_roles(tmp_path: Path) -> None:
+    sections = '[body]\nsections = [{ name = "A", bars = [1, 32], play = ["kick", "sax", "vox"] }]'
+    longer = PARTS["form/detroit-techno/short"].partition("[body]")[0] + sections
+    short, parts = "form/detroit-techno/short", {**PARTS, "form/detroit-techno/cast": longer}
+    known = registry.discover(root=write_parts(tmp_path / "parts", parts))
+
+    def found(text: str, *, without: str = "") -> check.Checked:
+        left = registry.Registry({i: p for i, p in known.parts.items() if i != without})
+        asked = brief.parse(
+            "x", tomllib.loads(f"level = 1\nstyles = {{ detroit-techno = 1 }}{text}")
+        )
+        return check.check(asked, left, has_sound=None, installed=lambda _: True)
+
+    assert (found("").forms, found("").gaps) == ((short,), ())
+    for asks in (found('\nform = "form/detroit-techno/cast"'), found("", without=short)):
+        assert asks.forms == ("form/detroit-techno/cast",)
+        assert [g.what for g in asks.gaps if g.what.startswith("no pattern")] == [
+            "no pattern for sax in 4/4",
+            "no pattern for vox in 4/4",
+        ]
 
 
 @pytest.mark.req("REQ-BRF-03")

@@ -9,8 +9,8 @@ made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79
 [body]
 sections = [
   { name = "Kick", bars = [1, 16], play = ["kick", "chh"] },
-  { name = "Line", bars = [17, 32], play = ["kick", "chh", "rim", "bass"] },
-  { name = "Machine", bars = [33, 64], play = ["kick", "clap", "chh", "ohh", "rim", "bass", "stabs"] },
+  { name = "Line", bars = [17, 32], play = ["kick", "chh", "ohh", "rim", "bass"] },
+  { name = "Machine", bars = [33, 64], play = ["kick", "clap", "chh", "ohh", "rim", "shaker", "bass", "stabs"] },
   { name = "Night", bars = [65, 80], play = ["bass", "stabs", "strings"] },
   { name = "Machine soul", bars = [81, 128], play = ["kick", "clap", "chh", "ohh", "rim", "ride", "shaker", "bass", "stabs", "strings"] },
   { name = "Bare", bars = [129, 136], play = ["kick", "bass"] },

@@ -13,7 +13,7 @@ role = "hat"
 why = "A closed hat that is nearly only air."
 
 [body.params]
-decay = 0.03
+decay = 0.05
 metal = 0.25
 tone = 10500
 low = 7000

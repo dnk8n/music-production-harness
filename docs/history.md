@@ -591,6 +591,13 @@ own, came out 4 dB too loud in every other mix (REQ-ASM-09). And Dean's pump, 24
 too weak to hear in 6 Detroit tracks of 16: it ducked only what it had ducked in the remix, so
 it takes along new lines, and what keeps time over the hats (REQ-ASM-11).
 
+**Passing isn't sounding good.** With every check passed, the report called tribal techno
+and a blend "empty", by the measure made when Dean heard Acid clave as cold (REQ-MST-11). The
+blend had five voices of twelve that its mix knew nothing of, dry and in the middle, so a role
+without a strip now borrows one from another mix (REQ-ASM-11). And the forms held their hats
+and rides back too long: beside the free remix, whose ride comes in at bar 9, there was silence
+between the hits. They come in earlier now, and ring longer.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

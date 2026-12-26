@@ -202,6 +202,8 @@ draws from the best few, and the better a part scores the more often it is
 drawn. `fitted` says what mph did to make the parts play as one: moved to the
 key, played loosely instead of on the grid, set to the level such a drum should
 have, or a control of the mix held still.
+A `strip` line, which a blend may have, says that the track's mix had no place for that
+voice, and which mix lent it one.
 
 A bass line gets one more part, its rhythm, so your track doesn't sound like
 the one its notes came from: mph plays them, in their order, where a drum

@@ -13,5 +13,5 @@ role = "hat"
 why = "mph's 909 closed hat, tight and a little metallic."
 
 [body.params]
-decay = 0.045
+decay = 0.07
 metal = 0.45

@@ -112,6 +112,8 @@ both words. Each says its `styles` (the genre's name, `1.0`; a neighbour less), 
    twice, and an end that undoes the start. Its fullest section needs a floor (a line
    under C3), a middle (something held for half a bar or longer) and a top (hats, a
    shaker or a ride on eight steps of the bar), or it will sound empty (REQ-ASM-14).
+   The intro may be dry, but from the second or third block on let something ring
+   between the hits: open hats, a ride, an echo on the chords.
 2. **A pattern and a sound for each role.** Where a plain one will do, such as four to
    the floor, pin one of mph's in the brief instead: `kick = "pattern/kick/bm-ltdj-05"`
    under `[parts]`. One of each makes one track. If they'd like more tracks in the

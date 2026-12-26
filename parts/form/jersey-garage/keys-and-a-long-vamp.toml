@@ -9,10 +9,10 @@ made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79
 [body]
 sections = [
   { name = "Drums", bars = [1, 16], play = ["kick", "clap", "chh", "shaker"] },
-  { name = "Keys", bars = [17, 32], play = ["kick", "clap", "chh", "shaker", "stabs"] },
+  { name = "Keys", bars = [17, 32], play = ["kick", "clap", "chh", "ohh", "shaker", "stabs"] },
   { name = "Verse", bars = [33, 64], play = ["kick", "clap", "chh", "ohh", "shaker", "bass", "stabs"] },
   { name = "Hook", bars = [65, 80], play = ["kick", "clap", "chh", "ohh", "shaker", "tamb", "bass", "stabs", "strings"] },
-  { name = "Dub", bars = [81, 96], play = ["kick", "rim", "chh", "shaker", "bass"] },
+  { name = "Dub", bars = [81, 96], play = ["kick", "rim", "chh", "ohh", "shaker", "bass"] },
   { name = "Breakdown", bars = [97, 112], play = ["shaker", "stabs", "strings", "pad"] },
   { name = "Hook again", bars = [113, 144], play = ["kick", "clap", "chh", "ohh", "rim", "shaker", "tamb", "tom", "bass", "stabs", "strings"] },
   { name = "Vamp", bars = [145, 176], play = ["kick", "clap", "chh", "ohh", "rim", "shaker", "tamb", "bass", "stabs"] },

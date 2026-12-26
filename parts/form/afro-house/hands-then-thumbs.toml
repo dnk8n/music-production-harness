@@ -10,9 +10,9 @@ made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79
 sections = [
   { name = "Hands", bars = [1, 32], play = ["kick", "shaker", "conga", "clave"] },
   { name = "Ground", bars = [33, 48], play = ["kick", "clap", "shaker", "conga", "clave", "bass"] },
-  { name = "Thumbs", bars = [49, 80], play = ["kick", "clap", "ohh", "shaker", "conga", "clave", "bass", "kalimba"] },
+  { name = "Thumbs", bars = [49, 80], play = ["kick", "clap", "chh", "ohh", "shaker", "conga", "clave", "bass", "kalimba"] },
   { name = "Night", bars = [81, 104], play = ["shaker", "conga", "kalimba", "pad"] },
   { name = "Fire", bars = [105, 152], play = ["kick", "clap", "chh", "ohh", "shaker", "conga", "clave", "tom", "bell", "bass", "kalimba", "pad"] },
-  { name = "Thumbs again", bars = [153, 176], play = ["kick", "clap", "shaker", "conga", "clave", "bass", "kalimba"] },
+  { name = "Thumbs again", bars = [153, 176], play = ["kick", "clap", "chh", "shaker", "conga", "clave", "bass", "kalimba", "pad"] },
   { name = "Hands again", bars = [177, 200], play = ["kick", "shaker", "conga", "clave"] },
 ]

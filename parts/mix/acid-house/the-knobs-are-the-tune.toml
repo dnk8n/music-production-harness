@@ -39,7 +39,7 @@ highpass = 350
 pan = 0.12
 
 [body.voices.chh.mix.send]
-room = -18
+room = -14
 
 [body.voices.chh.automate]
 level = [[1, -8], [17, 0], [201, 0]]
@@ -50,7 +50,7 @@ highpass = 400
 pan = -0.15
 
 [body.voices.ohh.mix.send]
-room = -18
+room = -15
 
 
 [body.voices.ride.mix]
@@ -58,7 +58,7 @@ highpass = 500
 pan = 0.25
 
 [body.voices.ride.mix.send]
-room = -18
+room = -15
 
 
 [body.voices.rim.mix]
@@ -129,8 +129,8 @@ highpass = 220
 pan = 0.12
 
 [body.voices.stabs.mix.send]
-echo = -10
-hall = -14
+echo = -8
+hall = -13
 
 
 [body.voices.strings.mix]
@@ -166,7 +166,7 @@ decay_s = 0.7
 damping = 6500
 predelay_ms = 8
 highpass = 220
-level = -3
+level = -2
 
 [body.sends.hall]
 kind = "reverb"

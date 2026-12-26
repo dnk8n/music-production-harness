@@ -10,10 +10,10 @@ made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79
 sections = [
   { name = "Skins", bars = [1, 16], play = ["tom", "conga", "shaker"] },
   { name = "Floor", bars = [17, 48], play = ["kick", "tom", "conga", "shaker", "chh"] },
-  { name = "Pulse", bars = [49, 80], play = ["kick", "tom", "conga", "shaker", "chh", "rim", "sub"] },
-  { name = "Lift", bars = [81, 96], play = ["kick", "tom", "conga", "shaker", "chh", "ohh", "rim", "ride", "sub"] },
-  { name = "Trance", bars = [97, 112], play = ["tom", "conga", "shaker", "pad"] },
+  { name = "Pulse", bars = [49, 80], play = ["kick", "tom", "conga", "shaker", "chh", "rim", "sub", "pad"] },
+  { name = "Lift", bars = [81, 96], play = ["kick", "tom", "conga", "shaker", "chh", "ohh", "rim", "ride", "sub", "pad"] },
+  { name = "Trance", bars = [97, 112], play = ["tom", "conga", "shaker", "ride", "pad"] },
   { name = "Fire", bars = [113, 168], play = ["kick", "clap", "tom", "conga", "shaker", "chh", "ohh", "rim", "ride", "sub", "pad"] },
-  { name = "Pulse again", bars = [169, 192], play = ["kick", "tom", "conga", "shaker", "chh", "sub"] },
+  { name = "Pulse again", bars = [169, 192], play = ["kick", "tom", "conga", "shaker", "chh", "ride", "sub"] },
   { name = "Skins again", bars = [193, 208], play = ["kick", "tom", "conga", "shaker"] },
 ]

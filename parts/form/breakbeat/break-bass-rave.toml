@@ -10,11 +10,11 @@ made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79
 sections = [
   { name = "Break", bars = [1, 16], play = ["break", "chh"] },
   { name = "Bass", bars = [17, 32], play = ["break", "chh", "sub"] },
-  { name = "Stabs", bars = [33, 64], play = ["break", "kick", "chh", "sub", "stabs"] },
+  { name = "Stabs", bars = [33, 64], play = ["break", "kick", "chh", "ohh", "sub", "stabs"] },
   { name = "Strings", bars = [65, 80], play = ["stabs", "strings", "pad"] },
   { name = "Both", bars = [81, 112], play = ["break", "kick", "chh", "ride", "sub", "stabs", "strings"] },
   { name = "Hush", bars = [113, 120], play = ["sub", "strings"] },
   { name = "Rave", bars = [121, 152], play = ["break", "kick", "chh", "ohh", "ride", "tom", "sub", "stabs", "strings"] },
-  { name = "Bass again", bars = [153, 168], play = ["break", "kick", "chh", "sub"] },
+  { name = "Bass again", bars = [153, 168], play = ["break", "kick", "chh", "ride", "sub"] },
   { name = "Out", bars = [169, 176], play = ["break", "chh"] },
 ]

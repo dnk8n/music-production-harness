@@ -84,6 +84,17 @@ from the thread".
   2026-12-13 the free remix took about 3 minutes from the clone to the file
   in Documents, Python's packages included.
 - The Lua tests need `luajit` (`brew install luajit`).
+- With rtk on the Mac, a Remote Control session in the checkout reads short
+  test, lint and `git status` output (REQ-PRC-09). Dean chose to try it in
+  cloud threads first (2026-12-26), so it waits until their numbers show it
+  helps; installing it changes the Mac, so it also waits for Dean's go-ahead,
+  typed or picked on a decision card: `brew install
+  rtk-ai/tap/rtk-oss`, the Apache-2.0 edition (not `brew install rtk`, which
+  adds the parts that send text to other models). `rtk telemetry status`
+  should say telemetry is off. Its history and the full output of failed
+  commands stay 30 to 90 days in `~/Library/Application Support/rtk`;
+  `rtk recall ID` prints a cut output in full, and `MPH_RTK=0` turns the
+  hook off (cloud-checks skill, docs/research/agent-output-tools.md).
 
 ## Rendering
 

@@ -43,6 +43,9 @@ this and create a track"), follow the `new-track` skill
    its own temporary folder (REQ-ENG-12). CI runs the same
    `.pre-commit-config.yaml` (REQ-ENG-07).
    To run everything by hand: `uv run pre-commit run --all-files && uv run pytest --cov=mph`.
+   Where rtk is installed, a hook shortens what test runs and other noisy
+   commands print (REQ-PRC-09): `rtk recall ID` shows what it held back,
+   `rtk bypass CMD` runs one command as written, `MPH_RTK=0` turns it off.
 7. **CI pins runner images** (`ubuntu-26.04`, not `ubuntu-latest`) and pins
    actions to commit SHAs. Leave no warnings or annotations in a run.
 8. **Seams.** Spawn processes only via `mph.proc.Runner`. Unit tests use the

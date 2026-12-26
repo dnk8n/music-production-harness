@@ -86,7 +86,7 @@ tempo, length or form.
 | `jersey-garage` | `keys-and-a-long-vamp` | 123 bpm, 6:15 | keys, a hook with strings, a dub, and a vamp in no hurry to end |
 | `dub-techno` | `fog-and-undertow` | 123 bpm, 6:45 | one chord and its echo; the drums come in a few at a time |
 | `afro-house` | `hands-then-thumbs` | 124 bpm, 6:30 | hands on skins, a bass, a thumb piano, a night with no kick |
-| `west-african` | `round-the-circle` | 120 bpm, 6:25 | a bell first and last, and a lead drum that calls every eighth bar |
+| `west-african` | `round-the-circle` | 121 bpm, 6:20 | a bell first and last, and a lead drum that calls every eighth bar |
 | `tribal-techno` | `skins-and-steel` | 127 bpm, 6:35 | skins alone, a kick under them, then steel on top |
 | `breakbeat` | `break-bass-rave` | 131 bpm, 5:20 | a break, a low line, stabs, then a tune with no drums at all |
 

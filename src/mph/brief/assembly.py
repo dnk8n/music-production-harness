@@ -161,7 +161,7 @@ class Used:
     stars: int | None
     plays: tuple[str, ...]
     stand_in: bool = False  # it doesn't fit the brief's styles
-    moved: int = 0  # the semitones its notes play from where it is written
+    moved: bool = False  # it plays in another key, or over other sections, than it has
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,7 +180,8 @@ class Assembly:
     thin: tuple[str, ...]  # what its fullest section has none of, in words (REQ-ASM-14)
     track: Mapping[str, Any]  # the whole track's score, as its file holds it
     drawn: Drawn = field(default_factory=Drawn)  # what the seed drew for it
-    moves: Mapping[str, int] = field(default_factory=dict)  # a pattern's id -> semitones
+    moved: frozenset[str] = frozenset()  # the ids of parts it plays in another key, or
+    # over other sections, than they have
 
     @property
     def track_id(self) -> str:
@@ -210,6 +211,6 @@ class Assembly:
                 choice.stars,
                 tuple(dict.fromkeys(names)),
                 choice.stand_in,
-                self.moves.get(choice.part.id, 0),
+                choice.part.id in self.moved,
             )
         return tuple(sorted(found.values(), key=lambda u: u.part.id))

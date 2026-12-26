@@ -26,6 +26,7 @@ from mph.bench import mix as mixing
 from mph.bench.score import CHANCES, STAGES
 from mph.brief import harmony
 from mph.brief.assembly import Voice, Work
+from mph.brief.brief import Brief
 from mph.brief.forms import Section
 from mph.brief.turns import Knob, Turns, between, placed, plain, read, said, written
 
@@ -33,6 +34,11 @@ MASTER = "master"
 FIELDS = frozenset({"gain_db", "seconds", "humanise", *CHANCES})  # knobs a voice has itself
 FILTERED = (*mixing.FREQUENCIES, *mixing.LEVELS, "pan")  # a strip's, and no synth's
 OPEN = {"highpass": mixing.LOWEST_HZ, "lowpass": mixing.HIGHEST_HZ}  # a filter that is off
+
+
+def turn_the_mix(brief: Brief) -> bool:
+    """Whether a brief's knobs do more than set a voice's own fields."""
+    return any(name not in FIELDS for own in brief.knobs.values() for name in own)
 
 
 def asked(work: Work, section: Section, role: str) -> dict[str, Knob]:

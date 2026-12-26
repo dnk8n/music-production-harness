@@ -29,6 +29,7 @@ from mph.brief import brief as briefs
 from mph.brief import written
 from mph.brief.assembly import Assembly, Drawn, Used
 from mph.brief.brief import Brief
+from mph.brief.knobs import turn_the_mix
 from mph.parts.write import value
 
 WRITTEN, SAME, KEPT = "written", "unchanged", "kept"
@@ -142,6 +143,7 @@ def assembled_text(folder: Path, found: Assembly, hashes: Mapping[str, str]) -> 
         f"swing = {value(found.swing)}",
         *([f"key = {value(found.key)}"] if found.key else []),
         f"block = {value(list(found.block))}",
+        *(["turned = true  # its mix, by the brief's knobs"] if turn_the_mix(found.brief) else []),
     ]
     for used in found.used():
         lines += ["", "[[part]]", *_part_lines(used)]
@@ -158,7 +160,7 @@ def _part_lines(used: Used) -> list[str]:
     if used.stand_in:
         fields["stand_in"] = True
     if used.moved:
-        fields["moved"] = used.moved
+        fields["moved"] = True
     return [f"{k} = {value(v)}" for k, v in fields.items()]
 
 

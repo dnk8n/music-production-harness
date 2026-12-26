@@ -180,9 +180,10 @@ gives:
 - `source`: the takes it came from, one `[[source]]` table each
   (benchmark, variant, the render's score hash, and the voice for a
   pattern or a sound), each with `stars`, that take's stars when the part
-  was made; or `made`: who made it and how (a level-3 agent in a PR, a
-  level-1 method). A part that was made, and then played in a take that
-  passed (REQ-PRT-05), has both;
+  was made, and `moved = true` when it played the part in another key, or over
+  other sections, than the part has; or `made`: who made it and how (a
+  level-3 agent in a PR, a level-1 method). A part that was made, and then
+  played in a take that passed (REQ-PRT-05), has both;
 - `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
   and a pattern's `swing` if its take swung, and its `key` (such as `C
   minor`) if whoever wrote it says one;
@@ -299,7 +300,9 @@ plays. While the score is as `assembled.toml` says `mph assemble` wrote it:
   roles they play;
 - a mix the brief turned (REQ-ASM-13) becomes a mix part. A role with a voice of
   its own in some sections gets one strip, which moves from section to section
-  as its voices did, and the knobs of its synth go with it;
+  as its voices did, and the knobs of its synth go with it. It names the form
+  its bars are counted in (`form`): the one the track was given or, where the
+  track had another length, one made from its sections;
 - a line that played in a rhythm of its own (REQ-ASM-12) becomes a pattern, in
   the track's key.
 
@@ -502,7 +505,9 @@ one:
   it.
 - **Key:** patterns that were played together, in one take or through
   another pattern they share takes with, stay in tune with each other: they
-  move as one. The track's key is the brief's. Without one, patterns that
+  move as one. A take that moved a pattern to another key (`moved`,
+  REQ-PRT-01) says nothing of how it was written, so it isn't counted. The
+  track's key is the brief's. Without one, patterns that
   were all played together stay as they were written; otherwise those played
   with the bass set the key, by how long each of their notes sounds (the
   profiles the catalogue finds a loop's key with), and stay as they are. The

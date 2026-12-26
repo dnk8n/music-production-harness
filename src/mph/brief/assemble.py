@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 from mph.bench import score
@@ -32,6 +32,7 @@ from mph.brief.assembly import (
 from mph.brief.brief import Brief, BriefError
 from mph.brief.choose import Choice, StarsOf
 from mph.brief.forms import Section
+from mph.brief.harmony import Harmony
 from mph.config import AudioPolicy, MasterTargets
 from mph.parts.registry import FORM, MIX, Part, Registry
 
@@ -90,8 +91,19 @@ def assemble(
         thin=fullness.thin(mixed.voices, sections, bpm),
         track=track,
         drawn=Drawn({**work.had.parts, **work.drawn}, work.styled, work.triplets),
-        moves=keyed.moves,
+        moved=frozenset(_moved(keyed, form, sections, mix if mixed.moves else None)),
     )
+
+
+def _moved(
+    keyed: Harmony, form: Choice | None, sections: tuple[Section, ...], mix: Choice | None
+) -> Iterator[str]:
+    """The parts that play in another key, or over other sections, than they have."""
+    yield from (part_id for part_id, semitones in keyed.moves.items() if semitones)
+    if form is not None and forms.of_part(form.part) != sections:
+        yield form.part.id
+    if mix is not None:
+        yield mix.part.id
 
 
 # --- the brief's choices ------------------------------------------------------------------

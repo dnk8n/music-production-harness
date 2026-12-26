@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sqlite3
 import tomllib
 from collections import Counter
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -19,39 +17,7 @@ from mph.catalogue import db
 from mph.parts import backfill, registry, scores, write
 from mph.parts import commands as parts_commands
 from tests.parts.samples import PARTS, write_parts
-
-PINNED = "ab" * 32
-A_HAT = {"voice": "chh", "sound": "a hat", "hash": PINNED, "why": "the hat Dean liked"}
-
-
-def render(
-    renders: Path,
-    conn: sqlite3.Connection,
-    benchmark: str,
-    variant: str,
-    stars: int,
-    *kit: dict[str, str],
-) -> str:
-    """A report for one take, rated with ``stars``, of a hat or of the kit given."""
-    digest = hashlib.sha1(f"{benchmark} {variant}".encode()).hexdigest()[:16]  # noqa: S324
-    folder = renders / benchmark / digest
-    folder.mkdir(parents=True)
-    report = {
-        "id": benchmark,
-        "variant": variant,
-        "score_hash": digest,
-        "rendered_at": "2026-12-01T00:00:00Z",
-        "engine": "renoise" if variant == "renoise" else "supercollider",
-        "kit": list(kit) or [A_HAT],
-        "files": {"delivery": f"{benchmark}.aiff"},
-    }
-    (folder / "report.json").write_text(json.dumps(report))
-    conn.execute(
-        "INSERT INTO rating (benchmark, score_hash, scope, stars, status, notes, created_at, "
-        "take, via) VALUES (?, ?, 'take', ?, NULL, '', '2026-12-02T00:00:00Z', ?, 'page')",
-        (benchmark, digest, stars, variant),
-    )
-    return digest
+from tests.parts.takes import A_HAT, PINNED, ids, render
 
 
 def downloaded(conn: sqlite3.Connection, digest: str, source: str, licence: str = "cc0") -> None:
@@ -67,17 +33,6 @@ def downloaded(conn: sqlite3.Connection, digest: str, source: str, licence: str 
         "INSERT INTO download VALUES (?, ?, ?, '', '', ?, ?, 'somebody', ?, '', '')",
         (name, remote_id, digest, f"https://{name}.org/s/{remote_id}/", "A sound", licence),
     )
-
-
-@pytest.fixture
-def rated(tmp_path: Path) -> Iterator[tuple[Path, sqlite3.Connection]]:
-    conn = db.connect(tmp_path / "catalogue.sqlite")
-    yield tmp_path / "renders", conn
-    conn.close()
-
-
-def ids(done: list[backfill.Done], action: str) -> list[str]:
-    return [d.part for d in done if d.action == action]
 
 
 @pytest.mark.req("REQ-PRT-03")

@@ -106,7 +106,7 @@ PART_KEYS = frozenset(
         "form",
     }
 )
-SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars")
+SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars", "moved")
 
 
 class PartError(ValueError):
@@ -122,6 +122,7 @@ class Source:
     score: str  # the render's score hash
     voice: str = ""  # for a pattern or a sound
     stars: int | None = None  # None: Dean hadn't rated it
+    moved: bool = False  # it played in another key, or over other sections, than the part has
 
     def to_dict(self) -> dict[str, Any]:
         found: dict[str, Any] = {
@@ -133,6 +134,8 @@ class Source:
             found["voice"] = self.voice
         if self.stars is not None:
             found["stars"] = self.stars
+        if self.moved:
+            found["moved"] = True
         return found
 
 
@@ -168,9 +171,9 @@ class Part:
 
     @property
     def takes(self) -> frozenset[tuple[str, str]]:
-        """The takes it came from, each a benchmark and its render's score hash:
-        parts that share one were played together."""
-        return frozenset((s.benchmark, s.score) for s in self.sources)
+        """The takes that played it as it is, each a benchmark and its render's score
+        hash: parts that share one go together as they are written."""
+        return frozenset((s.benchmark, s.score) for s in self.sources if not s.moved)
 
     @property
     def digest(self) -> str:
@@ -399,6 +402,7 @@ def _sources(raw: Mapping[str, Any]) -> tuple[Source, ...]:
                 entry["score"],
                 str(entry.get("voice", "")),
                 stars,
+                _flag(entry.get("moved", False), "a source's moved"),
             )
         )
     return tuple(found)

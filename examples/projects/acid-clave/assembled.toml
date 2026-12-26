@@ -8,6 +8,7 @@ bpm = 128
 swing = 0.53
 key = "C minor"
 block = [81, 112]
+turned = true  # its mix, by the brief's knobs
 
 [[part]]
 id = "mix/electro/warm-and-wide"

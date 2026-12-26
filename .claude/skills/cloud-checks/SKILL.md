@@ -18,6 +18,11 @@ scripts/cloud-check --setup        # as root (sudo if you aren't): apt installs
 uv run pre-commit install          # the git hooks
 ```
 
+On the cloud environment music-production-harness (Dean, 2026-12-26), its
+setup script has already run the apt step of `--setup` and built rtk (below),
+and keeps the result between sessions, so only `uv run pre-commit install`
+is left to do. A thread on another environment does both.
+
 `scripts/cloud-check` runs every pre-commit hook, then every test but the
 macOS ones, real SuperCollider included, one test at a time: nobody has
 tried its real SuperCollider tests side by side yet. That way the Linux
@@ -50,10 +55,11 @@ bundle's README says.
 Where `rtk` is on the PATH, `.claude/settings.json` hands each Bash command
 to it through `scripts/rtk_hook.py`, so test runs, lint, pre-commit and `git
 status` come back short; file reads, searches, diffs, `git log` and `ls`
-don't go to it. A sandbox has no rtk unless the environment's setup script
-installs it. The sandbox's network refuses rtk's release downloads, so build
-the Apache-2.0 edition from its source, at a release (4 to 6 minutes on four
-cores; `cargo install rtk` would fetch another project of that name):
+don't go to it. Threads on the cloud environment music-production-harness
+have rtk from its setup script; elsewhere a sandbox has none. The sandbox's
+network refuses rtk's release downloads, so build the Apache-2.0 edition
+from its source, at a release (4 to 6 minutes on four cores; `cargo install
+rtk` would fetch another project of that name):
 
 ```sh
 cargo install --locked --git https://github.com/rtk-ai/rtk --tag v1.4.0 \

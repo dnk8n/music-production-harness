@@ -150,8 +150,10 @@ diffs, history and listings (`git diff`, `git show`, `git log`, `diff`,
 `ls`). Without rtk, or with `MPH_RTK=0`, it does nothing, and it never stops
 a command; Claude Code's own permission rules judge the command rtk writes.
 rtk is its Apache-2.0 edition, at a pinned release, which has none of the
-parts that send text to other models, and the project's settings turn its
-telemetry off (`RTK_TELEMETRY_DISABLED=1`), whichever build is installed.
+parts that send text to other models. The project's settings turn its
+telemetry off (`RTK_TELEMETRY_DISABLED=1`), whichever build is installed,
+and its daily advice to run `rtk init -g` (`RTK_SUPPRESS_HOOK_WARNING=1`),
+which would change Claude Code's settings for every project.
 - **Why:** about three quarters of the agents' tokens pay for context read
   again on every call (#79), and a command's output stays in that context
   until it is compacted. On this repo's own commands (2026-12-25,

@@ -85,8 +85,10 @@ from the thread".
   in Documents, Python's packages included.
 - The Lua tests need `luajit` (`brew install luajit`).
 - With rtk on the Mac, a Remote Control session in the checkout reads short
-  test, lint and `git status` output (REQ-PRC-09). Installing it changes the
-  Mac, so it waits for Dean's go-ahead in words: `brew install
+  test, lint and `git status` output (REQ-PRC-09). Dean chose to try it in
+  cloud threads first (2026-12-26), so it waits until their numbers show it
+  helps; installing it changes the Mac, so it also waits for Dean's go-ahead,
+  typed or picked on a decision card: `brew install
   rtk-ai/tap/rtk-oss`, the Apache-2.0 edition (not `brew install rtk`, which
   adds the parts that send text to other models). `rtk telemetry status`
   should say telemetry is off. Its history and the full output of failed

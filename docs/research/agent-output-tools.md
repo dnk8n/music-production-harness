@@ -52,6 +52,9 @@ Windows.
   the command rtk wrote. It took about 30 ms a call here. `rtk init` would also
   edit `~/.claude/settings.json` and add a page of instructions to the global
   `CLAUDE.md`, which costs tokens in every session; this repo doesn't use it.
+  Without that, rtk ends the first command it runs each day with advice to run
+  `rtk init -g`, which an agent might follow; this repo's settings turn the
+  advice off (`RTK_SUPPRESS_HOOK_WARNING=1`).
 - **What it keeps.** A history of the commands it ran, with their sizes, for
   90 days (`history.db`), and the full output of a failing command over 500
   bytes for 30 days, compressed (`recall.db`), so that `rtk recall ID` can
@@ -185,15 +188,18 @@ Claude Code's own caps and its suggested hook are what rtk builds on.
   `scripts/rtk_hook.py` before every Bash call, only where `rtk` is on the
   PATH. It passes rtk's answer back, leaves the commands above alone, never
   stops a command, and `MPH_RTK=0` turns it off. The same settings turn rtk's
-  telemetry off.
-- **In a cloud copy**: rtk isn't there until it is installed, and GitHub's
-  release downloads for it are refused by the sandbox's network, so it is built
-  from the source (cloud-checks skill). That takes about 5 minutes, so it
-  belongs in the cloud environment's setup script, whose result is kept
-  between sessions, if Dean wants it in every thread.
-- **On Dean's Mac**: `brew install rtk-ai/tap/rtk-oss` (the Apache-2.0
-  edition), with Dean's go-ahead (mac-work skill). Remote Control sessions in
-  the checkout then pick up the hook.
+  telemetry off, and its advice to run its own installer.
+- **In a cloud copy**: GitHub's release downloads for rtk are refused by the
+  sandbox's network, so it is built from the source, in about 5 minutes. Dean
+  chose on 2026-12-26 to try it in cloud threads first: the cloud environment
+  named music-production-harness builds it in its setup script, whose result
+  is kept between sessions, with the tools `scripts/cloud-check --setup`
+  installs (cloud-checks skill). A thread on another environment has no rtk
+  unless it builds it.
+- **On Dean's Mac**: once the cloud threads show that rtk helps (Dean,
+  2026-12-26), and with Dean's go-ahead, `brew install rtk-ai/tap/rtk-oss`
+  (the Apache-2.0 edition, mac-work skill). Remote Control sessions in the
+  checkout then pick up the hook.
 - **When output was cut**: the cut output names `rtk recall ID`, which prints
   the rest, and `rtk bypass COMMAND` runs a command without rtk.
 

@@ -96,5 +96,6 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | A thread stays open until Dean has approved its results, its PR is merged and nothing is left outstanding | here (Dean, 2026-12-12) |
 | Changes to Dean's checkout need Dean's own go-ahead, typed in the thread and naming the action; mph's data folder may be managed with judgement | the `mac-work` skill |
 | Long runs (the whole test suite, a build, anything over 10 minutes) go on Dean's Mac, not in the cloud (2026-12-22) | the `mac-work` skill |
+| rtk shortens what commands print for agents. It is tried in cloud threads first, on the cloud environment music-production-harness; Dean's Mac gets it once the numbers show it helps (2026-12-26) | REQ-PRC-09, docs/research/agent-output-tools.md |
 | Don't offer to clear caches outside mph's data folder | the `mac-work` skill |
 | mph quits the Renoise it started once its renders are done | REQ-REN-03, the `mac-work` skill |

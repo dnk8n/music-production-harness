@@ -98,7 +98,9 @@ Then the other open issues, in the order they had (agreed with Dean on
 2026-11-13, with the free remix put first on 2026-12-05 and merged on
 2026-12-18). Before #49, at Dean's word (2026-12-25): **#119**, rtk, which
 shortens what commands print before an agent reads it. The hook is in
-(REQ-PRC-09); measuring it on real threads waits for rtk on the machines
+(REQ-PRC-09). Dean chose on 2026-12-26 to try it in cloud threads first, on
+the cloud environment music-production-harness, which builds rtk; Dean's Mac
+follows once the numbers show it helps
 ([research/agent-output-tools.md](research/agent-output-tools.md)).
 
 7. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool

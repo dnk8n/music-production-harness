@@ -567,7 +567,10 @@ where the excerpt Claude Code keeps of the raw output had none. On diffs, commit
 and listings it cut what an agent may need, and on reading files it saved nothing. So a
 hook hands rtk only what it shortens well, wherever rtk is installed (REQ-PRC-09), and
 measuring it on real threads comes next
-([research/agent-output-tools.md](research/agent-output-tools.md)).
+([research/agent-output-tools.md](research/agent-output-tools.md)). On 2026-12-26 Dean
+chose to try it in cloud threads first: a cloud environment for this repo,
+music-production-harness, has rtk and the audio tools ready when a thread starts, and
+Dean's Mac follows once the numbers show it helps.
 
 ## Outside the repo
 

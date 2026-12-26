@@ -169,6 +169,7 @@ def test_does_nothing_without_rtk_or_when_turned_off(
 def test_claude_code_runs_it_before_every_bash_call_only_where_rtk_is() -> None:
     settings = json.loads(SETTINGS.read_text())
     assert settings["env"]["RTK_TELEMETRY_DISABLED"] == "1"  # whichever build is installed
+    assert settings["env"]["RTK_SUPPRESS_HOOK_WARNING"] == "1"  # no "run rtk init -g"
     hooks = settings["hooks"]["PreToolUse"]
     [entry] = [h for h in hooks if h["matcher"] == "Bash"]
     [command] = [h["command"] for h in entry["hooks"]]

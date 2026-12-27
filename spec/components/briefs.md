@@ -552,6 +552,9 @@ one:
 - **Drums that ring:** a conga or a tom that mph synthesises is tuned to the
   nearest note of the key's own chord, unless its sound says how it is tuned
   (`tune`, in semitones).
+- **Weather:** mph's rain lasts the time its sound says (`length`, in seconds),
+  whatever plays next. Where the pattern strikes it again sooner, it is shorter, to
+  be gone by then.
 - **Hats:** one that mph synthesises plays at a hat's level (REQ-BEN-09), the
   closed one as `hat` and the open one as `hat_open`, unless its sound names a
   role itself. A track that already had it keeps it as loud as it was
@@ -574,7 +577,9 @@ one:
   in F minor, a note outside its scale, and not to A flat, which has the same
   notes (2026-12-26). The synth kits' hats, made for drum patterns of their own,
   name no role for their level, so in mixes made for others a closed one came
-  out 4 dB too loud and an open one 3 dB (2026-12-26).
+  out 4 dB too loud and an open one 3 dB (2026-12-26). And with Acid clave rated 5
+  stars, two blends drew its pattern of eight bars for a rain of 30 seconds, whose
+  second stroke came in 13% too loud over the end of the first (2026-12-27).
 - **Verify:** test
 
 ### REQ-ASM-10: An assembled track is played

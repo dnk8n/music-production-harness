@@ -16,12 +16,14 @@ turn anywhere plays one voice, which turns through its sections (``knobs.py``).
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from mph.bench import kit
+from mph.bench.score import BEATS
 from mph.brief import choose, feel, figures, fit, harmony, knobs, lines, together
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
@@ -189,7 +191,12 @@ def _pick(
 
 
 def voices(
-    work: Work, sections: Sequence[Section], found: Sequence[Slot], keyed: Harmony
+    work: Work,
+    sections: Sequence[Section],
+    found: Sequence[Slot],
+    keyed: Harmony,
+    *,
+    bpm: float,
 ) -> tuple[Voice, ...]:
     """Each role's voice, and another for each section that plays it its own way."""
     groups: dict[tuple[Any, ...], list[Slot]] = {}
@@ -200,7 +207,7 @@ def voices(
     for same, name in names.items():
         by_role.setdefault(same[0], []).append(name)
     made = [
-        _voice(names[same], group, _turns(group, sections), keyed, by_role)
+        _voice(names[same], group, _turns(group, sections), keyed, by_role, bpm=bpm)
         for same, group in groups.items()
     ]
     if not work.brief.played:  # each note as it was written
@@ -251,6 +258,8 @@ def _voice(
     turns: Turns,
     keyed: Harmony,
     by_role: Mapping[str, Sequence[str]],
+    *,
+    bpm: float,
 ) -> Voice:
     """A voice of the score: its pattern, fitted, and the sound that plays it."""
     slot = group[0]
@@ -259,7 +268,12 @@ def _voice(
         chokes = [n for role in body.pop("chokes") for n in by_role.get(str(role), ())]
         body.update({"chokes": chokes} if chokes else {})
     table = {**body, **_sound(slot)}
-    fitted += filter(None, (_one_chord(table, slot.role), _tune(table, slot.role, keyed.key)))
+    said = (
+        _one_chord(table, slot.role),
+        _tune(table, slot.role, keyed.key),
+        _gone_by_the_next(table, slot.role, bpm),
+    )
+    fitted += filter(None, said)
     own = knobs.on_voice(table, slot.role, turns)
     if own.said:
         fitted.append(f"the brief's knobs: {', '.join(own.said)}")
@@ -303,6 +317,19 @@ def _tune(table: dict[str, Any], role: str, key: str | None) -> str:
     move, note = harmony.to_chord(hz, key)
     table["params"] = {**params, "tune": move}
     return f"tuned by {move:+g} of a semitone, to the {note} of {key}"
+
+
+def _gone_by_the_next(table: dict[str, Any], role: str, bpm: float) -> str:
+    """End mph's weather by the time its pattern strikes it again, where it would last
+    longer, and say so in words."""
+    if knobs.player(table, role) != kit.WEATHER:
+        return ""
+    between = fit.between_strokes(table) * BEATS * 60 / bpm
+    lasts = {**knobs.controls(table, role), **table.get("params", {})}["length"]
+    if between >= lasts:
+        return ""
+    table["params"] = {**table.get("params", {}), "length": math.floor(between * 10) / 10}
+    return f"{table['params']['length']:g} seconds long, to be gone when it is struck again"
 
 
 def _pattern(slot: Slot, keyed: Harmony) -> tuple[dict[str, Any], list[str]]:

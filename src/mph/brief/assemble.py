@@ -76,7 +76,7 @@ def assemble(
         raise BriefError(f"{brief.project}: no part plays any of the roles its form asks for")
     patterns = {s.pattern.part.id: s for s in slots}
     keyed = harmony.of(brief.key, [s.pattern.part for s in patterns.values()], work.played)
-    playing = voices.voices(work, sections, slots, keyed)
+    playing = voices.voices(work, sections, slots, keyed, bpm=bpm)
     _like_another(work, playing)
     own = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values() if _swings(s))
     swing = own if brief.swing is None else brief.swing

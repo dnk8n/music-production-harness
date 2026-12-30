@@ -60,14 +60,15 @@ recipe: a stem, a trim. Derivatives live in the cache and can be made
 again at any time, so the cache is safe to clear. A **stash** keeps the
 ones you chose out of cache purges. `lineage` shows how a sound was made.
 
-A recording stays out of the releases you make, because it isn't yours to pass on
-([grade 6, step 8](grade-06-a-whole-track.md#8-release-it)). An edit can make something of
-your own from it, and only you can judge when it has:
+A recording is private: a release leaves it out, unless you put it in and confirm that you
+may pass it on, each time ([grade 6, step 8](grade-06-a-whole-track.md#8-release-it)). An
+edit can make something of your own from it, and only you can judge when it has. Mark it
+once then, and no release asks about it:
 
 ```sh
 uv run mph catalogue share HASH            # how it was made, and the terms
 uv run mph catalogue share HASH --agree    # it is yours to share
-uv run mph catalogue share                 # everything you marked
+uv run mph catalogue share                 # everything you marked, or put into a release
 ```
 
 The mark holds for that one sound, not for what it was made from or what is made from
@@ -147,7 +148,7 @@ uv run mph prune --list
 
 `status` shows how much the renders use and what can be freed. `prune`
 lists what it would delete (older renders, leftover work files, cache
-entries no render uses, the recordings' stems that an older release kept)
+entries no render uses, private files that an earlier release left out)
 and deletes nothing until you add `--yes`. It only ever deletes what mph
 can make again, but cached stems take minutes of Demucs to make again, so
 read the list first. An older render keeps its `report.json`, so its

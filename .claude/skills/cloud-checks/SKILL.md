@@ -132,7 +132,9 @@ trial's numbers (docs/research/agent-output-tools.md).
   (322 MB, 2026-12-25). `uv run playwright install-deps webkit` installs
   WebKit's libraries, and Firefox's player needs a sound card, or one that
   plays to nobody: `apt-get install pulseaudio`, then
-  `pulseaudio -D --exit-idle-time=-1`.
+  `pulseaudio -D --exit-idle-time=-1`, again after each restart of the
+  machine. When Firefox says that a sound "could not be decoded", it found no
+  such server: name its socket (`ls /tmp/pulse-*/native`) in `PULSE_SERVER`.
 - Firefox gives a page a `focus` event of its own as it opens, while the page
   is still loading, and Booth looks again on focus (REQ-UX-03). So a test that
   holds a request Booth makes by itself routes it before `page.goto`: routed

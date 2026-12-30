@@ -154,8 +154,8 @@ Write the parts so they pull against the beat, then loosen them:
    Hand the finished track over with `mph deliver ID` (REQ-MST-02): it takes the
    render Dean heard, needs its checks to pass, tags the file for a DJ's player and
    saves it with what made it. The song's stems, and every other recording the remix
-   plays, stay on the Mac, with the Renoise song that has them inside, and a playlist
-   says where (REQ-REL-11, REQ-REL-12). To keep any take whole, `mph bench export`
+   plays, are left out, with the Renoise song that has them inside, and mph lists where
+   they are (REQ-REL-11, REQ-REL-12). To keep any take whole, `mph bench export`
    saves it as it stands (REQ-FBK-09), since mph keeps only the newest render of
    each; `--render HASH` saves a render the score has moved past, while
    its folder is kept.

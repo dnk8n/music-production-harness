@@ -608,6 +608,32 @@ chose to try it in cloud threads first: a cloud environment for this repo,
 music-production-harness, has rtk and the audio tools ready when a thread starts, and
 Dean's Mac follows once the numbers show it helps.
 
+## 2026-12-30: one table for a release
+
+Dean tried Finalize again, in the demo, before merging what the first answer had led to (PR
+#115), and nothing came out of it. No Finder window opened, and the bundle "was no where to be
+found despite saying it was done". The demo stood in for the Mac's windows, as it does for
+Renoise, and read a typed `~` as its own home folder, which goes when the demo stops. It opens
+the Mac's own windows now, and saves where a person says. Only the tests have somebody made up
+who chooses (REQ-APP-25).
+
+**One table in place of three parts.** A box for the stems, a part for what stays on the
+computer and the marks for sounds to share each said some of what a zip leaves out. "A single
+tabular format for what is included / excluded in the zip is a less confusing to the user."
+So everything that a release can hold is a row, in the bundle or excluded, and `mph deliver`
+works by the same list (REQ-REL-11).
+
+**The user has the last word.** "They can override and include anything but each time need to
+confirm that they are allowed to. Track this event in the DB." mph still leaves out every
+recording by itself. Its user can put one in, and says for that release that they may pass it
+on. The word is given for what was shown, by the recordings' hashes, so it can't be taken for
+others after a new render, and each one stays on record with its wording and its time
+(REQ-REL-13).
+
+**What was left out is a table too,** with where each thing is, a button to copy each cell and
+one to show each place in the Finder. The playlist, which used to come with every zip, is a
+download for those who want it (REQ-REL-12).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

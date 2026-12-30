@@ -34,12 +34,13 @@ in the thread that already owns it.
    agents' list when its take's score changes (#76); `mph projects copy`
    takes a project's subfolders too (#102); and the tests run side by side,
    in CI and in the push hook (#109). Merged on 2026-12-25.
-3. **Dean's feedback on Finalize** (2026-12-23, PR #115): a release holds
-   only what may be passed on, and a playlist beside it says where the
-   private sounds and their stems are (#110); stems are rendered only when
-   somebody asks for them (#107); and a sample edited in mph can be marked
-   as its user's to share, once they agree to terms (#111). Built on
-   2026-12-25.
+3. **Dean's feedback on Finalize** (2026-12-23 and 2026-12-30, PR #115): one
+   table says what goes into a release. Recordings, and stems with one
+   inside, start excluded and go in on their user's word, given each time,
+   and what was left out is listed with where it is (#110); stems are
+   rendered only when somebody asks for them (#107); and a sample edited in
+   mph can be marked as its user's to share, once they agree to terms
+   (#111). Built on 2026-12-25, and the table on 2026-12-30.
 4. **#31** Booth's next two slices: Sounds (the Sounds, Sound and Made by
    mph views, which take over from the old page's sample browser, and with
    it the derivatives view whose fault #63 found), then the Inbox (with

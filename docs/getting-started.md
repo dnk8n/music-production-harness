@@ -275,9 +275,11 @@ goes with as much of that bundle as may be passed on.
 uv run mph deliver BM-LTFS-05
 ```
 
-Any recording the take plays, from Freesound or from your own library, isn't yours to
-pass on by itself. So it stays on your computer, with its stem, and a playlist beside
-the delivery says where each one is (REQ-REL-11, REQ-REL-12).
+Any recording the take plays, from Freesound or from your own library, is private, and so
+is its stem: a delivery leaves them out, and lists where each one is. `--contents` shows all
+that it can hold and what of it goes in, `--include` and `--exclude` change that, and
+something private goes in once you confirm that you may pass it on (REQ-REL-11 to
+REQ-REL-13).
 
 What the file says about itself comes from `[release]` in the project's
 `project.toml`, then `[release]` in your config, where your artist name, label
@@ -287,8 +289,8 @@ and cover go; mph fills in the tempo and the year, and says what nobody has set
 
 To release it, press **Finalize** beside a mastered take in Booth. It asks for what a
 DJ's player shows, draws covers from the track to choose from or takes your picture, has
-the text for its Bandcamp page ready with every sound credited, and saves all of it as one
-zip (REQ-UX-18;
+the text for its Bandcamp page ready with every sound credited, has one table for what goes
+into the bundle, and saves all of it as one zip (REQ-UX-18;
 [the tutorial](tutorials/level-1/grade-06-a-whole-track.md#8-release-it)).
 
 A copy's bundle holds the take as it was made (the AIFF, its master, its stems if it was
@@ -399,7 +401,7 @@ see only your own. `uv run mph status` shows your setup on one screen.
 | Copies of takes you saved | `~/Documents`, or where you chose | you |
 | Catalogue, ratings and ideas | `<data_dir>/catalogue.sqlite` | you: back it up |
 | What you typed for a release, your picture and the covers drawn | `<data_dir>/releases/` | you: back it up |
-| The stems and songs that a release left on this computer | `<data_dir>/releases/<id>/private/` | mph; only those of the newest release of each take |
+| The stems, songs and cached sounds that a release left out | `<data_dir>/releases/<id>/private/` | mph; only those of the newest release of each take |
 | Downloads, cache, stashes, mph's copy of Setart | `<data_dir>/downloads/`, `cache/`, `stashes/`, `setart/` | mph; rebuildable |
 | Renders and their reports | `<data_dir>/renders/` | mph; only the newest of each take |
 | Renoise jobs and scratch songs | `<data_dir>/renoise/` | mph; throwaway |

@@ -108,14 +108,16 @@ from the thread".
   Dean heard, with no new one when nothing has changed: it stops if a check fails, tags
   the file for a CDJ and saves it in `~/Documents` with what made it (REQ-MST-02), or
   with `--zip` everything a release needs (REQ-REL-01), as Finalize in Booth does.
-- A release leaves out every recording and its stem, and a playlist beside it says where
-  they are (REQ-REL-11, REQ-REL-12). Never put one back in, or send one to anybody; a zip
-  made before #110 was built has them inside. Only Dean can say that an edited sound may be
-  passed on: never run `mph catalogue share REF --agree`, nor press "I agree" in Booth.
+- A release leaves out every recording and its stem, and lists where they are, unless Dean
+  puts one in and confirms that it may be passed on (REQ-REL-11 to REQ-REL-13). That word is
+  Dean's alone: never run `mph deliver --agree CODE` or `mph catalogue share REF --agree`,
+  nor tick the box in Finalize. Send no recording and no stem of one to anybody; a zip made
+  before #110 was built has them inside.
 - What Dean typed for a release is in `data_dir/releases/<id>/`: it is Dean's, so read it
-  but never change it. Its `private/` folder holds the stems and songs that releases left
-  on the Mac, as second names of the renders' own files where the disk can. `mph cover ID
-  --offer` opens a pull request from Dean's GitHub login, so only when Dean asked for it.
+  but never change it. Its `private/` folder holds the stems, songs and cached sounds that
+  releases left on the Mac, as second names of the files they are where the disk can. `mph
+  cover ID --offer` opens a pull request from Dean's GitHub login, so only when Dean asked
+  for it.
 - Two scripts measure Renoise masters, with Renoise closed and this code's bridge
   installed: `scripts/renoise_master.py BM-ID` finds the Bus Compressor's threshold
   and the Maximizer's boost in one run, and prints the lines for `[master]`

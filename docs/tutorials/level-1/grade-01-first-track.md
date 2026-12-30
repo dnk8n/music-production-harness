@@ -152,12 +152,12 @@ More: REQ-MST-02 and REQ-MST-12 in
 A Renoise take's bundle holds its song, `BM-LTFS-05.xrns`, in place of
 `supercollider/`.
 
-Every sound of this track is synthesised, so all of it may be passed on. A track that
-plays recordings is delivered without them, and
-[grade 6](grade-06-a-whole-track.md#8-release-it) says where they stay. More: REQ-FBK-09 in
+Every sound of this track is synthesised, so nothing of it is private. A track that plays
+recordings is delivered without them until you say that you may pass them on, which
+[grade 6](grade-06-a-whole-track.md#8-release-it) shows. More: REQ-FBK-09 in
 [feedback.md](../../../spec/components/feedback.md#req-fbk-09-save-a-copy-of-a-take-as-a-bundle),
 and REQ-REL-11 in
-[release.md](../../../spec/components/release.md#req-rel-11-only-what-may-be-passed-on-goes-into-a-release).
+[release.md](../../../spec/components/release.md#req-rel-11-one-list-says-what-goes-into-a-release).
 
 ## 7. See where mph keeps things
 

@@ -566,7 +566,9 @@ an edit is refused now (REQ-CAT-06).
 **What else told too much.** A last look at what a release holds found two older things. A
 project that is a git repository of its own went along with its whole history, name and address
 of its maker included, and a square photo for a cover kept the place where it was taken. Neither
-goes out now (REQ-FBK-09, REQ-REL-06).
+goes out now (REQ-FBK-09, REQ-REL-06). The songs on Dean's Mac showed a third on 2026-12-30:
+Renoise writes into a song which folder each of its samples came from, and shows that to
+nobody. The song in a release keeps the files' names alone (REQ-REL-11).
 
 ## 2026-12-25: Booth's north star, a pre-DAW
 

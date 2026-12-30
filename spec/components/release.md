@@ -63,8 +63,13 @@ private.
 
 Its README names each recording that the code plays and that isn't there, with its maker,
 licence and page, so that whoever has the release can get it for themselves. A marked sound
-is there, and is named with what it was made from. The README gives no address on the user's
-computer. What stays there is in a playlist (REQ-REL-12).
+is there, and is named with what it was made from.
+
+Nothing in a release says where anything is on the user's computer. Renoise writes into a
+song which folder each of its samples came from, so a song that goes into a release, the
+take's or one that the user finished by hand, keeps the names of those files and loses their
+folders. Its samples, and all else it says, are as they were. What stays on the computer is
+in a playlist (REQ-REL-12).
 
 A copy of a take is for the user, and stays whole: "Save a copy" and `mph bench export`
 (REQ-FBK-09). Its README says what in it isn't to be passed on.
@@ -75,8 +80,11 @@ A copy of a take is for the user, and stays whole: "Save a copy" and `mph bench 
   passed on by themselves, and a stem with one recording in it is that recording. A sound
   that anyone may pass on (CC0) stays out too, since a rule without exceptions is one a
   person can trust. Of Acid clave's 38 voices, 14 play mph's synths and 24 a recording.
+  A folder has its user's name in it, and Renoise shows nobody that it is there: all 84 songs
+  on Dean's Mac had them, 525 in all, while mph's own report and code had none (2026-12-30).
 - **Verify:** test (from a take with synths and recordings, nothing of a recording is in the
-  zip, by name or by content), inspect (a real release's zip)
+  zip, by name or by content; a song in it has its samples and names no folder), inspect (a
+  real release's zip; a song out of one opens in Renoise as it was)
 
 ### REQ-REL-12: A playlist says where the private sounds are
 When anything private stays out of a release, a playlist beside it, never inside, says

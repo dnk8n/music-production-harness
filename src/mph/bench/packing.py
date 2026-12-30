@@ -152,7 +152,8 @@ def by_hand(cfg: Config, runner: Runner, packed: Packed, song: Path | None) -> P
     made = _packing(cfg, runner, packed, None, rendered)
     more, stays = [], made.stays
     if song is not None and sharing.of_ones_own(song):
-        more.append((Entry(song.name, song), "what it was rendered from"))
+        own = sharing.passed_on(Entry(song.name, song))
+        more.append((own, "what it was rendered from"))
     elif song is not None:
         stays = replace(stays, others=((song, private.says(song)), *stays.others))
     return Packing(bundle.by_hand(made.whole, packed.finished(*more)), stays)

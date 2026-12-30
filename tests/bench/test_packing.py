@@ -4,6 +4,8 @@ REQ-REL-06, REQ-REL-10)."""
 from __future__ import annotations
 
 import errno
+import io
+import json
 import resource
 import shutil
 import zipfile
@@ -29,6 +31,7 @@ from tests.test_aiff import by_mutagen
 __all__ = ["music"]  # a mastered track in a project of the user's own
 
 NAME = "Night bus (Club master)"
+SONG = "<RenoiseSong><FileName>{}</FileName></RenoiseSong>"  # as Renoise names a sample's file
 
 
 def with_ffmpeg() -> FakeRunner:
@@ -202,6 +205,42 @@ def rendered(tmp_path: Path, cfg: Config, benchmark_id: str = ID, *how: str) -> 
     return max(found, key=lambda folder: (folder / "report.json").stat().st_mtime_ns)
 
 
+def said_in(song: bytes) -> str:
+    """What a Renoise song says, from its file."""
+    with zipfile.ZipFile(io.BytesIO(song)) as inside:
+        return inside.read("Song.xml").decode()
+
+
+@pytest.mark.req("REQ-REL-11")
+def test_a_renoise_song_goes_out_without_saying_where_its_samples_were(
+    tmp_path: Path, music: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = cfg_for(tmp_path)
+    folder = rendered(tmp_path, cfg)
+    report = json.loads((folder / "report.json").read_text())
+    report["files"]["project"] = f"{ID}.xrns"  # its synths play in Renoise from now on
+    (folder / "report.json").write_text(json.dumps(report))
+    song, flac = folder / f"{ID}.xrns", "SampleData/Instrument00 (stab)/Sample00 (36).flac"
+    with zipfile.ZipFile(song, "w") as whole:
+        whole.writestr("Song.xml", SONG.format(f"//File:{folder}/sounds/stab/36.wav"))
+        whole.writestr(flac, b"fLaC")
+    before = song.read_bytes()
+    assert deliver(tmp_path, ID, "--zip", cfg=cfg) == 0
+    files = unpacked(tmp_path)
+    assert said_in(files[song.name]) == SONG.format("//File:36.wav")
+    with zipfile.ZipFile(io.BytesIO(files[song.name])) as sent:
+        assert sent.read(flac) == b"fLaC"
+    assert "which folders on your computer" not in files["README.md"].decode()
+    here = str(tmp_path).encode()
+    assert [name for name, data in files.items() if here in data] == []
+    assert song.read_bytes() == before  # the render's own stays whole
+
+    song.write_bytes(b"half a song")
+    assert deliver(tmp_path, ID, "--zip", cfg=cfg) == 1
+    assert "its Renoise song can't be read" in capsys.readouterr().err
+    assert [path.name for path in (tmp_path / "out").iterdir()] == [f"{NAME}.zip"]
+
+
 @pytest.mark.req("REQ-REL-10")
 def test_a_version_finished_by_hand_goes_out_with_the_take_it_was_started_from(
     tmp_path: Path, music: Path, capsys: pytest.CaptureFixture[str]
@@ -210,7 +249,7 @@ def test_a_version_finished_by_hand_goes_out_with_the_take_it_was_started_from(
     mine = file_of(tmp_path, tone(44100), 44100, "PCM_16", "my mix.wav")
     song = tmp_path / "my mix.xrns"
     with zipfile.ZipFile(song, "w") as whole:  # a song that plays only synths
-        whole.writestr("Song.xml", "<RenoiseSong/>")
+        whole.writestr("Song.xml", SONG.format("//File:/Users/someone/Music/idea.wav"))
     asked = (ID, "--own", str(mine), "--project-file", str(song), "--zip")
     assert deliver(tmp_path, *asked, cfg=cfg) == 1
     assert "BM-MIX [supercollider] was never rendered" in capsys.readouterr().err
@@ -236,6 +275,7 @@ def test_a_version_finished_by_hand_goes_out_with_the_take_it_was_started_from(
     readme = files["README.md"].decode()
     assert "Finished by hand from a take that mph rendered." in readme
     assert "| `my mix.xrns` | what it was rendered from |" in readme
+    assert said_in(files["my mix.xrns"]) == SONG.format("//File:idea.wav")  # REQ-REL-11
     done = delivery.last_delivery(cfg.data_dir, ID)
     assert done is not None and "your own version, its samples as they were: -" in done.sound
 

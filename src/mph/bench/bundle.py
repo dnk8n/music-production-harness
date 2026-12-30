@@ -57,6 +57,10 @@ YOURS = (
     " neither is a stem or a song with one of them inside. `mph deliver`, and Finalize in"
     " Booth, make a release without them."
 )
+NAMES_FOLDERS = (
+    " It also says which folders on your computer they came from, though Renoise doesn't show"
+    " that: to pass the song on, take the one out of a release, which has only their names."
+)
 BOOST = re.compile(r"([-+]?\d+(?:\.\d+)?) dB of boost")  # a boost may be a cut
 
 
@@ -82,7 +86,8 @@ class Finished:
 class Share:
     """What of a take goes into a bundle that is made to be passed on (REQ-REL-11)."""
 
-    goes: Callable[[str], bool]  # whether a file may, by its name in the bundle
+    goes: Callable[[str], bool]  # whether a file may, by its name in the bundle,
+    passed_on: Callable[[Entry], Entry] = lambda entry: entry  # and what of it does
     without: Collection[str] = ()  # the files and folders that nobody asked for (``stems``)
     sounds: str = ""  # what the README says of the sound files, a section of it
     stems: str = EACH_VOICE  # and which stems there are
@@ -96,6 +101,7 @@ class Notes:
     stems: str = EACH_VOICE
     project: str = ""
     finished: Finished | None = None
+    released: bool = False  # whether it is made to be passed on
 
 
 def make(
@@ -111,20 +117,20 @@ def make(
     """The bundle of the take rendered into ``folder``: all of it for its user, or the
     ``share`` of it that may be passed on, with its finished file in place of the
     delivered one when it has one."""
-    files = played.files(report, conn, data_dir)
+    files, released = played.files(report, conn, data_dir), share is not None
     if share is None:
         share = Share(lambda _: True, sounds=_sound_files(files))
     project, about = _project(report, runner)
     found = [Entry(file.name, file.path) for file in files if file.path is not None]
     everything = [*_rendered(folder), *found, *project]
     asked = [e for e in everything if e.name.split("/")[0] not in share.without]
-    entries = [e for e in asked if share.goes(e.name)]
+    entries = [share.passed_on(e) for e in asked if share.goes(e.name)]
     stays = tuple(e for e in asked if not share.goes(e.name))
     if finished is not None:
         old = str(report["files"]["delivery"])
         own = [Entry(finished.name, finished.path), *(e for e, _ in finished.beside)]
         entries = [*own, *(e for e in entries if e.name != old)]
-    text = readme(report, entries, Notes(share.sounds, share.stems, about, finished))
+    text = readme(report, entries, Notes(share.sounds, share.stems, about, finished, released))
     name = feedback.saved_name(dict(report), "")
     return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report), stays)
 
@@ -248,7 +254,7 @@ def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     files, holds = report.get("files", {}), _table(report, entries, notes)
     parts = [
         f"# {title}\n\n{_summary(report, notes)}\n\n## What's here\n\n{holds}",
-        _renoise(report) if any(e.name == files.get("project") for e in entries) else "",
+        _renoise(report, notes) if any(e.name == files.get("project") for e in entries) else "",
         _supercollider(report) if files.get("supercollider") else "",
         notes.sounds,
         _again(report, notes.project),
@@ -307,7 +313,7 @@ def _rows(rows: Sequence[tuple[str, str]]) -> str:
     return "| File | What it is |\n|---|---|\n" + "\n".join(f"| `{n}` | {w} |" for n, w in rows)
 
 
-def _renoise(report: Mapping[str, Any]) -> str:
+def _renoise(report: Mapping[str, Any], notes: Notes) -> str:
     song = report["files"]["project"]
     kit = report.get("kit", [])
     plugged = sorted({str(k["sound"]).split(":")[0] for k in kit if "turned" in k})
@@ -331,7 +337,8 @@ def _renoise(report: Mapping[str, Any]) -> str:
         finished = f" It renders the master as it was before mph {did}."
     return (
         f"## Open it in Renoise\n\nOpen `{song}` in Renoise 3.5 or later to play it, change "
-        f"it by hand and render it. Its samples are inside the song.{needs}{chance}{finished}"
+        "it by hand and render it. Its samples are inside the song."
+        f"{'' if notes.released else NAMES_FOLDERS}{needs}{chance}{finished}"
     )
 
 

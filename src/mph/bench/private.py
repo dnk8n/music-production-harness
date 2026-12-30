@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from mph import m3u, retention
+from mph import m3u, retention, xrns
 from mph.bench import audio, bundle, credits, played
 from mph.bench.bundle import Bundle
 from mph.bench.credits import Recording
@@ -28,7 +28,6 @@ from mph.m3u import Playlist, Track
 
 SUFFIX = f", private sounds{m3u.SUFFIX}"  # after the release's own name
 RECORDINGS, STEMS = "Recordings", "Stems"  # the playlist's groups, and their folders
-SONG = ".xrns"  # a Renoise song, by its kind
 DELETABLE = (retention.RENDERS, retention.CACHE)  # folders that mph may take files from
 
 
@@ -60,7 +59,7 @@ class Stays:
     def said(self) -> str:
         """ "24 recordings, 24 stems and 1 song"."""
         groups = Counter(track.group for track in self.tracks)
-        songs = sum(1 for path, _ in self.others if path.suffix == SONG)
+        songs = sum(1 for path, _ in self.others if path.suffix == xrns.SUFFIX)
         *most, last = [
             f"{count} {what}{'s' if count > 1 else ''}"
             for count, what in (
@@ -125,7 +124,7 @@ def stays(
 
 def says(file: Path) -> str:
     """What a file is that no player can play."""
-    if file.suffix == SONG:
+    if file.suffix == xrns.SUFFIX:
         return "its Renoise song, which has the sounds inside"
     return "a file of its project"
 

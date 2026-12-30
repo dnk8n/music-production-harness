@@ -181,6 +181,7 @@ def test_a_renoise_takes_readme_says_what_to_install_and_what_plays_by_chance(
     made = bundle.make(report_in(folder), folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
     readme = made.entries[0].data.decode()
     assert "Open `BM-DRUM-02.xrns` in Renoise 3.5 or later" in readme
+    assert "It also says which folders on your computer they came from" in readme  # REQ-REL-11
     assert "need it installed: Surge XT (free: https://surge-synthesizer.github.io)" in readme
     assert "hat play by chance" in readme
     assert "| `BM-DRUM-02.xrns` | the Renoise song (below) |" in readme

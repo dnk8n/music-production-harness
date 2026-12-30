@@ -34,9 +34,11 @@ import base64
 import itertools
 import json
 import plistlib
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 import numpy as np
 import soundfile
@@ -261,10 +263,30 @@ def _mastered(master: np.ndarray, song: dict[str, Any], mode: str | None) -> np.
     return master
 
 
+def _saved(song: dict[str, Any]) -> None:
+    """The song's file, as Renoise writes one: a zip of its text, which says where on this
+    computer each sample was loaded from, and of the samples."""
+    files = [
+        file
+        for track in song["tracks"]
+        for file in (
+            track.get("sample"),
+            *(clip["file"] for clip in track.get("clips", ())),
+            *(zone["file"] for t in (track, *track.get("more", ())) for zone in t.get("zones", ())),
+        )
+        if file
+    ]
+    said = "".join(f"<FileName>//File:{escape(file)}</FileName>" for file in files)
+    with zipfile.ZipFile(song["save"], "w") as saved:
+        saved.writestr("Song.xml", f"<RenoiseSong>{said}</RenoiseSong>")
+        for n, file in enumerate(files):
+            saved.writestr(f"SampleData/Instrument{n:02} ({Path(file).stem})/Sample00.flac", "fLaC")
+
+
 def perform(job: dict[str, Any], *, masters: bool = False) -> list[str]:
     files = []
     for built in job["songs"]:
-        Path(built["save"]).write_bytes(b"fake xrns")
+        _saved(built)
         played = {built["rate"]: _steady(built)}
         for wanted in built["renders"]:
             song = {**built, "rate": wanted.get("rate", built["rate"])}  # its own, if it names one

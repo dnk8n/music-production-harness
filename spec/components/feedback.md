@@ -208,7 +208,9 @@ there and render it again:
   each file is, and how to open, change and render it again in Renoise, in
   SuperCollider or with mph, with what mph's limiter and delivery did. When the take
   plays recordings it says that they, and the stems and the song with them inside, are
-  for the user alone, and that `mph deliver` makes one without them (REQ-REL-11).
+  for the user alone, and that `mph deliver` makes one without them (REQ-REL-11). Of a
+  Renoise song it says that it names the folders its samples came from, which a release's
+  doesn't.
 
 What a program left in those folders for itself stays behind: hidden files, such as
 Finder's notes, the pictures of waveforms that a scan skips too (REQ-CAT-08), and the

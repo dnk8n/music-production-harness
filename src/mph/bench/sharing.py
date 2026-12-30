@@ -5,20 +5,22 @@ A voice may be passed on when it plays a synth, a plug-in's patch, or a sound th
 edited in mph and marked as theirs to share (REQ-CAT-13). Any other sound file is private,
 and so is what has it inside: the voice's stem, its sound alone, a Renoise song. So is a
 file that mph can't place. ``kinds`` sorts a take's voices, and ``share`` says what that
-means for its files and for the README of its release.
+means for its files and for the README of its release. A Renoise song that may go loses the
+folders its samples came from on the way (``passed_on``).
 """
 
 from __future__ import annotations
 
 import sqlite3
-import zipfile
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from mph import xrns
 from mph.bench import arrangement, bundle, credits, played
 from mph.bench.bundle import Share
+from mph.bench.storedzip import Member as Entry
 
 # What a person reads or looks at, and so holds no sound.
 READ = frozenset({".csv", ".json", ".md", ".py", ".scd", ".toml", ".txt"})
@@ -58,14 +60,16 @@ def reads(name: str) -> bool:
 
 def of_ones_own(file: Path) -> bool:
     """Whether a song or code that the user made may be passed on: it is text, or a Renoise
-    song without samples. Such a song is a zip, and its samples are beside its Song.xml."""
-    if reads(file.name):
-        return True
-    try:
-        with zipfile.ZipFile(file) as song:
-            return song.namelist() == ["Song.xml"]
-    except (OSError, zipfile.BadZipFile):
-        return False
+    song without samples."""
+    return reads(file.name) or xrns.without_samples(file)
+
+
+def passed_on(entry: Entry) -> Entry:
+    """A file as it goes into a release: a Renoise song without the folders on this computer
+    that its samples came from, and any other as it is."""
+    if entry.path is None or entry.path.suffix.lower() != xrns.SUFFIX:
+        return entry
+    return Entry(entry.name, data=xrns.without_folders(entry.path))
 
 
 def kinds(report: Mapping[str, Any], marked: Collection[str] = ()) -> Kinds:
@@ -105,6 +109,7 @@ def share(
     out = _away(away, sorted_.code, [what for what, there in hold.items() if there], conn)
     return Share(
         sorted_.goes,
+        passed_on,
         without,
         "\n\n".join(filter(None, (out, _mine(mine, conn)))),
         f"{bundle.EACH_VOICE}, but for those that play a recording (below)"

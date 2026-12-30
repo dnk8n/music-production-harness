@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import zipfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
@@ -162,6 +163,9 @@ def _save(cfg: Config, runner: Runner, packed: Packed, asked: Asked, say: covers
         return packing.as_folder(cfg, made, packed, into)
     except OSError as exc:  # no room, not allowed, or a drive that was taken out
         raise NotDeliveredError(f"couldn't save it in {asked.to}: {exc.strerror or exc}") from exc
+    except zipfile.BadZipFile as exc:
+        broken = "its Renoise song can't be read, so mph can't take out of it where things are here"
+        raise NotDeliveredError(broken) from exc
 
 
 def _delivered(take: Take, packed: Packed, saved: Saved, unsafe: list[str]) -> Delivered:

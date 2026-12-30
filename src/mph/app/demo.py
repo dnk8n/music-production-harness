@@ -20,6 +20,7 @@ import math
 import random
 import sqlite3
 import wave
+import zipfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
@@ -27,7 +28,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from mph import config, jpeg
+from mph import config, jpeg, xrns
 from mph.app import views
 from mph.app.demo_release import HERE, Tools
 from mph.bench import feedback, projects, releases, render, score
@@ -401,7 +402,8 @@ def _render(
     if take.song:
         files["project"] = f"{benchmark_id}.xrns"
         (folder / files["project"]).parent.mkdir(parents=True, exist_ok=True)
-        (folder / files["project"]).write_text("a made-up Renoise song\n", "utf-8")
+        with zipfile.ZipFile(folder / files["project"], "w") as song:
+            song.writestr(zipfile.ZipInfo(xrns.TEXT), "<RenoiseSong>made up</RenoiseSong>\n")
     report = {
         "id": benchmark_id,
         "title": title,

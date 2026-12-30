@@ -20,6 +20,7 @@ import re
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import tzinfo
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlencode
@@ -708,7 +709,7 @@ def sound_view(lib: Library, digest: str, page: int = 1) -> SoundView | None:
         used = answers.renders_using(lib.renders, digest)
         answer = answers.sound_answer(conn, lib.data_dir, digest, used)
         name = name_of(conn, digest)
-        licence = _licence(conn, answer)
+        licence = _licence(conn, answer, lib.tz)
         lineage = _lineage(conn, lib, digest) if answer["made_from"] else None
         newest, made_cut = views.newest(provenance.made_from_it(conn, digest))
         made = tuple(_made_row(conn, lib, one) for one in newest)
@@ -742,7 +743,7 @@ def sound_view(lib: Library, digest: str, page: int = 1) -> SoundView | None:
     )
 
 
-def _licence(conn: sqlite3.Connection, answer: Mapping[str, Any]) -> Licence:
+def _licence(conn: sqlite3.Connection, answer: Mapping[str, Any], tz: tzinfo | None) -> Licence:
     short = kit.licence_of(conn, str(answer["hash"]))
     badge = FREE if kit.clear(short) else NOT_FREE
     found = Licence(short, _licence_words(short), badge)
@@ -753,7 +754,7 @@ def _licence(conn: sqlite3.Connection, answer: Mapping[str, Any]) -> Licence:
             creator=str(fetched["creator"] or ""),
             page=str(fetched["page_url"] or ""),
             terms=str(fetched["licence_url"] or ""),
-            fetched=views.when(str(fetched["fetched_at"]), None),
+            fetched=views.when(str(fetched["fetched_at"]), tz),
             fetched_iso=str(fetched["fetched_at"]),
         )
     if not answer["files"] and (made := _made_by(conn, str(answer["hash"]))) and made[0] == "stems":

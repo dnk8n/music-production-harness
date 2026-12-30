@@ -144,6 +144,8 @@ from the thread".
   it's on the charger with an external display, and sleep pauses the render.
   `caffeinate` stops only idle sleep. So ask Dean to leave the lid open, on
   the charger for a long run, and run the render under `caffeinate -dims`.
+  Booth's browser tests need the lid open too: with it closed, Chrome plays
+  nothing and pages time out, which says nothing of the code (2026-12-30).
   When a take runs long, check `pmset -g log | grep -E ' (Sleep|Wake) '` to
   see whether the Mac slept (2026-12-12).
 - `uv run mph match analyse|check|run FILE` fits a synth to a recording

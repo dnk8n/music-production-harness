@@ -138,6 +138,35 @@ method, in the same pull request. An agent working on a brief at level 2 or
   level 3: "focus is on codifying new knowledge into reuse by 1 and 2."
 - **Verify:** inspect
 
+### REQ-PRC-09: Agents read short command output
+Where rtk (github.com/rtk-ai/rtk) is installed, Claude Code hands each Bash
+command to it before running it (`.claude/settings.json`,
+`scripts/rtk_hook.py`), and rtk may rewrite the command so the agent reads
+a short form of its output: a test run's failures with their assertions and
+none of its passing tests, a one-line git status, a lint run grouped by
+rule. The hook leaves alone what rtk saves nothing on or shows too little
+of: reading and searching files (`cat`, `head`, `tail`, `grep`, `rg`),
+diffs, history and listings (`git diff`, `git show`, `git log`, `diff`,
+`ls`). Without rtk, or with `MPH_RTK=0`, it does nothing, and it never stops
+a command; Claude Code's own permission rules judge the command rtk writes.
+rtk is its Apache-2.0 edition, at a pinned release, which has none of the
+parts that send text to other models. The project's settings turn its
+telemetry off (`RTK_TELEMETRY_DISABLED=1`), whichever build is installed,
+and its daily advice to run `rtk init -g` (`RTK_SUPPRESS_HOOK_WARNING=1`),
+which would change Claude Code's settings for every project.
+- **Why:** about three quarters of the agents' tokens pay for context read
+  again on every call (#79), and a command's output stays in that context
+  until it is compacted. On this repo's own commands (2026-12-25,
+  docs/research/agent-output-tools.md), rtk cut a failing run of the whole
+  Linux suite from 20,274 characters to 2,233 and kept every failure's line
+  and assertion, where the 10,000-character excerpt Claude Code keeps of a
+  failing command's output had none of them. It cut git status by 77% and a
+  module's failing tests by 73%. It saved nothing on reading files, and on
+  diffs, history and listings it dropped parts of the changes, most of each
+  commit message and the dates without saying where to find them, so those
+  stay as they are (#119).
+- **Verify:** test
+
 ## Labels
 
 | Group | Labels | Meaning |

@@ -19,6 +19,7 @@ where a page here and the spec differ, the spec wins.
 | [research/warmth-and-depth.md](research/warmth-and-depth.md) | how producers make club tracks warm, full and human, what ours lacked against two records Dean loves, and what mph does about it |
 | [research/syncopation-by-instrument.md](research/syncopation-by-instrument.md) | how to syncopate each class of instrument, from groove studies, dance-music theory and practice |
 | [research/pre-daw-learning-platform.md](research/pre-daw-learning-platform.md) | Booth's north star, for later: how mph could become a pre-DAW that takes a person from zero to their own DAW, built from what it already has |
+| [research/agent-output-tools.md](research/agent-output-tools.md) | rtk and the tools like it, which shorten what commands print before an agent reads it: what rtk runs and sends, a trial on this repo's commands, and how it is set up here |
 | [images/](images/) | the screenshots these pages show |
 
 ## Where everything is

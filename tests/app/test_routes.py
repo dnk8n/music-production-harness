@@ -403,6 +403,13 @@ def test_the_components_view_shows_each_component(client: TestClient) -> None:
     assert posted.status_code == 200 and "nothing was saved" in posted.text
 
 
+@pytest.mark.req("REQ-APP-11")
+def test_a_take_with_no_badge_leaves_no_gap_for_one(client: TestClient) -> None:
+    for take, badged in (("renoise", True), ("fresh-take", False)):
+        page = client.get(f"/benchmarks/BM-DEMO-01?take={take}").text
+        assert ('class="badges"' in page) is badged, take
+
+
 @pytest.mark.req("REQ-APP-21")
 def test_static_files_are_served_from_the_checkout_and_revalidated(client: TestClient) -> None:
     for address, kind in [

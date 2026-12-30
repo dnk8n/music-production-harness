@@ -36,7 +36,7 @@
         <thead><tr><th scope="col">Where</th><th scope="col">Source</th><th scope="col">Its licence</th><th scope="col">On disk</th></tr></thead>
         <tbody>
           {% for f in view.files %}
-          <tr><td class="where">{{ f.path }}<span class="small">{{ f.full_path }}</span></td><td>{{ f.source }}</td><td>{{ f.licence }}</td><td>{{ "yes" if f.there else "not now" }}</td></tr>
+          <tr><td class="long">{{ f.path }}<span class="small">{{ f.full_path }}</span></td><td>{{ f.source }}</td><td>{{ f.licence }}</td><td>{{ "yes" if f.there else "not now" }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

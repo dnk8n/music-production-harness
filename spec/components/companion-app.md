@@ -199,7 +199,7 @@ error states are each made one way, by one template macro or one custom
 element, and look and behave the same on every view. The Components view
 shows each in each of its states, from demo data (REQ-APP-25), and the
 tests scan it (REQ-APP-09). Its markup is whole, so that no browser has to
-mend it.
+mend it. A count is written one way too, as 4,102.
 - **Why:** consistency makes an interface learnable, and one implementation
   per component keeps it consistent. The Components view lets Dean judge the
   look without reading code (spec/vision.md, goal 3). A browser ends a
@@ -245,13 +245,18 @@ stops answering it says so once, and says when it answers again.
 
 ### REQ-APP-14: Any window, light or dark
 Every view works from 360 pixels wide, a phone's width, to a wide screen,
-without sideways scrolling. It follows the system's light or dark setting
-and its reduced motion setting. It works in Chrome, Firefox and Safari: it is
-tested in all three engines (REQ-APP-23), and uses only web features that are
-Baseline widely available.
+without sideways scrolling, however long a name in it is: one with nowhere
+to break, such as a sound's file or a link in a note, breaks where it must.
+Only a wide table scrolls, in a box of its own. Every view follows the
+system's light or dark setting and its reduced motion setting. It works in
+Chrome, Firefox and Safari: it is tested in all three engines (REQ-APP-23),
+and uses only web features that are Baseline widely available.
 - **Why:** the app is used on whatever screen is at hand, and the old page's
   dark mode and narrow layout are kept. Baseline features keep the app off
-  anything one browser alone supports.
+  anything one browser alone supports. Sample packs join a file's name with
+  underscores, which no browser breaks: on Dean's library (2026-12-30) that
+  made four views up to 96 pixels wider than a phone, where the demo's names,
+  with their spaces, had fitted.
 - **Verify:** test
 
 ### REQ-APP-15: Quick with a big library

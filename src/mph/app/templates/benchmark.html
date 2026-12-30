@@ -54,8 +54,8 @@
           {% for s in t.sounds %}
           <tr>
             <th scope="row">{{ s.voice }}</th>
-            <td>{{ s.sound }}</td>
-            <td>{{ s.why }}</td>
+            <td class="long">{{ s.sound }}</td>
+            <td class="long">{{ s.why }}</td>
             <td>{{ s.level }}</td>
             <td class="plays">
               {% if s.alone %}{{ ui.play(s.alone, "sound", "Play the " ~ s.voice ~ " sound on its own") }}

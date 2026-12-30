@@ -224,6 +224,32 @@ def test_the_arrow_keys_move_between_take_tabs(page: Page) -> None:
     expect(tabs.nth(0)).to_be_focused()
 
 
+@pytest.mark.req("REQ-APP-11")
+@pytest.mark.req("REQ-UX-03")
+def test_the_chosen_takes_tab_meets_its_panel(page: Page) -> None:
+    """Also beside a taller tab: on a Mac, a tab's stars are taller than another's words."""
+    page.goto("/benchmarks/BM-DEMO-01?take=fresh-take")
+    take_tab(page, "renoise").evaluate("(tab) => { tab.style.minHeight = '6rem'; }")
+    tab = take_tab(page, "fresh-take").bounding_box()
+    panel = page.get_by_role("region", name=re.compile("^fresh-take")).bounding_box()
+    assert tab and panel
+    assert abs(tab["y"] + tab["height"] - panel["y"]) < 1
+
+
+@pytest.mark.req("REQ-APP-11")
+def test_a_line_under_a_button_is_for_words(page: Page) -> None:
+    """Under a sign, such as Stop's square, it would read as a part of the sign."""
+    components(page).get_by_role("button", name="made-up kick.wav in the selection").click()
+    expect(page.get_by_role("button", name=re.compile("out of the selection$"))).to_be_visible()
+    underlined: list[str] = page.evaluate(
+        """() => [...document.querySelectorAll('button')].filter((button) =>
+             getComputedStyle(button).textDecorationLine === 'underline')
+             .map((button) => button.textContent.trim())"""
+    )
+    assert "Clear" in underlined
+    assert [words for words in underlined if not re.search(r"\w", words)] == []
+
+
 @pytest.mark.req("REQ-UX-04")
 @pytest.mark.req("REQ-APP-02")
 def test_a_rating_form_says_what_each_choice_means(page: Page) -> None:

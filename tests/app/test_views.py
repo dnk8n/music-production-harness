@@ -405,6 +405,10 @@ def test_a_long_list_is_paged_with_the_page_in_the_address() -> None:
     assert last == tuple(range(100, 120)) and paging is not None and paging.number == 3
     assert paging.previous == "/x?page=2" and paging.following == ""
     assert views.paged(items[:50], 1, str) == (tuple(range(50)), None)
+    many, paging = views.paged(range(4102), 83, str)  # a count reads as it does elsewhere
+    assert many == (4100, 4101) and paging is not None
+    assert paging.shown == "4,101 to 4,102 of 4,102"
+    assert views.newest(range(4102))[1] == "The newest 50 of 4,102"
 
 
 @pytest.mark.req("REQ-APP-15")

@@ -470,7 +470,6 @@ def view() -> ComponentsView:
             Badge("bad", "measurements fail"),
             Badge("mid", "unresolved", "agents work on it"),
             Badge("none", "not rendered"),
-            Badge("idea", "idea"),
         ),
         DEMO_PLAY,
         tuple(range(ratings.MOST + 1)),

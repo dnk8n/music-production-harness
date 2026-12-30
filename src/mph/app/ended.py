@@ -38,7 +38,7 @@ class Ended:
     about: About
     steps: tuple[Step, ...]  # what it ran, to try again
     failed: bool
-    why: str  # its command's last words, when it failed
+    why: str  # it failed, in its command's own words; "" when it didn't
     at: str  # when it ended, in UTC
 
     @property
@@ -59,7 +59,7 @@ class Log:
 
     def add(self, ending: Ending) -> Ended:
         """Notes that a job ended (``Jobs``' ``on_end``)."""
-        why = (ending.last or NOT_SAID) if ending.failed else ""
+        why = (ending.why or NOT_SAID) if ending.failed else ""
         with self._lock:
             n = max(self._ended, default=0) + 1
             at = self._clock().isoformat(timespec="seconds").replace("+00:00", "Z")

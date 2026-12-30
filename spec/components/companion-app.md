@@ -375,14 +375,18 @@ never be older than what it says of the work. While work goes on, the header of 
 says what it is, such as "Finalizing Acid clave", and how many more wait, linking to it.
 When it ends, the app notes what it was, whether it failed and why, in
 `data_dir/booth/ended.jsonl`, and the header says that it is ready or has failed, linking to
-it, until the user opens it from there or from the Inbox, or takes it off (REQ-UX-01). A
-failed one can be tried again: the same commands join the line once more.
+it, until the user opens it from there or from the Inbox, or takes it off (REQ-UX-01). Why
+is what the command said last of that work, or of what went wrong with it, and not simply
+its last words, which can be of something else. A failed one can be tried again: the same
+commands join the line once more.
 - **Why:** a release renders 38 parts and draws at full size, which takes minutes, and a
   page that hangs looks broken. The same command in a terminal does the same, so there is
   one way to release a track. Dean, 2026-12-23 (#112): "As such finalization could take
   some time, the form should be instant and a job happens in the background with
   notification in inbox when ready." Work that takes minutes can only be left alone when
-  something says that it has ended.
+  something says that it has ended. `mph bench render` ends with where to listen, also when
+  it rendered nothing, and the page gave that as the reason until a render on a real library
+  failed (2026-12-30): the demo's command had ended with the reason.
 - **Verify:** test
 
 ### REQ-APP-21: Third-party files are pinned

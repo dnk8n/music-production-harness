@@ -117,16 +117,14 @@ class Tools:
         self, benchmark_id: str, asked: dict[str, str], said: Callable[[str], None]
     ) -> Result:
         """`mph bench render ID --variant TAKE`, in the words of the command, which ends with
-        1 for a take that fails a check too."""
+        1 for a take that fails a check too, and always with where to listen."""
         name = f"{benchmark_id} [{asked['variant']}]"
         forced = "force-rerender" in asked
         said(f"{name}: rendering, {'asked to (--force-rerender)' if forced else 'never rendered'}")
         self.pace()
-        if self.breaks:
-            said(f"{name}: {self.breaks}")
-            return Result(1)
-        passed = self.render(benchmark_id, asked["variant"])
-        said(f"{name}: {'pass' if passed else 'FAIL'}")
+        passed = not self.breaks and self.render(benchmark_id, asked["variant"])
+        said(f"{name}: {self.breaks or ('pass' if passed else 'FAIL')}")
+        said("")
         said("listen and rate them: mph bench serve")
         return Result(0 if passed else 1)
 

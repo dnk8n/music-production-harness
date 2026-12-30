@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
@@ -91,7 +92,8 @@ class Renoise:
     its sends ``leak``. Its Surge XT tracks lose the notes that start in a
     render's first ``lost_s``, as Surge XT in Renoise does (REQ-REN-13), and
     play their notes ``shift`` semitones off (an octave down, -12, as every
-    Surge XT voice played until 2026-12-06)."""
+    Surge XT voice played until 2026-12-06). It may crash on the demo's song,
+    as it did on one with no mixers (2026-12-30), or read ``another``."""
 
     def __init__(
         self,
@@ -108,11 +110,14 @@ class Renoise:
         patches_ignored: bool = False,
         lost_s: float = 0.4,
         shift: int = 0,
+        crashes: bool = False,
+        another: bool = False,
     ) -> None:
         self.cfg, self.keeps, self.quits = cfg, keeps, quits
         self.duck_db, self.duck_late_s, self.lag = duck_db, duck_late_s, lag
         self.echo_s, self.muted, self.patches_ignored = echo_s, muted, patches_ignored
         self.leak, self.lost_s, self.shift = leak, lost_s, shift
+        self.crashes, self.another = crashes, another
         self.open = False
         self.opened: list[str] = []
         self.waited = 0.0
@@ -125,6 +130,7 @@ class Renoise:
             self.open = True
             if argv[-1].endswith(".xrns"):
                 self.opened.append(Path(argv[-1]).name)
+                self.open = not (self.crashes and self.opened[-1] == "demo.xrns")
             return Result(0)
 
         def osascript(_argv: Sequence[str]) -> Result:
@@ -147,10 +153,12 @@ class Renoise:
             if job.name.startswith(("renoise-check-4", "renoise-check-5", "renoise-check-6")):
                 result.update(self.plugged(job))
             job.unlink()
-            if job.name.startswith("renoise-check-2") and self.keeps:
-                opened = next(bridge.scratch_dir(self.cfg).glob("renoise-check-*/A.xrns"))
-                copy = bridge.scratch_dir(self.cfg) / "20261113-081500 A.xrns"
-                copy.write_text("A, as it was", "utf-8")
+            by_hand = {"renoise-check-2": "A.xrns", "renoise-check-7": "demo.xrns"}
+            if (name := by_hand.get(job.name[:15])) and self.keeps:
+                opened = next(bridge.scratch_dir(self.cfg).glob(f"renoise-check-*/{name}"))
+                copy = bridge.scratch_dir(self.cfg) / f"20261113-081500 {name}"
+                others = opened.parent.glob("demo/**/BM-DEMOT-05.xrns")
+                shutil.copyfile(next(others) if self.another else opened, copy)
                 result["kept"] = [{"from": str(opened), "to": str(copy)}]
             job.with_name(job.name.replace(".job.lua", ".result.json")).write_text(
                 json.dumps(result), "utf-8"
@@ -376,8 +384,9 @@ def test_the_check_passes_when_renoise_never_asks(
         "Surge XT played the recipe at its notes' pitch: the type first, the knob after it kept"
         in out
     )
+    assert "job 7: opened the demo's song, and its copy has the same notes and sounds" in out
     assert out.strip().endswith("PASS: Renoise never asked to save")
-    assert renoise.opened == ["A.xrns", "B.xrns"] and not renoise.open
+    assert renoise.opened == ["A.xrns", "demo.xrns", "B.xrns"] and not renoise.open
     # The tool from before is back, and the check's songs and A's copy are gone.
     assert (installed / "main.lua").read_text("utf-8") == "-- the tool from main"
     assert list(bridge.scratch_dir(cfg).iterdir()) == []

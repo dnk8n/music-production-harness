@@ -2,15 +2,18 @@
 track and an instrument for each voice, its sound inside and its notes in one pattern.
 
 The song of a real take is Renoise's own work (ADR-0009). The demo runs without Renoise, but
-whoever tries it opens what they were given, and Renoise crashes on a song with no pattern in
-it. So this writes down what Renoise 3.5 needs to open a song and play it, in Renoise's own
-words. What isn't there, Renoise makes as it does for a new song.
+whoever tries it opens what they were given. So this writes down what Renoise 3.5 needs to open
+a song and play it, in Renoise's own words, and Renoise fills in the rest. Without a mixer in
+its tracks it crashes as soon as it has read the song (3.5.4, Dean's Mac, 2026-12-30), so
+`scripts/renoise-check` opens one of these in the real Renoise.
 """
 
 from __future__ import annotations
 
+import io
+import wave
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
@@ -21,6 +24,11 @@ FORMAT = 67  # Renoise 3.5's number for the way it writes a song
 LINES_PER_BEAT = 4
 NOTE = "C-4"  # plays a sound at its own pitch
 FULL = 0x80  # what a note's volume column says for a hit at full strength
+# A track's mixer, with nothing turned: before its effects, and after them.
+MIXER = {"IsActive": 1.0, "Panning": 0.5, "Volume": 1.0}
+MIXER |= {"Surround": 0.0, "PostPanning": 0.5, "PostVolume": 1.0}
+SHOWN = {"CustomDeviceName": "Mixer", "IsMaximized": "true", "IsSelected": "false"}
+SHOWN |= {"SmoothParameterChanges": "true"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,35 +61,41 @@ def write(path: Path, song: Song) -> None:
 
 def text(song: Song) -> str:
     """The song's own text, as Renoise writes one."""
-    whole = [
-        _says(BeatsPerMin=song.bpm, LinesPerBeat=LINES_PER_BEAT, TicksPerLine=12),
-        _says(SongName=song.title, Artist=song.artist, GlobalTrackHeadroom=1.0),
-        _says(PlaybackEngineVersion=6),
-    ]
-    tracks = [_of_kind("SequencerTrack", _says(Name=part.name)) for part in song.parts]
+    clock = {"BeatsPerMin": song.bpm, "LinesPerBeat": LINES_PER_BEAT, "TicksPerLine": 12}
+    names = {"SongName": song.title, "Artist": song.artist}
+    how = {"GlobalTrackHeadroom": 1.0, "PlaybackEngineVersion": 6}
+    turned = {"BpmAutomator": song.bpm, "LpbAutomator": LINES_PER_BEAT, "TplAutomator": 12}
+    tracks = [_track("SequencerTrack", "TrackMixerDevice", part.name, MIXER) for part in song.parts]
+    tracks.append(_track("SequencerMasterTrack", "MasterTrackMixerDevice", "Mst", MIXER | turned))
+    order = _holds("SequenceEntries", _holds("SequenceEntry", _says(Pattern=0)))
     inside = [
-        _holds("GlobalSongData", *whole),
+        _holds("GlobalSongData", _says(**clock, **names, **how)),
         _holds("Instruments", *map(_instrument, song.parts)),
-        _holds("Tracks", *tracks, _of_kind("SequencerMasterTrack", _says(Name="Mst"))),
+        _holds("Tracks", *tracks),
         _holds("PatternPool", _holds("Patterns", _pattern(song.parts))),
-        _holds(
-            "PatternSequence", _holds("SequenceEntries", _holds("SequenceEntry", _says(Pattern=0)))
-        ),
+        _holds("PatternSequence", order),
     ]
     start = '<?xml version="1.0" encoding="UTF-8"?>\n'
     return f'{start}<RenoiseSong doc_version="{FORMAT}">\n{"\n".join(inside)}\n</RenoiseSong>\n'
 
 
+def _track(kind: str, mixer: str, name: str, knobs: Mapping[str, float]) -> str:
+    turned = [
+        _holds(knob, _says(Value=value, Visualization="Device only"))
+        for knob, value in knobs.items()
+    ]
+    devices = _holds("Devices", _of_kind(mixer, _says(**SHOWN), *turned))
+    return _of_kind(kind, _says(Name=name), _holds("FilterDevices", devices))
+
+
 def _instrument(part: Part) -> str:
+    with wave.open(io.BytesIO(part.sound)) as sound:
+        frames = sound.getnframes()
+    file = _says(Name=part.name, FileName=f"//File:{part.came_from}")
+    how = _says(Volume=round(part.volume, 6), InterpolationMode="Sinc", LoopEnd=frames)
     keys = _holds("Mapping", _says(BaseNote=48, NoteStart=0, NoteEnd=119))  # 48 is C-4
-    sample = _holds(
-        "Sample",
-        _says(Name=part.name, FileName=f"//File:{part.came_from}", Volume=round(part.volume, 6)),
-        keys,
-    )
-    return _holds(
-        "Instrument", _says(Name=part.name), _holds("SampleGenerator", _holds("Samples", sample))
-    )
+    samples = _holds("Samples", _holds("Sample", file, how, keys))
+    return _holds("Instrument", _says(Name=part.name), _holds("SampleGenerator", samples))
 
 
 def _pattern(parts: Sequence[Part]) -> str:

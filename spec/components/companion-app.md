@@ -779,8 +779,10 @@ demo's own.
   Dean's to open, what had stood in for its parts showed: "The incorrect cover
   art makes it into the track metadata", and "when I try open the renoise
   project it crashes Renoise". The tag had another made-up picture, and the
-  song had no pattern in it.
-- **Verify:** test
+  song was an empty one. Renoise makes a real take's song itself, and so it is
+  sure to open (REQ-REN-01). mph writes the demo's, which has to work without
+  Renoise, so it is opened in the real one before a change to it is merged.
+- **Verify:** test; `scripts/renoise-check` for the song
 
 ## When this is built
 

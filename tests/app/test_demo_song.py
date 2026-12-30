@@ -79,10 +79,13 @@ def test_it_has_a_track_and_an_instrument_for_each_voice_and_one_pattern(
     assert said(whole, "Tracks/SequencerTrack/Name") == voices
     assert said(whole, "Instruments/Instrument/Name") == voices
     assert said(whole, "PatternPool/Patterns/Pattern/NumberOfLines") == ["64"]  # four bars
-    # A song that plays no pattern makes Renoise crash (Dean, 2026-12-30).
     assert said(whole, "PatternSequence/SequenceEntries/SequenceEntry/Pattern") == ["0"]
     tracks = whole.findall("PatternPool/Patterns/Pattern/Tracks/*")
     assert [t.tag for t in tracks] == [*["PatternTrack"] * 4, "PatternMasterTrack"]
+    # Renoise 3.5.4 crashes on a song whose tracks have no mixers (Dean's Mac, 2026-12-30).
+    mixers = [t.find("FilterDevices/Devices/*") for t in whole.findall("Tracks/*")]
+    kinds = [None if mixer is None else mixer.get("type") for mixer in mixers]
+    assert kinds == [*["TrackMixerDevice"] * 4, "MasterTrackMixerDevice"]
 
 
 @pytest.mark.parametrize("benchmark_id", ["BM-DEMO-01", "BM-DEMOT-05"])
@@ -107,8 +110,9 @@ def test_a_release_leaves_out_where_its_sounds_were(library: demo.Demo, tmp_path
     assert (played(sent) == played(song)).all()
 
 
-def test_what_a_name_has_in_it_doesnt_break_the_text(tmp_path: Path) -> None:
-    part = demo_song.Part("a < b & c", b"", tmp_path / "a & b.wav", 1.0, [1.0])
+def test_what_a_name_has_in_it_doesnt_break_the_text(library: demo.Demo, tmp_path: Path) -> None:
+    kick = library.root / "sounds" / "Demo Kit" / "demo kick.wav"
+    part = demo_song.Part("a < b & c", kick.read_bytes(), tmp_path / "a & b.wav", 1.0, [1.0])
     song = tmp_path / "made" / "song.xrns"
     demo_song.write(song, demo_song.Song("Rain & <sun>", "The Made-Ups", 120, [part]))
     whole = read(song)

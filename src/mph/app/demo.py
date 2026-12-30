@@ -177,7 +177,7 @@ def _wav(path: Path, samples: Sequence[float], peak: float | None = None) -> byt
 
 
 def _sample(voice: str) -> str:
-    """Where the demo kit has a voice's sound, in its folder."""
+    """Where a voice's sound is, in the demo's sample folder."""
     return f"Demo Kit/demo {ROLES[voice].replace('_', ' ')}.wav"
 
 

@@ -612,10 +612,17 @@ Dean's Mac follows once the numbers show it helps.
 
 Dean tried Finalize again, in the demo, before merging what the first answer had led to (PR
 #115), and nothing came out of it. No Finder window opened, and the bundle "was no where to be
-found despite saying it was done". The demo stood in for the Mac's windows, as it does for
-Renoise, and read a typed `~` as its own home folder, which goes when the demo stops. It opens
-the Mac's own windows now, and saves where a person says. Only the tests have somebody made up
-who chooses (REQ-APP-25).
+found despite saying it was done". The demo stood in for the Mac's windows, and read a typed
+`~` as its own home folder, which goes when the demo stops. It opens the Mac's own windows now,
+and saves where a person says. Only the tests have somebody made up who chooses (REQ-APP-25).
+
+**What comes out of the demo has to be real too.** With its files in Dean's hands, two that had
+only stood in for something showed: "The incorrect cover art makes it into the track metadata,
+although it is correct as .jpg file. And when I try open the renoise project it crashes
+Renoise." The tag had another made-up picture, and the song was an empty one. The person's own
+ffmpeg makes the tag's picture now, and a take of the demo has a small real song, with its
+sounds and notes in it (REQ-APP-25). In Dean's Renoise the first of these crashed as well, for
+want of a mixer in its tracks, so `scripts/renoise-check` opens one from now on.
 
 **One table in place of three parts.** A box for the stems, a part for what stays on the
 computer and the marks for sounds to share each said some of what a zip leaves out. "A single

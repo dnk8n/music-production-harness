@@ -385,28 +385,46 @@ def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, serve
 def test_leaving_a_page_calls_off_what_it_still_asks(page: Page) -> None:
     """Firefox and Safari break off what a page still asks as soon as another page is asked
     for, or the tab closes, and htmx logs that as an error (CI, 2026-12-25). Booth calls it
-    off first, which ends quietly, and a page that stays asks on as before. Chrome waits for
-    the next page, so there the test passes either way."""
+    off first, with the question that waits behind it, which htmx would send next (CI,
+    2026-12-30). Both end quietly, and a page that stays asks on."""
     held: list[Route] = []
-    page.route(re.compile(r"/work$"), held.append)  # never answered
+
+    def hold(route: Route) -> None:
+        """What the first page asks is never answered."""
+        if route.request.frame.url.endswith("/projects"):
+            held.append(route)
+        else:
+            route.continue_()
+
+    def comes_back() -> None:
+        page.evaluate("window.dispatchEvent(new Event('focus'))")  # asks how long work goes
 
     def asks(count: int) -> None:
-        page.evaluate("window.dispatchEvent(new Event('focus'))")  # asks how long work goes
         for _ in range(250):
+            comes_back()
             if len(held) >= count:
                 return
             page.wait_for_timeout(20)
         raise AssertionError("coming back to Booth didn't ask about long work")
 
+    page.route(re.compile(r"/work$"), hold)
     page.goto("/projects")
     asks(1)
+    comes_back()  # one question is on its way now, and one waits for its answer
     # As when what was asked for turns out not to be a page, so the page stays.
-    with page.expect_event("requestfailed") as called_off:
-        page.evaluate("window.dispatchEvent(new Event('beforeunload'))")
-    assert called_off.value.url.endswith("/work")
+    both_ended = page.evaluate(
+        """() => new Promise((done) => {
+             let going = 2;
+             const ends = () => { going -= 1; if (going === 0) done(true); };
+             document.addEventListener('htmx:finally:request', ends);
+             setTimeout(() => done(false), 5000);
+             window.dispatchEvent(new Event('beforeunload')); })"""
+    )
+    assert both_ended, "the question that waited was sent as the page was left"
     asks(2)
     expect(page.get_by_role("status")).to_have_text("")  # not "Booth isn't answering"
-    page.goto("/ideas")  # with the header's question on its way
+    comes_back()
+    page.goto("/ideas")  # with one question on its way, and one that waits
     expect(page).to_have_title("Ideas · Booth")
 
 

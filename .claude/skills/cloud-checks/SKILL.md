@@ -153,8 +153,11 @@ trial's numbers (docs/research/agent-output-tools.md).
   it passes there. So Booth calls off htmx's reads when a page is left
   (`beforeunload` and `pagehide` in `app.js`), and a form's answer carries the
   header's line of long work in the same answer, as a partial, rather than
-  asking for it after. `test_leaving_a_page_calls_off_what_it_still_asks`
-  holds such a request with `page.route` and leaves (CI, 2026-12-25).
+  asking for it after (CI, 2026-12-25). Once a read ends, called off or not,
+  htmx sends the one that waits behind it, so Booth calls off what starts in the
+  next quarter of a second too. In Firefox that failed about one leave in 60, and
+  one CI run (2026-12-30). `test_leaving_a_page_calls_off_what_it_still_asks`
+  holds such a request with `page.route`, with another behind it, and leaves.
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under

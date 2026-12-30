@@ -649,20 +649,24 @@ function lookAgain() {
 window.addEventListener("focus", lookAgain);
 document.addEventListener("visibilitychange", lookAgain);
 
-// Leaving the page calls off what htmx still reads for it, which then ends quietly
-// (REQ-APP-24): Firefox and Safari break such a read off as soon as another page is asked
-// for, or the tab closes, and htmx logs that as an error. What Dean sent, such as a form,
-// goes on as it would.
+// Leaving the page calls off what htmx still reads for it, and what waits behind that, and
+// both end quietly (REQ-APP-24): Firefox and Safari break such a read off as soon as another
+// page is asked for, or the tab closes, and htmx logs that as an error. What Dean sent, such
+// as a form, goes on as it would.
+const STAYS_MS = 250; // still here so long after: what was asked for isn't a page, so this one asks on
 let leaving = new AbortController();
+let left = 0;
 
 document.addEventListener("htmx:before:request", (event) => {
   const { request } = event.detail.ctx;
-  if (request.method === "GET" && AbortSignal.any) request.signal = AbortSignal.any([request.signal, leaving.signal]);
+  if (request.method !== "GET" || !AbortSignal.any) return;
+  if (leaving.signal.aborted && performance.now() - left > STAYS_MS) leaving = new AbortController();
+  request.signal = AbortSignal.any([request.signal, leaving.signal]);
 });
 
 function leave() {
+  left = performance.now();
   leaving.abort();
-  leaving = new AbortController(); // the page may stay, when what was asked for isn't a page
 }
 
 window.addEventListener("beforeunload", leave);

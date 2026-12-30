@@ -8,9 +8,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-import librosa
 import numpy as np
 
+from mph.compiled import librosa
 from mph.match import views
 
 QUARTER_S = 0.25

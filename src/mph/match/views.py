@@ -17,9 +17,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-import librosa
 import numpy as np
 
+from mph.compiled import librosa
 from mph.match.matchfile import VIEWS
 
 WINDOWS = (256, 1024, 4096)  # samples: about 5, 21 and 85 ms

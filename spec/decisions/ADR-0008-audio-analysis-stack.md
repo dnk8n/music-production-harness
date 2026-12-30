@@ -31,6 +31,9 @@ All of them are deterministic, classic DSP. No neural models are involved.
 ## Consequences
 - Adds numpy, scipy, numba (via librosa), soundfile and soxr to the environment.
   These are mainstream packages with wheels for macOS arm64 and Linux.
+- numba is named as a dependency of its own since 2026-12-30: mph listens for its
+  compiler lock, so that two processes don't compile librosa's functions into the
+  same install at once (REQ-CAT-04). It only ever comes with librosa.
 - AAC/M4A (35 files in Dean's library, one of them misnamed .wav) isn't
   decodable by libsndfile. Those files are decoded by ffmpeg (already a doctor
   requirement) into a pipe through `mph.proc.Runner`: float32 at the native

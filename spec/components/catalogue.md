@@ -124,8 +124,18 @@ and a file name, so it adds none.
 
 ### REQ-CAT-04: Just-in-time analysis, cached by analyser version
 Expensive analysis (BPM, key, loudness, onset density, spectral centroid,
-instrument class) runs on demand and is cached per analyser version.
-- **Why:** analysing 4,000 files up front is slow and mostly wasted.
+instrument class) runs on demand and is cached per analyser version. Several
+processes can analyse at once, and librosa's slow functions, which are
+compiled at their first call and saved in the install, are compiled by one of
+them at a time.
+- **Why:** analysing 4,000 files up front is slow and mostly wasted. Some of
+  librosa's functions are saved as two files that have to come from one
+  process. On a new install on Dean's Mac two workers compiled the same one
+  at once, the first `mph projects fill --yes` crashed, and so did every
+  analysis after it, until those files were deleted (2026-12-30). It happened
+  in a cloud copy the same day, where a move to another kind of processor
+  means compiling everything again. With the timing forced, 7 of 8 new
+  installs broke, and none of 8 with one process at a time.
 - **Verify:** test
 
 ### REQ-CAT-05: Search

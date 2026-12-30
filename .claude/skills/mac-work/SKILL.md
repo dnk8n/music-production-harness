@@ -84,6 +84,9 @@ from the thread".
   2026-12-13 the free remix took about 3 minutes from the clone to the file
   in Documents, Python's packages included.
 - The Lua tests need `luajit` (`brew install luajit`).
+- An analysis that dies with `BrokenProcessPool` or a segmentation fault, in a worktree of
+  a commit from before 2026-12-30, has a damaged install (REQ-CAT-04 says why). Run
+  `find .venv -name '*.nb[ic]' -delete` in it: the next run compiles them again.
 
 ## Rendering
 

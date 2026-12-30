@@ -215,22 +215,32 @@ mend it.
   what changed: the scroll position, open sections, focus and playing audio
   stay as they were.
 - A section opens or closes only when clicked, and stays as Dean left it
-  across saves, renders and reloads; one that hides a field to put right
-  opens to show it.
+  across saves, renders and reloads, however soon after the click the page is
+  left; one that hides a field to put right opens to show it.
 - Dropping something offers Undo instead of asking first (REQ-FBK-08).
 - **Why:** Dean's rule for the old page's folds (REQ-FBK-01), kept for the
   new layout: the page must never jump while Dean is listening and writing.
-  A lost note is a lost listen.
+  A lost note is a lost listen. On Dean's Mac a form opened, typed in and
+  reloaded at once came back folded over its words (2026-12-30): a browser may
+  put off the event that says a section has turned, so Booth goes by the click.
 - **Verify:** test
 
 ### REQ-APP-13: Every action says how it went
 A button that starts something shows at once that it is working and can't
 be pressed twice. On success the view shows the result in place, with a
-short message in a status area that screen readers announce. On failure it
-says what went wrong and what to do, next to where Dean acted, and keeps
-what Dean entered. A wait longer than a second shows progress.
+short message in a status area that screen readers announce, the same words
+said again included. On failure it says what went wrong and what to do, next
+to where Dean acted, and keeps what Dean entered. A wait longer than a second
+shows progress. The message stays until something else is said or another view
+opens, so a question that Booth asks by itself (REQ-APP-26) never clears it,
+and the next one takes its place with nothing moved (REQ-APP-12). When Booth
+stops answering it says so once, and says when it answers again.
 - **Why:** standard practice. A silent button reads as broken, and a form
-  that forgets its input on an error punishes the person, not the fault.
+  that forgets its input on an error punishes the person, not the fault. The
+  status area's line was emptied for a moment before each message, for screen
+  readers: the player bar dropped by a line and came up again, so a click just
+  above it was lost (WebKit on GitHub, 2026-12-30), and a page scrolled to its
+  end jumped by that line.
 - **Verify:** test
 
 ### REQ-APP-14: Any window, light or dark

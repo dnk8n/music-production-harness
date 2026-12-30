@@ -51,12 +51,19 @@ function store(key, value) {
 }
 
 // Say how something went in the status area, which screen readers announce
-// (REQ-APP-13). Cleared first, so the same words are announced again.
+// (REQ-APP-13); no words clear it. A screen reader finds it empty first, so the
+// same words are announced again; to the eye they are there at once. Were the
+// line itself empty for a moment, the player bar would drop and come up again
+// under the pointer, which loses a click, and a page at its end would jump
+// (REQ-APP-12).
 export function say(words) {
   const status = document.getElementById("status");
   if (!status) return;
-  status.textContent = "";
-  setTimeout(() => { status.textContent = words; }, 30);
+  const seen = document.createElement("span");
+  seen.setAttribute("aria-hidden", "true");
+  seen.textContent = words;
+  status.replaceChildren(...(words ? [seen] : []));
+  setTimeout(() => { if (seen.isConnected) status.textContent = words; }, 30);
 }
 
 // --- take tabs (REQ-UX-03, REQ-APP-10) -------------------------------------------------
@@ -597,12 +604,17 @@ document.addEventListener("submit", (event) => {
   }
 }, true);
 
-document.addEventListener("toggle", (event) => {
-  const section = event.target;
-  if (section instanceof HTMLDetailsElement && section.dataset.section) {
-    store(OPEN + section.dataset.section, section.open);
-  }
-}, true);
+// How Dean leaves a section is kept with the click that turns it: a browser may put its
+// toggle event off until it next draws, and a page left before that would forget it.
+function keepSection(section, open) {
+  if (section instanceof HTMLDetailsElement && section.dataset.section) store(OPEN + section.dataset.section, open);
+}
+
+document.addEventListener("click", (event) => {
+  const section = event.target.closest?.("summary")?.parentElement;
+  keepSection(section, !section?.open);
+});
+document.addEventListener("toggle", (event) => keepSection(event.target, event.target.open), true);
 
 // --- what the page asks by itself ------------------------------------------------------
 
@@ -620,6 +632,7 @@ let looking = false;
 let done = 0; // requests Dean's own actions started
 let silent = false; // whether Booth has stopped answering, which is said once
 const STOPPED = "Booth isn't answering. Is `mph app` still running in the terminal?";
+const ANSWERS = "Booth is answering again.";
 
 function byItself(event) {
   return Boolean(event.target.matches?.("[data-asks]") || event.detail.ctx?.request?.headers?.[LOOK]);
@@ -790,8 +803,18 @@ document.addEventListener("htmx:after:request", (event) => {
 });
 
 document.addEventListener("htmx:before:swap", (event) => {
-  const then = asked.get(event.detail.ctx); // also when the part that asked has gone since
-  if (then && (then.at !== here() || then.done !== done)) event.preventDefault();
+  const { ctx, tasks } = event.detail;
+  const then = asked.get(ctx); // also when the part that asked has gone since
+  if (then && (then.at !== here() || then.done !== done)) {
+    event.preventDefault();
+    return;
+  }
+  // What an answer says is said as the page's own words are. One with nothing to say clears
+  // the line, unless Booth asked by itself: what was said last answered Dean (REQ-APP-13).
+  const line = tasks.findIndex(({ target }) => target.id === "status");
+  if (line < 0) return;
+  const words = tasks.splice(line, 1)[0].fragment.textContent.trim();
+  if (words || !then) say(words);
 });
 
 document.addEventListener("htmx:finally:request", (event) => {
@@ -834,6 +857,7 @@ document.addEventListener("htmx:after:swap", (event) => {
     }
   }
   refresh();
+  if (document.getElementById("status")?.textContent === STOPPED) say(ANSWERS);
 });
 
 document.addEventListener("htmx:error", (event) => {

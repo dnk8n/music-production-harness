@@ -215,11 +215,7 @@ def test_booth_that_doesnt_answer_is_said_once(
     console.allow(r"finalize/progress/covers|/work: |net::ERR_FAILED")
     console.allow(r"Failed to fetch|NetworkError when attempting|Load failed")  # each browser's
     form.get_by_label("Draw one from the track").check()
-    form.evaluate(
-        """() => { window.told = []; const status = document.getElementById('status');
-                   new MutationObserver(() => status.textContent && told.push(status.textContent))
-                     .observe(status, {childList: true}); }"""
-    )
+    told = browser.listen(form)
     gone: list[Route] = []
 
     def refuse(route: Route) -> None:
@@ -234,11 +230,14 @@ def test_booth_that_doesnt_answer_is_said_once(
             break
         form.wait_for_timeout(20)
     form.unroute(asked)
-    held.release(10)  # it answers again, and the page goes on where it was
+    expect(said(form)).to_have_text("Booth is answering again.", timeout=SOON)
+    held.release(10)  # and the page goes on where it was
     expect(said(form)).to_have_text("The covers are drawn.", timeout=SOON)
-    assert form.evaluate("told") == [
+    expect(said(form).locator("[aria-hidden]")).to_have_count(0)
+    assert [one.announced for one in told() if one.announced] == [
         "Drawing six covers.",
         "Booth isn't answering. Is `mph app` still running in the terminal?",
+        "Booth is answering again.",
         "The covers are drawn.",
     ]
 

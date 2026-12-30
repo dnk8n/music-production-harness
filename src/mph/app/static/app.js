@@ -811,7 +811,7 @@ document.addEventListener("htmx:before:swap", (event) => {
   }
   // What an answer says is said as the page's own words are. One with nothing to say clears
   // the line, unless Booth asked by itself: what was said last answered Dean (REQ-APP-13).
-  const line = tasks.findIndex(({ target }) => target.id === "status");
+  const line = tasks.findIndex(({ target }) => target?.id === "status"); // null: not on this page
   if (line < 0) return;
   const words = tasks.splice(line, 1)[0].fragment.textContent.trim();
   if (words || !then) say(words);

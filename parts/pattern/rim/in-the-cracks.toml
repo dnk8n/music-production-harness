@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "rim"
+styles = { uk-garage = 1.0, speed-garage = 1.0, jersey-garage = 0.6 }
+why = "Rim shots in the cracks of a two-step beat, four one bar and five the next."
+bpm = 132.0
+bars = 2
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". x . . . . x . . x . . . . x . | . x . . . . x . . x . x . . x ."

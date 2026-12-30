@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 
 import pytest
 
-from mph.app.jobs import BROKE, SHOWN, About, Ending, Jobs, Progress, Step
+from mph.app.jobs import BROKE, NOT_SAID, SHOWN, About, Ending, Jobs, Key, Progress, Step
 from mph.proc import Result, SubprocessRunner
 from tests.fakes import FakeRunner
 
@@ -95,12 +95,28 @@ def test_a_job_ends_at_the_first_step_it_cant_do_without(caplog: pytest.LogCaptu
     jobs = Jobs(runner, MPH)
     jobs.start(A, [step("deliver"), step("cover")])
     failed = ended(jobs, A)
-    assert failed.failed and failed.last == "not delivered: no room"
+    assert failed.failed and failed.why == failed.last == "no room"  # the page says of what
     assert runner.started == ["deliver"]
-    assert "no room" in caplog.text  # the log has all of it
+    assert "not delivered: no room" in caplog.text  # the log has all of it
     jobs.start(B, [step("cover", needed=False), step("bench")])
     assert not ended(jobs, B).failed
     assert runner.started[1:] == ["cover", "bench"]
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_a_commands_words_are_kept_without_whom_they_are_about() -> None:
+    """The page says that beside them. What a job that failed said last is why."""
+    said = "BM-A [synth-kit]: rendering, never rendered\nBM-A [synth-kit]: no synth: kick\n"
+    runner = Held(says={"bench": Result(1, said), "cover": Result(1)})
+    runner.go.release(9)
+    jobs = Jobs(runner, MPH)
+    jobs.start(A, [step("bench")])
+    found = ended(jobs, A)
+    assert found.said == ("rendering, never rendered", "no synth: kick")
+    assert found.why == "no synth: kick"
+    jobs.start(B, [step("cover")])
+    assert ended(jobs, B).why == NOT_SAID
+    assert Progress("", ("made",), 0, ended=True, failed=False).why == ""
 
 
 @pytest.mark.req("REQ-APP-26")
@@ -156,6 +172,35 @@ def test_the_command_is_a_real_one_that_says_what_it_does() -> None:
     gone = Jobs(SubprocessRunner(20), ("/no/such/program",))
     gone.start(A, [step("deliver")])
     assert ended(gone, A).last == "not found: /no/such/program"
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_what_a_job_makes_says_whether_it_was_made() -> None:
+    """Its command can end with a failed check and have made it, or say that it made it when
+    nothing is there. What is there when its turn comes isn't made once more."""
+    there: set[Key] = set()
+    heard: list[bool] = []
+
+    def made(key: Key, done: bool) -> bool:
+        heard.append(done)
+        return key in there
+
+    class Makes(Held):
+        def follow(self, argv: Sequence[str], said: Callable[[str], None]) -> Result:
+            found = super().follow(argv, said)
+            if "BM-A" in argv:
+                there.add(A)
+            return found
+
+    runner = Makes(says={"bench": Result(1, "FAIL\n"), "cover": Result(0)})
+    runner.go.release(9)
+    jobs = Jobs(runner, MPH, made=made)
+    jobs.start(A, [step("bench", "BM-A")])
+    assert not ended(jobs, A).failed and heard == [False, False]
+    jobs.start(A, [step("bench", "BM-A")])
+    assert not ended(jobs, A).failed and runner.started == ["bench BM-A"]
+    jobs.start(B, [step("cover", "BM-B")])
+    assert ended(jobs, B).failed and heard == [False, False, False, False, True]
 
 
 # --- the line: taking a job off, and hearing that one ended (REQ-APP-20, #112) ------------------

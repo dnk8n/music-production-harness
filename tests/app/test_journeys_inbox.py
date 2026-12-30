@@ -15,7 +15,7 @@ from playwright.sync_api import Locator, Page, expect
 
 from mph import doctor
 from mph.app import demo, ended, health, server
-from mph.app.demo_release import NOT_OPEN, Tools
+from mph.app.demo_release import Tools
 from mph.bench import feedback
 from tests.app import live
 from tests.app.browser import Console
@@ -25,6 +25,7 @@ pytestmark = [pytest.mark.browser, pytest.mark.e2e]
 
 SOON = 15_000  # ms: long work is asked about once a second
 RIMS = "BM-DEMO-03"  # never rendered: both its takes can be
+NOT_OPEN = "Renoise isn't open"
 RELEASE = {  # a release made before Booth started, as the app keeps it
     "n": 1,
     "key": ["release", "BM-DEMOT-05"],
@@ -162,17 +163,18 @@ def in_the_line(page: Page) -> Locator:
     off". Returns the Inbox's long work."""
     page.goto(f"/benchmarks/{RIMS}?take=renoise")
     page.get_by_role("button", name="Render renoise").click()
-    expect(said(page)).to_have_text(f"Rendering {RIMS} renoise.")
+    expect(said(page)).to_have_text(f"Rendering {RIMS}, renoise.")
     expect(page.locator("#work")).to_contain_text(f"Rendering {RIMS}, renoise")  # the header too
     takes = page.get_by_role("list", name="Takes")
     takes.get_by_role("link", name=re.compile("^supercollider")).click()
     page.get_by_role("button", name="Render supercollider").click()
-    expect(said(page)).to_have_text("supercollider waits: 1 goes first.")
+    waits = f"Rendering {RIMS}, supercollider waits: 1 job goes first."
+    expect(said(page)).to_have_text(waits)
     nav(page, "Inbox")
     work = page.get_by_role("region", name="Long work")
     jobs = work.locator(".job")
     expect(jobs.nth(0)).to_contain_text(f"Runs now: Rendering {RIMS}, renoise")
-    expect(jobs.nth(0)).to_contain_text("rendering the master")
+    expect(jobs.nth(0)).to_contain_text("rendering, never rendered")
     expect(jobs.nth(1)).to_contain_text(f"Next: Rendering {RIMS}, supercollider")
     work.get_by_role("button", name=f"Take off “Rendering {RIMS}, supercollider”").click()
     expect(said(page)).to_have_text(f"Took “Rendering {RIMS}, supercollider” off the line.")
@@ -184,7 +186,7 @@ def ended_work(page: Page, served: Served, go: threading.Semaphore, work: Locato
     """Step 4: the long work that ended, newest first, until it is opened or taken off: a
     release, with "Show in Finder"; a render that failed says why, with "Try again"; a
     render links to its take."""
-    tools(served).renders_fail = True
+    tools(served).breaks = NOT_OPEN
     go.release()
     failed = work.locator(".notice").filter(has_text="Couldn't render")
     expect(failed).to_contain_text(
@@ -193,7 +195,7 @@ def ended_work(page: Page, served: Served, go: threading.Semaphore, work: Locato
     expect(page.locator("#work")).to_contain_text(f"Couldn't render {RIMS}, renoise")
     release = work.locator(".notice").filter(has_text="Demo track is finalized")
     expect(release.get_by_role("button", name="Show in Finder")).to_be_visible()
-    tools(served).renders_fail = False
+    tools(served).breaks = ""
     go.release(100)
     failed.get_by_role("button", name="Try again").click()
     expect(said(page)).to_have_text(f"Trying again: Rendering {RIMS}, renoise.")
@@ -290,7 +292,7 @@ def test_render_on_demand(page: Page, served: Served) -> None:
     page.goto(f"/benchmarks/{RIMS}?take=renoise")
     panel = page.get_by_role("region", name=re.compile("^renoise"))
     panel.get_by_role("button", name="Render renoise").click()
-    expect(said(page)).to_have_text(f"Rendering {RIMS} renoise.")
+    expect(said(page)).to_have_text(f"Rendering {RIMS}, renoise.")
     # 2. While it waits the take shows its place in the line, with "Take off", then the
     #    render's progress.
     page.get_by_role("list", name="Takes").get_by_role(
@@ -298,34 +300,34 @@ def test_render_on_demand(page: Page, served: Served) -> None:
     ).click()
     other = page.get_by_role("region", name=re.compile("^supercollider"))
     other.get_by_role("button", name="Render supercollider").click()
-    expect(other).to_contain_text("Next: waiting to render supercollider")
-    other.get_by_role("button", name="Take off the render of supercollider").click()
-    expect(said(page)).to_have_text(f"Took “Rendering {RIMS}, supercollider” off the line.")
+    waiting = f"Rendering {RIMS}, supercollider"
+    expect(other).to_contain_text(f"Next: {waiting}")
+    other.get_by_role("button", name=f"Take off “{waiting}”").click()
+    expect(said(page)).to_have_text(f"Took “{waiting}” off the line.")
     expect(other.get_by_role("button", name="Render supercollider")).to_be_visible()
     page.get_by_role("list", name="Takes").get_by_role("link", name=re.compile("^renoise")).click()
-    expect(panel).to_contain_text("Runs now: rendering renoise")
-    expect(panel).to_contain_text("rendering the master")
+    expect(panel).to_contain_text(f"Runs now: Rendering {RIMS}, renoise")
+    expect(panel).to_contain_text("rendering, never rendered")
     expect(page.locator("#work")).to_contain_text(f"Rendering {RIMS}, renoise")
-    go.release()
-    expect(panel).to_contain_text("measuring", timeout=SOON)
     # 3. When it is done the take can play, without a reload; if it failed, the take says why.
     go.release()
     expect(panel.get_by_role("button", name="Play renoise")).to_be_visible(timeout=SOON)
     page.get_by_role("list", name="Takes").get_by_role(
         "link", name=re.compile("^supercollider")
     ).click()
-    tools(served).renders_fail = True
+    tools(served).breaks = NOT_OPEN
     other.get_by_role("button", name="Render supercollider").click()
     go.release()
-    expect(other).to_contain_text(f"The last render failed: {NOT_OPEN}", timeout=SOON)
+    why = f"Couldn't render {RIMS}, supercollider: {NOT_OPEN}"
+    expect(other.get_by_role("alert")).to_have_text(why, timeout=SOON)
     expect(other.get_by_role("button", name="Try again")).to_be_visible()
-    tools(served).renders_fail = False
+    tools(served).breaks = ""
     # 4. Playing a pruned take puts its render in the line and plays it when it is ready.
     page.goto("/benchmarks/BM-DEMO-02?take=renoise")
     pruned = page.get_by_role("region", name=re.compile("^renoise"))
     expect(pruned).to_contain_text("audio pruned")
     pruned.get_by_role("button", name="Play renoise").click()
-    expect(pruned).to_contain_text("rendering renoise")
+    expect(pruned).to_contain_text("Runs now: Rendering BM-DEMO-02, renoise")
     go.release(100)
     expect(said(page)).to_have_text("Rendered: playing renoise.", timeout=SOON)
     page.wait_for_function(

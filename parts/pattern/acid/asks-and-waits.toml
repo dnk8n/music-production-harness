@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "acid"
+styles = { acid-house = 1.0, chicago-house = 0.5 }
+tags = ["303"]
+why = "A 303 line of two bars with room between its notes: it asks, and answers a little higher."
+bpm = 126.0
+bars = 2
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A1 - - A1 - A1 C2 - A1 - - G2 - A2 A1 - | A1 - - A1 - A1 C2 - D2 - D2 E2 - G1 - -"
+gate = "x . . x . x x . x . . x . x x . | x . . x . x x . x . x x . x . ."
+accent = ". . . . . . X . . . . X . . . . | . . . . . . X . . . . X . . . ."
+slide = ". . . . . S . . . . . . . S . . | . . . . . S . . . . S . . . . ."

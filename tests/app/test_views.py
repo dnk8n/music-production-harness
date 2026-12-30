@@ -192,7 +192,6 @@ def test_a_pruned_take_says_how_to_render_it_again(library: demo.Demo) -> None:
         "Its audio was pruned to save space. Render it again here, or in the terminal:",
         "mph bench render BM-DEMO-02 --variant renoise --force-rerender",
     )
-    assert panel.rendering is not None and not panel.rendering.waiting  # Render, here
     # Its parts are off, and tied to that note: it already says to render it.
     assert [(s.voice, s.stem_gone) for s in panel.sounds if s.stem is None] == [
         ("kick", True),

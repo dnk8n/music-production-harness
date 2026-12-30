@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Iterator
 
 import pytest
 from playwright.sync_api import Browser, FilePayload, Locator, Page, Route, expect
@@ -32,17 +31,6 @@ def form(page: Page) -> Page:
         "Finalize Demo track, the whole track"
     )
     return page
-
-
-@pytest.fixture
-def held(served: Served) -> Iterator[threading.Semaphore]:
-    """Long work goes on a step at a time, when a test says so."""
-    go = threading.Semaphore(0)
-    tools = served.library.runner.tools
-    assert tools is not None
-    tools.pace = lambda: go.acquire(timeout=20)
-    yield go
-    go.release(1000)
 
 
 def typed(served: Served) -> releases.Release:

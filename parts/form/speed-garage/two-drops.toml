@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { speed-garage = 1.0, uk-garage = 0.4 }
+why = "Two drops: the first is only drums and a bass that bends, the second has everything, and a hush before each lets the room breathe."
+bpm = 132.0
+bars = 192
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Drums", bars = [1, 16], play = ["kick", "snare", "chh", "shaker"] },
+  { name = "Organ", bars = [17, 32], play = ["kick", "snare", "chh", "ohh", "shaker", "stabs"] },
+  { name = "Hush", bars = [33, 48], play = ["shaker", "stabs", "strings"] },
+  { name = "Drop", bars = [49, 80], play = ["kick", "snare", "chh", "ohh", "shaker", "bass"] },
+  { name = "Both", bars = [81, 112], play = ["kick", "snare", "chh", "ohh", "rim", "shaker", "bass", "stabs"] },
+  { name = "Hush again", bars = [113, 128], play = ["bass", "stabs", "strings"] },
+  { name = "Second drop", bars = [129, 160], play = ["kick", "snare", "clap", "chh", "ohh", "rim", "shaker", "bass", "stabs", "strings"] },
+  { name = "Drums again", bars = [161, 176], play = ["kick", "snare", "chh", "ohh", "shaker", "bass"] },
+  { name = "Out", bars = [177, 192], play = ["kick", "snare", "chh", "shaker"] },
+]

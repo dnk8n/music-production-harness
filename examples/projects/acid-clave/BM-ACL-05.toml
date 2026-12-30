@@ -29,12 +29,12 @@ sections = [
   { name = "dawn", bars = [169, 176], play = ["place_ebb", "crackle", "hum", "cello", "vocal"] },
 ]
 
-# place: pattern/place/under-eight-bars (96ede6e428236802, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/place/rain-at-a-window (405ef74f18e2abc3, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is Light rain on street.wav by
-# BonnyOrbit, https://freesound.org/s/380651/ (cc0); fitted: its strip as the brief
-# turns it: level turning between -14 and 0.
+# place: pattern/place/under-eight-bars (96ede6e428236802, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/place/rain-at-a-window
+# (405ef74f18e2abc3, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Light rain on street.wav by BonnyOrbit,
+# https://freesound.org/s/380651/ (cc0); fitted: its strip as the brief turns it: level
+# turning between -14 and 0.
 [voices.place]
 grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 15
@@ -45,10 +45,10 @@ mix = { highpass = 140, width = 1.4 }
 [voices.place.automate]
 level = [[1, 0], [9, 0], [17, -6], [41, -6], [49, -14], [65, -14], [65, 0], [81, 0]]
 
-# far: pattern/far/under-eight-bars (e746f0c752378770, not rated yet, made: by an agent
-# at level 3, for Acid clave (issue #79)); its sound is sound/far/a-train-in-the-night
-# (7bb365173010d3e2, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is ANVSN0006 AMBIANCE. TRAIN IN THE DISTANCE. by Anarcovision,
+# far: pattern/far/under-eight-bars (e746f0c752378770, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/far/a-train-in-the-night
+# (7bb365173010d3e2, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is ANVSN0006 AMBIANCE. TRAIN IN THE DISTANCE. by Anarcovision,
 # https://freesound.org/s/815038/ (cc0).
 [voices.far]
 grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
@@ -58,11 +58,11 @@ params = { attack = 1, release = 2 }
 sound = { hash = "a9188b488edba47ffaebdcbf3b3a326673cfdf45c209ca3f3af366c9a890423d", from = "freesound 815038", role = "place", start = 3, why = "A train passes a long way off: it swells after four seconds and is gone after sixteen." }
 mix = { highpass = 90, width = 1.4, send = { hall = -8 } }
 
-# crackle: pattern/crackle/under-eight-bars (d23bfe0763cf68ef, not rated yet, made: by
-# an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/crackle/an-old-record (3479995986ced4be, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is CRACKLE (7).wav by
-# DefySolipsis, https://freesound.org/s/531437/ (cc0).
+# crackle: pattern/crackle/under-eight-bars (d23bfe0763cf68ef, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is
+# sound/crackle/an-old-record (3479995986ced4be, 5 stars, made: by an agent at level 3,
+# for Acid clave (issue #79)); the recording is CRACKLE (7).wav by DefySolipsis,
+# https://freesound.org/s/531437/ (cc0).
 [voices.crackle]
 grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 15
@@ -71,12 +71,11 @@ params = { attack = 0.005, release = 1.5 }
 sound = { hash = "2810ee33b0bba27e306cfc41b1ed5823600488d05387f6f1333a727451466d36", from = "freesound 531437", role = "place", start = 1, why = "The crackle of an old record, quiet enough to be felt more than heard." }
 mix = { highpass = 500, width = 1.3 }
 
-# hum: pattern/hum/once-in-eight-bars (121ecc488adf8140, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is sound/hum/a-lullaby
-# (ebbf0646cfca05f1, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is woman humming by PSsoundproject,
-# https://freesound.org/s/183565/ (cc0); fitted: its strip as the brief turns it: level
-# turning between -90 and 0.
+# hum: pattern/hum/once-in-eight-bars (121ecc488adf8140, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/hum/a-lullaby
+# (ebbf0646cfca05f1, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is woman humming by PSsoundproject, https://freesound.org/s/183565/
+# (cc0); fitted: its strip as the brief turns it: level turning between -90 and 0.
 [voices.hum]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 3.95
@@ -88,10 +87,10 @@ mix = { highpass = 170, send = { echo = -12, hall = -6 } }
 [voices.hum.automate]
 level = [[1, 0], [145, 0], [145, -90], [169, -90], [169, 0], [177, 0]]
 
-# cello: pattern/cello/one-long-note (60a2d8bd3390cc9f, not rated yet, made: by an agent
-# at level 3, for Acid clave (issue #79)); its sound is sound/cello/a-cello-section
-# (63f21d7329a50188, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is Cello Section - vibrato sustain - F#2 (susvib_G1_v3_1.wav) by
+# cello: pattern/cello/one-long-note (60a2d8bd3390cc9f, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/cello/a-cello-section
+# (63f21d7329a50188, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Cello Section - vibrato sustain - F#2 (susvib_G1_v3_1.wav) by
 # sgossner, https://freesound.org/s/372839/ (cc0).
 [voices.cello]
 notes = "C3 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
@@ -101,10 +100,10 @@ params = { attack = 0.35, release = 1.2, cutoff = 2600 }
 sound = { hash = "a4468eb8b0961661a1d69042c68eb1710fec8dc2c1fc0d6220f7490b58167707", from = "freesound 372839", role = "strings", root = "G2", why = "One long note of a cello section, bowed by real players." }
 mix = { highpass = 110, pan = -0.15, level = -0.5, send = { chorus = -14, hall = -14 } }
 
-# vocal: pattern/vocal/ask-before-the-turn (99e762cef1d6630b, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is sound/vocal/dream-question
-# (92d00b0e85d3a0e6, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is Dream Female Spoken Word by Sample_Me,
+# vocal: pattern/vocal/ask-before-the-turn (99e762cef1d6630b, 5 stars, made: by an agent
+# at level 3, for Acid clave (issue #79)); its sound is sound/vocal/dream-question
+# (92d00b0e85d3a0e6, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Dream Female Spoken Word by Sample_Me,
 # https://freesound.org/s/610528/ (cc0).
 [voices.vocal]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
@@ -113,8 +112,8 @@ sound = { hash = "fc1c9fe716964a60d2f6731727ba4aa577dbdb27dcd8d3d5ce5256d5c50a18
 mix = { highpass = 130, send = { echo = -3, hall = -13 } }
 
 # kick: pattern/kick/bm-drum-04 (629c255a4e41d028, 5 stars, from BM-DRUM-04's renoise
-# take and 2 more takes); its sound is sound/kick/bm-drum-01-synth-kit
-# (58555310443d2530, 5 stars, from BM-DRUM-01's synth-kit take and 12 more takes);
+# take and 3 more takes); its sound is sound/kick/bm-drum-01-synth-kit
+# (58555310443d2530, 5 stars, from BM-DRUM-01's synth-kit take and 13 more takes);
 # fitted: its strip as the brief turns it: level turning between -90 and 0.
 [voices.kick]
 grid = "X . . x . . x . . . X . . x . ."
@@ -125,8 +124,8 @@ mix = { highpass = 28 }
 level = [[9, 0], [32.5, 0], [32.5, -90], [33, -90], [33, 0], [48.5, 0], [48.5, -90], [49, -90], [49, 0], [96.5, 0], [96.5, -90], [97, -90], [97, 0], [136.5, 0], [136.5, -90], [137, -90], [137, 0], [169, 0]]
 
 # snare: pattern/snare/bm-drum-03 (e471d89dd2f5946c, 5 stars, from BM-DRUM-03's renoise
-# take and 6 more takes); its sound is sound/snare/bm-drum-03-synth-kit
-# (af600a2d39771eff, 5 stars, from BM-DRUM-03's synth-kit take and 3 more takes);
+# take and 7 more takes); its sound is sound/snare/bm-drum-03-synth-kit
+# (af600a2d39771eff, 5 stars, from BM-DRUM-03's synth-kit take and 4 more takes);
 # fitted: its strip as the brief turns it: hall turning between -24 and -8.
 [voices.snare]
 grid = ". . . . X . . . . . . . X . . ."
@@ -137,8 +136,8 @@ mix = { highpass = 130, send = { room = -13, hall = -8.0 } }
 hall = [[9, -24], [32.5, -24], [32.5, -8], [33, -8], [33, -24], [136.5, -24], [136.5, -8], [137, -8], [137, -24], [169, -24]]
 
 # shaker: pattern/shaker/bm-drum-08 (3d35a49bde0bb9ea, 5 stars, from BM-DRUM-08's
-# renoise take and 3 more takes); its sound is sound/shaker/bm-drum-08-synth-kit
-# (a7e04df195b0aa56, 5 stars, from BM-DRUM-08's synth-kit take and 2 more takes);
+# renoise take and 4 more takes); its sound is sound/shaker/bm-drum-08-synth-kit
+# (a7e04df195b0aa56, 5 stars, from BM-DRUM-08's synth-kit take and 3 more takes);
 # fitted: played with the feel of pattern/chh/bm-drum-12-wild (drop 0.25, double 0.15,
 # fumble 0.12, nudge_ms 6).
 [voices.shaker]
@@ -153,10 +152,10 @@ sound = { synth = "mph_shaker" }
 mix = { highpass = 600, pan = 0.35, level = 2.5, send = { room = -13 } }
 
 # conga: pattern/conga/bm-drum-08 (f32902e51016a15a, 5 stars, from BM-DRUM-08's renoise
-# take and 3 more takes); its sound is sound/conga/bm-drum-08-synth-kit
-# (166c96f2f4e2136c, 5 stars, from BM-DRUM-08's synth-kit take); fitted: played with the
-# feel of pattern/rim/bm-drum-12-wild (fumble 0.2, nudge_ms 4), tuned by -0.49 of a
-# semitone, to the D# of C minor.
+# take and 4 more takes); its sound is sound/conga/bm-drum-08-synth-kit
+# (166c96f2f4e2136c, 5 stars, from BM-DRUM-08's synth-kit take and 1 more take); fitted:
+# played with the feel of pattern/rim/bm-drum-12-wild (fumble 0.2, nudge_ms 4), tuned by
+# -0.49 of a semitone, to the D# of C minor.
 [voices.conga]
 grid = ". . x . . x . x . . x . . . x x"
 fumble = 0.2
@@ -166,17 +165,17 @@ params = { tune = -0.49 }
 mix = { highpass = 90, pan = 0.3, send = { room = -13 } }
 
 # clave: pattern/clave/bm-drum-08 (7a08635c8f406ffa, 5 stars, from BM-DRUM-08's renoise
-# take and 3 more takes); its sound is sound/clave/bm-drum-08-synth-kit
-# (b4434aa6d078e020, 5 stars, from BM-DRUM-08's synth-kit take).
+# take and 4 more takes); its sound is sound/clave/bm-drum-08-synth-kit
+# (b4434aa6d078e020, 5 stars, from BM-DRUM-08's synth-kit take and 1 more take).
 [voices.clave]
 grid = "x . . x . . x . . . x . x . . ."
 sound = { synth = "mph_clave" }
 mix = { highpass = 400, pan = -0.35, level = -2, send = { room = -12, hall = -20 } }
 
-# kalimba: pattern/kalimba/in-the-claves-gaps (e552feff751919fd, not rated yet, made: by
-# an agent at level 3, for Acid clave (issue #79)); its sound is sound/kalimba/sansula
-# (ca8051435eae6669, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is Sansula by cabled_mess, https://freesound.org/s/380731/ (cc0);
+# kalimba: pattern/kalimba/in-the-claves-gaps (e552feff751919fd, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is sound/kalimba/sansula
+# (ca8051435eae6669, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Sansula by cabled_mess, https://freesound.org/s/380731/ (cc0);
 # fitted: its strip as the brief turns it: level turning between -90 and 0.
 [voices.kalimba]
 notes = "- C5 - - - - - - - - - - - - - - | - G4 - - C5 - - - - D#5 - D5 - C5 - A#4 | - C5 - - - - - - - - - - - - - - | - - - - G4 - - C5 - D#5 - F5 - D#5 - -"
@@ -189,11 +188,10 @@ mix = { highpass = 160, pan = -0.2, level = -1, send = { chorus = -6, echo = -8,
 [voices.kalimba.automate]
 level = [[17, -90], [21, -90], [21, 0], [33, 0], [33, -1], [165, -1], [169, -90]]
 
-# congas: pattern/congas/one-loop-a-bar (53f52987ad7013ed, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/congas/a-bar-of-congas (8d811b9bc2599b52, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is son.wav by njdunn,
-# https://freesound.org/s/148105/ (cc0).
+# congas: pattern/congas/one-loop-a-bar (53f52987ad7013ed, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/congas/a-bar-of-congas
+# (8d811b9bc2599b52, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is son.wav by njdunn, https://freesound.org/s/148105/ (cc0).
 [voices.congas]
 grid = "X . . . . . . . . . . . . . . ."
 seconds = 1.87
@@ -202,10 +200,10 @@ params = { rate = 1.0667, release = 0.02 }
 sound = { hash = "46c66168de3eb07a1ef70975ccb9bf697001b116928061535ef476d558575f63", from = "freesound 148105", role = "conga", why = "One bar of congas played by hand, its odd sixteenths a little late." }
 mix = { highpass = 150, pan = -0.3, level = 1, send = { room = -12, hall = -24 } }
 
-# sub: pattern/sub/round-c (d1b3ef0a9d870f48, not rated yet, made: by an agent at level
-# 3, for Acid clave (issue #79)); its sound is sound/sub/a-round-sine (0850136a96a288e7,
-# not rated yet, made: by an agent at level 3, for Acid clave (issue #79)); fitted: its
-# strip as the brief turns it: level turning from 0 to -90.
+# sub: pattern/sub/round-c (d1b3ef0a9d870f48, 5 stars, made: by an agent at level 3, for
+# Acid clave (issue #79)); its sound is sound/sub/a-round-sine (0850136a96a288e7, 5
+# stars, made: by an agent at level 3, for Acid clave (issue #79)); fitted: its strip as
+# the brief turns it: level turning from 0 to -90.
 [voices.sub]
 notes = "C2 - - - - C2 - - G1 - - A#1 - - C2 - | C2 - - - - - - - D#2 - - D2 - - A#1 -"
 gate = "x - - - . x - . x - . x - . x - | x - - - - - . . x - . x - . x -"
@@ -218,8 +216,8 @@ mix = { highpass = 28, lowpass = 160 }
 level = [[17, 0], [165, 0], [165, -90], [169, -90]]
 
 # chh: pattern/chh/bm-drum-04 (d098ea23cf6ed88c, 5 stars, from BM-DRUM-04's renoise take
-# and 2 more takes); its sound is sound/chh/bm-drum-04 (ee125ecb4fc6a8ab, 5 stars, from
-# BM-DRUM-04's renoise take and 1 more take); fitted: played with the feel of
+# and 3 more takes); its sound is sound/chh/bm-drum-04 (ee125ecb4fc6a8ab, 5 stars, from
+# BM-DRUM-04's renoise take and 2 more takes); fitted: played with the feel of
 # pattern/chh/bm-drum-12 (drop 0.1, double 0.05, fumble 0.05, nudge_ms 3), its strip as
 # the brief turns it: level turning between -90 and 2.
 [voices.chh]
@@ -234,12 +232,11 @@ mix = { highpass = 350, pan = 0.12, level = 2, send = { room = -14 } }
 [voices.chh.automate]
 level = [[33, -90], [41, -90], [41, 2], [161, 2], [161, -90], [169, -90]]
 
-# bass: pattern/bass/round-c (48a2149c8660aa1d, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); its sound is sound/bass/an-upright
-# (fb15e9e23908202e, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is Standup_Bass_Normal_G1.wav by pjcohen,
-# https://freesound.org/s/383707/ (cc0); fitted: its strip as the brief turns it: level
-# turning between -90 and 1.
+# bass: pattern/bass/round-c (48a2149c8660aa1d, 5 stars, made: by an agent at level 3,
+# for Acid clave (issue #79)); its sound is sound/bass/an-upright (fb15e9e23908202e, 5
+# stars, made: by an agent at level 3, for Acid clave (issue #79)); the recording is
+# Standup_Bass_Normal_G1.wav by pjcohen, https://freesound.org/s/383707/ (cc0); fitted:
+# its strip as the brief turns it: level turning between -90 and 1.
 [voices.bass]
 notes = "C2 - - - - C2 - - G1 - - A#1 - - C2 - | C2 - - - - - - - D#2 - - D2 - - A#1 -"
 gate = "x - - - . x - . x - . x - . x - | x - - - - - . . x - . x - . x -"
@@ -254,7 +251,7 @@ level = [[33, -90], [41, -90], [41, 0], [49, 0], [49, -0.5], [65, -0.5], [65, -9
 
 # acid: pattern/acid/bm-bass-01 (7f1306f7e42d6ac2, 5 stars, from BM-BASS-01's
 # supercollider take and 8 more takes); its sound is sound/acid/bm-bass-01
-# (3107cf82bf4d535f, 5 stars, from BM-BASS-01's supercollider take and 5 more takes);
+# (3107cf82bf4d535f, 5 stars, from BM-BASS-01's supercollider take and 6 more takes);
 # fitted: its notes in the rhythm of pattern/clave/bm-drum-08, an eighth later (6
 # eighths later every fourth bar), the brief's knobs: accent turning between 0.5 and
 # 0.9, cutoff turning between 200 and 4800, decay turning between 0.15 and 0.6, gain_db
@@ -283,11 +280,11 @@ square = [[33, 0], [125, 0], [125, 1], [127, 1], [127, 0], [133, 0], [133, 1], [
 echo = [[33, -11], [63.5, -11], [63.5, -4], [65, -4], [65, -8], [73, -2], [81, -2], [81, -11], [124.5, -11], [124.5, -3], [125, -3], [125, -11], [132.5, -11], [132.5, -3], [133, -3], [133, -11], [136.5, -11], [136.5, -3], [137, -3], [137, -11], [169, -11]]
 level = [[33, 0], [65, 0], [65, -1], [71, -6], [73, -90], [81, -90], [81, -3], [97, -3], [97, -4], [121, -4], [121, -1.5], [153, -1.5], [161, -4], [165, -90], [169, -90]]
 
-# tom: pattern/tom/a-fill-every-eight (a777e42db49ce647, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/tom/bm-drum-07-synth-kit (7685906d41e251f3, 5 stars, from BM-DRUM-07's synth-kit
-# take); fitted: played with the feel of pattern/rim/bm-drum-12 (fumble 0.08, nudge_ms
-# 4), tuned by +0.79 of a semitone, to the C of C minor.
+# tom: pattern/tom/a-fill-every-eight (a777e42db49ce647, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/tom/bm-drum-07-synth-kit
+# (7685906d41e251f3, 5 stars, from BM-DRUM-07's synth-kit take and 1 more take); fitted:
+# played with the feel of pattern/rim/bm-drum-12 (fumble 0.08, nudge_ms 4), tuned by
+# +0.79 of a semitone, to the C of C minor.
 [voices.tom]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . x . x . . X . x"
 fumble = 0.08
@@ -297,8 +294,8 @@ params = { tune = 0.79 }
 mix = { highpass = 80, pan = -0.2, level = -1, send = { room = -10, echo = -14 } }
 
 # ohh: pattern/ohh/bm-drum-12 (fda176e81e2c4e27, 5 stars, from BM-DRUM-12's renoise take
-# and 4 more takes); its sound is sound/ohh/bm-drum-02-synth-kit (1d8cd16db1dffdfd, 5
-# stars, from BM-DRUM-02's synth-kit take and 3 more takes); fitted: its strip as the
+# and 5 more takes); its sound is sound/ohh/bm-drum-02-synth-kit (1d8cd16db1dffdfd, 5
+# stars, from BM-DRUM-02's synth-kit take and 4 more takes); fitted: its strip as the
 # brief turns it: level turning from -90 to 0.
 [voices.ohh]
 grid = ". . o . . . ? . . . o . . . ? ."
@@ -309,11 +306,11 @@ mix = { highpass = 400, pan = -0.15, level = 0, send = { room = -16 } }
 [voices.ohh.automate]
 level = [[49, -90], [57, -90], [57, 0], [153, 0]]
 
-# tamb: pattern/tamb/one-loop-in-four-bars (2c55f4c2d6a7b15a, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/tamb/four-bars-of-tambourine (ccf7f8f882222d39, not rated yet, made: by an agent
-# at level 3, for Acid clave (issue #79)); the recording is Tambourine_Loop_120bpm.wav
-# by radiopassiveboy, https://freesound.org/s/219255/ (cc0).
+# tamb: pattern/tamb/one-loop-in-four-bars (2c55f4c2d6a7b15a, 5 stars, made: by an agent
+# at level 3, for Acid clave (issue #79)); its sound is
+# sound/tamb/four-bars-of-tambourine (ccf7f8f882222d39, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); the recording is Tambourine_Loop_120bpm.wav by
+# radiopassiveboy, https://freesound.org/s/219255/ (cc0).
 [voices.tamb]
 grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 7.49
@@ -321,11 +318,11 @@ params = { rate = 1.0667, release = 0.02 }
 sound = { hash = "72c8620dbdc27ef0596ac7fb8116e7c1ead9c92d02e7cd6c398bd7a895789aa5", from = "freesound 219255", role = "tambourine", why = "Four bars of tambourine sixteenths, played by hand, leaning on the off beats." }
 mix = { highpass = 700, pan = -0.45, level = 4, send = { room = -14, hall = -24 } }
 
-# strings_a: pattern/strings-a/e-flat-for-four (a99b6e218e60f6a4, not rated yet, made:
-# by an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/strings-a/a-viola-section (0e3d82441ae727bc, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is Viola Section - vibrato sustain
-# - D4 (ViolaEns_susvib_D3_v2_1.wav) by sgossner, https://freesound.org/s/374458/ (cc0);
+# strings_a: pattern/strings-a/e-flat-for-four (a99b6e218e60f6a4, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is
+# sound/strings-a/a-viola-section (0e3d82441ae727bc, 5 stars, made: by an agent at level
+# 3, for Acid clave (issue #79)); the recording is Viola Section - vibrato sustain - D4
+# (ViolaEns_susvib_D3_v2_1.wav) by sgossner, https://freesound.org/s/374458/ (cc0);
 # fitted: its strip as the brief turns it: level turning between -90 and 1, lowpass
 # turning between 320 and 30000.
 [voices.strings_a]
@@ -340,11 +337,11 @@ mix = { highpass = 200, send = { chorus = -7, hall = -14 } }
 level = [[49, -12], [61, 0], [65, 0], [65, 1], [80.5, 1], [80.9, -90], [81, -90], [81, 0], [153, 0], [161, -90], [169, -90]]
 lowpass = [[49, 320], [57, 1400], [65, 5000], [65, 30000], [153, 30000], [153, 5000], [161, 400], [169, 400]]
 
-# strings_b: pattern/strings-b/a-flat-for-four (7df648094c580918, not rated yet, made:
-# by an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/strings-b/a-viola-section (16871dd708445683, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is Viola Section - vibrato sustain
-# - D4 (ViolaEns_susvib_D3_v2_1.wav) by sgossner, https://freesound.org/s/374458/ (cc0);
+# strings_b: pattern/strings-b/a-flat-for-four (7df648094c580918, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is
+# sound/strings-b/a-viola-section (16871dd708445683, 5 stars, made: by an agent at level
+# 3, for Acid clave (issue #79)); the recording is Viola Section - vibrato sustain - D4
+# (ViolaEns_susvib_D3_v2_1.wav) by sgossner, https://freesound.org/s/374458/ (cc0);
 # fitted: its strip as the brief turns it: level turning between -90 and 1, lowpass
 # turning between 320 and 30000.
 [voices.strings_b]
@@ -359,10 +356,10 @@ mix = { highpass = 200, send = { chorus = -7, hall = -14 } }
 level = [[49, -12], [61, 0], [65, 0], [65, 1], [80.5, 1], [80.9, -90], [81, -90], [81, 0], [153, 0], [161, -90], [169, -90]]
 lowpass = [[49, 320], [57, 1400], [65, 5000], [65, 30000], [153, 30000], [153, 5000], [161, 400], [169, 400]]
 
-# vocal_wonder: pattern/vocal/ask-in-the-middle (5ee4876abb92efd9, not rated yet, made:
-# by an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/vocal/second-dream-question (bafcdf5f544fd6ef, not rated yet, made: by an agent
-# at level 3, for Acid clave (issue #79)); the recording is Dream Female Spoken Word by
+# vocal_wonder: pattern/vocal/ask-in-the-middle (5ee4876abb92efd9, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is
+# sound/vocal/second-dream-question (bafcdf5f544fd6ef, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); the recording is Dream Female Spoken Word by
 # Sample_Me, https://freesound.org/s/610527/ (cc0); fitted: its strip as the brief turns
 # it: level turning from -90 to 0.
 [voices.vocal_wonder]
@@ -375,8 +372,8 @@ mix = { highpass = 130, send = { echo = -3, hall = -13 } }
 level = [[49, -90], [57, -90], [57, 0], [65, 0]]
 
 # shaker_air: pattern/shaker/bm-afro-01 (ebd7164c40723aab, 5 stars, from BM-AFRO-01's
-# renoise take and 3 more takes); its sound is sound/shaker/bm-drum-08-synth-kit
-# (a7e04df195b0aa56, 5 stars, from BM-DRUM-08's synth-kit take and 2 more takes);
+# renoise take and 4 more takes); its sound is sound/shaker/bm-drum-08-synth-kit
+# (a7e04df195b0aa56, 5 stars, from BM-DRUM-08's synth-kit take and 3 more takes);
 # fitted: played with the feel of pattern/chh/bm-drum-12-wild (drop 0.25, double 0.15,
 # fumble 0.12, nudge_ms 6), its strip as the brief turns it: level at -5.
 [voices.shaker_air]
@@ -390,18 +387,18 @@ sound = { synth = "mph_shaker" }
 mix = { highpass = 600, pan = 0.35, level = -5.0, send = { room = -13 } }
 
 # bell: pattern/bell/bm-afro-01 (1deb478a3188ec27, 5 stars, from BM-AFRO-01's renoise
-# take and 8 more takes); its sound is sound/bell/bm-afro-01-fresh-take
-# (4919183087a9bbe4, 5 stars, from BM-AFRO-01's fresh-take take).
+# take and 9 more takes); its sound is sound/bell/bm-afro-01-fresh-take
+# (4919183087a9bbe4, 5 stars, from BM-AFRO-01's fresh-take take and 1 more take).
 [voices.bell]
 grid = "X . x . x x . x . x . x"
 sound = { role = "bell", synth = "mph_bell", why = "Kept the synth bell: you singled out the bell pattern in rating 134. The only catalogue bell, a 707 cowbell, is shorter and harsher." }
 mix = { highpass = 300, pan = 0.4, level = -5, send = { room = -14, phaser = -10 } }
 
-# cello_air: pattern/cello/four-roots (f0852bf929fd0a70, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/cello/a-cello-section (63f21d7329a50188, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is Cello Section - vibrato sustain
-# - F#2 (susvib_G1_v3_1.wav) by sgossner, https://freesound.org/s/372839/ (cc0).
+# cello_air: pattern/cello/four-roots (f0852bf929fd0a70, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/cello/a-cello-section
+# (63f21d7329a50188, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Cello Section - vibrato sustain - F#2 (susvib_G1_v3_1.wav) by
+# sgossner, https://freesound.org/s/372839/ (cc0).
 [voices.cello_air]
 notes = "C3 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | G#2 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | F2 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | A#2 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
 gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - . | x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - . | x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - . | x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - ."
@@ -411,12 +408,12 @@ params = { attack = 0.35, release = 1.2, cutoff = 2600 }
 sound = { hash = "a4468eb8b0961661a1d69042c68eb1710fec8dc2c1fc0d6220f7490b58167707", from = "freesound 372839", role = "strings", root = "G2", why = "One long note of a cello section, bowed by real players." }
 mix = { highpass = 110, pan = -0.15, level = -0.5, send = { chorus = -14, hall = -14 } }
 
-# violin: pattern/violin/the-long-tune (422e706cdd3abdf2, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/violin/a-violin-section (6fa007951408920e, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is Violin Section - vibrato
-# sustain - C5 (VlnEns_susVib_C4_v2.wav) by sgossner, https://freesound.org/s/374592/
-# (cc0); fitted: its strip as the brief turns it: level turning between -90 and -1.5.
+# violin: pattern/violin/the-long-tune (422e706cdd3abdf2, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/violin/a-violin-section
+# (6fa007951408920e, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Violin Section - vibrato sustain - C5 (VlnEns_susVib_C4_v2.wav) by
+# sgossner, https://freesound.org/s/374592/ (cc0); fitted: its strip as the brief turns
+# it: level turning between -90 and -1.5.
 [voices.violin]
 notes = "G4 - - - - - D#5 - - - - - - - - - | D5 - - - - - - - - - C5 - - - - - | C5 - - - - - D#5 - - - - - - - - - | A#4 - - - - - - - - - - - - - - - | C5 - - - - - F5 - - - - - - - - - | D#5 - - - - - - - - - D5 - - - - - | F5 - - - - - D#5 - - - - - - - - - | D5 - - - - - - - - - - - - - - -"
 gate = "x - - - - - x - - - - - - - - - | x - - - - - - - - - x - - - - - | x - - - - - x - - - - - - - - - | x - - - - - - - - - - - - - - . | x - - - - - x - - - - - - - - - | x - - - - - - - - - x - - - - - | x - - - - - x - - - - - - - - - | x - - - - - - - - - - - - - - ."
@@ -428,10 +425,9 @@ mix = { highpass = 260, pan = 0.12, width = 0.65, level = -3, send = { echo = -1
 [voices.violin.automate]
 level = [[65, -90], [73, -90], [73, -1.5], [137, -1.5], [137, -3], [145, -3], [145, -7], [153, -7]]
 
-# sub_bloom: pattern/sub/four-roots (c84ca7f343704da7, not rated yet, made: by an agent
-# at level 3, for Acid clave (issue #79)); its sound is sound/sub/a-round-sine
-# (0850136a96a288e7, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)).
+# sub_bloom: pattern/sub/four-roots (c84ca7f343704da7, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/sub/a-round-sine
+# (0850136a96a288e7, 5 stars, made: by an agent at level 3, for Acid clave (issue #79)).
 [voices.sub_bloom]
 notes = "C2 - - - - C2 - - G1 - - A#1 - - C2 - | C2 - - - - - - - D#2 - - D2 - - A#1 - | G#1 - - - - G#1 - - D#2 - - C2 - - G#1 - | G#1 - - - - - - - C2 - - A#1 - - G1 - | F1 - - - - F1 - - C2 - - D#2 - - F1 - | F1 - - - - - - - G#1 - - C2 - - G#1 - | A#1 - - - - A#1 - - F1 - - G#1 - - A#1 - | A#1 - - - - - - - D2 - - F2 - - A#1 -"
 gate = "x - - - . x - . x - . x - . x - | x - - - - - . . x - . x - . x - | x - - - . x - . x - . x - . x - | x - - - - - . . x - . x - . x - | x - - - . x - . x - . x - . x - | x - - - - - . . x - . x - . x - | x - - - . x - . x - . x - . x - | x - - - - - . . x - . x - . x -"
@@ -440,10 +436,10 @@ params = { cutoff = 130, resonance = 0.0, envmod = 0.25, sub = 1.1, glide = 0.03
 sound = { role = "sub", synth = "mph_bass", why = "a sine with a little filtered saw on top" }
 mix = { highpass = 28, lowpass = 160 }
 
-# bass_bloom: pattern/bass/four-roots (32496bba1ff6f0a2, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is sound/bass/an-upright
-# (fb15e9e23908202e, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is Standup_Bass_Normal_G1.wav by pjcohen,
+# bass_bloom: pattern/bass/four-roots (32496bba1ff6f0a2, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/bass/an-upright
+# (fb15e9e23908202e, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Standup_Bass_Normal_G1.wav by pjcohen,
 # https://freesound.org/s/383707/ (cc0); fitted: its strip as the brief turns it: level
 # turning between -0.5 and 2.
 [voices.bass_bloom]
@@ -458,11 +454,11 @@ mix = { highpass = 65, level = -0.5, send = { grit = -16, room = -20 } }
 [voices.bass_bloom.automate]
 level = [[81, -0.5], [113, -0.5], [113, 2], [137, 2], [137, -0.5], [153, -0.5]]
 
-# keys_a: pattern/keys-a/off-the-beat-first-half (51cd8bf5ddccc836, not rated yet, made:
-# by an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/keys-a/electric-piano-c-minor (952e9809892419bc, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); the recording is C_minor_prog.aif by
-# LogicMoon, https://freesound.org/s/214416/ (cc0).
+# keys_a: pattern/keys-a/off-the-beat-first-half (51cd8bf5ddccc836, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is
+# sound/keys-a/electric-piano-c-minor (952e9809892419bc, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); the recording is C_minor_prog.aif by LogicMoon,
+# https://freesound.org/s/214416/ (cc0).
 [voices.keys_a]
 grid = ". . X . . x . . . . . x . . . . | . . x . . X . . x . . . . . x . | . . X . . x . . . . . x . . . . | . . x . . X . . x . . . . . x . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 0.28
@@ -471,11 +467,11 @@ params = { release = 0.06 }
 sound = { hash = "b5e54c3459b0eb99770d09375589727e9f1fd34894f98e9f3c713333aa0bf378", from = "freesound 214416", role = "keys", start = 0.012, why = "One chord of an electric piano, C minor seventh." }
 mix = { highpass = 210, pan = -0.12, level = 1.5, send = { chorus = -3, echo = -10, hall = -15 } }
 
-# keys_b: pattern/keys-b/off-the-beat-second-half (eb4f7150b2524fe0, not rated yet,
-# made: by an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/keys-b/electric-piano-f-minor (434fa0e87435824f, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); the recording is C_minor_prog.aif by
-# LogicMoon, https://freesound.org/s/214416/ (cc0).
+# keys_b: pattern/keys-b/off-the-beat-second-half (eb4f7150b2524fe0, 5 stars, made: by
+# an agent at level 3, for Acid clave (issue #79)); its sound is
+# sound/keys-b/electric-piano-f-minor (434fa0e87435824f, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); the recording is C_minor_prog.aif by LogicMoon,
+# https://freesound.org/s/214416/ (cc0).
 [voices.keys_b]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . X . . x . . . . . x . . . . | . . x . . X . . x . . . . . x . | . . X . . x . . . . . x . . . . | . . x . . X . . x . . . . . x ."
 seconds = 0.28
@@ -483,12 +479,11 @@ params = { release = 0.06 }
 sound = { hash = "b5e54c3459b0eb99770d09375589727e9f1fd34894f98e9f3c713333aa0bf378", from = "freesound 214416", role = "keys", start = 4.012, why = "One chord of an electric piano, F minor seventh." }
 mix = { highpass = 210, pan = -0.12, level = 1.5, send = { chorus = -3, echo = -10, hall = -15 } }
 
-# sax_a: pattern/sax-a/into-the-third-bar (d3f1594dbf860ff0, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/sax-a/a-soprano-calls (f1898c1e69354e71, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is 08010701.wav by uauaua,
-# https://freesound.org/s/46683/ (cc0); fitted: its strip as the brief turns it: level
-# turning between -90 and 3.
+# sax_a: pattern/sax-a/into-the-third-bar (d3f1594dbf860ff0, 5 stars, made: by an agent
+# at level 3, for Acid clave (issue #79)); its sound is sound/sax-a/a-soprano-calls
+# (f1898c1e69354e71, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is 08010701.wav by uauaua, https://freesound.org/s/46683/ (cc0); fitted:
+# its strip as the brief turns it: level turning between -90 and 3.
 [voices.sax_a]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . X . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 2.2
@@ -499,12 +494,11 @@ mix = { highpass = 200, width = 0.6, level = 3, send = { echo = -10, hall = -11 
 [voices.sax_a.automate]
 level = [[97, 3], [137, 3], [137, -90], [145, -90], [145, 3], [153, 3]]
 
-# sax_b: pattern/sax-b/into-the-fifth-bar (97fa8d0188283414, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/sax-b/a-soprano-answers (ade400659847330d, not rated yet, made: by an agent at
-# level 3, for Acid clave (issue #79)); the recording is 08010701.wav by uauaua,
-# https://freesound.org/s/46683/ (cc0); fitted: its strip as the brief turns it: level
-# turning between -90 and 3.
+# sax_b: pattern/sax-b/into-the-fifth-bar (97fa8d0188283414, 5 stars, made: by an agent
+# at level 3, for Acid clave (issue #79)); its sound is sound/sax-b/a-soprano-answers
+# (ade400659847330d, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is 08010701.wav by uauaua, https://freesound.org/s/46683/ (cc0); fitted:
+# its strip as the brief turns it: level turning between -90 and 3.
 [voices.sax_b]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . X . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 2.2
@@ -516,8 +510,8 @@ mix = { highpass = 200, width = 0.6, level = 3, send = { echo = -10, hall = -11 
 level = [[97, 3], [137, 3], [137, -90], [145, -90], [145, 3], [153, 3]]
 
 # break: pattern/break/bm-drum-09 (79bfd461a37ddac2, 5 stars, from BM-DRUM-09's renoise
-# take and 2 more takes); its sound is sound/break/live-kit (098eb20e0c12f259, not rated
-# yet, made: by an agent at level 3, for Acid clave (issue #79)); the recording is
+# take and 3 more takes); its sound is sound/break/live-kit (098eb20e0c12f259, 5 stars,
+# made: by an agent at level 3, for Acid clave (issue #79)); the recording is
 # Tama_2_breaks by Snapper4298, https://freesound.org/s/200422/ (cc0); fitted: its strip
 # as the brief turns it: level turning between -90 and 2.
 [voices.break]
@@ -528,11 +522,10 @@ mix = { highpass = 180, level = -2, send = { grit = -14, room = -16, phaser = -1
 [voices.break.automate]
 level = [[97, -8], [105, -3], [113, -3], [113, -90], [120, -90], [120, 2], [121, 2], [121, -2], [153, -2]]
 
-# vocal_turn: pattern/vocal/whisper-the-answer (e62245c3d3524fb0, not rated yet, made:
-# by an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/vocal/just-a-dream (eefb894f0f40da82, not rated yet, made: by an agent at level
-# 3, for Acid clave (issue #79)); the recording is Just a dream.wav by carmsie,
-# https://freesound.org/s/339625/ (cc0).
+# vocal_turn: pattern/vocal/whisper-the-answer (e62245c3d3524fb0, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is sound/vocal/just-a-dream
+# (eefb894f0f40da82, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is Just a dream.wav by carmsie, https://freesound.org/s/339625/ (cc0).
 [voices.vocal_turn]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 throws = { echo = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X X X X X X X X X . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ." }
@@ -540,10 +533,10 @@ gain_db = -1
 sound = { hash = "22e70c0cae1788a1619a2dd80571f45404db19d3f59a76a0aeb0946d87a7e5a9", from = "freesound 339625", role = "vocal", start = 0.35, why = "A whisper, close: you know your life is just a dream, don't you?" }
 mix = { highpass = 130, send = { echo = -3, hall = -13 } }
 
-# ride: pattern/ride/ding-ding-a-ding (7cfb8a16eb917fba, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); its sound is sound/ride/a-909
-# (89861696d7db3684, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); fitted: its strip as the brief turns it: level turning from -90 to -5.
+# ride: pattern/ride/ding-ding-a-ding (7cfb8a16eb917fba, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/ride/a-909 (89861696d7db3684,
+# 5 stars, made: by an agent at level 3, for Acid clave (issue #79)); fitted: its strip
+# as the brief turns it: level turning from -90 to -5.
 [voices.ride]
 grid = "x . . . X . x . x . . . X . x ."
 gain_db = -3
@@ -553,12 +546,11 @@ mix = { highpass = 500, pan = 0.22, level = -5, send = { room = -16 } }
 [voices.ride.automate]
 level = [[121, -90], [129, -90], [129, -5], [153, -5]]
 
-# hey: pattern/hey/on-the-way-round (2da4f7e9349bdb5d, not rated yet, made: by an agent
-# at level 3, for Acid clave (issue #79)); its sound is sound/hey/low-hey
-# (732aa8c0940be428, not rated yet, made: by an agent at level 3, for Acid clave (issue
-# #79)); the recording is HEY VERY LOW 4 by metrostock99,
-# https://freesound.org/s/345083/ (cc0); fitted: its strip as the brief turns it: level
-# turning from -90 to -2.
+# hey: pattern/hey/on-the-way-round (2da4f7e9349bdb5d, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); its sound is sound/hey/low-hey
+# (732aa8c0940be428, 5 stars, made: by an agent at level 3, for Acid clave (issue #79));
+# the recording is HEY VERY LOW 4 by metrostock99, https://freesound.org/s/345083/
+# (cc0); fitted: its strip as the brief turns it: level turning from -90 to -2.
 [voices.hey]
 grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . X . | . . . . . . . . . . . . . . . . | . . . . . . X . . . . . X . . ."
 gain_db = -3
@@ -568,12 +560,12 @@ mix = { highpass = 120, level = -2, send = { grit = -14, hall = -10 } }
 [voices.hey.automate]
 level = [[121, -90], [125, -90], [125, -2], [137, -2]]
 
-# place_ebb: pattern/place/under-eight-bars (96ede6e428236802, not rated yet, made: by
-# an agent at level 3, for Acid clave (issue #79)); its sound is
-# sound/place/a-blackbird-in-a-garden (7b1d9a382acdf050, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); the recording is Blackbird singing in
-# garden with rustling trees in background by Cinetony, https://freesound.org/s/565058/
-# (cc0); fitted: its strip as the brief turns it: level turning from -90 to 0.
+# place_ebb: pattern/place/under-eight-bars (96ede6e428236802, 5 stars, made: by an
+# agent at level 3, for Acid clave (issue #79)); its sound is
+# sound/place/a-blackbird-in-a-garden (7b1d9a382acdf050, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); the recording is Blackbird singing in garden
+# with rustling trees in background by Cinetony, https://freesound.org/s/565058/ (cc0);
+# fitted: its strip as the brief turns it: level turning from -90 to 0.
 [voices.place_ebb]
 grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 seconds = 15
@@ -585,9 +577,9 @@ mix = { highpass = 140, width = 1.4 }
 [voices.place_ebb.automate]
 level = [[153, -90], [161, -90], [161, -20], [169, 0], [177, 0]]
 
-# The mix is mix/electro/warm-and-wide (e4d8242f8c515a59, not rated yet, made: by an
-# agent at level 3, for Acid clave (issue #79)); it is as the brief turns it: hall's
-# decay_s turning between 3.6 and 5.5, the master's level turning between -1.5 and 0.5.
+# The mix is mix/electro/warm-and-wide (e4d8242f8c515a59, 5 stars, made: by an agent at
+# level 3, for Acid clave (issue #79)); it is as the brief turns it: hall's decay_s
+# turning between 3.6 and 5.5, the master's level turning between -1.5 and 0.5.
 
 [sends.phaser]
 kind = "phaser"

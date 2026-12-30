@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "rim"
+styles = { dub-techno = 0.8, afro-house = 1.0, tribal-techno = 0.6 }
+why = "A rim shot tuned down until it is wood."
+bpm = 122.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_rim909"
+why = "A rim shot tuned down until it is wood."
+
+[body.params]
+tune = 0.7
+decay = 0.06

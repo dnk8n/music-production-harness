@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "chh"
+styles = { acid-house = 1.0, tribal-techno = 0.8, detroit-techno = 0.6 }
+why = "Every sixteenth, the ones between the beats the loudest: it pulls a machine forward."
+bpm = 126.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "x g X g x g X g x g X g x g X g"
+chokes = ["ohh"]

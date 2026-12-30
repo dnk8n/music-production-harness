@@ -2,9 +2,9 @@
 
 A brief says in a few lines what to make: a blend of styles, and anything
 else you care about, such as the tempo or the length. Parts are the music
-mph already knows: patterns, sounds, mixes and forms taken from the takes
-Dean passed. `mph assemble` makes a track from a brief and the parts, with
-no AI model at all.
+mph already knows: patterns, sounds, mixes and forms, taken from the takes
+Dean passed or written from research on a style. `mph assemble` makes a track
+from a brief and the parts, with no AI model at all.
 
 **You need:** [grade 5](grade-05-your-first-score.md) (a projects folder
 in your config), and for step 9 some takes you rated 3 stars or more.
@@ -50,13 +50,16 @@ More: [spec/components/briefs.md](../../../spec/components/briefs.md) and
 uv run mph parts list
 ```
 
-lists every part with its styles and stars, and any that won't load. A
+lists every part with its styles and stars, and any that won't load. There are
+hundreds, so say what you're after: `uv run mph parts list bass uk-garage` lists
+those that have both words in their id, styles or tags. A
 part is a TOML file under [parts/](../../../parts/README.md), and its id
 is its path there: `pattern/chh/bm-drum-02` is
 [parts/pattern/chh/bm-drum-02.toml](../../../parts/pattern/chh/bm-drum-02.toml),
 the closed hat of BM-DRUM-02. Open it: its `body` is written exactly as a
 score's voice is, and its `[[source]]` tables name the takes it came from
-and the stars each earned.
+and the stars each earned. One that says `made` instead came from research, and
+counts as three stars until a take with it is rated.
 
 | Kind | Holds |
 |---|---|
@@ -65,7 +68,12 @@ and the stars each earned.
 | `mix` | strips, sends, automation, the ducking and the master |
 | `form` | sections and the roles that play in each |
 
-More: REQ-PRT-01 and REQ-PRT-02 in
+Twelve styles have all of these, for a whole track with synths alone: the table in
+[parts/README.md](../../../parts/README.md) says what each one's track is like, and
+[forms-and-lines.md](../../research/forms-and-lines.md) where its form and lines
+come from.
+
+More: REQ-PRT-01, REQ-PRT-02 and REQ-PRT-06 in
 [briefs.md](../../../spec/components/briefs.md#req-prt-01-a-part-is-a-file).
 
 ## 3. Write a brief
@@ -76,8 +84,8 @@ uv run mph brief new night-bus --level 1 --style detroit-techno=0.6 --style jers
 
 makes a project folder, `night-bus`, in the first of your
 `[projects].folders`, with a `brief.toml` of a few lines. Only `level` and
-`styles` are needed; every other field has mph's default. Add what you care
-about:
+`styles` are needed, and in one of the twelve styles they already make a track of five
+minutes or more. Every other field has mph's default. Add what you care about:
 
 ```toml
 level = 1
@@ -91,8 +99,8 @@ swing = 0.55              # how late every second sixteenth plays: 0.5 is straig
 form = [                  # each section, its bars and the roles that play in it
   "intro 16: kick chh rim",
   "groove 32: kick clap chh ohh rim shaker bass",
-  "break 8: rim shaker bass",
-  "drop 32: kick clap chh ohh rim shaker bass stabs",
+  "break 8: rim shaker bass pad",
+  "drop 32: kick clap chh ohh rim shaker bass stabs pad",
   "outro 16: kick chh rim",
 ]
 master = "club"           # or streaming
@@ -121,8 +129,8 @@ uv run mph brief check night-bus
 ```
 
 It validates the brief, then lists what the parts can't supply for it: a
-style no part fits, a role the form needs with no part, a pinned part that
-doesn't exist, an engine that isn't installed. Each gap says what would
+style no part fits, a role the form needs with no part or none for your styles, a
+pinned part that doesn't exist, an engine that isn't installed. Each gap says what would
 fill it. A ✗ means the brief can't be assembled at all, and the command
 exits 1; a ! gets a stand-in or leaves the role out. It calls no model,
 makes no network request and writes nothing. With no project named, it
@@ -180,18 +188,22 @@ writes nothing, and says for each voice which pattern and sound plays it:
 
 ```
   chh: in intro, groove, drop, outro
-    pattern  pattern/chh/bm-drum-01  (0.60, 5 stars, BM-DRUM-01 renoise and 22 more)
-             others: pattern/chh/bm-drum-06 1.00, pattern/chh/bm-drum-12 0.60, pattern/chh/bm-drum-12-tight 0.60
+    pattern  pattern/chh/bm-drum-06  (0.52, 5 stars, BM-DRUM-06 renoise and 13 more)
+             others: pattern/chh/bm-drum-01 0.60, pattern/chh/bm-drum-12 0.48, pattern/chh/bm-drum-12-tight 0.48
     sound    sound/chh/bm-drum-01-synth-kit  (1.00, 5 stars, BM-DRUM-01 synth-kit and 8 more)
+             others: sound/chh/tight-909 0.29, sound/chh/a-soft-tick 0.19
+    fitted   as loud as any closed hat
     fitted   played with the feel of pattern/chh/bm-drum-12 (drop 0.1, double 0.05, fumble 0.05, nudge_ms 3)
 ```
 
-The number is a part's score, from 0 to 1: how much of your blend it
-covers, times its stars, times how many of your tags it carries. The seed
+The number is a part's score, from 0 to 1: how well it fits your blend, times
+its stars, times how many of your tags it carries. The seed
 draws from the best few, and the better a part scores the more often it is
 drawn. `fitted` says what mph did to make the parts play as one: moved to the
-key, played loosely instead of on the grid, or a control of the mix held
-still.
+key, played loosely instead of on the grid, set to the level such a drum should
+have, or a control of the mix held still.
+A `strip` line, which a blend may have, says that the track's mix had no place for that
+voice, and which mix lent it one.
 
 A bass line gets one more part, its rhythm, so your track doesn't sound like
 the one its notes came from: mph plays them, in their order, where a drum
@@ -199,9 +211,9 @@ would play.
 
 ```
   bass: in groove, break, drop
-    pattern  pattern/bass/bm-ltdj-05  (1.00, 5 stars, BM-LTDJ-05 renoise and 9 more)
-    rhythm   pattern/rim/bm-ltdj-05  (0.93, 5 stars, BM-LTDJ-05 renoise and 9 more)
-    fitted   its notes in the rhythm of pattern/rim/bm-ltdj-05, 4 eighths later (as written every fourth bar)
+    pattern  pattern/bass/bm-ltdj-05  (0.52, 5 stars, BM-LTDJ-05 renoise and 9 more)
+    rhythm   pattern/rim/bm-ltdj-05  (0.48, 5 stars, BM-LTDJ-05 renoise and 9 more)
+    fitted   its notes in the rhythm of pattern/rim/bm-ltdj-05, 4 eighths later (6 eighths later every fourth bar)
 ```
 
 And the line that starts with `closest`, near the top, names the take that
@@ -242,6 +254,10 @@ knob that nothing has is listed as a gap.
 [Acid clave's brief](../../../examples/projects/acid-clave/brief.toml) turns
 nearly all of them.
 
+A track keeps the parts it has: when mph learns new ones, or you add your own,
+assembling it again changes only what you changed in the brief. To let it draw from
+all there is now, add `--fresh`.
+
 `mph assemble` then says what is different since the last time, and `mph
 brief log` lists every run:
 
@@ -249,8 +265,8 @@ brief log` lists every run:
 uv run mph brief log night-bus
 ```
 
-More: REQ-BRF-02 for the fields, REQ-ASM-13 for the knobs and REQ-BRF-05 for
-the log in
+More: REQ-BRF-02 for the fields, REQ-ASM-13 for the knobs, REQ-ASM-16 for what a
+track keeps and REQ-BRF-05 for the log in
 [briefs.md](../../../spec/components/briefs.md#req-asm-13-a-briefs-knobs).
 
 ## 8. Change a score by hand
@@ -290,13 +306,18 @@ reach the repo by pull request.
 A score's `styles`, at its top, say which briefs its parts are for; the
 scores `mph assemble` writes carry the brief's.
 
-More: REQ-PRT-03 in
+A track made from a brief gives its parts back too. Rate it, run the same command, and
+every part it was made from gains the take and its stars, so they are drawn more often;
+and what the track made of them becomes parts of its own: the form you wrote out, the
+mix with your knobs in it, and a bass line in the rhythm it got.
+
+More: REQ-PRT-03 and REQ-PRT-05 in
 [briefs.md](../../../spec/components/briefs.md#req-prt-03-a-passed-take-becomes-parts).
 
 ## What comes next for briefs
 
 **Coming**, all in issue #79:
-- more forms and mixes, from the remixes;
+- parts from the remixes, such as the free one's fitted drum kit;
 - knobs: a part declares the parameters worth turning (swing, a voice's
   drop, a filter's cutoff), Booth renders a take with a knob turned, and a
   value you keep goes into the brief's `[knobs]` (REQ-PRT-04, REQ-UX-17);

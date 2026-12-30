@@ -1,7 +1,7 @@
 """Long work beside the app (spec/components/companion-app.md, REQ-APP-26, REQ-APP-20).
 
-What takes longer than a page may, such as a release, six covers or a render, runs as an
-``mph`` command of its own, the one that does the same in a terminal. One worker runs them
+What takes longer than a page may, such as a release, six covers or a take's render, runs as
+an ``mph`` command of its own, the one that does the same in a terminal. One worker runs them
 in turn, a job that hasn't started can be taken off, and a page asks how its job goes.
 What comes of a job is in the files its command leaves; that it ended, and how, goes to
 ``on_end``, which keeps it for the Inbox (``mph.app.ended``).
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import re
 import threading
 from collections import deque
 from collections.abc import Callable, Sequence
@@ -22,7 +23,11 @@ LOG = logging.getLogger("mph.app")
 SHOWN = 6  # of a command's own words, the last lines are what a page shows
 BROKE = "Something went wrong. The details are in data_dir/logs/app.log."
 TRACE = "Traceback (most recent call last)"
-Key = tuple[str, str]  # what a job is, and the benchmark it is for
+# What a command's words begin with to say whom they are about, or that it wasn't done: what
+# a page says itself beside them ("BM-DRUM-01 [renoise]: Renoise isn't open").
+WHOSE = re.compile(r"^(?:\S+ \[[^\]]*\]|not delivered|not offered): ")
+NOT_SAID = "it stopped without saying why"
+Key = tuple[str, str]  # what a job is, and what it is for: a benchmark, or a take of one
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +75,11 @@ class Progress:
     def last(self) -> str:
         return self.said[-1] if self.said else ""
 
+    @property
+    def why(self) -> str:
+        """Why it failed: the last of its command's own words. "" when it didn't."""
+        return (self.last or NOT_SAID) if self.failed else ""
+
 
 @dataclass(slots=True)
 class _Job:
@@ -99,16 +109,26 @@ def _nowhere(_: Ending) -> None:
     return None
 
 
+def _as_said(_: Key, done: bool) -> bool:
+    return done
+
+
 class Jobs:
     """The long work there is, one job at a time."""
 
     def __init__(
-        self, runner: Runner, mph: Sequence[str], on_end: Callable[[Ending], object] = _nowhere
+        self,
+        runner: Runner,
+        mph: Sequence[str],
+        on_end: Callable[[Ending], object] = _nowhere,
+        made: Callable[[Key, bool], bool] = _as_said,
     ) -> None:
-        """``mph`` starts this very mph, with the config the app has."""
+        """``mph`` starts this very mph, with the config the app has. ``made`` says whether
+        what a job makes is there, by its key and whether its command has done it."""
         self._runner = runner
         self._mph = tuple(mph)
         self._on_end = on_end
+        self._made = made
         self._lock = threading.Lock()
         self._line: queue.SimpleQueue[_Job] = queue.SimpleQueue()
         self._jobs: dict[Key, _Job] = {}  # each key's last one, in the order they were asked for
@@ -169,18 +189,25 @@ class Jobs:
                 job.started = True
             failed = True
             try:
-                failed = not all(self._did(job, step) for step in job.steps)
+                failed = not self._ran(job)
             except Exception:  # a page waits for its end, whatever happened
                 LOG.exception("a job broke")
                 self._hear(job, BROKE)
-            with self._lock:
-                job.doing, job.ended, job.failed = "", True, failed
-                last = job.said[-1] if job.said else ""
-                ending = Ending(job.key, job.about, job.steps, failed, last)
-            try:
-                self._on_end(ending)
+            last = job.said[-1] if job.said else ""
+            try:  # noted before it leaves the line, so that it is always in one of the two
+                self._on_end(Ending(job.key, job.about, job.steps, failed, last))
             except Exception:  # what ended stays shown where it is; only the note is lost
                 LOG.exception("couldn't note that a job ended")
+            with self._lock:
+                job.doing, job.ended, job.failed = "", True, failed
+
+    def _ran(self, job: _Job) -> bool:
+        """Runs a job; False when it failed. What it makes may be there when its turn comes,
+        and then nothing runs."""
+        if self._made(job.key, False):
+            return True
+        done = all(self._did(job, step) for step in job.steps)
+        return self._made(job.key, done)
 
     def _did(self, job: _Job, step: Step) -> bool:
         """Runs a step; False when the job can't go on."""
@@ -203,7 +230,7 @@ class Jobs:
             if job.said and job.said[-1].startswith(TRACE) and line[0] != " ":
                 job.said.pop()
             if not (job.said and job.said[-1].startswith(TRACE)):
-                job.said.append(line.strip())
+                job.said.append(WHOSE.sub("", line.strip()))
 
 
 def _all_of(done: Result) -> str:

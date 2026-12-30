@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "snare"
-styles = { electro = 1.0, speed-garage = 1.0, uk-garage = 1.0 }
+styles = { acid-house = 0.2, afro-house = 0.2, electro = 1.0, speed-garage = 1.0, uk-garage = 1.0 }
 why = "The snare sound of BM-DRUM-03, UK garage 2-step."
 bpm = 132.0
 
@@ -30,6 +30,13 @@ stars = 5
 benchmark = "BM-DRUM-10"
 variant = "synth-kit"
 score = "32c5d15b5a3f0c3a"
+voice = "snare"
+stars = 5
+
+[[source]]
+benchmark = "BM-ACL-05"
+variant = "supercollider"
+score = "90708110ed00a1be"
 voice = "snare"
 stars = 5
 

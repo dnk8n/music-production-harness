@@ -1,0 +1,121 @@
+{#- A sound's page (REQ-UX-13): everything mph knows about it, from the
+    `sound` answer (REQ-CAT-09); its lineage, with a play button on every
+    step; what mph made from it; and the takes whose renders played it. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>{{ view.name }}</h1>
+<div class="with-selection">
+  <div class="found">
+    <p class="meta">{{ view.described }} · <span class="id">{{ view.short }}</span>{% if view.kept %} · kept in {{ view.kept }}{% endif %}</p>
+    <p class="actions">
+      {% if view.play %}{{ ui.play(view.play, "Play", "Play " ~ view.name) }} {{ ui.pick(view.play, view.name) }}
+      {% else %}{{ ui.play_off("Play", "Play " ~ view.name, "gone-" ~ view.gone.key ~ "-sound") }} {{ ui.pick_off(view.name, "gone-" ~ view.gone.key ~ "-sound") }}{% endif %}
+    </p>
+    {% if view.gone %}{{ ui.gone(view.gone, "sound") }}{% endif %}
+
+    <section aria-labelledby="licence-heading">
+      <h2 id="licence-heading">Licence</h2>
+      <p>{{ ui.badge(view.licence.badge) }} {{ view.licence.words }} <span class="id">{{ view.licence.short }}</span></p>
+      {% if view.licence.title %}
+      <p>“{{ view.licence.title }}”{% if view.licence.creator %} by {{ view.licence.creator }}{% endif %}{% if view.licence.fetched %}, fetched {{ ui.when(view.licence.fetched, view.licence.fetched_iso) }}{% endif %}.</p>
+      {% endif %}
+      {% if view.licence.page or view.licence.terms %}
+      <ul role="list" class="links">
+        {% if view.licence.page %}<li><a href="{{ view.licence.page }}" target="_blank" rel="noreferrer">Its page</a></li>{% endif %}
+        {% if view.licence.terms %}<li><a href="{{ view.licence.terms }}" target="_blank" rel="noreferrer">The licence</a></li>{% endif %}
+      </ul>
+      {% endif %}
+      {% if view.licence.recording %}<p>A stem has the licence of the recording it was parted from: <a href="{{ view.licence.recording.href }}">{{ view.licence.recording.label }}</a>.</p>{% endif %}
+    </section>
+
+    <section aria-labelledby="files-heading">
+      <h2 id="files-heading">Files</h2>
+      {% if view.files %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Table of files">
+      <table>
+        <thead><tr><th scope="col">Where</th><th scope="col">Source</th><th scope="col">Its licence</th><th scope="col">On disk</th></tr></thead>
+        <tbody>
+          {% for f in view.files %}
+          <tr><td class="where">{{ f.path }}<span class="small">{{ f.full_path }}</span></td><td>{{ f.source }}</td><td>{{ f.licence }}</td><td>{{ "yes" if f.there else "not now" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% else %}
+      {{ ui.empty("None in your library: mph made it, and keeps it in its cache or a stash.") }}
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="labels-heading">
+      <h2 id="labels-heading">Labels</h2>
+      {% if view.labels %}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Table of labels">
+      <table>
+        <thead><tr><th scope="col">Label</th><th scope="col">Says</th><th scope="col">From</th><th scope="col">How sure</th></tr></thead>
+        <tbody>
+          {% for l in view.labels %}<tr><th scope="row">{{ l.name }}</th><td>{{ l.value }}</td><td>{{ l.origin }}</td><td>{{ l.sure }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% else %}
+      {{ ui.empty("No labels yet.") }}
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="analysis-heading">
+      <h2 id="analysis-heading">Analysis</h2>
+      <p class="small">{{ view.measured }}</p>
+      {% if view.measures %}
+      <dl class="measures">
+        {% for m in view.measures %}<dt>{{ m.name }}</dt><dd>{{ m.value }}</dd>{% endfor %}
+      </dl>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="inside-heading">
+      <h2 id="inside-heading">What the file says about itself</h2>
+      {% if view.inside.said %}{{ ui.empty(view.inside.said) }}{% endif %}
+      {% if view.inside.tags %}
+      <dl class="measures">
+        {% for name, value in view.inside.tags %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}
+      </dl>
+      {% endif %}
+      {% if view.inside.chunks %}<ul>{% for line in view.inside.chunks %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+    </section>
+
+    <section id="lineage" tabindex="-1" aria-labelledby="lineage-heading">
+      <h2 id="lineage-heading">Lineage</h2>
+      {% if view.lineage %}
+      <p class="small">What mph did, back to the file it began with. Each step plays.</p>
+      {{ ui.lineage(view.lineage) }}
+      {% else %}
+      <p>As it was found: mph didn't make it.</p>
+      {% endif %}
+      <h3>Made from it</h3>
+      {% if view.made_from_it %}
+      {{ ui.made_list(view.made_from_it, "Sounds mph made from it", "made-from") }}
+      {% else %}
+      {{ ui.empty("mph hasn't made anything from it.") }}
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="takes-heading">
+      <h2 id="takes-heading">Takes that played it</h2>
+      <p>{{ view.used }}</p>
+      {% if view.takes %}
+      {{ ui.pager(view.paging) }}
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Table of takes">
+      <table>
+        <thead><tr><th scope="col">Take</th><th scope="col">As the voice</th><th scope="col">Renders</th><th scope="col">The newest</th></tr></thead>
+        <tbody>
+          {% for t in view.takes %}<tr><th scope="row"><a href="{{ t.href }}">{{ t.label }}</a></th><td>{{ t.voices }}</td><td>{{ t.renders }}</td><td>{{ ui.when(t.when, t.when_iso) }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {{ ui.pager(view.paging) }}
+      {% endif %}
+    </section>
+  </div>
+  {{ ui.selection() }}
+</div>
+{% endblock %}

@@ -8,14 +8,13 @@ import html
 import re
 import threading
 import time
-from collections.abc import Iterator
 
 import httpx2 as httpx
 import pytest
 from starlette.testclient import TestClient
 
 from mph.app import demo, server
-from mph.app.demo_release import NOT_OPEN, Tools
+from mph.app.demo_release import Tools
 from mph.bench import feedback
 from tests.app.conftest import FROM_A_PAGE
 from tests.app.test_finalize import words
@@ -24,20 +23,12 @@ HTMX = {**FROM_A_PAGE, "HX-Request": "true"}
 RIMS = "BM-DEMO-03"  # never rendered: both its takes can be
 RIM_PAGE = f"/benchmarks/{RIMS}"
 WHOLE_PAGE = ("HX-Retarget", "#main")
+NOT_OPEN = "Renoise isn't open"
 
 
 def tools(library: demo.Demo) -> Tools:
     assert library.runner.tools is not None
     return library.runner.tools
-
-
-@pytest.fixture
-def held(library: demo.Demo) -> Iterator[threading.Semaphore]:
-    """Long work goes on a step at a time, when a test says so."""
-    go = threading.Semaphore(0)
-    tools(library).pace = lambda: go.acquire(timeout=10)
-    yield go
-    go.release(1000)
 
 
 def render(
@@ -72,34 +63,39 @@ def line(page: str) -> str:
 @pytest.mark.req("REQ-APP-20")
 @pytest.mark.req("REQ-APP-26")
 def test_a_render_waits_in_the_line_and_its_page_follows_it(
-    client: TestClient, booth: server.Booth, held: threading.Semaphore
+    client: TestClient, booth: server.Booth, library: demo.Demo, held: threading.Semaphore
 ) -> None:
     first = render(client, "renoise")
-    assert first.status_code == 200 and status(first.text) == f"Rendering {RIMS} renoise."
-    assert f'hx-get="{RIM_PAGE}/renders/progress?take=renoise"' in first.text
+    assert first.status_code == 200 and status(first.text) == f"Rendering {RIMS}, renoise."
+    assert f'hx-get="{RIM_PAGE}/renders?take=renoise"' in first.text
     second = render(client, "supercollider")
-    assert status(second.text) == "supercollider waits: 1 goes first."
+    assert status(second.text) == f"Rendering {RIMS}, supercollider waits: 1 job goes first."
     again = render(client, "renoise")
-    assert status(again.text) == f"{RIMS} renoise is in the line already."
+    assert status(again.text) == f"Rendering {RIMS}, renoise is in the line already."
     deadline = time.monotonic() + 10  # it starts, and says so
-    while (
-        "rendering the master"
-        not in (part := client.get(f"{RIM_PAGE}/renders/progress?take=renoise")).text
-    ):
+    while "never rendered" not in (part := client.get(f"{RIM_PAGE}/renders?take=renoise")).text:
         assert time.monotonic() < deadline
         time.sleep(0.01)
     assert "HX-Retarget" not in part.headers and part.headers["Cache-Control"] == "no-store"
-    assert "Runs now:" in part.text
-    waiting = client.get(f"{RIM_PAGE}/renders/progress?take=supercollider").text
-    assert "Next:" in waiting and "Take off" in waiting
+    assert f"Runs now: Rendering {RIMS}, renoise rendering, never rendered" in words(part.text)
+    assert "Take off" not in part.text
+    waiting = client.get(f"{RIM_PAGE}/renders?take=supercollider").text
+    assert f"Next: Rendering {RIMS}, supercollider" in words(waiting) and "Take off" in waiting
     header = client.get("/work").text
     assert line(header) == f"Rendering {RIMS}, renoise · 1 more waits"
     assert 'hx-trigger="every 1s"' in header
-    assert line(client.get("/projects").text) == line(header)  # on every view
+    sound = library.sounds().rain
+    for view in (
+        *("/", "/projects", "/projects/demo-drums", "/benchmarks/BM-DEMO-01", RIM_PAGE),
+        *("/benchmarks/BM-DEMOT-05/finalize?take=renoise", "/ideas", "/health", "/search?q=hat"),
+        *("/sounds", f"/sounds/{sound}", "/made", "/components"),
+    ):
+        assert line(client.get(view).text) == line(header), view  # it is on every one
     held.release(1000)
     settled(booth)
-    done = client.get(f"{RIM_PAGE}/renders/progress?take=renoise")
+    done = client.get(f"{RIM_PAGE}/renders?take=renoise")
     assert (done.headers.get(WHOLE_PAGE[0]), done.headers["HX-Reswap"]) == ("#main", "outerMorph")
+    assert status(done.text) == f"{RIMS}, renoise is rendered"
     assert f'data-src="/audio/renders/{RIMS}/' in done.text  # it plays
     assert "Render renoise" not in done.text
     assert (
@@ -111,8 +107,8 @@ def test_a_render_waits_in_the_line_and_its_page_follows_it(
 @pytest.mark.req("REQ-UX-08")
 def test_a_take_that_plays_already_has_nothing_to_render(client: TestClient) -> None:
     answer = render(client, "renoise", "BM-DEMO-01")
-    assert answer.status_code == 409
-    assert status(answer.text).startswith("There is nothing to render: BM-DEMO-01 renoise")
+    assert answer.status_code == 200
+    assert status(answer.text) == "There is nothing to render for BM-DEMO-01, renoise now."
     plain = render(client, "renoise", "BM-DEMO-01", Accept="text/html")
     assert (
         plain.status_code == 303
@@ -128,7 +124,7 @@ def test_without_the_pages_script_a_render_goes_back_to_the_take(
     answer = render(client, "renoise", Accept="text/html")
     assert answer.status_code == 303 and answer.headers["location"] == f"{RIM_PAGE}?take=renoise"
     page = client.get(answer.headers["location"]).text
-    assert "Runs now:" in page and "rendering renoise" in page
+    assert f"Runs now: Rendering {RIMS}, renoise" in words(page)
     held.release(1000)
     settled(booth)
 
@@ -171,7 +167,7 @@ def test_a_render_that_waits_can_be_taken_off_and_one_that_runs_goes_on(
 def test_work_that_failed_waits_on_the_inbox_to_be_tried_again_or_taken_off(
     client: TestClient, booth: server.Booth, library: demo.Demo
 ) -> None:
-    tools(library).renders_fail = True
+    tools(library).breaks = NOT_OPEN
     render(client, "renoise")
     settled(booth)
     inbox = client.get("/").text
@@ -179,8 +175,9 @@ def test_work_that_failed_waits_on_the_inbox_to_be_tried_again_or_taken_off(
     assert said in words(inbox) and 'action="/work/ended/1/again"' in inbox
     assert line(inbox) == f"✗ {said}"  # and the header says it, until it is opened
     page = client.get(f"{RIM_PAGE}?take=renoise").text
-    assert f"The last render failed: {NOT_OPEN}" in words(page) and "Try again" in page
-    tools(library).renders_fail = False
+    alert = re.search(r'role="alert">([^<]*)<', page)
+    assert alert is not None and html.unescape(alert[1]) == said and "Try again" in page
+    tools(library).breaks = ""
     tried = client.post("/work/ended/1/again", data={"back": "/"}, headers=HTMX)
     assert status(tried.text) == f"Trying again: Rendering {RIMS}, renoise."
     settled(booth)

@@ -16,6 +16,7 @@ import socket
 import threading
 from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from http import HTTPStatus
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -53,6 +54,8 @@ from mph.app import (
     ideas,
     inbox,
     pages,
+    renders,
+    sounds,
     views,
     work,
 )
@@ -93,15 +96,15 @@ class Booth:
     check: health.Check = health.unchecked  # what Health checks: the doctor (REQ-UX-15)
     decodes: audio.Decodes = field(init=False)
     desk: finalize.Desk = field(init=False)
-    work: work.Work = field(init=False)  # long work, and what of it ended (REQ-APP-26)
+    work: work.LongWork = field(init=False)  # and what of it ended (REQ-APP-26)
     checkup: health.Checkup = field(init=False)
 
     def __post_init__(self) -> None:
         self.decodes = audio.Decodes(self.runner, self.decode_limit)
         slow = self.slow or self.runner
         log = ended.Log(self.lib.data_dir)
-        jobs = Jobs(slow, self.mph, on_end=log.add)
-        self.work = work.Work(jobs, log)
+        jobs = Jobs(slow, self.mph, log.add, partial(renders.made, self.lib.renders))
+        self.work = work.LongWork(jobs, log)
         self.checkup = health.Checkup(self.check)
         self.desk = finalize.Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home)
 
@@ -127,6 +130,20 @@ def shown(
     view was made at, so that the header and the view say the same of a job."""
     line = work.line_of(now or booth(request).work.now())
     return page(template, view, status, line=line, **context)
+
+
+WHOLE_PAGE = {"HX-Retarget": "#main", "HX-Reselect": "#main", "HX-Reswap": "outerMorph"}
+
+
+def _part(template: str, **context: Any) -> Response:
+    """A part of a page, for a question the page asks by itself."""
+    return HTMLResponse(pages.render(template, **context), headers=NO_STORE)
+
+
+def _instead(whole: Response) -> Response:
+    """The whole page, in answer to a question that a part of it asked."""
+    whole.headers.update(WHOLE_PAGE)
+    return whole
 
 
 def missing(found: views.Missing) -> Response:
@@ -197,10 +214,8 @@ async def inbox_progress(request: Request) -> Response:
     now = state.work.now()
     if now.line:
         part = inbox.work_part(state.lib, now, can_show=finder.can_show(state.runner))
-        return HTMLResponse(pages.render("inbox_work.html", part=part), headers=NO_STORE)
-    whole = await _inbox(request, now=now)
-    whole.headers.update(WHOLE_PAGE)
-    return whole
+        return _part("inbox_work.html", part=part)
+    return _instead(await _inbox(request, now=now))
 
 
 async def projects_page(request: Request) -> Response:
@@ -264,19 +279,16 @@ async def _benchmark(
     now: Now | None = None,
 ) -> Response:
     state = booth(request)
-    now = now or state.work.now()
-    try:
-        view = await run_in_threadpool(
-            lambda: views.benchmark_view(
-                state.lib,
-                benchmark_id,
-                take,
-                status=status,
-                outcomes=outcomes,
-                now=now,
-                went=went,
-            )
+    now = now or state.work.now()  # before the view, which is never older (REQ-APP-26)
+
+    def made() -> views.BenchmarkView | None:
+        found = views.benchmark_view(
+            state.lib, benchmark_id, take, status=status, outcomes=outcomes, went=went
         )
+        return renders.on_page(found, now) if found else None
+
+    try:
+        view = await run_in_threadpool(made)
     except (score.ScoreError, projects.ProjectError):
         LOG.exception("the score for %s won't load", benchmark_id)
         return problem_page(
@@ -291,10 +303,60 @@ async def _benchmark(
 
 async def search_page(request: Request) -> Response:
     query = request.query_params.get("q", "")
-    view = await run_in_threadpool(views.search_view, booth(request).lib, query, _page(request))
+    view = await run_in_threadpool(sounds.search_view, booth(request).lib, query, _page(request))
     if view.exact:
         return RedirectResponse(view.exact, status_code=HTTPStatus.SEE_OTHER)
     return shown(request, "search.html", view, query=query)
+
+
+# --- sounds (REQ-UX-11 to REQ-UX-14) -----------------------------------------------------
+
+
+def _no_sound(said: str) -> Response:
+    return missing(
+        views.Missing(
+            views.Frame("No such sound", sounds.SECTION),
+            said,
+            (views.Crumb("Sounds", sounds.SOUNDS), views.Crumb("Made by mph", sounds.MADE)),
+        )
+    )
+
+
+async def sounds_page(request: Request) -> Response:
+    """The catalogue searched (REQ-UX-11). The address holds the search, and only what
+    was asked: a search sent with empty fields goes to the address without them."""
+    params = request.query_params
+    asked = sounds.asked_of(params)
+    if any(not params[name].strip() for name in params if name in sounds.FIELDS):
+        there = sounds.address_of(asked, _page(request))
+        return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
+    view = await run_in_threadpool(sounds.sounds_view, booth(request).lib, asked, _page(request))
+    return shown(request, "sounds.html", view)
+
+
+async def sound_page(request: Request) -> Response:
+    """A sound's page (REQ-UX-13), at its full hash: the first 8 or more characters of
+    one lead there."""
+    asked = request.path_params["digest"]
+    state = booth(request)
+    if not HASH.match(asked.lower()):
+        return _no_sound(f"{asked} isn't a sound's hash.")
+    if len(asked) < sounds.HASH_LENGTH or asked != asked.lower():
+        digest = await run_in_threadpool(sounds.full_hash, state.lib, asked)
+        if not digest:
+            return _no_sound(f"No sound's hash begins with {asked}, or more than one's does.")
+        there = views.with_page(sounds.sound_href(digest), _page(request))
+        return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
+    view = await run_in_threadpool(sounds.sound_view, state.lib, asked, _page(request))
+    if view is None:
+        return _no_sound(f"The catalogue has no sound {asked[:12]}.")
+    return shown(request, "sound.html", view)
+
+
+async def made_page(request: Request) -> Response:
+    """Everything mph made (REQ-UX-14)."""
+    view = await run_in_threadpool(sounds.made_view, booth(request).lib, _page(request))
+    return shown(request, "made.html", view)
 
 
 async def components_page(request: Request) -> Response:
@@ -494,9 +556,7 @@ async def finalize_progress(request: Request) -> Response:
         return HTMLResponse(body, headers={"Cache-Control": "no-store"})
     desk, track, take = found
     went = finalize.Went(await run_in_threadpool(finalize.ended, desk, track, kind))
-    whole = await _finalize_view(request, desk, track, take, went)
-    whole.headers.update(WHOLE_PAGE)
-    return whole
+    return _instead(await _finalize_view(request, desk, track, take, went))
 
 
 async def finalize_cover(request: Request) -> Response:
@@ -634,53 +694,32 @@ async def _done(request: Request, back: str, said: str) -> Response:
 
 
 async def render_take(request: Request) -> Response:
-    """Put a take's render in the line (REQ-UX-08): its master alone, as the take's page
-    shows the command for the terminal."""
+    """Render a take whose audio isn't on disk (REQ-UX-08)."""
     benchmark_id = request.path_params["benchmark_id"]
-    form = await request.form()
-    take = _field(form, "take")[:MAX_TAKE]
+    take = _field(await request.form(), "take")[:MAX_TAKE]
     state = booth(request)
-    words = await run_in_threadpool(views.render_words, state.lib, benchmark_id, take)
-    if not words:
-        said = (
-            f"There is nothing to render: {benchmark_id} {take} plays already,"
-            " or this checkout can't render it."
-        )
-        if not _htmx(request):
-            return _back(benchmark_id, take)
-        return await _benchmark(request, benchmark_id, take, status=said, code=HTTPStatus.CONFLICT)
-    key = work.render_key(benchmark_id, take)
-    about = work.render_about(benchmark_id, take, views.benchmark_href(benchmark_id, take))
-    if state.work.jobs.start(key, [work.render_step(words)], about):
-        found = state.work.jobs.look(key)
-        ahead = found.before if found else 0
-        first = f"{ahead} goes first" if ahead == 1 else f"{ahead} go first"
-        said = f"Rendering {benchmark_id} {take}." if not ahead else f"{take} waits: {first}."
-    else:
-        said = f"{benchmark_id} {take} is in the line already."
+    said = await run_in_threadpool(renders.start, state.lib, state.work.jobs, benchmark_id, take)
     if not _htmx(request):
         return _back(benchmark_id, take)
     return await _benchmark(request, benchmark_id, take, status=said)
 
 
 async def render_progress(request: Request) -> Response:
-    """How a take's render stands, asked every second: its part of the page while it waits
-    or runs, and all of the page once it has ended."""
-    benchmark_id = request.path_params["benchmark_id"]
-    take = _take(request)
-    now = booth(request).work.now()
-    if now.waiting(work.render_key(benchmark_id, take)) is not None:
-        part = views.rendering(benchmark_id, take, now)
-        return HTMLResponse(pages.render("render_progress.html", r=part), headers=NO_STORE)
-    whole = await _benchmark(request, benchmark_id, take, now=now)
-    whole.headers.update(WHOLE_PAGE)
-    return whole
+    """How a render stands, asked every second: its part of the page while it waits or runs,
+    and all of the page once it has ended."""
+    benchmark_id, take = request.path_params["benchmark_id"], _take(request)
+    state = booth(request)
+    now = state.work.now()
+    if (part := renders.waiting(benchmark_id, take, now)) is not None:
+        return _part("render_progress.html", r=part)
+    said = renders.ended(state.work.jobs, benchmark_id, take, now)
+    return _instead(await _benchmark(request, benchmark_id, take, status=said, now=now))
 
 
 async def work_line(request: Request) -> Response:
     """The header's line, asked every second while work goes on (REQ-APP-26)."""
     line = work.line_of(booth(request).work.now())
-    return HTMLResponse(pages.render("work_line.html", line=line), headers=NO_STORE)
+    return _part("work_line.html", line=line)
 
 
 async def take_off(request: Request) -> Response:
@@ -768,10 +807,8 @@ async def health_progress(request: Request) -> Response:
     state = booth(request)
     view = health.health_view(state.cfg, state.checkup, state.home, state.lib.tz)
     if view.checking:
-        return HTMLResponse(pages.render("health_progress.html", view=view), headers=NO_STORE)
-    whole = _health(request)
-    whole.headers.update(WHOLE_PAGE)
-    return whole
+        return _part("health_progress.html", view=view)
+    return _instead(_health(request))
 
 
 # --- audio and saved copies (REQ-APP-19, REQ-FBK-09) ------------------------------------
@@ -1060,8 +1097,8 @@ def create(state: Booth) -> App:
         Route("/benchmarks/{benchmark_id}/finalize", finalize_act, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/finalize/progress/{kind}", finalize_progress),
         Route("/benchmarks/{benchmark_id}/finalize/covers/{name}", finalize_cover),
+        Route("/benchmarks/{benchmark_id}/renders", render_progress),
         Route("/benchmarks/{benchmark_id}/renders", render_take, methods=["POST"]),
-        Route("/benchmarks/{benchmark_id}/renders/progress", render_progress),
         Route("/ideas", ideas_page),
         Route("/ideas", add_idea, methods=["POST"]),
         Route("/ideas/{n:int}/drop", drop_idea, methods=["POST"]),
@@ -1073,6 +1110,9 @@ def create(state: Booth) -> App:
         Route("/work/off", take_off, methods=["POST"]),
         Route("/work/ended/{n:int}/{what}", ended_act, methods=["POST"]),
         Route("/search", search_page),
+        Route("/sounds", sounds_page),
+        Route("/sounds/{digest}", sound_page),
+        Route("/made", made_page),
         Route("/components", components_page, methods=["GET", "POST"]),
         Route("/components/tone.wav", tone),
         Route("/audio/renders/{benchmark_id}/{render_hash}/{name:path}", render_audio),

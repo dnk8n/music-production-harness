@@ -2,11 +2,13 @@
 library for `mph app --demo`, the tests and the pictures in the docs.
 
 ``make`` writes it into a folder it is given: two projects with scores, takes
-with reports and audio, sounds in a catalogue, ratings and ideas, and one
-benchmark only "another branch" rendered. Everything is made up, the audio
+with reports and audio, sounds in a catalogue (``demo_sounds`` adds what the
+sound views show), ratings and ideas, and one benchmark only "another branch"
+rendered. Everything is made up, the audio
 included, and lives under that folder, so the demo never reads or writes the
 real catalogue, data folder or sources. Its runner only pretends: Renoise
-"opens" a song, and what a release needs is stood in for (``demo_release``).
+"opens" a song, a take that Booth renders is made up like the rest, and what a
+release needs is stood in for (``demo_release``).
 """
 
 from __future__ import annotations
@@ -23,11 +25,12 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from mph import config, doctor, jpeg, retention
-from mph.app import health, views
+from mph.app import demo_sounds, health, views
 from mph.app.demo_release import HERE, Tools
 from mph.bench import feedback, projects, releases, score
 from mph.bench.kit import OWN
@@ -103,6 +106,11 @@ class Demo:
     cfg: config.Config
     home: Path
 
+    def sounds(self) -> demo_sounds.Sounds:
+        """Its loops, download, song, stems, trims and moved sample."""
+        with self.lib.connect() as conn:
+            return demo_sounds.found(conn)
+
 
 # --- made-up sounds --------------------------------------------------------------------
 
@@ -157,6 +165,11 @@ def _wav(path: Path, samples: Sequence[float], peak: float | None = None) -> byt
     return path.read_bytes()
 
 
+def _sample(voice: str) -> str:
+    """Where a voice's sound is, in the demo's sample folder."""
+    return f"Demo Kit/demo {ROLES[voice].replace('_', ' ')}.wav"
+
+
 def _sounds(root: Path, conn: sqlite3.Connection) -> dict[str, str]:
     """The demo kit, scanned into the catalogue: voice -> hash."""
     folder = root / "sounds"
@@ -171,7 +184,7 @@ def _sounds(root: Path, conn: sqlite3.Connection) -> dict[str, str]:
     )
     found = {}
     for voice in GRIDS:
-        rel = f"Demo Kit/demo {ROLES[voice].replace('_', ' ')}.wav"
+        rel = _sample(voice)
         data = _wav(folder / rel, _drum(voice), 0.5)
         digest = _add_sound(conn, rel, data, len(data) // 2 / RATE)
         conn.execute(
@@ -287,10 +300,11 @@ class Take:
     minute: int = 0  # when it was rendered, after 09:00
     failing: bool = False  # its timing misses the limit
     pruned: bool = False  # its audio was pruned since (REQ-RET-02)
+    trial: bool = False  # its master alone (REQ-BEN-26)
     song: bool = False  # it saved a Renoise song
     inputs: str = "a"  # what made it: a different value is a render again
     plugged: tuple[str, ...] = ()  # voices that play a plug-in's patch (REQ-REN-15)
-    at: str = ""  # when it was rendered, if not ``minute``
+    at: str = ""  # when it was rendered, unless ``minute`` says so
 
     @property
     def synths(self) -> bool:
@@ -346,6 +360,7 @@ def _render(
     """Write one take's render: its delivered file, stems and report."""
     render_hash = _hash(benchmark_id, take.variant)
     folder = renders / benchmark_id / render_hash
+    alone = () if take.trial else voices
     stems = _mix(voices, bars, bpm, take.tone, seconds)
     length = len(next(iter(stems.values())))
     master = [sum(part[i] for part in stems.values()) for i in range(length)]
@@ -354,14 +369,15 @@ def _render(
     delivery = f"{benchmark_id}.wav"
     if not take.pruned:
         _wav(folder / delivery, master)
-        for voice, part in stems.items():
-            _wav(folder / "stems" / f"{voice}.wav", [take.loudness * s / peak for s in part])
+        for voice in alone:
+            part = [take.loudness * s / peak for s in stems[voice]]
+            _wav(folder / "stems" / f"{voice}.wav", part)
         for voice in voices:  # a synth's one-shot or a plug-in's hit, as a render keeps it
             if take.synths or voice in take.plugged:
                 _wav(folder / feedback.made_sound(voice), _drum(voice, take.tone), 0.5)
     files: dict[str, Any] = {
         "master": "master.wav",
-        "stems": [f"stems/{v}.wav" for v in voices],
+        "stems": [f"stems/{v}.wav" for v in alone],
         "delivery": delivery,
     }
     if take.song:
@@ -393,9 +409,47 @@ def _render(
         "licence_marker": "licence:clear",
         "files": files,
     }
+    if take.trial:
+        report["trial"] = True
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", "utf-8")
     return report
+
+
+def _again(lib: views.Library, benchmark_id: str, variant: str) -> bool:
+    """Makes a take up as `mph bench render` renders one now: its master alone (REQ-BEN-26),
+    from its score and the demo kit. Returns whether it passes its checks: a take that
+    failed one fails it again."""
+    found = score.load(benchmark_id)
+    chosen = next(v for v in score.all_variants(found) if v.name == variant)
+    last = feedback.latest(lib.renders, benchmark_id, variant)
+    with lib.connect() as conn:
+        files = conn.execute(
+            "SELECT rel_path, asset_hash FROM source_file WHERE source_id = ?", (SOURCE,)
+        )
+        there = {str(rel): str(digest) for rel, digest in files}
+    voices = [voice.name for voice in found.voices]
+    now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    take = Take(
+        variant,
+        chosen.title,
+        chosen.engine or ("supercollider" if "synth" in variant else "renoise"),
+        0.8,
+        failing=last is not None and not last["passed"],
+        trial=True,
+        at=now,
+    )
+    made = _render(
+        lib.renders,
+        benchmark_id,
+        found.title,
+        take,
+        voices=voices,
+        kit={voice: there[_sample(voice)] for voice in voices},
+        bars=min(found.bars, 4),
+        bpm=found.bpm,
+    )
+    return bool(made["passed"])
 
 
 def _used(take: Take, voice: str, gain_db: float, kit: Mapping[str, str]) -> dict[str, Any]:
@@ -486,6 +540,16 @@ def make(
     lib, settings = made.lib, made.settings
     with lib.connect() as conn:
         kit = _sounds(root, conn)
+        demo_sounds.add(
+            conn,
+            kit,
+            folder=root / "sounds",
+            data_dir=lib.data_dir,
+            source=SOURCE,
+            rate=RATE,
+            wav=_wav,
+            hit=_drum,
+        )
         _more_sounds(conn, sounds)
         conn.commit()
     _drums(root / "projects" / "demo-drums", lib.renders, kit)
@@ -507,49 +571,17 @@ def opened(root: Path, pace: Callable[[], object] = lambda: None) -> Demo:
     library = views.Library(root / "data" / db.FILENAME, root / "data")
     with library.connect() as conn, conn:
         conn.execute("UPDATE source SET location = ? WHERE id = ?", (str(root / "sounds"), SOURCE))
+        demo_sounds.reopened(conn, library.data_dir)
     own = {"paths": {"data_dir": str(root / "data")}, "release": {"artist": ARTIST}}
     cfg, home = config.parse(config.deep_merge(config.defaults(), own)), root / "home"
-    tools = Tools(root, cfg, home, pace, render=functools.partial(render_again, library))
     return Demo(
         root,
         library,
         projects.Settings(examples=False, folders=(root / "projects",), root=root / "no-examples"),
-        DemoRunner(tools),
+        DemoRunner(Tools(root, cfg, home, partial(_again, library), pace)),
         cfg,
         home,
     )
-
-
-def render_again(
-    lib: views.Library, benchmark_id: str, variant: str, said: Callable[[str], None]
-) -> None:
-    """What ``mph bench render`` does in the demo (REQ-UX-08): writes the take's made-up
-    render, from its score and the demo kit, now."""
-    loaded = score.load(benchmark_id)
-    found = next(v for v in score.all_variants(loaded) if v.name == variant)
-    with lib.connect() as conn:
-        files = conn.execute(
-            "SELECT rel_path, asset_hash FROM source_file WHERE source_id = ?", (SOURCE,)
-        ).fetchall()
-    by_role = {
-        Path(rel).stem.removeprefix("demo ").replace(" ", "_"): digest for rel, digest in files
-    }
-    voices = [voice.name for voice in loaded.voices]
-    kit = {voice: by_role[ROLES[voice]] for voice in voices}
-    engine = found.engine or ("supercollider" if "synth" in variant else "renoise")
-    now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-    take = Take(variant, found.title, engine, 0.8, at=now)
-    _render(
-        lib.renders,
-        benchmark_id,
-        loaded.title,
-        take,
-        voices=voices,
-        kit=kit,
-        bars=min(loaded.bars, 4),
-        bpm=loaded.bpm,
-    )
-    said(f"rendered {benchmark_id} {variant}")
 
 
 def _drums(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:

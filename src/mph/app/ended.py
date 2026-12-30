@@ -18,12 +18,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mph.app.jobs import About, Ending, Key, Step
+from mph.app.jobs import NOT_SAID, About, Ending, Key, Step
 
 LOG = logging.getLogger("mph.app")
 FILE = Path("booth") / "ended.jsonl"
 KEPT = 500  # the newest lines read back: what is older was opened long ago, or never will be
-NONE_SAID = "it stopped without saying why"
 
 
 def _now() -> datetime:
@@ -60,7 +59,7 @@ class Log:
 
     def add(self, ending: Ending) -> Ended:
         """Notes that a job ended (``Jobs``' ``on_end``)."""
-        why = (ending.last or NONE_SAID) if ending.failed else ""
+        why = (ending.last or NOT_SAID) if ending.failed else ""
         with self._lock:
             n = max(self._ended, default=0) + 1
             at = self._clock().isoformat(timespec="seconds").replace("+00:00", "Z")

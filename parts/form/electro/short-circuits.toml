@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { electro = 1.0, breakbeat = 0.3 }
+why = "Short blocks that switch rather than build: a bass, a tune, a machine, a night with no beat, and eight bars of drums alone between the two loud parts."
+bpm = 130.0
+bars = 168
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Boot", bars = [1, 8], play = ["kick", "snare", "chh"] },
+  { name = "Walk", bars = [9, 24], play = ["kick", "snare", "chh", "bass"] },
+  { name = "Signal", bars = [25, 40], play = ["kick", "snare", "chh", "ohh", "bass", "kalimba"] },
+  { name = "Machine", bars = [41, 56], play = ["kick", "snare", "chh", "ohh", "bell", "tom", "bass", "stabs"] },
+  { name = "Night", bars = [57, 72], play = ["bass", "kalimba", "strings"] },
+  { name = "Signal again", bars = [73, 88], play = ["kick", "snare", "chh", "ohh", "bass", "kalimba", "pad"] },
+  { name = "Full power", bars = [89, 112], play = ["kick", "snare", "clap", "chh", "ohh", "bell", "tom", "bass", "stabs", "kalimba", "strings"] },
+  { name = "Drums alone", bars = [113, 120], play = ["kick", "snare", "clap", "chh", "ohh", "bell", "tom"] },
+  { name = "Full power again", bars = [121, 144], play = ["kick", "snare", "clap", "chh", "ohh", "bell", "tom", "bass", "stabs", "kalimba", "strings", "pad"] },
+  { name = "Walk again", bars = [145, 160], play = ["kick", "snare", "chh", "bass", "stabs"] },
+  { name = "Shut down", bars = [161, 168], play = ["kick", "snare", "chh"] },
+]

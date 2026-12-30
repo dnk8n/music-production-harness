@@ -10,8 +10,13 @@ makes parts from it, each written as its score writes it:
   plug-in, or the catalogue sound the take used, pinned by its hash, with
   where it was downloaded from, its licence and its credit). A knob the
   track turns is held at the middle of the values it had;
-- the take's **mix**, when it has one;
+- the take's **mix**, when it has one, with the knobs its track turned;
 - a whole track's **form**, its sections with the roles in each.
+
+A track that `mph assemble` made is made of parts already (REQ-PRT-05). While
+its scores are as they were written, each part a take of it played gains the
+take, and only what its brief made itself becomes a part: a form it wrote out, a
+mix its knobs turned, and a line in a drum's rhythm (``assembled.py``).
 
 A take's variant is applied first, so a part is what Dean heard. A voice
 that plays a recording's clips gives no parts: they are the recording's.
@@ -40,7 +45,7 @@ from typing import Any
 
 from mph.bench import feedback, kit, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
-from mph.parts import write
+from mph.parts import assembled, write
 from mph.parts.registry import (
     FORM,
     KIND_KEYS,
@@ -48,7 +53,6 @@ from mph.parts.registry import (
     PATTERN,
     PRODUCTION,
     SOUND,
-    STRIP_KEYS,
     Part,
     Source,
     body_digest,
@@ -92,6 +96,11 @@ class Take:
     rating: Rating
     whole: bool  # a whole score, not an excerpt of a track
     origins: Mapping[str, Origin]  # of the recordings it played that were downloaded, by hash
+    made: assembled.Made | None = None  # what `mph assemble` made it from, if it did
+
+    def role(self, voice: str) -> str:
+        """The role a voice plays: its name, unless an assembled track has several."""
+        return voice if self.made is None else self.made.roles.get(voice, voice)
 
     def source(self, voice: str = "") -> Source:
         return Source(
@@ -119,7 +128,10 @@ def _takes(
     raw = tomllib.loads(text)
     loaded = score.load_text(text) if "excerpt" not in raw else score.load(benchmark)
     whole = "excerpt" not in raw
-    tables = raw if whole else _track(str(raw["excerpt"]["of"]))
+    track = benchmark if whole else str(raw["excerpt"]["of"])
+    tables = raw if whole else {**_track(track), "excerpt": raw["excerpt"]}
+    files = dict.fromkeys(project.path(name).name for name in (track, benchmark))
+    made = assembled.read(project.folder, files)
     found = []
     for variant in score.all_variants(loaded):
         report, rating = feedback.standing(renders, conn, benchmark, variant.name)
@@ -129,7 +141,18 @@ def _takes(
         title = str(raw.get("title", benchmark))
         took = _origins(conn, report)
         found.append(
-            Take(benchmark, variant.name, title, project.id, applied, report, rating, whole, took)
+            Take(
+                benchmark,
+                variant.name,
+                title,
+                project.id,
+                applied,
+                report,
+                rating,
+                whole,
+                took,
+                made,
+            )
         )
     return found
 
@@ -228,32 +251,111 @@ def _changed(voice: Mapping[str, Any], change: Mapping[str, Any]) -> dict[str, A
 
 def parts_of(take: Take) -> list[Part]:
     """The parts one passed take gives, before they are named."""
-    styles = _styles(take.raw)
-    said = tuple(str(t) for t in take.raw.get("tags", ()))
-    tags = tuple(t for t in said if t != PRODUCTION)  # which says something of a mix alone
-    common: dict[str, Any] = {"styles": styles, "tags": tags, "bpm": float(take.raw["bpm"])}
+    common = _common(take)
     found = []
-    for role, voice in take.raw["voices"].items():
+    for name, voice in take.raw["voices"].items():
         if "clips" in voice:
             continue  # a recording's: not a part
-        found.append(_pattern(take, role, voice, common))
-        found.append(_sound(take, role, voice, common))
-    track = take.whole and bool(take.raw.get("sections"))
-    if mixed := _mix_body(take.raw):
-        why = f"The mix of {take.benchmark}, {take.title} ({take.variant})."
-        made_for = {
-            "bars": int(take.raw["bars"]),
-            "tags": tuple(dict.fromkeys((*said, PRODUCTION))) if track else said,
-        }
-        found.append(
-            _part(MIX, "", mixed, source=take.source(), why=why, common={**common, **made_for})
-        )
-    if track:
-        why = f"The form of {take.benchmark}, {take.title}."
-        found.append(
-            _part(FORM, "", _form_body(take.raw), source=take.source(), why=why, common=common)
-        )
+        found.append(_pattern(take, name, voice, common))
+        found.append(_sound(take, name, voice, common))
+    found += _mix(take, common)
+    if _is_track(take):
+        found += _form(take, common)
     return found
+
+
+def _common(take: Take) -> dict[str, Any]:
+    """What each part of a take has from its score."""
+    said = (str(t) for t in take.raw.get("tags", ()))
+    tags = tuple(t for t in said if t != PRODUCTION)  # which says something of a mix alone
+    return {"styles": _styles(take.raw), "tags": tags, "bpm": float(take.raw["bpm"])}
+
+
+def _is_track(take: Take) -> bool:
+    return take.whole and bool(take.raw.get("sections"))
+
+
+def _mix(take: Take, common: Mapping[str, Any]) -> list[Part]:
+    if not (body := assembled.mix_body(take.raw, _roles(take))):
+        return []
+    said = tuple(str(t) for t in take.raw.get("tags", ()))
+    tags = tuple(dict.fromkeys((*said, PRODUCTION))) if _is_track(take) else said
+    why = f"The mix of {take.benchmark}, {take.title} ({take.variant})."
+    made_for = {**common, "bars": int(take.raw["bars"]), "tags": tags}
+    return [_part(MIX, "", body, source=take.source(), why=why, common=made_for)]
+
+
+def _form(take: Take, common: Mapping[str, Any]) -> list[Part]:
+    body = assembled.form_body(take.raw, _roles(take))
+    why = f"The form of {take.benchmark}, {take.title}."
+    return [_part(FORM, "", body, source=take.source(), why=why, common=common)]
+
+
+def _roles(take: Take) -> assembled.Roles:
+    return {} if take.made is None else take.made.roles
+
+
+def given_back(take: Take, made: assembled.Made, have: Mapping[str, Part]) -> list[Part]:
+    """What a take of an assembled track gives (REQ-PRT-05): each part it played, of
+    those there are, to gain the take; and what its brief made itself."""
+    common, heard = _common(take), _heard(take)
+    found = []
+    for played in made.parts:
+        voice = next((name for name in played.voices if name in heard), "")
+        if played.kind == PATTERN and voice in made.in_rhythm:  # its notes, but not its line
+            line = _pattern(take, voice, take.raw["voices"][voice], common)
+            found.append(replace(line, key=made.key))
+            continue
+        part = have.get(played.part)
+        if part is None or part.digest != played.digest or not _as_it_is(take, part, voice):
+            continue
+        source = replace(take.source(voice), moved=played.moved)
+        found.append(replace(part, sources=(source,), styles=common["styles"], tags=()))
+    return [*found, *_by_the_brief(take, made, common)] if take.whole else found
+
+
+def _by_the_brief(take: Take, made: assembled.Made, common: Mapping[str, Any]) -> list[Part]:
+    """The mix a brief's knobs turned, and the form it wrote out, or gave another
+    length: the one that mix's bars are counted in."""
+    form = next((played for played in made.parts if played.kind == FORM), None)
+    counted = form.part if form is not None and not form.moved else ""
+    mixes = [replace(part, form=counted) for part in _mix(take, common)] if made.turned else []
+    forms = _form(take, common) if form is None or (mixes and not counted) else []
+    return [*mixes, *forms]
+
+
+def _heard(take: Take) -> list[str]:
+    """The voices that play in a take: a block of a track plays those of its bars."""
+    first, last = take.raw.get("excerpt", {}).get("bars", (1, int(take.raw["bars"])))
+    entries = [
+        str(entry).partition(score.CUE)[0]
+        for section in take.raw["sections"]
+        if section["bars"][0] <= last and section["bars"][1] >= first
+        for entry in section["play"]
+    ]
+    return list(dict.fromkeys(entries))
+
+
+def _as_it_is(take: Take, part: Part, voice: str) -> bool:
+    """Whether a take played one of its track's parts: a pattern or a sound that no
+    voice in it plays wasn't heard, nor a sound that another stood in for, and a form
+    only in the whole track."""
+    if part.kind == MIX:
+        return True
+    if part.kind == FORM:
+        return take.whole
+    if not voice:
+        return False
+    played = take.raw["voices"][voice]
+    return part.kind == PATTERN or all(
+        _but_its_level(played.get(key, {})) == _but_its_level(part.body.get(key, {}))
+        for key in ("sound", "renoise")
+    )
+
+
+def _but_its_level(table: Mapping[str, Any]) -> dict[str, Any]:
+    """A sound without the role its level is matched by, which a track may add."""
+    return {k: v for k, v in table.items() if k != "role"}
 
 
 def _styles(raw: Mapping[str, Any]) -> dict[str, float]:
@@ -281,24 +383,28 @@ def _part(
     )
 
 
-def _pattern(take: Take, role: str, voice: Mapping[str, Any], common: Mapping[str, Any]) -> Part:
+def _pattern(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[str, Any]) -> Part:
+    role = take.role(name)
     body = {k: v for k, v in voice.items() if k in KIND_KEYS[PATTERN]}
+    if chokes := body.get("chokes"):
+        body["chokes"] = list(dict.fromkeys(take.role(str(other)) for other in chokes))
     phrases = list(body.get("phrases", {}).values())
     grid = str(body.get("gate") or body.get("grid") or (phrases[0].get("gate") if phrases else ""))
     bars = len(score.bars_of(grid)) if grid else 1
     why = f"The {role} of {take.benchmark}, {take.title} ({take.variant})."
     swing = float(take.raw.get("swing", score.STRAIGHT))
     found = _part(
-        PATTERN, role, body, source=take.source(role), why=why, common={**common, "bars": bars}
+        PATTERN, role, body, source=take.source(name), why=why, common={**common, "bars": bars}
     )
     return replace(found, swing=swing if swing != score.STRAIGHT else None)
 
 
-def _sound(take: Take, role: str, voice: Mapping[str, Any], common: Mapping[str, Any]) -> Part:
+def _sound(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[str, Any]) -> Part:
+    role = take.role(name)
     body = {k: v for k, v in _held(take, role, voice).items() if k in KIND_KEYS[SOUND]}
     sound = dict(body.get("sound", {}))
     entries = take.report.get("kit", ())
-    heard: Mapping[str, Any] = next((e for e in entries if e.get("voice") == role), {})
+    heard: Mapping[str, Any] = next((e for e in entries if e.get("voice") == name), {})
     digest, origin = str(heard.get("hash", "")), None
     if not sound.get("synth") and HASH.fullmatch(digest):
         why = str(sound.get("why") or heard.get("why") or "")
@@ -317,7 +423,7 @@ def _sound(take: Take, role: str, voice: Mapping[str, Any], common: Mapping[str,
     body["sound"] = sound
     pitched = "notes" in voice or "phrases" in voice
     why = str(sound.get("why") or f"The {role} sound of {take.benchmark}, {take.title}.")
-    found = _part(SOUND, role, body, source=take.source(role), why=why, common=common)
+    found = _part(SOUND, role, body, source=take.source(name), why=why, common=common)
     if origin is not None:
         found = replace(found, licence=origin.licence, credit=origin.credit)
     return replace(found, pitched=pitched)
@@ -334,25 +440,6 @@ def _held(take: Take, role: str, voice: Mapping[str, Any]) -> dict[str, Any]:
         **({"params": {**voice.get("params", {}), **middle}} if middle else {}),
         **({"seconds": seconds} if seconds is not None else {}),
     }
-
-
-def _mix_body(raw: Mapping[str, Any]) -> dict[str, Any]:
-    strips = {
-        role: {k: v for k, v in voice.items() if k in STRIP_KEYS}
-        for role, voice in raw["voices"].items()
-        if STRIP_KEYS & set(voice)
-    }
-    body: dict[str, Any] = {"voices": strips} if strips else {}
-    body.update({k: raw[k] for k in ("sends", "master", "sidechain") if k in raw})
-    return body
-
-
-def _form_body(raw: Mapping[str, Any]) -> dict[str, Any]:
-    sections = []
-    for section in raw["sections"]:
-        play = [str(p).partition(score.CUE)[0] for p in section.get("play", ())]
-        sections.append({**section, "play": list(dict.fromkeys(play))})
-    return {"sections": sections}
 
 
 # --- named, merged and written ---------------------------------------------------------
@@ -372,7 +459,12 @@ def backfill(takes: Iterable[Take], folder: Path) -> list[Done]:
     taken = set(have.parts)
     done = []
     for take in sorted(takes, key=lambda t: not t.whole):  # a track names its parts first
-        for made in parts_of(take):
+        if take.made is None or take.made.edited:
+            found = parts_of(take)
+        else:
+            now = {**have.parts, **{part.id: part for part in by_body.values()}}
+            found = given_back(take, take.made, now)
+        for made in found:
             done.append(_one(made, take, folder, by_body, taken))
     return done
 

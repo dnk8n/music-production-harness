@@ -1,0 +1,37 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "form"
+styles = { acid-house = 0.2, afro-house = 0.2, electro = 0.6 }
+why = "The form of BM-ACL-05, Acid clave, the whole track."
+bpm = 128.0
+
+[[source]]
+benchmark = "BM-ACL-05"
+variant = "supercollider"
+score = "90708110ed00a1be"
+stars = 5
+
+[body]
+sections = [
+  { name = "dusk", bars = [1, 8], play = ["place", "far", "crackle", "hum", "cello", "vocal"] },
+  { name = "pulse", bars = [9, 16], play = ["place", "kick", "snare", "shaker"] },
+  { name = "hands", bars = [17, 20], play = ["place", "kick", "snare", "shaker", "conga", "clave", "congas", "sub"] },
+  { name = "hands 2", bars = [21, 32], play = ["place", "kick", "snare", "shaker", "conga", "clave", "kalimba", "congas", "sub"] },
+  { name = "acid", bars = [33, 40], play = ["place", "kick", "snare", "shaker", "conga", "clave", "kalimba", "congas", "sub", "acid", "vocal", "tom"] },
+  { name = "acid 2", bars = [41, 48], play = ["place", "kick", "snare", "chh", "shaker", "conga", "clave", "kalimba", "congas", "sub", "bass", "acid", "vocal", "tom"] },
+  { name = "wonder", bars = [49, 56], play = ["kick", "snare", "chh", "shaker", "conga", "clave", "kalimba", "congas", "tamb", "sub", "bass", "acid", "strings_a", "strings_b", "tom"] },
+  { name = "wonder 2", bars = [57, 64], play = ["kick", "snare", "chh", "ohh", "shaker", "conga", "clave", "kalimba", "congas", "tamb", "sub", "bass", "acid", "strings_a", "strings_b", "vocal", "tom"] },
+  { name = "air", bars = [65, 72], play = ["place", "shaker", "bell", "kalimba", "hum", "acid", "cello", "strings_a", "strings_b"] },
+  { name = "air 2", bars = [73, 80], play = ["place", "shaker", "bell", "kalimba", "hum", "cello", "strings_a", "strings_b", "violin"] },
+  { name = "bloom", bars = [81, 96], play = ["kick", "snare", "chh", "ohh", "shaker", "conga", "clave", "congas", "tamb", "sub", "bass", "acid", "cello", "strings_a", "strings_b", "keys_a", "keys_b", "kalimba", "tom"] },
+  { name = "sax", bars = [97, 112], play = ["kick", "snare", "chh", "ohh", "shaker", "clave", "congas", "tamb", "sub", "bass", "acid", "cello", "strings_a", "strings_b", "keys_a", "keys_b", "sax_a", "sax_b", "break"] },
+  { name = "turn", bars = [113, 120], play = ["crackle", "vocal", "bass", "keys_a", "keys_b", "cello"] },
+  { name = "flight", bars = [121, 124], play = ["kick", "snare", "chh", "ohh", "shaker", "conga", "clave", "congas", "tamb", "sub", "bass", "acid", "break", "tom"] },
+  { name = "flight 2", bars = [125, 128], play = ["kick", "snare", "chh", "ohh", "shaker", "conga", "clave", "congas", "tamb", "sub", "bass", "acid", "break", "hey", "tom"] },
+  { name = "flight 3", bars = [129, 136], play = ["kick", "snare", "chh", "ohh", "ride", "shaker", "conga", "clave", "congas", "tamb", "sub", "bass", "acid", "break", "hey", "tom"] },
+  { name = "fly", bars = [137, 144], play = ["kick", "snare", "chh", "ohh", "ride", "shaker", "clave", "congas", "tamb", "sub", "bass", "acid", "cello", "strings_a", "strings_b", "violin", "keys_a", "keys_b", "hum", "break"] },
+  { name = "fly 2", bars = [145, 152], play = ["kick", "snare", "chh", "ohh", "ride", "shaker", "clave", "congas", "tamb", "sub", "bass", "acid", "cello", "strings_a", "strings_b", "violin", "keys_a", "keys_b", "sax_a", "sax_b", "break"] },
+  { name = "ebb", bars = [153, 160], play = ["kick", "snare", "chh", "shaker", "conga", "clave", "congas", "kalimba", "sub", "acid", "strings_a", "strings_b"] },
+  { name = "ebb 2", bars = [161, 164], play = ["kick", "snare", "shaker", "conga", "clave", "congas", "kalimba", "sub", "acid", "place"] },
+  { name = "ebb 3", bars = [165, 168], play = ["kick", "snare", "shaker", "conga", "clave", "congas", "kalimba", "place"] },
+  { name = "dawn", bars = [169, 176], play = ["place", "crackle", "hum", "cello", "vocal"] },
+]

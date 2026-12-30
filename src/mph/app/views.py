@@ -24,8 +24,6 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlencode
 
 from mph import retention
-from mph.app import work
-from mph.app.work import Now
 from mph.bench import feedback, ideas, listening, projects, ratings, releases, score
 from mph.catalogue import db, provenance
 
@@ -86,12 +84,13 @@ class NavItem:
     href: str
 
 
-NAV = (
+NAV = (  # Briefs arrive with #79
     NavItem("inbox", "Inbox", "/"),
     NavItem("projects", "Projects", "/projects"),
+    NavItem("sounds", "Sounds", "/sounds"),
     NavItem("ideas", "Ideas", "/ideas"),
     NavItem("health", "Health", "/health"),
-)  # Briefs arrive with #79
+)
 
 
 # --- long lists (REQ-APP-15) -------------------------------------------------------------
@@ -110,23 +109,30 @@ class Paging:
     following: str = ""
 
 
+def paging(total: int, number: int, href: Callable[[int], str]) -> tuple[int, Paging | None]:
+    """Which page of ``total`` items to show, ``number`` held to the pages there are, and
+    where it is among them; no paging when they fit on one page."""
+    count = max(1, -(-total // PAGE_SIZE))
+    number = min(max(number, 1), count)
+    if count == 1:
+        return number, None
+    start = (number - 1) * PAGE_SIZE
+    return number, Paging(
+        number,
+        count,
+        f"{start + 1} to {min(start + PAGE_SIZE, total)} of {total}",
+        href(number - 1) if number > 1 else "",
+        href(number + 1) if number < count else "",
+    )
+
+
 def paged[T](
     items: Sequence[T], number: int, href: Callable[[int], str]
 ) -> tuple[tuple[T, ...], Paging | None]:
     """Page ``number`` of ``items``, or all of them when they fit on one."""
-    if len(items) <= PAGE_SIZE:
-        return tuple(items), None
-    count = -(-len(items) // PAGE_SIZE)
-    number = min(max(number, 1), count)
+    number, found = paging(len(items), number, href)
     start = (number - 1) * PAGE_SIZE
-    chunk = tuple(items[start : start + PAGE_SIZE])
-    return chunk, Paging(
-        number,
-        count,
-        f"{start + 1} to {start + len(chunk)} of {len(items)}",
-        href(number - 1) if number > 1 else "",
-        href(number + 1) if number < count else "",
-    )
+    return tuple(items[start : start + PAGE_SIZE]), found
 
 
 def with_page(address: str, number: int) -> str:
@@ -758,6 +764,25 @@ class Gone:
 
 
 @dataclass(frozen=True, slots=True)
+class Rendering:
+    """What renders a take from its page (``mph.app.renders``): its button, with why the last
+    render failed, or how it stands in the line (REQ-UX-08, REQ-APP-20)."""
+
+    action: str  # where its button posts
+    benchmark: str  # with ``take``, what a play button waits for
+    take: str
+    button: str = ""  # its words
+    failed: str = ""  # what came of the last one, when it failed
+    place: str = ""  # in the line, once it is asked for: "Runs now", "Next", "3rd in the line"
+    said: str = ""  # what it does there, as the Inbox says it
+    last: str = ""  # of its command's own words, while it runs
+    address: str = ""  # what its part of the page asks every second, while it waits
+    off: str = ""  # where Take off posts, while it can be taken off,
+    job: tuple[str, str] = ("", "")  # with its kind and what it is for
+    back: str = ""  # the view that Take off shows again
+
+
+@dataclass(frozen=True, slots=True)
 class Saved:
     """A take's "Save a copy" and "audio only" links (REQ-FBK-09)."""
 
@@ -830,37 +855,6 @@ class RatingForm:
 
 
 @dataclass(frozen=True, slots=True)
-class Rendering:
-    """A take's render, asked for from its page (REQ-UX-08, REQ-APP-20): Render, or how
-    it stands in the line, or why the last one failed."""
-
-    action: str  # where Render posts
-    take: str
-    place: str = ""  # "" until it is asked for; then "Runs now", "Next", "3rd in the line"
-    doing: str = ""  # its command's last words, while it runs
-    failed: str = ""  # why the last one failed
-    progress: str = ""  # the address its part of the page asks every second, while it waits
-    kind: str = ""  # with ``subject``, what Take off sends while it waits
-    subject: str = ""
-    back: str = ""  # the take's own view, which Take off shows again
-    off: str = work.TAKE_OFF
-    benchmark: str = ""  # whose take it is, for the play button that waits for it
-
-    @property
-    def waiting(self) -> bool:
-        return bool(self.place)
-
-    @property
-    def address(self) -> str:
-        """What its part asks every second while it waits (REQ-APP-26)."""
-        return self.progress
-
-    @property
-    def can_take_off(self) -> bool:
-        return bool(self.place) and not self.doing and self.place != work.place_of(0)
-
-
-@dataclass(frozen=True, slots=True)
 class TakePanel:
     name: str
     title: str
@@ -886,7 +880,7 @@ class TakePanel:
     missing: Gone | None = None  # its audio isn't on disk: never rendered, or pruned
     gone: tuple[Gone, ...] = ()  # sounds and parts that aren't on disk now
     finalize: str = ""  # where it is made into a release (REQ-UX-18), if it can be
-    rendering: Rendering | None = None  # it can be rendered here, and how that stands
+    rendering: Rendering | None = None  # what renders it here while its audio is missing
 
     @property
     def rated(self) -> int:
@@ -933,12 +927,11 @@ def benchmark_view(
     *,
     status: str = "",
     outcomes: Mapping[str, Outcome] | None = None,
-    now: Now | None = None,
     went: IdeaWent | None = None,
 ) -> BenchmarkView | None:
     """``outcomes`` maps a form's key (a take, "all", or "renoise" for the
-    Renoise button) to how Dean's last action there went; ``now`` is how long work
-    stands, for a take's render (REQ-UX-08); ``went`` how an idea form went."""
+    Renoise button) to how Dean's last action there went; ``went`` how an idea
+    form went. ``mph.app.renders`` adds the buttons that render its take."""
     with lib.connect() as conn:
         found = feedback.benchmark(lib.renders, conn, benchmark_id)
         if found is None:
@@ -953,7 +946,7 @@ def benchmark_view(
     tabs = tuple(_tab(found, t, chosen_name, quietest) for t in takes)
     chosen = next((t for t in takes if t["name"] == chosen_name), None)
     outcome = outcomes or {}
-    panel = _panel(lib, found, chosen, quietest, outcome, now=now or Now()) if chosen else None
+    panel = _panel(lib, found, chosen, quietest, outcome) if chosen else None
     known = ideas.known([found])
     project_href_ = project_href(str(found["project_id"]))
     here = benchmark_href(str(found["id"]), chosen_name)
@@ -1110,37 +1103,6 @@ def _measurements(rendered: Sequence[Mapping[str, Any]]) -> Measurements:
     return Measurements(tuple(str(t["name"]) for t in columns), tuple(rows))
 
 
-def renders_href(benchmark_id: str) -> str:
-    """Where a take's Render posts (REQ-UX-08)."""
-    return f"/benchmarks/{quote(benchmark_id)}/renders"
-
-
-def render_progress_href(benchmark_id: str, take: str) -> str:
-    return f"{renders_href(benchmark_id)}/progress?{urlencode({'take': take})}"
-
-
-def rendering(benchmark_id: str, take: str, now: Now) -> Rendering:
-    """How a take's render stands in the line, or why the last one failed."""
-    key = work.render_key(benchmark_id, take)
-    action, back = renders_href(benchmark_id), benchmark_href(benchmark_id, take)
-    waiting = now.waiting(key)
-    if waiting is not None:
-        return Rendering(
-            action,
-            take,
-            work.place_of(waiting.before),
-            waiting.last if waiting.doing else "",
-            progress=render_progress_href(benchmark_id, take),
-            kind=key[0],
-            subject=key[1],
-            back=back,
-            benchmark=benchmark_id,
-        )
-    failed = now.failed(key)
-    why = failed.why if failed else ""
-    return Rendering(action, take, failed=why, back=back, benchmark=benchmark_id)
-
-
 def render_words(lib: Library, benchmark_id: str, take: str) -> tuple[str, ...]:
     """The words after ``mph`` of the command that renders a take here: the one its page
     shows for the terminal (REQ-UX-08, REQ-APP-20). () when there is nothing to render: the
@@ -1162,8 +1124,6 @@ def _panel(
     take: Mapping[str, Any],
     to: float | None,
     went: Mapping[str, Outcome],
-    *,
-    now: Now,
 ) -> TakePanel:
     benchmark_id = str(bench["id"])
     report = take["report"]
@@ -1182,7 +1142,6 @@ def _panel(
             retired,
             missing=Gone(RENDER, said, command),
             finalize=finalize,
-            rendering=rendering(benchmark_id, str(take["name"]), now) if command else None,
         )
     pruned = not report.get("on_disk", True)
     checkout = report.get("checkout") or {}
@@ -1236,7 +1195,6 @@ def _panel(
         missing,
         _gone(sounds, report, _render(bench, take, again=True, parts=True), pruned=pruned),
         finalize,
-        rendering(benchmark_id, str(take["name"]), now) if pruned and again else None,
     )
 
 
@@ -1548,10 +1506,11 @@ def _whole_history(bench: Mapping[str, Any], tz: tzinfo | None) -> tuple[History
 
 @dataclass(frozen=True, slots=True)
 class Hit:
-    kind: str  # "Project", "Benchmark" or "Idea"
+    kind: str  # "Project", "Benchmark", "Idea" or "Sound"
     label: str
     href: str
     detail: str = ""
+    play: Playable | None = None  # a sound's
 
 
 @dataclass(frozen=True, slots=True)
@@ -1562,6 +1521,7 @@ class SearchView:
     exact: str = ""  # where an exact id leads: open it straight away
     groups: tuple[tuple[str, tuple[Hit, ...]], ...] = field(default=())
     paging: Paging | None = None
+    more_sounds: Crumb | None = None  # all the sounds that match, on Sounds
 
 
 def ideas_href(n: int = 0) -> str:
@@ -1574,7 +1534,7 @@ Found = tuple[str, list[tuple[int, Hit]]]  # where an exact id leads, or the hit
 
 def search_view(lib: Library, query: str, page: int = 1) -> SearchView:
     """Projects, benchmarks and ideas by id or title, best first; an exact id opens
-    its page (REQ-APP-07). Sounds join with their view."""
+    its page (REQ-APP-07). ``mph.app.sounds`` adds the sounds."""
     words = query.strip()
     frame = Frame(f"Search: {words}" if words else "Search")
     if not words:

@@ -13,17 +13,18 @@ from pathlib import Path
 
 import pytest
 
-from mph.app import ended
+from mph.app import ended, renders
 from mph.app import work as long_work
 from mph.app.ended import Log
-from mph.app.jobs import About, Ending, Jobs, Step, Waiting
+from mph.app.jobs import NOT_SAID, About, Ending, Jobs, Step, Waiting
 from mph.proc import Result
 from tests.fakes import FakeRunner
 
-RENDER = long_work.render_key("BM-DEMO-02", "renoise")
+TAKE = ("BM-DEMO-02", "renoise")
+RENDER = renders.key(*TAKE)
 RELEASE = ("release", "BM-DEMOT-05")
 STEP = Step(("bench", "render", "BM-DEMO-02", "--variant", "renoise"), "Rendering")
-ABOUT = long_work.render_about("BM-DEMO-02", "renoise", "/benchmarks/BM-DEMO-02?take=renoise")
+ABOUT = renders.about(*TAKE)
 FINALIZING = About("Finalizing Demo track", "Demo track is finalized", "Couldn't finalize it", "/f")
 
 
@@ -90,7 +91,7 @@ def test_what_ended_is_kept_until_it_is_seen_and_after_a_restart(tmp_path: Path,
 
 @pytest.mark.req("REQ-APP-26")
 def test_a_job_that_failed_without_a_word_still_says_so(log: Log) -> None:
-    assert log.add(ending(failed=True)).why == ended.NONE_SAID
+    assert log.add(ending(failed=True)).why == NOT_SAID
     assert log.add(ending(failed=False, last="ignored")).why == ""
 
 
@@ -201,10 +202,15 @@ def test_the_inbox_lists_the_line_with_take_off_for_those_that_wait() -> None:
 @pytest.mark.req("REQ-APP-20")
 def test_a_take_asked_for_twice_waits_once(log: Log) -> None:
     jobs = Jobs(Held(), ("mph",))
-    assert jobs.start(RENDER, [long_work.render_step(STEP.words)], ABOUT)
-    assert not jobs.start(RENDER, [long_work.render_step(STEP.words)], ABOUT)
-    now = long_work.Work(jobs, log).now()
+    assert long_work.put(jobs, RENDER, [STEP], ABOUT) == "Rendering BM-DEMO-02, renoise."
+    again = long_work.put(jobs, RENDER, [STEP], ABOUT)
+    assert again == "Rendering BM-DEMO-02, renoise is in the line already."
+    now = long_work.LongWork(jobs, log).now()
     assert now.waiting(RENDER) is not None and len(now.line) == 1
+    second = long_work.put(jobs, RELEASE, [STEP], FINALIZING)
+    assert second == "Finalizing Demo track waits: 1 job goes first."
+    third = long_work.put(jobs, ("covers", "X"), [STEP], FINALIZING)
+    assert third == "Finalizing Demo track waits: 2 jobs go first."
 
 
 # --- trying again (REQ-UX-01, step 4) ------------------------------------------------------------
@@ -215,7 +221,7 @@ def test_a_job_that_failed_can_be_tried_again_with_the_same_commands(tmp_path: P
     log = Log(tmp_path, clock)
     runner = Held(code=1)
     jobs = Jobs(runner, ("mph",), on_end=log.add)
-    labour = long_work.Work(jobs, log)
+    labour = long_work.LongWork(jobs, log)
     jobs.start(RENDER, [STEP], ABOUT)
     runner.go.release()
     until_ended(log, 1)

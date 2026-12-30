@@ -23,7 +23,7 @@
     {% if t.rendered %}
     <p class="actions">
       {% if t.play %}{{ ui.play(t.play, "Play " ~ t.name) }}
-      {% elif t.rendering and not t.rendering.waiting %}{{ ui.play_after(t.rendering, "Play " ~ t.name) }}
+      {% elif t.rendering and not t.rendering.place %}{{ ui.play_after(t.rendering, "Play " ~ t.name) }}
       {% elif t.missing %}{{ ui.play_off("Play " ~ t.name, "Play " ~ t.name ~ ": its audio isn't on disk now", "gone-" ~ t.missing.key ~ "-" ~ t.name) }}{% endif %}
       {% if t.saved %}
       <a class="button" href="{{ t.saved.bundle }}" download="{{ t.saved.bundle_as }}" data-save

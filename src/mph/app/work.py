@@ -1,6 +1,5 @@
 """Long work as the views show it (spec/components/companion-app.md, REQ-APP-20, REQ-APP-26,
-REQ-UX-01, REQ-UX-08; issue #112): the line of jobs, what ended, the header's line, and a
-render asked for from a take's page.
+REQ-UX-01; issue #112): the line of jobs, what ended, and the header's line.
 
 ``Now`` is how it all stands at one moment, made once for each answer, so that a view
 never says two different things of the same job.
@@ -14,8 +13,8 @@ from dataclasses import dataclass
 from mph.app.ended import Ended, Log
 from mph.app.jobs import About, Jobs, Key, Step, Waiting
 
-RENDER = "render"  # the kind of job that renders a take (REQ-APP-20)
 WORK = "/work"  # the header's line, asked for again while work goes on
+TAKE_OFF = "/work/off"  # takes a job that waits off the line: its kind and subject, posted
 ASK_S = 1  # how often a view asks while work goes on (REQ-APP-26)
 
 
@@ -38,8 +37,8 @@ class Now:
         return last if last is not None and last.failed else None
 
 
-class Work:
-    """Booth's long work: the jobs, and what is kept of those that ended."""
+class LongWork:
+    """The jobs, and what is kept of those that ended."""
 
     def __init__(self, jobs: Jobs, log: Log) -> None:
         self.jobs = jobs
@@ -65,22 +64,19 @@ class Work:
         return started
 
 
-# --- a take's render (REQ-APP-20, REQ-UX-08) --------------------------------------------------
+def put(jobs: Jobs, key: Key, steps: Sequence[Step], about: About) -> str:
+    """Puts a job in the line, and returns what to say of it."""
+    if not jobs.start(key, steps, about):
+        return there_already(about)
+    waiting = next((job for job in jobs.line() if job.key == key), None)
+    if waiting is None or not waiting.before:
+        return f"{about.doing}."
+    first = "1 job goes" if waiting.before == 1 else f"{waiting.before} jobs go"
+    return f"{about.doing} waits: {first} first."
 
 
-def render_key(benchmark_id: str, take: str) -> Key:
-    return (RENDER, f"{benchmark_id}?take={take}")
-
-
-def render_about(benchmark_id: str, take: str, href: str) -> About:
-    named = f"{benchmark_id}, {take}"
-    return About(f"Rendering {named}", f"{named} is rendered", f"Couldn't render {named}", href)
-
-
-def render_step(words: Sequence[str]) -> Step:
-    """``mph bench render``, as the take's page shows it for the terminal: its master
-    alone (REQ-BEN-26), forced when it was rendered before (REQ-BEN-14)."""
-    return Step(tuple(words), "Rendering")
+def there_already(about: About) -> str:
+    return f"{about.doing} is in the line already."
 
 
 # --- the header's line (REQ-APP-26) -----------------------------------------------------------
@@ -135,7 +131,7 @@ class Queued:
     kind: str  # with ``subject``, what Take off sends, while it waits
     subject: str
     running: bool
-    off: str = "/work/off"  # where Take off posts
+    off: str = TAKE_OFF  # where Take off posts
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,9 +175,6 @@ def queued(line: Sequence[Waiting]) -> tuple[Queued, ...]:
         )
         for job in line
     )
-
-
-TAKE_OFF = "/work/off"  # takes a job that waits off the line: its kind and subject, posted
 
 
 def notice_href(n: int, what: str) -> str:

@@ -10,8 +10,8 @@ To learn the app without your own renders, open it on a made-up library:
 `uv run mph app --demo`.
 
 Booth, mph's companion app, is where you do this. It's being built in six
-slices (issue #31): today it has the Inbox, Projects, Project, Benchmark,
-Ideas and Health views. Its spec says what each slice adds
+slices (issue #31): today it has your Inbox, projects, sounds and ideas, and
+mph's health. Its spec says what each slice adds
 ([Built so far](../../../spec/components/companion-app.md#built-so-far)).
 
 ## 1. Open Booth
@@ -91,12 +91,12 @@ says the command that makes it again: usually a forced render, since mph keeps
 only the newest render of each take.
 
 A take whose audio was pruned, or that was never rendered, has **Render**:
-it renders the take's master, as its page shows for the terminal. Renders
-wait in one line with the rest of Booth's long work, one at a time; the take
-shows its place, with **Take off** while it waits, then how the render goes,
-and the header of every view says what runs. When it is done the take plays,
-with no reload. **Play** on a pruned take renders it first and plays it when
-it is ready (REQ-UX-08).
+it renders the take's master, as its page shows for the terminal. Renders wait
+in one line with the rest of Booth's long work, one at a time; the take shows
+its place, with **Take off** while it waits, then how the render goes, and the
+header of every view says what runs. When it is done the take plays, with no
+reload. **Play** on a pruned take renders it first and plays it when it is
+ready (REQ-UX-08).
 
 ## 5. Rate a take
 
@@ -161,8 +161,8 @@ Back, Forward and Reload work, and a link someone sends you opens the same
 take with its rating form ready (REQ-APP-05, REQ-UX-06). Agents send you
 links like these when a take needs your ear.
 
-**Coming** in Booth (issue #31): the Sounds and "Made by mph" views, and
-then knobs and briefs.
+Booth's Sounds view, for your sample library, is in [grade 4](grade-04-your-sounds.md).
+**Coming** in Booth (issue #31): knobs and briefs.
 
 ## You can now
 

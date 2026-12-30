@@ -599,6 +599,12 @@ and rides back too long: beside the free remix, whose ride comes in at bar 9, th
 between the hits. They come in earlier now, and ring longer. Afro house and the West African
 circle, the driest two, got the air of a place, as Acid clave has its rain.
 
+**Acid clave gives its parts back.** On 2026-12-30 its 5 stars went into Dean's catalogue, and
+its form, its mix and the 303 line made for it came out as parts, while the 71 parts it plays
+gained the take. A cloud copy, given the same take and stars, wrote the same files byte for
+byte. With them in, many a seed draws another track than it did the week before, which is what
+a rating is for; a track that is already assembled keeps its parts (REQ-ASM-16).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

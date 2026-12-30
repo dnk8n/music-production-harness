@@ -123,8 +123,8 @@ sending it to anyone.
   line now starts a bar later.
 - **A stroke cut out of a longer take comes out quiet.** mph sets a sound's level from
   where it starts to the end of its recording, not only the piece that plays, so a soft
-  conga touch with a loud hit after it sat 27 dB low. Read each stem's level, and set
-  the voice's `gain_db` by it.
+  conga touch with a loud hit after it sat 27 dB low (#124). Read each stem's level, and
+  set the voice's `gain_db` by it.
 - **A sung word lands later than its file starts.** "All night long" is struck a
   sixteenth early, so that its first word is on the beat.
 - **A sampled chord fits only some of its key.** An A minor seventh on a Rhodes moved to

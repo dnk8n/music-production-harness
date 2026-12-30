@@ -545,7 +545,9 @@ the fresh take asks for it, with why.
   that only one computer has. With where it came from, a fresh clone can
   fetch the sound and hear what Dean hears. A Freesound original and its
   preview are two files with two hashes, and the original needs a sign-in
-  where the preview needs only a key, so either one counts (2026-12-22). A
+  where the preview needs only a key, so either one counts (2026-12-22). What a
+  score says of one is true of the other: 18 originals measured beside their
+  previews start together to 0.02 ms and are as loud to 0.2 dB (2026-12-30). A
   crash 5.9 s into a drum fill was turned down as a whistle (REQ-BEN-05), and
   the search that followed found the same recording and played the fill from
   its beginning: Dean got both Rave roots tracks with no crash where their

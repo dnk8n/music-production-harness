@@ -46,7 +46,7 @@ grid = ". . . . . . . x . . . . . . . ."
 seconds = 0.205
 gain_db = 2
 params = { attack = 0.001, release = 0.01, rate = 1.12 }
-sound = { hash = "e0a750ecf3906507b5aef7858066228f15d3cc2e2a92d88c4a6befa295faae0f", from = "freesound 50721", role = "snare", start = 6.455, why = "A light stroke on the live kit's snare, a sixteenth before beat 3: what makes it skip." }
+sound = { hash = "8c567d1b3786566f069b73c945f20563cc21fddc784210afc1420fc037f1d6ff", from = "freesound 50721", role = "snare", start = 6.455, why = "A light stroke on the live kit's snare, a sixteenth before beat 3: what makes it skip." }
 mix = { highpass = 200, pan = -0.1, send = { room = -10, grit = -14 } }
 
 [voices.chh]
@@ -70,7 +70,7 @@ humanise = 0.1
 seconds = 0.262
 gain_db = 1.5
 params = { attack = 0.001, release = 0.02, rate = 1.025 }
-sound = { hash = "0c0a8b7947c2649c9e9d5c54d220f8955ef31a9c752c46e8d7776782c325c509", from = "freesound 86660", role = "conga", start = 0.434, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
+sound = { hash = "496079b05c7f3349d23438838bd40c173a5a311c82f0194a89b97ae89773cac3", from = "freesound 86660", role = "conga", start = 0.434, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
 mix = { highpass = 110, pan = 0.24, send = { room = -11, echo = -22 } }
 
 [voices.conga_tone]
@@ -79,7 +79,7 @@ humanise = 0.1
 seconds = 0.285
 gain_db = 2
 params = { attack = 0.001, release = 0.02, rate = 1.025 }
-sound = { hash = "0c0a8b7947c2649c9e9d5c54d220f8955ef31a9c752c46e8d7776782c325c509", from = "freesound 86660", role = "conga", start = 1.323, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
+sound = { hash = "496079b05c7f3349d23438838bd40c173a5a311c82f0194a89b97ae89773cac3", from = "freesound 86660", role = "conga", start = 1.323, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
 mix = { highpass = 110, pan = 0.2, send = { room = -11, echo = -22 } }
 
 [voices.conga_slap]
@@ -88,7 +88,7 @@ humanise = 0.1
 seconds = 0.32
 gain_db = 2
 params = { attack = 0.001, release = 0.02, rate = 1.025 }
-sound = { hash = "0c0a8b7947c2649c9e9d5c54d220f8955ef31a9c752c46e8d7776782c325c509", from = "freesound 86660", role = "conga", start = 4.173, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
+sound = { hash = "496079b05c7f3349d23438838bd40c173a5a311c82f0194a89b97ae89773cac3", from = "freesound 86660", role = "conga", start = 4.173, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
 mix = { highpass = 110, pan = 0.16, send = { room = -11, echo = -14 } }
 
 [voices.conga_low]
@@ -97,7 +97,7 @@ humanise = 0.1
 seconds = 0.3
 gain_db = 5
 params = { attack = 0.001, release = 0.02, rate = 1.025 }
-sound = { hash = "0c0a8b7947c2649c9e9d5c54d220f8955ef31a9c752c46e8d7776782c325c509", from = "freesound 86660", role = "conga", start = 2.358, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
+sound = { hash = "496079b05c7f3349d23438838bd40c173a5a311c82f0194a89b97ae89773cac3", from = "freesound 86660", role = "conga", start = 2.358, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
 mix = { highpass = 110, pan = 0.28, send = { room = -11, echo = -22 } }
 
 [voices.conga_touch]
@@ -106,14 +106,14 @@ humanise = 0.1
 seconds = 0.15
 gain_db = 7
 params = { attack = 0.001, release = 0.02, rate = 1.025 }
-sound = { hash = "0c0a8b7947c2649c9e9d5c54d220f8955ef31a9c752c46e8d7776782c325c509", from = "freesound 86660", role = "conga", start = 0.859, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
+sound = { hash = "496079b05c7f3349d23438838bd40c173a5a311c82f0194a89b97ae89773cac3", from = "freesound 86660", role = "conga", start = 0.859, why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take." }
 mix = { highpass = 110, pan = 0.3, send = { room = -11, echo = -22 } }
 
 [voices.break]
 chop = "1 . 4 . 3 . 8 4 10 . 6 . 7 . 4 12 | 1 . 4 6 3 . 8 . 2 4 6 . 7 . 12 . | 9 . 4 . 3 . 8 4 10 . 6 . 7 . 4 8 | 1 . 12 . 3 . 4 8 2 . 6 . 7 . 11 ."
 gain_db = -2.5
 params = { tune = 4.3 }
-sound = { hash = "e0a750ecf3906507b5aef7858066228f15d3cc2e2a92d88c4a6befa295faae0f", from = "freesound 50721", role = "break", bpm = 145.4, cuts = [[3.595, 3.806], [7.304, 7.523], [5.245, 5.443], [2.749, 2.953], [6.667, 6.88], [3.8075, 3.905], [9.774, 9.982], [6.048, 6.262], [10.192, 10.4], [9.359, 9.56], [13.285, 13.68], [11.011, 11.209]], why = "A live funk beat, one microphone in a room, cut to pads and played again under the drum machine." }
+sound = { hash = "8c567d1b3786566f069b73c945f20563cc21fddc784210afc1420fc037f1d6ff", from = "freesound 50721", role = "break", bpm = 145.4, cuts = [[3.595, 3.806], [7.304, 7.523], [5.245, 5.443], [2.749, 2.953], [6.667, 6.88], [3.8075, 3.905], [9.774, 9.982], [6.048, 6.262], [10.192, 10.4], [9.359, 9.56], [13.285, 13.68], [11.011, 11.209]], why = "A live funk beat, one microphone in a room, cut to pads and played again under the drum machine." }
 mix = { highpass = 170, pan = -0.1, send = { grit = -8, room = -13 } }
 
 [voices.break.automate]
@@ -125,7 +125,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 4.5
 gain_db = -1
 params = { attack = 0.001, release = 0.6 }
-sound = { hash = "a43de14e1422bcdb15fc636b3c369ef70b6e825e0d1def7efaa2478254d885ed", from = "freesound 478554", role = "crash", start = 5.913, why = "A real crash, struck with the kick at the end of a drum fill." }
+sound = { hash = "f0149995aeda309bd71da620c943d348f95cab2a723752162191a802d472831a", from = "freesound 478554", role = "crash", start = 5.913, why = "A real crash, struck with the kick at the end of a drum fill." }
 mix = { highpass = 500, pan = -0.2, send = { hall = -13 } }
 
 [voices.sub]
@@ -188,7 +188,7 @@ gate = ". . . . . . x - . . . . . . . . | . . x . . . x - . . . . . . . . | . . 
 accent = ". . . . . . X . . . . . . . . . | . . . . . . X . . . . . . . . . | . . . . . . X . . . . . . . . . | . . . . . . X . . . . . . . . ."
 gain_db = 1
 params = { attack = 0.001, release = 0.12, accent = 0.4 }
-sound = { hash = "bf866de2ff1ad7596ef2bd7a2ccba311ef50d053fbf23008f5825ce0c0c8e785", from = "freesound 4197", role = "keys", root = "C4", cents = -5, chord = [-12, -2, 0, 3, 7], why = "One minor seventh chord on a real Fender Rhodes: a sampler plays the whole chord." }
+sound = { hash = "6adc8ee15d22803188a136a24137ccbfd1a51aec6093e0f7feb154d7ca0c2370", from = "freesound 4197", role = "keys", root = "C4", cents = -5, chord = [-12, -2, 0, 3, 7], why = "One minor seventh chord on a real Fender Rhodes: a sampler plays the whole chord." }
 mix = { highpass = 240, pan = -0.12, send = { echo = -7, chorus = -10, room = -14, hall = -17 } }
 
 [voices.rhodes.automate]
@@ -201,7 +201,7 @@ gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - . . . . | x - 
 accent = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 gain_db = 2
 params = { attack = 0.002, release = 0.5, accent = 0.4 }
-sound = { hash = "bf866de2ff1ad7596ef2bd7a2ccba311ef50d053fbf23008f5825ce0c0c8e785", from = "freesound 4197", role = "keys", root = "C4", cents = -5, chord = [-12, -2, 0, 3, 7], why = "One minor seventh chord on a real Fender Rhodes: a sampler plays the whole chord." }
+sound = { hash = "6adc8ee15d22803188a136a24137ccbfd1a51aec6093e0f7feb154d7ca0c2370", from = "freesound 4197", role = "keys", root = "C4", cents = -5, chord = [-12, -2, 0, 3, 7], why = "One minor seventh chord on a real Fender Rhodes: a sampler plays the whole chord." }
 mix = { highpass = 160, send = { chorus = -8, echo = -16, hall = -12 } }
 
 [voices.cello]
@@ -242,7 +242,7 @@ grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.12
 gain_db = 4
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "069bff128101cf38678e055ad0d1591b3ea2b660094b71e14c25a9be5903547b", from = "freesound 108854", role = "vocal", start = 0.095, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 0.095, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [voices.vox_2]
@@ -250,7 +250,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . 
 seconds = 1.33
 gain_db = 0.5
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "069bff128101cf38678e055ad0d1591b3ea2b660094b71e14c25a9be5903547b", from = "freesound 108854", role = "vocal", start = 1.425, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 1.425, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [voices.vox_3]
@@ -258,7 +258,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.26
 gain_db = 0.5
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "069bff128101cf38678e055ad0d1591b3ea2b660094b71e14c25a9be5903547b", from = "freesound 108854", role = "vocal", start = 3.035, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 3.035, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [voices.vox_4]
@@ -266,7 +266,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.7
 gain_db = 0.5
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "069bff128101cf38678e055ad0d1591b3ea2b660094b71e14c25a9be5903547b", from = "freesound 108854", role = "vocal", start = 4.585, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 4.585, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [sends.grit]

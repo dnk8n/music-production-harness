@@ -32,7 +32,7 @@ pitch = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . .
 reverse = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . R . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . R . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 roll = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . 2 2 | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . 2 . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 params = { tune = -4.24 }
-sound = { hash = "665d5ee143e8296fb439bec7fd1291674a1ba9646e83afeb3a9e1b26d77f6408", from = "freesound 50722", role = "break", bpm = 97.5, cuts = [[8.49, 8.793], [7.277, 7.563], [4.508, 4.968], [7.121, 7.276], [5.738, 6.032], [6.792, 6.949], [3.572, 3.901], [9.087, 9.381], [0.014, 0.365], [0.722, 1.046], [9.539, 10.11], [3.14, 3.281], [2.341, 2.645], [5.122, 5.447], [8.018, 8.489], [0.366, 0.722]], why = "A live funk beat with a ride cymbal, one microphone in a room: each hit cut to a pad and played again, tuned up four semitones." }
+sound = { hash = "a2e53520ff0f3e3fcc7cd1ca39121809a05da0f0355f2341e261e666617d13c0", from = "freesound 50722", role = "break", bpm = 97.5, cuts = [[8.49, 8.793], [7.277, 7.563], [4.508, 4.968], [7.121, 7.276], [5.738, 6.032], [6.792, 6.949], [3.572, 3.901], [9.087, 9.381], [0.014, 0.365], [0.722, 1.046], [9.539, 10.11], [3.14, 3.281], [2.341, 2.645], [5.122, 5.447], [8.018, 8.489], [0.366, 0.722]], why = "A live funk beat with a ride cymbal, one microphone in a room: each hit cut to a pad and played again, tuned up four semitones." }
 mix = { pan = -0.08, send = { grit = -7, room = -11 } }
 
 [voices.break.automate]
@@ -65,7 +65,7 @@ grid = ". . . . X . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 0.735
 gain_db = -1.5
 params = { rate = 1.0133, attack = 0.002, release = 0.01 }
-sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 0.4315, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+sound = { hash = "42b1365ba01d4d6c608837c21dcd1d3f59b1aa00ea3c5f9e147115ff2a7a37c8", from = "freesound 50714", role = "break", start = 0.4315, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
 mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
 
 [voices.top_a.automate]
@@ -77,7 +77,7 @@ grid = ". . . . . . . . . . . . X . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 0.735
 gain_db = -1.5
 params = { rate = 1.0133, attack = 0.002, release = 0.01 }
-sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 1.1805, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+sound = { hash = "42b1365ba01d4d6c608837c21dcd1d3f59b1aa00ea3c5f9e147115ff2a7a37c8", from = "freesound 50714", role = "break", start = 1.1805, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
 mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
 
 [voices.top_b.automate]
@@ -89,7 +89,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . X . . . . . . . . . . . | . . 
 seconds = 0.735
 gain_db = -1.5
 params = { rate = 1.0133, attack = 0.002, release = 0.01 }
-sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 3.4795, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+sound = { hash = "42b1365ba01d4d6c608837c21dcd1d3f59b1aa00ea3c5f9e147115ff2a7a37c8", from = "freesound 50714", role = "break", start = 3.4795, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
 mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
 
 [voices.top_c.automate]
@@ -101,7 +101,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . . | . . 
 seconds = 0.735
 gain_db = -1.5
 params = { rate = 1.0133, attack = 0.002, release = 0.01 }
-sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 4.2205, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+sound = { hash = "42b1365ba01d4d6c608837c21dcd1d3f59b1aa00ea3c5f9e147115ff2a7a37c8", from = "freesound 50714", role = "break", start = 4.2205, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
 mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
 
 [voices.top_d.automate]
@@ -113,7 +113,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 0.735
 gain_db = -1.5
 params = { rate = 1.0133, attack = 0.002, release = 0.01 }
-sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 1.9465, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+sound = { hash = "42b1365ba01d4d6c608837c21dcd1d3f59b1aa00ea3c5f9e147115ff2a7a37c8", from = "freesound 50714", role = "break", start = 1.9465, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
 mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
 
 [voices.top_e.automate]
@@ -125,7 +125,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 0.735
 gain_db = -1.5
 params = { rate = 1.0133, attack = 0.002, release = 0.01 }
-sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 2.7125, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+sound = { hash = "42b1365ba01d4d6c608837c21dcd1d3f59b1aa00ea3c5f9e147115ff2a7a37c8", from = "freesound 50714", role = "break", start = 2.7125, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
 mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
 
 [voices.top_f.automate]
@@ -137,7 +137,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 0.735
 gain_db = -1.5
 params = { rate = 1.0133, attack = 0.002, release = 0.01 }
-sound = { hash = "70a0cd14cb1e6e3b9b12da7efcb1e29446c45a3a2d09ae04ece621b8eb8d8e45", from = "freesound 50714", role = "break", start = 4.9625, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
+sound = { hash = "42b1365ba01d4d6c608837c21dcd1d3f59b1aa00ea3c5f9e147115ff2a7a37c8", from = "freesound 50714", role = "break", start = 4.9625, why = "A second live break without its kick, at its own speed, over the first: two breaks at once." }
 mix = { highpass = 260, pan = 0.22, send = { grit = -12, room = -15 } }
 
 [voices.top_g.automate]
@@ -160,7 +160,7 @@ grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 4.5
 gain_db = 0
 params = { attack = 0.001, release = 0.6, rate = 1.06 }
-sound = { hash = "a43de14e1422bcdb15fc636b3c369ef70b6e825e0d1def7efaa2478254d885ed", from = "freesound 478554", role = "crash", start = 5.913, why = "A real crash, struck with the kick at the end of a drum fill." }
+sound = { hash = "f0149995aeda309bd71da620c943d348f95cab2a723752162191a802d472831a", from = "freesound 478554", role = "crash", start = 5.913, why = "A real crash, struck with the kick at the end of a drum fill." }
 mix = { highpass = 420, pan = -0.15, send = { hall = -13 } }
 
 [voices.four]
@@ -263,7 +263,7 @@ accent = "X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X 
 chord = [0, 3, 7, 12]
 gain_db = -5
 params = { attack = 0.001, release = 0.05, accent = 0.5 }
-sound = { hash = "e02c74faeef7104c40f387932cc96c60de86f0858f4733fdf2480eda9ee34414", from = "freesound 307100", role = "stab", root = "F4", cents = -12, why = "One note of a real Roland JX-3P, 1983, on its player's patch called Rave Stabbing: played as one chord." }
+sound = { hash = "988ae84666325a51ac141e7e753de5cf6d00b104bb6271e0d9241b174fb56a10", from = "freesound 307100", role = "stab", root = "F4", cents = -12, why = "One note of a real Roland JX-3P, 1983, on its player's patch called Rave Stabbing: played as one chord." }
 mix = { highpass = 270, send = { grit = -12, room = -12, hall = -17, echo = -13 } }
 
 [voices.stab.automate]
@@ -277,7 +277,7 @@ gate = "x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - 
 accent = "X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | X . . . . . . . X . . . . . . ."
 gain_db = -1
 params = { attack = 0.001, release = 0.06, accent = 0.4 }
-sound = { hash = "b506097c04c5254de62545a83ef9acb7f3144b94cbe04083a5c7342bd3d8792d", from = "freesound 112567", role = "keys", root = "A4", cents = 46, chord = [-5, 0, 3], why = "One minor chord on a real piano, struck short: a sampler plays the whole chord up and down." }
+sound = { hash = "47780f0a0d3ea35c56799ff8726598b95af4c50249acff1ca765b625b8468bd0", from = "freesound 112567", role = "keys", root = "A4", cents = 46, chord = [-5, 0, 3], why = "One minor chord on a real piano, struck short: a sampler plays the whole chord up and down." }
 mix = { highpass = 260, pan = 0.12, send = { grit = -10, room = -12, echo = -13 } }
 
 [voices.stab_p.automate]
@@ -305,7 +305,7 @@ gate = "x - - - - - . . x - - - x - - - | x - - - - - . . x - - - - - - - | x - 
 accent = "X . . . . . . . . . . . X . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . X . . . | X . . . . . . . . . . . . . . ."
 gain_db = 0
 params = { attack = 0.003, release = 0.09, accent = 0.4 }
-sound = { hash = "f30d8b4a113859276b62818b61d2a9a58734339ec79fa81fdbe40e8c98f75691", from = "freesound 11506", role = "hoover", root = "G#3", cents = 8, why = "The hoover itself: a real Roland Juno-2, as on the records of 1991." }
+sound = { hash = "56c12cd6d9e9cd67e1f1ab250c7d701fb72bbb4911eaaecc199343c68a36fbf9", from = "freesound 11506", role = "hoover", root = "G#3", cents = 8, why = "The hoover itself: a real Roland Juno-2, as on the records of 1991." }
 mix = { highpass = 130, send = { grit = -15, echo = -18, hall = -15 } }
 
 [voices.hoover.automate]
@@ -318,7 +318,7 @@ gate = "x - . x - . x - . x - . x - x - | . . . . . . . . . . . . . . . . | . . 
 accent = "X . . . . . X . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 gain_db = 0.5
 params = { attack = 0.001, release = 0.09, accent = 0.35 }
-sound = { hash = "b506097c04c5254de62545a83ef9acb7f3144b94cbe04083a5c7342bd3d8792d", from = "freesound 112567", role = "keys", root = "A4", cents = 46, chord = [-5, 0, 3], why = "One minor chord on a real piano, struck short." }
+sound = { hash = "47780f0a0d3ea35c56799ff8726598b95af4c50249acff1ca765b625b8468bd0", from = "freesound 112567", role = "keys", root = "A4", cents = 46, chord = [-5, 0, 3], why = "One minor chord on a real piano, struck short." }
 mix = { highpass = 180, send = { room = -10, grit = -13, echo = -21, hall = -18 } }
 
 [voices.piano_m.automate]
@@ -331,7 +331,7 @@ gate = ". . . . . . . . . . . . . . . . | x - . x - . x - . x - . x - x - | x - 
 accent = ". . . . . . . . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . . . X . . . X . . ."
 gain_db = 0.5
 params = { attack = 0.001, release = 0.09, accent = 0.35 }
-sound = { hash = "4aa181cb675b11ba6a8d3cad5e2d3a7eaf7c3a3c8716ebbbb18bde107f44d68c", from = "freesound 112564", role = "keys", root = "E4", cents = 41, chord = [0, 4, 7], why = "One major chord on the same piano." }
+sound = { hash = "8d1b6f3e576b9b16306065115d7229d90955dda57922af5a2ec7979e7498e470", from = "freesound 112564", role = "keys", root = "E4", cents = 41, chord = [0, 4, 7], why = "One major chord on the same piano." }
 mix = { highpass = 180, send = { room = -10, grit = -13, echo = -21, hall = -18 } }
 
 [voices.piano_M.automate]
@@ -344,7 +344,7 @@ gate = "x - . x - . x - . x - . x - x - | x - . x - . x - . x - . x - x - | x - 
 accent = "X . . . . . X . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . . . X . . . X . . ."
 gain_db = -2
 params = { attack = 0.001, release = 0.08, accent = 0.4 }
-sound = { hash = "612971c5c3b552603ff1c987683a1e16ed662ad8a8b12d9575b94b6596fbf8ed", from = "freesound 794435", role = "keys", root = "C4", why = "One note of an upright piano, close up." }
+sound = { hash = "c118c3220f4c62e45c55dd51ec337af8395006d3ed304ba2f6a4a8cfc3dcb4db", from = "freesound 794435", role = "keys", root = "C4", why = "One note of an upright piano, close up." }
 mix = { highpass = 300, pan = 0.1, send = { room = -10, grit = -14, hall = -16 } }
 
 [voices.piano_t.automate]
@@ -356,7 +356,7 @@ gate = "x - - - - - x - - - . . x - - - | x - - - - - x - - - . . x - - - | x - 
 accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."
 gain_db = 0.5
 params = { attack = 0.001, release = 0.1, accent = 0.3 }
-sound = { hash = "612971c5c3b552603ff1c987683a1e16ed662ad8a8b12d9575b94b6596fbf8ed", from = "freesound 794435", role = "keys", root = "C4", why = "One note of an upright piano, close up." }
+sound = { hash = "c118c3220f4c62e45c55dd51ec337af8395006d3ed304ba2f6a4a8cfc3dcb4db", from = "freesound 794435", role = "keys", root = "C4", why = "One note of an upright piano, close up." }
 mix = { highpass = 80, send = { room = -13, grit = -16 } }
 
 [voices.piano_l.automate]
@@ -367,7 +367,7 @@ notes = "- - - - F4 - - - - - - - F4 - - - | - - - - F4 - - - - - - - F4 - F4 - 
 gate = ". . . . x - . . . . . . x - . . | . . . . x - . . . . . . x . x - | . . . . x - . . . . . . x - . . | . . . . . . . . x - . . x - . ."
 gain_db = 3
 params = { attack = 0.001, release = 0.06, accent = 0.3 }
-sound = { hash = "f23650f3f5be5f9eae2a29ad32cecbaacb596248d17603de07edb0179a6d0cfc", from = "freesound 112566", role = "keys", root = "A3", cents = 36, chord = [-5, 0, 3], why = "The same piano an octave down: a reggae chop." }
+sound = { hash = "4f21c6191a9516165bb1aa8b552809a698cd2b3518f2f5c735b1f9c51b82a0e3", from = "freesound 112566", role = "keys", root = "A3", cents = 36, chord = [-5, 0, 3], why = "The same piano an octave down: a reggae chop." }
 mix = { highpass = 260, lowpass = 5200, pan = -0.2, send = { echo = -6, hall = -16, grit = -15 } }
 
 [voices.skank.automate]
@@ -411,7 +411,7 @@ grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 5.0
 gain_db = 2
 params = { attack = 0.01, release = 0.6 }
-sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 0.0, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+sound = { hash = "2aa38af27526578d16a138e9964dbc1c61b2244e0d5df90bd564437d897661ad", from = "freesound 817609", role = "vocal", start = 0.0, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
 mix = { highpass = 190, send = { hall = -9, echo = -15 } }
 
 [voices.soul_1.automate]
@@ -422,7 +422,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 4.5
 gain_db = 2
 params = { attack = 0.01, release = 0.6 }
-sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 6.85, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+sound = { hash = "2aa38af27526578d16a138e9964dbc1c61b2244e0d5df90bd564437d897661ad", from = "freesound 817609", role = "vocal", start = 6.85, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
 mix = { highpass = 190, send = { hall = -9, echo = -15 } }
 
 [voices.soul_2.automate]
@@ -433,7 +433,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . 
 seconds = 3.5
 gain_db = 2
 params = { attack = 0.01, release = 0.6 }
-sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 13.55, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+sound = { hash = "2aa38af27526578d16a138e9964dbc1c61b2244e0d5df90bd564437d897661ad", from = "freesound 817609", role = "vocal", start = 13.55, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
 mix = { highpass = 190, send = { hall = -9, echo = -15 } }
 
 [voices.soul_4]
@@ -441,7 +441,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 4.5
 gain_db = 2
 params = { attack = 0.01, release = 0.6 }
-sound = { hash = "dbb7ec1d912ca339f944b92c04ba6411b044c8ae793631338b461580d75a46ad", from = "freesound 817609", role = "vocal", start = 19.5, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
+sound = { hash = "2aa38af27526578d16a138e9964dbc1c61b2244e0d5df90bd564437d897661ad", from = "freesound 817609", role = "vocal", start = 19.5, why = "Kait Rayn sings a phrase with no words, in F minor as it was sung." }
 mix = { highpass = 190, send = { hall = -9, echo = -15 } }
 
 [voices.night_1]
@@ -449,7 +449,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.28
 gain_db = 3.5
 params = { rate = 1.386, attack = 0.004, release = 0.05 }
-sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 2.66, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+sound = { hash = "0993311ffa17ff5ba3eface04604c4538dc6695a04742b4da915d3b2bcd435e9", from = "freesound 108856", role = "vocal", start = 2.66, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
 mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
 
 [voices.night_1.automate]
@@ -460,7 +460,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X | . . 
 seconds = 1.42
 gain_db = 3.5
 params = { rate = 1.386, attack = 0.004, release = 0.05 }
-sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 0.36, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+sound = { hash = "0993311ffa17ff5ba3eface04604c4538dc6695a04742b4da915d3b2bcd435e9", from = "freesound 108856", role = "vocal", start = 0.36, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
 mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
 
 [voices.night_3]
@@ -468,7 +468,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.5
 gain_db = 3.5
 params = { rate = 1.386, attack = 0.004, release = 0.05 }
-sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 4.925, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+sound = { hash = "0993311ffa17ff5ba3eface04604c4538dc6695a04742b4da915d3b2bcd435e9", from = "freesound 108856", role = "vocal", start = 4.925, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
 mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
 
 [voices.yeah]
@@ -476,7 +476,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 0.82
 gain_db = 0
 params = { rate = 1.386, attack = 0.004, release = 0.05 }
-sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 16.18, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+sound = { hash = "0993311ffa17ff5ba3eface04604c4538dc6695a04742b4da915d3b2bcd435e9", from = "freesound 108856", role = "vocal", start = 16.18, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
 mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
 
 [voices.night_1b]
@@ -484,7 +484,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . . | . . 
 seconds = 0.28
 gain_db = 0.5
 params = { rate = 1.386, attack = 0.004, release = 0.05 }
-sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 2.7, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+sound = { hash = "0993311ffa17ff5ba3eface04604c4538dc6695a04742b4da915d3b2bcd435e9", from = "freesound 108856", role = "vocal", start = 2.7, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
 mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
 
 [voices.night_x]
@@ -492,7 +492,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.28
 gain_db = 3.5
 params = { rate = 1.386, attack = 0.004, release = 0.05 }
-sound = { hash = "3f3204359aaf520a95c03eae89c76b5a8b17e04e36962d6f065d3c57c0cbe7db", from = "freesound 108856", role = "vocal", start = 2.66, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
+sound = { hash = "0993311ffa17ff5ba3eface04604c4538dc6695a04742b4da915d3b2bcd435e9", from = "freesound 108856", role = "vocal", start = 2.66, why = "Janie Joelle sings all night long, a cappella, played up five and a half semitones into F minor." }
 mix = { highpass = 240, send = { echo = -12, room = -14, hall = -15, grit = -17 } }
 
 [voices.siren]
@@ -509,7 +509,7 @@ grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 22
 gain_db = 6
 params = { attack = 1.5, release = 3.0 }
-sound = { hash = "d307188c3d2e4b1b955ffc26c483749ddd6b51b22578563b8ddd3cf8cb8bc6fb", from = "freesound 729994", role = "place", start = 16.0, why = "Thirty thousand people, cheering and whistling." }
+sound = { hash = "2392f3f828bb81d9417877e7b5e6e5ce743096b21ebb3670dba3400d32f6f518", from = "freesound 729994", role = "place", start = 16.0, why = "Thirty thousand people, cheering and whistling." }
 mix = { highpass = 250, width = 1.4, send = { hall = -14 } }
 
 [voices.crowd.automate]

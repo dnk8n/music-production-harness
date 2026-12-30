@@ -162,7 +162,7 @@ def _with_cover(desk: Desk, found: Known, sent: Sent) -> Release:
     """The release with the artwork that the form says it has (REQ-REL-06)."""
     comes_from, typed = sent.fields.get("cover_from", ""), found.typed
     picked = sent.fields.get("cover", "")
-    if comes_from == DRAWN and picked.isdigit():
+    if comes_from == DRAWN and picked.isdecimal():
         return covers.chosen(desk.cfg, typed, int(picked))
     said = {name: value for name, value in typed.said.items() if name != release.ARTWORK}
     if comes_from == OWN:
@@ -220,7 +220,7 @@ def _title(desk: Desk, found: Known) -> str:
 
 
 def _draw(desk: Desk, found: Known, first: str) -> Went:
-    number = first if first.isdigit() else "0"
+    number = first if first.isdecimal() else "0"
     step = Step(("cover", found.id, f"--from={number}"), "Drawing covers")
     said = about(COVERS, _title(desk, found), found.id, found.variant)
     if desk.jobs.start((COVERS, found.id), [step], said):

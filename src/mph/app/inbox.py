@@ -107,17 +107,19 @@ def inbox_view(
         rows,
         _hear_count(len(hear)),
         paging,
-        work_part(lib, now, can_show=can_show),
+        work_part(lib, now, page=paging.number if paging else 1, can_show=can_show),
         f"{opened} open idea{'' if opened == 1 else 's'}",
         _health(checkup),
         tuple(waiting),
     )
 
 
-def work_part(lib: Library, now: Now, *, can_show: bool = False) -> InboxWork:
-    """The line and what ended, without the rest: what the part asks for every second."""
+def work_part(lib: Library, now: Now, *, page: int = 1, can_show: bool = False) -> InboxWork:
+    """The line and what ended, without the rest: what the part asks for every second.
+    ``page`` is the Inbox's page that is open, which it and its buttons come back to."""
     ended = tuple(notice(e, lib, can_show=can_show) for e in now.unseen)
-    return InboxWork(work.queued(now.line), ended)
+    asks, back = (views.with_page(address, page) for address in (PROGRESS, INBOX))
+    return InboxWork(work.queued(now.line), ended, asks, back)
 
 
 def _takes(

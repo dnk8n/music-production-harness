@@ -140,10 +140,12 @@ The header's search box (`/` jumps to it) finds projects, benchmarks and
 ideas by id or title, and sounds by words (REQ-CAT-05), and lists them by
 kind, best first. An exact id, such as `BM-DRUM-02`, a project's id or the
 first 8 or more characters of a sound's hash, opens that thing on Enter.
-The Sounds view keeps the full search with its filters (REQ-BRW-02).
+Ideas can share an id, since a take's is only its benchmark's own: then the
+only open one opens, and otherwise they are listed. The Sounds view keeps the
+full search with its filters (REQ-BRW-02).
 - **Why:** Dean often knows the name already, from an agent's message, and
-  one box that jumps there is the standard way. Filters stay where they
-  help: on Sounds.
+  one box that jumps there is the standard way; opening one of several would
+  hide the others. Filters stay where they help: on Sounds.
 - **Verify:** test
 
 ### REQ-APP-08: The player stays

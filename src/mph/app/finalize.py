@@ -517,7 +517,7 @@ def picture(desk: Desk, track: Score, name: str) -> Path | None:
     if name == IN_USE:
         return own_picture(desk.cfg, track.id)
     there = covers.drawn(data_dir, track.id)
-    if name.isdigit() and int(name) in there:
+    if name.isdecimal() and int(name) in there:
         return there[int(name)]
     picked = releases.load(data_dir, track.id).drawn
     full = releases.folder(data_dir, track.id) / covers.FULL

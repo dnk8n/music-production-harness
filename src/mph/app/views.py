@@ -1586,9 +1586,11 @@ def _ideas_found(lib: Library, words: str) -> Found:
     wanted, hits = words.casefold(), []
     with lib.connect() as conn:
         every = ideas.every(conn)
+    named = [idea for idea in every if idea.ref.casefold() == wanted]
+    only = [idea for idea in named if not idea.dropped_at] or named
+    if len(only) == 1:
+        return ideas_href(only[0].id), []
     for idea in every:
-        if wanted == idea.ref.casefold():
-            return ideas_href(idea.id), []
         if wanted in idea.ref.casefold() or wanted in idea.title.casefold():
             kind = IDEA_KINDS[idea.kind] + (", dropped" if idea.dropped_at else "")
             hits.append((3, Hit("Idea", f"{idea.title} ({idea.ref})", ideas_href(idea.id), kind)))

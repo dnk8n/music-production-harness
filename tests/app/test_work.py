@@ -106,12 +106,20 @@ def test_each_jobs_last_end_is_what_its_view_shows(log: Log) -> None:
 @pytest.mark.req("REQ-APP-26")
 def test_a_line_cut_short_or_from_elsewhere_is_skipped(tmp_path: Path, log: Log) -> None:
     log.add(ending())
-    with (tmp_path / ended.FILE).open("a", encoding="utf-8") as out:
-        out.write('{"n": 2, "key": ["render"\n')
-        out.write('{"seen": "x"}\n')
-        out.write("[]\n")
+    with (tmp_path / ended.FILE).open("ab") as out:
+        out.write(b'{"n": 2, "key": ["render"\n')
+        out.write(b'{"seen": "x"}\n')
+        out.write(b"[]\n")
+        out.write('{"n": 2, "why": "é'.encode()[:-1])  # the Mac stopped within a letter
     again = Log(tmp_path, clock)
     assert [e.n for e in again.unseen()] == [1]
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_what_ended_is_kept_whatever_its_words_are(tmp_path: Path, log: Log) -> None:
+    why = "“Café”\u2028is\x85odd"  # with two signs that end a line in some places
+    failed = log.add(ending(failed=True, last=why))
+    assert Log(tmp_path, clock).get(1) == failed and failed.why == why
 
 
 @pytest.mark.req("REQ-APP-26")

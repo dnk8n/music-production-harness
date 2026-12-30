@@ -320,7 +320,8 @@ def test_six_covers_are_drawn_and_each_is_shown_when_it_is_there(
     assert "The covers are drawn." in whole.text and "Draw six more" in whole.text
     assert 'value="covers:6"' in whole.text  # the next six
     assert "fetches Setart" not in whole.text  # it is here now
-    assert desk.client.get(f"{ADDRESS}/covers/9").status_code == 404
+    for other in ("9", "²", "nine"):  # not drawn, a digit that isn't a number, and a word
+        assert desk.client.get(f"{ADDRESS}/covers/{other}").status_code == 404
 
 
 @pytest.mark.req("REQ-REL-07")

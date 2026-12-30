@@ -187,11 +187,15 @@ def _htmx(request: Request) -> bool:
 
 async def inbox_page(request: Request) -> Response:
     """What needs Dean now (REQ-UX-01)."""
-    return await _inbox(request)
+    return await _inbox(request, _page(request))
 
 
 async def _inbox(
-    request: Request, status: str = "", code: HTTPStatus = HTTPStatus.OK, now: Now | None = None
+    request: Request,
+    number: int,
+    status: str = "",
+    code: HTTPStatus = HTTPStatus.OK,
+    now: Now | None = None,
 ) -> Response:
     state = booth(request)
     now = now or state.work.now()
@@ -200,7 +204,7 @@ async def _inbox(
             state.lib,
             now,
             state.checkup,
-            page=_page(request),
+            page=number,
             can_show=finder.can_show(state.runner),
         )
     )
@@ -209,13 +213,14 @@ async def _inbox(
 
 async def inbox_progress(request: Request) -> Response:
     """The Inbox's part for long work, asked every second while work goes on; once the line
-    is empty, the whole Inbox."""
-    state = booth(request)
+    is empty, the whole Inbox, at the page that is open."""
+    state, number = booth(request), _page(request)
     now = state.work.now()
     if now.line:
-        part = inbox.work_part(state.lib, now, can_show=finder.can_show(state.runner))
+        can_show = finder.can_show(state.runner)
+        part = inbox.work_part(state.lib, now, page=number, can_show=can_show)
         return _part("inbox_work.html", part=part)
-    return _instead(await _inbox(request, now=now))
+    return _instead(await _inbox(request, number, now=now))
 
 
 async def projects_page(request: Request) -> Response:
@@ -232,7 +237,7 @@ async def _projects(
 def _page(request: Request) -> int:
     """Which page of a long list the address asks for (REQ-APP-15)."""
     asked = request.query_params.get("page", "")[:6]
-    return int(asked) if asked.isdigit() else 1
+    return int(asked) if asked.isdecimal() else 1
 
 
 async def project_page(request: Request) -> Response:
@@ -392,7 +397,7 @@ async def rate(request: Request) -> Response:
         "id": benchmark_id,
         "scope": scope,
         "score_hash": _field(form, "score_hash"),
-        "stars": int(stars) if stars.isdigit() else stars,
+        "stars": int(stars) if stars.isdecimal() else stars,
         "status": status,
         "notes": notes,
     }
@@ -406,7 +411,7 @@ async def rate(request: Request) -> Response:
     try:
         saved = await run_in_threadpool(save)
     except feedback.FeedbackError as exc:
-        chosen = int(stars) if stars.isdigit() else None
+        chosen = int(stars) if stars.isdecimal() else None
         return await _benchmark(
             request,
             benchmark_id,
@@ -541,9 +546,6 @@ async def finalize_act(request: Request) -> Response:
     return await _finalize_view(request, desk, track, take, went)
 
 
-WHOLE_PAGE = {"HX-Retarget": "#main", "HX-Reselect": "#main", "HX-Reswap": "outerMorph"}
-
-
 async def finalize_progress(request: Request) -> Response:
     """How long work goes, asked every second: its part of the page while it runs, and all
     of the page once it has ended."""
@@ -579,7 +581,7 @@ async def ideas_page(request: Request) -> Response:
     lib = booth(request).lib
     asked = request.query_params.get("idea", "")[:9]
     if asked:
-        at = await run_in_threadpool(ideas.page_of, lib, int(asked)) if asked.isdigit() else 0
+        at = await run_in_threadpool(ideas.page_of, lib, int(asked)) if asked.isdecimal() else 0
         if not at:
             return missing(
                 views.Missing(
@@ -653,7 +655,7 @@ def _returns(named: str, page_no: int, take: str) -> tuple[tuple[str, Shows], ..
     """The views a form is on, by their paths: the Inbox, Projects, a project, a benchmark
     and Ideas."""
     return (
-        (inbox.INBOX, lambda r, _, said, code: _inbox(r, said, code)),
+        (inbox.INBOX, lambda r, _, said, code: _inbox(r, page_no, said, code)),
         ("/projects", lambda r, went, _, code: _projects(r, went, code)),
         (ideas.IDEAS, lambda r, went, _, code: _ideas(r, page_no, went, code)),
         ("/projects/[^/]+", lambda r, went, _, code: _project(r, named, page_no, went, code)),
@@ -673,7 +675,7 @@ def _return_to(back: str, otherwise: str) -> Return:
     if not parts.scheme and not parts.netloc and parts.path.startswith("/"):
         asked = parse_qs(parts.query)
         number = asked.get("page", ["1"])[0]
-        page_no = int(number) if number.isdigit() else 1
+        page_no = int(number) if number.isdecimal() else 1
         take = asked.get("take", [""])[0][:MAX_TAKE]
         named = unquote(parts.path.rsplit("/", 1)[-1])
         for path, show in _returns(named, page_no, take):

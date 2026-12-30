@@ -622,6 +622,23 @@ def test_a_failed_save_says_why_next_to_the_form_and_keeps_the_notes(
 
 
 @pytest.mark.req("REQ-APP-13")
+@pytest.mark.parametrize("stars", ["²", "9", "many"])
+def test_stars_that_cant_be_read_are_refused(
+    client: TestClient, library: demo.Demo, stars: str
+) -> None:
+    form = {
+        "scope": "take",
+        "take": "synth-kit",
+        "score_hash": score_hash(library, "BM-DEMO-01", "synth-kit"),
+        "stars": stars,
+        "notes": "kept",
+    }
+    answer = client.post("/benchmarks/BM-DEMO-01/ratings", headers=HTMX, data=form)
+    assert answer.status_code == 422
+    assert "Not saved:" in answer.text and ">kept</textarea>" in answer.text
+
+
+@pytest.mark.req("REQ-APP-13")
 def test_a_save_for_a_render_that_has_gone_says_to_render_it_again(client: TestClient) -> None:
     form = {"scope": "take", "take": "synth-kit", "score_hash": "0" * 16, "stars": "3"}
     answer = client.post("/benchmarks/BM-DEMO-01/ratings", headers=HTMX, data=form)
@@ -885,5 +902,7 @@ def test_the_page_of_a_long_list_is_in_its_address(big: demo.Demo) -> None:
         first = c.get("/projects/demo-many-benchmarks?page=nonsense").text
         assert "Page 1 of 2: 1 to 50 of 51" in first
         assert 'href="/projects/demo-many-benchmarks?page=2" rel="next"' in first
+        odd = c.get("/projects/demo-many-benchmarks?page=²").text  # a digit, though not a number
+        assert "Page 1 of 2: 1 to 50 of 51" in odd
         found = c.get("/search?q=pattern&page=2").text
         assert "Page 2 of 2" in found and 'href="/search?q=pattern" rel="prev"' in found

@@ -201,6 +201,8 @@ def test_drop_offers_undo_in_its_place_and_undo_brings_it_back(client: TestClien
     assert "Brought back “Demo breaks”." in html.unescape(back.text)
     again = post(client, "/ideas/1/undo", back="/ideas")
     assert again.status_code == 422 and "Not brought back: " in html.unescape(again.text)
+    odd = post(client, "/ideas/1/undo", back="/ideas?page=²")  # a digit, though not a number
+    assert odd.status_code == 422 and 'id="idea-1"' in odd.text
     plain = post(client, "/ideas/1/drop", False, back="/ideas?page=1")
     assert plain.status_code == 303 and plain.headers["location"] == "/ideas?page=1"
 
@@ -211,6 +213,26 @@ def test_a_link_to_an_idea_opens_the_page_that_shows_it(client: TestClient) -> N
     assert found.status_code == 303 and found.headers["location"] == "/ideas#idea-2"
     page = client.get("/ideas").text
     assert 'id="idea-2"' in page and "3 open" in page
-    for asked in ("99", "two"):
+    for asked in ("99", "two", "²"):  # a digit, though not a number
         missing = client.get(f"/ideas?idea={asked}")
         assert missing.status_code == 404 and "No such idea" in missing.text
+
+
+@pytest.mark.req("REQ-APP-07")
+@pytest.mark.req("REQ-UX-10")
+def test_search_opens_the_idea_an_id_names_and_lists_them_when_it_names_more(
+    library: demo.Demo,
+) -> None:
+    def asked() -> views.SearchView:
+        return views.search_view(library.lib, "Rolling-Toms")
+
+    first, second = (  # a take's id is its benchmark's own, so another may have it too
+        ideas.add(library.lib, sent("variant", parent, "Toms", "rolling-toms")).added
+        for parent in ("BM-DEMO-01", "BM-DEMO-02")
+    )
+    both = [views.ideas_href(first), views.ideas_href(second)]
+    assert asked().exact == "" and [hit.href for hit in asked().hits] == both
+    ideas.drop(library.lib, first)
+    assert asked().exact == both[1]  # the open one
+    ideas.drop(library.lib, second)
+    assert asked().exact == "" and [hit.href for hit in asked().hits] == both

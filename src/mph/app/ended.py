@@ -99,13 +99,13 @@ class Log:
         try:
             self._file.parent.mkdir(parents=True, exist_ok=True)
             with self._file.open("a", encoding="utf-8") as out:
-                out.write(json.dumps(line, ensure_ascii=False) + "\n")
+                out.write(json.dumps(line) + "\n")
         except OSError:  # it is still shown until the app stops
             LOG.exception("couldn't keep what ended in %s", self._file)
 
     def _read(self) -> None:
         try:
-            lines = self._file.read_text("utf-8").splitlines()[-KEPT:]
+            lines = self._file.read_text("utf-8", errors="replace").splitlines()[-KEPT:]
         except OSError:  # none yet
             return
         for text in lines:

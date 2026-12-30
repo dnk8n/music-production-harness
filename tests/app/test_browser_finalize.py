@@ -63,6 +63,20 @@ def test_the_form_is_saved_without_the_pages_script_too(engine: Browser, served:
     context.close()
 
 
+@pytest.mark.req("REQ-APP-26")
+def test_opening_the_covers_from_the_header_takes_them_off_it_on_their_own_page(
+    form: Page,
+) -> None:
+    form.get_by_label("Draw one from the track").check()
+    press(form, "Draw six covers")
+    header = form.locator("#work")
+    ready = header.get_by_role("link", name=re.compile("^The covers for .* are drawn$"))
+    expect(ready).to_be_visible(timeout=SOON)
+    ready.click()
+    expect(form).to_have_url(re.compile(r"#finalize-cover$"))
+    expect(header).to_have_text("")
+
+
 @pytest.mark.req("REQ-APP-12")
 def test_what_is_filled_in_is_kept_until_it_is_saved_or_discarded(
     form: Page, served: Served

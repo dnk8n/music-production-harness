@@ -13,7 +13,7 @@ import httpx2 as httpx
 import pytest
 from starlette.testclient import TestClient
 
-from mph.app import demo, server
+from mph.app import demo, server, views
 from mph.app.demo_release import Tools
 from mph.bench import feedback
 from tests.app.conftest import FROM_A_PAGE
@@ -219,3 +219,30 @@ def test_the_inbox_asks_for_its_part_while_work_goes_on_then_all_of_it(
     whole = client.get("/inbox/progress")
     assert whole.headers.get(WHOLE_PAGE[0]) == "#main" and 'id="main"' in whole.text
     assert 'hx-get="/inbox/progress"' not in whole.text
+
+
+@pytest.mark.req("REQ-UX-01")
+@pytest.mark.req("REQ-APP-12")
+@pytest.mark.req("REQ-APP-15")
+def test_the_inbox_stays_on_the_page_that_is_open(
+    client: TestClient,
+    booth: server.Booth,
+    held: threading.Semaphore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(views, "PAGE_SIZE", 3)  # the demo has 4 takes to hear
+    render(client, "renoise")
+    render(client, "supercollider")
+    here = "/?page=2"
+    inbox = client.get(here).text
+    assert "4 to 4 of 4" in inbox and 'hx-get="/inbox/progress?page=2"' in inbox
+    assert 'hx-get="/inbox/progress?page=2"' in client.get("/inbox/progress?page=2").text
+    assert f'name="back" value="{here}"' in inbox  # Take off shows this page again
+    waits = {"kind": "render", "subject": f"{RIMS}?take=supercollider", "back": here}
+    assert "4 to 4 of 4" in client.post("/work/off", data=waits, headers=HTMX).text
+    held.release(1000)
+    settled(booth)
+    whole = client.get("/inbox/progress?page=2").text  # with one more take to hear
+    assert "4 to 5 of 5" in whole and f'name="back" value="{here}"' in whole
+    seen = client.post("/work/ended/1/seen", data={"back": here}, headers=HTMX).text
+    assert "4 to 5 of 5" in seen

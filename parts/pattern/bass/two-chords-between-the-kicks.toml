@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "bass"
+styles = { chicago-house = 1.0, acid-house = 0.5 }
+why = "One note between every two kicks: two bars of the root, two of the fourth."
+bpm = 124.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - A1 - - - A1 - - - A1 - - - A1 - | - - A1 - - - A1 - - - A1 - - - C2 - | - - D2 - - - D2 - - - D2 - - - D2 - | - - D2 - - - D2 - - - C2 - - - G1 -"
+gate = ". . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x -"

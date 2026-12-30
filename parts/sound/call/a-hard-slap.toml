@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "call"
+styles = { west-african = 1.0, afro-house = 1.0 }
+why = "A djembe's slap: the sound that cuts through everybody else."
+bpm = 118.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = 2
+
+[body.sound]
+synth = "mph_djembe"
+role = "djembe"
+why = "A djembe's slap: the sound that cuts through everybody else."
+
+[body.params]
+stroke = 2

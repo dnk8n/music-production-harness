@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "pad"
+styles = { dub-techno = 1.0, west-african = 1.0, afro-house = 0.8, acid-house = 0.8, electro = 0.6 }
+why = "One minor seventh, spread over an octave and a half and held for four bars, with a breath before it comes again."
+bpm = 122.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A2 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - . ."
+chord = [0, 7, 10, 15]

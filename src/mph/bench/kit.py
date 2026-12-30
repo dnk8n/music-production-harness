@@ -50,6 +50,7 @@ STRUCK = ("rate", "attack", "release")  # and those its ``params`` may set (REQ-
 SAMPLER = "mph_sampler"  # and its channels: the synth that plays notes on a recording
 RINGS = {"mph_conga": 320.0, "mph_tom": 125.0}  # the drums that ring at one pitch, in Hz, and
 # have a ``tune``, in semitones from it (REQ-ASM-09)
+WEATHER = "mph_weather"  # sounds for its ``length`` in seconds, whatever plays next (REQ-ASM-09)
 START_FADE_S = 0.001  # click-free, where a sound starts partway into its recording
 
 # role -> (synthdef, parameters)

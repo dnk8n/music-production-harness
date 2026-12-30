@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "tamb"
+styles = { chicago-house = 1.0, jersey-garage = 1.0, detroit-techno = 0.8, breakbeat = 0.5 }
+why = "A tambourine that leans on the upbeats, as a hand would shake it."
+bpm = 124.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "g . X g g . X g g . X g g . X g"
+humanise = 0.08

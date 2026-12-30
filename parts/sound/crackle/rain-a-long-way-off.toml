@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "crackle"
+styles = { dub-techno = 1.0, detroit-techno = 0.5 }
+why = "Rain on a street, far down: the hiss a dub record has."
+bpm = 122.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_weather"
+role = "place"
+why = "Rain on a street, far down: the hiss a dub record has."
+
+[body.params]
+length = 30

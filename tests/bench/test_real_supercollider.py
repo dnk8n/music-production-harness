@@ -1065,13 +1065,16 @@ def test_a_saved_takes_code_run_in_its_own_folder_finds_its_recordings(
 def test_a_block_assembled_from_the_repos_parts_passes_with_real_supercollider(
     real: SubprocessRunner, tmp_path: Path
 ) -> None:
-    """The example made from a brief, assembled from the parts as they are now."""
+    """The example made from a brief, with the parts it has as they are now."""
     cfg = cfg_for(tmp_path, rate=96000)
     folder = tmp_path / "mine" / "acid-clave"
     folder.mkdir(parents=True)
-    shutil.copy(projects.EXAMPLES / folder.name / projects.BRIEF_FILE, folder)
-    found = assemble.assemble(brief.load(folder), registry.discover(), cfg.master, cfg.audio)
-    project.write(folder, found)
+    for name in (projects.BRIEF_FILE, projects.ASSEMBLED_FILE):
+        shutil.copy(projects.EXAMPLES / folder.name / name, folder)
+    asked = brief.load(folder)
+    had = project.had(folder, asked)
+    found = assemble.assemble(asked, registry.discover(), cfg.master, cfg.audio, had=had)
+    project.write(folder, found, force=True)
     projects.use(projects.Settings(examples=False, folders=(folder.parent,)))
     outcome = render.run(found.block_id, cfg, real, None, engine="supercollider")
     failures = [m for m in outcome.report["measurements"] if not m["passed"]]  # type: ignore[attr-defined]

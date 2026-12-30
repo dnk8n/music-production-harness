@@ -27,6 +27,7 @@ from mph.catalogue import shares
 from mph.proc import Result
 from tests.app import forms, live
 from tests.app.conftest import FROM_A_PAGE, ORIGIN, PORT
+from tests.fakes import FakeRunner
 
 TRACK = "BM-DEMOT-05"
 ADDRESS = f"/benchmarks/{TRACK}/finalize"
@@ -133,7 +134,7 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
     found = desk.form()
     assert found["title"] == TITLE and found["bpm"] == "120" and found["mix"] == "Club master"
     assert (found["artist"], found["genre"], found["year"]) == (demo.ARTIST, "House", "2026")
-    assert found["label"] == "Demo Records" and found["to"] == "~/Music/Releases"
+    assert found["label"] == "Demo Records" and found["to"] == "~/Downloads"
     assert found["key"] == found["album"] == found["tags"] == ""
     assert (found["version"], found["offer"]) == ("render", "on")
     assert "stems" not in found  # they are rendered only for someone who wants them
@@ -448,6 +449,42 @@ def test_the_macs_window_chooses_a_folder_or_a_file(desk: Desk) -> None:
     assert desk.form()["to"] == "~/Music"
 
 
+@pytest.mark.req("REQ-APP-25")
+def test_whoever_tries_the_demo_has_their_own_windows_and_finds_what_they_made(
+    library: demo.Demo, tmp_path: Path
+) -> None:
+    """Dean, 2026-12-30: no window opened, and the bundle was nowhere to be found."""
+    me, chosen = tmp_path / "me", tmp_path / "me" / "New set"
+    chosen.mkdir(parents=True)
+    mac = FakeRunner(
+        on_path={"osascript": "/usr/bin/osascript", "open": "/usr/bin/open"},
+        responses={"osascript": Result(0, f"{chosen}/\n")},
+    )
+    assert library.runner.tools is not None
+    library.runner.tools.mac = mac
+    booth = server.Booth(
+        *(library.lib, library.runner, PORT, library.cfg), home=library.home, tilde=me
+    )
+    with TestClient(server.create(booth), base_url=ORIGIN) as client:
+        desk = Desk(client, booth, library)
+        assert "Chose New set." in desk.press("choose:to").text
+        ((window, _),) = mac.calls
+        assert window[0] == "osascript" and window[-1] == str(me)  # it opens where they are
+        assert desk.form()["to"] == "~/New set"
+        assert not desk.finalized(cover_from="none").failed
+        (made,) = chosen.glob("*.zip")
+        assert f"{made.name} is in ~/New set" in words(desk.page())
+        client.post(desk.address, data={"do": "show"}, headers=HTMX)
+        assert mac.calls[-1] == (("open", "-R", str(made)), False)
+        opened = client.post(
+            f"/benchmarks/{TRACK}/renoise", data={"take": "renoise"}, headers=FROM_A_PAGE
+        )
+        assert "the demo's songs are made up" in words(opened.text)  # nothing says that it opened
+        mac.on_path.clear()
+        assert "Choose…" not in desk.page()  # a computer without such windows
+    assert desk.zips() == []  # none in the demo's own home, where nobody would look
+
+
 def test_without_the_macs_windows_a_path_is_typed(
     desk: Desk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -530,12 +567,12 @@ def test_a_release_is_made_beside_the_page_which_says_how_it_goes(
     assert whole.headers["HX-Reswap"] == "outerMorph"
     said = words(whole.text)
     assert "Finalized: Rain (Club master).zip" in said
-    assert "Rain (Club master).zip is in ~/Music/Releases" in said
+    assert "Rain (Club master).zip is in ~/Downloads" in said
     assert "48 kHz, 24-bit AIFF" in said and "Every CDJ since the first CDJ-2000" in said
     assert "Left out, not to be passed on: 4 recordings and 1 song." in said
     playlist = "Rain (Club master), private sounds.m3u8"
     assert f"The playlist beside it, {playlist} , says where they are." in said
-    assert (desk.library.home / "Music" / "Releases" / playlist).is_file()
+    assert (desk.library.home / "Downloads" / playlist).is_file()
     assert f'<a href="{PULL}" target="_blank" rel="noreferrer">' in whole.text
     (made,) = desk.zips()
     with zipfile.ZipFile(made) as packed:
@@ -642,7 +679,7 @@ def test_what_came_of_it_is_there_after_booth_starts_again(desk: Desk) -> None:
     again = server.create(live.booth(desk.library, PORT))
     with TestClient(again, base_url=ORIGIN) as client:
         page = client.get(ADDRESS).text
-        assert "is in ~/Music/Releases" in words(page)
+        assert "is in ~/Downloads" in words(page)
         assert forms_text(page, "finished-credits").strip() == "Mixed by nobody"
         whole = client.get(f"{ADDRESS}/progress/release")  # a page that was still open
         assert whole.headers["HX-Retarget"] == "#main"

@@ -1,11 +1,13 @@
 """What stands in for the tools of long work in the demo (spec/components/companion-app.md,
-REQ-APP-25, REQ-UX-03, REQ-UX-18): the pictures Setart draws, GitHub, rendering a take, and
-the Mac's windows.
+REQ-APP-25, REQ-UX-03, REQ-UX-18): the pictures Setart draws, GitHub, and rendering a take.
 
 Around them mph's own code runs: the facts a cover is drawn from, the text, the zip, and
-what is kept of it all. Nothing is fetched or offered, and nothing is written outside the
-demo's folder. Each step waits for ``pace``, so a person sees it happen and a test can
-look in between.
+what is kept of it all. Nothing is fetched or offered. Each step waits for ``pace``, so a
+person sees it happen and a test can look in between.
+
+A person who tries the demo is at a real computer (``mac``): its windows open, and what they
+finalize is saved where they say. In a test nobody is there, so somebody made up chooses, and
+nothing is written outside the demo's folder.
 """
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ HERE = {"osascript", "open", "ffmpeg", "git", "uv", "gh"}  # what the demo prete
 SIDE = 1400  # pixels of a cover at full size: the least that Bandcamp takes
 SMALL = 600
 OUTSIDE = "not delivered: the demo saves only in its own folder"
+WINDOWS = ("osascript", "open")  # what opens the Mac's own windows
+MADE_UP = "the demo's songs are made up, so there's nothing in them for Renoise to open"
 MIX_RATE = 44100
 
 
@@ -40,12 +44,20 @@ class Tools:
     home: Path
     render: Callable[[str, str], None]  # a benchmark's take, in full
     pace: Callable[[], object] = lambda: None  # what each long step waits for
+    mac: Runner | None = None  # the computer of the person who tries it, when there is one
     closes_windows: bool = False  # as a person who changes their mind
     signed_in: bool = True  # to GitHub
     breaks: str = ""  # why a take can't be rendered
 
+    def which(self, name: str) -> str | None:
+        if self.mac is not None and name in WINDOWS:
+            return self.mac.which(name)
+        return f"/demo/{name}" if name in HERE else None
+
     def run(self, runner: Runner, argv: Sequence[str]) -> Result:
         match argv[0]:
+            case "osascript" | "open" if self.mac is not None:
+                return self.mac.run(argv) if "-a" not in argv else Result(1, stderr=MADE_UP)
             case "osascript":
                 return self._window(kind=argv[5])
             case "git":
@@ -139,7 +151,7 @@ class Tools:
         aren't there, or the user's own file. The demo's audio is made into what a club player
         takes."""
         to = Path(asked["to"])
-        if not to.resolve().is_relative_to(self.root.resolve()):
+        if self.mac is None and not to.resolve().is_relative_to(self.root.resolve()):
             said(OUTSIDE)
             return Result(1)
         found, _ = score.variant_of(track, asked["variant"])

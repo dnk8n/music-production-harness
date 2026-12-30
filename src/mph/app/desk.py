@@ -21,4 +21,5 @@ class Desk:
     runner: Runner
     slow: Runner  # for a window that waits for its user
     jobs: Jobs
-    home: Path
+    home: Path  # where apps keep what they need, such as Renoise its tools
+    tilde: Path  # the folder that ~ stands for in a path that the user types

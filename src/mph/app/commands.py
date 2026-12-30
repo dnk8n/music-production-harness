@@ -77,9 +77,13 @@ def cmd_app(
         stack.callback(sock.close)
         if made_up:
             folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="booth-demo-")))
-            library = demo.make(folder, pace=partial(time.sleep, DEMO_PACE_S))
+            library = demo.make(folder, pace=partial(time.sleep, DEMO_PACE_S), mac=slow or runner)
             projects.use(library.settings)
-            state = server.Booth(library.lib, library.runner, port, library.cfg, home=library.home)
+            state = server.Booth(
+                *(library.lib, library.runner, port, library.cfg),
+                home=library.home,
+                tilde=Path.home(),  # whoever tries it finds what they finalize there
+            )
             data_dir, what = library.lib.data_dir, "a made-up library (--demo)"
         else:
             lib = views.Library(cfg.data_dir / db.FILENAME, cfg.data_dir)

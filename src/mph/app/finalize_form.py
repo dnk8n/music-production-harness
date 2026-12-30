@@ -208,12 +208,12 @@ def _choose(desk: Desk, found: Known, what: str) -> Went:
     kind, question = CHOICES[what]
     before = _path(desk, getattr(found.typed, what))
     try:
-        chosen = finder.choose(desk.slow, kind, question, before or desk.home)
+        chosen = finder.choose(desk.slow, kind, question, before or desk.tilde)
     except finder.FinderError as exc:
         return Went(str(exc), {what: str(exc)})
     if chosen is None:
         return Went("Nothing was chosen.")
-    now: dict[str, Any] = {what: finalize.home_as_tilde(desk.home, chosen)}
+    now: dict[str, Any] = {what: finalize.home_as_tilde(desk.tilde, chosen)}
     releases.save(desk.cfg.data_dir, found.id, replace(found.typed, **now))
     return Went(f"Chose {chosen.name}.")
 
@@ -237,7 +237,7 @@ def _path(desk: Desk, text: str) -> Path | None:
     """A path as people write it: a whole one, or one from ~. None for anything else."""
     path = Path(text.strip())
     if path.parts[:1] == ("~",):
-        path = desk.home.joinpath(*path.parts[1:])
+        path = desk.tilde.joinpath(*path.parts[1:])
     return path if path.is_absolute() else None
 
 
@@ -250,7 +250,7 @@ def _start(desk: Desk, found: Known, sent: Sent) -> Went:
     asked = delivery.Asked(
         found.id,
         found.variant,
-        to or desk.home,
+        to or desk.tilde,
         zipped=True,
         stems=typed.with_stems and not typed.own,
         own=_path(desk, typed.own),

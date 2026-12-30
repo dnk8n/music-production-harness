@@ -73,6 +73,7 @@ class Booth:
     slow: Runner | None = None  # for work that takes minutes; ``runner`` when there is none
     mph: Sequence[str] = ("mph",)  # what starts this very mph, for that work (REQ-APP-26)
     home: Path = field(default_factory=Path.home)
+    tilde: Path | None = None  # what ~ stands for, when it isn't ``home`` (the demo's is its own)
     decode_limit: int = audio.DECODE_CACHE_MB * 1024 * 1024
     decodes: audio.Decodes = field(init=False)
     desk: Desk = field(init=False)
@@ -81,7 +82,8 @@ class Booth:
         self.decodes = audio.Decodes(self.runner, self.decode_limit)
         slow = self.slow or self.runner
         jobs = Jobs(slow, self.mph)
-        self.desk = Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home)
+        tilde = self.tilde or self.home
+        self.desk = Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home, tilde)
 
 
 def page(template: str, view: Any, status: HTTPStatus = HTTPStatus.OK, **context: Any) -> Response:

@@ -142,14 +142,18 @@ def test_demo_serves_a_made_up_library_and_removes_it_after(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     fake, folders, pages = Fake(), list[Path](), list[str]()
+    mine = FakeRunner(on_path={"osascript": "/usr/bin/osascript"})
 
     def look(app: object) -> None:
         folders.append(projects.chosen().folders[0])
+        desk = app.app.state.booth.desk  # type: ignore[attr-defined]
+        assert desk.tilde == Path.home() != desk.home  # what is made there is found there
+        assert desk.runner.which("osascript") == "/usr/bin/osascript"  # its windows are real
         with TestClient(app, base_url="http://127.0.0.1:8765") as client:  # type: ignore[arg-type]
             pages.append(client.get("/projects").text)
 
     fake.on_serve = look
-    assert run(a_config(tmp_path), FakeRunner(), fake, made_up=True, open_page=False) == 0
+    assert run(a_config(tmp_path), mine, fake, made_up=True, open_page=False) == 0
     assert "Demo drums" in pages[0]
     assert "showing a made-up library (--demo)" in capsys.readouterr().out
     assert not folders[0].exists()  # gone with its temporary folder

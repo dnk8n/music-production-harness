@@ -7,7 +7,8 @@ benchmark only "another branch" rendered. Everything is made up, the audio
 included, and lives under that folder, so the demo never reads or writes the
 real catalogue, data folder or sources. Its runner only pretends: Renoise
 "opens" a song, a take's stems are made up like the rest, and what a release
-needs is stood in for (``demo_release``).
+needs is stood in for (``demo_release``), but for the windows of a person who
+tries it.
 """
 
 from __future__ import annotations
@@ -30,11 +31,11 @@ from typing import Any
 
 from mph import config, jpeg, xrns
 from mph.app import views
-from mph.app.demo_release import HERE, Tools
+from mph.app.demo_release import Tools
 from mph.bench import feedback, projects, releases, render, score
 from mph.bench.kit import OWN
 from mph.catalogue import db, provenance
-from mph.proc import Result
+from mph.proc import Result, Runner
 from mph.renoise import bridge
 
 RATE = 22050  # the demo's audio: small, and plays everywhere
@@ -95,7 +96,7 @@ class DemoRunner:
         return self.tools.follow(self, argv, said) if self.tools else Result(0)
 
     def which(self, name: str) -> str | None:
-        return f"/demo/{name}" if self.tools and name in HERE else None
+        return self.tools.which(name) if self.tools else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -538,13 +539,15 @@ def make(
     benchmarks: int = 0,
     sounds: int = 0,
     pace: Callable[[], object] = lambda: None,
+    mac: Runner | None = None,
 ) -> Demo:
     """Write the demo library into ``root``, an empty folder. ``benchmarks`` and
     ``sounds`` add made-up extras, to time the views with a big library
-    (REQ-APP-15), and long work waits for ``pace`` between its steps. Call
-    ``projects.use(demo.settings)`` to serve it."""
+    (REQ-APP-15), long work waits for ``pace`` between its steps, and ``mac`` opens
+    the windows of the person who tries it. Call ``projects.use(demo.settings)`` to
+    serve it."""
     root.mkdir(parents=True, exist_ok=True)
-    made = opened(root, pace)
+    made = opened(root, pace, mac)
     lib, settings = made.lib, made.settings
     with lib.connect() as conn:
         kit = _sounds(root, conn)
@@ -553,7 +556,7 @@ def make(
         conn.commit()
     _drums(root / "projects" / "demo-drums", lib.renders, kit)
     _track(root / "projects" / "demo-track", lib.renders, kit | cut)
-    earlier = releases.Release({"label": "Demo Records"}, to="~/Music/Releases")
+    earlier = releases.Release({"label": "Demo Records"}, to="~/Downloads")
     releases.save(lib.data_dir, "BM-DEMOY-01", earlier)  # what the next one starts with
     _elsewhere(lib.renders, kit)
     _many(root / "projects" / "demo-many", lib.renders, kit, benchmarks)
@@ -570,7 +573,9 @@ def make(
     return made
 
 
-def opened(root: Path, pace: Callable[[], object] = lambda: None) -> Demo:
+def opened(
+    root: Path, pace: Callable[[], object] = lambda: None, mac: Runner | None = None
+) -> Demo:
     """The demo library ``make`` wrote into ``root``, or a copy of it: its
     projects are the only ones on, Dean's examples stay off, and its sounds
     are the ones in ``root``, wherever it was made."""
@@ -583,7 +588,7 @@ def opened(root: Path, pace: Callable[[], object] = lambda: None) -> Demo:
         root,
         library,
         projects.Settings(examples=False, folders=(root / "projects",), root=root / "no-examples"),
-        DemoRunner(Tools(root, cfg, home, partial(_in_full, cfg, home), pace)),
+        DemoRunner(Tools(root, cfg, home, partial(_in_full, cfg, home), pace, mac)),
         cfg,
         home,
     )

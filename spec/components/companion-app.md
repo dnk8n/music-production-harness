@@ -751,9 +751,19 @@ projects, takes with renders and reports, ratings and ideas, and a fake
 renderer and Renoise. The tests, the Components view and the pictures in the
 docs use it. It never reads or writes the real catalogue, data folder or
 sources.
+
+What it says is so. A person who tries it has their own computer's windows to
+choose in and to see a file in, and a track that they finalize is saved where
+they say, for them to keep. What isn't real says so: Renoise has nothing to
+open in a made-up song, and the pull request it "opened" is at `example.org`.
+Only the tests have somebody made up who chooses, and a home folder of the
+demo's own.
 - **Why:** journeys need the same known data every run, and pictures for the
   docs must never show Dean's own files or ratings (the `cloud-checks`
-  skill). A new user can see the app before scanning a library.
+  skill). A new user can see the app before scanning a library. Dean reviewed
+  Finalize in the demo (2026-12-30): "the finder window not opening", and "the
+  bundle was no where to be found despite saying it was done". It was in the
+  demo's own home folder, which goes when the demo stops.
 - **Verify:** test
 
 ## When this is built

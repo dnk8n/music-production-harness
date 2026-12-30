@@ -595,7 +595,7 @@ def _result(desk: Desk, found: Known) -> Result | None:
     path = Path(done.path)
     return Result(
         path.name,
-        home_as_tilde(desk.home, path.parent),
+        home_as_tilde(desk.tilde, path.parent),
         views.when(done.at, desk.lib.tz),
         done.at,
         done.sound,

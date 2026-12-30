@@ -524,11 +524,18 @@ def test_a_save_says_how_it_went_and_nothing_moves(page: Page) -> None:
 
 
 def come_back(page: Page) -> None:
-    """Leave Booth's window and come back, and wait until it has looked again."""
+    """Leave Booth's window and come back, and wait until it has looked again. While a look is
+    on its way Booth starts no other, and Firefox has a page look as it opens, by a focus of its
+    own (CI, 2026-12-30). So one from before is waited for, and then this comes back again."""
     page.evaluate(
         """() => new Promise((done) => {
-             document.addEventListener('htmx:finally:request', () => done(), {once: true});
-             document.dispatchEvent(new Event('visibilitychange')); })"""
+             let look = null;
+             const comeBack = () => document.dispatchEvent(new Event('visibilitychange'));
+             document.addEventListener('htmx:before:request', (e) => { look ??= e.detail.ctx; });
+             document.addEventListener('htmx:finally:request', (e) => {
+               if (e.detail.ctx === look) done();
+               else if (!look) setTimeout(comeBack); });
+             comeBack(); })"""
     )
 
 

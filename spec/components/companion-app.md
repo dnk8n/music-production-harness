@@ -760,8 +760,14 @@ sources.
 
 What it says is so. A person who tries it has their own computer's windows to
 choose in and to see a file in, and a track that they finalize is saved where
-they say, for them to keep. What isn't real says so: Renoise has nothing to
-open in a made-up song, and the pull request it "opened" is at `example.org`.
+they say, for them to keep. So the files hold up in their hands:
+- The cover beside a release is the one in its audio file's tags. The person's
+  own ffmpeg makes it smaller. Without one, the demo draws its own pictures
+  again at that size, and says that it can't read any other.
+- A take's Renoise song is a small real one, with the demo's sounds and notes
+  in it. Renoise opens it, from Booth too, and plays it as the take sounds.
+
+What isn't real says so: the pull request it "opened" is at `example.org`.
 Only the tests have somebody made up who chooses, and a home folder of the
 demo's own.
 - **Why:** journeys need the same known data every run, and pictures for the
@@ -769,7 +775,11 @@ demo's own.
   skill). A new user can see the app before scanning a library. Dean reviewed
   Finalize in the demo (2026-12-30): "the finder window not opening", and "the
   bundle was no where to be found despite saying it was done". It was in the
-  demo's own home folder, which goes when the demo stops.
+  demo's own home folder, which goes when the demo stops. Once the bundle was
+  Dean's to open, what had stood in for its parts showed: "The incorrect cover
+  art makes it into the track metadata", and "when I try open the renoise
+  project it crashes Renoise". The tag had another made-up picture, and the
+  song had no pattern in it.
 - **Verify:** test
 
 ## When this is built

@@ -5,10 +5,10 @@ library for `mph app --demo`, the tests and the pictures in the docs.
 with reports and audio, sounds in a catalogue, ratings and ideas, and one
 benchmark only "another branch" rendered. Everything is made up, the audio
 included, and lives under that folder, so the demo never reads or writes the
-real catalogue, data folder or sources. Its runner only pretends: Renoise
-"opens" a song, a take's stems are made up like the rest, and what a release
-needs is stood in for (``demo_release``), but for the windows of a person who
-tries it.
+real catalogue, data folder or sources. Its runner only pretends: a take's
+stems are made up like the rest, and what a release needs is stood in for
+(``demo_release``), but for the tools of a person who tries it. A take's song is
+a small one that Renoise opens (``demo_song``).
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ from __future__ import annotations
 import array
 import functools
 import hashlib
+import io
 import json
 import math
 import random
 import sqlite3
 import wave
-import zipfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
@@ -29,8 +29,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from mph import config, jpeg, xrns
-from mph.app import views
+from mph import config, jpeg
+from mph.app import demo_song, views
 from mph.app.demo_release import Tools
 from mph.bench import feedback, projects, releases, render, score
 from mph.bench.kit import OWN
@@ -65,6 +65,7 @@ GRIDS = {  # what each voice plays in a bar (REQ-BEN-01)
 }
 ROLES = {"kick": "kick", "clap": "clap", "chh": "hat", "ohh": "hat_open", "rim": "rim"}
 VELOCITY = {"X": 1.0, "x": 0.8, "o": 0.8, "g": 0.45}
+HIT = 0.5  # the peak of a sound in the demo kit, of full scale
 CLAP = (300, 1800)  # a clap's hands: samples between them, and where its tail starts
 CUT = 0.2  # seconds of the open hat that the demo's track plays, cut out in mph
 MADE = ".made-up.json"  # beside a take's report: what it was made up from, to make it again
@@ -150,19 +151,34 @@ def _drum(voice: str, tone: float = 1.0) -> tuple[float, ...]:
     return tuple(out)
 
 
-def _wav(path: Path, samples: Sequence[float], peak: float | None = None) -> bytes:
-    """Write mono 16-bit audio, scaled to ``peak`` if given; the file's bytes."""
-    scale = 1.0
-    if peak is not None:
-        scale = peak / (max((abs(s) for s in samples), default=0.0) or 1.0)
+def _loudest(samples: Sequence[float]) -> float:
+    return max((abs(s) for s in samples), default=0.0) or 1.0
+
+
+def _wave(samples: Sequence[float], peak: float | None = None) -> bytes:
+    """Mono 16-bit audio as a WAV file, scaled to ``peak`` if given."""
+    scale = 1.0 if peak is None else peak / _loudest(samples)
     pcm = array.array("h", (round(32767 * max(-1.0, min(1.0, scale * s))) for s in samples))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as out:
+    file = io.BytesIO()
+    with wave.open(file, "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(RATE)
         out.writeframes(pcm.tobytes())
-    return path.read_bytes()
+    return file.getvalue()
+
+
+def _wav(path: Path, samples: Sequence[float], peak: float | None = None) -> bytes:
+    """Writes such a file, and returns its bytes."""
+    data = _wave(samples, peak)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return data
+
+
+def _sample(voice: str) -> str:
+    """Where the demo kit has a voice's sound, in its folder."""
+    return f"Demo Kit/demo {ROLES[voice].replace('_', ' ')}.wav"
 
 
 def _sounds(root: Path, conn: sqlite3.Connection) -> dict[str, str]:
@@ -179,8 +195,8 @@ def _sounds(root: Path, conn: sqlite3.Connection) -> dict[str, str]:
     )
     found = {}
     for voice in GRIDS:
-        rel = f"Demo Kit/demo {ROLES[voice].replace('_', ' ')}.wav"
-        data = _wav(folder / rel, _drum(voice), 0.5)
+        rel = _sample(voice)
+        data = _wav(folder / rel, _drum(voice), HIT)
         digest = _add_sound(conn, rel, data, len(data) // 2 / RATE)
         conn.execute(
             "INSERT INTO tag (asset_hash, name, value, origin, confidence) "
@@ -195,7 +211,7 @@ def _cut(conn: sqlite3.Connection, data_dir: Path, digest: str) -> str:
     """The first part of a demo sound, as `mph catalogue derive` would have cut it out."""
     recipe = provenance.recipe("trim", {"start": 0.0, "end": CUT})
     made = data_dir / "cut.wav"
-    data = _wav(made, _drum("ohh")[: int(CUT * RATE)], 0.5)
+    data = _wav(made, _drum("ohh")[: int(CUT * RATE)], HIT)
     cut = _add_asset(conn, data, CUT, "derivative")
     kept = provenance.cache_path(data_dir, cut)
     kept.parent.mkdir(parents=True, exist_ok=True)
@@ -359,6 +375,19 @@ def _mix(
     return stems
 
 
+def _part(voice: str, take: Take, bars: int, gain: float, folder: Path) -> demo_song.Part:
+    """A voice in the Renoise song of a take that is rendered into ``folder``, as loud as
+    ``_mix`` makes it with ``gain``. In place of a plug-in it has the hit that the render keeps."""
+    came_from = folder.parents[3] / "sounds" / _sample(voice)
+    name = came_from.stem
+    if voice in take.plugged:
+        came_from, name = folder / feedback.made_sound(voice), f"{name}, for Surge XT"
+    marks = GRIDS[voice].split() * bars
+    hits = [0.0 if mark == "." else VELOCITY.get(mark, 0.8) for mark in marks]
+    hit = _drum(voice, take.tone)
+    return demo_song.Part(name, _wave(hit, HIT), came_from, gain * _loudest(hit) / HIT, hits)
+
+
 def _lufs(samples: Sequence[float]) -> float:
     """About the loudness of ``samples``: enough to tell takes apart."""
     power = sum(s * s for s in samples) / max(1, len(samples))
@@ -384,17 +413,16 @@ def _render(
     stems = _mix(voices, bars, bpm, take.tone, seconds)
     length = len(next(iter(stems.values())))
     master = [sum(part[i] for part in stems.values()) for i in range(length)]
-    peak = max((abs(s) for s in master), default=0.0) or 1.0
-    master = [take.loudness * s / peak for s in master]
+    gain = take.loudness / _loudest(master)
+    master = [gain * s for s in master]
     delivery = f"{benchmark_id}.wav"
     if not take.pruned:
         _wav(folder / delivery, master)
         for voice in alone:
-            part = [take.loudness * s / peak for s in stems[voice]]
-            _wav(folder / "stems" / f"{voice}.wav", part)
+            _wav(folder / "stems" / f"{voice}.wav", [gain * s for s in stems[voice]])
         for voice in voices:  # a synth's one-shot or a plug-in's hit, as a render keeps it
             if take.synths or voice in take.plugged:
-                _wav(folder / feedback.made_sound(voice), _drum(voice, take.tone), 0.5)
+                _wav(folder / feedback.made_sound(voice), _drum(voice, take.tone), HIT)
     files: dict[str, Any] = {
         "master": "master.wav",
         "stems": [f"stems/{v}.wav" for v in alone],
@@ -402,9 +430,8 @@ def _render(
     }
     if take.song:
         files["project"] = f"{benchmark_id}.xrns"
-        (folder / files["project"]).parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(folder / files["project"], "w") as song:
-            song.writestr(zipfile.ZipInfo(xrns.TEXT), "<RenoiseSong>made up</RenoiseSong>\n")
+        parts = [_part(voice, take, bars, gain, folder) for voice in voices]
+        demo_song.write(folder / files["project"], demo_song.Song(title, ARTIST, bpm, parts))
     report = {
         "id": benchmark_id,
         "title": title,
@@ -702,12 +729,12 @@ def _track(folder: Path, renders: Path, kit: Mapping[str, str]) -> None:
     text = path.read_text("utf-8")
     first_voice = text.index("\n[voices.")
     path.write_text(text[:first_voice] + "\n" + sections + text[first_voice:] + MASTER, "utf-8")
-    for block, bars, title in (
+    for block, bars, called in (
         ("BM-DEMOT-02", [9, 16], "Demo track, bars 9-16: the drop"),
         ("BM-DEMOT-01", [1, 8], "Demo track, bars 1-8: the intro"),
     ):
         (folder / f"{block}.toml").write_text(
-            f'id = "{block}"\ntitle = {_toml(title)}\n'
+            f'id = "{block}"\ntitle = {_toml(called)}\n'
             f'hear = "the same as the track, in these bars."\n'
             f'excerpt = {{ of = "BM-DEMOT-05", bars = {_toml(bars)} }}\n',
             "utf-8",

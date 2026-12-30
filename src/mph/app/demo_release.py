@@ -5,9 +5,9 @@ Around them mph's own code runs: the facts a cover is drawn from, the text, the 
 what is kept of it all. Nothing is fetched or offered. Each step waits for ``pace``, so a
 person sees it happen and a test can look in between.
 
-A person who tries the demo is at a real computer (``mac``): its windows open, and what they
-finalize is saved where they say. In a test nobody is there, so somebody made up chooses, and
-nothing is written outside the demo's folder.
+A person who tries the demo is at a real computer (``mac``): its windows and Renoise open, its
+ffmpeg makes the covers, and what they finalize is saved where they say. In a test nobody is
+there, so somebody made up chooses, and nothing is written outside the demo's folder.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ SIDE = 1400  # pixels of a cover at full size: the least that Bandcamp takes
 SMALL = 600
 OUTSIDE = "not delivered: the demo saves only in its own folder"
 WINDOWS = ("osascript", "open")  # what opens the Mac's own windows
-MADE_UP = "the demo's songs are made up, so there's nothing in them for Renoise to open"
+NO_FFMPEG = "this computer has no ffmpeg, and without it the demo reads only its own pictures"
 MIX_RATE = 44100
 
 
@@ -58,7 +58,7 @@ class Tools:
     def run(self, runner: Runner, argv: Sequence[str]) -> Result:
         match argv[0]:
             case "osascript" | "open" if self.mac is not None:
-                return self.mac.run(argv) if "-a" not in argv else Result(1, stderr=MADE_UP)
+                return self.mac.run(argv)
             case "osascript":
                 return self._window(kind=argv[5])
             case "git":
@@ -69,12 +69,14 @@ class Tools:
                 return Result(0)
 
     def capture(self, argv: Sequence[str]) -> Result:
-        """ffmpeg, which only has to make a cover smaller here."""
-        given = Path(argv[argv.index("-i") + 1])
-        if argv[0] != "ffmpeg" or jpeg.frame_of(given.read_bytes()) is None:
-            return Result(1, stderr="the demo reads only a JPEG, and its audio is WAV")
-        side = jpeg.SIDE if jpeg.SQUARE in argv else SMALL
-        return Result(0, data=picture(side, given.name))
+        """ffmpeg making a cover: the person's own, for any picture. Without it one of the
+        demo's pictures is drawn again at the size that a tag has."""
+        if self.mac is not None and self.mac.which("ffmpeg"):
+            return self.mac.capture(argv)
+        name = name_of(Path(argv[argv.index("-i") + 1]).read_bytes())
+        if name is None:
+            return Result(1, stderr=NO_FFMPEG)
+        return Result(0, data=picture(jpeg.SIDE if jpeg.SQUARE in argv else SIDE, name))
 
     def follow(self, runner: Runner, argv: Sequence[str], said: Callable[[str], None]) -> Result:
         """Setart drawing, or a command of mph's own (REQ-APP-26)."""
@@ -204,6 +206,7 @@ def _mix(file: Path) -> Path:
 
 BLOCK = 8  # pixels: a JPEG is made of squares of this size
 SQUARES = 6  # across a made-up picture
+SIGNED = b"made up by mph's demo: "  # in each picture, before its name
 PALETTES = (  # as brightness and two colour differences, each from -128 to 127
     ((60, -40, 20), (-60, 30, -10), (100, 0, 0)),
     ((40, 20, 60), (-80, 40, 10), (90, -20, 30)),
@@ -220,7 +223,8 @@ def picture(side: int, name: str) -> bytes:
     blocks = -(-side // BLOCK)
     at = [n * SQUARES // blocks for n in range(blocks)]
     rows = [_row([row[x] for x in at]) for row in grid]
-    parts = [_segment(0xDB, bytes([0, *[BLOCK] * 64]))]  # how finely it is measured: evenly
+    parts = [_segment(0xFE, SIGNED + name.encode())]
+    parts.append(_segment(0xDB, bytes([0, *[BLOCK] * 64])))  # how finely it is measured: evenly
     frame = struct.pack(">BHHB", 8, side, side, 3)
     parts.append(_segment(0xC0, frame + bytes([1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0])))
     parts.append(_segment(0xC4, bytes([0x00, 0, 0, 0, 9, *[0] * 12, *range(9)])))
@@ -229,6 +233,12 @@ def picture(side: int, name: str) -> bytes:
     parts.append(_segment(0xDA, bytes([3, 1, 0, 2, 0, 3, 0, 0, 63, 0])))
     scan = b"".join(rows[y] + bytes([0xFF, 0xD0 + n % 8]) for n, y in enumerate(at))
     return b"\xff\xd8" + b"".join(parts) + scan[:-2] + b"\xff\xd9"
+
+
+def name_of(data: bytes) -> str | None:
+    """Which of these pictures it is, so that it can be drawn again; None for any other."""
+    _, signed, rest = data.partition(SIGNED)
+    return rest[: rest.index(0xFF)].decode() if signed else None
 
 
 def _segment(marker: int, data: bytes) -> bytes:

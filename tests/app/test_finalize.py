@@ -18,13 +18,14 @@ import httpx2 as httpx
 import pytest
 from starlette.testclient import TestClient
 
-from mph import jpeg, m3u
+from mph import aiff, jpeg, m3u
 from mph.app import demo, server
-from mph.app.demo_release import OUTSIDE, PULL, Tools, picture
+from mph.app.demo_release import NO_FFMPEG, OUTSIDE, PULL, SIDE, Tools, picture
 from mph.app.jobs import Jobs, Key, Progress, Step
 from mph.bench import covers, delivery, releases
 from mph.catalogue import shares
 from mph.proc import Result
+from mph.renoise import bridge
 from tests.app import forms, live
 from tests.app.conftest import FROM_A_PAGE, ORIGIN, PORT
 from tests.fakes import FakeRunner
@@ -107,6 +108,16 @@ class Desk:
 
     def zips(self) -> list[Path]:
         return sorted(self.library.home.rglob("*.zip"))
+
+    def artwork(self) -> tuple[bytes, bytes]:
+        """The newest release's cover, as it is beside the audio and in the audio's tags."""
+        newest = max(self.zips(), key=lambda made: made.stat().st_mtime_ns)
+        with zipfile.ZipFile(newest) as packed:
+            (track,) = [n for n in packed.namelist() if n.endswith(".aiff")]
+            (beside,) = [n for n in packed.namelist() if n.endswith("Cover.jpg")]
+            tag = aiff.tag_of(Path(packed.extract(track, self.library.root / "unpacked")))
+            assert tag is not None
+            return packed.read(beside), tag.artwork
 
     def asked(self) -> tuple[str, ...]:
         """The words of the last `mph deliver`."""
@@ -604,6 +615,32 @@ def test_a_picture_of_ones_own_is_kept_and_shown_as_it_is_used(desk: Desk) -> No
     assert forms.filled(refused.text, "finalize")["title"] == "Kept"
 
 
+@pytest.mark.req("REQ-APP-25")
+@pytest.mark.req("REQ-MST-12")
+def test_the_cover_that_was_chosen_is_in_the_tags_too(desk: Desk) -> None:
+    """Dean, 2026-12-30: "The incorrect cover art makes it into the track metadata"."""
+    desk.with_covers()
+    assert not desk.finalized(cover="3").failed
+    assert desk.artwork() == (picture(SIDE, "3"), picture(jpeg.SIDE, "3"))
+    mine = picture(jpeg.SMALLEST, "mine")
+    desk.press("save", ("holiday.jpg", mine), cover_from="own")
+    assert not desk.finalized().failed
+    assert desk.artwork() == (mine, picture(jpeg.SIDE, "mine"))
+
+
+@pytest.mark.req("REQ-APP-25")
+def test_whoever_has_ffmpeg_can_use_any_picture_in_the_demo(desk: Desk) -> None:
+    made, theirs = picture(jpeg.SIDE, "by their ffmpeg"), ("holiday.png", b"\x89PNG")
+    mac = FakeRunner({"ffmpeg": "/usr/bin/ffmpeg"}, {"ffmpeg": Result(0, data=made)})
+    desk.tools.mac = mac
+    assert desk.press("save", theirs, cover_from="own").status_code == 200
+    assert (desk.folder / covers.GIVEN).read_bytes() == made
+    assert [call[0] for call, _ in mac.calls] == ["ffmpeg"]
+    mac.on_path.clear()
+    refused = desk.press("save", theirs, cover_from="own")
+    assert refused.status_code == 422 and NO_FFMPEG in words(refused.text)
+
+
 # --- where it goes ---------------------------------------------------------------------------
 
 
@@ -645,10 +682,9 @@ def test_whoever_tries_the_demo_has_their_own_windows_and_finds_what_they_made(
         assert f"{made.name} is in ~/New set" in words(desk.page())
         client.post(desk.address, data={"do": "show"}, headers=HTMX)
         assert mac.calls[-1] == (("open", "-R", str(made)), False)
-        opened = client.post(
-            f"/benchmarks/{TRACK}/renoise", data={"take": "renoise"}, headers=FROM_A_PAGE
-        )
-        assert "the demo's songs are made up" in words(opened.text)  # nothing says that it opened
+        client.post(f"/benchmarks/{TRACK}/renoise", data={"take": "renoise"}, headers=FROM_A_PAGE)
+        (*renoise, song), _ = mac.calls[-1]
+        assert renoise == ["open", "-a", bridge.APP] and zipfile.is_zipfile(song)
         mac.on_path.clear()
         assert "Choose…" not in desk.page()  # a computer without such windows
     assert desk.zips() == []  # none in the demo's own home, where nobody would look

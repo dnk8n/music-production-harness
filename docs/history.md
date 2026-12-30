@@ -555,6 +555,23 @@ piece at a time. Renoise and SuperCollider come first, then SunVox (#68, #92), a
 stays on macOS with Apple silicon, the architecture discussed if the web app limits it.
 Building it waits its turn (#114).
 
+## 2026-12-25: shorter command output for agents
+
+Before #49, Dean asked whether rtk, a popular tool that shortens what shell commands print
+before a coding agent reads it, suits the way agents work here, what else does the same,
+and for a trial (#119). Its source showed a hook that rewrites an agent's Bash commands,
+two local stores and telemetry that a build from source can't send. On this repo's own
+commands it shortened test runs, lint, pre-commit and `git status` by 67%, and gave a
+failing run of the whole suite in a ninth of the characters with every failure's reason,
+where the excerpt Claude Code keeps of the raw output had none. On diffs, commit messages
+and listings it cut what an agent may need, and on reading files it saved nothing. So a
+hook hands rtk only what it shortens well, wherever rtk is installed (REQ-PRC-09), and
+measuring it on real threads comes next
+([research/agent-output-tools.md](research/agent-output-tools.md)). On 2026-12-26 Dean
+chose to try it in cloud threads first: a cloud environment for this repo,
+music-production-harness, has rtk and the audio tools ready when a thread starts, and
+Dean's Mac follows once the numbers show it helps.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

@@ -487,6 +487,28 @@ it sounded.
   others muted, and a long release gets a longer slot (REQ-BEN-01,
   REQ-BEN-10).
 
+## A song written without Renoise
+
+Booth's demo has no Renoise to build its takes' songs, so
+`mph.app.demo_song` writes their `Song.xml` itself (REQ-APP-25). What
+Renoise 3.5.4 makes of such a file (Dean's Mac, 2026-12-30):
+
+- It fills in nearly everything that's left out with its own defaults
+  (hundreds of places in a small song), so write down what must not be a
+  default: an instrument's sample loads with cubic interpolation and a loop
+  that ends on its first frame unless the file says otherwise. It reads WAV
+  samples and saves them as FLAC.
+- It can't do without a mixer in each track (`TrackMixerDevice`, and the
+  master's `MasterTrackMixerDevice` with the song's BPM, lines and ticks):
+  without them it crashes as it opens the song. An empty song, which is
+  what the demo handed out before, crashes it the same way.
+- A crash leaves its trace in `~/Library/Logs/Renoise.log`, on the lines
+  that start with "CrashLog:", and no crash report from macOS. The next start
+  asks about a recovery (the mac-work skill says what to do first).
+
+Job 7 of renoise-check opens the demo's song and compares the copy Renoise
+keeps, so run it on the Mac after a change to `demo_song.py`.
+
 ## Dean's rule for takes
 
 Every benchmark gets a take per software, even one not used in practice,

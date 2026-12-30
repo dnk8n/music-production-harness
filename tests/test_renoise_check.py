@@ -158,7 +158,8 @@ class Renoise:
                 opened = next(bridge.scratch_dir(self.cfg).glob(f"renoise-check-*/{name}"))
                 copy = bridge.scratch_dir(self.cfg) / f"20261113-081500 {name}"
                 others = opened.parent.glob("demo/**/BM-DEMOT-05.xrns")
-                shutil.copyfile(next(others) if self.another else opened, copy)
+                another = self.another and name == "demo.xrns"
+                shutil.copyfile(next(others) if another else opened, copy)
                 result["kept"] = [{"from": str(opened), "to": str(copy)}]
             job.with_name(job.name.replace(".job.lua", ".result.json")).write_text(
                 json.dumps(result), "utf-8"
@@ -419,6 +420,25 @@ def test_the_check_fails_when_renoise_asks_or_keeps_nothing(
     already.open = True
     assert renoise_check.check(cfg, already.runner(), home, already.clock()) == 2
     assert "Renoise is open" in capsys.readouterr().out
+
+
+@pytest.mark.req("REQ-APP-25")
+@pytest.mark.req("REQ-ENG-08")
+def test_the_check_fails_when_renoise_cant_use_the_demos_song(
+    renoise_check: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # fmt: skip
+    for step in ("mixer", "plugins"):  # the steps before it have tests of their own
+        monkeypatch.setattr(renoise_check.Check, step, lambda *_: None)
+    cfg, home, _ = setup(tmp_path)
+    cant = {  # Dean's Renoise crashed on a song whose tracks had no mixers (2026-12-30)
+        Renoise(cfg, crashes=True): "went away when it opened the demo's song: it crashed",
+        Renoise(cfg, another=True): "didn't read the demo's song as mph wrote it",
+    }
+    for renoise, why in cant.items():
+        assert renoise_check.check(cfg, renoise.runner(), home, renoise.clock()) == 1
+        assert f"FAIL: Renoise {why}" in capsys.readouterr().out.splitlines()
+        assert renoise.opened == ["A.xrns", "demo.xrns"] and not renoise.open
 
 
 @pytest.mark.lua

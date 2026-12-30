@@ -113,13 +113,15 @@ doesn't count.
 - **Verify:** test
 
 ### REQ-RET-09: A release keeps its private files
-The playlist beside a release names the recordings, stems and song that stay on
-this computer (REQ-REL-12). Those that mph may delete are kept in the release's
+A release says where on this computer everything is that it excluded (REQ-REL-12).
+Private recordings, stems and songs that mph may delete are kept in the release's
 own folder, `data_dir/releases/<benchmark id>/private/<take>/<score hash>/`, so
 they outlive the render or the cache entry they came from. A stem or a sound is
 there as a hard link, a second name for the same bytes, which takes no room of
 its own until the first one goes, or as a copy on a disk without such links. A
-song is copied, since its user may go on changing the render's own.
+song is copied, since its user may go on changing the render's own. What isn't
+private is in the user's own copies and renders again, so it isn't kept, and
+neither are the stems of a release that has none.
 - Nothing deletes them by itself. `mph prune` lists those of a release that a
   newer release of the same take replaced, and keeps the newest
   `retention.keep_renders` of each take, or `--keep N`. It says how much the kept
@@ -129,7 +131,7 @@ song is copied, since its user may go on changing the render's own.
 - A take that renders again leaves them as they are: a stem that a release keeps
   loses its name in the render's folder first, so the render makes a new file.
 - **Why:** a finished render prunes the one before (REQ-RET-01), and with it
-  went the stems a release had left out of its zip. Dean asked for a list of
+  went the stems that a release had excluded. Dean asked for a list of
   "their final location" (2026-12-23), which has to be one that lasts. Acid
   clave's private stems are 3 GB, so they have to be on the list of what can go.
 - **Verify:** test (the files are there after a newer render has pruned their

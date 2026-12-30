@@ -9,6 +9,7 @@ import sys
 import textwrap
 from collections.abc import Callable
 from contextlib import closing
+from itertools import groupby
 from pathlib import Path
 
 from mph import secrets
@@ -295,7 +296,8 @@ def _provenance_action(
 
 
 def _shared(conn: sqlite3.Connection, args: argparse.Namespace) -> int:
-    """The sounds that are marked as the user's to share (REQ-CAT-13)."""
+    """The sounds that are marked as the user's to share (REQ-CAT-13), and what else went into
+    a release because they said that they may pass it on (REQ-REL-13)."""
     if args.agree or args.take_back:
         raise provenance.ProvenanceError("say which sound: `mph catalogue share REF`")
     found = shares.standing(conn)
@@ -303,6 +305,14 @@ def _shared(conn: sqlite3.Connection, args: argparse.Namespace) -> int:
         print(f"{one.digest[:SHOWN_HASH]}  since {one.agreed_at}  {_in_words(conn, one.digest)}")
     if not found:
         print("no sound is marked as yours to share; `mph catalogue share REF` marks one")
+    if passed := shares.passed(conn):
+        print("\nWhat you put into a release, saying that you may pass it on:")
+    for (at, release), together in groupby(passed, key=lambda each: (each.agreed_at, each.release)):
+        things = list(together)
+        print(f"\n{at}  {things[0].benchmark_id} [{things[0].take}]")
+        print(f"  {release or 'a release that was never saved'}")
+        for each in things:
+            print(f"    {each.thing.name}  {each.thing.what}")
     return 0
 
 

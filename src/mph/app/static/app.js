@@ -97,11 +97,12 @@ function switchTake(tab) {
 // --- forms and their drafts (REQ-APP-12) -----------------------------------------------
 
 // What a person fills in in a form, by the names of its fields: as it is now, or as the
-// page gave it. A file stays with the browser, and what is hidden is the page's own.
+// page gave it. A file stays with the browser, what is hidden is the page's own, and what
+// has to be said each time is never kept.
 const NOT_FILLED_IN = new Set(["hidden", "submit", "button", "reset", "file"]);
 
 function fieldsOf(form) {
-  return [...form.elements].filter((one) => one.name && !NOT_FILLED_IN.has(one.type));
+  return [...form.elements].filter((one) => one.name && !NOT_FILLED_IN.has(one.type) && !("eachTime" in one.dataset));
 }
 
 function valuesOf(form, asGiven = false) {
@@ -163,6 +164,7 @@ function restore(form) {
   const draft = draftOf(form);
   for (const [name, given] of Object.entries(valuesOf(form, true))) fill(form, name, String(draft[name] ?? given));
   explain(form);
+  tally(form);
   showUnsaved(form);
 }
 
@@ -213,6 +215,44 @@ function insertTime(button) {
   box.focus();
   box.setRangeText(`${gap}${clock(player().time)} `, start, end, "end");
   box.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+// --- what goes into a release (REQ-UX-18, REQ-REL-13) ----------------------------------
+
+// How many of each heading's things are in the bundle, as they are chosen, and the names of
+// the private ones among them, which stand with the words to confirm. Those words are for
+// what is named with them, so their tick goes when that changes.
+function tally(form) {
+  const table = form.querySelector("[data-contents]");
+  if (!table) return;
+  const version = form.elements.version?.value;
+  table.querySelector("[data-cover]")?.toggleAttribute("hidden", form.elements.cover_from?.value === "none");
+  const named = new Set();
+  for (const group of table.tBodies) {
+    const rows = [...group.querySelectorAll("[data-row]:not([hidden])")];
+    const there = rows.filter((row) => row.matches("[data-fixed], :has(input[value=in]:checked)"));
+    group.querySelector("[data-count]").textContent = `${there.length} of ${rows.length}`;
+    if ((group.dataset.only ?? version) !== version) continue;
+    for (const row of there) if ("private" in row.dataset) named.add(row.dataset.row);
+  }
+  const allow = form.querySelector("[data-allow]");
+  const changed = [...allow.querySelectorAll("[data-of]")].filter((one) => one.hidden === named.has(one.dataset.of));
+  for (const one of changed) one.hidden = !one.hidden;
+  allow.hidden = named.size === 0;
+  if (changed.length) for (const one of allow.querySelectorAll("[data-each-time]")) one.checked = false;
+}
+
+// A heading's button: all of its things in the bundle, all but the private ones, or none.
+function setAll(button) {
+  const group = button.closest("tbody");
+  for (const row of group.querySelectorAll("[data-row]")) {
+    const fine = "private" in row.dataset ? "out" : "in";
+    const one = row.querySelector(`input[value=${button.dataset.set === "fine" ? fine : button.dataset.set}]`);
+    if (one) one.checked = true;
+  }
+  tally(button.form);
+  keep(button.form);
+  say(group.querySelector("summary").textContent);
 }
 
 // --- open sections (REQ-APP-12) --------------------------------------------------------
@@ -289,9 +329,8 @@ async function copy(button) {
     await navigator.clipboard.writeText(words);
     say(`Copied: ${name}`);
   } catch {
-    const code = button.parentElement.querySelector("code");
     if (box) box.select();
-    else if (code) getSelection().selectAllChildren(code);
+    else getSelection().selectAllChildren(button.parentElement.querySelector("code") ?? button.parentElement);
     say("Couldn't copy it, so it is selected: press ⌘C.");
   }
 }
@@ -356,6 +395,7 @@ document.addEventListener("click", (event) => {
   else if ((found = hit("[data-copy], [data-copy-from]"))) copy(found);
   else if ((found = hit("[data-insert-time]"))) insertTime(found);
   else if ((found = hit("[data-discard]"))) discard(found.form);
+  else if ((found = hit("[data-set]"))) setAll(found);
   else if (hit("[data-shortcuts]")) document.getElementById("shortcuts")?.showModal();
   else if ((found = hit("a[data-save]")) && window.showSaveFilePicker) {
     event.preventDefault();
@@ -367,6 +407,7 @@ function onForm(event) {
   const form = event.target.closest?.("form[data-draft]");
   if (!form) return;
   if (event.target.name === "stars" || event.target.name === "status") explain(form);
+  if (event.target.type === "radio") tally(form);
   keep(form);
 }
 
@@ -495,6 +536,7 @@ document.addEventListener("htmx:finally:request", (event) => {
   form.removeAttribute?.("aria-busy");
   pressed?.removeAttribute("data-pressed");
   if (!form.isConnected || !sent.has(event.detail.ctx)) return;
+  for (const one of form.querySelectorAll("[data-each-time]")) one.checked = one.defaultChecked;
   const wrong = form.querySelector(".problem a[href^='#']");
   if (wrong) goTo(wrong.hash.slice(1));
   else if (pressed?.dataset.shows) document.getElementById(pressed.dataset.shows)?.scrollIntoView({ block: "nearest" });

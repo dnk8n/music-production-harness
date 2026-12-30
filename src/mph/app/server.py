@@ -40,11 +40,11 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from mph import __version__
+from mph import __version__, m3u
 from mph.app import audio, components, finalize, finalize_form, guard, pages, stems, views
 from mph.app.desk import Desk
 from mph.app.jobs import Jobs
-from mph.bench import feedback, projects, ratings, releases, score
+from mph.bench import delivery, feedback, projects, ratings, releases, score
 from mph.bench.storedzip import Sink
 from mph.catalogue import provenance
 from mph.config import Config
@@ -431,6 +431,20 @@ async def finalize_progress(request: Request) -> Response:
     return _instead(await _finalize_view(desk, track, take, went))
 
 
+async def finalize_playlist(request: Request) -> Response:
+    """The audio that the track's last release left out, for a player (REQ-REL-12)."""
+    found = await _finalizing(request)
+    if isinstance(found, Response):
+        return found
+    desk, track, _ = found
+    done = await run_in_threadpool(delivery.last_delivery, desk.cfg.data_dir, track.id)
+    text = await run_in_threadpool(delivery.playlist, done) if done else ""
+    if done is None or not text:
+        why = "Its last release left out no audio that is still on this computer."
+        return problem_page(HTTPStatus.NOT_FOUND, "No playlist", why)
+    return Response(text, media_type=m3u.MIME, headers=saved_as(finalize.playlist_name(done)))
+
+
 async def finalize_cover(request: Request) -> Response:
     """A cover to choose from, or the user's own picture."""
     found = await _finalizing(request)
@@ -730,6 +744,7 @@ def create(state: Booth) -> App:
         Route("/benchmarks/{benchmark_id}/finalize", finalize_act, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/finalize/progress/{kind}", finalize_progress),
         Route("/benchmarks/{benchmark_id}/finalize/covers/{name}", finalize_cover),
+        Route("/benchmarks/{benchmark_id}/finalize/playlist", finalize_playlist),
         Route("/search", search_page),
         Route("/components", components_page, methods=["GET", "POST"]),
         Route("/components/tone.wav", tone),

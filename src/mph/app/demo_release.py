@@ -22,6 +22,7 @@ from pathlib import Path
 
 from mph import jpeg
 from mph.bench import covers, delivery, feedback, own, releases, score
+from mph.bench.delivery import Asked
 from mph.config import Config
 from mph.proc import Result, Runner
 
@@ -79,20 +80,20 @@ class Tools:
         """Setart drawing, or a command of mph's own (REQ-APP-26)."""
         if argv[0] == "uv":
             return self._setart(argv, said)
-        do, *words = argv[argv.index("mph") + 1 :]
-        if do == "bench":
-            return self._render(words[1], dict(_option(word) for word in words[2:]), said)
-        benchmark_id, *options = words
-        asked = dict(_option(word) for word in options)
-        found = releases.whole_track(benchmark_id)
+        from mph import cli  # noqa: PLC0415 - which has Booth among its commands
+
+        asked = cli.build_parser().parse_args(argv[argv.index("mph") + 1 :])
+        if asked.command == "bench":
+            return self._render(asked.ids[0], asked.variant[0], said)
+        found = releases.whole_track(asked.id)
         self.pace()
-        if do == "deliver":
-            return self._deliver(runner, found, asked, said)
-        if "offer" in asked:
+        if asked.command == "deliver":
+            return self._deliver(runner, found, delivery.asked_for(asked), said)
+        if asked.offer:
             offered = covers.offer(self.cfg, runner, found, said)
             said(f"offered: {offered.url}" if offered.url else f"not offered: {offered.why}")
             return Result(1 if offered.failed else 0)
-        covers.choices(self.cfg, runner, found, int(asked["from"]), said)
+        covers.choices(self.cfg, runner, found, asked.start, said)
         return Result(0)
 
     # --- Setart, git and GitHub --------------------------------------------------------------
@@ -124,63 +125,52 @@ class Tools:
 
     # --- a render ---------------------------------------------------------------------------------
 
-    def _render(
-        self, benchmark_id: str, asked: dict[str, str], said: Callable[[str], None]
-    ) -> Result:
+    def _render(self, benchmark_id: str, take: str, said: Callable[[str], None]) -> Result:
         """`mph bench render ID --variant=TAKE --stems`."""
-        name = f"{benchmark_id} [{asked['variant']}]"
+        name = f"{benchmark_id} [{take}]"
         said(f"{name}: rendering, never rendered with its stems")
         self.pace()
         if self.breaks:
             said(f"{name}: {self.breaks}")
             return Result(1)
-        self.render(benchmark_id, asked["variant"])
+        self.render(benchmark_id, take)
         said(f"{name}: pass")
         return Result(0)
 
     # --- the release ------------------------------------------------------------------------------
 
     def _deliver(
-        self,
-        runner: Runner,
-        track: score.Score,
-        asked: dict[str, str],
-        said: Callable[[str], None],
+        self, runner: Runner, track: score.Score, asked: Asked, said: Callable[[str], None]
     ) -> Result:
-        """Hands over the render there is, made in full when its stems are asked for and
+        """Hands over the render there is, made in full when a stem is asked for and they
         aren't there, or the user's own file. The demo's audio is made into what a club player
         takes."""
-        to = Path(asked["to"])
-        if self.mac is None and not to.resolve().is_relative_to(self.root.resolve()):
+        if self.mac is None and not asked.to.resolve().is_relative_to(self.root.resolve()):
             said(OUTSIDE)
             return Result(1)
-        found, _ = score.variant_of(track, asked["variant"])
+        found, _ = score.variant_of(track, asked.variant)
         renders = self.cfg.data_dir / "renders"
-        report = feedback.latest(renders, track.id, asked["variant"])
+        report = feedback.latest(renders, track.id, asked.variant)
         file = report and feedback.delivered(renders, report)
         if not report or not file:
             said("not delivered: the demo renders nothing, and this take has no render")
             return Result(1)
-        if "stems" in asked and not (
-            report["files"]["stems"] and feedback.has_stems(renders, report)
-        ):
-            self._render(track.id, asked, said)
-            report = feedback.latest(renders, track.id, asked["variant"]) or report
-        said(f"{track.id} [{asked['variant']}]: every check passes")
+        there = report["files"]["stems"] and feedback.has_stems(renders, report)
+        if asked.stems and not there:
+            self._render(track.id, asked.variant, said)
+            report = feedback.latest(renders, track.id, asked.variant) or report
+        said(f"{track.id} [{asked.variant}]: every check passes")
         self.pace()
-        mine, song = (Path(asked[k]) if k in asked else None for k in ("own", "project-file"))
-        want = delivery.Asked(
-            *(track.id, asked["variant"], to),
-            zipped=True,
-            stems="stems" in asked,
-            own=mine,
-            project_file=song,
-        )
         with tempfile.TemporaryDirectory(prefix="booth-demo-") as folder:
             work = Path(folder)
-            aiff = own.finished(mine or file, work / "own.aiff", self.cfg.audio)
-            take = delivery.Take(found, report, file.parent, aiff.file, aiff if mine else None)
-            done, _ = delivery.hand_over(self.cfg, runner, want, take, work=work, say=said)
+            aiff = own.finished(asked.own or file, work / "own.aiff", self.cfg.audio)
+            mine = aiff if asked.own else None
+            take = delivery.Take(found, report, file.parent, aiff.file, mine)
+            try:
+                done, _ = delivery.hand_over(self.cfg, runner, asked, take, work=work, say=said)
+            except delivery.NotDeliveredError as exc:
+                said(f"not delivered: {exc}")
+                return Result(1)
         said(f"delivered {done.path}")
         return Result(delivery.UNSAFE if done.unsafe else 0)
 
@@ -196,11 +186,6 @@ class Tools:
         if kind == "folder":
             return Result(0, stdout=f"{music}/\n")
         return Result(0, stdout=f"{_mix(music / 'my own mix.wav')}\n")
-
-
-def _option(word: str) -> tuple[str, str]:
-    name, _, value = word.removeprefix("--").partition("=")
-    return name, value
 
 
 def _mix(file: Path) -> Path:

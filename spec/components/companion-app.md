@@ -611,28 +611,34 @@ Built with #79's knobs (its slice 6).
 5. "On Bandcamp" holds the text for the page, as mph wrote it (REQ-REL-02), to change or to
    go back to, and Bandcamp's tags and credits.
 6. "What to export" says which version: mph's own render or a file the user finished
-   (REQ-REL-10), and into which folder. "With its stems" is off to start with, and says how
-   many of them go into the zip, how many can't (REQ-REL-11), and whether they have to be
-   rendered first. On a Mac, "Choose" opens the system's own window for a folder or a file,
-   at once and in front of the browser, one that fills the screen too, and the page says to
-   choose there.
-7. "What stays on this computer" lists the recordings that the release leaves out, each with
-   what it plays, its maker, its licence and its page, and says that a playlist beside the
-   zip names them (REQ-REL-12). Below them stand the sounds it plays that were edited in
-   mph, with what was done to each. One can be marked there as the user's to share, once they
-   agree to the terms, and have its mark taken back (REQ-CAT-13). A track whose sounds may
-   all be passed on hasn't got this part.
-8. "Finalize" saves the form and starts. A field that can't be used is named beside it and
-   gets the focus, and nothing starts. While it runs the page says what mph is doing, also
-   after it is closed and opened again, and a second release waits its turn.
-9. When it is done the page shows where the zip is, with "Show in Finder"; how many
-   recordings and stems stay on this computer, and the playlist that names them; the text,
-   the tags and the credits, each with "Copy"; what a club player would refuse, if anything;
-   and the pull request to Setart, or why there is none.
+   (REQ-REL-10).
+7. "What goes into the bundle" is one table with a row for everything that the release can
+   hold (REQ-REL-11), under a heading for each group: the track, what made it, stems and
+   recordings. A row says what the thing is, what it plays or has inside, and whose it
+   is with its licence and page, and is either "In the bundle" or "Excluded". A heading says
+   how many of its rows are in, folds them away, and has buttons for all, none, or all that
+   isn't private. A take that was never rendered has one row for its stems, and says that
+   the rest is listed once it is. The table says when stems have to be rendered first. As
+   soon as something private is put in, the words to confirm stand under the table with a box
+   to tick (REQ-REL-13).
+8. "Save it in" says into which folder. On a Mac, "Choose" opens the system's own window for
+   a folder or a file, at once and in front of the browser, one that fills the screen too,
+   and the page says to choose there. "Finalize" saves the form and starts. A field that
+   can't be used is named beside it and gets the focus, and nothing starts. While it runs the
+   page says what mph is doing, also after it is closed and opened again, and a second
+   release waits its turn.
+9. When it is done the page shows where the zip is, with "Show in Finder"; the text, the tags
+   and the credits, each with "Copy"; what a club player would refuse, if anything; the pull
+   request to Setart, or why there is none; and "Excluded from the bundle", a table of all
+   that isn't in it (REQ-REL-12): what each thing is, its licence and where it is. Every cell
+   has "Copy", every place "Show in Finder", and with audio among them there is a button to
+   download the playlist. What went in on the user's word is named, with when they gave it.
 - **Why:** Dean, 2026-12-23: build it "into Booth app as part of a finalization workflow (an
   extended workflow to the shorter export a copy)": "A user at any point in the process can
   export a copy of the full project 'finalized' and it takes them to a form where they can
-  enter all appropriate tags fit for a DJ".
+  enter all appropriate tags fit for a DJ". The table is how Dean asked to see it
+  (2026-12-30, REQ-REL-11): before that the stems, the recordings and the sounds to share each
+  had a part of their own.
 - **Verify:** test
 
 ## API

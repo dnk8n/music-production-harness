@@ -23,3 +23,16 @@ class Desk:
     jobs: Jobs
     home: Path  # where apps keep what they need, such as Renoise its tools
     tilde: Path  # the folder that ~ stands for in a path that the user types
+
+    def path(self, text: str) -> Path | None:
+        """A path as people write it: a whole one, or one from ~. None for anything else."""
+        path = Path(text.strip())
+        if path.parts[:1] == ("~",):
+            path = self.tilde.joinpath(*path.parts[1:])
+        return path if path.is_absolute() else None
+
+    def written(self, path: Path) -> str:
+        """A path as people write it."""
+        if not path.is_relative_to(self.tilde):
+            return str(path)
+        return "/".join(("~", *path.relative_to(self.tilde).parts))

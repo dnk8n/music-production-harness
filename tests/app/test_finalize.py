@@ -11,18 +11,18 @@ import time
 import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
-from html import unescape
+from html import escape, unescape
 from pathlib import Path
 
 import httpx2 as httpx
 import pytest
 from starlette.testclient import TestClient
 
-from mph import jpeg
+from mph import jpeg, m3u
 from mph.app import demo, server
 from mph.app.demo_release import OUTSIDE, PULL, Tools, picture
 from mph.app.jobs import Jobs, Key, Progress, Step
-from mph.bench import covers, releases
+from mph.bench import covers, delivery, releases
 from mph.catalogue import shares
 from mph.proc import Result
 from tests.app import forms, live
@@ -120,6 +120,17 @@ class Desk:
         (folder / "report.json").write_text(json.dumps(report), "utf-8")
         shutil.rmtree(folder / "stems")
 
+    def word(self, page: str = "") -> str:
+        """What the box to confirm stands for, on a page or on the one there is now."""
+        (found,) = re.findall(r'name="allowed" value="(\w+)"', page or self.page())
+        return str(found)
+
+    def edited(self) -> str:
+        """The hash of the one sound in the track that was edited in mph."""
+        (file,) = (self.library.lib.renders / TRACK).glob("*/report.json")
+        kit = json.loads(file.read_text("utf-8"))["kit"]
+        return next(str(entry["hash"]) for entry in kit if entry["voice"] == "ohh")
+
 
 @pytest.fixture
 def desk(client: TestClient, booth: server.Booth, library: demo.Demo) -> Desk:
@@ -137,7 +148,7 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
     assert found["label"] == "Demo Records" and found["to"] == "~/Downloads"
     assert found["key"] == found["album"] == found["tags"] == ""
     assert (found["version"], found["offer"]) == ("render", "on")
-    assert "stems" not in found  # they are rendered only for someone who wants them
+    assert found["goes:stems/chh.wav"] == "out"  # rendered only for someone who wants them
     assert "cover_from" not in found  # it has to be said
     said = words(desk.page())
     for value in (
@@ -146,7 +157,6 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
         "Genre from [release] in its project",
         "Label as in your last release",
         "Year from the day it was rendered",
-        "With its stems (1 of its 4 parts, 1 MB unpacked; the rest play a recording)",
         "take renoise , or supercollider , synth-kit",
     ):
         assert value in said, value
@@ -190,68 +200,227 @@ def test_a_take_says_where_it_is_finalized(client: TestClient) -> None:
     assert link("/benchmarks/BM-DEMO-01") == []  # it isn't mastered
 
 
-@pytest.mark.req("REQ-REL-11")
-def test_what_stays_on_this_computer_is_said_before_a_release_is_made(desk: Desk) -> None:
-    section, _, edited = stays(desk.page()).partition("Edited in mph")
-    assert edited
-    assert "aren't to be passed on by themselves: 4 recordings, and the stems" in words(section)
-    assert [words(row).strip() for row in re.findall(r"<li>.*?</li>", section)] == [
-        "demo kick from Demo Kit Kick · own recording",
-        "demo clap from Demo Kit Clap · own recording",
-        "demo hat open from Demo Kit Open hats · 0 to 0.2 s of it · own recording",
-        "demo hat open from Demo Kit what mph made the sound of open hats from · own recording",
-    ]
-    desk.take = "supercollider"  # never rendered, so nobody knows yet
-    said = words(desk.page())
-    assert "The recordings it plays are listed here once it is rendered." in said
-    assert "With its stems (one for each part, but for those that play a recording)" in said
+# --- what goes into the bundle ---------------------------------------------------------------
+
+SONG = f"goes:{TRACK}.xrns"
+HATS, KICK = "goes:stems/chh.wav", "goes:stems/kick.wav"  # one plays a synth, one a recording
+RECORDED = "goes:samples/kick/demo kick.wav"
 
 
-def stays(page: str) -> str:
-    """The form's part that says what stays on this computer."""
-    start = page.index('<h2 id="stays-heading">')
-    return page[start : page.index("</section>", start)]
+@dataclass(frozen=True)
+class Row:
+    """A row of the table of what goes into a release."""
+
+    group: str
+    name: str  # of its choice in the form
+    only: str  # the version that it goes with, unless that is both
+    kind: str  # "private", "fixed", "cover" or ""
+    chosen: str  # "in", "out", or "" when there is nothing to choose
+    said: str
 
 
-@pytest.mark.req("REQ-CAT-13")
-def test_an_edited_sound_goes_into_the_zip_once_its_terms_are_agreed_to(desk: Desk) -> None:
-    def button(do: str) -> str:
-        """What the button of the one edited sound sends."""
-        (found,) = re.findall(rf'name="do" value="({do}:[0-9a-f]{{64}})"', stays(desk.page()))
-        return str(found)
+def table(page: str) -> dict[str, Row]:
+    """The rows of the form's table, by the names of their choices."""
+    start = page.index("data-contents>")
+    found: dict[str, Row] = {}
+    for only, body in re.findall(
+        r'<tbody(?: data-only="(\w+)")?>(.*?)</tbody>',
+        page[start : page.index("</table>", start)],
+        re.S,
+    ):
+        group = words(re.findall(r"<summary>(.*?)<span", body, re.S)[0]).strip()
+        for marks, row in re.findall(r"<tr (data-row=[^>]*)>(.*?)</tr>", body, re.S):
+            (name,) = re.findall(r'data-row="([^"]*)"', marks)
+            kind = "".join(re.findall(r" data-(private|fixed|cover)", marks))
+            chosen = "".join(re.findall(r'value="(in|out)" checked', row))
+            head = row.partition("</th>")[0]
+            found[unescape(name)] = Row(
+                group, unescape(name), only, kind, chosen, words(head).strip()
+            )
+    return found
 
-    section = stays(desk.page())
-    edited = "Edited in mph demo hat open from Demo Kit Open hats · 0 to 0.2 s of it"
-    assert f"{edited} · own recording Mine to share" in words(section)
-    assert shares.TERMS in words(section) and "Take it back" not in section
-    agreed = desk.press(button("share"), genre="Electro")
-    assert 'It goes into the zip: 0 to 0.2 s of "demo hat open" from Demo Kit.' in words(
-        agreed.text
-    )
-    assert desk.typed.said["genre"] == "Electro"  # as every button does, it saved the form
-    section = stays(agreed.text)
-    assert "by themselves: 3 recordings, and the stems" in words(section)
-    assert "Yours to share since" in words(section) and "I agree" not in section
-    assert "2 of its 4 parts" in words(agreed.text)
-    assert not desk.finalized(cover_from="none", stems="on").failed
-    (made,) = desk.zips()
+
+def bundle_of(made: Path) -> list[str]:
+    """The names of the files in a zip, without its folder's."""
     with zipfile.ZipFile(made) as whole:
-        inside = {name.partition("/")[2] for name in whole.namelist()}
-    assert {"stems/chh.wav", "stems/ohh.wav"} <= inside
-    assert [name.split("/")[1] for name in inside if name.startswith("samples/")] == ["ohh"]
+        return [name.partition("/")[2] for name in whole.namelist()]
 
-    back = desk.press(button("unshare"))
-    assert 'It stays out of the zip: 0 to 0.2 s of "demo hat open"' in words(back.text)
-    assert "by themselves: 4 recordings" in words(back.text) and "I agree" in back.text
+
+@pytest.mark.req("REQ-REL-11")
+def test_one_table_says_what_goes_into_the_bundle_and_what_doesnt(desk: Desk) -> None:
+    rows = table(desk.page())
+    groups = [
+        *("The track", "What it came from", "What made it", "Stems", "Recordings"),
+    ]
+    assert list(dict.fromkeys(row.group for row in rows.values())) == groups
+    render = {name: row for name, row in rows.items() if row.only != "own"}
+    fixed = {name for name, row in render.items() if row.kind == "fixed"}
+    assert fixed == {f"goes:{TITLE} (Club master).aiff", "goes:README.md"}
+    assert [name for name, row in render.items() if row.chosen == "in"] == [
+        *("goes:Bandcamp.md", "goes:Cover.jpg", "goes:master.wav"),
+        *("goes:sounds/", "goes:report.json", "goes:project/"),
+    ]
+    # Everything private starts out, and so do the stems.
+    out = [name for name, row in render.items() if row.chosen == "out"]
+    assert [name for name in out if render[name].kind != "private"] == [HATS]
+    assert {row.chosen for row in render.values() if row.kind == "private"} == {"out"}
+    assert [row.said for row in render.values() if row.group == "Recordings"] == [
+        "demo kick from Demo Kit private plays Kick · own recording",
+        "demo clap from Demo Kit private plays Clap · own recording",
+        "demo hat open, 0 to 0.2 s from Demo Kit private plays Open hats (ohh) · own recording",
+        "demo hat open from Demo Kit private what mph made the sound of Open hats (ohh) from ·"
+        " own recording",
+    ]
+    assert render[SONG].said.endswith("the Renoise song, which has 3 recordings inside")
+    assert render[KICK].said.endswith('has inside: "demo kick" from Demo Kit, own recording')
+    assert render[HATS].said == "Hats (chh) plays Surge XT"
+    # A version of the user's own has what it came from in place of what mph made of the take.
+    assert {row.group for row in rows.values() if row.only == "own"} == {"What it came from"}
+    made = {row.group for row in rows.values() if row.only == "render"}
+    assert made == {"What made it", "Stems"}
+
+
+@pytest.mark.req("REQ-REL-11")
+def test_a_take_that_was_never_rendered_says_what_is_listed_later(desk: Desk) -> None:
+    desk.take = "supercollider"
+    rows = table(desk.page())
+    stems = rows["goes:stems/"]
+    assert stems.said == "Its stems a stem for each voice that plays no recording"
+    assert (stems.kind, stems.chosen) == ("", "out") and "Recordings" not in desk.page()
+    said = words(desk.page())
+    assert "What made it and the recordings that it plays are listed here once it is" in said
+    desk.press("save", **{"goes:stems/": "in"})
+    assert desk.typed.with_stems and table(desk.page())["goes:stems/"].chosen == "in"
+    desk.take = "renoise"  # and there it is every stem that isn't private
+    rows = table(desk.page())
+    assert (rows[HATS].chosen, rows[KICK].chosen) == ("in", "out")
+
+
+@pytest.mark.req("REQ-REL-11")
+def test_what_is_chosen_goes_in_and_is_there_the_next_time(desk: Desk) -> None:
+    chosen = {HATS: "in", "goes:master.wav": "out", "goes:project/": "out"}
+    assert desk.press("save", **chosen).status_code == 200
+    kept = desk.typed
+    assert (kept.with_stems, kept.left_out) == (True, ("master.wav", "project/"))
+    rows = table(desk.page())
+    assert {name: rows[name].chosen for name in chosen} == chosen
+    assert not desk.finalized(cover_from="none").failed
+    asked = [word for word in desk.asked() if word.startswith(("--stems", "--in", "--ex"))]
+    assert asked == ["--stems", "--exclude=master.wav", "--exclude=project/"]
+    inside = bundle_of(*desk.zips())
+    assert "stems/chh.wav" in inside and "master.wav" not in inside
+    assert not [name for name in inside if name.startswith("project/")]
+    desk.press("save", **{**dict.fromkeys(chosen, "in"), HATS: "out"})
+    kept = desk.typed
+    assert (kept.with_stems, kept.left_out) == (False, ())  # as mph would have it
+
+
+@pytest.mark.req("REQ-REL-13")
+def test_something_private_goes_in_once_the_user_says_that_they_may_pass_it_on(desk: Desk) -> None:
+    page = desk.page()
+    assert re.search(r"<div class=\"allow\" data-allow hidden>", page)  # nothing to say yet
+    assert shares.WORD in words(page) and "allowed" not in desk.form()
+    answer = desk.press("finalize", cover_from="none", **{RECORDED: "in", KICK: "in"})
+    wanted = "Say that you may pass on what is private in it, or exclude that"
+    assert wanted in words(answer.text) and 'href="#finalize-allowed"' in answer.text
+    assert 'id="finalize-allowed-wrong"' in answer.text
+    assert desk.booth.desk.jobs.look(("release", TRACK)) is None and desk.zips() == []
+    # What is to be confirmed is named, and only that.
+    (box,) = re.findall(r'<div class="allow" data-allow>(.*?)</div>', answer.text, re.S)
+    named = [words(one).strip() for one in re.findall(r"<li [^>]*[^n]>(.*?)</li>", box)]
+    assert named == ["the stem of Kick", "demo kick"]
+
+    done = desk.finalized(allowed=desk.word(answer.text))
+    assert not done.failed, done.said
+    inside = bundle_of(*desk.zips())
+    assert {"stems/kick.wav", "samples/kick/demo kick.wav"} <= set(inside)
+    assert not [name for name in inside if name.startswith("samples/clap")]
+    assert [word for word in desk.asked() if word.startswith("--agree=")]
+    said = words(desk.page())
+    assert re.search(r"In it because you said, on .+, that you may pass it on: the stem of", said)
+    assert "that you may pass it on: the stem of Kick, demo kick." in said
+    with desk.library.lib.connect() as conn:
+        kept = shares.passed(conn)
+    assert {one.thing.name for one in kept} == {"stems/kick.wav", "samples/kick/demo kick.wav"}
+    assert {(one.benchmark_id, one.take, one.terms) for one in kept} == {
+        (TRACK, "renoise", shares.WORD)
+    }
+    assert {one.release for one in kept} == {str(desk.zips()[0])}
+
+
+@pytest.mark.req("REQ-REL-13")
+def test_every_release_asks_for_the_word_again(desk: Desk) -> None:
+    chosen = {RECORDED: "in", "cover_from": "none"}
+    assert not desk.finalized(**chosen, allowed=desk.word()).failed
+    form = desk.form()  # what goes in is as it was, and the tick isn't
+    assert form[RECORDED] == "in" and "allowed" not in form
+    assert "Before it can be finalized" in words(desk.press("finalize").text)
+    assert len(desk.zips()) == 1
+    desk.finalized(allowed=desk.word())
+    assert len(desk.zips()) == 2
+    with desk.library.lib.connect() as conn:
+        assert len({one.release for one in shares.passed(conn)}) == 2
+    assert not (desk.folder / releases.FILE).read_text("utf-8").count("allowed")
+
+
+@pytest.mark.req("REQ-REL-13")
+def test_a_word_is_for_what_the_page_showed(desk: Desk) -> None:
+    before = desk.word()
+    with desk.library.lib.connect() as conn:  # a sound is marked meanwhile: one thing fewer
+        shares.agree(conn, desk.edited())
+    answer = desk.press("finalize", cover_from="none", allowed=before, **{RECORDED: "in"})
+    assert "What is private in it has changed since you said so" in words(answer.text)
+    assert "allowed" not in forms.filled(answer.text, "finalize") and desk.zips() == []
+    # Nothing in it is private, so the box counts for nothing, and neither does an old word.
+    assert not desk.finalized(allowed=before, **{RECORDED: "out"}).failed
+    assert not [word for word in desk.asked() if word.startswith("--agree")]
+
+
+@pytest.mark.req("REQ-REL-13")
+def test_a_word_stays_while_something_else_keeps_a_release_from_starting(desk: Desk) -> None:
+    answer = desk.press("finalize", allowed=desk.word(), **{RECORDED: "in"})
+    assert "Say where its cover comes from" in words(answer.text)
+    assert "or exclude that" not in words(answer.text)
+    assert forms.filled(answer.text, "finalize")["allowed"] == desk.word()
+    assert "allowed" not in desk.form()  # but not on a page that is opened anew
 
 
 @pytest.mark.req("REQ-CAT-13")
-def test_a_sound_as_it_was_found_cant_be_marked_from_the_form(desk: Desk) -> None:
-    report = json.loads(next(desk.library.lib.renders.glob(f"{TRACK}/*/report.json")).read_text())
-    kick = next(entry["hash"] for entry in report["kit"] if entry["voice"] == "kick")
-    refused = desk.press(f"share:{kick}")
-    assert "is as it was found: only a sound that was edited in mph" in words(refused.text)
-    assert "by themselves: 4 recordings" in words(refused.text)
+@pytest.mark.req("REQ-REL-11")
+def test_a_sound_marked_as_ones_own_isnt_private_in_the_table(desk: Desk) -> None:
+    slap = next(name for name in table(desk.page()) if name.startswith("goes:samples/ohh/"))
+    with desk.library.lib.connect() as conn:
+        shares.agree(conn, desk.edited())
+    rows = table(desk.page())
+    assert (rows[slap].kind, rows[slap].chosen) == ("", "in")
+    assert (rows["goes:stems/ohh.wav"].kind, rows["goes:stems/ohh.wav"].chosen) == ("", "out")
+    assert rows["goes:samples/ohh/from/demo hat open.wav"].kind == "private"
+    assert not desk.finalized(cover_from="none").failed  # with nothing to say
+    inside = bundle_of(*desk.zips())
+    assert slap.removeprefix("goes:") in inside and "stems/ohh.wav" not in inside
+
+
+@pytest.mark.req("REQ-REL-10")
+@pytest.mark.req("REQ-REL-13")
+def test_a_version_of_ones_own_has_its_own_rows(desk: Desk) -> None:
+    song = desk.library.home / "Music" / f"{TRACK}.xrns"  # by the name of mph's own, too
+    song.parent.mkdir(parents=True)
+    with zipfile.ZipFile(song, "w") as made:
+        made.writestr("Song.xml", "<RenoiseSong/>")
+        made.writestr("SampleData/Instrument00 (kick)/Sample00.flac", "fLaC")
+    desk.press("choose:own", version="own")
+    came = f"came:{TRACK}.xrns"
+    page = desk.press("save", project_file=f"~/Music/{TRACK}.xrns").text
+    rows = table(page)
+    assert (rows[came].only, rows[came].kind, rows[came].chosen) == ("own", "private", "out")
+    assert rows[SONG].only == "render" and rows["came:started-from/"].chosen == "in"
+    answer = desk.press("finalize", cover_from="none", **{came: "in", SONG: "out"})
+    assert "Say that you may pass on what is private in it" in words(answer.text)
+    done = desk.finalized(allowed=desk.word())
+    assert not done.failed, done.said
+    inside = bundle_of(*desk.zips())
+    assert f"{TRACK}.xrns" in inside and "started-from/README.md" in inside
+    assert not [name for name in inside if name.startswith(("stems/", "sounds/"))]
 
 
 def test_a_sound_that_may_not_be_released_is_named_first(desk: Desk) -> None:
@@ -569,16 +738,14 @@ def test_a_release_is_made_beside_the_page_which_says_how_it_goes(
     assert "Finalized: Rain (Club master).zip" in said
     assert "Rain (Club master).zip is in ~/Downloads" in said
     assert "48 kHz, 24-bit AIFF" in said and "Every CDJ since the first CDJ-2000" in said
-    assert "Left out, not to be passed on: 4 recordings and 1 song." in said
-    playlist = "Rain (Club master), private sounds.m3u8"
-    assert f"The playlist beside it, {playlist} , says where they are." in said
-    assert (desk.library.home / "Downloads" / playlist).is_file()
+    assert "4 recordings, 4 stems and 1 song. This list is for you alone, and isn't in" in said
     assert f'<a href="{PULL}" target="_blank" rel="noreferrer">' in whole.text
     (made,) = desk.zips()
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         text = packed.read("Rain (Club master)/Bandcamp.md").decode()
     assert {"Rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "sounds/chh.wav"} <= inside
+    assert sorted(p.name for p in made.parent.iterdir()) == [made.name]  # and no playlist
     assert not [name for name in inside if name.startswith("stems/")]
     copied = {name: forms_text(whole.text, f"finished-{name}") for name in ("text", "tags")}
     assert text.startswith(copied["text"].strip()[:200])
@@ -616,16 +783,76 @@ def test_stems_go_along_for_someone_who_ticks_them_and_are_rendered_for_it(desk:
     desk.trial()
     desk.finalized(cover_from="none")
     assert stems() == [] and "--stems" not in desk.asked()
-    assert "With its stems (1 of its 4 parts, rendered first; the rest play" in words(desk.page())
-    desk.finalized(stems="on")  # a second one never takes the first one's place
+    assert "They are rendered first, which takes a while." in words(desk.page())
+    desk.finalized(**{HATS: "in"})  # a second one never takes the first one's place
     assert len(desk.zips()) == 2 and stems() == ["chh.wav"] and "--stems" in desk.asked()
     said = words(desk.page())
-    assert "Left out, not to be passed on: 4 recordings, 3 stems and 1 song." in said
-    assert "(1 of its 4 parts, 1 MB unpacked; the rest play a recording)" in said
-    assert desk.form()["stems"] == "on" and desk.typed.with_stems  # as for the next one
+    assert "4 recordings, 3 stems and 1 song. This list is for you alone" in said
+    assert "They are rendered first" not in said
+    assert desk.form()[HATS] == "in" and desk.typed.with_stems  # as for the next one
     desk.press("choose:own", version="own")
     desk.finalized()  # it has none
     assert stems() == [] and "--stems" not in desk.asked()
+
+
+def left_out(page: str) -> list[list[str]]:
+    """The rows of the table of what a release left out, a text for each cell."""
+    start = page.index('<table class="left-out"')
+    rows = re.findall(r"<tr>(.*?)</tr>", page[start : page.index("</table>", start)], re.S)
+    cells = [re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, re.S) for row in rows]
+    return [[words(cell).strip() for cell in row] for row in cells if len(row) == 4][1:]
+
+
+@pytest.mark.req("REQ-REL-12")
+def test_what_was_left_out_is_a_table_with_places_to_copy_and_show(desk: Desk) -> None:
+    assert "Excluded from the bundle" not in desk.page()  # there is no release yet
+    desk.finalized(cover_from="none", **{HATS: "in", "goes:report.json": "out"})
+    page, home = desk.page(), desk.library.home
+    rows = {row[0]: row[1:] for row in left_out(page)}
+    assert list(rows) == [
+        *("BM-DEMOT-05.xrns", "report.json", "Kick", "Clap", "Open hats (ohh)"),
+        *("demo kick from Demo Kit", "demo clap from Demo Kit"),
+        *("demo hat open, 0 to 0.2 s from Demo Kit", "demo hat open from Demo Kit"),
+    ]
+    what, licence, where = rows["demo kick from Demo Kit"]
+    assert (what, licence) == ("plays Kick", "own recording")
+    assert where.endswith("demo kick.wav Show in Finder")
+    done = delivery.last_delivery(desk.library.cfg.data_dir, TRACK)
+    assert done is not None
+    for one in done.excluded:  # each cell can be copied, and each place shown
+        assert f'data-copy="{escape(one.where)}"' in page and Path(one.where).exists()
+        assert f'value="show:{escape(one.name)}"' in page
+    song = next(one for one in done.excluded if one.name.endswith(".xrns"))
+    answer = desk.client.post(desk.address, data={"do": f"show:{song.name}"}, headers=HTMX)
+    assert f"Showing {TRACK}.xrns in the Finder." in words(answer.text)
+    shown = ("open", "-R", song.where)
+    assert desk.library.runner.calls.count(shown) == 1
+    assert not song.where.startswith(str(home / "Downloads"))  # it is where it was
+
+    Path(song.where).unlink()
+    assert "It isn't there any more" in left_out(desk.page())[0][3]
+    for name in (song.name, "nope"):
+        answer = desk.client.post(desk.address, data={"do": f"show:{name}"}, headers=HTMX)
+        assert "isn't" in words(answer.text) and desk.library.runner.calls.count(shown) == 1
+
+
+@pytest.mark.req("REQ-REL-12")
+def test_the_audio_that_was_left_out_can_be_downloaded_as_a_playlist(desk: Desk) -> None:
+    address = f"{ADDRESS}/playlist?take=renoise"
+    assert desk.client.get(address).status_code == 404  # there is no release yet
+    desk.finalized(cover_from="none")
+    name = f"{TITLE} (Club master), excluded.m3u8"
+    assert f'href="{address}" download="{name}"' in unescape(desk.page())
+    answer = desk.client.get(address)
+    assert answer.status_code == 200
+    assert answer.headers["content-type"] == "audio/x-mpegurl; charset=utf-8"
+    assert "attachment" in answer.headers["content-disposition"]
+    files = [Path(line) for line in m3u.files(answer.text)]
+    assert len(files) == 8 and all(file.is_file() for file in files)  # recordings and stems
+    for file in files:
+        file.unlink()
+    assert "Download the playlist" not in desk.page()  # there is nothing to play
+    assert desk.client.get(address).status_code == 404
 
 
 def test_a_release_that_cant_be_made_says_why(desk: Desk, tmp_path: Path) -> None:
@@ -665,10 +892,10 @@ def test_the_finder_shows_the_zip_while_it_is_there(desk: Desk) -> None:
     answer = desk.client.post(desk.address, data=show, headers=HTMX)
     assert f"Showing {made.name} in the Finder." in words(answer.text)
     assert ("open", "-R", str(made)) in desk.library.runner.calls
-    page = desk.page()
-    assert "Show in Finder" in page
+    button = '<button type="submit" name="do" value="show">Show in Finder</button>'
+    assert button in desk.page()
     made.unlink()
-    assert "Show in Finder" not in desk.page()
+    assert button not in desk.page()
     answer = desk.client.post(desk.address, data=show, headers=HTMX)
     assert f"{made.name} isn't in" in words(answer.text)
 

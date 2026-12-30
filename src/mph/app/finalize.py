@@ -3,8 +3,9 @@ release, to look over, to fill in and to export.
 
 It lays out what mph's own modules say of the release (spec/components/release.md) as plain
 data: what the finished file will say about itself and where each value comes from, its
-cover, the text for its Bandcamp page, what is exported and where to, how the work on it
-goes and what came of it. What the form's buttons do is in ``finalize_form``.
+cover, the text for its Bandcamp page, which version goes out and where to, how the work on
+it goes and what came of it. The tables of what goes into it and of what it left out are
+``finalize_contents``', and what the form's buttons do is in ``finalize_form``.
 """
 
 from __future__ import annotations
@@ -17,25 +18,24 @@ from typing import Any
 from urllib.parse import quote
 
 from mph import release, setart
-from mph.app import finalize_stays, finder, guard, jobs, views
+from mph.app import finalize_contents, finder, guard, jobs, views
 from mph.app.desk import Desk
-from mph.app.finalize_stays import Staying
+from mph.app.finalize_contents import OWN, RENDER, LeftOut, Line, Table
 from mph.app.jobs import Key, Work
 from mph.app.views import Crumb, Frame
 from mph.bench import (
     covers,
     delivery,
+    excluded,
     feedback,
     ideas,
     packing,
     projects,
     releases,
     score,
-    stems,
 )
 from mph.bench.releases import TYPED
 from mph.bench.score import Score
-from mph.catalogue import shares
 from mph.config import Config
 from mph.release import Said
 
@@ -55,8 +55,7 @@ HINTS = {
 TONICS = ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
 KEYS = tuple(f"{tonic} {quality}" for quality in ("minor", "major") for tonic in TONICS)
 
-DRAWN, OWN, NONE = "drawn", "own", "none"  # where a cover comes from
-RENDER = "render"  # the version that mph rendered; OWN is one the user finished
+DRAWN, NONE = "drawn", "none"  # where a cover comes from, when it isn't the user's OWN
 ON = "on"  # what a browser sends for a box that is ticked, and only then
 COVERS, RELEASE, OFFER = "covers", "release", "offer"  # the long work there is
 IN_USE = "in-use"  # the name of the artwork in use, among the covers' addresses
@@ -74,6 +73,7 @@ class Went:
     said: str = ""  # for the status area
     errors: Mapping[str, str] = field(default_factory=dict)  # by the name of its field
     sent: Mapping[str, str] = field(default_factory=dict)  # the form, when it wasn't saved
+    allowed: str = ""  # what they said they may pass on, when no release could start with it
     started: str = ""  # the kind of long work that it started
 
     @property
@@ -145,6 +145,11 @@ def said(desk: Desk, found: Known) -> dict[str, Said]:
     return releases.said(desk.cfg, found.track, found.variant, found.report, by_hand=by_hand)
 
 
+def lines(desk: Desk, found: Known) -> list[Line]:
+    """Everything that its release can hold."""
+    return finalize_contents.lines(desk, found.report, found.typed, said(desk, found))
+
+
 def words(desk: Desk, found: Known) -> tuple[str, list[str]]:
     """The text for its page as mph writes it, and the sounds that may not be released."""
     levels = found.report.get("levels") or {}
@@ -158,7 +163,7 @@ def values(desk: Desk, found: Known, text: str) -> dict[str, str]:
     typed, says = found.typed, said(desk, found)
     held = {name: says[name].value if name in says else "" for name in FIELDS}
     first = {name: value for name, value in found.started.items() if name not in typed.said}
-    ticked = {name: ON for name, on in (("stems", typed.with_stems), ("offer", typed.offer)) if on}
+    ticked = {"offer": ON} if typed.offer else {}
     before = releases.last(desk.cfg.data_dir, besides=found.id).to
     picked = str(typed.drawn.seed) if typed.drawn and covers.is_drawn(typed) else ""
     return {
@@ -251,8 +256,6 @@ class Export:
     rendered: str  # when mph's was, in words
     rendered_iso: str
     files: tuple[Field, ...]  # the version of the user's own, and what it came from
-    stems: bool
-    stems_said: str
     to: Field
     chooser: bool  # whether the Mac's window can be opened
 
@@ -283,8 +286,13 @@ class Result:
     credits: str
     pull: Pull | None
     shows: bool  # whether the Finder can show it
-    stays: str = ""  # what it left out, "24 recordings and 24 stems",
-    playlist: str = ""  # and the name of the playlist that says where that is
+    finder: bool = False  # whether there is a Finder
+    # What it could hold and doesn't, a group under each heading,
+    left_out: tuple[tuple[str, tuple[LeftOut, ...]], ...] = ()
+    left_said: str = ""  # that in a few words, "24 recordings and 24 stems",
+    playlist: str = ""  # and the address of the audio among it, as a playlist
+    playlist_as: str = ""
+    allowed: tuple[str, ...] = ()  # what it holds on the user's word
 
     @property
     def lines(self) -> int:
@@ -321,7 +329,7 @@ class FinalizeView:
     rendered: bool
     on_page: tuple[Field, ...]
     export: Export
-    stays: Staying | None  # what the release leaves out
+    contents: Table  # what goes in, and what doesn't
     work: Work | None
     failed: str  # why the last release wasn't made
     result: Result | None
@@ -381,7 +389,7 @@ def view(desk: Desk, track: Score, variant: str, went: Went | None = None) -> Fi
         bool(found.report),
         tuple(_field(found, name, held, went) for name in ON_PAGE),
         _export(desk, found, held, went),
-        finalize_stays.staying(desk, found.report),
+        _contents(desk, found, held, went),
         going.get(RELEASE),
         _failed(desk, (RELEASE, found.id)),
         _result(desk, found),
@@ -514,25 +522,28 @@ def picture(desk: Desk, track: Score, name: str) -> Path | None:
 
 def _export(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Export:
     made = str(found.report.get("rendered_at", ""))
-    with desk.lib.connect() as conn:
-        wanted = stems.wanted(desk.cfg, conn, found.id, found.variant, desk.home)
-        marked = shares.standing(conn)
+    came = "Its Renoise song or SuperCollider code"
     return Export(
         held.get("version") == OWN,
         views.when(made, desk.lib.tz) if made else "",
         made,
         (
             _path("own", "Your finished file", held, went, "A stereo WAV, AIFF or FLAC"),
-            _path(
-                "project_file", "What it came from", held, went,
-                "Its Renoise song or SuperCollider code. A song with recordings inside stays here",
-            ),
+            _path("project_file", "What it came from", held, went, came),
         ),
-        "stems" in held,
-        finalize_stays.stems(desk.lib.renders, found.report, marked, first=wanted is not None),
         _path("to", "Save it in", held, went, ""),
         finder.can_choose(desk.runner),
-    )  # fmt: skip
+    )
+
+
+def _contents(desk: Desk, found: Known, held: Mapping[str, str], went: Went) -> Table:
+    return finalize_contents.table(
+        lines(desk, found),
+        finalize_contents.choice(found.typed),
+        {**held, "allowed": went.allowed or went.sent.get("allowed", "")},
+        first=finalize_contents.stems_first(desk, found.id, found.variant),
+        error=_wrong(went, "allowed"),
+    )
 
 
 def _path(name: str, called: str, held: Mapping[str, str], went: Went, hint: str) -> Field:
@@ -592,10 +603,11 @@ def _result(desk: Desk, found: Known) -> Result | None:
     done = delivery.last_delivery(desk.cfg.data_dir, found.id)
     if done is None:
         return None
-    path = Path(done.path)
+    path, there = Path(done.path), finder.can_show(desk.runner)
+    left = finalize_contents.left_out(desk, done.excluded)
     return Result(
         path.name,
-        home_as_tilde(desk.tilde, path.parent),
+        desk.written(path.parent),
         views.when(done.at, desk.lib.tz),
         done.at,
         done.sound,
@@ -606,10 +618,22 @@ def _result(desk: Desk, found: Known) -> Result | None:
         done.tags,
         done.credits,
         _pull(desk, found, done),
-        finder.can_show(desk.runner) and path.exists(),
-        done.stays,
-        Path(done.playlist).name,
+        there and path.exists(),
+        there,
+        left,
+        excluded.in_words(done.excluded) if left else "",
+        playlist_href(found) if delivery.playlist(done) else "",
+        playlist_name(done),
+        tuple(done.allowed),
     )
+
+
+def playlist_href(found: Known) -> str:
+    return f"/benchmarks/{quote(found.id)}/finalize/playlist?take={quote(found.variant)}"
+
+
+def playlist_name(done: delivery.Delivered) -> str:
+    return f"{done.title}{excluded.SUFFIX}"
 
 
 def _pull(desk: Desk, found: Known, done: delivery.Delivered) -> Pull | None:
@@ -618,13 +642,6 @@ def _pull(desk: Desk, found: Known, done: delivery.Delivered) -> Pull | None:
     if offered is None or offered.at < done.at:
         return None
     return Pull(offered.url, offered.why, offered.failed)
-
-
-def home_as_tilde(home: Path, path: Path) -> str:
-    """A path as people write it."""
-    if not path.is_relative_to(home):
-        return str(path)
-    return "/".join(("~", *path.relative_to(home).parts))
 
 
 def ended(desk: Desk, track: Score, kind: str) -> str:

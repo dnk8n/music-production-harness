@@ -4,7 +4,7 @@
 the user typed in Booth and how it was exported last, and beside it are the picture they
 gave and the covers drawn for it (``mph.bench.covers``). All that is the user's own, and
 mph never prunes it. ``room`` is where it keeps the private files of a release
-(``mph.bench.private``), which ``mph prune`` looks after (REQ-RET-09). ``said`` puts what
+(``mph.bench.excluded``), which ``mph prune`` looks after (REQ-RET-09). ``said`` puts what
 was typed before the project's ``[release]`` and the config's.
 """
 
@@ -52,7 +52,9 @@ class Release:
     text: str = ""  # the Bandcamp text, when the user changed it
     drawn: Drawn | None = None
     to: str = ""  # the folder it goes to
-    with_stems: bool = False
+    with_stems: bool = False  # what goes in (REQ-REL-11): every stem that isn't private,
+    put_in: tuple[str, ...] = ()  # and what else the user changed of its list, by name
+    left_out: tuple[str, ...] = ()
     own: str = ""  # a file the user finished (REQ-REL-10), in place of mph's render,
     project_file: str = ""  # and the song or code it came from
     offer: bool = True  # whether a drawn cover goes back to Setart (REQ-REL-09)
@@ -92,6 +94,7 @@ def load(data_dir: Path, benchmark_id: str) -> Release:
         raw = json.loads(path.read_text("utf-8"))
         raw.pop("stems", None)  # it was on until somebody turned it off, so nobody asked for it
         drawn = raw.pop("drawn", None)
+        raw |= {name: tuple(raw.get(name, ())) for name in ("put_in", "left_out")}
         found = Release(**raw, drawn=Drawn(**drawn) if drawn else None)
     except (ValueError, TypeError, AttributeError) as exc:
         raise ReleaseError(f"{path} isn't one that mph wrote: {exc}") from exc

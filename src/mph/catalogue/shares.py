@@ -1,16 +1,20 @@
-"""Sounds that are their user's to share (spec/components/catalogue.md, REQ-CAT-13).
+"""What its user says that they may pass on (spec/components/catalogue.md, REQ-CAT-13;
+spec/components/release.md, REQ-REL-13).
 
 An edit can make something new of a sound, and only a person can judge when it has. One who
 agrees to ``TERMS`` marks a sound that they edited in mph, and a release then holds it like
-one of mph's own (spec/components/release.md, REQ-REL-11). The mark is for that sound alone,
-by its hash. Every agreement stays on record with the wording that was agreed to, also once
-it is taken back.
+one of mph's own (REQ-REL-11). The mark is for that sound alone, by its hash.
+
+Anything else that is private goes into a release when its user confirms ``WORD`` for that
+release, and ``give`` keeps what they confirmed. Whatever a user agreed to stays on record
+with the wording they read, also once a mark is taken back.
 """
 
 from __future__ import annotations
 
+import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from mph.catalogue import provenance
@@ -21,6 +25,11 @@ TERMS = (
     "I have changed this sound, and I judge that passing it on by itself breaks no copyright "
     "and no licence. That judgement is mine, and mph and the people who make it are not "
     "responsible for what I do with it."
+)
+WORD = (
+    "I am allowed to pass on what I put in here: that breaks no copyright and no licence. That "
+    "judgement is mine, and mph and the people who make it are not responsible for what I do "
+    "with it."
 )
 
 
@@ -72,3 +81,69 @@ def take_back(conn: sqlite3.Connection, digest: str, clock: Callable[[], str] = 
             (clock(), digest),
         )
     return ended.rowcount > 0
+
+
+# --- for one release (REQ-REL-13) ------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Thing:
+    """Something private that goes into a release on its user's word."""
+
+    name: str  # in the release
+    what: str  # the same in words
+    inside: tuple[str, ...]  # the hashes of the recordings in it
+
+
+@dataclass(frozen=True, slots=True)
+class Passed:
+    """One that did, or was to."""
+
+    benchmark_id: str
+    take: str
+    release: str  # where that was saved, or "" when it couldn't be
+    thing: Thing
+    terms: str
+    agreed_at: str
+
+
+def give(
+    conn: sqlite3.Connection,
+    benchmark_id: str,
+    take: str,
+    things: Iterable[Thing],
+    clock: Callable[[], str] = utc_now,
+) -> list[int]:
+    """Keeps that a user confirmed ``WORD`` for these things in a take's release. Returns the
+    rows, for ``saved`` to say where the release went."""
+    now = clock()
+    with conn:
+        return [
+            int(
+                conn.execute(
+                    "INSERT INTO passed_on (benchmark_id, take, name, what, inside_json, terms, "
+                    "agreed_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                    (benchmark_id, take, one.name, one.what, json.dumps(one.inside), WORD, now),
+                ).fetchone()[0]
+            )
+            for one in things
+        ]
+
+
+def saved(conn: sqlite3.Connection, rows: Iterable[int], release: str) -> None:
+    with conn:
+        conn.executemany(
+            "UPDATE passed_on SET release = ? WHERE id = ?", ((release, n) for n in rows)
+        )
+
+
+def passed(conn: sqlite3.Connection) -> list[Passed]:
+    """All that ever went into a release on its user's word, the newest first."""
+    rows = conn.execute(
+        "SELECT benchmark_id, take, release, name, what, inside_json, terms, agreed_at "
+        "FROM passed_on ORDER BY agreed_at DESC, id"
+    )
+    return [
+        Passed(track, take, release, Thing(name, what, tuple(json.loads(inside))), terms, at)
+        for track, take, release, name, what, inside, terms, at in rows
+    ]

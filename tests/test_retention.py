@@ -216,7 +216,7 @@ def test_the_private_files_of_a_release_go_once_a_newer_one_replaced_it(
     found = retention.plan(data, POLICY)
     listed = {item.path: item for item in found.items if item.kind == retention.RELEASE_FILES}
     assert set(listed) == {first, second}  # the newest of each take stays
-    assert "BM-DRUM-01 renoise: what the playlist of an earlier release" in listed[first].why
+    assert "BM-DRUM-01 renoise: private files that an earlier release left" in listed[first].why
     # The first render's stem has a name in the other take's release too, so it stays. The
     # second's goes with the last of its names, and only then gives its room back.
     assert (listed[first].size, listed[second].size) == (0, 1000)

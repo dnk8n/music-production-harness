@@ -93,21 +93,23 @@ the compressor and without it.
 `mph deliver <benchmark id> [--variant TAKE] [--to FOLDER]` makes the copy of a
 mastered take that leaves mph (`~/Documents` unless `--to` names a folder):
 1. It takes the take's newest render when nothing has changed since, a trial too
-   (REQ-BEN-26), and otherwise renders one. With `--stems` it takes only a render
-   in full, and makes one when there is none. `--stems` goes with a whole release
-   of mph's own render, so it is refused with `--audio-only` and `--own`.
+   (REQ-BEN-26), and otherwise renders one. With `--stems`, or a stem that is
+   named (REQ-REL-11), it takes only a render in full, and makes one when there is
+   none. Stems go with a whole release of mph's own render, so they are refused
+   with `--audio-only` and `--own`.
 2. It stops, and names them, when any of the take's checks fail (REQ-MST-03). A
    trial has passed those that its master can answer. Those that only a stem can
    (each hit's time and level, what a duck does) aren't asked for, and mph says so.
 3. It tags the delivered AIFF (REQ-MST-12), reads it back, and stops unless its
    sound is the render's, byte for byte.
-4. It saves as much of the take's bundle (REQ-FBK-09) as may be passed on (REQ-REL-11),
-   with that file, named for its title (`Loco Motion (Club master).aiff`), in place of the
-   render's own, and beside it the text for its Bandcamp page and its cover (REQ-REL-02,
-   REQ-REL-06). `--zip` saves all of it as one compressed file (REQ-REL-01), and
-   `--audio-only` the finished file alone.
+4. It saves what its list says of the take's bundle (REQ-FBK-09, REQ-REL-11), with that
+   file, named for its title (`Loco Motion (Club master).aiff`), in place of the render's
+   own, and beside it the text for its Bandcamp page and its cover (REQ-REL-02, REQ-REL-06).
+   `--zip` saves all of it as one compressed file (REQ-REL-01), and `--audio-only` the
+   finished file alone.
 5. It says what the file says about itself and where each value came from, what
-   nobody has said yet, and whether a CDJ can play it (REQ-MST-13).
+   nobody has said yet, whether a CDJ can play it (REQ-MST-13), and what was excluded
+   (REQ-REL-12).
 
 The rate and the bit depth were changed once, when the take was rendered
 (REQ-AUD-03), and nothing here changes a sample. Delivered again, the same take

@@ -53,9 +53,11 @@
     {{ ui.path(r.path, true) }}
     {{ ui.choices("made-up-version", "Which version", [("render", "mph’s own render"), ("own", "One I finished myself")], "render", "Say which") }}
     {{ ui.upload(r.upload) }}
-    {{ ui.staying(r.staying) }}
     {{ ui.working(r.working, live=false) }}
   </form>
+  {% for words, key, table in r.contents %}
+  <form method="post" action="/components"><h3>{{ words }}</h3>{{ ui.contents(table, key=key) }}</form>
+  {% endfor %}
   {% for words, key, cover in r.covers %}
   <form method="post" action="/components"><h3>{{ words }}</h3>{{ ui.covers(cover, key=key, live=false) }}</form>
   {% endfor %}

@@ -429,35 +429,33 @@ def written(page: Page) -> str:
     page.get_by_role("button", name="Go back to mph").click()
     expect(text).not_to_have_value(re.compile("Thank you"))
     text.fill(mine)
-    # 6. "What to export" says which version, whether its stems go along, and where to.
+    # 6. "What to export" says which version.
     expect(page.get_by_role("radio", name=re.compile("^mph.s own render"))).to_be_checked()
-    stems = page.get_by_label("With its stems")
-    expect(page.locator("label").filter(has=stems)).to_contain_text("1 of its 4 parts")
-    expect(stems).not_to_be_checked()
-    stems.check()
+    # 7. "What goes into the bundle" has a row for everything that the release can hold. What
+    #    is private starts excluded, and so do the stems.
+    table = page.get_by_role("table", name="What goes into the bundle")
+    for group, count in (
+        ("The track", "4 of 4"),
+        ("What made it", "4 of 5"),
+        ("Stems", "0 of 4"),
+        ("Recordings", "0 of 4"),
+    ):
+        summary = table.locator("summary").filter(has_text=re.compile(f"^{group}"))
+        expect(summary).to_contain_text(f"{count} in the bundle")
+    row = table.get_by_role("row", name=re.compile("^demo hat open, 0 to 0.2 s from Demo Kit"))
+    expect(row).to_contain_text("plays Open hats (ohh) · own recording")
+    press(page, "All but private: Stems")
+    expect(page.get_by_role("status")).to_have_text(re.compile("^Stems 1 of 4 in the bundle"))
+    page.get_by_role("radio", name="In the bundle: the stem of Open hats (ohh)").check()
+    #    Something private goes in on the user's word alone.
+    allow = page.locator("[data-allow]")
+    expect(allow).to_contain_text("These are private, and you are putting them in:")
+    expect(allow.get_by_role("listitem").filter(visible=True)).to_have_text(
+        ["the stem of Open hats (ohh)"]
+    )
+    # 8. "Save it in" says into which folder.
     press(page, "Choose: Save it in")
     expect(field(page, "Save it in")).to_have_value("~/Music")
-    # 7. "What stays on this computer" lists the recordings that the release leaves out.
-    stays = page.get_by_role("region", name="What stays on this computer")
-    expect(stays).to_contain_text("to be passed on by themselves: 4 recordings")
-    stays.get_by_text("Which recordings").click()
-    recordings = stays.locator("details").first.get_by_role("listitem")
-    expect(recordings).to_have_count(4)
-    expect(recordings.first).to_have_text(re.compile("^demo kick from Demo Kit.*own recording$"))
-    expect(recordings.nth(2)).to_contain_text("0 to 0.2 s of it")
-    #    One that was edited in mph is the user's to share once they agree to the terms, and
-    #    then goes into the zip with its stem. They can take that back.
-    stays.get_by_text("Mine to share").click()
-    expect(stays).to_contain_text("passing it on by itself breaks no copyright and no licence")
-    press(stays, "I agree")
-    expect(stays).to_contain_text("to be passed on by themselves: 3 recordings")
-    expect(stays).to_contain_text("Yours to share since")
-    expect(page.locator("label").filter(has=stems)).to_contain_text("2 of its 4 parts")
-    press(stays, "Take it back: demo hat open")
-    expect(stays).to_contain_text("to be passed on by themselves: 4 recordings")
-    stays.get_by_text("Mine to share").click()
-    press(stays, "I agree")
-    expect(stays).to_contain_text("Yours to share since")
     return mine
 
 
@@ -469,6 +467,11 @@ def finalized(page: Page, served: Served) -> None:
     expect(field(page, "Save it in")).to_be_focused()
     expect(beside(page, "Save it in")).to_contain_text("Write a whole path")
     field(page, "Save it in").fill("~/Music")
+    allowed = page.get_by_role("checkbox", name=re.compile("^I am allowed to pass on"))
+    press(page, "Finalize")
+    expect(allowed).to_be_focused()
+    expect(page.get_by_role("alert")).to_contain_text("Say that you may pass on what is private")
+    allowed.check()
     tools, go = served.library.runner.tools, threading.Semaphore(0)
     assert tools is not None
     tools.pace = lambda: go.acquire(timeout=20)
@@ -490,19 +493,18 @@ def finalized(page: Page, served: Served) -> None:
 @pytest.mark.req("REQ-REL-07")
 @pytest.mark.req("REQ-REL-11")
 @pytest.mark.req("REQ-REL-12")
-@pytest.mark.req("REQ-CAT-13")
+@pytest.mark.req("REQ-REL-13")
 def test_finalize_a_track(page: Page, served: Served) -> None:
     looked_over(page)
     covered(page)
     mine = written(page)
     finalized(page, served)
-    # 9. It says where the zip is, what stays on this computer and what a player would refuse,
-    #    has the texts to copy, and the pull request to Setart.
+    # 9. It says where the zip is and what a player would refuse, has the texts to copy and the
+    #    pull request to Setart, and lists what isn't in the bundle with where that is.
     done, status = page.get_by_role("region", name="The finished track"), page.get_by_role("status")
     expect(done).to_contain_text("Night rain (Club master).zip is in ~/Music")
-    left_out = "Left out, not to be passed on: 3 recordings, 2 stems and 1 song."
-    expect(done).to_contain_text(left_out)
-    expect(done).to_contain_text("Night rain (Club master), private sounds.m3u8")
+    expect(done).to_contain_text(re.compile("In it because you said, on .*: the stem of Open hats"))
+    expect(done).to_contain_text("4 recordings, 2 stems and 1 song. This list is for you alone")
     expect(done).to_contain_text("Every CDJ since the first CDJ-2000 can play it.")
     expect(done.get_by_role("link", name=PULL)).to_be_visible()
     browser.may_copy(page, served.url)
@@ -516,10 +518,14 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
         assert browser.copied(page) == words
     press(page, "Show in Finder")
     expect(status).to_have_text("Showing Night rain (Club master).zip in the Finder.")
+    left_out = done.get_by_role("table", name="Excluded from the bundle")
+    expect(left_out.get_by_role("row")).to_have_count(1 + 3 + 7)  # with its heads and its groups
+    for name in ("Copy: where demo clap from Demo Kit is", "Show in Finder: Kick"):
+        expect(left_out.get_by_role("button", name=name)).to_be_visible()
+    playlist = done.get_by_role("link", name="Download the playlist").get_attribute("href") or ""
+    listed = m3u.files(page.request.get(playlist).text())
+    assert len(listed) == 6 and all(Path(file).is_file() for file in listed)
     made = served.library.home / "Music" / "Night rain (Club master).zip"
-    playlist = made.with_name("Night rain (Club master), private sounds.m3u8").read_text("utf-8")
-    listed = m3u.files(playlist)
-    assert len(listed) == 5 and all(Path(file).is_file() for file in listed)
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         assert packed.read("Night rain (Club master)/Bandcamp.md").decode().strip() == mine
@@ -528,4 +534,4 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
         "stems/chh.wav",
         "stems/ohh.wav",
     }
-    assert {name.split("/")[1] for name in inside if name.startswith("samples/")} == {"ohh"}
+    assert not {name for name in inside if name.startswith("samples/")}

@@ -13,10 +13,11 @@ import struct
 import wave
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from pathlib import Path
 
-from mph.app import views
+from mph.app import finalize_contents, views
 from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small
-from mph.app.finalize_stays import Edited, Recording, Staying
+from mph.app.finalize_contents import LeftOut, Line, Table
 from mph.app.jobs import Work
 from mph.app.views import (
     Badge,
@@ -29,7 +30,8 @@ from mph.app.views import (
     RatingForm,
     TakeTab,
 )
-from mph.bench import ratings
+from mph.bench import contents, ratings
+from mph.bench.contents import MADE, RECORDINGS, STEMS, Choice, Inside, Row
 
 DEMO_PLAY = Playable(
     "/components/tone.wav", "A made-up take", "/components", 0.71, 1.0, "BM-DEMO", "a"
@@ -46,7 +48,7 @@ class ReleaseParts:
     path: Field
     covers: tuple[tuple[str, str, Cover], ...]  # what each shows, and its key
     upload: Cover
-    staying: Staying
+    contents: tuple[tuple[str, str, Table], ...]
     working: Work
     finished: tuple[tuple[str, str, Result], ...]
 
@@ -115,18 +117,55 @@ def _cover(
     )
 
 
-def _staying() -> Staying:
-    page, cc0 = "https://example.org/sounds/1", "public domain (CC0)"
-    rain = Recording("Rain on a window", "by nobody", page, "Atmosphere", "", cc0)
-    congas = Recording(
-        "Congas 3", "from Made-up Pack", "", "Congas", "1.2 to 3.4 s", "commercial pack"
+PAGE, CC0 = "https://example.org/sounds/1", "public domain (CC0)"
+STEM, RAIN = "stems/rain.wav", "samples/Rain on a window.wav"
+
+
+def _contents() -> tuple[tuple[str, str, Table], ...]:
+    rain = (Inside("made-up", "Rain on a window, by nobody"),)
+    song, has = "Made up.xrns", "has inside: Rain on a window, by nobody"
+    pack = ("Street", "plays Street (street)", "from Made-up Pack", "commercial pack")
+    track = contents.of_the_track("Made up (Club master).aiff")
+    rows = (
+        *track,
+        Row(song, MADE, song, "the Renoise song, which has a recording inside", inside=rain),
+        Row("report.json", MADE, "report.json", "every check and measurement"),
+        Row("stems/bass.wav", STEMS, "Acid (bass)", "plays one of mph's own synths"),
+        Row(STEM, STEMS, "Rain (rain)", has, inside=rain),
+        Row(
+            *(RAIN, RECORDINGS, "Rain on a window", "plays Rain (rain)", "by nobody", CC0, PAGE),
+            path=Path(RAIN), inside=rain,
+        ),
+        Row("samples/street.wav", RECORDINGS, *pack, inside=rain),
+    )  # fmt: skip
+    lines, before = [Line(row) for row in rows], (*track, *contents.before_a_render())
+    chosen, unsaid = Choice(stems=True, put_in=(STEM,)), finalize_contents.UNSAID
+    return (
+        (
+            "With something private put in",
+            "private-in",
+            finalize_contents.table(lines, chosen, {}, first=True, error=unsaid),
+        ),
+        (
+            "Of a take that was never rendered",
+            "not-rendered",
+            finalize_contents.table([Line(row) for row in before], Choice(), {}, first=False),
+        ),
     )
-    street = replace(rain, title="Street", made="the vocals")
-    return Staying(
-        "2 recordings",
-        (rain, congas),
-        (Edited("made-up-1", congas), Edited("made-up-2", street, "18 Dec 2026, 17:05")),
-    )
+
+
+def _left_out() -> tuple[tuple[str, tuple[LeftOut, ...]], ...]:
+    song, place = "Made up.xrns", "~/Music/Made up"
+    says = "the Renoise song, which has a recording inside"
+    recordings = (
+        LeftOut(
+            *(RAIN, "Rain on a window by nobody", "plays Rain (rain)", CC0, PAGE),
+            *(f"{place}/rain.wav", "/made up/rain.wav"), there=False,
+        ),
+        LeftOut(RAIN, "Street from Made-up Pack", "plays Street", "", "", "", "", there=False),
+    )  # fmt: skip
+    there = LeftOut(song, song, says, "", "", f"{place}/{song}", f"/made up/{song}", there=True)
+    return ((MADE, (there,)), (RECORDINGS, recordings))
 
 
 def _release() -> ReleaseParts:
@@ -145,8 +184,12 @@ def _release() -> ReleaseParts:
         credits="Mixed by nobody",
         pull=Pull("https://example.org/setart/pull/1", "", failed=False),
         shows=True,
-        stays="2 recordings and 2 stems",
-        playlist="Made up (Club master), private sounds.m3u8",
+        finder=True,
+        left_out=_left_out(),
+        left_said="2 recordings and 1 song",
+        playlist="/components",
+        playlist_as="Made up (Club master), excluded.m3u8",
+        allowed=("the stem of Rain (rain)",),
     )
     refused = replace(
         done,
@@ -155,6 +198,8 @@ def _release() -> ReleaseParts:
         pull=Pull("", "gh isn't signed in: run `gh auth login`", failed=True),
         tags="",
         credits="",
+        left_out=(),
+        allowed=(),
     )
     return ReleaseParts(
         (
@@ -176,7 +221,7 @@ def _release() -> ReleaseParts:
             picture=PICTURE,
             notes=refused.notes,
         ),
-        _staying(),
+        _contents(),
         Work("release", "Making the release", "drawing cover 2 at full size", "/components"),
         (("One that went well", "done", done), ("One with problems", "refused", refused)),
     )

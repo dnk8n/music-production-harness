@@ -5,7 +5,7 @@
 {% block main %}
 <h1>{{ view.frame.title }}</h1>
 <p class="meta"><span class="id">{{ view.id }}</span> · {{ view.project }} · take <strong>{{ view.take }}</strong>{% for other in view.others %}{{ ", or " if loop.first else ", " }}<a href="{{ other.href }}">{{ other.label }}</a>{% endfor %}</p>
-<p>One zip to release: the finished file, tagged for a DJ’s player, its cover, the text for its Bandcamp page, and as much of what made it as may be passed on.</p>
+<p>One zip to release: the finished file, tagged for a DJ’s player, its cover, the text for its Bandcamp page, and as much of what made it as you want.</p>
 {% if view.work or view.result %}<p><a href="#finished">{{ "It is being finalized now" if view.work else "Finalized " ~ view.result.when }}</a></p>{% endif %}
 {% for one in view.unreleasable %}{{ ui.problem(one) }}{% endfor %}
 
@@ -49,18 +49,9 @@
     {% set e = view.export %}
     {{ ui.choices("version", "Which version", [("render", "mph’s own render" ~ (", made " ~ e.rendered if e.rendered else ", which it makes first")), ("own", "One I finished myself")], "own" if e.own else "render") }}
     <div class="part" data-part="version-own">{% for f in e.files %}{{ ui.path(f, e.chooser) }}{% endfor %}</div>
-    <div class="part" data-part="version-render">
-      <label class="tick"><input type="checkbox" name="stems"{% if e.stems %} checked{% endif %}> <span>With its stems <span class="small">({{ e.stems_said }})</span></span></label>
-    </div>
+    {{ ui.contents(view.contents) }}
     {{ ui.path(e.to, e.chooser) }}
   </section>
-
-  {% if view.stays or not view.rendered %}
-  <section aria-labelledby="stays-heading">
-    <h2 id="stays-heading">What stays on this computer</h2>
-    {% if view.stays %}{{ ui.staying(view.stays) }}{% else %}<p class="small">The recordings it plays are listed here once it is rendered. They stay out of the zip.</p>{% endif %}
-  </section>
-  {% endif %}
 
   {% if view.problems %}
   <div class="problem" role="alert">

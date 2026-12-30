@@ -2,30 +2,30 @@
 
 Every button of the form saves all of it first (REQ-REL-05), so nothing that was typed is
 lost, and then does its own: draws covers, opens a window to choose a folder in, goes back
-to mph's text, marks a sound as the user's to share (REQ-CAT-13), or starts the release.
-Drawing and releasing are ``mph cover``'s and ``mph deliver``'s work, run beside the app
-(``mph.app.jobs``).
+to mph's text, or starts the release. That holds something private only when the user says
+that they may pass it on, for this release alone (REQ-REL-13). Drawing and releasing are
+``mph cover``'s and ``mph deliver``'s work, run beside the app (``mph.app.jobs``).
 """
 
 from __future__ import annotations
 
 import json
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
 from mph import jpeg, release
-from mph.app import finalize, finder
+from mph.app import finalize, finalize_contents, finder
 from mph.app.desk import Desk
-from mph.app.finalize import COVERS, DRAWN, NONE, OFFER, OWN, RELEASE, Known, Went
+from mph.app.finalize import COVERS, DRAWN, NONE, OFFER, RELEASE, Known, Went
+from mph.app.finalize_contents import OWN, RENDER, Line
 from mph.app.jobs import Step
-from mph.bench import bandcamp, bundle, covers, credits, delivery, releases
+from mph.bench import bandcamp, bundle, contents, covers, delivery, releases
+from mph.bench.contents import Listed
 from mph.bench.releases import Release
 from mph.bench.score import Score
-from mph.catalogue import shares
-from mph.catalogue.provenance import ProvenanceError
 
 SUFFIX = 5  # letters of a picture's own kind that are worth keeping
 CHOICES: Mapping[str, tuple[Literal["folder", "file"], str]] = {
@@ -56,7 +56,7 @@ def act(desk: Desk, track: Score, variant: str, sent: Sent) -> Went:
     what was typed before can't be read."""
     do, _, what = sent.fields.get("do", "save").partition(":")
     if do == "show":
-        return _show(desk, track)
+        return _show(desk, track, what)
     if do == "offer":
         return _offer(desk, track)
     found = finalize.known(desk, track, variant)
@@ -77,8 +77,6 @@ def _then(desk: Desk, found: Known, sent: Sent, do: str, what: str) -> Went:
             return _draw(desk, found, what)
         case "choose" if what in CHOICES:
             return _choose(desk, found, what)
-        case "share" | "unshare":
-            return _mark(desk, what, mine=do == "share")
         case "finalize":
             return _start(desk, found, sent)
         case "mine":
@@ -128,20 +126,29 @@ def _typed(desk: Desk, found: Known, sent: Sent, *, back: bool) -> Release:
         said.pop(release.ABOUT, None)
     elif changed != _plain(shown.get("text", "")):
         text, said = _text(desk, found, changed, said)
-    mine = fields.get("version") == OWN
+    mine = _version(fields) == OWN
     own = fields.get("own", "").strip() if mine else ""
+    goes = finalize_contents.chosen(
+        finalize.lines(desk, found), finalize_contents.choice(found.typed), _version(fields), fields
+    )
     typed = replace(
         found.typed,
         said=said,
         text=text,
         to=fields.get("to", found.typed.to).strip(),
-        with_stems="stems" in fields,
+        with_stems=goes.stems,
+        put_in=tuple(goes.put_in),
+        left_out=tuple(goes.left_out),
         own=own,
         project_file=fields.get("project_file", "").strip() if mine else "",
         offer="offer" in fields,
         begun={"version": OWN} if mine and not own else {},
     )
     return _with_cover(desk, replace(found, typed=typed), sent)
+
+
+def _version(fields: Mapping[str, str]) -> str:
+    return OWN if fields.get("version") == OWN else RENDER
 
 
 def _shown(fields: Mapping[str, str]) -> Mapping[str, str]:
@@ -206,55 +213,37 @@ def _draw(desk: Desk, found: Known, first: str) -> Went:
 
 def _choose(desk: Desk, found: Known, what: str) -> Went:
     kind, question = CHOICES[what]
-    before = _path(desk, getattr(found.typed, what))
+    before = desk.path(getattr(found.typed, what))
     try:
         chosen = finder.choose(desk.slow, kind, question, before or desk.tilde)
     except finder.FinderError as exc:
         return Went(str(exc), {what: str(exc)})
     if chosen is None:
         return Went("Nothing was chosen.")
-    now: dict[str, Any] = {what: finalize.home_as_tilde(desk.tilde, chosen)}
+    now: dict[str, Any] = {what: desk.written(chosen)}
     releases.save(desk.cfg.data_dir, found.id, replace(found.typed, **now))
     return Went(f"Chose {chosen.name}.")
 
 
-def _mark(desk: Desk, digest: str, *, mine: bool) -> Went:
-    """A sound that the user edited is theirs to share, once they have agreed to the terms
-    that stand above the button, or isn't any more."""
-    with desk.lib.connect() as conn:
-        try:
-            if mine:
-                shares.agree(conn, digest)
-            else:
-                shares.take_back(conn, digest)
-        except ProvenanceError as exc:
-            return Went(str(exc))
-        name = credits.called(*credits.in_catalogue(conn, digest))
-    return Went(f"{'It goes into the zip' if mine else 'It stays out of the zip'}: {name}.")
-
-
-def _path(desk: Desk, text: str) -> Path | None:
-    """A path as people write it: a whole one, or one from ~. None for anything else."""
-    path = Path(text.strip())
-    if path.parts[:1] == ("~",):
-        path = desk.tilde.joinpath(*path.parts[1:])
-    return path if path.is_absolute() else None
-
-
 def _start(desk: Desk, found: Known, sent: Sent) -> Went:
     """Starts the release, when nothing in the form keeps it from being made."""
-    typed, to = found.typed, _path(desk, found.typed.to)
-    if errors := {**_no_cover(desk, found, sent.fields), **_no_files(desk, found, sent.fields)}:
+    typed, fields, held = found.typed, sent.fields, finalize.lines(desk, found)
+    listed = _listed(desk, found, held, _version(fields))
+    said = fields.get("allowed", "")
+    unsaid = _not_said(listed, said, finalize_contents.word(held))
+    errors = {**_no_cover(desk, found, fields), **_no_files(desk, found, fields), **unsaid}
+    if errors:
         first = next(iter(errors.values()))
-        return Went(f"Saved, but not finalized: {first}", errors)
+        return Went(f"Saved, but not finalized: {first}", errors, allowed="" if unsaid else said)
     asked = delivery.Asked(
         found.id,
         found.variant,
-        to or desk.tilde,
+        desk.path(typed.to) or desk.tilde,
         zipped=True,
-        stems=typed.with_stems and not typed.own,
-        own=_path(desk, typed.own),
-        project_file=_path(desk, typed.project_file),
+        choice=listed.choice,
+        agreed=contents.word(listed.private),
+        own=desk.path(typed.own),
+        project_file=desk.path(typed.project_file),
     )
     steps = [Step(delivery.words(asked), "Making the release", fine=(0, delivery.UNSAFE))]
     if typed.offer and covers.is_drawn(typed):
@@ -263,6 +252,26 @@ def _start(desk: Desk, found: Known, sent: Sent) -> Went:
     if desk.jobs.start((RELEASE, found.id), steps):
         return Went(f"Finalizing {title.value if title else found.id}.", started=RELEASE)
     return Went("It is being finalized already.")
+
+
+def _listed(desk: Desk, found: Known, held: Sequence[Line], version: str) -> Listed:
+    """The list of the version that goes out, and what is chosen of it: only what that
+    version can hold, by names that `mph deliver` knows."""
+    image = finalize.said(desk, found).get(release.ARTWORK)
+    rows = [
+        row
+        for row in finalize_contents.of(held, version)
+        if row.name != contents.COVER or (image and image.value)
+    ]
+    return Listed(rows, finalize_contents.choice(found.typed).among(rows))
+
+
+def _not_said(listed: Listed, said: str, shown: str) -> dict[str, str]:
+    """What is still to be said of what is private in it (REQ-REL-13): the box that was ticked
+    stands for what the page showed."""
+    if not listed.private or said == shown:
+        return {}
+    return {"allowed": finalize_contents.CHANGED if said else finalize_contents.UNSAID}
 
 
 def _offering(benchmark_id: str) -> Step:
@@ -276,7 +285,7 @@ def _no_cover(desk: Desk, found: Known, fields: Mapping[str, str]) -> dict[str, 
         case finalize.DRAWN if not covers.is_drawn(found.typed):
             there = covers.drawn(desk.cfg.data_dir, found.id)
             return {"cover": "Pick one of the covers" if there else "Draw some covers and pick one"}
-        case finalize.OWN if finalize.own_picture(desk.cfg, found.id) is None:
+        case finalize_contents.OWN if finalize.own_picture(desk.cfg, found.id) is None:
             return {"picture": "Choose your picture"}
         case "":
             return {"cover_from": "Say where its cover comes from, or that it has none"}
@@ -290,7 +299,7 @@ def _no_files(desk: Desk, found: Known, fields: Mapping[str, str]) -> dict[str, 
     if fields.get("version") == OWN:
         errors["own"] = _no_file(desk, typed.own) if typed.own else "Say which file it is"
         errors["project_file"] = _no_file(desk, typed.project_file) if typed.project_file else ""
-    to = _path(desk, typed.to)
+    to = desk.path(typed.to)
     if to is None:
         errors["to"] = "Write a whole path, such as ~/Documents"
     elif to.exists() and not to.is_dir():
@@ -301,7 +310,7 @@ def _no_files(desk: Desk, found: Known, fields: Mapping[str, str]) -> dict[str, 
 
 
 def _no_file(desk: Desk, text: str) -> str:
-    path = _path(desk, text)
+    path = desk.path(text)
     if path is None:
         return "Write a whole path, such as ~/Music/my mix.wav"
     return "" if path.is_file() else f"There's no file at {text}"
@@ -310,11 +319,15 @@ def _no_file(desk: Desk, text: str) -> str:
 # --- the buttons beside what came of it ------------------------------------------------------
 
 
-def _show(desk: Desk, track: Score) -> Went:
+def _show(desk: Desk, track: Score, name: str) -> Went:
+    """The release in the Finder, or something that it left out, by its name."""
     done = delivery.last_delivery(desk.cfg.data_dir, track.id)
     if done is None:
         return Went("It isn't finalized yet.")
-    path = Path(done.path)
+    places = {one.name: one.where for one in done.excluded} if name else {"": done.path}
+    if not places.get(name):
+        return Went("It isn't on this computer.")
+    path = Path(places[name])
     try:
         finder.show(desk.runner, path)
     except finder.FinderError as exc:

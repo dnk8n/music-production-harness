@@ -67,7 +67,7 @@ ROLES = {"kick": "kick", "clap": "clap", "chh": "hat", "ohh": "hat_open", "rim":
 VELOCITY = {"X": 1.0, "x": 0.8, "o": 0.8, "g": 0.45}
 CLAP = (300, 1800)  # a clap's hands: samples between them, and where its tail starts
 CUT = 0.2  # seconds of the open hat that the demo's track plays, cut out in mph
-MADE = "made-up.json"  # beside a take's report: what it was made up from, to make it again
+MADE = ".made-up.json"  # beside a take's report: what it was made up from, to make it again
 RENOISE = "V3.5.4"  # the version whose preferences the demo's home has
 
 
@@ -411,6 +411,7 @@ def _render(
         "variant": take.variant,
         "variant_title": take.title,
         "score_hash": render_hash,
+        "production_rate": RATE,
         "inputs": _hash(benchmark_id, take.variant),  # until _brought_up_to_date
         "rendered_at": WHEN.format(take.minute),
         "engine": take.engine,

@@ -1,34 +1,44 @@
 """What a finished track is saved with, and how (spec/components/release.md: REQ-REL-01,
-REQ-REL-02, REQ-REL-06 and REQ-REL-10 to REQ-REL-12).
+REQ-REL-02, REQ-REL-06 and REQ-REL-10 to REQ-REL-13).
 
 Beside the finished file go the text for its Bandcamp page and its cover at full size,
-then what made it: as much of the take's bundle (``mph.bench.bundle``) as may be passed on
-(``mph.bench.sharing``), or for a version that the user finished by hand its song or code
-and the take it started from. What can't be passed on stays where it is, and a playlist
-beside the release says where (``mph.bench.private``).
+then what made it: what its list says of the take's bundle (``mph.bench.bundle``,
+``mph.bench.contents``), or for a version that the user finished by hand its song or code and
+the take it started from. What the list excludes stays where it is, and ``mph.bench.excluded``
+says where. Something private goes in only on the user's word, which is kept.
 """
 
 from __future__ import annotations
 
 import shutil
 import sqlite3
-from collections.abc import Callable, Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from mph import aiff, jpeg, release
-from mph.bench import bandcamp, bundle, covers, credits, played, private, releases, sharing
-from mph.bench.bundle import Bundle, Finished
-from mph.bench.private import Stays
+from mph import aiff, jpeg, release, retention
+from mph.bench import (
+    bandcamp,
+    bundle,
+    contents,
+    covers,
+    credits,
+    excluded,
+    feedback,
+    releases,
+    sharing,
+)
+from mph.bench.bundle import Bundle, Finished, Gathered
+from mph.bench.contents import COVER, Choice, Listed, Row
+from mph.bench.excluded import Excluded
 from mph.bench.storedzip import Member as Entry
 from mph.catalogue import db, shares
+from mph.catalogue.shares import Thing
 from mph.config import Config
 from mph.proc import Runner
 from mph.release import Said
-
-COVER = "Cover.jpg"
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,29 +64,32 @@ class Packed:
     def title(self) -> str:
         return self.file.stem
 
-    def finished(self, *more: tuple[Entry, str]) -> Finished:
-        """The file for its bundle, with what goes beside it and ``more``."""
+    def finished(self, going: Collection[str], *more: tuple[Entry, str]) -> Finished:
+        """The file for its bundle, with what is ``going`` beside it, by its name, and
+        ``more``."""
         artist = self.found.get("artist")
         by = f" by {artist.value}" if artist and artist.value else ""
         says = f"{release.title(self.found)}{by}, tagged for a DJ's player"
-        return Finished(self.file.name, self.file, says, (*_beside(self), *more))
+        beside = [(entry, what) for entry, what in _beside(self) if entry.name in going]
+        return Finished(self.file.name, self.file, says, (*beside, *more))
 
 
 @dataclass(frozen=True, slots=True)
 class Packing:
-    """What goes out with it, and what stays on this computer."""
+    """What goes out with a finished track, and the list that says so."""
 
     whole: Bundle
-    stays: Stays
+    listed: Listed
 
 
 @dataclass(frozen=True, slots=True)
 class Saved:
-    """Where a release is, and the playlist of what it left on this computer."""
+    """Where a release is, what it excluded, and what went in on its user's word."""
 
-    path: Path
-    stays: Stays = field(default_factory=Stays)
-    playlist: Path | None = None
+    path: Path  # of the zip, or of the finished file
+    whole: Path  # the zip, the folder, or that file alone
+    excluded: Sequence[Excluded] = ()
+    allowed: Sequence[Row] = ()
 
 
 @contextmanager
@@ -137,41 +150,81 @@ def _beside(packed: Packed) -> list[tuple[Entry, str]]:
     return found
 
 
-# --- with what made it, and without what may not be passed on --------------------------------
+# --- its list, and what made it ------------------------------------------------------------
 
 
-def with_its_take(cfg: Config, runner: Runner, packed: Packed, *, stems: bool) -> Packing:
-    """The finished file with as much of its take as may be passed on."""
-    return _packing(cfg, runner, packed, packed.finished(), () if stems else (bundle.STEMS,))
+def will_be(cfg: Config, found: Mapping[str, Said], *, by_hand: bool) -> str:
+    """The name of the finished file, before there is one."""
+    return f"{releases.file_name(found)}.{'aiff' if by_hand else cfg.audio.delivery_format}"
 
 
-def by_hand(cfg: Config, runner: Runner, packed: Packed, song: Path | None) -> Packing:
+def of_the_track(file: str, found: Mapping[str, Said]) -> list[Row]:
+    """The rows of the finished ``file``, by its name, and of what goes beside it."""
+    image = found.get(release.ARTWORK)
+    cover = [contents.the_cover(Path(image.value))] if image and image.value else []
+    return [*contents.of_the_track(file), *cover]
+
+
+def of_the_take(cfg: Config, runner: Runner, report: Mapping[str, Any]) -> list[Row]:
+    """The rows of what goes with it, as its newest render's ``report`` has them."""
+    if not report:
+        return contents.before_a_render()
+    found = _gathered(cfg, runner, report, rendered_in(cfg, report), read=False)
+    return _rows(cfg, report, found)
+
+
+def rendered_in(cfg: Config, report: Mapping[str, Any]) -> Path:
+    return cfg.data_dir / retention.RENDERS / str(report["id"]) / str(report["score_hash"])
+
+
+def _rows(cfg: Config, report: Mapping[str, Any], found: Gathered) -> list[Row]:
+    """What a take's release can hold beside the finished file, ``found`` in its bundle."""
+    with catalogue(cfg) as conn:
+        return contents.of_a_take(report, found, shares.standing(conn), conn)
+
+
+def _gathered(
+    cfg: Config, runner: Runner, report: Mapping[str, Any], folder: Path, *, read: bool = True
+) -> Gathered:
+    with catalogue(cfg) as conn:
+        return bundle.gathered(
+            report, folder, runner=runner, conn=conn, data_dir=cfg.data_dir, read=read
+        )
+
+
+def with_its_take(cfg: Config, runner: Runner, packed: Packed, choice: Choice) -> Packing:
+    """The finished file with what its list takes of the take."""
+    found = _gathered(cfg, runner, packed.report, packed.folder)
+    listed = Listed(
+        [*of_the_track(packed.file.name, packed.found), *_rows(cfg, packed.report, found)], choice
+    )
+    finished = packed.finished([row.name for row in listed.going])
+    return Packing(_released(cfg, packed, found, listed, finished), listed)
+
+
+def by_hand(
+    cfg: Config, runner: Runner, packed: Packed, song: Path | None, choice: Choice
+) -> Packing:
     """The version that the user finished, with the song or code it came from, and the take
     it was started from without the audio that mph rendered (REQ-REL-10)."""
-    rendered = (bundle.STEMS, bundle.SOUNDS, bundle.MASTER, str(packed.report["files"]["delivery"]))
-    made = _packing(cfg, runner, packed, None, rendered)
-    more, stays = [], made.stays
-    if song is not None and sharing.of_ones_own(song):
-        own = sharing.passed_on(Entry(song.name, song))
-        more.append((own, "what it was rendered from"))
-    elif song is not None:
-        stays = replace(stays, others=((song, private.says(song)), *stays.others))
-    return Packing(bundle.by_hand(made.whole, packed.finished(*more)), stays)
+    found = _gathered(cfg, runner, packed.report, packed.folder)
+    own = contents.by_hand(song, _rows(cfg, packed.report, found), packed.folder)
+    listed = Listed([*of_the_track(packed.file.name, packed.found), *own], choice)
+    going = [row.name for row in listed.going]
+    more = []
+    if song is not None and song.name in going:
+        more = [(sharing.passed_on(Entry(song.name, song)), "what it was rendered from")]
+    whole = _released(cfg, packed, found, listed, None)
+    take = any(row.files for row in listed.going)
+    return Packing(bundle.by_hand(whole, packed.finished(going, *more), take=take), listed)
 
 
-def _packing(
-    cfg: Config, runner: Runner, packed: Packed, finished: Finished | None, without: Collection[str]
-) -> Packing:
-    report = packed.report
+def _released(
+    cfg: Config, packed: Packed, found: Gathered, listed: Listed, finished: Finished | None
+) -> Bundle:
     with catalogue(cfg) as conn:
-        kinds = sharing.kinds(report, shares.standing(conn))
-        files = played.files(report, conn, cfg.data_dir)
-        whole = bundle.make(
-            report, packed.folder, runner=runner, conn=conn, data_dir=cfg.data_dir,
-            finished=finished, share=sharing.share(kinds, files, conn, without),
-        )  # fmt: skip
-        stays = private.stays(whole, report, files, kinds, conn)
-    return Packing(whole, stays)
+        share = listed.share(found.files, conn)
+    return bundle.released(packed.report, found, share, finished)
 
 
 # --- saving --------------------------------------------------------------------------------
@@ -182,24 +235,21 @@ def as_zip(
 ) -> Saved:
     """One compressed file named for the track, beside whatever has its name."""
     entries, title = made.whole.entries, packed.title
-    target = next(
-        zipped
-        for zipped in bundle.names(into / f"{title}.zip")
-        if not zipped.exists() and not _playlist_of(zipped.with_suffix("")).exists()
-    )
-    with _listed(cfg, made, packed, _playlist_of(target.with_suffix(""))) as saved:
+    target = next(name for name in bundle.names(into / f"{title}.zip") if not name.exists())
+    with _on_record(cfg, made, packed, target) as saved:
         size = sum(entry.size for entry in entries)
         say(f"packing {len(entries)} files, {size / 1e6:.0f} MB, into one zip")
         bundle.write_zip_file(Bundle(title, entries, made.whole.made), target)
-    return replace(saved, path=target)
+    return saved
 
 
 def as_folder(cfg: Config, made: Packing, packed: Packed, into: Path) -> Saved:
     """The same files as a folder. One that this very take is in already is brought up to
-    date: the new file goes in the old one's place, whatever title that had."""
-    private_names = [entry.name for entry in made.whole.stays]
-    target = bundle.place_for(into / made.whole.name, packed.folder, private_names)
-    with _listed(cfg, made, packed, _playlist_of(target)) as saved:
+    date, unless it has anything that is excluded now: the new file goes in the old one's
+    place, whatever title that had."""
+    without = [name for row in made.listed.excluded for name in row.files]
+    target = bundle.place_for(into / made.whole.name, packed.folder, without)
+    with _on_record(cfg, made, packed, target) as saved:
         if target.exists():
             _bring_up_to_date(target, made.whole, packed.file)
         else:
@@ -211,8 +261,9 @@ def _bring_up_to_date(target: Path, whole: Bundle, finished: Path) -> None:
     for old in target.glob(f"*{finished.suffix}"):
         if same_sound(old, finished):
             old.unlink()
-    (target / COVER).unlink(missing_ok=True)
     new = (finished.name, bundle.README, bandcamp.FILE, COVER)
+    for name in new:
+        (target / name).unlink(missing_ok=True)
     for entry in whole.entries:
         if entry.name in new or not (target / entry.name).is_file():
             bundle.write_entry(entry, target)
@@ -224,32 +275,31 @@ def alone(packed: Packed, into: Path) -> Saved:
     target = next(p for p in names if not p.exists() or same_sound(p, packed.file))
     with bundle.whole_or_not(target) as partial:
         shutil.copyfile(packed.file, partial)
-    return Saved(target)
-
-
-def _playlist_of(named: Path) -> Path:
-    """Where the playlist of a release goes: beside it, and under its name."""
-    return named.with_name(f"{named.name}{private.SUFFIX}")
+    return Saved(target, target)
 
 
 @contextmanager
-def _listed(cfg: Config, made: Packing, packed: Packed, playlist: Path) -> Iterator[Saved]:
-    """While a release is saved: what stays on this computer is kept there, and its playlist
-    is there as soon as the release is, when anything stays (REQ-REL-12)."""
-    stays = private.kept(made.stays, cfg.data_dir, releases.room(cfg.data_dir, packed.report))
-    if not stays:
-        yield Saved(playlist)
+def _on_record(cfg: Config, made: Packing, packed: Packed, target: Path) -> Iterator[Saved]:
+    """While a release is saved: what it excludes is kept where its list says (REQ-REL-12), and
+    what goes in on its user's word is on record before it does, and with where it went once it
+    has (REQ-REL-13)."""
+    allowed, report = made.listed.private, packed.report
+    listed = excluded.kept(made.listed, cfg.data_dir, releases.room(cfg.data_dir, report))
+    saved = Saved(target, target, listed, allowed)
+    if not allowed:
+        yield saved
         return
-    artist, image = packed.found.get("artist"), packed.found.get(release.ARTWORK)
-    text = private.playlist(
-        stays,
-        packed.title,
-        artist=artist.value if artist else "",
-        picture=Path(image.value) if image and image.value else None,
-    )
-    with bundle.whole_or_not(playlist) as partial:
-        partial.write_text(text, "utf-8")
-        yield Saved(playlist, stays, playlist)
+    things = [Thing(r.name, f"{r.title}: {r.says}", _hashes(r)) for r in allowed]
+    with closing(db.connect(cfg.data_dir / db.FILENAME)) as conn:
+        given = shares.give(
+            conn, str(report["id"]), feedback.variant_of_report(dict(report)), things
+        )
+        yield saved
+        shares.saved(conn, given, str(target))
+
+
+def _hashes(row: Row) -> tuple[str, ...]:
+    return tuple(one.digest for one in row.inside if one.digest)
 
 
 def same_sound(file: Path, other: Path) -> bool:

@@ -181,7 +181,7 @@ def _add_provenance(cat_sub: argparse._SubParsersAction[argparse.ArgumentParser]
         help="mark a sound you edited in mph as yours to pass on",
         description="Shows how a sound was made, and the terms to agree to. Once it is marked, "
         "a release holds it, and the stem of a voice that plays it. Without a sound, it lists "
-        "those that are marked.",
+        "those that are marked, and what else you put into a release on your word.",
     )
     mine.add_argument("sound", nargs="?", help="source-relative path or hash prefix")
     ends = mine.add_mutually_exclusive_group()
@@ -290,8 +290,8 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
         description="Takes a mastered take's newest render, or makes one when something has "
         "changed since, needs every check to pass, writes what the track says about itself into "
         "its file for a DJ's player, and saves it with what made it. The recordings it plays "
-        "aren't to be passed on, and neither are their stems: they stay on this computer, and a "
-        "playlist beside the release says where.",
+        "are private, and so are their stems: they stay on this computer, and mph says where, "
+        "unless you put them in and confirm that you may pass them on.",
     )
     what = found.add_mutually_exclusive_group(required=True)
     what.add_argument("id", nargs="?", metavar="BM-ID", help="a whole track, e.g. BM-LTFS-05")
@@ -315,12 +315,7 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     how.add_argument(
         "--audio-only", action="store_true", help="save just the finished file, not what made it"
     )
-    found.add_argument(
-        "--stems",
-        action="store_true",
-        help="with each voice alone too, for those that may be passed on (this renders every "
-        "voice, unless its stems are there already)",
-    )
+    _add_contents(found)
     found.add_argument(
         "--own",
         type=Path,
@@ -329,6 +324,39 @@ def _add_deliver(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     )
     found.add_argument(
         "--project-file", type=Path, metavar="FILE", help="with --own: the song or code it is from"
+    )
+
+
+def _add_contents(found: argparse.ArgumentParser) -> None:
+    """What of its list goes into a release (REQ-REL-11 to REQ-REL-13)."""
+    found.add_argument(
+        "--contents",
+        action="store_true",
+        help="deliver nothing: list what the release can hold, and what of it goes in",
+    )
+    found.add_argument(
+        "--stems",
+        action="store_true",
+        help="with each voice alone too, for those that aren't private (this renders every "
+        "voice, unless its stems are there already)",
+    )
+    for option, done in (("--include", "put this in"), ("--exclude", "leave this out")):
+        found.add_argument(
+            option,
+            action="append",
+            default=[],
+            metavar="NAME",
+            help=f"{done}, by its name in --contents (as often as you like)",
+        )
+    found.add_argument(
+        "--agree",
+        default="",
+        metavar="CODE",
+        help="confirm that you may pass on what is private in it: without this, mph shows what "
+        "that is, the terms, and the code to say so with",
+    )
+    found.add_argument(
+        "--playlist", action="store_true", help="save a playlist of the audio that isn't in it too"
     )
 
 
@@ -602,8 +630,8 @@ def _show_prune(cfg: config.Config, chosen: retention.Plan, *, show_all: bool) -
 def _show_kept(cfg: config.Config, chosen: retention.Plan) -> None:
     if chosen.kept_private:
         print(
-            f"Your releases keep {retention.human(chosen.kept_private)} of private files, which "
-            f"their playlists name, in {cfg.data_dir / retention.RELEASES} (REQ-RET-09)."
+            f"Your releases keep {retention.human(chosen.kept_private)} of private files that "
+            f"they left out, in {cfg.data_dir / retention.RELEASES} (REQ-RET-09)."
         )
 
 

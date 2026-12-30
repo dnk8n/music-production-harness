@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from mph import checkout
-from mph.bench import bundle, projects, render, sharing
+from mph.bench import bundle, contents, projects, render
 from mph.catalogue import provenance
 from mph.proc import Result
 from tests.bench.test_render import add_sample, cfg_for, conn, runner
@@ -209,6 +209,8 @@ def test_a_mastered_supercollider_takes_code_renders_the_master_before_the_limit
     checks = [{"name": loudness, "value": -10.95, "passed": True, "note": note}]
     files = {"delivery": "BM-DRUM-02.aiff", "supercollider": "supercollider/BM-DRUM-02.scd"}
     folder = take_folder(tmp_path, {"measurements": checks, "files": files})
+    (folder / "supercollider").mkdir()
+    (folder / files["supercollider"]).write_text("// the take as code")
     made = bundle.make(report_in(folder), folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
     readme = made.entries[0].data.decode()
     assert "the master as it was before mph's limiter" in readme
@@ -333,8 +335,8 @@ def test_what_a_program_left_for_itself_stays_out_of_a_bundle(
         left.write_bytes(b"what Finder and Ableton Live leave in a folder")
     report, git = report_in(folder), FakeRunner()
     whole = bundle.make(report, folder, runner=git, conn=None, data_dir=tmp_path)
-    own = {"README.md", "BM-DRUM-02.aiff", "report.json", "stems/kick.wav"}
-    assert set(names(whole)) == own | {"project/project.toml", "project/BM-DRUM-02.toml"}
-    passed_on = sharing.share(sharing.kinds(report), (), None)
-    out = bundle.make(report, folder, runner=git, conn=None, data_dir=tmp_path, share=passed_on)
-    assert [entry.name for entry in out.stays] == ["stems/kick.wav"]  # nor does a release name it
+    own = {"report.json", "stems/kick.wav", "project/project.toml", "project/BM-DRUM-02.toml"}
+    assert set(names(whole)) == own | {"README.md", "BM-DRUM-02.aiff"}
+    found = bundle.gathered(report, folder, runner=git, conn=None, data_dir=tmp_path)
+    held = {name for row in contents.of_a_take(report, found) for name in row.files}
+    assert held == own  # nor has a release's list a row for it

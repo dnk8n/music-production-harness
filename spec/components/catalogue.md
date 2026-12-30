@@ -38,6 +38,8 @@ recipe(id, kind, version, params_json)                -- id = hash of the canoni
 derivation(output_hash, recipe_id, inputs_json, created_at)
 stash(name, asset_hash, created_at)
 share(id, asset_hash, terms, agreed_at, taken_back_at)  -- sounds that are the user's to pass on
+passed_on(id, benchmark_id, take, release, name, what, inside_json, terms, agreed_at)
+                                          -- what went into a release on the user's word (REQ-REL-13)
 download(source_id, remote_id, asset_hash, rel_path, url, page_url, title, creator,
          licence, licence_url, fetched_at)
 ```
@@ -384,9 +386,10 @@ run again with `--agree`:
 - It says nothing of the source's licence: `licence:clear` still goes by that
   (REQ-MST-04), and a release still names its maker (REQ-REL-03).
 
-Without `REF` the command lists the marked sounds. `mph catalogue sound` says of a
-sound whether it is marked, and Booth's Finalize form marks one where it says what
-stays on the user's computer (REQ-UX-18).
+Without `REF` the command lists the marked sounds, and under them what went into a
+release on the user's word for that release alone (REQ-REL-13), which any sound can.
+`mph catalogue sound` says of a sound whether it is marked, and so does its page in
+Booth (REQ-UX-13).
 - **Why:** Dean, 2026-12-23: "samples with lineage and edits the user deemed suitable
   to be uploaded on their own right without breaking copyright can be checked as such
   and so included with the rest of the synthesised sounds, it is up to the user to be

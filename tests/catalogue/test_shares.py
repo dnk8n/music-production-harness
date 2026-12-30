@@ -1,4 +1,5 @@
-"""Sounds that are their user's to share (spec/components/catalogue.md, REQ-CAT-13)."""
+"""What its user says that they may pass on: a sound of theirs (spec/components/catalogue.md,
+REQ-CAT-13), and anything private in one release (spec/components/release.md, REQ-REL-13)."""
 
 from __future__ import annotations
 
@@ -13,10 +14,8 @@ import pytest
 from mph import cli, config
 from mph.catalogue import commands, db, shares
 from mph.catalogue.provenance import ProvenanceError
-from mph.catalogue.shares import TERMS, Share
+from mph.catalogue.shares import TERMS, WORD, Passed, Share, Thing
 from tests.fakes import FakeRunner
-
-pytestmark = pytest.mark.req("REQ-CAT-13")
 
 LOOP, SLAP, SHORT = ("1" * 64, "2" * 64, "3" * 64)  # as found, cut out of it, and out of that
 SAID = '0.25 to 0.5 s of "Tumbao 3" from Latin Pack, commercial pack'
@@ -50,6 +49,7 @@ def fill(made: sqlite3.Connection) -> None:
         )
 
 
+@pytest.mark.req("REQ-CAT-13")
 def test_a_mark_holds_for_one_sound_and_keeps_what_was_agreed_to(conn: sqlite3.Connection) -> None:
     assert shares.standing(conn) == {} and shares.standing(None) == {}
     assert shares.agree(conn, SLAP, lambda: "monday") == Share(SLAP, TERMS, "monday")
@@ -60,6 +60,7 @@ def test_a_mark_holds_for_one_sound_and_keeps_what_was_agreed_to(conn: sqlite3.C
     assert list(shares.standing(conn)) == [SLAP, SHORT]
 
 
+@pytest.mark.req("REQ-CAT-13")
 def test_a_mark_that_was_taken_back_stays_on_record(conn: sqlite3.Connection) -> None:
     assert not shares.take_back(conn, SLAP)  # it has none
     shares.agree(conn, SLAP, lambda: "monday")
@@ -72,11 +73,45 @@ def test_a_mark_that_was_taken_back_stays_on_record(conn: sqlite3.Connection) ->
     ]
 
 
+@pytest.mark.req("REQ-CAT-13")
 @pytest.mark.parametrize("digest", [LOOP, "f" * 64], ids=["as found", "not in the catalogue"])
 def test_a_sound_as_it_was_found_cant_be_marked(conn: sqlite3.Connection, digest: str) -> None:
     with pytest.raises(ProvenanceError, match="is as it was found: only a sound that was edited"):
         shares.agree(conn, digest)
     assert shares.standing(conn) == {}
+
+
+# --- for one release (REQ-REL-13) ------------------------------------------------------------
+
+STEM = Thing("stems/conga.wav", 'Congas (conga): has inside: "Tumbao 3"', (SLAP,))
+HELD = Thing("samples/conga/slap.wav", "Tumbao 3, 0.25 to 0.5 s: plays Congas (conga)", (SLAP,))
+
+
+@pytest.mark.req("REQ-REL-13")
+def test_each_thing_that_went_out_on_the_users_word_is_kept_with_the_terms_and_where_it_went(
+    conn: sqlite3.Connection,
+) -> None:
+    assert shares.passed(conn) == []
+    first = shares.give(conn, "BM-X", "renoise", (STEM, HELD), lambda: "monday")
+    shares.saved(conn, first, "/out/One.zip")
+    shares.give(conn, "BM-X", "renoise", (STEM,), lambda: "tuesday")  # there was no room for it
+    said = ("BM-X", "renoise")
+    assert shares.passed(conn) == [
+        Passed(*said, "", STEM, WORD, "tuesday"),
+        Passed(*said, "/out/One.zip", STEM, WORD, "monday"),
+        Passed(*said, "/out/One.zip", HELD, WORD, "monday"),
+    ]
+
+
+@pytest.mark.req("REQ-REL-13")
+def test_what_went_out_stays_on_record_when_its_sound_leaves_the_catalogue(
+    conn: sqlite3.Connection,
+) -> None:
+    shares.saved(conn, shares.give(conn, "BM-X", "renoise", (HELD,)), "/out/One.zip")
+    with conn:
+        for table, column in (("derivation", "output_hash"), ("asset", "hash")):
+            conn.execute(f"DELETE FROM {table} WHERE {column} = ?", (SLAP,))  # noqa: S608
+    assert [one.thing for one in shares.passed(conn)] == [HELD]
 
 
 # --- the command -----------------------------------------------------------------------------
@@ -91,6 +126,7 @@ def share(tmp_path: Path, *words: str) -> int:
     return commands.dispatch(args, cfg, FakeRunner())
 
 
+@pytest.mark.req("REQ-CAT-13")
 def test_the_command_marks_nothing_until_the_terms_are_agreed_to(
     tmp_path: Path, conn: sqlite3.Connection, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -114,6 +150,7 @@ def test_the_command_marks_nothing_until_the_terms_are_agreed_to(
     assert line.startswith(f"{SLAP[:12]}  since ") and line.endswith(SAID)
 
 
+@pytest.mark.req("REQ-CAT-13")
 def test_the_command_takes_a_mark_back(
     tmp_path: Path, conn: sqlite3.Connection, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -125,6 +162,28 @@ def test_the_command_takes_a_mark_back(
     assert capsys.readouterr().out == f"{SAID}\nisn't marked as yours to share\n"
 
 
+@pytest.mark.req("REQ-REL-13")
+def test_the_command_lists_what_went_into_each_release_on_the_users_word(
+    tmp_path: Path, conn: sqlite3.Connection, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = shares.give(conn, "BM-X", "renoise", (STEM, HELD), lambda: "monday")
+    shares.saved(conn, rows, "/out/One.zip")
+    shares.give(conn, "BM-Y", "supercollider", (STEM,), lambda: "tuesday")
+    assert share(tmp_path) == 0
+    assert capsys.readouterr().out == (
+        "no sound is marked as yours to share; `mph catalogue share REF` marks one\n\n"
+        "What you put into a release, saying that you may pass it on:\n\n"
+        "tuesday  BM-Y [supercollider]\n"
+        "  a release that was never saved\n"
+        f"    {STEM.name}  {STEM.what}\n\n"
+        "monday  BM-X [renoise]\n"
+        "  /out/One.zip\n"
+        f"    {STEM.name}  {STEM.what}\n"
+        f"    {HELD.name}  {HELD.what}\n"
+    )
+
+
+@pytest.mark.req("REQ-CAT-13")
 @pytest.mark.parametrize(
     ("words", "why"),
     [

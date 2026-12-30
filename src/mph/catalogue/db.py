@@ -236,6 +236,22 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE UNIQUE INDEX share_standing ON share (asset_hash) WHERE taken_back_at IS NULL;
     """,
+    # 12: something private that went into a release because its user said that they may pass it
+    # on (REQ-REL-13): a row for each thing in each release. It names the recordings by their
+    # hashes and refers to no other table, so it stays when a sound leaves the catalogue.
+    """
+    CREATE TABLE passed_on (
+        id INTEGER PRIMARY KEY,
+        benchmark_id TEXT NOT NULL,
+        take TEXT NOT NULL,
+        release TEXT NOT NULL DEFAULT '',    -- where it was saved, once it was
+        name TEXT NOT NULL,                  -- of the thing, in the release
+        what TEXT NOT NULL,                  -- the same in words
+        inside_json TEXT NOT NULL,           -- the hashes of the recordings inside
+        terms TEXT NOT NULL,                 -- as the user read and confirmed them
+        agreed_at TEXT NOT NULL
+    );
+    """,
 )
 
 

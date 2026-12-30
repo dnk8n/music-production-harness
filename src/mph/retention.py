@@ -342,8 +342,8 @@ def _release_items(folders: Iterable[Path], old: Old, room: Room) -> list[Item]:
     for folder in folders:
         if size_of(folder) and old(folder):
             why = (
-                f"{folder.parents[2].name} {folder.parent.name}: what the playlist of an "
-                "earlier release names"
+                f"{folder.parents[2].name} {folder.parent.name}: private files that an "
+                "earlier release left out"
             )
             items.append(Item(folder, RELEASE_FILES, room.freed(folder), why))
     return items
@@ -380,7 +380,7 @@ def _owned(data_dir: Path, path: Path) -> bool:
     if path.is_symlink():
         return path.parent.resolve().is_relative_to(data_dir.resolve())
     real, released = path.resolve(), (data_dir / RELEASES).resolve()
-    if real.is_relative_to(released):  # only what a release keeps for its playlist
+    if real.is_relative_to(released):  # only what a release keeps of what it left out
         return RELEASED.fullmatch(real.relative_to(released).as_posix()) is not None
     return any(real.is_relative_to(root.resolve()) and real != root.resolve() for root in roots)
 

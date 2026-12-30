@@ -13,7 +13,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-SUFFIX = ".m3u8"
+SUFFIX, MIME = ".m3u8", "audio/x-mpegurl; charset=utf-8"
 UNKNOWN = -1  # the length of a file whose length nobody knows
 
 

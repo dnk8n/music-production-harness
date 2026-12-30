@@ -10,8 +10,8 @@ as one zip, written as it is sent (``storedzip``).
 
 A finished track's bundle (REQ-MST-02, REQ-REL-01) has its own file and what goes with it
 in front of all that, or, when the user finished it by hand (REQ-REL-10), the take it
-started from in a folder of its own. It has no more of the take than may be passed on
-(``Share``, REQ-REL-11). ``write_zip_file`` saves one as a compressed zip.
+started from in a folder of its own. Of the take it has what its list says (``Share``,
+``mph.bench.contents``, REQ-REL-11). ``write_zip_file`` saves one as a compressed zip.
 
 Sources are only read (REQ-CAT-01). Git runs through the ``Runner`` seam.
 """
@@ -24,7 +24,7 @@ import re
 import shutil
 import sqlite3
 import zipfile
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -55,7 +55,7 @@ LIMITER = "mph's limiter"
 YOURS = (
     "This copy is yours alone: these recordings aren't to be passed on by themselves, and"
     " neither is a stem or a song with one of them inside. `mph deliver`, and Finalize in"
-    " Booth, make a release without them."
+    " Booth, leave them out of a release."
 )
 NAMES_FOLDERS = (
     " It also says which folders on your computer they came from, though Renoise doesn't show"
@@ -69,7 +69,17 @@ class Bundle:
     name: str  # the folder it unpacks to: the take's saved name
     entries: tuple[Entry, ...]  # named by their paths in the bundle
     made: datetime  # when the take was rendered, which its zip's files say
-    stays: tuple[Entry, ...] = ()  # what may not be passed on, so isn't in it (REQ-REL-11)
+
+
+@dataclass(frozen=True, slots=True)
+class Gathered:
+    """All that a take's bundle can hold."""
+
+    folder: Path  # where the take was rendered
+    files: tuple[played.File, ...]  # the sound files it played, also those that aren't here
+    entries: tuple[Entry, ...]  # every file that is, by its name in the bundle
+    project: Path | None  # its project's folder, unless that isn't here,
+    about: str  # and what the README says of that
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,9 +96,8 @@ class Finished:
 class Share:
     """What of a take goes into a bundle that is made to be passed on (REQ-REL-11)."""
 
-    goes: Callable[[str], bool]  # whether a file may, by its name in the bundle,
-    passed_on: Callable[[Entry], Entry] = lambda entry: entry  # and what of it does
-    without: Collection[str] = ()  # the files and folders that nobody asked for (``stems``)
+    names: Collection[str]  # its files, by their names in the bundle,
+    passed_on: Callable[[Entry], Entry]  # and what of each goes along
     sounds: str = ""  # what the README says of the sound files, a section of it
     stems: str = EACH_VOICE  # and which stems there are
 
@@ -104,6 +113,24 @@ class Notes:
     released: bool = False  # whether it is made to be passed on
 
 
+def gathered(
+    report: Mapping[str, Any],
+    folder: Path,
+    *,
+    runner: Runner,
+    conn: sqlite3.Connection | None,
+    data_dir: Path,
+    read: bool = True,
+) -> Gathered:
+    """All that the bundle of the take rendered into ``folder`` can hold. A list of it needs
+    only the names of its project's files at an older commit, so those aren't ``read``."""
+    files = played.files(report, conn, data_dir)
+    project, about, there = _project(report, runner, read=read)
+    found = [Entry(file.name, file.path) for file in files if file.path is not None]
+    entries = (*_rendered(folder), *found, *project)
+    return Gathered(folder, tuple(files), entries, there, about)
+
+
 def make(
     report: Mapping[str, Any],
     folder: Path,
@@ -111,45 +138,52 @@ def make(
     runner: Runner,
     conn: sqlite3.Connection | None,
     data_dir: Path,
-    finished: Finished | None = None,
-    share: Share | None = None,
 ) -> Bundle:
-    """The bundle of the take rendered into ``folder``: all of it for its user, or the
-    ``share`` of it that may be passed on, with its finished file in place of the
+    """The bundle of the take rendered into ``folder``, all of it, for its user."""
+    found = gathered(report, folder, runner=runner, conn=conn, data_dir=data_dir)
+    return _with_readme(
+        report, found.entries, Notes(_sound_files(found.files), project=found.about)
+    )
+
+
+def released(
+    report: Mapping[str, Any], found: Gathered, share: Share, finished: Finished | None = None
+) -> Bundle:
+    """The ``share`` of a take that is passed on, with its finished file in place of the
     delivered one when it has one."""
-    files, released = played.files(report, conn, data_dir), share is not None
-    if share is None:
-        share = Share(lambda _: True, sounds=_sound_files(files))
-    project, about = _project(report, runner)
-    found = [Entry(file.name, file.path) for file in files if file.path is not None]
-    everything = [*_rendered(folder), *found, *project]
-    asked = [e for e in everything if e.name.split("/")[0] not in share.without]
-    entries = [share.passed_on(e) for e in asked if share.goes(e.name)]
-    stays = tuple(e for e in asked if not share.goes(e.name))
+    entries = [share.passed_on(entry) for entry in found.entries if entry.name in share.names]
     if finished is not None:
-        old = str(report["files"]["delivery"])
-        own = [Entry(finished.name, finished.path), *(e for e, _ in finished.beside)]
-        entries = [*own, *(e for e in entries if e.name != old)]
-    text = readme(report, entries, Notes(share.sounds, share.stems, about, finished, released))
+        own = [Entry(finished.name, finished.path), *(entry for entry, _ in finished.beside)]
+        entries = [*own, *entries]
+    notes = Notes(share.sounds, share.stems, found.about, finished, released=True)
+    return _with_readme(report, entries, notes)
+
+
+def _with_readme(report: Mapping[str, Any], entries: Iterable[Entry], notes: Notes) -> Bundle:
+    whole = tuple(entries)
+    text = readme(report, whole, notes)
     name = feedback.saved_name(dict(report), "")
-    return Bundle(name, (Entry(README, data=text.encode()), *entries), _made(report), stays)
+    return Bundle(name, (Entry(README, data=text.encode()), *whole), _made(report))
 
 
-def by_hand(whole: Bundle, finished: Finished) -> Bundle:
-    """The bundle of a version that the user finished by hand, from that of the take it
-    started from, which goes into a folder of its own (REQ-REL-10)."""
+def by_hand(whole: Bundle, finished: Finished, *, take: bool = True) -> Bundle:
+    """The bundle of a version that the user finished by hand, from that of the ``take`` it
+    started from, which goes into a folder of its own unless they excluded it (REQ-REL-10)."""
     rows = [(finished.name, f"the finished track: {finished.says}")]
     rows += [(entry.name, what) for entry, what in finished.beside]
-    rows.append((f"{STARTED_FROM}/", f"the take it started from, {whole.name}, with its README"))
+    if take:
+        rows.append(
+            (f"{STARTED_FROM}/", f"the take it started from, {whole.name}, with its README")
+        )
     title = finished.name.rsplit(".", 1)[0]
     text = f"# {title}\n\nFinished by hand from a take that mph rendered.\n\n{_rows(rows)}\n"
     entries = [
         Entry(README, data=text.encode()),
         Entry(finished.name, finished.path),
         *(entry for entry, _ in finished.beside),
-        *(replace(e, name=f"{STARTED_FROM}/{e.name}") for e in whole.entries),
+        *(replace(e, name=f"{STARTED_FROM}/{e.name}") for e in whole.entries if take),
     ]
-    return Bundle(title, tuple(entries), whole.made, whole.stays)
+    return Bundle(title, tuple(entries), whole.made)
 
 
 def _made(report: Mapping[str, Any]) -> datetime:
@@ -196,21 +230,30 @@ def _sound_file(file: played.File) -> str:
     return f"- {where}: {file.voice}, {file.sound} (licence: {file.licence})"
 
 
-def _project(report: Mapping[str, Any], runner: Runner) -> tuple[list[Entry], str]:
-    """The take's project: one in mph's repo as at the commit the take was
-    rendered from, if the checkout has that commit; otherwise as it is now."""
+def _project(
+    report: Mapping[str, Any], runner: Runner, *, read: bool
+) -> tuple[list[Entry], str, Path | None]:
+    """The take's project, what the README says of it, and the folder it is in."""
     try:
         project = projects.current().owner(str(report["id"]))
     except projects.ProjectError as missing:
-        return [], f"isn't here ({missing}), so it isn't in the bundle"
+        return [], f"isn't here ({missing}), so it isn't in the bundle", None
+    folder = project.folder.resolve()
+    return *_as_rendered(report, folder, runner, read=read), folder
+
+
+def _as_rendered(
+    report: Mapping[str, Any], folder: Path, runner: Runner, *, read: bool
+) -> tuple[list[Entry], str]:
+    """A project in mph's repo as at the commit the take was rendered from, if the checkout has
+    that commit; otherwise as it is now."""
     state = report.get("checkout") or {}
     commit = str(state.get("commit") or "")
-    folder = project.folder.resolve()
     if not folder.is_relative_to(checkout.ROOT):
         return _now(folder), "a project of your own, as it is now"
     if not commit:
         return _now(folder), "as it is now: the take's report doesn't name a commit"
-    then = _at_commit(runner, folder.relative_to(checkout.ROOT).as_posix(), commit)
+    then = _at_commit(runner, folder.relative_to(checkout.ROOT).as_posix(), commit, read=read)
     rendered = f"commit {commit[:7]}, which the take was rendered from"
     if then is None:
         return _now(folder), f"as it is now: this checkout doesn't have {rendered}"
@@ -224,7 +267,7 @@ def _now(folder: Path) -> list[Entry]:
     return [Entry(f"{PROJECT}/{name}", path) for name, path in _files(folder)]
 
 
-def _at_commit(runner: Runner, inside: str, commit: str) -> list[Entry] | None:
+def _at_commit(runner: Runner, inside: str, commit: str, *, read: bool) -> list[Entry] | None:
     """The files of the project at ``inside`` (in the repo) at ``commit``: none
     when the project wasn't committed then, None when this checkout doesn't
     have the commit."""
@@ -237,10 +280,13 @@ def _at_commit(runner: Runner, inside: str, commit: str) -> list[Entry] | None:
         relative = PurePosixPath(name).relative_to(inside)
         if _left(relative):
             continue
-        shown = runner.capture([*git, "show", f"{commit}:{name}"])  # bytes, as committed
-        if not shown.ok:
-            return None
-        entries.append(Entry(f"{PROJECT}/{relative}", data=shown.data))
+        data = b""
+        if read:
+            shown = runner.capture([*git, "show", f"{commit}:{name}"])  # bytes, as committed
+            if not shown.ok:
+                return None
+            data = shown.data
+        entries.append(Entry(f"{PROJECT}/{relative}", data=data))
     return entries
 
 
@@ -251,13 +297,14 @@ def readme(report: Mapping[str, Any], entries: Sequence[Entry], notes: Notes) ->
     take = report.get("variant_title") or feedback.variant_of_report(dict(report))
     named = " ".join(str(part) for part in (report["id"], report.get("title")) if part)
     title = f"{named} ({take})"
-    files, holds = report.get("files", {}), _table(report, entries, notes)
+    here, holds = {e.name.split("/")[0] for e in entries}, _table(report, entries, notes)
+    without = notes.released and PROJECT not in here  # a release that its maker left it out of
     parts = [
         f"# {title}\n\n{_summary(report, notes)}\n\n## What's here\n\n{holds}",
-        _renoise(report, notes) if any(e.name == files.get("project") for e in entries) else "",
-        _supercollider(report) if files.get("supercollider") else "",
+        _renoise(report, notes) if report.get("files", {}).get("project") in here else "",
+        _supercollider(report) if code.FOLDER in here else "",
         notes.sounds,
-        _again(report, notes.project),
+        "" if without else _again(report, notes.project),
     ]
     return "\n\n".join(p for p in parts if p) + "\n"
 

@@ -13,6 +13,7 @@ import soundfile
 
 from mph import aiff, cli, config
 from mph.bench import commands, delivery, handover, projects
+from mph.bench.contents import Choice
 from mph.proc import Result
 from tests.bench.test_mix import MIXED
 from tests.bench.test_render import cfg_for, runner
@@ -286,12 +287,19 @@ def test_any_file_can_be_asked_about(
 
 
 @pytest.mark.req("REQ-MST-02")
+@pytest.mark.req("REQ-REL-11")
 @pytest.mark.req("REQ-APP-26")
 @pytest.mark.parametrize(
     "asked",
     [
         delivery.Asked(ID, "supercollider", Path("/some where")),
-        delivery.Asked(ID, "renoise", Path("/there"), zipped=True, stems=True),
+        delivery.Asked(
+            *(ID, "renoise", Path("/there")),
+            zipped=True,
+            choice=Choice(True, ("stems/a, b.wav", "samples/a/My loop.wav"), ("--odd name",)),
+            agreed="0123456789",
+            playlist=True,
+        ),
         delivery.Asked(
             ID, "a", Path("/b"), zipped=True, own=Path("/my mix.wav"), project_file=Path("/m.xrns")
         ),
@@ -301,4 +309,4 @@ def test_any_file_can_be_asked_about(
 def test_what_is_asked_for_can_be_written_as_a_command(asked: delivery.Asked) -> None:
     args = cli.build_parser().parse_args(delivery.words(asked))
     assert (args.command, args.id) == ("deliver", ID)
-    assert handover.asked_for(args) == asked
+    assert delivery.asked_for(args) == asked

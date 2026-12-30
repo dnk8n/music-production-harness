@@ -566,11 +566,14 @@ failing run of the whole suite in a ninth of the characters with every failure's
 where the excerpt Claude Code keeps of the raw output had none. On diffs, commit messages
 and listings it cut what an agent may need, and on reading files it saved nothing. So a
 hook hands rtk only what it shortens well, wherever rtk is installed (REQ-PRC-09), and
-measuring it on real threads comes next
-([research/agent-output-tools.md](research/agent-output-tools.md)). On 2026-12-26 Dean
-chose to try it in cloud threads first: a cloud environment for this repo,
-music-production-harness, has rtk and the audio tools ready when a thread starts, and
-Dean's Mac follows once the numbers show it helps.
+measuring it on real threads came next
+([research/agent-output-tools.md](research/agent-output-tools.md)).
+
+On 2026-12-26 Dean chose to try it in cloud threads first. On 2026-12-30, once the hook
+was merged, it turned out that Claude Code runs no hook from a repository in a project's
+cloud threads, and that it would have had almost nothing to do there: of 296 commands four
+threads had run, it would have shortened 2, because agents already cut the output of tests
+themselves and mostly read files. So rtk came out again, and REQ-PRC-09 is retired.
 
 ## Outside the repo
 

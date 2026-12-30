@@ -18,11 +18,6 @@ scripts/cloud-check --setup        # as root (sudo if you aren't): apt installs
 uv run pre-commit install          # the git hooks
 ```
 
-On the cloud environment music-production-harness (Dean, 2026-12-26), its
-setup script has already run the apt step of `--setup` and built rtk (below),
-and keeps the result between sessions, so only `uv run pre-commit install`
-is left to do. A thread on another environment does both.
-
 `scripts/cloud-check` runs every pre-commit hook, then every test but the
 macOS ones, real SuperCollider included, one test at a time: nobody has
 tried its real SuperCollider tests side by side yet. That way the Linux
@@ -50,27 +45,16 @@ which once looked like a difference between the code and mph (2026-12-13).
 It prints harmless `FAILURE IN SERVER /n_set ... not found` lines, as the
 bundle's README says.
 
-### rtk, for shorter output (REQ-PRC-09)
+### What a project's cloud thread loads
 
-Where `rtk` is on the PATH, `.claude/settings.json` hands each Bash command
-to it through `scripts/rtk_hook.py`, so test runs, lint, pre-commit and `git
-status` come back short; file reads, searches, diffs, `git log` and `ls`
-don't go to it. Threads on the cloud environment music-production-harness
-have rtk from its setup script; elsewhere a sandbox has none. The sandbox's
-network refuses rtk's release downloads, so build the Apache-2.0 edition
-from its source, at a release (4 to 6 minutes on four cores; `cargo install
-rtk` would fetch another project of that name):
-
-```sh
-cargo install --locked --git https://github.com/rtk-ai/rtk --tag v1.4.0 \
-  --no-default-features rtk
-rtk telemetry status    # "this build has no telemetry endpoint"
-```
-
-A cut output ends with `[full output: rtk recall ID]`: `rtk recall ID`
-prints the rest. `rtk bypass COMMAND` runs one command without rtk, and
-`MPH_RTK=0` turns the hook off. `rtk gain` shows what it saved, for the
-trial's numbers (docs/research/agent-output-tools.md).
+A cloud thread of a Claude project reads the repo's `CLAUDE.md` and skills,
+but none of the hooks, `env` or permission rules in a repo's
+`.claude/settings.json`. A hook merged on 2026-12-30 never ran there for that
+reason (#119), so try one in a real thread before relying on it. A tool every
+thread needs goes in the cloud environment's setup script. Its result is kept
+for about two days, and only if the script finishes in about five minutes;
+otherwise every new thread waits for it
+([Claude Code's docs](https://code.claude.com/docs/en/claude-projects.md#what-threads-pick-up-from-your-repositories)).
 
 ## While you work
 

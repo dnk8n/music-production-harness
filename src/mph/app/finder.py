@@ -56,7 +56,9 @@ def choose(
     script = ["osascript", "-l", "JavaScript", "-e", CHOOSE]
     asked = runner.run([*script, kind, question, str(there)])
     if not asked.ok:
-        raise FinderError(f"couldn't open the window to choose a {kind}: {asked.stderr[:SHOWN]}")
+        why = asked.stderr.strip()[:SHOWN]
+        said = f": {why}" if why else ""  # macOS says nothing when something else ended the window
+        raise FinderError(f"couldn't open the window to choose a {kind}{said}")
     chosen = asked.stdout.rstrip("\n")
     return Path(chosen) if chosen else None
 

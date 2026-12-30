@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -54,10 +53,13 @@ def test_closing_the_window_chooses_nothing(tmp_path: Path) -> None:
     assert finder.choose(mac(Result(0, "\n")), "file", "Which file?", tmp_path) is None
 
 
-def test_a_window_that_wont_open_says_why(tmp_path: Path) -> None:
-    runner = mac(Result(1, stderr="execution error: Error: no window (-2700)"))
-    with pytest.raises(finder.FinderError, match=re.escape("choose a file: execution error: Err")):
-        finder.choose(runner, "file", "Which file?", tmp_path)
+@pytest.mark.parametrize("why", ["execution error: Error: no window (-2700)", ""])
+def test_a_window_that_wont_open_says_why(tmp_path: Path, why: str) -> None:
+    """One that something else ended has no reason to show (Dean's Mac, 2026-12-30)."""
+    with pytest.raises(finder.FinderError) as wrong:
+        finder.choose(mac(Result(1, stderr=f"{why}\n")), "file", "Which file?", tmp_path)
+    said = f": {why}" if why else ""
+    assert str(wrong.value) == f"couldn't open the window to choose a file{said}"
 
 
 @pytest.mark.macos

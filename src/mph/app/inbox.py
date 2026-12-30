@@ -79,6 +79,7 @@ class InboxView:
     ideas: str  # "2 open ideas"
     health: str  # "No problems", "3 problems", "Checking…"
     for_agents: tuple[TakeLine, ...]
+    agents_cut: str  # "The newest 50 of 61", or "" when they are all there
 
     @property
     def nothing(self) -> bool:
@@ -101,6 +102,7 @@ def inbox_view(
     again, unrated, waiting = _takes(listed, lib)
     hear = [*again, *unrated]
     rows, paging = views.paged(hear, page, lambda n: views.with_page(INBOX, n))
+    for_agents, agents_cut = views.newest(waiting)
     opened = len(ideas.open_ideas(found, known))
     return InboxView(
         Frame("Inbox", SECTION),
@@ -110,7 +112,8 @@ def inbox_view(
         work_part(lib, now, page=paging.number if paging else 1, can_show=can_show),
         f"{opened} open idea{'' if opened == 1 else 's'}",
         _health(checkup),
-        tuple(waiting),
+        for_agents,
+        agents_cut,
     )
 
 

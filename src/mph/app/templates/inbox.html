@@ -46,6 +46,7 @@
     </li>
     {% endfor %}
   </ul>
+  {% if view.agents_cut %}<p class="small">{{ view.agents_cut }}: agents see them all.</p>{% endif %}
 </section>
 {% endif %}
 {% endblock %}

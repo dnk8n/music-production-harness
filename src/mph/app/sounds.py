@@ -37,6 +37,7 @@ SCAN = "mph catalogue scan"
 REFRESH = "mph catalogue refresh"
 FIELDS = ("q", "role", "bpm", "key", "form", "shortest", "longest", "quietest", "loudest")
 MOST_ASKED = 200  # characters of one field that the address may hold
+TAKES = "#takes"  # where a sound's page lists the takes that played it, far down
 SHOWN_IN_SEARCH = 10  # sounds the header's search lists, before "all of them, on Sounds"
 PREFIX = 8  # the fewest characters of a hash that open its sound (REQ-APP-07)
 HASH_LENGTH = 64  # BLAKE2b-256, in hex
@@ -676,6 +677,7 @@ class SoundView:
     inside: Inside
     lineage: Step | None  # for a sound mph made
     made_from_it: tuple[MadeRow, ...]
+    made_cut: str  # "The newest 50 of 120", or "" when they are all there
     stashes: tuple[str, ...]
     takes: tuple[TakeUse, ...]
     used: str  # "3 renders of 2 takes played it."
@@ -708,9 +710,12 @@ def sound_view(lib: Library, digest: str, page: int = 1) -> SoundView | None:
         name = name_of(conn, digest)
         licence = _licence(conn, answer)
         lineage = _lineage(conn, lib, digest) if answer["made_from"] else None
-        made = tuple(_made_row(conn, lib, one) for one in provenance.made_from_it(conn, digest))
+        newest, made_cut = views.newest(provenance.made_from_it(conn, digest))
+        made = tuple(_made_row(conn, lib, one) for one in newest)
     takes = _takes(used, lib)
-    page, paging = views.paging(len(takes), page, lambda n: views.with_page(sound_href(digest), n))
+    page, paging = views.paging(
+        len(takes), page, lambda n: views.with_page(sound_href(digest), n) + TAKES
+    )
     start = (page - 1) * views.PAGE_SIZE
     there = bool(answer["on_disk"]["present"])
     crumbs = (Crumb("Sounds", SOUNDS), *((Crumb("Made by mph", MADE),) if lineage else ()))
@@ -729,6 +734,7 @@ def sound_view(lib: Library, digest: str, page: int = 1) -> SoundView | None:
         _inside(answer),
         lineage,
         made,
+        made_cut,
         tuple(answer["stashes"]),
         takes[start : start + views.PAGE_SIZE],
         _used(len({(r["benchmark"], r["score_hash"]) for r in used}), len(takes)),

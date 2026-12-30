@@ -9,6 +9,7 @@ import re
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from mph.app import views
 from tests.app.browser import Console
 from tests.app.conftest import Served
 
@@ -95,6 +96,26 @@ def test_plus_adds_a_sound_to_the_selection_which_outlasts_a_reload(page: Page) 
     expect(chosen(page)).to_have_count(0)
     expect(selection(page).get_by_text("Nothing in it yet")).to_be_visible()
     expect(selection(page).get_by_role("heading", name="Selection")).to_be_focused()
+
+
+@pytest.mark.req("REQ-UX-12")
+def test_a_long_selection_scrolls_under_its_buttons_which_stay_in_sight(page: Page) -> None:
+    page.goto("/sounds")
+    adds = page.locator("#main .found [data-pick]")
+    many = adds.count()
+    for n in range(many):
+        adds.nth(n).click()
+    expect(chosen(page)).to_have_count(many)
+    assert many >= 9  # more than the window has room for
+    expect(chosen(page).last).to_be_in_viewport()  # the one just added
+    bar = page.locator(".dock").bounding_box()
+    assert bar is not None
+    for scrolled in (0, 400):  # the page itself, at its top and further down
+        page.evaluate("(top) => window.scrollTo(0, top)", scrolled)
+        for name in ("Play in order", "Play together", "Stop", "Clear"):
+            button = selection(page).get_by_role("button", name=name, exact=True).bounding_box()
+            assert button is not None and button["y"] >= 0, name
+            assert button["y"] + button["height"] <= bar["y"], name
 
 
 @pytest.mark.req("REQ-UX-12")
@@ -269,6 +290,22 @@ def test_every_step_of_a_lineage_plays(page: Page) -> None:
     )
     made = page.get_by_role("list", name="Sounds mph made from it")
     expect(made.get_by_role("link", name=STEM)).to_be_visible()
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-APP-15")
+def test_the_next_page_of_a_sounds_takes_opens_at_the_takes(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(views, "PAGE_SIZE", 2)
+    page.goto("/sounds?q=kick")
+    page.get_by_role("link", name="demo kick.wav").first.click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("demo kick.wav")
+    takes = page.get_by_role("region", name="Takes that played it")
+    takes.get_by_role("link", name="Next page").first.click()
+    expect(takes.get_by_text("Page 2 of 2").first).to_be_in_viewport()
+    expect(takes).to_be_focused()
+    expect(page).to_have_url(re.compile(r"[?]page=2#takes$"))
 
 
 @pytest.mark.req("REQ-APP-11")

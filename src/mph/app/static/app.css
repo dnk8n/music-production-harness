@@ -178,7 +178,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 button.primary[data-pressed]::before { border-color: color-mix(in srgb, var(--accent-fg) 40%, transparent); border-top-color: var(--accent-fg); }
 @keyframes turn { to { transform: rotate(1turn); } }
 
-.actions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.5rem 0; }
 .inline { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.5rem 0; }
 
 .htmx-indicator { visibility: hidden; color: var(--muted); }
@@ -245,7 +245,7 @@ details > summary { cursor: pointer; padding: 0.25rem 0; min-height: 1.5rem; }
 .job, .notice { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; justify-content: space-between; }
 .job .working, .notice p { margin: 0; flex: 1 1 18rem; }
 .job .inline, .notice .inline, .rendering .inline { margin: 0.25rem 0; }
-.notice .actions { gap: 0.25rem 0.5rem; }
+.notice .actions { gap: 0.25rem 0.5rem; margin: 0; }
 .rendering { margin: 0.5rem 0; }
 .finding p { margin: 0.25rem 0; }
 .glance .links a { font-weight: 600; }
@@ -358,9 +358,12 @@ td .small { display: block; }
 button.pick { min-width: 2.25rem; font-weight: 700; }
 button.pick[aria-pressed="true"] { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
 
-.selection { position: sticky; top: 0.75rem; padding: 0 1rem 0.75rem; background: var(--panel); border: 1px solid var(--soft); border-radius: 8px; }
+/* As tall as the window has room for: a long selection scrolls under its buttons. */
+.selection { position: sticky; top: 0.75rem; display: flex; max-height: max(100vh - 15rem, 20rem); padding: 0 1rem 0.75rem; background: var(--panel); border: 1px solid var(--soft); border-radius: 8px; }
 .selection h2 { margin-top: 0.75rem; }
-.picked { list-style: none; margin: 0.5rem 0; padding: 0; }
+booth-selection { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.picked { list-style: none; margin: 0 -0.35rem; padding: 0 0.35rem; overflow-y: auto; border-top: 1px solid var(--soft); } /* padded for a focus ring */
+.picked:empty { border: 0; }
 .picked-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--soft); }
 .picked-row a { overflow-wrap: anywhere; }
 .picked-row .play { min-height: 2rem; padding: 0.2rem 0.6rem; }
@@ -374,7 +377,7 @@ button.pick[aria-pressed="true"] { color: var(--accent-fg); background: var(--ac
 .tree li { padding: 0.35rem 0; }
 .step { display: inline-flex; flex-wrap: wrap; gap: 0.4rem 0.5rem; align-items: center; }
 .tree li > .small { display: block; margin-top: 0.15rem; }
-#lineage:focus { outline: none; }
+#lineage:focus, #takes:focus { outline: none; }
 .measures { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0.5rem 0; }
 .measures dt { color: var(--muted); }
 .measures dd { margin: 0; overflow-wrap: anywhere; }
@@ -382,7 +385,7 @@ td.where { overflow-wrap: anywhere; }
 
 @media (max-width: 52rem) {
   .with-selection { grid-template-columns: minmax(0, 1fr); }
-  .selection { position: static; order: -1; }
+  .selection { position: static; order: -1; max-height: max(45vh, 20rem); }
 }
 
 /* --- the shortcuts list --------------------------------------------------------------- */

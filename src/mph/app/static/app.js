@@ -161,7 +161,9 @@ class BoothSelection extends HTMLElement {
     this.querySelector("[data-empty]").hidden = items.length > 0;
     this.querySelector("[data-actions]").hidden = items.length === 0;
     this.loopBox.checked = loop;
+    const had = this.list.childElementCount;
     this.list.replaceChildren(...items.map((item) => this.#rowOf(item)));
+    if (had && items.length > had) this.list.scrollTop = this.list.scrollHeight; // to the one just added
     player()?.mark(this);
     markPicks();
   }

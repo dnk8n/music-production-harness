@@ -55,11 +55,16 @@ PAGES = (
 SOUND_PAGES = ("bass", "beat", "rain", "shaker", "song")  # demo_sounds.Sounds: every kind
 HTMX = {**FROM_A_PAGE, "HX-Request": "true"}
 CONTROLS = ("input", "select", "textarea")
+ENDS_P = re.compile(  # what closes a paragraph that is still open, in every browser
+    r"address|article|aside|blockquote|details|dialog|div|dl|fieldset|figcaption|figure|"
+    r"footer|form|h[1-6]|header|hgroup|hr|main|menu|nav|ol|p|pre|search|section|table|ul"
+)
+QUOTED = re.compile(r"""(?:"[^"]*"|'[^']*')(.)""", re.S)  # an attribute's value, and what follows
 
 
 class Structure(HTMLParser):
     """What a screen reader would find on a page: its landmarks, headings,
-    controls and their labels, and every id."""
+    controls and their labels, and every id. And what a browser has to mend first."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -71,6 +76,8 @@ class Structure(HTMLParser):
         self.controls: list[tuple[str, dict[str, str], bool]] = []  # tag, attrs, inside a label
         self.buttons: list[tuple[dict[str, str], str]] = []
         self.links: list[str] = []
+        self.mended: list[str] = []
+        self._paragraph = False  # one is open
         self._labels = 0
         self._inert = 0  # inside a <template>, which isn't part of the page until used
         self._button: dict[str, str] | None = None
@@ -78,6 +85,7 @@ class Structure(HTMLParser):
         self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._mend(tag)
         self._inert += tag == "template"
         if self._inert:
             return
@@ -92,6 +100,14 @@ class Structure(HTMLParser):
             self.links.append(found["href"])
         else:
             self._landmark(tag, found)
+
+    def _mend(self, tag: str) -> None:
+        if self._paragraph and ENDS_P.fullmatch(tag):
+            self.mended.append(f"a <{tag}> inside a <p>, which ends there")
+            self._paragraph = False
+        self._paragraph = self._paragraph or tag == "p"
+        if any(after not in "/> \n" for after in QUOTED.findall(self.get_starttag_text() or "")):
+            self.mended.append(f"no space between two attributes of a <{tag}>")
 
     def _landmark(self, tag: str, found: dict[str, str]) -> None:
         match tag:
@@ -113,6 +129,8 @@ class Structure(HTMLParser):
                 pass
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "p":
+            self._paragraph = False
         if tag == "template":
             self._inert -= 1
         if self._inert:
@@ -204,6 +222,14 @@ def test_every_view_has_one_h1_headings_in_order_and_labels(pages: dict[str, Str
         assert page.nameless_buttons() == [], address
         repeated = {i for i in page.ids if page.ids.count(i) > 1}
         assert not repeated, f"{address} repeats ids {repeated}"
+
+
+@pytest.mark.req("REQ-APP-09")
+@pytest.mark.req("REQ-APP-11")
+def test_a_browser_finds_nothing_to_mend_on_any_view(pages: dict[str, Structure]) -> None:
+    assert {address: page.mended for address, page in pages.items() if page.mended} == {}
+    pruned = "/benchmarks/BM-DEMO-02?take=renoise"  # its button to play is a form of its own
+    assert pruned in pages
 
 
 @pytest.mark.req("REQ-APP-06")

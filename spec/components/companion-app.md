@@ -198,10 +198,13 @@ Buttons, badges, stars, take tabs, forms, lists, and empty, loading and
 error states are each made one way, by one template macro or one custom
 element, and look and behave the same on every view. The Components view
 shows each in each of its states, from demo data (REQ-APP-25), and the
-tests scan it (REQ-APP-09).
+tests scan it (REQ-APP-09). Its markup is whole, so that no browser has to
+mend it.
 - **Why:** consistency makes an interface learnable, and one implementation
   per component keeps it consistent. The Components view lets Dean judge the
-  look without reading code (spec/vision.md, goal 3).
+  look without reading code (spec/vision.md, goal 3). A browser ends a
+  paragraph where a form begins, so a button inside one lost its place in
+  the line.
 - **Verify:** test
 
 ### REQ-APP-12: Nothing is lost, and nothing moves by itself
@@ -245,7 +248,8 @@ Baseline widely available.
 With five times the library Dean had on 2026-11-21 (20,000 sounds) and 100
 benchmarks of 4 takes each, every view is ready within one second on Dean's
 Mac. Lists longer than 50 items are paged by the server, the page in the
-address.
+address. One that only backs up its view (the takes waiting for an agent,
+what mph made from a sound) shows its newest 50 and says how many there are.
 - **Why:** the library grows (4,060 sounds on 2026-11-21,
   docs/reference-mac.md), and the old page drew every benchmark at once.
 - **Verify:** test (the demo library at that size, timed by
@@ -568,7 +572,8 @@ journey changes here first, and its test changes with it.
 1. Dean adds hits to the selection, with + or `a`. It shows beside the
    list on Sounds, on a sound's page and on Made by mph, and outlasts a
    reload. A sound's + is pressed while it is in the selection, and pressing
-   it again takes it out.
+   it again takes it out. However many sounds it holds, they scroll under
+   its buttons, which stay in sight.
 2. "Play in order" plays them one after another. "Play together" starts
    them at once from a common start, each at its own level, looping if
    asked. The player bar says what plays, and its button pauses and plays
@@ -577,7 +582,8 @@ journey changes here first, and its test changes with it.
 3. Stop stops them all, and Clear empties the selection.
 - **Why:** layering candidates is how to hear whether they fit
   (REQ-BRW-02). A sound's page and Made by mph are where a sound mph made
-  is found, since a search lists only what the library has.
+  is found, since a search lists only what the library has. With nine
+  sounds, "Play in order" was behind the player bar.
 - **Verify:** test
 
 ### REQ-UX-13: Trace a sound

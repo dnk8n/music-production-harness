@@ -394,6 +394,27 @@ def test_the_takes_that_played_a_sound_are_listed_newest_first(library: demo.Dem
 
 
 @pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-APP-15")
+def test_a_sounds_long_lists_are_held_to_a_page(
+    library: demo.Demo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = library.sounds()
+    assert page_of(library, made.song).made_cut == ""
+    monkeypatch.setattr(views, "PAGE_SIZE", 3)
+    song = page_of(library, made.song)
+    assert len(song.made_from_it) == 3 and song.made_cut == "The newest 3 of 4"
+    with library.lib.connect() as conn:
+        (kick,) = conn.execute(
+            "SELECT asset_hash FROM source_file WHERE rel_path = 'Demo Kit/demo kick.wav'"
+        ).fetchone()
+    first, second = page_of(library, kick), page_of(library, kick, page=2)
+    assert first.paging is not None and second.paging is not None
+    assert first.paging.following == f"/sounds/{kick}?page=2#takes"  # not back to the top
+    assert second.paging.previous == f"/sounds/{kick}#takes"
+    assert [t.label for t in second.takes] == ["BM-DEMO-01 renoise"]
+
+
+@pytest.mark.req("REQ-UX-13")
 def test_a_hash_the_catalogue_doesnt_know_has_no_page(library: demo.Demo) -> None:
     assert sounds.sound_view(library.lib, "f" * 64) is None
 

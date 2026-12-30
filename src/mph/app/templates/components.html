@@ -67,8 +67,8 @@
     <li>
       <a class="tab{% if t.chosen %} chosen{% endif %}" href="{{ t.href }}"
          hx-get="{{ t.href }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-push-url="true"
-         {% if t.chosen %}aria-current="page"{% endif %}
-         {% if t.play %}data-src="{{ t.play.src }}" data-label="{{ t.play.label }}" data-href="{{ t.play.href }}" data-matched="{{ t.play.matched }}" data-plain="{{ t.play.plain }}" data-group="{{ t.play.group }}" data-key="{{ t.play.key }}"{% endif %}>
+        {%- if t.chosen %} aria-current="page"{% endif %}
+        {%- if t.play %} data-src="{{ t.play.src }}" data-label="{{ t.play.label }}" data-href="{{ t.play.href }}" data-matched="{{ t.play.matched }}" data-plain="{{ t.play.plain }}" data-group="{{ t.play.group }}" data-key="{{ t.play.key }}"{% endif %}>
         <span class="tab-name">{{ t.name }}</span>
         {% if t.stars is not none %}{{ stars(t.stars) }}{% elif not t.rendered %}<span class="tab-note">not rendered</span>{% elif t.pruned %}<span class="tab-note">audio pruned</span>{% else %}<span class="tab-note">to rate</span>{% endif %}
       </a>
@@ -235,14 +235,14 @@
 {%- endmacro %}
 
 {#- The selection (REQ-UX-12): kept by the browser, so it outlasts a reload
-    and stays while Dean moves between the sound views. ``shown`` lists
-    made-up sounds, for the Components view, which keeps nothing. -#}
+    and stays while Dean moves between the sound views. Its sounds scroll under
+    its buttons. ``shown`` lists made-up sounds, for the Components view, which
+    keeps nothing. -#}
 {% macro selection(shown="", key="selection") -%}
 <section class="selection" aria-labelledby="{{ key }}-heading">
   <booth-selection id="{{ key }}"{% if shown %} data-shown="{{ shown }}"{% else %} hx-preserve{% endif %}>
     <h2 id="{{ key }}-heading" tabindex="-1">Selection</h2>
     <p class="empty" data-empty>Nothing in it yet: add sounds with + or <kbd>a</kbd>.</p>
-    <ol class="picked" data-picked aria-label="Sounds in the selection"></ol>
     <div class="actions" data-actions hidden>
       <button type="button" data-in-order>Play in order</button>
       <button type="button" data-together>Play together</button>
@@ -250,6 +250,7 @@
       <button type="button" data-stop-all>Stop</button>
       <button type="button" class="quiet" data-clear>Clear</button>
     </div>
+    <ol class="picked" data-picked aria-label="Sounds in the selection"></ol>
     <template data-row>
       <li class="picked-row">
         <button type="button" class="play" data-play aria-pressed="false"><span class="icon" aria-hidden="true">▶</span></button>
@@ -303,7 +304,7 @@
 {% macro idea(i, back) -%}
 <li class="idea{% if i.just_added %} just{% endif %}" id="idea-{{ i.n }}">
   {% if i.just_dropped %}
-  <p class="inline">Dropped “{{ i.title }}”. {{ button_to(i.undo, "Undo", back, "Undo: bring back “" ~ i.title ~ "”", "drop-" ~ i.n, "undo-" ~ i.n) }}</p>
+  <div class="inline"><span>Dropped “{{ i.title }}”.</span> {{ button_to(i.undo, "Undo", back, "Undo: bring back “" ~ i.title ~ "”", "drop-" ~ i.n, "undo-" ~ i.n) }}</div>
   {% else %}
   <p class="idea-head">{{ badge(i.badge) }} <strong>{% if i.href %}<a href="{{ i.href }}">{{ i.title }}</a>{% else %}{{ i.title }}{% endif %}</strong> <span class="id">{{ i.ref }}</span></p>
   <p class="meta">{{ i.where }} · added {{ when(i.added, i.added_iso) }}{% if i.dropped %} · dropped {{ i.dropped }}{% endif %}</p>

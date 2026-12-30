@@ -135,6 +135,13 @@ def paged[T](
     return tuple(items[start : start + PAGE_SIZE]), found
 
 
+def newest[T](items: Sequence[T]) -> tuple[tuple[T, ...], str]:
+    """The first of a list that only backs up its view, newest first and no longer than a
+    page, and how many of them those are; no words when they are all there."""
+    said = f"The newest {PAGE_SIZE} of {len(items)}" if len(items) > PAGE_SIZE else ""
+    return tuple(items[:PAGE_SIZE]), said
+
+
 def with_page(address: str, number: int) -> str:
     """``address`` at page ``number``: the first page needs no number."""
     if number <= 1:

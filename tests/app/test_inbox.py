@@ -3,14 +3,16 @@ Dean hears it, then long work, the ideas and health, and what an agent works on.
 
 from __future__ import annotations
 
+import sqlite3
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from mph import doctor
-from mph.app import demo, health, inbox
+from mph.app import demo, health, inbox, views
 from mph.app.ended import Log
 from mph.app.jobs import About, Ending, Step, Waiting
 from mph.app.views import Badge
@@ -79,6 +81,25 @@ def test_the_takes_an_agent_works_on_have_a_heading_of_their_own(library: demo.D
         (Badge("mid", "Unresolved, 3 stars"),),
     )
     assert track.notes == "The drop needs more lift: the claps come in too politely."
+
+
+@pytest.mark.req("REQ-UX-01")
+@pytest.mark.req("REQ-APP-15")
+def test_a_long_list_for_agents_shows_the_newest_and_how_many_there_are(
+    library: demo.Demo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listing = feedback.listing
+
+    def many(renders: Path, conn: sqlite3.Connection) -> list[dict[str, Any]]:
+        listed = listing(renders, conn)
+        (track,) = [bench for bench in listed if bench["id"] == "BM-DEMOT-05"]
+        return [*listed, *(dict(track, id=f"BM-MANY-{n:02d}") for n in range(60))]
+
+    assert inbox.inbox_view(library.lib, Now(), Quiet(None)).agents_cut == ""
+    monkeypatch.setattr(feedback, "listing", many)
+    view = inbox.inbox_view(library.lib, Now(), Quiet(None))
+    assert len(view.for_agents) == views.PAGE_SIZE == 50
+    assert view.agents_cut == "The newest 50 of 61"
 
 
 @pytest.mark.req("REQ-UX-01")

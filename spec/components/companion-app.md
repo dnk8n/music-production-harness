@@ -384,9 +384,9 @@ commands join the line once more.
   one way to release a track. Dean, 2026-12-23 (#112): "As such finalization could take
   some time, the form should be instant and a job happens in the background with
   notification in inbox when ready." Work that takes minutes can only be left alone when
-  something says that it has ended. `mph bench render` ends with where to listen, also when
-  it rendered nothing, and the page gave that as the reason until a render on a real library
-  failed (2026-12-30): the demo's command had ended with the reason.
+  something says that it has ended. The page of a render that failed gave where to listen as
+  the reason, the last line of its command, until one failed on a real library (2026-12-30):
+  the demo's command had ended with the reason.
 - **Verify:** test
 
 ### REQ-APP-21: Third-party files are pinned

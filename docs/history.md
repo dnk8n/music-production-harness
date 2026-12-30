@@ -641,6 +641,11 @@ played instead (REQ-PRJ-05). And the first analysis on that new install crashed,
 every one after it, because two processes had compiled the same function at once
 (REQ-CAT-04).
 
+The two patterns got their due the same day. The jungle takes chopped the real Think break,
+in Renoise too, with every slice what a sampler would have made of it; and the tech house
+roller got a take on Dean's own sounds, picked by measuring 361 one-shots, since the first
+ones a search finds were poor (#52).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

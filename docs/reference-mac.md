@@ -77,7 +77,7 @@ What the labels can be trusted for:
 
 | Job | Time | Disk |
 |---|---|---|
-| `scripts/mac-check` | 14.5 minutes for 2,196 tests, on battery (2026-12-22) | about 2.5 GB of test files, deleted when tests pass |
+| `scripts/mac-check` | 14.5 minutes for 2,196 tests, on battery (2026-12-22); 21 for 2,636 (2026-12-30) | about 2.5 GB of test files, deleted when tests pass |
 | Demucs stems of a 5.5-minute song | about 9 minutes on the CPU | about 0.5 GB for four float stems |
 | Four 1-minute remix blocks in Renoise | 735 s in one command | under 1.1 GB each at peak |
 | The 8-minute remix in Renoise | 26.5 minutes | peaks near 3.9 GB, keeps about 3 GB; needs about 6 GB free |
@@ -87,6 +87,7 @@ What the labels can be trusted for:
 | The same as a trial, its master alone | 11.75 minutes (2026-12-23) | |
 | `scripts/renoise_master.py` on it, three thresholds and three boosts | 39 minutes (2026-12-23) | |
 | The 2-minute BM-MST-01 in Renoise | under 2 minutes as a trial, 6 in full (2026-12-23) | |
+| Both Rave roots tracks in SuperCollider, 6 minutes of music, as trials | under 2 minutes (2026-12-30) | |
 | The 5.5-minute Acid clave in SuperCollider (38 voices), in full | 10 minutes in a cloud copy with 4 cores (2026-12-23) | peaks near 11.4 GB, keeps about 5 GB, and its bundle as much again |
 | Its release, once it is rendered: `mph deliver --zip` | 41 seconds with its 38 stems, 14 without (2026-12-23) | a zip of 1.2 GB, or 0.4 GB |
 

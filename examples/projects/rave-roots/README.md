@@ -136,7 +136,9 @@ In SuperCollider, in a cloud copy (2026-12-26), both pass every check a master a
 | It's a beat | -8.0 LUFS | +4.5 | -2.9 | -9.7 | 16.6 |
 
 The masters Dean loves are beside them in the
-[research](../../../docs/research/rave-production.md#what-the-numbers-say).
+[research](../../../docs/research/rave-production.md#what-the-numbers-say). From the
+original recordings, on Dean's Mac (2026-12-30), both pass the same checks, and every
+number is within 0.1 dB of these.
 
 ## What Dean thought
 

@@ -41,3 +41,26 @@ nudge_ms = 2
 [voices.conga]
 grid = "x . . . . . x . . . . g . . x . | . . . . x . . . x . . . . g . ."
 sound = { role = "conga" }
+
+[variants.fresh-take]
+title = "sounds an agent picked from the catalogue"
+
+[variants.fresh-take.voices.kick.sound]
+hash = "0ca8d904a4cd60ba0a9ea460f5f33a31bc6f267182c56ffb000b7b6bc267e62b"
+why = "A short, deep kick from the Lost in Time dub-house pack (0.19 s, settling at 56 Hz). It hits at once and dies away by itself, where the kick the search finds first holds its level and stops dead."
+
+[variants.fresh-take.voices.clap.sound]
+hash = "16ef781153a466ff040cfbf041ca7ca82080a8970500636fba444d1654f71c8e"
+why = "One of the shortest, driest claps in the catalogue (0.11 s), for a pattern this stripped down. The clap the search finds first is nearly a single note."
+
+[variants.fresh-take.voices.snare.sound]
+hash = "b30d142a29ee89512d1b5b3561bd0f618c9c3eea098f772dd3f3ab883ed94132"
+why = "A light, quick snare from a live band's pack, brighter than the clap, so the skip before beat 3 sounds like another drum and not like a second clap."
+
+[variants.fresh-take.voices.chh.sound]
+hash = "611a053092a272757c3d1c4675accea63248f6751f61e8ee700d667ac3e12367"
+why = "A small, quick closed hat (gone in 0.07 s), so the ghost notes tick and the accents don't run into them; it hisses rather than whistles."
+
+[variants.fresh-take.voices.conga.sound]
+hash = "01111ab58f24f8502d227d04f3336d6136b224a885e98a8fd94dd188bfc42e43"
+why = "The deep-house conga of BM-DRUM-08's fresh take, which you rated 5 stars: a drum with a tone, where the conga the search finds first is a click of 0.06 s."

@@ -11,8 +11,6 @@ takes of its own to compare with: `tight`, as programmed, and `wild`, a
 looser player. BM-DRUM-09 has two jungle takes too, `jungle` in Renoise and
 `jungle-supercollider`: the same break at 165 BPM, chopped on sixteenths,
 with slices pitched, reversed and rolled, and a dub echo (REQ-BEN-27).
-BM-DRUM-11, the oldskool tech house roller, has no fresh take yet: its
-sounds get picked on Dean's Mac.
 
 ```sh
 uv run mph projects fill drum-patterns          # what your catalogue lacks

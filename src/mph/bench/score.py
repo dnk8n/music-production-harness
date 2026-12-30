@@ -1836,6 +1836,7 @@ def parse(raw: dict[str, Any]) -> Score:
         )
     if not STRAIGHT <= score.swing < 1:
         raise ScoreError(f"{score.id}: swing must be from 0.5 (straight) to under 1")
+    _check_names(score)
     for voice in voices:
         _check_chokes(score, voice)
         _check_slices(score, voice)
@@ -1845,6 +1846,18 @@ def parse(raw: dict[str, Any]) -> Score:
     for variant in (v for v in declared if _retold(v)):
         variant_of(arranged, variant.name)  # a mistake is reported on load
     return arranged
+
+
+def _check_names(score: Score) -> None:
+    """More than capitals tell two voices apart: their files are named after them (REQ-BEN-04)."""
+    seen: dict[str, str] = {}
+    for voice in score.voices:
+        other = seen.setdefault(voice.name.casefold(), voice.name)
+        if other != voice.name:
+            raise ScoreError(
+                f"{score.id}: only capitals tell the voices {other} and {voice.name} apart, and "
+                "a Mac keeps their files as one, so give one of them another name"
+            )
 
 
 def _retold(variant: Variant) -> bool:

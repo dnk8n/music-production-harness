@@ -282,7 +282,8 @@ def fetch_named(
     max_bytes: int = remote.DEFAULT_MAX_BYTES,
 ) -> remote.FetchReport:
     """The very sounds the scores name, by their ids at the source, in one search.
-    One that isn't free to publish any more isn't taken."""
+    One that isn't free to publish any more isn't taken. The kit can play none of
+    them as they are here, so one that is here as another file is fetched too."""
     ids = [n.remote_id for n in named if n.source == connector.name]
     if not ids:
         return remote.FetchReport()
@@ -293,4 +294,5 @@ def fetch_named(
         clear_only=True,
         max_bytes=max_bytes,
         filters=(f"id:({' OR '.join(ids)})",),
+        this_file=True,
     )

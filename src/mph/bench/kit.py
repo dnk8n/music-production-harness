@@ -41,8 +41,7 @@ AUTO = "auto"  # a score's way of saying "any synth voice for this role"
 ORDINALS = {2: "second", 3: "third"}
 NOISE_ROLES = frozenset({"hat", "hat_open", "shaker", "cymbal", "ride", "crash"})
 TONAL_FLATNESS = 0.05  # below this, a noise-like sound whistles (spectral flatness)
-LOSSY = ".ogg"  # a Freesound preview: its codec keeps nothing near the top...
-LOSSY_TOP_HZ = 16000.0  # ...so it is judged up to here
+HISS_TOP_HZ = 16000.0  # judged up to here: a lossy file is empty above, and many a real cymbal soft
 SHORT_HASH = 12  # hex digits of a hash that name a sound in a reason
 PICKED = "picked: "  # how a reason starts when a score says why it chose the sound
 ASKED_FOR_SYNTH = "the score asks for a synth"
@@ -127,6 +126,7 @@ class Choice:
     bpm: float = 0.0  # a break's own tempo, for slicing
     params: dict[str, float] = field(default_factory=dict)
     cuts: tuple[tuple[float, float], ...] = ()  # where the score cuts this very recording
+    stands_in: bool = False  # for the sound its score picks, which can't play here
 
     @property
     def is_sample(self) -> bool:
@@ -177,8 +177,8 @@ def tonal(path: Path, start: float = 0.0) -> bool:
         data, rate = audio.read(path)
     except (OSError, RuntimeError, ValueError):
         return False  # unreadable here: let the render report it
-    top = LOSSY_TOP_HZ if path.suffix.lower() == LOSSY else rate / 2
-    return audio.flatness(data[round(start * rate) :], rate, below_hz=top) < TONAL_FLATNESS
+    heard = data[round(start * rate) :]
+    return audio.flatness(heard, rate, below_hz=HISS_TOP_HZ) < TONAL_FLATNESS
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,14 +373,16 @@ def _same_sound(conn: sqlite3.Connection, sound: Sound) -> str:
 
 def _pin(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> tuple[_Found | str, str]:
     """The sound a score pins, or another file of it (REQ-BEN-16), or what is
-    wrong with it; and what to say of the file that plays instead. A clip plays
+    wrong with each; and what to say of the file that plays instead. A clip plays
     no file but its own (REQ-TRK-02)."""
     sound = voice.sound
     found = _exact(conn, data_dir, voice, sound.hash)
     other = "" if isinstance(found, _Found) or voice.clips else _same_sound(conn, sound)
-    instead = _exact(conn, data_dir, voice, other) if other else ""
-    if isinstance(instead, str):
+    if other in ("", sound.hash):
         return found, ""
+    instead = _exact(conn, data_dir, voice, other)
+    if isinstance(instead, str):
+        return f"{found}, and the file of {sound.source} that is here {instead}", ""
     pin = sound.hash[:SHORT_HASH]
     return instead, f"; the file it pins, {pin}, {found}, so another file of {sound.source} plays"
 
@@ -501,7 +503,8 @@ def choose(
         found = found or _fallback(voice, conn)
         if voice.sound.hash and problem:  # say what became of the pick (REQ-BEN-16)
             pin = voice.sound.hash[:SHORT_HASH]
-            found = replace(found, reason=f"{found.reason}; the picked sound {pin} {problem}")
+            reason = f"{found.reason}; the picked sound {pin} {problem}"
+            found = replace(found, reason=reason, stands_in=True)
         choices.append(found)
     return choices
 

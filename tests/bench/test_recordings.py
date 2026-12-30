@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from mph.bench import audio, kit, render, sc, score
+from mph.bench import audio, commands, kit, render, sc, score
 from mph.catalogue import db
 from tests.bench.test_mix import args_of, started
 from tests.bench.test_render import add_sample, cfg_for, renoise_ready, runner
@@ -281,17 +281,18 @@ def test_a_cymbal_is_judged_by_the_part_of_its_recording_that_plays(
 
 
 @pytest.mark.req("REQ-BEN-05")
-def test_a_preview_of_a_cymbal_is_judged_as_high_as_it_holds_sound(tmp_path: Path) -> None:
-    """A lossy file is empty near the top, and that emptiness read as a whistle."""
+def test_a_cymbal_with_an_empty_top_isnt_taken_for_a_whistle(tmp_path: Path) -> None:
+    """A lossy file holds nothing near the top, and a real crash little in its original too."""
     hiss = np.fft.rfft(np.random.default_rng(1).uniform(-0.5, 0.5, RATE))
-    hiss[np.fft.rfftfreq(RATE, 1 / RATE) > 17000] = 0
-    crash = np.fft.irfft(hiss)
+    high = np.fft.rfftfreq(RATE, 1 / RATE) > 17000
     ring = 0.5 * np.sin(2 * np.pi * 9000 * np.arange(RATE) / RATE)
-    for name, sound in (("crash.ogg", crash), ("ring.ogg", ring)):
-        soundfile.write(str(tmp_path / name), sound, RATE, format="OGG", subtype="VORBIS")
-    assert audio.flatness(crash[:, None].astype(np.float32), RATE) < kit.TONAL_FLATNESS
-    assert not kit.tonal(tmp_path / "crash.ogg")
-    assert kit.tonal(tmp_path / "ring.ogg")
+    for left, kind in ((0.0, "ogg"), (0.003, "wav")):  # of the top, -50 dB in the original
+        crash = np.fft.irfft(np.where(high, left * hiss, hiss))
+        assert audio.flatness(crash[:, None].astype(np.float32), RATE) < kit.TONAL_FLATNESS
+        for name, sound in (("crash", crash), ("ring", ring)):
+            soundfile.write(str(tmp_path / f"{name}.{kind}"), sound, RATE)
+        assert not kit.tonal(tmp_path / f"crash.{kind}")
+        assert kit.tonal(tmp_path / f"ring.{kind}")
 
 
 @pytest.mark.req("REQ-BEN-24")
@@ -345,6 +346,45 @@ def test_another_file_of_the_same_sound_plays_before_any_search(
     kept = {"word": kit.Kept(found.digest, found.label, "catalogue: best", "feedfacefeedface")}
     (again,) = kit.choose(other, conn, data, keep=kept)
     assert again.digest == found.digest and again.params == {}  # and so when it is kept
+
+
+@pytest.mark.req("REQ-BEN-16")
+def test_the_report_says_what_is_wrong_with_each_file_of_a_pinned_sound(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    """Rave roots' crowd: its preview was pinned, and its original is an MP3."""
+    original = add_sample(conn, tmp_path / "lib", "Crowd.mp3.wav", [], seconds=0.5)
+    fetched(conn, original, "729994")
+    with conn:
+        conn.execute("UPDATE asset SET container = 'mp3' WHERE hash = ?", (original,))
+    cant = "is mp3, which SuperCollider can't play as it is"
+    (choice,) = kit.choose(word(GONE, 'from = "freesound 729994"'), conn, tmp_path / "data")
+    assert choice.reason.endswith(
+        f"the picked sound {GONE[:12]} isn't in the catalogue, and the file of freesound 729994 "
+        f"that is here {cant}"
+    )
+    (choice,) = kit.choose(word(original, 'from = "freesound 729994"'), conn, tmp_path / "data")
+    assert choice.reason.endswith(f"the picked sound {original[:12]} {cant}")
+
+
+@pytest.mark.req("REQ-BEN-16")
+def test_a_pick_that_didnt_play_has_a_line_of_its_own(
+    conn: sqlite3.Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A lost crash was said at the end of one line of forty, and nobody read it."""
+    here = add_sample(conn, tmp_path / "lib", "A question.wav", [], seconds=1.0)
+    said = []
+    for digest in (here, GONE):
+        loaded = word(digest, "start = 0.25")
+        monkeypatch.setattr(render, "load", lambda _, loaded=loaded: loaded)
+        outcome = render.run("BM-SHOUT", cfg_for(tmp_path), runner(), conn, engine="supercollider")
+        commands.print_report(outcome.report)
+        said.append(capsys.readouterr().out)
+    line = "  ! not the sound the score picks, as said above: word\n"
+    assert [line in out for out in said] == [False, True]
 
 
 @pytest.mark.req("REQ-BEN-16")

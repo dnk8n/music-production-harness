@@ -111,11 +111,12 @@ sets them up). Without the recordings both still render, in the same key and wit
 notes, on mph's own synths, and pass every check. Play them on something with real low
 end: the bass is a sine, mostly from 44 to 65 Hz, and a phone has nothing down there.
 
-The scores pin each recording by the hash of its original, which that command fetches. The
-tracks were made with the public previews, in a cloud copy, and either file of a recording
-plays in the other's place (REQ-BEN-16): each original was measured on Dean's Mac beside its
-preview (2026-12-30), and starts when it does, to 0.02 ms, and is as loud, to 0.2 dB. The
-previews need no keys:
+The scores pin each recording by the hash of its original, which that command fetches: all
+but the crowd, whose original is an MP3 that SuperCollider can't play, so its preview is
+pinned and fetched. The tracks were made with the public previews, in a cloud copy, and
+either file of a recording plays in the other's place (REQ-BEN-16): each original was
+measured on Dean's Mac beside its preview (2026-12-30), and starts when it does, to 0.02 ms,
+and is as loud, to 0.2 dB. The previews need no keys:
 
 ```sh
 uv run python scripts/freesound_previews.py DATA_DIR 50722_179538 50714_179538 \

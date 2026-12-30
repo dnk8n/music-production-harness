@@ -2175,6 +2175,7 @@ def run(
                 "why": c.reason,
                 "request": kit.request_of(score.voice(c.voice)),
                 "gain_db": gains.get(c.voice, 0.0),
+                **({"stands_in": True} if c.stands_in else {}),
                 **({"file": scd.sample_file(c.voice, c.path)} if c.is_sample else {}),
                 **rendered.sounds.get(c.voice, {}),  # a plug-in's patch (REQ-REN-15)
             }

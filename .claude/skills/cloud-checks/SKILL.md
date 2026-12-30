@@ -135,7 +135,9 @@ bundle's README says.
 
   A score that says a sound came `from = "freesound 50722"` then plays it, whichever file
   of it the score pins. Give the licence its page says. Once the Mac has fetched the
-  originals, pin those: previews are lossy. A `start`, a `cuts` and a level found on a
+  originals, pin those, but for an MP3's: previews are lossy. Then render the track from
+  them on the Mac, and read what played: three faults that no test and no cloud render
+  showed came out that way (2026-12-30). A `start`, a `cuts` and a level found on a
   preview hold on its original (18 of 18 measured on 2026-12-30 started together to
   0.02 ms and were as loud to 0.2 dB, REQ-BEN-16).
 - To let Dean hear work while the Mac is out of reach, render it here and share it in the

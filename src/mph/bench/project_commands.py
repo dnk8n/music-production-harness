@@ -32,7 +32,7 @@ from mph.proc import Runner
 COPIED = (".toml", ".md", ".txt")  # a project's text files; nothing else is copied
 SHOWN = 3  # voices named per missing sound
 # Freesound originals SuperCollider plays as they are (REQ-AUD-01, kit.READABLE).
-READABLE_TYPES = "type:(wav OR aif OR aiff OR flac OR ogg)"
+READABLE_TYPES = ("wav", "aif", "aiff", "flac", "ogg")
 Analyse = Callable[[sqlite3.Connection, list[str]], object]
 
 
@@ -265,7 +265,10 @@ def _freesound(
     if store is None:
         raise remote.RemoteError("Freesound's keys live in the macOS Keychain; try --from archive")
     if store.get(remote.REFRESH_ACCOUNT):
-        return remote.Freesound(http, store), (READABLE_TYPES,), "original files"
+        kinds = frozenset(READABLE_TYPES)
+        connector = remote.Freesound(http, store, preview_format="ogg", originals=kinds)
+        note = "original files, or the OGG preview of one SuperCollider can't play"
+        return connector, (f"type:({' OR '.join(READABLE_TYPES)})",), note
     connector = remote.Freesound(http, store, previews=True, preview_format="ogg")
     note = "OGG previews (`mph catalogue auth freesound` once gets the original files)"
     return connector, (), note

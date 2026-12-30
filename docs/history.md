@@ -615,6 +615,15 @@ searching and played the drum fill at its beginning instead. The render's list o
 said so, but only its checks had been read. Both causes were fixed the same day (REQ-BEN-05,
 REQ-BEN-16), and both tracks were sent again.
 
+Four days later they were rendered on Dean's Mac from the original recordings, and that
+showed what no test and no cloud render had. Two voices of "All night long" were called
+`piano_m` and `piano_M`, which a Mac's disk keeps as one file, so it couldn't render there
+(REQ-BEN-04). The crash was taken for a whistle again, this time in its original
+(REQ-BEN-05). The crowd's original is an MP3, which SuperCollider can't play, so a synth
+played instead (REQ-PRJ-05). And the first analysis on that new install crashed, as did
+every one after it, because two processes had compiled the same function at once
+(REQ-CAT-04).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

@@ -17,10 +17,10 @@ sections = [
   { name = "drop", bars = [17, 24], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub", "crash", "boom"] },
   { name = "stabs", bars = [25, 32], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub", "crash", "stab", "stab_p", "stab_o", "hats", "night_1"] },
   { name = "all night", bars = [33, 48], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub", "crash", "stab", "stab_p", "stab_o", "night_1", "night_1b", "night_2", "night_3", "yeah", "hats"] },
-  { name = "lights", bars = [49, 56], play = ["crowd", "boom", "piano_m", "piano_M", "piano_l", "soul_1", "soul_2", "cello"] },
-  { name = "strings", bars = [57, 64], play = ["piano_m", "piano_M", "piano_l", "cello", "violin_1", "violin_2", "sub_long", "soul_3", "soul_4", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crowd"] },
+  { name = "lights", bars = [49, 56], play = ["crowd", "boom", "piano_minor", "piano_major", "piano_l", "soul_1", "soul_2", "cello"] },
+  { name = "strings", bars = [57, 64], play = ["piano_minor", "piano_major", "piano_l", "cello", "violin_1", "violin_2", "sub_long", "soul_3", "soul_4", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crowd"] },
   { name = "hoover", bars = [65, 80], play = ["break", "four", "open", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crash", "sub_off", "hoover", "boom", "hats", "night_1"] },
-  { name = "hands up", bars = [81, 96], play = ["break", "four", "open", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crash", "sub_piano", "piano_m", "piano_M", "piano_t", "piano_l", "cello", "violin_1", "violin_2", "night_1", "night_1b", "night_2", "night_3", "yeah", "hats"] },
+  { name = "hands up", bars = [81, 96], play = ["break", "four", "open", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crash", "sub_piano", "piano_minor", "piano_major", "piano_t", "piano_l", "cello", "violin_1", "violin_2", "night_1", "night_1b", "night_2", "night_3", "yeah", "hats"] },
   { name = "dub", bars = [97, 112], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "sub_dub", "reese", "siren", "skank", "crash", "boom", "soul_3", "hats"] },
   { name = "out", bars = [113, 128], play = ["break", "weight", "snare", "top_a", "top_b", "top_c", "top_d", "top_e", "top_f", "top_g", "crash", "skank", "soul_4", "crowd", "sub_dub"] },
 ]
@@ -312,7 +312,7 @@ mix = { highpass = 130, send = { grit = -15, echo = -18, hall = -15 } }
 lowpass = [[65, 1500], [69, 2800], [73, 4300], [81, 4300]]
 level = [[65, -90], [65, 0], [80.75, 0], [80.75, -90]]
 
-[voices.piano_m]
+[voices.piano_minor]
 notes = "F4 - - F4 - - F4 - - F4 - - F4 - F4 - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
 gate = "x - . x - . x - . x - . x - x - | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
 accent = "X . . . . . X . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."
@@ -321,11 +321,11 @@ params = { attack = 0.001, release = 0.09, accent = 0.35 }
 sound = { hash = "47780f0a0d3ea35c56799ff8726598b95af4c50249acff1ca765b625b8468bd0", from = "freesound 112567", role = "keys", root = "A4", cents = 46, chord = [-5, 0, 3], why = "One minor chord on a real piano, struck short." }
 mix = { highpass = 180, send = { room = -10, grit = -13, echo = -21, hall = -18 } }
 
-[voices.piano_m.automate]
+[voices.piano_minor.automate]
 level = [[49, -90], [49, -1], [64.5, 0], [64.5, -90], [81, -90], [81, 0], [96.5, 0], [96.5, -90]]
 lowpass = [[49, 1500], [53, 5000], [57, 14000], [96, 14000]]
 
-[voices.piano_M]
+[voices.piano_major]
 notes = "- - - - - - - - - - - - - - - - | Db4 - - Db4 - - Db4 - - Db4 - - Db4 - Db4 - | Ab4 - - Ab4 - - Ab4 - - Ab4 - - Ab4 - Ab4 - | Eb4 - - Eb4 - - Eb4 - Eb4 - Eb4 - Eb4 - Eb4 -"
 gate = ". . . . . . . . . . . . . . . . | x - . x - . x - . x - . x - x - | x - . x - . x - . x - . x - x - | x - . x - . x - x - x - x - x -"
 accent = ". . . . . . . . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . X . . . . . . . . . | X . . . . . . . X . . . X . . ."
@@ -334,7 +334,7 @@ params = { attack = 0.001, release = 0.09, accent = 0.35 }
 sound = { hash = "8d1b6f3e576b9b16306065115d7229d90955dda57922af5a2ec7979e7498e470", from = "freesound 112564", role = "keys", root = "E4", cents = 41, chord = [0, 4, 7], why = "One major chord on the same piano." }
 mix = { highpass = 180, send = { room = -10, grit = -13, echo = -21, hall = -18 } }
 
-[voices.piano_M.automate]
+[voices.piano_major.automate]
 level = [[49, -90], [49, -1], [64.5, 0], [64.5, -90], [81, -90], [81, 0], [96.5, 0], [96.5, -90]]
 lowpass = [[49, 1500], [53, 5000], [57, 14000], [96, 14000]]
 
@@ -509,7 +509,7 @@ grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 22
 gain_db = 6
 params = { attack = 1.5, release = 3.0 }
-sound = { hash = "2392f3f828bb81d9417877e7b5e6e5ce743096b21ebb3670dba3400d32f6f518", from = "freesound 729994", role = "place", start = 16.0, why = "Thirty thousand people, cheering and whistling." }
+sound = { hash = "d307188c3d2e4b1b955ffc26c483749ddd6b51b22578563b8ddd3cf8cb8bc6fb", from = "freesound 729994", role = "place", start = 16.0, why = "Thirty thousand people, cheering and whistling." }
 mix = { highpass = 250, width = 1.4, send = { hall = -14 } }
 
 [voices.crowd.automate]

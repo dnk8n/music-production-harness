@@ -82,21 +82,24 @@ Each benchmark's score is a TOML file in its project's folder, named by
 its id (spec/components/projects.md; the benchmarks in this file are in
 `examples/projects/`): tempo, swing and feel (REQ-BEN-13), bars, voices with
 their grids, velocity rules and chances (REQ-BEN-20), and the seed that
-humanising and chance are drawn from.
+humanising and chance are drawn from. More than capitals tells two voices'
+names apart, because each voice's sounds are files named after it.
 A test checks every score's tempo, swing and bar-1 grid against the grid
 written here, so the score can't drift from the description, and that an
 example made from a brief was made from the brief as it is now.
 - **Why:** this file stays the source of truth (ADR-0001), and the renderer
-  reads plain data, not prose.
+  reads plain data, not prose. A Mac's disk keeps `piano_m.wav` and
+  `piano_M.wav` as one file, where Linux keeps two: "All night long" had both
+  voices, passed every check in a cloud copy and couldn't be rendered on Dean's
+  Mac (2026-12-30).
 - **Verify:** test
 
 ### REQ-BEN-05: Kits come from the catalogue, with synth fallback
 A voice asks the catalogue for a sound by role and words (e.g. a `kick`
 one-shot matching "909"), and takes the best match. For noise-like roles
 (hats, shakers, cymbals) it passes over tonal sounds: those whose spectral
-flatness above 2 kHz is under 0.05, so they ring at a few sharp pitches
-rather than hiss. A lossy file, such as a Freesound preview, is judged up to
-16 kHz, since it holds nothing near the top. It takes a tonal one only when
+flatness from 2 to 16 kHz is under 0.05, so they ring at a few sharp pitches
+rather than hiss. It takes a tonal one only when
 nothing else matches, and the report says how many it passed over. A voice with no match,
 or one the score marks as synth, uses a SuperCollider drum voice instead. A
 voice can instead pin one exact catalogue sound by its hash (REQ-BEN-16). The
@@ -114,8 +117,10 @@ markers, so that take says it needs a loop and doesn't render.
   sharp peaks at 7.6, 8.9 and 10.1 kHz), where real hats measured 0.11 to
   0.17. Level matching can't fix a whistle, and EQ can't turn one into a
   hiss, so the fix is in the choosing. An empty top reads as a whistle too:
-  the preview of a real crash measured 0.007 up to 24 kHz and 0.17 up to 16,
-  so every cymbal from Freesound was being passed over (2026-12-26). A break was the one drum with nothing
+  a real crash measured 0.17 up to 16 kHz, in its original and in its preview,
+  but up to 24 kHz 0.028 and 0.007, so both Rave roots tracks lost their crash,
+  first with the previews (2026-12-26) and again with the originals
+  (2026-12-30). A break was the one drum with nothing
   to stand in for it, so without a sound library a score with one didn't
   render at all, and an assembled track couldn't have one (2026-12-22).
 - **Verify:** test
@@ -501,7 +506,9 @@ give the reason. If the sound isn't in the catalogue here, isn't on disk,
 can't be played as it is, or rings rather than hisses where a noise-like
 role wants a hiss (REQ-BEN-05), the voice searches by its role and words as
 usual (or falls back to a synth), and the report says what happened to the
-pick. A pinned sound names its role, for its level (REQ-BEN-09) and that
+pick, and what is wrong with any other file of it that is here. After the
+sounds, it names every voice whose pick didn't play. A pinned
+sound names its role, for its level (REQ-BEN-09) and that
 search, and gives its reason. A sound pins a hash or asks for a synth, not
 both, and a synth can carry a `why` too. The `synth-kit` take ignores pins.
 A score's hash covers its pins, not their reasons.
@@ -551,7 +558,8 @@ the fresh take asks for it, with why.
   crash 5.9 s into a drum fill was turned down as a whistle (REQ-BEN-05), and
   the search that followed found the same recording and played the fill from
   its beginning: Dean got both Rave roots tracks with no crash where their
-  sections start (2026-12-26).
+  sections start (2026-12-26). The report had said so, at the end of one line of
+  forty, and nobody read it, so what didn't play has a line of its own.
 - **Verify:** test, listen
 
 ### REQ-BEN-17: Patterns longer than a bar

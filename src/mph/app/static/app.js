@@ -617,6 +617,7 @@ const asked = new WeakMap(); // such a question -> the address it was asked at, 
 let looking = false;
 let done = 0; // requests Dean's own actions started
 let silent = false; // whether Booth has stopped answering, which is said once
+const STOPPED = "Booth isn't answering. Is `mph app` still running in the terminal?";
 
 function byItself(event) {
   return Boolean(event.target.matches?.("[data-asks]") || event.detail.ctx?.request?.headers?.[LOOK]);
@@ -630,20 +631,39 @@ function sayWhyOff(button) {
   say(named(button.getAttribute("aria-describedby"))?.textContent ?? "");
 }
 
+// What the player couldn't play, and why, which the player itself isn't told (REQ-APP-13):
+// one after another, so the last one said is the last one missed. One that has gone from
+// disk turns its play button off, if the view has one.
+let saying = Promise.resolve();
+
+async function sayMissed({ src, label }) {
+  const answer = await fetch(src, { method: "HEAD" }).catch(() => null);
+  let why = "it isn't on disk now. Its page says how to get it back.";
+  if (!answer) why = STOPPED;
+  else if (answer.ok) why = "this browser can't read it.";
+  else if (!looking && [...document.querySelectorAll("#main [data-src]")].some((one) => one.dataset.src === src)) await look();
+  say(`Couldn't play ${label}: ${why}`);
+}
+
+document.addEventListener("booth:missed", (event) => {
+  saying = saying.then(() => sayMissed(event.detail));
+});
+
 function here() {
   return location.pathname + location.search;
 }
 
-function lookAgain() {
-  if (looking || document.hidden || busy()) return;
-  if (!document.querySelector("#main [data-gone], #main [data-looks]")) {
-    askLine(); // the view stays as it is, but long work may have started or ended elsewhere
-    return;
-  }
+function look() {
   looking = true; // the view's answer has the header's line too
-  htmx.ajax("GET", here(), {
+  return htmx.ajax("GET", here(), {
     source: "#main", target: "#main", select: "#main", swap: "outerMorph", headers: { [LOOK]: "true" },
   }).catch(() => {}).finally(() => { looking = false; });
+}
+
+function lookAgain() {
+  if (looking || document.hidden || busy()) return;
+  if (document.querySelector("#main [data-gone], #main [data-looks]")) look();
+  else askLine(); // the view stays as it is, but long work may have started or ended elsewhere
 }
 
 window.addEventListener("focus", lookAgain);
@@ -819,9 +839,7 @@ document.addEventListener("htmx:error", (event) => {
   const again = silent && byItself(event);
   silent = error instanceof TypeError;
   if (again) return; // it asks every second, and says so once
-  say(silent
-    ? "Booth isn't answering. Is `mph app` still running in the terminal?"
-    : "Something went wrong on this page. Reload it to carry on.");
+  say(silent ? STOPPED : "Something went wrong on this page. Reload it to carry on.");
 });
 
 refresh();

@@ -450,6 +450,8 @@ journey changes here first, and its test changes with it.
    render its parts. A take that plays by chance says to save a copy first. Coming
    back to Booth, to its window or its tab, looks again, and turns each
    button on once its sound is there, changing nothing else (REQ-APP-12).
+   What goes from disk while its page is open says so when it is played, and
+   its button turns off; once it is back, it plays.
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
   keeps one take's details on screen instead of every take's at once, and a
   measurements table compares them better than lists opened one by one.
@@ -570,7 +572,8 @@ journey changes here first, and its test changes with it.
 2. "Play in order" plays them one after another. "Play together" starts
    them at once from a common start, each at its own level, looping if
    asked. The player bar says what plays, and its button pauses and plays
-   them all.
+   them all. A sound that has gone from disk since it was added is named: in
+   order, the next one plays instead, and together, none does.
 3. Stop stops them all, and Clear empties the selection.
 - **Why:** layering candidates is how to hear whether they fit
   (REQ-BRW-02). A sound's page and Made by mph are where a sound mph made

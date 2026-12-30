@@ -13,6 +13,7 @@ from playwright.sync_api import Locator, Page, Route, expect
 
 from mph.bench import ratings
 from tests.app import browser
+from tests.app.browser import Console
 from tests.app.conftest import Served
 
 pytestmark = [pytest.mark.browser, pytest.mark.req("REQ-APP-23")]
@@ -340,6 +341,42 @@ def test_coming_back_to_booth_turns_a_sound_on_and_nothing_moves(
     assert page.evaluate("window.scrollY") == before
     state = audio_state(page)
     assert not state["paused"] and str(state["src"]).endswith("/BM-DEMO-01.wav")
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-13")
+def test_what_cant_be_played_says_why(page: Page, served: Served, console: Console) -> None:
+    console.allow(r"/audio/|status of 404|media resource|net::ERR_FAILED")  # logged of each
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    panel = page.get_by_role("region", name=re.compile("^renoise"))
+    said, sounds = page.get_by_role("status"), re.compile("/audio/")
+    # Its audio was pruned while its page was open, which says how to get it back, at once.
+    served.render_file("BM-DEMO-01", "renoise", "BM-DEMO-01.wav").unlink()
+    panel.get_by_role("button", name="Play renoise").click()
+    expect(said).to_have_text(
+        "Couldn't play BM-DEMO-01 Four on the floor · renoise: it isn't on disk now. "
+        "Its page says how to get it back."
+    )
+    expect(panel.get_by_role("button", name="Render renoise")).to_be_visible()
+    # Its Play renders it now, and then plays it: the same file, which wasn't there before.
+    panel.get_by_role("button", name="Play renoise").click()
+    expect(player(page).get_by_role("button", name="Pause")).to_be_visible(timeout=15_000)
+    player(page).get_by_role("button", name="Stop").click()
+    # Booth has stopped.
+    take_tab(page, "synth-kit").click()
+    page.route(sounds, lambda route: route.abort())
+    page.get_by_role("button", name="Play synth-kit").click()
+    expect(said).to_have_text(
+        "Couldn't play BM-DEMO-01 Four on the floor · synth-kit: Booth isn't answering. "
+        "Is `mph app` still running in the terminal?"
+    )
+    # It is there, and this browser can't read it.
+    page.unroute(sounds)
+    page.route(sounds, lambda route: route.fulfill(body="not a sound"))
+    page.get_by_role("button", name="Play synth-kit").click()
+    expect(said).to_have_text(
+        "Couldn't play BM-DEMO-01 Four on the floor · synth-kit: this browser can't read it."
+    )
 
 
 @pytest.mark.req("REQ-UX-03")

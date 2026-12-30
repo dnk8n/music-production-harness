@@ -40,7 +40,7 @@ const LEAD = 0.1; // seconds from pressing "Play together" to the common start
 
 export class BoothPlayer extends HTMLElement {
   #from = null; // where the take loading starts, when it keeps the moment
-  #list = null; // sounds played one after another: { items, at, loop }
+  #list = null; // sounds played one after another: { items, at, loop, missed }
   #layer = null; // sounds played together: { context, sources, gains, started, length, loop, label }
   #ticking = 0;
 
@@ -77,6 +77,8 @@ export class BoothPlayer extends HTMLElement {
     this.audio.addEventListener("play", () => this.#state());
     this.audio.addEventListener("pause", () => this.#state());
     this.audio.addEventListener("ended", () => this.#next());
+    this.audio.addEventListener("playing", () => { if (this.#list) this.#list.missed = 0; });
+    this.audio.addEventListener("error", () => this.#missed());
   }
 
   get playing() {
@@ -110,7 +112,7 @@ export class BoothPlayer extends HTMLElement {
   playInOrder(items, loop) {
     if (!items.length) return;
     this.#endLayer();
-    this.#list = { items, at: 0, loop };
+    this.#list = { items, at: 0, loop, missed: 0 };
     this.#playListed();
   }
 
@@ -128,6 +130,22 @@ export class BoothPlayer extends HTMLElement {
     if (list && (list.at + 1 < list.items.length || list.loop)) {
       list.at = (list.at + 1) % list.items.length;
       this.#playListed();
+      return;
+    }
+    this.#list = null;
+    this.#state();
+  }
+
+  // What it holds can't be played, such as a sound that has gone from disk. The page says
+  // so (REQ-APP-13), and a list goes on with its next one, unless none of them plays.
+  #missed() {
+    const list = this.#list;
+    const item = list ? list.items[list.at] : this.current;
+    if (!item) return;
+    this.audio.pause(); // a browser may go on saying that it plays
+    this.dispatchEvent(new CustomEvent("booth:missed", { bubbles: true, detail: item }));
+    if (list && ++list.missed < list.items.length) {
+      this.#next();
       return;
     }
     this.#list = null;
@@ -250,6 +268,7 @@ export class BoothPlayer extends HTMLElement {
       return;
     }
     if (!this.current) return;
+    if (this.audio.error) this.#load(this.current); // it couldn't be played: it may be there now
     if (this.audio.paused) this.audio.play().catch(() => this.#state());
     else this.audio.pause();
   }

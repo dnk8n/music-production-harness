@@ -405,7 +405,8 @@ def test_what_was_left_out_can_be_copied_shown_and_played(form: Page, served: Se
     with form.expect_download() as started:
         form.get_by_role("link", name="Download the playlist").click()
     found = started.value
-    assert found.suggested_filename.endswith("(Club master), excluded.m3u8")
+    name = found.suggested_filename.replace("_", " ")  # some builds of WebKit write no spaces
+    assert name.endswith("(Club master), excluded.m3u8")
     assert where in m3u.files(found.path().read_text("utf-8"))
 
 

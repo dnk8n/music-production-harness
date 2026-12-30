@@ -20,6 +20,7 @@ where a page here and the spec differ, the spec wins.
 | [research/forms-and-lines.md](research/forms-and-lines.md) | how twelve club styles lay out a track and what their basses and chords do, from bar-by-bar studies of records, and the forms, mixes and lines mph made from it |
 | [research/syncopation-by-instrument.md](research/syncopation-by-instrument.md) | how to syncopate each class of instrument, from groove studies, dance-music theory and practice |
 | [research/pre-daw-learning-platform.md](research/pre-daw-learning-platform.md) | Booth's north star, for later: how mph could become a pre-DAW that takes a person from zero to their own DAW, built from what it already has |
+| [research/agent-output-tools.md](research/agent-output-tools.md) | rtk and the tools like it, which shorten what commands print before an agent reads it: what rtk runs and sends, a trial on this repo's commands, and how it is set up here |
 | [images/](images/) | the screenshots these pages show |
 
 ## Where everything is

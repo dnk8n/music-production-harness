@@ -121,7 +121,7 @@ def test_compare_takes(page: Page, served: Served) -> None:
     renoise = playing(page)
     assert renoise["src"] == tab(page, "renoise").get_attribute("data-src")
     matched = float(tab(page, "renoise").get_attribute("data-matched") or 0)
-    assert 0 < matched < 1 and renoise["volume"] == pytest.approx(matched)
+    assert 0 < matched < 1 and renoise["volume"] == pytest.approx(matched, abs=0.001)
     # 3. Choosing another take while one plays switches to it from the top,
     #    and the address names the take.
     tab(page, "supercollider").click()

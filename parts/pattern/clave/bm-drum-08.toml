@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "clave"
-styles = { afro-house = 1.0 }
+styles = { acid-house = 0.2, afro-house = 1.0, electro = 0.6 }
 why = "The clave of BM-DRUM-08, Afro house clave (renoise)."
 bpm = 122.0
 
@@ -30,6 +30,13 @@ stars = 5
 benchmark = "BM-DRUM-08"
 variant = "fresh-take"
 score = "797a32aee88fe707"
+voice = "clave"
+stars = 5
+
+[[source]]
+benchmark = "BM-ACL-05"
+variant = "supercollider"
+score = "90708110ed00a1be"
 voice = "clave"
 stars = 5
 

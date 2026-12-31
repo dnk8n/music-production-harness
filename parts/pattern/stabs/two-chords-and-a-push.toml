@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { chicago-house = 1.0, jersey-garage = 0.6 }
+why = "Two minor sevenths, two bars each, every change pushed in just before its bar."
+bpm = 124.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "A3 - - - - - A3 - - - - A3 - - - - | A3 - - - - - A3 - - - - - - - D4 - | - - - - - - D4 - - - - D4 - - - - | D4 - - - - - D4 - - - - - - - A3 -"
+gate = "x - - . . . x - . . . x . . . . | x - - . . . x - . . . . . . x - | . . . . . . x - . . . x . . . . | x - - . . . x - . . . . . . x -"
+accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . X . | . . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . X ."
+chord = [0, 3, 7, 10]

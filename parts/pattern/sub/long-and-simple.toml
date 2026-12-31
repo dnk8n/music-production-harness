@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "sub"
+styles = { breakbeat = 1.0, uk-garage = 0.5 }
+why = "A simple low line under busy drums: the root, the fourth and the seventh, one a bar."
+bpm = 132.0
+bars = 4
+key = "G minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "G1 - - - - - - - - - G1 - - - - - | G1 - - - - - - - - - A#1 - - - - - | C2 - - - - - - - - - C2 - - - - - | F1 - - - - - - - - - F1 - - - F1 G1"
+gate = "x - - - - - . . . . x - . . . . | x - - - - - . . . . x - . . . . | x - - - - - . . . . x - . . . . | x - - - - - . . . . x - . . x x"

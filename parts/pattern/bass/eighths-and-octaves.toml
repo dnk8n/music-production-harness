@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "bass"
+styles = { electro = 1.0, breakbeat = 0.4 }
+tags = ["octaves"]
+why = "A sequencer's eighths in octaves: two bars of the root, then the sixth and the seventh."
+bpm = 130.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "F1 - F2 - F1 - F2 - F1 - F2 - D#2 - F2 - | F1 - F2 - F1 - F2 - F1 - F2 - G#1 - C2 - | C#2 - C#2 - C#2 - C#2 - G#1 - G#1 - G#1 - C#2 - | D#2 - D#2 - D#2 - D#2 - A#1 - A#1 - A#1 - D#2 -"
+gate = "x . x . x . x . x . x . x . x . | x . x . x . x . x . x . x . x . | x . x . x . x . x . x . x . x . | x . x . x . x . x . x . x . x ."

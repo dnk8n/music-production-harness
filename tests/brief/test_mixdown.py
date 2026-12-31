@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from mph.brief import mixdown
+from mph.brief import explain, mixdown
 from mph.parts import registry
 from mph.parts.registry import PRODUCTION, Part
 from tests.brief import samples
@@ -15,6 +15,9 @@ from tests.brief.samples import JERSEY, registry_of
 DUCK = {"trigger": "kick", "targets": ["bass"], "depth_db": 24.0, "release_ms": 430.0}
 HALL = {"kind": "reverb", "decay_s": 3.2}
 GROOVE = [p for p in samples.groove() if p.kind != "mix"]  # each test brings its own
+HELD = "x" + " -" * 15
+SINGS = {"synth": "mph_singer", "role": "vocal"}
+SUNG = "a" + " -" * 15
 
 
 def mix(name: str, body: dict[str, Any], /, **fields: Any) -> Part:
@@ -88,6 +91,38 @@ def test_a_strip_goes_to_each_voice_of_its_role_and_a_send_stays_when_something_
 
 
 @pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-ASM-04")
+def test_a_voice_the_mix_has_no_strip_for_borrows_one_as_it_stands() -> None:
+    own = {"voices": {"kick": {"mix": {"highpass": 28}}}, "sends": {"hall": HALL}}
+    placed = {"lowpass": 900, "pan": 0.2, "send": {"hall": -12, "room": -9}}
+    moves = {"lowpass": [[1, 200], [9, 900]], "room": [[1, -9], [9, -3]]}
+    theirs = {
+        "voices": {
+            "kick": {"mix": {"highpass": 60}},
+            "bass": {"mix": placed, "automate": moves},
+        },
+        "sends": {"hall": HALL, "room": {"kind": "reverb", "decay_s": 0.8}},
+    }
+    trial = mix("trial", {"voices": {"clap": {"mix": {"pan": -0.5}}}}, tags=())
+    found = samples.assembled(
+        registry_of(*GROOVE, mix("own", own), mix("lender", theirs), trial),
+        form=["groove 16"],
+        parts={"mix": "mix/house/own"},
+    )
+    voices = found.track["voices"]
+    assert voices["kick"]["mix"] == {"highpass": 28}  # it has its own
+    assert voices["bass"]["mix"] == {**placed, "send": {"hall": -12}}  # there is no room here
+    assert "automate" not in voices["bass"]
+    assert list(found.track["sends"]) == ["hall"]
+    assert "mix" not in voices["clap"]  # nobody has one for it but a trial
+    assert {u.part.id: u.plays for u in found.used() if u.part.kind == "mix"} == {
+        "mix/house/own": ("mix",),
+        "mix/house/lender": ("bass's strip",),
+    }
+    assert any(line.startswith("    strip    mix/house/lender") for line in explain.lines(found))
+
+
+@pytest.mark.req("REQ-ASM-11")
 def test_the_duck_finds_its_trigger_and_targets_among_the_voices() -> None:
     knobs = {"intro": {"kick": {"gain_db": -3}}}
     form = ["intro 8: kick", "groove 16"]
@@ -101,6 +136,70 @@ def test_the_duck_finds_its_trigger_and_targets_among_the_voices() -> None:
     # nothing triggers it, or nothing is left to duck
     assert "sidechain" not in track(pads, form=["groove 16: clap bass"])
     assert "sidechain" not in track(pads, form=["groove 16: kick clap"])
+
+
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-BEN-12")
+def test_a_duck_over_lines_that_answer_the_kick_only_makes_room() -> None:
+    ducked = mix("track", {"sidechain": DUCK})
+
+    def pumps(gate: str, *more: Part, form: str = "groove 16: kick bass") -> bool:
+        line = samples.line("bass", "x", " ".join(["A1"] * 16), gate, key="A minor")
+        found = samples.assembled(
+            registry_of(*GROOVE[:4], *GROOVE[5:], ducked, line, *more), form=[form]
+        )
+        return bool(found.track["sidechain"].get("pumps", True))
+
+    assert pumps(". x . . . x . . . x . . . x . .")  # right after each kick
+    assert pumps("x - . . . . . . . . . . . . . .")  # or held over it, if only once
+    assert not pumps(". . x - . . x - . . x - . . x -")
+    assert not pumps("x . x . x . x . x . x . x . x .")  # a note on the kick is over by then
+    pad = samples.part("pattern", "pad", "x", {"notes": " ".join(["A2"] * 16), "gate": HELD})
+    offbeat = ". . x - . . x - . . x - . . x -"
+    wide = mix("track", {"sidechain": {**DUCK, "targets": ["bass", "pad"]}})
+    found = samples.assembled(
+        registry_of(
+            *GROOVE[:4],
+            *GROOVE[5:],
+            wide,
+            pad,
+            samples.line("bass", "x", " ".join(["A1"] * 16), offbeat),
+        ),
+        form=["a 8: kick bass", "b 8: bass pad"],
+    )
+    assert found.track["sidechain"]["pumps"] is False  # the pad never plays with the kick
+
+
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-BEN-12")
+def test_a_mix_that_pumps_takes_along_new_lines_and_what_keeps_time_over_the_hats() -> None:
+    notes = " ".join(["A2"] * 16)
+    more = [
+        samples.line("strings", "long", notes, HELD),
+        samples.line("organ", "long", notes, HELD),
+        samples.part("pattern", "vox", "sung", {"notes": notes, "gate": HELD, "syllables": SUNG}),
+        samples.sound("vox", "sung", "mph_vox", pitched=True, body={"sound": SINGS}),
+        samples.grid("ride", "eighths", samples.EIGHTHS),
+        samples.grid("shaker", "sixteenths", samples.SIXTEENTHS),
+        samples.grid("rim", "offbeats", samples.OFFBEATS),
+    ]
+    form = ["groove 16: kick clap chh ride shaker rim bass strings organ vox"]
+    knows: dict[str, Any] = {"organ": {"mix": {"lowpass": 5000}}}  # but it doesn't duck it
+
+    def ducked(chain: dict[str, Any], *parts: Part) -> set[str]:
+        body = {"voices": knows, "sidechain": chain}
+        made = registry_of(*GROOVE, *more, *parts, mix("track", body))
+        return set(samples.assembled(made, form=form).track["sidechain"]["targets"])
+
+    assert ducked(DUCK) == {"bass", "strings", "ride", "shaker"}
+    # one that only makes room for the kick ducks what it says
+    assert ducked({**DUCK, "pumps": False}) == {"bass"}
+    # so does one whose lines have all come and gone before the kick lets go
+    late = " ".join([". . x -"] * 4)
+    answers = [samples.line(role, "long", notes, late) for role in ("bass", "strings")]
+    assert ducked({**DUCK, "targets": ["bass", "strings"]}, *answers) == {"bass", "strings"}
+    # a mix that ducks a voice that sings says so
+    assert "vox" in ducked({**DUCK, "targets": ["bass", "vox"]})
 
 
 # --- a mix that moves --------------------------------------------------------------------
@@ -143,11 +242,19 @@ def test_a_mix_moves_in_a_track_with_its_own_takes_form() -> None:
 
 
 @pytest.mark.req("REQ-ASM-11")
-@pytest.mark.parametrize(
-    "form", [{"form": ["groove 16"]}, {"form": "form/house/long", "length": 32}]
-)
-def test_in_any_other_track_what_it_moves_is_held_at_the_middle(form: dict[str, Any]) -> None:
-    found = samples.assembled(registry_of(*GROOVE, *moving()), **form)
+@pytest.mark.req("REQ-ASM-15")
+def test_its_own_form_made_longer_stretches_what_it_does_there() -> None:
+    longer = track(*moving(), form="form/house/long", length=32)
+    bass = longer["voices"]["bass"]
+    assert bass["automate"] == {"lowpass": [[5, 1000], [23, 1000], [31, 2000], [33, 2000]]}
+    assert bass["mix"]["send"] == {"hall": -12}  # it had come up by the groove
+    assert longer["sends"]["hall"]["automate"] == {"level": [[1, -20], [3, 0], [33, 0]]}
+
+
+@pytest.mark.req("REQ-ASM-15")
+def test_with_no_form_to_read_it_by_what_it_moves_is_held_at_the_middle() -> None:
+    mixed, _ = moving()
+    found = samples.assembled(registry_of(*GROOVE, mixed), form=["groove 16"])
     bass, hall, master = (
         found.track["voices"]["bass"],
         found.track["sends"]["hall"],
@@ -224,12 +331,9 @@ def test_the_master_is_the_briefs_and_settles_where_the_limiter_saturates() -> N
 def test_deans_production_mixes_duck_as_dean_chose() -> None:
     """The remix's and the sidechain's exaggerated take: 24 dB, 430 ms."""
     found = registry.discover()
-    made = [p for p in found.of("mix") if PRODUCTION in p.tags]
-    assert {p.id for p in made} >= {
-        "mix/detroit-techno/bm-ltdj-05",
-        "mix/detroit-techno/bm-sc-01-exaggerated",
-    }
-    for part in made:
+    for name in ("bm-ltdj-05", "bm-sc-01-exaggerated"):
+        part = found.get(f"mix/detroit-techno/{name}")
+        assert part is not None and PRODUCTION in part.tags
         chain = part.body["sidechain"]
-        assert (chain["depth_db"], chain["release_ms"]) == (24.0, 430.0), part.id
-    assert mixdown.chosen(samples.work(found)) is not None
+        assert (chain["depth_db"], chain["release_ms"]) == (24.0, 430.0), name
+    assert mixdown.chosen(samples.work(found), {"kick", "bass"}) is not None

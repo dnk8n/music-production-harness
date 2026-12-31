@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "break"
+styles = { breakbeat = 1.0, uk-garage = 0.4, speed-garage = 0.4 }
+why = "A break in its own order for three bars, then its snare and its end twice over."
+bpm = 132.0
+bars = 4
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+slices = [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 1, 2, 7, 8, 1, 2, 3, 3, 5, 5, 7, 7]

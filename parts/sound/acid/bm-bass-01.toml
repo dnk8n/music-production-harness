@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "acid"
-styles = { acid-house = 1.0, detroit-techno = 1.0 }
+styles = { acid-house = 1.0, afro-house = 0.2, detroit-techno = 1.0, electro = 0.6 }
 why = "The acid sound of BM-BASS-01, Acid line."
 bpm = 130.0
 pitched = true
@@ -45,6 +45,13 @@ stars = 3
 benchmark = "BM-SC-01"
 variant = "fresh-take"
 score = "da21706134c0140c"
+voice = "acid"
+stars = 5
+
+[[source]]
+benchmark = "BM-ACL-05"
+variant = "supercollider"
+score = "90708110ed00a1be"
 voice = "acid"
 stars = 5
 

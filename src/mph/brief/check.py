@@ -2,8 +2,8 @@
 (spec/components/briefs.md: REQ-BRF-03).
 
 ``check`` lists each gap and what would fill it: a style no part fits, a role
-the brief's forms ask for with no pattern or no sound it allows, a form or a
-mix that fits none of its styles, a tag no part of its role carries, a pinned
+the brief's forms ask for with no pattern or no sound it allows, or none that
+fits its styles, a form or a mix that fits none, a tag no part of its role carries, a pinned
 part that doesn't exist, is for something else or is pinned beside another of
 its kind, a source the catalogue hasn't got, an engine that isn't installed. A
 gap that stops the brief from being assembled at all is ``blocking``; any
@@ -15,7 +15,7 @@ brief, the parts, and what it is told about the catalogue and the engines.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -77,10 +77,12 @@ def check(
     *,
     has_sound: Callable[[str], bool] | None,
     installed: Callable[[str], bool],
+    stars_of: choose.StarsOf = choose.recorded_stars,
 ) -> Checked:
     """The brief's gaps. ``has_sound`` says whether the catalogue has a sound by
-    its hash (None: there is no catalogue yet); ``installed`` whether an engine is."""
-    found = _forms(brief, registry)
+    its hash (None: there is no catalogue yet); ``installed`` whether an engine is;
+    ``stars_of`` what a part is rated now."""
+    found = _forms(brief, registry, stars_of)
     roles = sorted(_form_roles(brief, found) | _pinned_roles(brief))
     gaps = [
         *_nothing_to_play(registry),
@@ -176,15 +178,15 @@ def _styles(brief: Brief, registry: Registry) -> Iterable[Gap]:
             )
 
 
-def _forms(brief: Brief, registry: Registry) -> list[Part]:
-    """The form parts the brief could take: the one it pins, or those that fit its
-    styles. A form written out in the brief asks for no parts."""
+def _forms(brief: Brief, registry: Registry, stars_of: choose.StarsOf) -> list[Part]:
+    """The form parts the brief could take: the one it pins, or those a seed would
+    draw. A form written out in the brief asks for no parts."""
     if brief.form_part:
         found = registry.get(brief.form_part)
         return [found] if found is not None and found.kind == FORM else []
     if brief.form is not None:
         return []
-    return [f for f in registry.of(FORM) if any(f.fit(s) > 0 for s in brief.styles)]
+    return choose.forms(registry, brief, stars_of)
 
 
 def _form(brief: Brief, forms: list[Part]) -> Iterable[Gap]:
@@ -221,19 +223,39 @@ def _tags(brief: Brief, registry: Registry) -> Iterable[Gap]:
 
 def _role(brief: Brief, registry: Registry, role: str) -> Iterable[Gap]:
     silent = OWN_SYNTH
-    if not choose.patterns(registry, role):
+    patterns, allowed = choose.patterns(registry, role), choose.sounds(registry, role, brief)
+    if not patterns:
         silent = f"{role} is left out"
         yield Gap(
             f"no pattern for {role} in {METER}",
             f"a pattern part for {role}: {BACKFILL}; {_later(brief, silent)}",
         )
     sounds = registry.of(SOUND, role)
-    if not choose.sounds(registry, role, brief):
+    if not allowed:
         rule = SOUND_RULES[brief.sounds]
         had = f" (it has {len(sounds)} the brief's sounds rule out)" if sounds else ""
         yield Gap(
             f"no sound for {role} {rule}{had}",
             f"a sound part for {role}: {BACKFILL}; {_later(brief, silent)}",
+        )
+    yield from _strange(brief, registry, role, {PATTERN: patterns, SOUND: allowed})
+
+
+def _strange(
+    brief: Brief, registry: Registry, role: str, found: Mapping[str, Sequence[Part]]
+) -> Iterable[Gap]:
+    """A role whose patterns or sounds are all for other styles than the brief's."""
+    ids = [i for key, pins in brief.parts.items() if key.rpartition(".")[2] == role for i in pins]
+    pinned = {part.kind for i in ids if (part := registry.get(i)) is not None}
+    kinds = [
+        kind
+        for kind, parts in found.items()
+        if parts and kind not in pinned and not any(choose.fit(p, brief.styles) > 0 for p in parts)
+    ]
+    if brief.styles and kinds:
+        yield Gap(
+            f"no {role} {' and no '.join(kinds)} fits {', '.join(brief.styles)}",
+            f"a {' and a '.join(kinds)} part for {role}: {BACKFILL}; {_later(brief)}",
         )
 
 

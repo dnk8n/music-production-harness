@@ -3,13 +3,25 @@ REQ-ASM-09, REQ-ASM-10)."""
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
 from mph.brief import fit
 from tests.brief import samples
-from tests.brief.samples import EIGHTHS, FOUR, OFFBEATS, SIXTEENTHS, grid, groove, line, registry_of
+from tests.brief.samples import (
+    EIGHTHS,
+    FOUR,
+    OFFBEATS,
+    SIXTEENTHS,
+    grid,
+    groove,
+    line,
+    registry_of,
+    sound,
+)
 
 LAST = "x . . x . . x . . x . . x . x ."  # a figure that turns round at its bar's end
 
@@ -60,6 +72,43 @@ def test_a_section_partway_through_a_repeat_has_its_own_turned_voice() -> None:
     assert kicks["kick_groove"].table["grid"] == f"{FOUR} | {LAST} | {FOUR} | {FOUR}"
     assert "turned by 2 bars" in " ".join(kicks["kick_groove"].fitted)
     assert [s["play"] for s in found.track["sections"]] == [["kick"], ["kick_groove", "clap"]]
+
+
+# --- sounds that last a set time ------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_the_time_between_two_strokes_goes_round_the_patterns_end() -> None:
+    silent = " ".join(["."] * 16)
+    assert fit.between_strokes({"grid": f"X{silent[1:]} | {silent}"}) == 2  # bars
+    assert fit.between_strokes({"grid": f"X{silent[1:]} | {FOUR}"}) == 0.25
+    assert fit.between_strokes({"grid": f". . . x{silent[7:]} | x{silent[1:]}"}) == 13 / 16
+    assert fit.between_strokes({"grid": samples.TRIPLETS}) == pytest.approx(1 / 12)
+    assert fit.between_strokes({"pulse": 8}) == 0.5
+    assert fit.between_strokes({"grid": silent}) == fit.between_strokes({}) == math.inf
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_rain_is_gone_when_its_pattern_strikes_it_again() -> None:
+    """Rain of 30 seconds, made for 16 bars, under a pattern of 8 at 125 bpm."""
+    silent = " ".join(["."] * 16)
+    air = grid("place", "eight", " | ".join([f"X{silent[1:]}", *[silent] * 7]), bpm=125.0)
+    rain = sound("place", "rain", "mph_weather", body={"params": {"length": 30}}, bpm=125.0)
+    asked: dict[str, Any] = {"form": ["groove 32: kick place"], "bpm": 125}
+    parts = samples.groove()
+    found = samples.assembled(registry_of(*parts, air, rain), **asked)
+    place = next(v for v in found.voices if v.role == "place")
+    assert place.table["params"] == {"length": 15.3}  # eight bars are 15.36 seconds
+    assert "15.3 seconds long, to be gone when it is struck again" in place.fitted
+    assert rain.body["params"] == {"length": 30}  # the part is as it was
+    short = replace(rain, body={**rain.body, "params": {"length": 12}})
+    for own, lasts in ((short, {"length": 12}), (sound("place", "air", "mph_weather"), {})):
+        kept = samples.assembled(registry_of(*parts, air, own), **asked)
+        assert next(v for v in kept.voices if v.role == "place").table.get("params", {}) == lasts
+    turned = samples.assembled(
+        registry_of(*parts, air, rain), **asked, knobs={"place": {"length": 20}}
+    )  # what the brief asks for goes in last
+    assert next(v for v in turned.voices if v.role == "place").table["params"]["length"] == 20
 
 
 # --- swing -------------------------------------------------------------------------------

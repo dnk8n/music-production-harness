@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "pad"
+styles = { tribal-techno = 1.0, detroit-techno = 0.5, dub-techno = 0.5 }
+why = "A root and its fifth, low, that swell for two bars and let go."
+bpm = 130.0
+bars = 4
+key = "E minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "E3 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | E3 - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - - - - - . . . . | x - - - - - - - - - - - - - - - | - - - - - - - - - - - - . . . ."
+chord = [0, 7, 12]

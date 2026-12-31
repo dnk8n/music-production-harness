@@ -8,10 +8,12 @@ bpm = 128
 swing = 0.53
 key = "C minor"
 block = [81, 112]
+turned = true  # its mix, by the brief's knobs
 
 [[part]]
 id = "mix/electro/warm-and-wide"
 hash = "e4d8242f8c515a59"
+stars = 5
 plays = ["mix"]
 
 [[part]]
@@ -23,11 +25,13 @@ plays = ["acid"]
 [[part]]
 id = "pattern/bass/four-roots"
 hash = "32496bba1ff6f0a2"
+stars = 5
 plays = ["bass_bloom"]
 
 [[part]]
 id = "pattern/bass/round-c"
 hash = "48a2149c8660aa1d"
+stars = 5
 plays = ["bass"]
 
 [[part]]
@@ -45,11 +49,13 @@ plays = ["break"]
 [[part]]
 id = "pattern/cello/four-roots"
 hash = "f0852bf929fd0a70"
+stars = 5
 plays = ["cello_air"]
 
 [[part]]
 id = "pattern/cello/one-long-note"
 hash = "60a2d8bd3390cc9f"
+stars = 5
 plays = ["cello"]
 
 [[part]]
@@ -87,41 +93,49 @@ plays = ["conga"]
 [[part]]
 id = "pattern/congas/one-loop-a-bar"
 hash = "53f52987ad7013ed"
+stars = 5
 plays = ["congas"]
 
 [[part]]
 id = "pattern/crackle/under-eight-bars"
 hash = "d23bfe0763cf68ef"
+stars = 5
 plays = ["crackle"]
 
 [[part]]
 id = "pattern/far/under-eight-bars"
 hash = "e746f0c752378770"
+stars = 5
 plays = ["far"]
 
 [[part]]
 id = "pattern/hey/on-the-way-round"
 hash = "2da4f7e9349bdb5d"
+stars = 5
 plays = ["hey"]
 
 [[part]]
 id = "pattern/hum/once-in-eight-bars"
 hash = "121ecc488adf8140"
+stars = 5
 plays = ["hum"]
 
 [[part]]
 id = "pattern/kalimba/in-the-claves-gaps"
 hash = "e552feff751919fd"
+stars = 5
 plays = ["kalimba"]
 
 [[part]]
 id = "pattern/keys-a/off-the-beat-first-half"
 hash = "51cd8bf5ddccc836"
+stars = 5
 plays = ["keys_a"]
 
 [[part]]
 id = "pattern/keys-b/off-the-beat-second-half"
 hash = "eb4f7150b2524fe0"
+stars = 5
 plays = ["keys_b"]
 
 [[part]]
@@ -139,11 +153,13 @@ plays = ["ohh"]
 [[part]]
 id = "pattern/place/under-eight-bars"
 hash = "96ede6e428236802"
+stars = 5
 plays = ["place", "place_ebb"]
 
 [[part]]
 id = "pattern/ride/ding-ding-a-ding"
 hash = "7cfb8a16eb917fba"
+stars = 5
 plays = ["ride"]
 
 [[part]]
@@ -163,11 +179,13 @@ stand_in = true
 [[part]]
 id = "pattern/sax-a/into-the-third-bar"
 hash = "d3f1594dbf860ff0"
+stars = 5
 plays = ["sax_a"]
 
 [[part]]
 id = "pattern/sax-b/into-the-fifth-bar"
 hash = "97fa8d0188283414"
+stars = 5
 plays = ["sax_b"]
 
 [[part]]
@@ -191,51 +209,61 @@ plays = ["snare"]
 [[part]]
 id = "pattern/strings-a/e-flat-for-four"
 hash = "a99b6e218e60f6a4"
+stars = 5
 plays = ["strings_a"]
 
 [[part]]
 id = "pattern/strings-b/a-flat-for-four"
 hash = "7df648094c580918"
+stars = 5
 plays = ["strings_b"]
 
 [[part]]
 id = "pattern/sub/four-roots"
 hash = "c84ca7f343704da7"
+stars = 5
 plays = ["sub_bloom"]
 
 [[part]]
 id = "pattern/sub/round-c"
 hash = "d1b3ef0a9d870f48"
+stars = 5
 plays = ["sub"]
 
 [[part]]
 id = "pattern/tamb/one-loop-in-four-bars"
 hash = "2c55f4c2d6a7b15a"
+stars = 5
 plays = ["tamb"]
 
 [[part]]
 id = "pattern/tom/a-fill-every-eight"
 hash = "a777e42db49ce647"
+stars = 5
 plays = ["tom"]
 
 [[part]]
 id = "pattern/violin/the-long-tune"
 hash = "422e706cdd3abdf2"
+stars = 5
 plays = ["violin"]
 
 [[part]]
 id = "pattern/vocal/ask-before-the-turn"
 hash = "99e762cef1d6630b"
+stars = 5
 plays = ["vocal"]
 
 [[part]]
 id = "pattern/vocal/ask-in-the-middle"
 hash = "5ee4876abb92efd9"
+stars = 5
 plays = ["vocal_wonder"]
 
 [[part]]
 id = "pattern/vocal/whisper-the-answer"
 hash = "e62245c3d3524fb0"
+stars = 5
 plays = ["vocal_turn"]
 
 [[part]]
@@ -247,6 +275,7 @@ plays = ["acid"]
 [[part]]
 id = "sound/bass/an-upright"
 hash = "fb15e9e23908202e"
+stars = 5
 plays = ["bass", "bass_bloom"]
 
 [[part]]
@@ -258,11 +287,13 @@ plays = ["bell"]
 [[part]]
 id = "sound/break/live-kit"
 hash = "098eb20e0c12f259"
+stars = 5
 plays = ["break"]
 
 [[part]]
 id = "sound/cello/a-cello-section"
 hash = "63f21d7329a50188"
+stars = 5
 plays = ["cello", "cello_air"]
 
 [[part]]
@@ -286,41 +317,49 @@ plays = ["conga"]
 [[part]]
 id = "sound/congas/a-bar-of-congas"
 hash = "8d811b9bc2599b52"
+stars = 5
 plays = ["congas"]
 
 [[part]]
 id = "sound/crackle/an-old-record"
 hash = "3479995986ced4be"
+stars = 5
 plays = ["crackle"]
 
 [[part]]
 id = "sound/far/a-train-in-the-night"
 hash = "7bb365173010d3e2"
+stars = 5
 plays = ["far"]
 
 [[part]]
 id = "sound/hey/low-hey"
 hash = "732aa8c0940be428"
+stars = 5
 plays = ["hey"]
 
 [[part]]
 id = "sound/hum/a-lullaby"
 hash = "ebbf0646cfca05f1"
+stars = 5
 plays = ["hum"]
 
 [[part]]
 id = "sound/kalimba/sansula"
 hash = "ca8051435eae6669"
+stars = 5
 plays = ["kalimba"]
 
 [[part]]
 id = "sound/keys-a/electric-piano-c-minor"
 hash = "952e9809892419bc"
+stars = 5
 plays = ["keys_a"]
 
 [[part]]
 id = "sound/keys-b/electric-piano-f-minor"
 hash = "434fa0e87435824f"
+stars = 5
 plays = ["keys_b"]
 
 [[part]]
@@ -338,26 +377,31 @@ plays = ["ohh"]
 [[part]]
 id = "sound/place/a-blackbird-in-a-garden"
 hash = "7b1d9a382acdf050"
+stars = 5
 plays = ["place_ebb"]
 
 [[part]]
 id = "sound/place/rain-at-a-window"
 hash = "405ef74f18e2abc3"
+stars = 5
 plays = ["place"]
 
 [[part]]
 id = "sound/ride/a-909"
 hash = "89861696d7db3684"
+stars = 5
 plays = ["ride"]
 
 [[part]]
 id = "sound/sax-a/a-soprano-calls"
 hash = "f1898c1e69354e71"
+stars = 5
 plays = ["sax_a"]
 
 [[part]]
 id = "sound/sax-b/a-soprano-answers"
 hash = "ade400659847330d"
+stars = 5
 plays = ["sax_b"]
 
 [[part]]
@@ -375,21 +419,25 @@ plays = ["snare"]
 [[part]]
 id = "sound/strings-a/a-viola-section"
 hash = "0e3d82441ae727bc"
+stars = 5
 plays = ["strings_a"]
 
 [[part]]
 id = "sound/strings-b/a-viola-section"
 hash = "16871dd708445683"
+stars = 5
 plays = ["strings_b"]
 
 [[part]]
 id = "sound/sub/a-round-sine"
 hash = "0850136a96a288e7"
+stars = 5
 plays = ["sub", "sub_bloom"]
 
 [[part]]
 id = "sound/tamb/four-bars-of-tambourine"
 hash = "ccf7f8f882222d39"
+stars = 5
 plays = ["tamb"]
 
 [[part]]
@@ -401,24 +449,86 @@ plays = ["tom"]
 [[part]]
 id = "sound/violin/a-violin-section"
 hash = "6fa007951408920e"
+stars = 5
 plays = ["violin"]
 
 [[part]]
 id = "sound/vocal/dream-question"
 hash = "92d00b0e85d3a0e6"
+stars = 5
 plays = ["vocal"]
 
 [[part]]
 id = "sound/vocal/just-a-dream"
 hash = "eefb894f0f40da82"
+stars = 5
 plays = ["vocal_turn"]
 
 [[part]]
 id = "sound/vocal/second-dream-question"
 hash = "bafcdf5f544fd6ef"
+stars = 5
 plays = ["vocal_wonder"]
+
+# What the seed drew for each slot, with the styles' tempo and grid: the track keeps
+# them while its brief has the same styles, seed and sounds, and `mph assemble --fresh`
+# draws them again (REQ-ASM-16). "" is none: that hat borrows no feel, or has the level
+# it had, or that line plays as it was written.
+[drawn]
+asked = "756107b338d5794c"
+bpm = 127.821
+triplets = false
+
+[drawn.parts]
+"feel chh" = "pattern/chh/bm-drum-12"
+"feel conga" = "pattern/rim/bm-drum-12-wild"
+"feel shaker" = "pattern/chh/bm-drum-12-wild"
+"feel tom" = "pattern/rim/bm-drum-12"
+"level chh" = ""
+"level ohh" = ""
+"pattern chh" = "pattern/chh/bm-drum-04"
+"pattern clave" = "pattern/clave/bm-drum-08"
+"pattern conga" = "pattern/conga/bm-drum-08"
+"pattern congas" = "pattern/congas/one-loop-a-bar"
+"pattern crackle" = "pattern/crackle/under-eight-bars"
+"pattern far" = "pattern/far/under-eight-bars"
+"pattern hey" = "pattern/hey/on-the-way-round"
+"pattern hum" = "pattern/hum/once-in-eight-bars"
+"pattern kalimba" = "pattern/kalimba/in-the-claves-gaps"
+"pattern keys_a" = "pattern/keys-a/off-the-beat-first-half"
+"pattern keys_b" = "pattern/keys-b/off-the-beat-second-half"
+"pattern place" = "pattern/place/under-eight-bars"
+"pattern ride" = "pattern/ride/ding-ding-a-ding"
+"pattern sax_a" = "pattern/sax-a/into-the-third-bar"
+"pattern sax_b" = "pattern/sax-b/into-the-fifth-bar"
+"pattern shaker" = "pattern/shaker/bm-drum-08"
+"pattern snare" = "pattern/snare/bm-drum-03"
+"pattern strings_a" = "pattern/strings-a/e-flat-for-four"
+"pattern strings_b" = "pattern/strings-b/a-flat-for-four"
+"pattern tamb" = "pattern/tamb/one-loop-in-four-bars"
+"pattern violin" = "pattern/violin/the-long-tune"
+"sound cello" = "sound/cello/a-cello-section"
+"sound chh" = "sound/chh/bm-drum-04"
+"sound clave" = "sound/clave/bm-drum-08-synth-kit"
+"sound conga" = "sound/conga/bm-drum-08-synth-kit"
+"sound congas" = "sound/congas/a-bar-of-congas"
+"sound crackle" = "sound/crackle/an-old-record"
+"sound far" = "sound/far/a-train-in-the-night"
+"sound hum" = "sound/hum/a-lullaby"
+"sound keys_a" = "sound/keys-a/electric-piano-c-minor"
+"sound keys_b" = "sound/keys-b/electric-piano-f-minor"
+"sound ride" = "sound/ride/a-909"
+"sound sax_a" = "sound/sax-a/a-soprano-calls"
+"sound sax_b" = "sound/sax-b/a-soprano-answers"
+"sound shaker" = "sound/shaker/bm-drum-08-synth-kit"
+"sound snare" = "sound/snare/bm-drum-03-synth-kit"
+"sound strings_a" = "sound/strings-a/a-viola-section"
+"sound strings_b" = "sound/strings-b/a-viola-section"
+"sound sub" = "sound/sub/a-round-sine"
+"sound tamb" = "sound/tamb/four-bars-of-tambourine"
+"sound violin" = "sound/violin/a-violin-section"
 
 [files]
 "BM-ACL-01.toml" = "482935eb7b229aa4"
-"BM-ACL-05.toml" = "923a2c02529e6feb"
+"BM-ACL-05.toml" = "cff0d6a7261bc932"
 "project.toml" = "8f88114e85ffd850"

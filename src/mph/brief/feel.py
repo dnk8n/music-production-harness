@@ -8,7 +8,8 @@ nudged, from a pattern of its class that was played: a passed part, drawn by
 seed as every part is, its own role's first. A drum that rings borrows no
 double taps. The other parts borrow nothing, since a kick, a backbeat and a
 bass hold the time for the rest to pull against, and a pattern that has a
-feel keeps it.
+feel keeps it. A track keeps the feels it had (REQ-ASM-16), those lent by another
+style's too, since a feel stands in for nothing.
 """
 
 from __future__ import annotations
@@ -16,9 +17,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from mph.brief import choose
 from mph.brief.assembly import Work
-from mph.brief.choose import Choice, seeded
+from mph.brief.choose import Choice
 from mph.parts.registry import METER, PATTERN, Part
 
 FEEL = ("drop", "double", "fumble", "nudge_ms")  # what a played pattern lends (REQ-BEN-20)
@@ -43,16 +43,15 @@ def of(body: Mapping[str, Any]) -> dict[str, float]:
 def borrowed(work: Work, pattern: Part) -> Choice | None:
     """The played pattern whose feel this one borrows, or None when it needs
     none, or when nothing of its class was played."""
-    if not work.brief.played or of(pattern.body):
+    alike = next((roles for roles in LOOSE if pattern.role in roles), None)
+    if alike is None or not work.brief.played or of(pattern.body):
         return None
-    alike = next((roles for roles in LOOSE if pattern.role in roles), frozenset())
     played = [
         p for p in work.registry.of(PATTERN) if p.role in alike and p.meter == METER and of(p.body)
     ]
+    slot = ("feel", pattern.role)
+    if (had := work.before(*slot)) == "":  # nothing of its class had been played yet
+        return None
+    before = [p for p in played if p.id == had]
     own = [p for p in played if p.role == pattern.role]
-    return choose.choose(
-        own or played,
-        styles=work.brief.styles,
-        draw=seeded(work.brief.seed, "feel", pattern.role),
-        stars_of=work.stars_of,
-    )
+    return work.draw(before or own or played, *slot)

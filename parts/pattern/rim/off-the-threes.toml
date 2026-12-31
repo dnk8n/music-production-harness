@@ -1,0 +1,10 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "rim"
+styles = { tribal-techno = 1.0, acid-house = 1.0, detroit-techno = 0.5 }
+why = "A rim shot in threes across the bar, that comes home on the next one."
+bpm = 130.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . x . . x . . . . x . . x . ."

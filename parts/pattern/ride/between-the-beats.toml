@@ -1,0 +1,10 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "ride"
+styles = { tribal-techno = 1.0, detroit-techno = 0.8, chicago-house = 0.6 }
+why = "A ride on every upbeat: the lift of a last chorus."
+bpm = 130.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . x . . . x . . . x . . . x ."

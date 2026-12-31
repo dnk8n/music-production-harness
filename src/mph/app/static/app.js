@@ -69,11 +69,19 @@ export function say(words) {
 // --- take tabs (REQ-UX-03, REQ-APP-10) -------------------------------------------------
 
 // The take tabs are links, so each take has an address; the arrow keys move
-// between them, as between the tabs of any tab bar.
+// between them, as between the tabs of any tab bar. Only the last row of them
+// meets the panel, so app.css draws tabs that need more rows than one as boxes
+// of their own: whether they do is a state of this element, which its markup
+// can't say and a new view doesn't undo.
 class BoothTabs extends HTMLElement {
   connectedCallback() {
     if (this.wired) return;
     this.wired = true;
+    const { states } = this.attachInternals();
+    new ResizeObserver(() => {
+      const tops = [...this.querySelectorAll("li")].map((tab) => tab.offsetTop);
+      states[tops.some((top) => top > tops[0]) ? "add" : "delete"]("rows");
+    }).observe(this);
     this.addEventListener("keydown", (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const links = [...this.querySelectorAll("a[href]")];

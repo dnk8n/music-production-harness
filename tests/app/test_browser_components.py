@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable
 
 import pytest
-from playwright.sync_api import Locator, Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, ViewportSize, expect
 
 from mph.bench import ratings
 from tests.app import browser
@@ -27,6 +27,10 @@ def components(page: Page) -> Page:
 
 def player(page: Page) -> Locator:
     return page.get_by_role("region", name="Player")
+
+
+# On Linux WebKit reads back a volume that the sound server rounded, a moment after it was set.
+MATCHED = pytest.approx(0.71, abs=0.001)
 
 
 def audio_state(page: Page) -> dict[str, object]:
@@ -79,7 +83,7 @@ def test_the_player_plays_says_what_and_stops(page: Page) -> None:
     expect(bar.get_by_role("link", name="A made-up take")).to_have_attribute("href", "/components")
     expect(play).to_have_attribute("aria-pressed", "true")
     state = audio_state(page)
-    assert state["src"] == "/components/tone.wav" and state["volume"] == pytest.approx(0.71)
+    assert state["src"] == "/components/tone.wav" and state["volume"] == MATCHED
     page.keyboard.press("Escape")
     expect(bar.get_by_text("Nothing playing")).to_be_visible()
     expect(play).to_have_attribute("aria-pressed", "false")
@@ -90,9 +94,9 @@ def test_the_player_plays_says_what_and_stops(page: Page) -> None:
 def test_match_loudness_is_a_switch_that_holds(page: Page) -> None:
     components(page)
     page.locator("#main [data-play]").first.click()
-    assert audio_state(page)["volume"] == pytest.approx(0.71)
+    assert audio_state(page)["volume"] == MATCHED
     player(page).get_by_label("Match loudness").uncheck()
-    assert audio_state(page)["volume"] == pytest.approx(1.0)
+    assert audio_state(page)["volume"] == pytest.approx(1.0, abs=0.001)
     page.reload()
     expect(player(page).get_by_label("Match loudness")).not_to_be_checked()
     expect(player(page).get_by_label("Keep the playhead")).not_to_be_checked()
@@ -234,6 +238,94 @@ def test_the_chosen_takes_tab_meets_its_panel(page: Page) -> None:
     panel = page.get_by_role("region", name=re.compile("^fresh-take")).bounding_box()
     assert tab and panel
     assert abs(tab["y"] + tab["height"] - panel["y"]) < 1
+
+
+@pytest.mark.req("REQ-APP-14")
+@pytest.mark.req("REQ-UX-03")
+def test_takes_that_need_two_rows_are_boxes_of_their_own(page: Page) -> None:
+    """Only the last row meets the panel, so there the chosen take's tab isn't left open below
+    (Dean's Mac, 2026-12-31). The takes decide it, not the window's width alone."""
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    panel = page.locator("#take-panel")
+    line = str(panel.evaluate("(panel) => getComputedStyle(panel).borderLeftColor"))
+
+    def boxes(take: str, are: bool) -> None:
+        closed = expect(take_tab(page, take))
+        (closed.to_have_css if are else closed.not_to_have_css)("border-bottom-color", line)
+        expect(panel).to_have_css("border-top-width", "1px" if are else "0px")
+
+    boxes("renoise", False)
+    page.set_viewport_size(browser.PHONE)
+    boxes("renoise", True)
+    take_tab(page, "synth-kit").click()  # the view changes around the tabs
+    expect(panel).to_contain_text("Rate synth-kit")
+    boxes("synth-kit", True)
+    page.set_viewport_size(browser.DESKTOP)
+    boxes("synth-kit", False)
+    page.locator(".tab").evaluate_all(
+        "(tabs) => tabs.forEach((tab) => { tab.style.minWidth = '20rem'; })"
+    )
+    boxes("synth-kit", True)
+
+
+SIZES = pytest.mark.parametrize("size", [browser.PHONE, browser.DESKTOP], ids=["phone", "desktop"])
+
+
+def long_words(link: Locator) -> None:
+    link.evaluate("(link) => { link.textContent = 'a name or a reason of many words '.repeat(9); }")
+
+
+@SIZES
+@pytest.mark.req("REQ-APP-14")
+@pytest.mark.req("REQ-APP-26")
+def test_a_long_line_of_work_begins_beside_its_mark(page: Page, size: ViewportSize) -> None:
+    """Why a render failed may need two lines (Dean's Mac, 2026-12-31)."""
+    page.set_viewport_size(size)
+    components(page)
+    for key, mark in (("work-going", ".spinner"), ("work-done", ".mark"), ("work-failed", ".mark")):
+        line = page.locator(f"#{key}")
+        long_words(line.get_by_role("link").first)
+        beside: bool = line.evaluate(
+            """(line, mark) => {
+                 const sign = line.querySelector(mark).getBoundingClientRect();
+                 const words = line.querySelector('a').getClientRects();
+                 const middle = (sign.top + sign.bottom) / 2;
+                 return words.length > 1 && words[0].left > sign.left
+                   && words[0].top < middle && middle < words[0].bottom; }""",
+            mark,
+        )
+        assert beside, key
+
+
+@SIZES
+@pytest.mark.req("REQ-APP-14")
+@pytest.mark.req("REQ-UX-14")
+def test_a_long_name_stays_beside_its_buttons(page: Page, size: ViewportSize) -> None:
+    page.set_viewport_size(size)
+    page.goto("/made")
+    sound = page.get_by_role("list", name="Sounds mph made").get_by_role("listitem").first
+    long_words(sound.locator(".name"))
+    name = sound.locator(".name").bounding_box()
+    add = sound.get_by_role("button", name=re.compile("in the selection$")).bounding_box()
+    assert name and add
+    assert name["x"] >= add["x"] + add["width"]
+    assert name["y"] <= add["y"] + add["height"] / 2 <= name["y"] + name["height"]
+
+
+@pytest.mark.req("REQ-APP-13")
+@pytest.mark.req("REQ-APP-14")
+def test_what_booth_says_is_in_line_with_the_page(page: Page) -> None:
+    """In a wide window the page keeps to its middle, and the line above the player with it."""
+    form = rating_form(components(page), "A take not rated yet")
+    choose(form, "3 stars")
+    form.get_by_role("button", name="Save rating for fresh").click()
+    said = page.get_by_role("status")
+    expect(said).to_contain_text("nothing was saved")
+    for width in (360, 1280, 1800):
+        page.set_viewport_size({"width": width, "height": 800})
+        left = """(one) => { const words = document.createRange(); words.selectNodeContents(one);
+                             return words.getBoundingClientRect().left; }"""
+        assert said.evaluate(left) == page.get_by_role("heading", level=1).evaluate(left), width
 
 
 @pytest.mark.req("REQ-APP-11")

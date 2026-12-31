@@ -209,7 +209,7 @@
 <ul role="list" class="tree">
   {% for step in [top] recursive %}
   <li>
-    <span class="step">{{ hear(step, step.name, here_at if step.here else "step-" ~ step.key) }} {% if step.here %}<strong>{{ step.name }}</strong> <span class="small">(this sound)</span>{% else %}<a href="{{ step.href }}">{{ step.name }}</a>{% endif %}</span>
+    <span class="step">{{ hear(step, step.name, here_at if step.here else "step-" ~ step.key) }} {% if step.here %}<span class="name"><strong>{{ step.name }}</strong> <span class="small">(this sound)</span></span>{% else %}<a class="name" href="{{ step.href }}">{{ step.name }}</a>{% endif %}</span>
     {% if step.recipe %}<span class="small"><code>{{ step.recipe }}</code></span>{% else %}<span class="small">as it was found</span>{% endif %}
     {% if step.gone and not step.here %}{{ gone(step.gone, "step-" ~ step.key, live) }}{% endif %}
     {% if step.inputs %}<ul role="list">{{ loop(step.inputs) }}</ul>{% endif %}

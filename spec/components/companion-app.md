@@ -247,7 +247,8 @@ stops answering it says so once, and says when it answers again.
 Every view works from 360 pixels wide, a phone's width, to a wide screen,
 without sideways scrolling, however long a name in it is: one with nowhere
 to break, such as a sound's file or a link in a note, breaks where it must.
-Only a wide table scrolls, in a box of its own. Every view follows the
+A long one stays beside its buttons, or beside the mark that says how it
+went. Only a wide table scrolls, in a box of its own. Every view follows the
 system's light or dark setting and its reduced motion setting. It works in
 Chrome, Firefox and Safari: it is tested in all three engines (REQ-APP-23),
 and uses only web features that are Baseline widely available.
@@ -445,9 +446,9 @@ journey changes here first, and its test changes with it.
 
 ### REQ-UX-03: Compare takes
 1. A benchmark's page shows its title, id and what to hear; a tab for each
-   take (REQ-BEN-07), with its stars and standing; and one table of every
-   take's measurements side by side, each with its value, limit and pass or
-   fail.
+   take (REQ-BEN-07), with its stars and standing, in as many rows as they
+   need; and one table of every take's measurements side by side, each with
+   its value, limit and pass or fail.
 2. Playing a take plays it from the top, at matched loudness (REQ-FBK-01).
 3. Choosing another take while one plays switches to it from the top, or at
    the same moment when "Keep the playhead" is on; the address names the

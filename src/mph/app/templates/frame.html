@@ -10,7 +10,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="htmx-config" content='{"includeIndicatorCSS":false,"morphIgnore":["data-htmx-powered","open"]}'>
+  <meta name="htmx-config" content='{"includeIndicatorCSS":false,"morphIgnore":["data-htmx-powered","open","data-marked"]}'>
   <title>{{ frame.page_title }}</title>
   <link rel="icon" href="/static/booth.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css">
@@ -29,7 +29,7 @@
         </ul>
       </nav>
       <form class="search" role="search" method="get" action="/search">
-        <label class="visually-hidden" for="search-box">Search projects and benchmarks, or type an id</label>
+        <label class="visually-hidden" for="search-box">Search projects, benchmarks and sounds, or type an id</label>
         <input id="search-box" name="q" type="search" value="{{ query | default('') }}"
                placeholder="Search, or type an id ( / )" autocomplete="off" spellcheck="false">
         <button type="submit">Search</button>
@@ -72,8 +72,11 @@
     <dl class="keys">
       <dt><kbd>/</kbd></dt><dd>Search</dd>
       <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Stop</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Stop, the selection too</dd>
       <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Move between takes, stars and statuses</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move through a list of sounds</dd>
+      <dt><kbd>a</kbd></dt><dd>Add the sound to the selection, or take it out</dd>
+      <dt><kbd>l</kbd></dt><dd>Show the sound's lineage</dd>
       <dt><kbd>?</kbd></dt><dd>This list</dd>
     </dl>
     <p class="small">They never act while you type in a box, and never take Space or Enter from a button.</p>

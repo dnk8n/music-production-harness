@@ -327,35 +327,44 @@ def _search_query(args: Mapping[str, Any]) -> search.Query:
 def sound(lib: Library, ref: str) -> Answer:
     with lib.reading() as conn:
         digest = _resolve(conn, ref)
-        row = conn.execute(
-            "SELECT hash, origin, bytes, container, codec, sample_rate, bit_depth, channels, "
-            "duration_s, probe_error FROM asset WHERE hash = ?",
-            (digest,),
-        ).fetchone()
-        answer: Answer = {
-            **dict(row),
-            "files": _files(conn, digest),
-            "tags": [
-                dict(r)
-                for r in conn.execute(
-                    "SELECT name, value, origin, confidence FROM tag WHERE asset_hash = ? "
-                    "ORDER BY name, confidence DESC, value",
-                    (digest,),
-                )
-            ],
-            "embedded": _embedded(conn, digest),
-            "analysis": _analysis(conn, digest),
-            "download": _download(conn, digest),
-            "made_from": _made_from(conn, digest),
-            "stashes": [
-                r[0]
-                for r in conn.execute(
-                    "SELECT name FROM stash WHERE asset_hash = ? ORDER BY name", (digest,)
-                )
-            ],
-        }
-        answer["on_disk"] = _on_disk(conn, lib.cfg.data_dir, digest, answer["files"])
-    answer["used_in_renders"] = _renders_using(lib.renders, digest)
+        return sound_answer(conn, lib.cfg.data_dir, digest, renders_using(lib.renders, digest))
+
+
+def sound_answer(
+    conn: sqlite3.Connection, data_dir: Path, digest: str, used: Sequence[Answer]
+) -> Answer:
+    """Everything mph knows about the sound with this full hash, with ``used``, the
+    renders that played it: the ``sound`` answer (REQ-CAT-09), which Booth's Sound
+    page lays out (REQ-UX-13)."""
+    row = conn.execute(
+        "SELECT hash, origin, bytes, container, codec, sample_rate, bit_depth, channels, "
+        "duration_s, probe_error FROM asset WHERE hash = ?",
+        (digest,),
+    ).fetchone()
+    answer: Answer = {
+        **dict(row),
+        "files": _files(conn, digest),
+        "tags": [
+            dict(r)
+            for r in conn.execute(
+                "SELECT name, value, origin, confidence FROM tag WHERE asset_hash = ? "
+                "ORDER BY name, confidence DESC, value",
+                (digest,),
+            )
+        ],
+        "embedded": _embedded(conn, digest),
+        "analysis": _analysis(conn, digest),
+        "download": _download(conn, digest),
+        "made_from": _made_from(conn, digest),
+        "stashes": [
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM stash WHERE asset_hash = ? ORDER BY name", (digest,)
+            )
+        ],
+    }
+    answer["on_disk"] = _on_disk(conn, data_dir, digest, answer["files"])
+    answer["used_in_renders"] = {"count": len(used), "newest": list(used[:RECENT])}
     if not answer["analysis"]:
         answer["note"] = "not analysed yet: `mph catalogue analyse` measures BPM, key, loudness"
     return answer
@@ -444,7 +453,8 @@ def _on_disk(conn: sqlite3.Connection, data_dir: Path, digest: str, files: list[
     return {"path": str(path) if path else None, "present": bool(path and path.is_file())}
 
 
-def _renders_using(renders: Path, digest: str) -> Answer:
+def renders_using(renders: Path, digest: str) -> list[Answer]:
+    """Every render whose kit played the sound, newest first, whichever branch made it."""
     found = [
         {
             "benchmark": benchmark_id,
@@ -459,7 +469,7 @@ def _renders_using(renders: Path, digest: str) -> Answer:
         if entry.get("hash") == digest
     ]
     found.sort(key=lambda r: str(r["rendered_at"]), reverse=True)
-    return {"count": len(found), "newest": found[:RECENT]}
+    return found
 
 
 # --- the database and health ---------------------------------------------------------

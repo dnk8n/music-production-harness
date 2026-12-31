@@ -194,9 +194,10 @@ def test_slash_finds_and_question_mark_lists_the_shortcuts(page: Page) -> None:
     components(page)
     page.get_by_role("heading", level=1).click()
     page.keyboard.press("/")
-    expect(page.get_by_role("searchbox")).to_be_focused()
+    header = page.get_by_role("search").get_by_role("searchbox", name=re.compile("^Search"))
+    expect(header).to_be_focused()  # the header's, not a sound search's words
     page.keyboard.type("?")  # typed, not a shortcut, in a box
-    expect(page.get_by_role("searchbox")).to_have_value("?")
+    expect(header).to_have_value("?")
     page.get_by_role("heading", level=1).click()
     page.keyboard.press("?")
     shortcuts = page.get_by_role("dialog", name="Keyboard shortcuts")

@@ -1,13 +1,15 @@
 // Booth's page scripts (spec/components/companion-app.md): sound and input
 // only (REQ-APP-02). htmx swaps the views; these add the player bar, the
-// keyboard, drafts, open sections and saving a copy. They compute no domain
-// fact: what a rating means and how loud a take plays come with the page.
+// selection of sounds, the keyboard, drafts, open sections and saving a copy.
+// They compute no domain fact: what a rating means and how loud a take plays
+// come with the page.
 
 import htmx from "/static/vendor/htmx/htmx.esm.js";
 import { BoothPlayer, clock, itemOf } from "/static/player.js";
 
 const DRAFT = "booth.draft:"; // a form's unsaved choices and notes (REQ-APP-12)
 const OPEN = "booth.open:"; // which sections Dean left open (REQ-APP-12)
+const PICKED = "booth.selection"; // the sounds Dean selected, and whether they loop (REQ-UX-12)
 // A box Dean types in, where no shortcut acts, and a control, which keeps
 // its own Space (REQ-APP-10). A link doesn't use Space, so on a link, a take
 // tab say, Space plays and pauses.
@@ -77,8 +79,156 @@ class BoothTabs extends HTMLElement {
   }
 }
 
+// --- the selection (REQ-UX-12) ---------------------------------------------------------
+
+// The sounds Dean selected, kept by the browser (REQ-APP-04), so the
+// selection outlasts a reload and stays while Dean moves between the sound
+// views. A sound's + adds it, and takes it out again. The Components view's
+// selection is made up, and keeps what its + buttons add to itself.
+function madeUp() {
+  return document.querySelector("booth-selection[data-shown]");
+}
+
+function picked() {
+  const found = madeUp()?.shown ?? stored(PICKED);
+  const items = Array.isArray(found?.items) ? found.items.filter((item) => item?.src && item.key) : [];
+  return { items: items.map((item) => ({ ...item })), loop: Boolean(found?.loop) };
+}
+
+function keepPicked(found) {
+  const shown = madeUp();
+  if (shown) shown.shown = found;
+  else store(PICKED, found.items.length || found.loop ? found : null);
+  document.dispatchEvent(new CustomEvent("booth:picked"));
+}
+
+function pickOrUnpick(button) {
+  const found = picked();
+  const item = itemOf(button);
+  const at = found.items.findIndex((one) => one.key === item.key);
+  if (at >= 0) found.items.splice(at, 1);
+  else found.items.push({ src: item.src, label: item.label, href: item.href, key: item.key, level: 1 });
+  keepPicked(found);
+  const count = found.items.length;
+  const now = `${count} sound${count === 1 ? "" : "s"} in the selection`;
+  say(at >= 0 ? `Took ${item.label} out of the selection. ${now}.` : `Added ${item.label} to the selection. ${now}.`);
+}
+
+// Each + is pressed while its sound is in the selection.
+function markPicks(root = document) {
+  const keys = new Set(picked().items.map((item) => item.key));
+  for (const button of root.querySelectorAll("[data-pick]")) {
+    button.setAttribute("aria-pressed", String(keys.has(button.dataset.key)));
+  }
+}
+
+// The selection beside a list of sounds: each sound with its own play button,
+// its level and a way to take it out, and the buttons that play them all.
+// One in the Components view shows made-up sounds and keeps nothing.
+class BoothSelection extends HTMLElement {
+  #onPicked = () => this.render();
+
+  connectedCallback() {
+    if (!this.wired) {
+      this.wired = true;
+      this.shown = this.dataset.shown ? { items: JSON.parse(this.dataset.shown), loop: false } : null;
+      this.list = this.querySelector("[data-picked]");
+      this.row = this.querySelector("template[data-row]");
+      this.loopBox = this.querySelector("[data-loop]");
+      this.heading = this.querySelector("h2");
+      this.addEventListener("click", (event) => this.#clicked(event));
+      this.addEventListener("input", (event) => this.#changed(event));
+      this.addEventListener("change", (event) => this.#changed(event));
+    }
+    document.addEventListener("booth:picked", this.#onPicked);
+    this.render(); // what changed while it was away, when a view brings it back
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener("booth:picked", this.#onPicked);
+  }
+
+  get found() { return picked(); }
+
+  // Keep a selection with a sound more or less: every selection on the page draws it again.
+  #keep(found) {
+    keepPicked(found);
+  }
+
+  render() {
+    const { items, loop } = this.found;
+    this.querySelector("[data-empty]").hidden = items.length > 0;
+    this.querySelector("[data-actions]").hidden = items.length === 0;
+    this.loopBox.checked = loop;
+    this.list.replaceChildren(...items.map((item) => this.#rowOf(item)));
+    player()?.mark(this);
+    markPicks();
+  }
+
+  #rowOf(item) {
+    const row = this.row.content.firstElementChild.cloneNode(true);
+    row.dataset.key = item.key;
+    const play = row.querySelector("[data-play]");
+    Object.assign(play.dataset, { src: item.src, label: item.label, href: item.href, key: item.key });
+    play.dataset.matched = play.dataset.plain = String(item.level);
+    play.setAttribute("aria-label", `Play ${item.label}`);
+    const name = row.querySelector("[data-name]");
+    name.href = item.href;
+    name.textContent = item.label;
+    row.querySelector("[data-remove]").setAttribute("aria-label", `Take ${item.label} out of the selection`);
+    const level = row.querySelector("[data-level]");
+    level.value = String(item.level);
+    level.setAttribute("aria-label", `Level of ${item.label}`);
+    return row;
+  }
+
+  #clicked(event) {
+    const hit = (selector) => event.target.closest?.(selector);
+    const { items, loop } = this.found;
+    const copies = () => items.map((item) => ({ ...item }));
+    if (hit("[data-in-order]")) player().playInOrder(copies(), loop);
+    else if (hit("[data-together]")) {
+      const label = `${items.length} sound${items.length === 1 ? "" : "s"} together`;
+      player().playTogether(copies(), loop, label).catch((error) => say(`Couldn't play them together: ${error.message}`));
+    } else if (hit("[data-stop-all]")) player().stop();
+    else if (hit("[data-clear]")) {
+      this.#keep({ items: [], loop });
+      this.heading.focus();
+      say("Cleared the selection.");
+    } else if (hit("[data-remove]")) {
+      const at = items.findIndex((item) => item.key === hit("li").dataset.key);
+      const [gone] = items.splice(at, 1);
+      this.#keep({ items, loop });
+      const next = this.list.children[Math.min(at, items.length - 1)];
+      (next?.querySelector("[data-remove]") ?? this.heading).focus();
+      say(`Took ${gone.label} out of the selection.`);
+    }
+  }
+
+  // A level or the loop, changed: kept, and heard at once, but not drawn again, so
+  // the slider or the box keeps the focus.
+  #changed(event) {
+    const found = this.found;
+    const box = event.target;
+    if (box.matches("[data-loop]")) {
+      found.loop = box.checked;
+      player().loop(found.loop);
+    } else if (box.matches("[data-level]")) {
+      const key = box.closest("li").dataset.key;
+      const level = Number(box.value);
+      for (const item of found.items) if (item.key === key) item.level = level;
+      const play = box.closest("li").querySelector("[data-play]");
+      play.dataset.matched = play.dataset.plain = String(level);
+      player().level(key, level);
+    } else return;
+    if (this.shown) this.shown = found;
+    else store(PICKED, found);
+  }
+}
+
 customElements.define("booth-player", BoothPlayer);
 customElements.define("booth-tabs", BoothTabs);
+customElements.define("booth-selection", BoothSelection);
 
 // Choosing another take while the player holds one of the benchmark's takes
 // switches the player to it (REQ-UX-03): playing, it plays on, from the top
@@ -313,14 +463,51 @@ function sendPicture(box) {
 
 // --- the keyboard (REQ-APP-08, REQ-APP-10) ---------------------------------------------
 
+// Space with nothing focused: the marked sound, unless it is the one that plays, which
+// pauses or plays on, as anything else that plays does; else the first on the page.
 function playOrPause() {
   const now = player();
-  if (now.current) {
+  const play = markedRow()?.querySelector("[data-play]");
+  if (play && now.current?.src !== play.dataset.src) {
+    now.play(itemOf(play));
+    return;
+  }
+  if (now.holds) {
     now.toggle();
     return;
   }
   const first = document.querySelector("#main [data-play]");
   if (first) now.play(itemOf(first));
+}
+
+// --- lists of sounds (REQ-UX-11, REQ-APP-10) -------------------------------------------
+
+function soundRows() {
+  return [...document.querySelectorAll("#main [data-sounds] [data-sound]")];
+}
+
+// The sound the keys act on: the one with the focus, else the one marked.
+function markedRow() {
+  return document.activeElement?.closest?.("[data-sound]") ?? document.querySelector("#main [data-sound][data-marked]");
+}
+
+// Whether the arrows are the list's: in it, or with nothing else focused.
+// A slider, a list box or a radio button keeps its own.
+function inAList(at) {
+  if (!soundRows().length) return false;
+  if (at?.matches?.("input[type=range], input[type=radio], select")) return false;
+  return !at || at === document.body || at.id === "main" || Boolean(at.closest?.("[data-sounds]"));
+}
+
+// ↑ and ↓: mark the sound before or after, and move to its play button, so
+// Space or Enter plays it.
+function moveMark(step) {
+  const rows = soundRows();
+  const now = rows.indexOf(markedRow());
+  const at = now < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, now + step));
+  for (const row of rows) delete row.dataset.marked;
+  rows[at].dataset.marked = "";
+  rows[at].querySelector("button.play")?.focus();
 }
 
 document.addEventListener("keydown", (event) => {
@@ -341,7 +528,16 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     playOrPause();
   } else if (event.key === "Escape") {
-    if (player().current) player().stop();
+    if (player().holds) player().stop();
+  } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.shiftKey && inAList(at)) {
+    event.preventDefault();
+    moveMark(event.key === "ArrowDown" ? 1 : -1);
+  } else if (event.key === "a" && markedRow()?.querySelector("[data-pick], button.pick")) {
+    event.preventDefault();
+    markedRow().querySelector("[data-pick], button.pick").click();
+  } else if (event.key === "l" && markedRow()?.querySelector("[data-lineage]")) {
+    event.preventDefault();
+    markedRow().querySelector("[data-lineage]").click();
   }
 });
 
@@ -351,7 +547,8 @@ document.addEventListener("click", (event) => {
   const hit = (selector) => event.target.closest?.(selector);
   let found;
   if ((found = hit("[data-play]"))) player().play(itemOf(found));
-  else if ((found = hit("button.play[aria-disabled=true]"))) sayWhyOff(found);
+  else if ((found = hit("[data-pick]"))) pickOrUnpick(found);
+  else if ((found = hit("button.play[aria-disabled=true], button.pick[aria-disabled=true]"))) sayWhyOff(found);
   else if ((found = hit("booth-tabs a[data-src]"))) switchTake(found);
   else if ((found = hit("[data-copy], [data-copy-from]"))) copy(found);
   else if ((found = hit("[data-insert-time]"))) insertTime(found);
@@ -458,6 +655,7 @@ function refresh(root = document) {
   for (const form of root.querySelectorAll("form[data-draft]")) restore(form);
   reopen(root);
   player()?.mark(root);
+  markPicks(root);
 }
 
 document.addEventListener("htmx:before:request", (event) => {
@@ -514,11 +712,18 @@ document.addEventListener("htmx:before:history:update", () => {
 // A new view: to the top and focus on it, as a page load would; Back goes
 // back to where the view was scrolled (REQ-APP-05).
 document.addEventListener("htmx:after:swap", (event) => {
-  const headers = event.detail.ctx?.request?.headers ?? {};
+  const request = event.detail.ctx?.request ?? {};
+  const headers = request.headers ?? {};
   if (headers["HX-History-Restore-Request"] || headers["HX-Boosted"]) {
     const back = Boolean(headers["HX-History-Restore-Request"]);
-    window.scrollTo(0, back ? (scrolls.get(location.pathname + location.search) ?? 0) : 0);
-    document.getElementById("main")?.focus({ preventScroll: true });
+    const there = request.anchor ? document.getElementById(request.anchor) : null;
+    if (there && !back) { // an address with a part of the page in it, such as a sound's lineage
+      there.scrollIntoView({ block: "start" });
+      there.focus({ preventScroll: true });
+    } else {
+      window.scrollTo(0, back ? (scrolls.get(location.pathname + location.search) ?? 0) : 0);
+      document.getElementById("main")?.focus({ preventScroll: true });
+    }
   }
   refresh();
 });

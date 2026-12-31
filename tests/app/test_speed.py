@@ -29,6 +29,12 @@ VIEWS = (
     "/benchmarks/BM-DEMOT-05/finalize",
     "/search?q=pattern",
     "/search?q=pattern&page=2",
+    "/search?q=kick",
+    "/sounds",
+    "/sounds?q=kick",
+    "/sounds?role=kick&bpm=124",
+    "/sounds?page=200",
+    "/made",
 )
 
 
@@ -45,7 +51,8 @@ def test_every_view_is_ready_within_a_second(huge: Path) -> None:
     with TestClient(server.create(live.booth(library, PORT)), base_url=ORIGIN) as client:
         client.get("/projects")  # templates are compiled once, at the first page
         took = {}
-        for view in VIEWS:
+        made = library.sounds()
+        for view in (*VIEWS, f"/sounds/{made.bass}", f"/sounds/{made.beat}"):
             start = time.perf_counter()
             answer = client.get(view)
             took[view] = time.perf_counter() - start

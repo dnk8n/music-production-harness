@@ -151,7 +151,8 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
 def test_the_text_for_its_page_is_there_to_read_first(desk: Desk) -> None:
     text = desk.form()["text"]
     assert text.startswith("A made-up 16-bar track, and the two blocks cut from it.\n\nHouse, ")
-    assert '- Kick: "demo kick" from Demo Kit, kick' in text.splitlines()
+    # its labels: its folder's role, and analysis's form (the demo's kit is analysed)
+    assert '- Kick: "demo kick" from Demo Kit, kick one-shot' in text.splitlines()
     desk.take = "supercollider"  # a take with no render yet has no sounds to credit
     assert "Kick" not in desk.form()["text"]
     assert "Its sounds are credited here once it is rendered." in words(desk.page())

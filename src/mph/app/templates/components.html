@@ -148,6 +148,120 @@
 </form>
 {%- endmacro %}
 
+{#- A sound's + (REQ-UX-12): pressed while the sound is in the selection, and
+    pressed again to take it out. Its words say which sound; off when the sound
+    isn't on disk, tied to the note that says why. -#}
+{% macro pick(p, name) -%}
+<button type="button" class="pick" data-pick
+        data-src="{{ p.src }}" data-label="{{ p.label }}" data-href="{{ p.href }}" data-key="{{ p.key }}"
+        aria-pressed="false" aria-label="{{ name }} in the selection" title="Add it to the selection, or take it out"><span aria-hidden="true">+</span></button>
+{%- endmacro %}
+
+{% macro pick_off(name, why) -%}
+<button type="button" class="pick" aria-disabled="true" aria-label="{{ name }} in the selection" aria-describedby="{{ why }}"><span aria-hidden="true">+</span></button>
+{%- endmacro %}
+
+{#- How to hear a sound in a list: play and +, or both off with why. ``at``
+    keeps the note's id apart from another list's on the page. -#}
+{% macro hear(item, name, at) -%}
+{% if item.play %}{{ play(item.play, "", "Play " ~ name) }} {{ pick(item.play, name) }}
+{%- else %}{{ play_off("", "Play " ~ name, "gone-" ~ item.gone.key ~ "-" ~ at) }} {{ pick_off(name, "gone-" ~ item.gone.key ~ "-" ~ at) }}{% endif %}
+{%- endmacro %}
+
+{#- A list of sounds (REQ-UX-11): ↑ and ↓ mark one and move to its play
+    button, ``a`` adds it to the selection, ``l`` opens its lineage
+    (REQ-APP-10). -#}
+{% macro sound_list(hits, label, live=true) -%}
+<ul role="list" class="rows sounds" data-sounds aria-label="{{ label }}">
+  {% for hit in hits %}
+  <li class="row sound" id="hit-{{ hit.digest }}" data-sound data-href="{{ hit.href }}">
+    <div class="sound-head">{{ hear(hit, hit.name, "hit-" ~ loop.index) }} <a class="name" href="{{ hit.href }}">{{ hit.name }}</a><a hidden data-lineage href="{{ hit.href }}#lineage"></a></div>
+    {% if hit.folder %}<p class="small">{{ hit.folder }}</p>{% endif %}
+    {% if hit.labels %}<p class="labels">{% for label in hit.labels %}<span class="label">{{ label }}</span> {% endfor %}</p>{% endif %}
+    {% if hit.why %}<p class="small">Why: {{ hit.why }}</p>{% endif %}
+    <p class="small">Licence: {{ hit.licence }}</p>
+    {% if hit.gone %}{{ gone(hit.gone, "hit-" ~ loop.index, live) }}{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{#- Sounds mph made (REQ-UX-14), each with its recipe, what it was made
+    from, its length, when it was made and the stashes that keep it. -#}
+{% macro made_list(rows, label, at="made", live=true) -%}
+<ul role="list" class="rows sounds" data-sounds aria-label="{{ label }}">
+  {% for row in rows %}
+  <li class="row sound" id="{{ at }}-{{ row.digest }}" data-sound data-href="{{ row.href }}">
+    <div class="sound-head">{{ hear(row, row.name, at ~ "-" ~ loop.index) }} <a class="name" href="{{ row.href }}">{{ row.name }}</a><a hidden data-lineage href="{{ row.href }}#lineage"></a></div>
+    <p class="small"><code>{{ row.recipe }}</code></p>
+    <p class="small">Made from {% for one in row.made_from %}<a href="{{ one.href }}">{{ one.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    <p class="small">{% if row.length %}{{ row.length }} · {% endif %}made {{ when(row.when, row.when_iso) }}{% if row.stashes %} · kept in {{ row.stashes }}{% endif %}</p>
+    {% if row.gone %}{{ gone(row.gone, at ~ "-" ~ loop.index, live) }}{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{#- A sound's lineage (REQ-UX-13): each step back to the file it began with,
+    a play button on every one. The sound the page is for says so; when it
+    isn't on disk, its buttons point to the page's own note (``here_at``). -#}
+{% macro lineage(top, here_at="sound", live=true) -%}
+<ul role="list" class="tree">
+  {% for step in [top] recursive %}
+  <li>
+    <span class="step">{{ hear(step, step.name, here_at if step.here else "step-" ~ step.key) }} {% if step.here %}<strong>{{ step.name }}</strong> <span class="small">(this sound)</span>{% else %}<a href="{{ step.href }}">{{ step.name }}</a>{% endif %}</span>
+    {% if step.recipe %}<span class="small"><code>{{ step.recipe }}</code></span>{% else %}<span class="small">as it was found</span>{% endif %}
+    {% if step.gone and not step.here %}{{ gone(step.gone, "step-" ~ step.key, live) }}{% endif %}
+    {% if step.inputs %}<ul role="list">{{ loop(step.inputs) }}</ul>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{#- One field of a search, with what is wrong with it beside it (REQ-UX-11,
+    REQ-APP-13). -#}
+{% macro filter(f) -%}
+<div class="field{% if f.wide %} whole{% endif %}">
+  <label for="{{ f.key }}">{{ f.label }}</label>
+  {% if f.choices %}
+  <select id="{{ f.key }}" name="{{ f.name }}"{{ described(f) }}>
+    {% for value, words in f.choices %}<option value="{{ value }}"{% if value == f.value %} selected{% endif %}>{{ words }}</option>{% endfor %}
+  </select>
+  {% else %}
+  <input type="{{ 'search' if f.wide else 'text' }}" id="{{ f.key }}" name="{{ f.name }}" value="{{ f.value }}" maxlength="200" autocomplete="off" spellcheck="false"{% if f.number %} inputmode="decimal"{% endif %}{{ described(f) }}>
+  {% endif %}
+  {{ beside(f) }}
+</div>
+{%- endmacro %}
+
+{#- The selection (REQ-UX-12): kept by the browser, so it outlasts a reload
+    and stays while Dean moves between the sound views. ``shown`` lists
+    made-up sounds, for the Components view, which keeps nothing. -#}
+{% macro selection(shown="", key="selection") -%}
+<section class="selection" aria-labelledby="{{ key }}-heading">
+  <booth-selection id="{{ key }}"{% if shown %} data-shown="{{ shown }}"{% else %} hx-preserve{% endif %}>
+    <h2 id="{{ key }}-heading" tabindex="-1">Selection</h2>
+    <p class="empty" data-empty>Nothing in it yet: add sounds with + or <kbd>a</kbd>.</p>
+    <ol class="picked" data-picked aria-label="Sounds in the selection"></ol>
+    <div class="actions" data-actions hidden>
+      <button type="button" data-in-order>Play in order</button>
+      <button type="button" data-together>Play together</button>
+      <label class="switch"><input type="checkbox" data-loop> Loop</label>
+      <button type="button" data-stop-all>Stop</button>
+      <button type="button" class="quiet" data-clear>Clear</button>
+    </div>
+    <template data-row>
+      <li class="picked-row">
+        <button type="button" class="play" data-play aria-pressed="false"><span class="icon" aria-hidden="true">▶</span></button>
+        <a data-name href="/sounds"></a>
+        <button type="button" class="quiet" data-remove><span aria-hidden="true">×</span></button>
+        <label class="level"><span data-level-words>Level</span> <input type="range" min="0" max="1" step="0.05" value="1" data-level></label>
+      </li>
+    </template>
+  </booth-selection>
+</section>
+{%- endmacro %}
+
 {#- Ratings so far, newest first: ``total`` counts the ones not shown too. -#}
 {% macro history(lines, total, earlier=0, title="Your ratings so far") -%}
 {% if lines %}

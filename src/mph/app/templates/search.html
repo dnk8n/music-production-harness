@@ -1,9 +1,10 @@
-{#- What the header's search box found (REQ-APP-07), by kind, best first. -#}
+{#- What the header's search box found (REQ-APP-07), by kind, best first: a
+    sound plays where it is listed. -#}
 {% extends "frame.html" %}
 {% block main %}
 <h1>{% if view.query %}Search: {{ view.query }}{% else %}Search{% endif %}</h1>
 {% if not view.query %}
-{{ ui.empty("Type a benchmark's id or a few words of a title into the search box.") }}
+{{ ui.empty("Type a benchmark's id, a few words of a title or of a sound's name, or the start of a sound's hash into the search box.") }}
 {% elif not view.hits %}
 {{ ui.empty("Nothing matches “" ~ view.query ~ "”. Try fewer words, or a benchmark's id.") }}
 {% else %}
@@ -13,9 +14,10 @@
   <h2 id="hits-{{ loop.index }}">{{ kind }}s</h2>
   <ul role="list" class="rows">
     {% for hit in hits %}
-    <li class="row"><a href="{{ hit.href }}">{{ hit.label }}</a>{% if hit.detail %}<p class="small">{{ hit.detail | truncate(160) }}</p>{% endif %}</li>
+    <li class="row">{% if hit.play %}{{ ui.play(hit.play, "", "Play " ~ hit.label) }} {% endif %}<a href="{{ hit.href }}">{{ hit.label }}</a>{% if hit.detail %}<p class="small">{{ hit.detail | truncate(160) }}</p>{% endif %}</li>
     {% endfor %}
   </ul>
+  {% if kind == "Sound" and view.more_sounds %}<p><a href="{{ view.more_sounds.href }}">{{ view.more_sounds.label }}</a></p>{% endif %}
 </section>
 {% endfor %}
 {{ ui.pager(view.paging) }}

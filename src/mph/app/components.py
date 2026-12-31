@@ -8,17 +8,20 @@ code and the tests can scan every state for accessibility (REQ-APP-09).
 from __future__ import annotations
 
 import io
+import json
 import math
 import struct
 import wave
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from mph.app import views
+from mph.app import sounds, views
 from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small, Work
+from mph.app.sounds import Filter, MadeRow, SoundHit, Step
 from mph.app.views import (
     Badge,
     Cell,
+    Crumb,
     HistoryLine,
     IdeaRow,
     Measurements,
@@ -49,6 +52,17 @@ class ReleaseParts:
 
 
 @dataclass(frozen=True, slots=True)
+class SoundParts:
+    """What the sound views are made of (REQ-UX-11 to REQ-UX-14)."""
+
+    filters: tuple[Filter, ...]
+    hits: tuple[SoundHit, ...]
+    made: tuple[MadeRow, ...]
+    lineage: Step
+    picked: str  # the made-up selection's sounds, as the browser keeps them
+
+
+@dataclass(frozen=True, slots=True)
 class ComponentsView:
     frame: views.Frame
     badges: tuple[Badge, ...]
@@ -60,6 +74,7 @@ class ComponentsView:
     history: tuple[HistoryLine, ...]
     ideas: tuple[IdeaRow, ...]
     release: ReleaseParts
+    sounds: SoundParts
     command: str
     gone: views.Gone
     empty: str
@@ -161,6 +176,127 @@ def _release() -> ReleaseParts:
     )
 
 
+def _tone(key: str, label: str) -> Playable:
+    return Playable(DEMO_PLAY.src, label, "/components", key=key)
+
+
+def _sounds() -> SoundParts:
+    moved = views.Gone(
+        views.SCAN,
+        "This sample from your library isn't where the catalogue last saw it. "
+        "If it moved, scan the library again:",
+        sounds.SCAN,
+    )
+    emptied = views.Gone(
+        views.REFRESH,
+        "mph made this sound. The cache was emptied and no stash keeps it, so make it again:",
+        sounds.REFRESH,
+    )
+    kick, loop = (
+        _tone("made-up-kick", "made-up kick.wav"),
+        _tone("made-up-loop", "made-up loop.wav"),
+    )
+    song = Step("c" * 64, "made-up song.wav", "", "/components", _tone("song", "song"), None, False)
+    drums = replace(
+        song,
+        digest="b" * 64,
+        name="The drums of made-up song.wav",
+        recipe="stems(model=htdemucs_ft, part=drums)",
+        play=None,
+        gone=emptied,
+        inputs=(song,),
+    )
+    cut = replace(
+        drums,
+        digest="a" * 64,
+        name="0 to 0.5 s of the drums of made-up song.wav",
+        recipe="trim(start=0, end=0.5)",
+        play=_tone("cut", "cut"),
+        gone=None,
+        here=True,
+        inputs=(drums,),
+    )
+    found = Crumb("made-up song.wav", "/components")
+    return SoundParts(
+        (
+            Filter("q", "Words", "kick", hint="In its name, its folders or its labels"),
+            Filter("role", "Role", "kick", choices=(("", "Any role"), ("kick", "kick"))),
+            Filter("bpm", "Tempo (BPM)", "124", hint="Half and double time match too", number=True),
+            Filter("key", "Key", "purple", "“purple” isn't a key.", "Such as Am, F# or Ab minor"),
+        ),
+        (
+            SoundHit(
+                "d" * 64,
+                kick.label,
+                "/components",
+                "Made-up Kit / Kicks",
+                ("kick", "one-shot", "0.3 s", "-13.9 LUFS"),
+                "kick, from its folders, 100% sure; “kick” in its name",
+                "made here",
+                kick,
+            ),
+            SoundHit(
+                "e" * 64,
+                "made-up shaker.wav",
+                "/components",
+                "Made-up Kit",
+                ("shaker", "one-shot"),
+                "",
+                "made here",
+                None,
+                moved,
+            ),
+        ),
+        (
+            MadeRow(
+                "f" * 64,
+                loop.label,
+                "trim(start=0, end=1.94)",
+                "/components",
+                (found,),
+                "1.94 s",
+                "17 Dec 2026, 15:20",
+                "2026-12-17T14:20:00+00:00",
+                "picks",
+                loop,
+                None,
+            ),
+            MadeRow(
+                "0" * 64,
+                "The vocals of made-up song.wav",
+                "stems(model=htdemucs_ft, part=vocals)",
+                "/components",
+                (found,),
+                "3.9 s",
+                "17 Dec 2026, 15:10",
+                "2026-12-17T14:10:00+00:00",
+                "",
+                None,
+                emptied,
+            ),
+        ),
+        cut,
+        json.dumps(
+            [
+                {
+                    "src": kick.src,
+                    "label": kick.label,
+                    "href": "/components",
+                    "key": kick.key,
+                    "level": 1,
+                },
+                {
+                    "src": loop.src,
+                    "label": loop.label,
+                    "href": "/components",
+                    "key": loop.key,
+                    "level": 0.5,
+                },
+            ]
+        ),
+    )
+
+
 def view() -> ComponentsView:
     tab = TakeTab(
         "renoise",
@@ -240,6 +376,7 @@ def view() -> ComponentsView:
             ),
         ),
         _release(),
+        _sounds(),
         "mph bench render BM-DEMO-01 --variant renoise",
         views.Gone(
             views.RENDER,

@@ -43,8 +43,13 @@ PAGES = (
     "/benchmarks/BM-DEMOX-01",
     "/search?q=demo",
     "/search?q=nothing+like+this",
+    "/sounds",
+    "/sounds?q=demo+124",
+    "/sounds?key=purple&bpm=fast",
+    "/made",
     "/components",
 )
+SOUND_PAGES = ("bass", "beat", "rain", "shaker", "song")  # demo_sounds.Sounds: every kind
 HTMX = {**FROM_A_PAGE, "HX-Request": "true"}
 CONTROLS = ("input", "select", "textarea")
 
@@ -139,9 +144,11 @@ def structure(html: str) -> Structure:
 
 
 @pytest.fixture
-def pages(client: TestClient) -> Iterator[dict[str, Structure]]:
+def pages(client: TestClient, library: demo.Demo) -> Iterator[dict[str, Structure]]:
+    made = library.sounds()
+    gone = f"/sounds/{made.stems['vocals']}"  # emptied from the cache
     found = {}
-    for address in PAGES:
+    for address in (*PAGES, *(f"/sounds/{getattr(made, n)}" for n in SOUND_PAGES), gone):
         answer = client.get(address)
         assert answer.status_code == 200, address
         found[address] = structure(answer.text)
@@ -248,6 +255,98 @@ def test_search_opens_an_exact_id_and_lists_the_rest(client: TestClient) -> None
     assert 'href="/benchmarks/BM-DEMO-02"' in page.text
     assert 'value="garage"' in page.text  # the box keeps what was typed
     assert "Nothing matches" in client.get("/search?q=zzzz").text
+
+
+def status_of(page: str) -> str:
+    found = re.search(r'<p id="status"[^>]*>(.*?)</p>', page, re.S)
+    assert found is not None
+    return html.unescape(found.group(1))
+
+
+@pytest.mark.req("REQ-UX-11")
+def test_sounds_keeps_only_what_was_asked_in_its_address(client: TestClient) -> None:
+    every = "&".join(f"{name}=" for name in ("role", "bpm", "key", "form", "shortest", "longest"))
+    sent = client.get(f"/sounds?q=kick&{every}&quietest=&loudest=")
+    assert sent.status_code == 303 and sent.headers["location"] == "/sounds?q=kick"
+    assert client.get("/sounds?q=+&role=").headers["location"] == "/sounds"
+    assert client.get("/sounds?q=kick&role=&page=2").headers["location"] == "/sounds?q=kick&page=2"
+    page = client.get("/sounds?q=kick")
+    assert page.status_code == 200
+    assert 'value="kick"' in page.text and "demo kick.wav" in page.text
+    assert '<a href="/sounds" aria-current="page">Sounds</a>' in page.text
+    assert status_of(page.text) == "1 sound matches."
+    assert status_of(client.get("/sounds").text) == ""  # nothing was asked
+
+
+@pytest.mark.req("REQ-UX-11")
+@pytest.mark.req("REQ-APP-13")
+def test_a_filter_that_cant_be_read_is_named_beside_its_field(client: TestClient) -> None:
+    page = client.get("/sounds?key=purple&bpm=fast")
+    assert page.status_code == 200
+    said = html.unescape(page.text)
+    assert '<span class="wrong" id="find-key-wrong">“purple” isn\'t a key.</span>' in said
+    assert 'value="purple"' in page.text and 'aria-invalid="true"' in page.text
+    assert '<a href="#find-bpm">Tempo (BPM)</a> and <a href="#find-key">Key</a>' in page.text
+    assert status_of(page.text) == "Not searched: check Tempo (BPM) and Key."
+    assert 'id="sounds-count"' not in page.text  # nothing was searched
+
+
+@pytest.mark.req("REQ-UX-13")
+def test_a_sounds_page_is_at_its_full_hash(client: TestClient, library: demo.Demo) -> None:
+    bass = library.sounds().bass
+    page = client.get(f"/sounds/{bass}")
+    assert page.status_code == 200
+    for section in ("Licence", "Files", "Labels", "Analysis", "What the file says about itself",
+                    "Lineage", "Made from it", "Takes that played it", "Selection"):  # fmt: skip
+        assert f">{section}</h" in page.text, section
+    short = client.get(f"/sounds/{bass[:8]}?page=2")
+    assert short.status_code == 303 and short.headers["location"] == f"/sounds/{bass}?page=2"
+    upper = client.get(f"/sounds/{bass.upper()}")
+    assert upper.status_code == 303 and upper.headers["location"] == f"/sounds/{bass}"
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.parametrize(
+    ("address", "said"),
+    [
+        ("/sounds/" + "f" * 64, "The catalogue has no sound ffffffffffff."),
+        ("/sounds/abcdef12", "No sound's hash begins with abcdef12, or more than one's does."),
+        ("/sounds/abc", "abc isn't a sound's hash."),
+        ("/sounds/not-a-hash!", "not-a-hash! isn't a sound's hash."),
+    ],
+)
+def test_a_sound_the_catalogue_doesnt_know_says_so_with_links_back(
+    client: TestClient, address: str, said: str
+) -> None:
+    answer = client.get(address)
+    assert answer.status_code == 404
+    assert said in html.unescape(answer.text)
+    assert 'href="/sounds"' in answer.text and 'href="/made"' in answer.text
+
+
+@pytest.mark.req("REQ-UX-14")
+def test_made_by_mph_lists_what_mph_made(client: TestClient, library: demo.Demo) -> None:
+    page = client.get("/made")
+    assert page.status_code == 200
+    assert "mph made 6 sounds." in page.text
+    assert "<code>stems(model=htdemucs_ft, part=vocals)</code>" in page.text  # #63
+    assert page.text.count("<code>mph catalogue refresh</code>") == 1  # the emptied stem
+    assert status_of(page.text) == ""
+    crumbs = re.search(r'aria-label="Breadcrumbs">(.*?)</nav>', page.text, re.S)
+    assert crumbs is not None and 'href="/sounds"' in crumbs.group(1)
+
+
+@pytest.mark.req("REQ-APP-07")
+@pytest.mark.req("REQ-UX-11")
+def test_search_finds_sounds_and_opens_one_by_the_start_of_its_hash(
+    client: TestClient, library: demo.Demo
+) -> None:
+    bass = library.sounds().bass
+    exact = client.get(f"/search?q={bass[:10]}")
+    assert exact.status_code == 303 and exact.headers["location"] == f"/sounds/{bass}"
+    page = client.get("/search?q=bass").text
+    assert f'href="/sounds/{bass}"' in page
+    assert 'aria-label="Play demo bass 124 Am.wav"' in page
 
 
 @pytest.mark.req("REQ-APP-11")

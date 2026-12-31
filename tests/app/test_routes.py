@@ -31,6 +31,9 @@ from tests.fakes import FakeRunner
 pytestmark = pytest.mark.req("REQ-APP-23")
 
 PAGES = (
+    "/",
+    "/ideas",
+    "/health",
     "/projects",
     "/projects/demo-drums",
     "/projects/demo-track",
@@ -43,15 +46,25 @@ PAGES = (
     "/benchmarks/BM-DEMOX-01",
     "/search?q=demo",
     "/search?q=nothing+like+this",
+    "/sounds",
+    "/sounds?q=demo+124",
+    "/sounds?key=purple&bpm=fast",
+    "/made",
     "/components",
 )
+SOUND_PAGES = ("bass", "beat", "rain", "shaker", "song")  # demo_sounds.Sounds: every kind
 HTMX = {**FROM_A_PAGE, "HX-Request": "true"}
 CONTROLS = ("input", "select", "textarea")
+ENDS_P = re.compile(  # what closes a paragraph that is still open, in every browser
+    r"address|article|aside|blockquote|details|dialog|div|dl|fieldset|figcaption|figure|"
+    r"footer|form|h[1-6]|header|hgroup|hr|main|menu|nav|ol|p|pre|search|section|table|ul"
+)
+QUOTED = re.compile(r"""(?:"[^"]*"|'[^']*')(.)""", re.S)  # an attribute's value, and what follows
 
 
 class Structure(HTMLParser):
     """What a screen reader would find on a page: its landmarks, headings,
-    controls and their labels, and every id."""
+    controls and their labels, and every id. And what a browser has to mend first."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -63,12 +76,19 @@ class Structure(HTMLParser):
         self.controls: list[tuple[str, dict[str, str], bool]] = []  # tag, attrs, inside a label
         self.buttons: list[tuple[dict[str, str], str]] = []
         self.links: list[str] = []
+        self.mended: list[str] = []
+        self._paragraph = False  # one is open
         self._labels = 0
+        self._inert = 0  # inside a <template>, which isn't part of the page until used
         self._button: dict[str, str] | None = None
         self._button_text = ""
         self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._mend(tag)
+        self._inert += tag == "template"
+        if self._inert:
+            return
         found = {name: value or "" for name, value in attrs}
         if "id" in found:
             self.ids.append(found["id"])
@@ -80,6 +100,14 @@ class Structure(HTMLParser):
             self.links.append(found["href"])
         else:
             self._landmark(tag, found)
+
+    def _mend(self, tag: str) -> None:
+        if self._paragraph and ENDS_P.fullmatch(tag):
+            self.mended.append(f"a <{tag}> inside a <p>, which ends there")
+            self._paragraph = False
+        self._paragraph = self._paragraph or tag == "p"
+        if any(after not in "/> \n" for after in QUOTED.findall(self.get_starttag_text() or "")):
+            self.mended.append(f"no space between two attributes of a <{tag}>")
 
     def _landmark(self, tag: str, found: dict[str, str]) -> None:
         match tag:
@@ -101,6 +129,12 @@ class Structure(HTMLParser):
                 pass
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "p":
+            self._paragraph = False
+        if tag == "template":
+            self._inert -= 1
+        if self._inert:
+            return
         if tag == "title":
             self._in_title = False
         elif tag == "label":
@@ -110,6 +144,8 @@ class Structure(HTMLParser):
             self._button = None
 
     def handle_data(self, data: str) -> None:
+        if self._inert:
+            return
         if self._in_title:
             self.title += data
         if self._button is not None:
@@ -139,9 +175,11 @@ def structure(html: str) -> Structure:
 
 
 @pytest.fixture
-def pages(client: TestClient) -> Iterator[dict[str, Structure]]:
+def pages(client: TestClient, library: demo.Demo) -> Iterator[dict[str, Structure]]:
+    made = library.sounds()
+    gone = f"/sounds/{made.stems['vocals']}"  # emptied from the cache
     found = {}
-    for address in PAGES:
+    for address in (*PAGES, *(f"/sounds/{getattr(made, n)}" for n in SOUND_PAGES), gone):
         answer = client.get(address)
         assert answer.status_code == 200, address
         found[address] = structure(answer.text)
@@ -186,6 +224,14 @@ def test_every_view_has_one_h1_headings_in_order_and_labels(pages: dict[str, Str
         assert not repeated, f"{address} repeats ids {repeated}"
 
 
+@pytest.mark.req("REQ-APP-09")
+@pytest.mark.req("REQ-APP-11")
+def test_a_browser_finds_nothing_to_mend_on_any_view(pages: dict[str, Structure]) -> None:
+    assert {address: page.mended for address, page in pages.items() if page.mended} == {}
+    pruned = "/benchmarks/BM-DEMO-02?take=renoise"  # its button to play is a form of its own
+    assert pruned in pages
+
+
 @pytest.mark.req("REQ-APP-06")
 def test_the_current_section_and_the_breadcrumbs_are_marked(client: TestClient) -> None:
     page = client.get("/benchmarks/BM-DEMO-01").text
@@ -197,9 +243,12 @@ def test_the_current_section_and_the_breadcrumbs_are_marked(client: TestClient) 
 
 
 @pytest.mark.req("REQ-APP-01")
-def test_the_app_opens_on_projects_until_the_inbox_is_built(client: TestClient) -> None:
+@pytest.mark.req("REQ-UX-01")
+def test_the_app_opens_on_the_inbox(client: TestClient) -> None:
     answer = client.get("/")
-    assert answer.status_code == 302 and answer.headers["location"] == "/projects"
+    assert answer.status_code == 200
+    assert "<h1>Inbox</h1>" in answer.text
+    assert '<a class="brand" href="/">' in answer.text
 
 
 @pytest.mark.req("REQ-APP-01")
@@ -250,6 +299,98 @@ def test_search_opens_an_exact_id_and_lists_the_rest(client: TestClient) -> None
     assert "Nothing matches" in client.get("/search?q=zzzz").text
 
 
+def status_of(page: str) -> str:
+    found = re.search(r'<p id="status"[^>]*>(.*?)</p>', page, re.S)
+    assert found is not None
+    return html.unescape(found.group(1))
+
+
+@pytest.mark.req("REQ-UX-11")
+def test_sounds_keeps_only_what_was_asked_in_its_address(client: TestClient) -> None:
+    every = "&".join(f"{name}=" for name in ("role", "bpm", "key", "form", "shortest", "longest"))
+    sent = client.get(f"/sounds?q=kick&{every}&quietest=&loudest=")
+    assert sent.status_code == 303 and sent.headers["location"] == "/sounds?q=kick"
+    assert client.get("/sounds?q=+&role=").headers["location"] == "/sounds"
+    assert client.get("/sounds?q=kick&role=&page=2").headers["location"] == "/sounds?q=kick&page=2"
+    page = client.get("/sounds?q=kick")
+    assert page.status_code == 200
+    assert 'value="kick"' in page.text and "demo kick.wav" in page.text
+    assert '<a href="/sounds" aria-current="page">Sounds</a>' in page.text
+    assert status_of(page.text) == "1 sound matches."
+    assert status_of(client.get("/sounds").text) == ""  # nothing was asked
+
+
+@pytest.mark.req("REQ-UX-11")
+@pytest.mark.req("REQ-APP-13")
+def test_a_filter_that_cant_be_read_is_named_beside_its_field(client: TestClient) -> None:
+    page = client.get("/sounds?key=purple&bpm=fast")
+    assert page.status_code == 200
+    said = html.unescape(page.text)
+    assert '<span class="wrong" id="find-key-wrong">“purple” isn\'t a key.</span>' in said
+    assert 'value="purple"' in page.text and 'aria-invalid="true"' in page.text
+    assert '<a href="#find-bpm">Tempo (BPM)</a> and <a href="#find-key">Key</a>' in page.text
+    assert status_of(page.text) == "Not searched: check Tempo (BPM) and Key."
+    assert 'id="sounds-count"' not in page.text  # nothing was searched
+
+
+@pytest.mark.req("REQ-UX-13")
+def test_a_sounds_page_is_at_its_full_hash(client: TestClient, library: demo.Demo) -> None:
+    bass = library.sounds().bass
+    page = client.get(f"/sounds/{bass}")
+    assert page.status_code == 200
+    for section in ("Licence", "Files", "Labels", "Analysis", "What the file says about itself",
+                    "Lineage", "Made from it", "Takes that played it", "Selection"):  # fmt: skip
+        assert f">{section}</h" in page.text, section
+    short = client.get(f"/sounds/{bass[:8]}?page=2")
+    assert short.status_code == 303 and short.headers["location"] == f"/sounds/{bass}?page=2"
+    upper = client.get(f"/sounds/{bass.upper()}")
+    assert upper.status_code == 303 and upper.headers["location"] == f"/sounds/{bass}"
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.parametrize(
+    ("address", "said"),
+    [
+        ("/sounds/" + "f" * 64, "The catalogue has no sound ffffffffffff."),
+        ("/sounds/abcdef12", "No sound's hash begins with abcdef12, or more than one's does."),
+        ("/sounds/abc", "abc isn't a sound's hash."),
+        ("/sounds/not-a-hash!", "not-a-hash! isn't a sound's hash."),
+    ],
+)
+def test_a_sound_the_catalogue_doesnt_know_says_so_with_links_back(
+    client: TestClient, address: str, said: str
+) -> None:
+    answer = client.get(address)
+    assert answer.status_code == 404
+    assert said in html.unescape(answer.text)
+    assert 'href="/sounds"' in answer.text and 'href="/made"' in answer.text
+
+
+@pytest.mark.req("REQ-UX-14")
+def test_made_by_mph_lists_what_mph_made(client: TestClient, library: demo.Demo) -> None:
+    page = client.get("/made")
+    assert page.status_code == 200
+    assert "mph made 6 sounds." in page.text
+    assert "<code>stems(model=htdemucs_ft, part=vocals)</code>" in page.text  # #63
+    assert page.text.count("<code>mph catalogue refresh</code>") == 1  # the emptied stem
+    assert status_of(page.text) == ""
+    crumbs = re.search(r'aria-label="Breadcrumbs">(.*?)</nav>', page.text, re.S)
+    assert crumbs is not None and 'href="/sounds"' in crumbs.group(1)
+
+
+@pytest.mark.req("REQ-APP-07")
+@pytest.mark.req("REQ-UX-11")
+def test_search_finds_sounds_and_opens_one_by_the_start_of_its_hash(
+    client: TestClient, library: demo.Demo
+) -> None:
+    bass = library.sounds().bass
+    exact = client.get(f"/search?q={bass[:10]}")
+    assert exact.status_code == 303 and exact.headers["location"] == f"/sounds/{bass}"
+    page = client.get("/search?q=bass").text
+    assert f'href="/sounds/{bass}"' in page
+    assert 'aria-label="Play demo bass 124 Am.wav"' in page
+
+
 @pytest.mark.req("REQ-APP-11")
 def test_the_components_view_shows_each_component(client: TestClient) -> None:
     page = client.get("/components").text
@@ -260,6 +401,13 @@ def test_the_components_view_shows_each_component(client: TestClient) -> None:
     assert tone.content[:4] == b"RIFF"
     posted = client.post("/components", headers=HTMX, data={"stars": "3"})
     assert posted.status_code == 200 and "nothing was saved" in posted.text
+
+
+@pytest.mark.req("REQ-APP-11")
+def test_a_take_with_no_badge_leaves_no_gap_for_one(client: TestClient) -> None:
+    for take, badged in (("renoise", True), ("fresh-take", False)):
+        page = client.get(f"/benchmarks/BM-DEMO-01?take={take}").text
+        assert ('class="badges"' in page) is badged, take
 
 
 @pytest.mark.req("REQ-APP-21")
@@ -382,7 +530,7 @@ def test_only_the_finalize_form_takes_a_picture(client: TestClient) -> None:
 def test_an_error_gives_nothing_away_and_goes_to_the_log(
     booth: server.Booth, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def broken(lib: views.Library) -> views.ProjectsView:
+    def broken(lib: views.Library, went: object = None) -> views.ProjectsView:
         raise RuntimeError("secret at /Users/someone/library.sqlite")
 
     monkeypatch.setattr(views, "projects_view", broken)
@@ -504,6 +652,23 @@ def test_a_failed_save_says_why_next_to_the_form_and_keeps_the_notes(
     assert "Not saved:" in answer.text
     assert re.search(r'<p class="problem" role="alert">[^<]+</p>', answer.text)
     assert ">nothing to clear here</textarea>" in answer.text
+
+
+@pytest.mark.req("REQ-APP-13")
+@pytest.mark.parametrize("stars", ["²", "9", "many"])
+def test_stars_that_cant_be_read_are_refused(
+    client: TestClient, library: demo.Demo, stars: str
+) -> None:
+    form = {
+        "scope": "take",
+        "take": "synth-kit",
+        "score_hash": score_hash(library, "BM-DEMO-01", "synth-kit"),
+        "stars": stars,
+        "notes": "kept",
+    }
+    answer = client.post("/benchmarks/BM-DEMO-01/ratings", headers=HTMX, data=form)
+    assert answer.status_code == 422
+    assert "Not saved:" in answer.text and ">kept</textarea>" in answer.text
 
 
 @pytest.mark.req("REQ-APP-13")
@@ -770,5 +935,7 @@ def test_the_page_of_a_long_list_is_in_its_address(big: demo.Demo) -> None:
         first = c.get("/projects/demo-many-benchmarks?page=nonsense").text
         assert "Page 1 of 2: 1 to 50 of 51" in first
         assert 'href="/projects/demo-many-benchmarks?page=2" rel="next"' in first
+        odd = c.get("/projects/demo-many-benchmarks?page=²").text  # a digit, though not a number
+        assert "Page 1 of 2: 1 to 50 of 51" in odd
         found = c.get("/search?q=pattern&page=2").text
         assert "Page 2 of 2" in found and 'href="/search?q=pattern" rel="prev"' in found

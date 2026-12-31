@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "ohh"
+styles = { dub-techno = 1.0, uk-garage = 1.0, afro-house = 1.0, electro = 0.6, west-african = 0.5 }
+why = "An open hat that is gone before the beat, and mostly air."
+bpm = 122.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_hat909"
+role = "hat_open"
+why = "An open hat that is gone before the beat, and mostly air."
+
+[body.params]
+decay = 0.2
+metal = 0.3
+low = 7000

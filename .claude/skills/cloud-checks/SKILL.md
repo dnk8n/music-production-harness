@@ -116,8 +116,16 @@ trial's numbers (docs/research/agent-output-tools.md).
   function (`"() => ..."`), never a bare expression, which Playwright would
   evaluate in the page and the CSP refuse. Playwright won't click a button
   marked `aria-disabled`: click it with `force=True` to check what it says.
-  Long work in the demo (Finalize, drawing covers) waits at each step for
-  `library.runner.tools.pace`, so a test can look at the page half way.
+  Long work in the demo (Finalize, drawing covers, a take's render) waits at
+  each step for `library.runner.tools.pace`, so a test can look at the page
+  half way; `tools.breaks = "Renoise isn't open"` makes a render fail, and say
+  so. The header asks about long work by itself while it goes on, so a test
+  that makes Booth stop answering refuses `/work` too, not only the view's own
+  progress. To see Health checking, a test gives the Booth a doctor that
+  waits (`tests/app/test_journeys_inbox.py`).
+- When mypy says a module has no attribute that it plainly has (`Module
+  "mph.app" has no attribute "demo"`), its cache is stale: `rm -rf
+  .mypy_cache` and run it again. CI starts with no cache.
 - Dean's own browser is Firefox, and a Mac comes with Safari, so CI runs those
   tests in Firefox and in WebKit, Safari's engine, too. `MPH_BROWSER=firefox`
   or `webkit` does so here, once `uv run playwright install firefox webkit` has
@@ -129,7 +137,8 @@ trial's numbers (docs/research/agent-output-tools.md).
   (with `Accept: application/vnd.oci.image.manifest.v1+json`) lists the
   layers, and piping the largest blob, `/v2/playwright/python/blobs/<digest>`,
   through `tar -xz --wildcards 'ms-playwright/firefox*'` takes Firefox alone
-  (322 MB, 2026-12-25). `uv run playwright install-deps webkit` installs
+  (322 MB, 2026-12-25), and adding `'ms-playwright/webkit*'` WebKit too (301 MB
+  more; both in under 20 seconds). `uv run playwright install-deps webkit` installs
   WebKit's libraries, and Firefox's player needs a sound card, or one that
   plays to nobody: `apt-get install pulseaudio`, then
   `pulseaudio -D --exit-idle-time=-1`.
@@ -138,6 +147,17 @@ trial's numbers (docs/research/agent-output-tools.md).
   holds a request Booth makes by itself routes it before `page.goto`: routed
   after, a look the page started on its own went first, and the test's was
   ignored while it was on its way (CI, 2026-12-25).
+- Firefox and WebKit break off a request still on its way as soon as the page
+  asks for another (`page.goto`, `page.reload`) or closes, and htmx logs that as
+  an error, which fails the console check; Chrome waits for the next page, so
+  it passes there. So Booth calls off htmx's reads when a page is left
+  (`beforeunload` and `pagehide` in `app.js`), and a form's answer carries the
+  header's line of long work in the same answer, as a partial, rather than
+  asking for it after (CI, 2026-12-25). Once a read ends, called off or not,
+  htmx sends the one that waits behind it, so Booth calls off what starts in the
+  next quarter of a second too. In Firefox that failed about one leave in 60, and
+  one CI run (2026-12-30). `test_leaving_a_page_calls_off_what_it_still_asks`
+  holds such a request with `page.route`, with another behind it, and leaves.
 - A score made only of synths (the free remix, BM-LTFS-01 to 05) renders
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under

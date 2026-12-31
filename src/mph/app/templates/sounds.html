@@ -1,0 +1,34 @@
+{#- Sounds (REQ-UX-11): the catalogue searched by words and filters, each hit
+    to play and to add to the selection beside the list (REQ-UX-12). -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>Sounds</h1>
+<div class="with-selection">
+  <div class="found">
+    <form class="find" method="get" action="/sounds" role="search" aria-label="Sounds">
+      <div class="fields">
+        {% for f in view.filters %}{{ ui.filter(f) }}{% endfor %}
+      </div>
+      <p class="actions">
+        <button type="submit" class="primary">Search</button>
+        {% if view.asked %}<a href="/sounds">Show every sound</a>{% endif %}
+        <a href="/made">Made by mph</a>
+      </p>
+    </form>
+    {% if not view.catalogued %}
+    <p class="empty">The catalogue has no sounds yet. Scan your sample folders to fill it: {{ ui.command(view.scan) }}</p>
+    {% elif not view.searched %}
+    <p class="problem">Not searched: check {% for field in view.wrong %}{% if not loop.first %}{{ " and " if loop.last else ", " }}{% endif %}<a href="{{ field.href }}">{{ field.label }}</a>{% endfor %}.</p>
+    {% elif not view.hits %}
+    {{ ui.empty("No sound matches. Try fewer words or filters.") }}
+    {% else %}
+    <p id="sounds-count">{{ view.count }}{% if not view.asked %} Every sound, by its folder and name.{% endif %}</p>
+    {% if view.note %}<p class="note">{{ view.note }}</p>{% endif %}
+    {{ ui.pager(view.paging) }}
+    {{ ui.sound_list(view.hits, "Sounds found") }}
+    {{ ui.pager(view.paging) }}
+    {% endif %}
+  </div>
+  {{ ui.selection() }}
+</div>
+{% endblock %}

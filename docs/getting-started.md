@@ -108,7 +108,7 @@ catalogue:
 uv run mph catalogue scan      # index every source (read-only, incremental)
 uv run mph catalogue analyse   # tempo, key, loudness, form; cached
 uv run mph catalogue stats
-uv run mph catalogue browse    # search, play and layer sounds in a browser
+uv run mph app /sounds         # search, play and layer sounds in Booth
 ```
 
 The scan reads file names, folders and what each file says about itself
@@ -116,7 +116,7 @@ The scan reads file names, folders and what each file says about itself
 rest. A first scan and analysis of a library like Dean's (about 4,000
 sounds) takes a while; later runs only look at what changed.
 
-![The sample browser](images/sample-browser.png)
+![Booth's Sounds view, with the demo library](images/booth-sounds.png)
 
 ### Freesound (optional)
 
@@ -236,9 +236,13 @@ uv run mph bench serve      # opens the listening page
 ```
 
 Booth, the app that will replace this page, is being built (issue #31):
-`uv run mph app` opens it at your projects, where you can hear, compare
-and rate takes, and `uv run mph app --demo` shows it with a made-up
-library, without touching yours.
+`uv run mph app` opens it on its Inbox, the takes waiting for your ear and
+the long work that runs or has ended. There you hear, compare and rate
+takes, render a take from its page, search, play and layer your samples,
+add ideas and see mph's health. `uv run mph app --demo` shows it with a
+made-up library, without touching yours.
+
+![Booth's Inbox, with the demo library](images/booth-inbox.png)
 
 ![Booth's benchmark view, with the demo library](images/booth-benchmark.png)
 

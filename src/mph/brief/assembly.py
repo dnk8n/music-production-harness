@@ -6,26 +6,32 @@ out, ``written.py`` writes it as score files and ``explain.py`` explains it.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from mph.bench import score
 from mph.bench.score import Score, ScoreError
-from mph.brief import choose
+from mph.brief import choose, harmony
 from mph.brief.brief import Brief, BriefError
 from mph.brief.check import Gap
-from mph.brief.choose import Choice, StarsOf
+from mph.brief.choose import Choice, StarsOf, Worth, seeded
 from mph.brief.forms import Section
 from mph.brief.turns import Turns
 from mph.config import MasterTargets
-from mph.parts.registry import Part, Registry
+from mph.parts.registry import PATTERN, Part, Registry, Source
 
 TRACK, BLOCK = "05", "01"  # a project's benchmarks (the new-track skill's layout)
 
 
 def benchmark_id(brief: Brief, number: str) -> str:
     return f"BM-{brief.code}-{number}"
+
+
+def elsewhere(brief: Brief, part: Part) -> tuple[Source, ...]:
+    """The takes of other projects that a part has been played in. The project's own
+    don't count: they say nothing of where the part is from (REQ-ASM-12)."""
+    return tuple(s for s in part.sources if not s.benchmark.startswith(benchmark_id(brief, "")))
 
 
 def scored(brief: Brief, track: Mapping[str, Any], block: tuple[int, int] | None = None) -> Score:
@@ -39,20 +45,78 @@ def scored(brief: Brief, track: Mapping[str, Any], block: tuple[int, int] | None
         ) from exc
 
 
+@dataclass(frozen=True, slots=True)
+class Drawn:
+    """What the seed drew for a track, and what its styles gave: a track that is there
+    already keeps them (REQ-ASM-16)."""
+
+    parts: Mapping[str, str] = field(default_factory=dict)  # a slot -> a part's id, "" for none
+    bpm: float | None = None  # its styles' tempo
+    triplets: bool | None = None  # the grid most of their patterns are on
+    played: frozenset[str] = field(default=frozenset(), compare=False)  # the ids of all it had
+
+
 @dataclass(slots=True)
 class Work:
-    """What an assembly works from, and the gaps it finds."""
+    """What an assembly works from, and what it draws and the gaps it finds."""
 
     brief: Brief
     registry: Registry
     targets: MasterTargets
     stars_of: StarsOf
+    had: Drawn = field(default_factory=Drawn)  # the last time, when the brief asks the same
     gaps: list[Gap] = field(default_factory=list)
-    bars: int = 0  # the whole track's, once its form is laid out
+    drawn: dict[str, str] = field(default_factory=dict)  # this time
+    choices: dict[str, Choice | None] = field(default_factory=dict)  # and what each was
+    lines: list[Part] = field(default_factory=list)  # those with notes, as the track gets them
+    played: harmony.Played = field(init=False)  # the lines of each take
+    sections: tuple[Section, ...] = ()  # the track's, once its form is laid out
+    styled: float = field(init=False)  # its styles' tempo
     triplets: bool = field(init=False)  # the grid it plays on; False: sixteenths
 
     def __post_init__(self) -> None:
-        self.triplets = choose.mostly_triplets(self.registry, self.brief.styles)
+        had, known = self.had, (self.registry, self.brief.styles)
+        self.styled = choose.styled_tempo(*known) if had.bpm is None else had.bpm
+        self.triplets = choose.mostly_triplets(*known) if had.triplets is None else had.triplets
+        self.played = harmony.by_take(self.registry.of(PATTERN))
+
+    @property
+    def bars(self) -> int:
+        """The whole track's."""
+        return self.sections[-1].last if self.sections else 0
+
+    def before(self, *slot: str) -> str | None:
+        """The part a slot had by its id, "" for none, or None when the track hadn't it."""
+        return self.had.parts.get(" ".join(slot))
+
+    def keep(self, part_id: str, *slot: str) -> None:
+        """Record what a slot has, for the next time."""
+        self.drawn[" ".join(slot)] = part_id
+
+    def draw(
+        self,
+        candidates: Sequence[Part],
+        *slot: str,
+        tags: Sequence[str] = (),
+        worth: Worth = lambda part: 1.0,
+    ) -> Choice | None:
+        """A part for a slot, named by what it is for: the one the track had, or else
+        one the seed draws. A slot is drawn once, whatever the track gets after it."""
+        named = (*slot, *tags)
+        label = " ".join(named)
+        if label not in self.choices:
+            found = choose.choose(
+                candidates,
+                styles=self.brief.styles,
+                tags=tags,
+                draw=seeded(self.brief.seed, *named),
+                stars_of=self.stars_of,
+                worth=worth,
+                had=self.before(*named) or "",
+            )
+            self.choices[label] = found
+            self.keep("" if found is None else found.part.id, *named)
+        return self.choices[label]
 
     def gap(self, what: str, instead: str) -> None:
         """What was asked for that no part fits, and what stands in for it."""
@@ -87,16 +151,18 @@ class Voice:
     rhythm: Choice | None = None  # the drum whose figure a line plays its notes in, if any
     turns: Turns = field(default_factory=Turns)  # the brief's knobs for it, by section
     left: tuple[str, ...] = ()  # those that aren't its own, for its strip
+    strip: Choice | None = None  # the mix that lends it a strip, when the track's has none
 
 
-def closest(voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]]:
-    """The benchmark that plays the most of these roles' patterns together, and
-    those roles (REQ-ASM-12). A line in a rhythm of its own is nobody else's."""
+def closest(brief: Brief, voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]]:
+    """The benchmark of another project that plays the most of these roles' patterns
+    together, and those roles (REQ-ASM-12). A line in a rhythm of its own is nobody
+    else's."""
     found: dict[str, dict[str, None]] = {}
     for voice in voices:
         if voice.rhythm is None:
-            for benchmark, _ in voice.pattern.part.takes:
-                found.setdefault(benchmark, {})[voice.role] = None
+            for source in elsewhere(brief, voice.pattern.part):
+                found.setdefault(source.benchmark, {})[voice.role] = None
     name = max(sorted(found), key=lambda n: len(found[n]), default="")
     return name, tuple(found.get(name, ()))
 
@@ -109,6 +175,7 @@ class Used:
     stars: int | None
     plays: tuple[str, ...]
     stand_in: bool = False  # it doesn't fit the brief's styles
+    moved: bool = False  # it plays in another key, or over other sections, than it has
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +193,9 @@ class Assembly:
     gaps: tuple[Gap, ...]
     thin: tuple[str, ...]  # what its fullest section has none of, in words (REQ-ASM-14)
     track: Mapping[str, Any]  # the whole track's score, as its file holds it
+    drawn: Drawn = field(default_factory=Drawn)  # what the seed drew for it
+    moved: frozenset[str] = frozenset()  # the ids of parts it plays in another key, or
+    # over other sections, than they have
 
     @property
     def track_id(self) -> str:
@@ -144,6 +214,7 @@ class Assembly:
             choices += [
                 (voice.feel, f"{voice.name}'s feel"),
                 (voice.rhythm, f"{voice.name}'s rhythm"),
+                (voice.strip, f"{voice.name}'s strip"),
             ]
         for choice, plays in choices:
             if choice is None:
@@ -151,6 +222,10 @@ class Assembly:
             have = found.get(choice.part.id)
             names = (*(have.plays if have else ()), plays)
             found[choice.part.id] = Used(
-                choice.part, choice.stars, tuple(dict.fromkeys(names)), choice.stand_in
+                choice.part,
+                choice.stars,
+                tuple(dict.fromkeys(names)),
+                choice.stand_in,
+                choice.part.id in self.moved,
             )
         return tuple(sorted(found.values(), key=lambda u: u.part.id))

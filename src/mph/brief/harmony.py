@@ -8,7 +8,10 @@ bass sets it and stays where it is, its key estimated from how long each of
 its pitches sounds (``mph.catalogue.keys``); a track with a single family
 needs none, and plays as it was written. A family moves by the semitones that
 fit it to the key best, weighed against how far it moves (``MOVE_COST``), so
-one that already fits stays too. A pattern that says the key it was written in
+one that already fits stays too, and against the notes it would have outside
+the key's scale (``OUTSIDE``). It is heard with all that its takes played, the
+patterns the track leaves out too (``by_take``), since one line says less of
+its key than the whole take does. A pattern that says the key it was written in
 moves from that one to the track's (``between``).
 """
 
@@ -16,7 +19,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,7 +34,13 @@ OCTAVE = 12  # semitones, and pitch classes
 FARTHEST = 6  # semitones: a tritone either way reaches every key
 CONCERT_A, CONCERT_A_HZ = 69, 440.0  # its place in semitones from C-1, and its pitch
 MINOR_THIRD = 3  # semitones from a minor key's tonic to that of the major with its notes
+PAD, TRIAD = "pad", (0, 3, 7)  # the chord mph_pad plays on every note
 MOVE_COST = 0.02  # correlation a semitone's move must earn, so a line moves only for a clear fit
+SCALES = {"major": (0, 2, 4, 5, 7, 9, 11), "minor": (0, 2, 3, 5, 7, 8, 10)}  # from the tonic
+OUTSIDE = 2.0  # correlation a line loses when all of it is outside the key's scale
+
+Take = tuple[str, str]  # a benchmark and its render's score hash
+Played = Mapping[Take, Sequence[Part]]  # the patterns with notes that each take played
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +51,7 @@ class Harmony:
     moves: Mapping[str, int] = field(default_factory=dict)  # a pattern part's id -> semitones
 
 
-def of(key: str | None, patterns: Sequence[Part]) -> Harmony:
+def of(key: str | None, patterns: Sequence[Part], played: Played | None = None) -> Harmony:
     """The key of a track and its patterns' moves, from the brief's key, if it
     names one, and the patterns in the order they first play."""
     found = families([p for p in patterns if pitched(p.body)])
@@ -50,10 +59,26 @@ def of(key: str | None, patterns: Sequence[Part]) -> Harmony:
         if len(found) < 2:  # noqa: PLR2004 - one family has nothing to agree with
             return Harmony()
         home = next((f for f in found if any(p.role == HOME for p in f)), found[0])
-        key = _written(home) or key_of(_sounding(home))
+        whole = _whole(home, played or {})
+        key = _written(whole) or key_of(_sounding(whole))
     if key is None:
         return Harmony()
-    return Harmony(key, {p.id: _move(f, key) for f in found for p in f})
+    return Harmony(key, {p.id: _move(_whole(f, played or {}), key) for f in found for p in f})
+
+
+def by_take(patterns: Iterable[Part]) -> Played:
+    found: dict[Take, list[Part]] = {}
+    for part in patterns:
+        if pitched(part.body):
+            for take in part.takes:
+                found.setdefault(take, []).append(part)
+    return found
+
+
+def _whole(family: Sequence[Part], played: Played) -> list[Part]:
+    """A family with the rest of what its takes played."""
+    rest = (other for part in family for take in part.takes for other in played.get(take, ()))
+    return list({part.id: part for part in (*family, *rest)}.values())
 
 
 def _written(family: Sequence[Part]) -> str:
@@ -69,7 +94,7 @@ def _move(family: Sequence[Part], key: str) -> int:
 def families(patterns: Sequence[Part]) -> list[list[Part]]:
     """The patterns in groups that were played together: those that share a take,
     directly or through another pattern."""
-    found: list[tuple[set[tuple[str, str]], list[Part]]] = []
+    found: list[tuple[set[Take], list[Part]]] = []
     for part in {p.id: p for p in patterns}.values():
         joined = [f for f in found if f[0] & part.takes]
         apart = [f for f in found if not f[0] & part.takes]
@@ -102,6 +127,18 @@ def lines(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def pitched(body: Mapping[str, Any]) -> bool:
     return any("notes" in line for line in lines(body))
+
+
+def notes_of(line: Mapping[str, Any]) -> list[int | None]:
+    """A line's note at each step, in semitones from C-1; None where it names none."""
+    return [_semitone(note) for note in str(line["notes"]).replace(BAR, " ").split()]
+
+
+def chord_of(part: Part) -> tuple[int, ...]:
+    """The chord a pattern plays on each of its notes. A pad's that has none written
+    was played by a synth that adds it."""
+    written = tuple(int(c) for c in part.body.get("chord", ()))
+    return written or (TRIAD if part.role == PAD else (0,))
 
 
 def reach(body: Mapping[str, Any]) -> tuple[int, int]:
@@ -155,9 +192,13 @@ def move_to(sounding: Sequence[float], key: str) -> int:
     if min(sounding) == max(sounding):  # silent, or every pitch alike: no key fits it better
         return 0
 
+    tonic, quality = keys.parts_of(key)
+    scale = {(tonic + step) % OCTAVE for step in SCALES[quality]}
+
     def worth(move: int) -> float:
         moved = [sounding[(pitch - move) % OCTAVE] for pitch in range(OCTAVE)]
-        return keys.fit(moved, key) - MOVE_COST * abs(move)
+        outside = sum(time for pitch, time in enumerate(moved) if pitch not in scale)
+        return keys.fit(moved, key) - MOVE_COST * abs(move) - OUTSIDE * outside / sum(moved)
 
     # an even contest goes to the smaller move, and between up and down, to down
     return max(range(-FARTHEST, FARTHEST + 1), key=lambda m: (round(worth(m), 6), -abs(m), -m))

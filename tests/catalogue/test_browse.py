@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from mph import config
-from mph.catalogue import browse, commands, db
+from mph.catalogue import browse, commands, db, provenance
 from mph.catalogue.browse import App
 from mph.proc import Result
 from tests.fakes import FakeRunner
@@ -96,6 +96,36 @@ def test_lineage_and_made_list(setup: tuple[App, FakeRunner, Path]) -> None:
             "stashes": "try",
         }
     ]
+
+
+STEM = "dd" * 32
+
+
+@pytest.mark.req("REQ-BRW-02")
+@pytest.mark.req("REQ-UX-14")
+def test_a_stems_settings_are_words_on_every_list_of_what_mph_made(
+    setup: tuple[App, FakeRunner, Path],
+) -> None:
+    # #63: the made list wrote every setting as a number, so a stem, whose model
+    # is a word, broke it. Each place that shows a recipe is checked here.
+    app, _, samples = setup
+    conn = db.connect(samples.parent / "data" / db.FILENAME)
+    with conn:
+        conn.execute(
+            "INSERT INTO asset (hash, bytes, container, duration_s, origin) "
+            "VALUES (?, 1, 'wav', 4.0, 'derivative')",
+            (STEM,),
+        )
+        params = json.dumps({"model": "htdemucs_ft", "part": "drums"})
+        conn.execute("INSERT INTO recipe VALUES ('r2', 'stems', 1, ?)", (params,))
+        conn.execute("INSERT INTO derivation VALUES (?, 'r2', ?, 'u')", (STEM, json.dumps([AIFF])))
+    said = "stems(model=htdemucs_ft, part=drums)"
+    made = get(app, "/api/derivatives")
+    assert made.status == HTTPStatus.OK
+    assert [m["label"] for m in json.loads(made.body)] == [said, "trim(start=0, end=0.2)"]
+    assert json.loads(get(app, f"/api/lineage/{STEM}").body)["label"] == said
+    assert provenance.lineage(conn, STEM)[0] == f"{STEM[:12]} {said}"  # mph catalogue lineage
+    conn.close()
 
 
 @pytest.mark.req("REQ-BRW-02")

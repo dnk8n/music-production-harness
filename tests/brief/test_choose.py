@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -31,12 +32,13 @@ def drawn(candidates: list[registry.Part], seed: int = 1, **asked: object) -> ch
     ("styles", "score"),
     [
         (BOTH, 1.0),  # it fits every style of the blend
-        (BLEND, 1.0),  # it comes from a take in the same blend
-        (DETROIT, 0.6),  # it covers Detroit's share, and no more
-        ({"detroit-techno": 0.3, "jersey-garage": 0.4}, 0.7),
+        (DETROIT, 0.6),  # Detroit's share, and no more
+        (JERSEY, 0.4),
+        (BLEND, 0.52),  # it comes from a take in the same blend
+        ({"acid-house": 1.0, "jersey-garage": 0.4}, 0.16),  # it only borrows from Jersey
     ],
 )
-def test_a_part_scores_by_how_much_of_the_blend_it_covers(
+def test_a_part_scores_by_how_well_it_fits_each_style_of_the_blend(
     styles: dict[str, float], score: float
 ) -> None:
     assert drawn([grid("kick", "a", styles=styles)], styles=BLEND).score == pytest.approx(score)
@@ -158,6 +160,25 @@ def test_a_track_plays_on_one_grid() -> None:
 
 
 @pytest.mark.req("REQ-ASM-03")
+def test_a_blend_s_weights_decide_its_grid_not_how_many_patterns_each_style_has() -> None:
+    bells = [
+        grid("bell", f"b{n}", samples.TRIPLETS, styles={"west-african": 1.0}) for n in range(2)
+    ]
+    breaks = [grid("chh", f"c{n}", styles={"breakbeat": 1.0}) for n in range(9)]
+    anybody = [grid("kick", f"k{n}", styles={"west-african": 1, **BLEND}) for n in range(3)]
+    known = registry_of(*bells, *breaks, *anybody)
+
+    def triplets(**styles: float) -> bool:
+        blend = {name.replace("_", "-"): weight for name, weight in styles.items()}
+        return choose.mostly_triplets(known, blend)
+
+    assert triplets(west_african=0.6, breakbeat=0.4)
+    assert not triplets(west_african=0.4, breakbeat=0.6)
+    assert triplets(west_african=0.1, unheard_of=0.9)  # a style with no pattern has no say
+    assert not triplets(unheard_of=1.0)
+
+
+@pytest.mark.req("REQ-ASM-03")
 @pytest.mark.parametrize(
     ("allowed", "ids"),
     [
@@ -179,6 +200,30 @@ def test_a_sound_is_one_the_brief_allows(allowed: str, ids: set[str]) -> None:
     )
     found = choose.sounds(parts, "kick", samples.brief_of(sounds=allowed))
     assert {p.id for p in found} == ids
+
+
+@pytest.mark.req("REQ-ASM-03")
+def test_a_line_s_sound_from_a_pushed_control_stands_back() -> None:
+    """A 303 that only a declared variant's take played, its cutoff wide open, isn't
+    held to accents that sound brighter; a drum's variant has no such trouble."""
+
+    def allowed(role: str, *parts: registry.Part) -> set[str]:
+        found = choose.sounds(registry_of(*parts), role, samples.brief_of())
+        return {p.name for p in found}
+
+    def played(name: str, role: str, variant: str) -> registry.Part:
+        found = sound(role, name, f"mph_{role}")
+        return replace(found, sources=(replace(found.sources[0], variant=variant),))
+
+    line = samples.line("acid", "squelch", "A1 A1 A2 A1", "x . x .")
+    scored, opened = played("scored", "acid", "supercollider"), played("open", "acid", "wide-open")
+    unheard = samples.made(sound("acid", "unheard", "mph_acid"))
+
+    assert allowed("acid", line, scored, opened, unheard) == {"scored", "unheard"}
+    assert allowed("acid", line, opened) == {"open"}  # there is no other
+
+    kicks = [played("scored", "kick", "supercollider"), played("boomy", "kick", "boomy")]
+    assert allowed("kick", grid("kick", "four"), *kicks) == {"scored", "boomy"}
 
 
 # --- stand-ins (REQ-ASM-05) --------------------------------------------------------------

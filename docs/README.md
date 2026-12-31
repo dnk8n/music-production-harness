@@ -17,6 +17,7 @@ where a page here and the spec differ, the spec wins.
 | [research/love-train-remix-practice.md](research/love-train-remix-practice.md) | how remixes are made, and a plan for six Love Train remixes |
 | [research/club-mastering.md](research/club-mastering.md) | how to master for a competent DJ playing out on a CDJ-2000 and a Xone:92, and for streaming, each claim checked against its sources |
 | [research/warmth-and-depth.md](research/warmth-and-depth.md) | how producers make club tracks warm, full and human, what ours lacked against two records Dean loves, and what mph does about it |
+| [research/forms-and-lines.md](research/forms-and-lines.md) | how twelve club styles lay out a track and what their basses and chords do, from bar-by-bar studies of records, and the forms, mixes and lines mph made from it |
 | [research/syncopation-by-instrument.md](research/syncopation-by-instrument.md) | how to syncopate each class of instrument, from groove studies, dance-music theory and practice |
 | [research/jungle-and-oldskool-tech-house.md](research/jungle-and-oldskool-tech-house.md) | how jungle producers chop, pitch, reverse, roll and echo a break, and what set oldskool tech house's drums apart (#49) |
 | [research/rave-production.md](research/rave-production.md) | how rave records were made, 1988 to 1994: the sub, the break as an instrument, stabs, hoovers, voices and form, with 43 sources, and what mph does with each (#49) |

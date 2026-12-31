@@ -35,11 +35,12 @@ and what resolved and unresolved mean, REQ-FBK-06 in
 
 ## 3. Turn an idea into a benchmark
 
-Add an idea on the listening page (`uv run mph bench serve`): a project,
-benchmark or take you'd like, in your own words. Ask Claude to build it.
-It writes the idea as a spec item, with what to hear, a Why and how it's
+Add an idea in Booth, where it would go
+([level 1, grade 2](../level-1/grade-02-listen-and-rate.md#7-add-an-idea)): a
+project, benchmark or take you'd like, in your own words. Ask Claude to build
+it. It writes the idea as a spec item, with what to hear, a Why and how it's
 checked, and a score with the idea's id; mph then shows the idea as built
-(REQ-FBK-08).
+(REQ-FBK-08), and Booth's **Ideas** links it to what it became.
 
 ## 4. Pick sounds with Claude
 

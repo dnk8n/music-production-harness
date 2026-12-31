@@ -6,6 +6,7 @@ from __future__ import annotations
 import tomllib
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,6 +14,7 @@ from mph.bench import projects, score
 from mph.brief import assemble, explain, project, written
 from mph.brief.brief import BriefError
 from mph.parts import registry
+from mph.parts.registry import Part
 from tests.brief import samples
 from tests.brief.samples import (
     BOTH,
@@ -72,7 +74,8 @@ def test_each_voice_says_which_parts_it_plays_and_how_they_were_fitted(tmp_path:
     part = kick.pattern.part
     assert f"{part.id} ({part.digest}, 5 stars, from BM-KICKFOUR-00's" in said
     assert kick.sound is not None and f"its sound is {kick.sound.part.id}" in said
-    assert "fitted: played with the feel of pattern/shaker/played" in said
+    fitted = "fitted: as loud as any closed hat, played with the feel of pattern/shaker/played"
+    assert fitted in said
     assert hat.feel is not None
     assert all(len(row) <= 88 for row in text.splitlines() if row.startswith("#"))
 
@@ -256,6 +259,33 @@ def test_the_tempo_is_the_briefs_or_its_styles_by_weight() -> None:
     assert bpm(bpm=[128, 132]) == 128 and bpm(bpm=[110, 118]) == 118
 
 
+# --- how loud its hats are (REQ-ASM-09) --------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-BEN-09")
+def test_a_synth_hat_is_as_loud_as_any_other_hat() -> None:
+    def sounds(*other: Part, **fields: Any) -> dict[str, dict[str, Any]]:
+        parts = [p for p in samples.groove() if not other or p.id != "sound/chh/909"]
+        made = samples.assembled(
+            registry_of(*parts, *other), form=["groove 16: kick chh ohh"], **fields
+        )
+        return {name: voice["sound"] for name, voice in made.track["voices"].items()}
+
+    # its part's sound names no role, and mph's levels know the hats by these
+    found = sounds()
+    assert found["chh"] == {"synth": "mph_hat", "role": "hat"}
+    assert found["ohh"] == {"synth": "mph_hat", "role": "hat_open"}
+    assert "role" not in found["kick"]  # it is levelled by its voice's name
+    # one that says how loud it is, and a recording, stay as they are
+    soft = {"synth": "mph_hat", "role": "shaker"}
+    assert sounds(sound("chh", "soft", body={"sound": soft}))["chh"] == soft
+    tape = {"role": "chh", "words": ["909"]}
+    assert sounds(sound("chh", "tape"), sounds="library")["chh"] == tape
+    # with no sound at all, mph's own hat stands in, and not a rimshot
+    assert sounds(sound("chh", "tape"))["chh"] == {"role": "hat", "synth": "auto"}
+
+
 # --- why, and what is missing (REQ-ASM-04, REQ-ASM-05) -----------------------------------
 
 
@@ -282,7 +312,8 @@ def test_explain_says_why_each_part_was_chosen() -> None:
     assert f"others: {other.part.id} {other.score:.2f}" in text
     assert "played with the feel of pattern/shaker/played (drop 0.1, nudge_ms 3)" in text
     assert "moved by +3 semitones, to fit C minor" in text
-    assert "mix      mix/house/plain  (1.00, 5 stars, BM-HOUSEPLAIN-00 house-plain)" in text
+    # the mix has a strip for none of the five voices (REQ-ASM-17), and there is no other
+    assert "mix      mix/house/plain  (0.00, 5 stars, BM-HOUSEPLAIN-00 house-plain)" in text
     assert "24 bars, 0:48" in text  # at 120 bpm
 
 
@@ -371,7 +402,7 @@ def test_every_style_deans_parts_fit_assembles_into_a_track() -> None:
 def test_the_remixs_own_parts_stay_in_tune_together() -> None:
     """The bass, stabs and strings of one take play in its key, whoever else plays, the
     bass in a rhythm of its own (REQ-ASM-12)."""
-    found = registry.discover()
+    found = registry_of(*(p for p in registry.discover().parts.values() if p.sources))
     made = samples.assembled(found, styles=BLEND, length="4:00")
     tunes = [v for v in made.voices if "notes" in v.table]
     takes = [v.pattern.part.takes for v in tunes]

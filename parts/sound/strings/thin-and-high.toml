@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "strings"
+styles = { uk-garage = 1.0, speed-garage = 1.0, breakbeat = 0.6, electro = 0.8, chicago-house = 0.4 }
+why = "Strings with little body, for one high note."
+bpm = 132.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = 1
+
+[body.sound]
+synth = "mph_strings"
+role = "strings"
+why = "Strings with little body, for one high note."
+
+[body.params]
+attack = 0.4
+release = 1.2
+cutoff = 6500
+detune = 10

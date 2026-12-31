@@ -406,24 +406,17 @@ def _known(conn: sqlite3.Connection, digest: str) -> bool:
 
 
 def derivatives(conn: sqlite3.Connection) -> list[dict[str, object]]:
-    """Everything made so far, newest first, with the stashes each is kept in."""
-    rows = conn.execute(
-        "SELECT d.output_hash, r.kind, r.params_json, d.created_at, a.duration_s, "
-        "(SELECT group_concat(name, ', ') FROM stash s WHERE s.asset_hash = d.output_hash) "
-        "FROM derivation d JOIN recipe r ON r.id = d.recipe_id "
-        "JOIN asset a ON a.hash = d.output_hash ORDER BY d.created_at DESC, d.output_hash"
-    ).fetchall()
+    """Everything made so far, newest first, with the stashes each is kept in. Its
+    recipe is written as lineage writes it: a stem's settings are words (#63)."""
     return [
         {
-            "hash": row[0],
-            "label": f"{row[1]}("
-            + ", ".join(f"{k}={v:g}" for k, v in json.loads(row[2]).items())
-            + ")",
-            "created_at": row[3],
-            "duration_s": row[4],
-            "stashes": row[5] or "",
+            "hash": made.digest,
+            "label": made.recipe,
+            "created_at": made.created_at,
+            "duration_s": made.duration_s,
+            "stashes": ", ".join(made.stashes),
         }
-        for row in rows
+        for made in provenance.derivatives(conn)
     ]
 
 

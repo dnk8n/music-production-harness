@@ -534,6 +534,28 @@ now 4 s), and the fake Surge XT played all three of its oscillators for every no
 test's second run, which checks the files a run leaves and not its fit, searches 24
 patches instead of 360.
 
+## 2026-12-25: Booth, slice 2: the sounds
+
+Booth's second slice brings in the sample library. Sounds searches the
+catalogue by words and filters with the search that `mph catalogue search`
+and the agents use, and the address keeps the search; a filter it can't
+read is named beside its field, and nothing is searched. Each sound plays,
+says why it was found, and has a + that adds it to the selection beside
+the list, which plays its sounds one after another, or together from one
+start, each at its own level, and stays through a reload. A sound's page
+is the `sound` answer laid out: its files, its labels and where each came
+from, its analysis, what the file says about itself, its licence and the
+takes that played it, with how mph made it, step by step, each step with
+its own play button. Made by mph lists what mph cut or parted into stems,
+and says how to make again one whose cache was emptied.
+
+It fixed #63, which had been closed with its bug still there: the old
+page's made list wrote every setting as a number, so a song's stems, whose
+model and part are words, broke it. One function now writes a recipe
+wherever one is shown, and a test looks at each of those places. The demo
+library gained a sound of every kind these views show, so the tests and
+the pictures never need Dean's own.
+
 ## 2026-12-25: Booth's north star, a pre-DAW
 
 The same day Dean gave Booth a north star, for later: a "pre-DAW" with music's structure
@@ -571,6 +593,44 @@ measuring it on real threads comes next
 chose to try it in cloud threads first: a cloud environment for this repo,
 music-production-harness, has rtk and the audio tools ready when a thread starts, and
 Dean's Mac follows once the numbers show it helps.
+
+## 2026-12-25: Booth, slice 3: the Inbox
+
+Booth now opens on an Inbox of what needs Dean: the takes waiting for an ear,
+rendered again since they were rated first, then the long work that runs or
+has ended, how many ideas are open and how many problems the doctor found,
+and the takes an agent works on. Dean asked for it with Finalize (#112): "the
+form should be instant and a job happens in the background with notification
+in inbox when ready". So everything that takes long waits in one line, one
+job at a time, since a release and a render at once would both slow down; the
+header of every view says what runs; and what ended stays in the Inbox, and
+in `data_dir/booth/ended.jsonl` through a restart, until Dean opens it or
+takes it off. A failed job says why and can be tried again with the same
+commands.
+
+A take whose audio was pruned, or that was never made, renders from its own
+page, as `mph bench render` with its id and variant, the command its page
+shows for the terminal, so only its master is made (REQ-BEN-26). Play on a
+pruned take renders it first and plays it when it is ready, so keeping only
+fresh renders (ADR-0010) never sends Dean to the terminal (REQ-RET-06).
+Ideas are added where they would go, kept while they are typed, and dropped
+with Undo; an Ideas view lists them all, and the search box finds them, so
+the old page is no longer needed for ideas. Health shows what `mph doctor`
+says, each problem with its fix to copy. The doctor starts each tool to see
+that it works, which takes seconds, so it checks beside the app from when it
+starts, and the page opens at once (REQ-APP-15).
+
+Found on the way: once the header asked about long work by itself, a page
+said "Booth isn't answering" again each time a refused question followed
+one that was answered, so the test now refuses all that the page asks, as a
+stopped Booth would. Buttons such as Take off now begin their names with the
+words they show (WCAG 2.5.3). A drop that couldn't be done answered as if it
+had been, and Try again on an old failure would have rendered a take that
+had already been rendered again. A take that rendered but failed a check was
+called not rendered, because `mph bench render` ends with the same code for
+both, so the take's own files say now whether it is there: when its render
+ends, and when its turn comes, since one rendered in the terminal meanwhile
+needs no other.
 
 ## 2026-12-26: a break chopped the jungle way, and oldskool tech house
 
@@ -645,6 +705,56 @@ The two patterns got their due the same day. The jungle takes chopped the real T
 in Renoise too, with every slice what a sampler would have made of it; and the tech house
 roller got a take on Dean's own sounds, picked by measuring 361 one-shots, since the first
 ones a search finds were poor (#52).
+
+## 2026-12-26: a form and a cast for every style
+
+Dean gave Acid clave 5 stars and asked for more parts for briefs (#79). Until then a brief
+of two lines, in any style, became a cousin of the free remix: mph knew one form, three bass
+lines, and mixes that stood still in any track but their own. Before anything was written, a
+trial put the 5 stars in a copy of the catalogue, and two things broke that nobody had
+asked about. The rating's own parts wouldn't load, 22 of 35, and Acid clave, assembled again,
+would have been another track: new parts change what a seed draws. So a track now keeps the
+parts it has (REQ-ASM-16), and one that Dean rates gives its form, its mix and its lines back
+as parts for others (REQ-PRT-05).
+
+**A cast for each style.** From bar-by-bar studies of records people still play
+([research/forms-and-lines.md](research/forms-and-lines.md)), each of the twelve styles mph
+knows got a form, a mix that moves over it, two or more bass lines, something held, chords or
+a thumb piano in most, and every drum its form names: 160 parts, all with synths alone
+(REQ-PRT-06). A mix moves with a form it didn't come with now, each section as the one most
+like it (REQ-ASM-15), which was the last thing a track written by hand could do and one from
+a brief couldn't. So the `new-track` skill writes every track as a brief, and an agent makes
+only the parts a new genre lacks (REQ-BRF-06).
+
+**Parts that had never met.** With one line a style, every line had been heard beside the
+others. With several, mph has to listen for itself: it counts a line down when it rubs against
+those a track has (REQ-ASM-18), and a form or a mix that the parts can't fill (REQ-ASM-17).
+Blends were the harder test. Of 396 tracks of two styles, 32 had a line that clashed, hats too
+thin for the room, or triplets over straight drums; and one in four took its form, and with it
+who plays, from a third style that nobody had named. Now none of the first do, and only close
+neighbours lend a form (REQ-ASM-03, REQ-ASM-10). Tests hold all 66 pairs to it.
+
+**What the renders found.** Every style's whole track and hundreds of blocks were rendered and
+measured before anyone heard them. With the kick gone, the club master lifted the breakdowns to
+within half a decibel of the drops, so a line's floor now leaves with the kick, and they fall
+2 to 5 dB, as they do in the track Dean loves. mph's own hats, made for drum patterns of their
+own, came out 4 dB too loud in every other mix (REQ-ASM-09). And Dean's pump, 24 dB deep, was
+too weak to hear in 6 Detroit tracks of 16: it ducked only what it had ducked in the remix, so
+it takes along new lines, and what keeps time over the hats (REQ-ASM-11).
+
+**Passing isn't sounding good.** With every check passed, the report called tribal techno
+and a blend "empty", by the measure made when Dean heard Acid clave as cold (REQ-MST-11). The
+blend had five voices of twelve that its mix knew nothing of, dry and in the middle, so a role
+without a strip now borrows one from another mix (REQ-ASM-11). And the forms held their hats
+and rides back too long: beside the free remix, whose ride comes in at bar 9, there was silence
+between the hits. They come in earlier now, and ring longer. Afro house and the West African
+circle, the driest two, got the air of a place, as Acid clave has its rain.
+
+**Acid clave gives its parts back.** On 2026-12-30 its 5 stars went into Dean's catalogue, and
+its form, its mix and the 303 line made for it came out as parts, while the 71 parts it plays
+gained the take. A cloud copy, given the same take and stars, wrote the same files byte for
+byte. With them in, many a seed draws another track than it did the week before, which is what
+a rating is for; a track that is already assembled keeps its parts (REQ-ASM-16).
 
 ## Outside the repo
 

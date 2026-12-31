@@ -1,0 +1,19 @@
+{#- Ideas (REQ-UX-10): every idea, open, built and dropped, by project. Each built one
+    links to what it became. -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>Ideas</h1>
+<p>{{ view.counts }}. An idea is added where it would go: on Projects, a project's page or a benchmark's page.</p>
+{% if view.projects %}
+{{ ui.pager(view.paging) }}
+{% for p in view.projects %}
+<section class="project-ideas" aria-labelledby="ideas-{{ loop.index }}">
+  <h2 id="ideas-{{ loop.index }}">{% if p.href %}<a href="{{ p.href }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</h2>
+  {{ ui.idea_list(p.ideas, view.back) }}
+</section>
+{% endfor %}
+{{ ui.pager(view.paging) }}
+{% else %}
+{{ ui.empty("No ideas yet. Add one with “+ Project idea” on Projects.") }}
+{% endif %}
+{% endblock %}

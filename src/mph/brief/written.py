@@ -70,10 +70,11 @@ def _table(name: str, table: Mapping[str, Any]) -> list[str]:
 
 
 def came_from(choice: Choice) -> str:
-    """'pattern/kick/x (3f2a..., 5 stars, from BM-DRUM-01's supercollider take)'."""
+    """'pattern/kick/x (3f2a..., 5 stars, from BM-DRUM-01's supercollider take)', or who
+    made it, for one that somebody did."""
     part = choice.part
     stars = "not rated yet" if choice.stars is None else f"{choice.stars} stars"
-    if part.sources:
+    if part.sources and not part.made:
         first = part.sources[0]
         others = len(part.sources) - 1
         more = f" and {others} more {'take' if others == 1 else 'takes'}" if others else ""

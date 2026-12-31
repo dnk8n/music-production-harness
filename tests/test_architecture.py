@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,12 @@ def test_only_proc_spawns_processes() -> None:
         and imported_modules(p) & {"subprocess", "os.system", "pty", "webbrowser"}
     ]
     assert offenders == []
+
+
+@pytest.mark.req("REQ-ENG-03")
+def test_the_tests_run_in_a_time_zone_of_their_own() -> None:
+    """So a time shown in the machine's zone by mistake shows on every machine."""
+    assert time.localtime().tm_gmtoff == (5 * 60 + 45) * 60
 
 
 # Third-party runtime imports, each justified by an ADR (REQ-ENG-05), and the

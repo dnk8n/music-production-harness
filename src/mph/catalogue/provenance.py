@@ -217,6 +217,19 @@ def recipe(kind: str, params: Mapping[str, object]) -> Recipe:
     return Recipe(found, found.check({name: params[name] for name in found.params}))
 
 
+def recipe_label(kind: str, params: Mapping[str, object]) -> str:
+    """A recipe as lineage writes it: ``trim(start=0, end=0.2)``, or
+    ``stems(model=htdemucs_ft, part=drums)``. A number is written as a number and a
+    word as it is: writing every setting as a number broke on a stem's (#63)."""
+    shown = ", ".join(
+        f"{name}={value:g}"
+        if isinstance(value, int | float) and not isinstance(value, bool)
+        else f"{name}={value}"
+        for name, value in params.items()
+    )
+    return f"{kind}({shown})"
+
+
 def parts(kind: str, params: Mapping[str, object]) -> tuple[str, ...]:
     """The sounds one run of a recipe makes: ("",) for one, a stem per part for stems."""
     if kind == "stems":
@@ -499,19 +512,61 @@ def lineage_tree(conn: sqlite3.Connection, digest: str) -> Node:
         "JOIN recipe r ON r.id = d.recipe_id WHERE d.output_hash = ?",
         (digest,),
     ).fetchone()
-    if row is None:
+    inputs = [str(parent) for parent in json.loads(row[2])] if row else []
+    if row is None or digest in inputs:  # on record as made from itself: not made at all
         path = conn.execute(
             "SELECT source_id || ':' || rel_path FROM source_file WHERE asset_hash = ? "
             "ORDER BY rel_path LIMIT 1",
             (digest,),
         ).fetchone()
         return Node(digest, path[0] if path else "(gone)", "source" if path else "missing")
-    params = ", ".join(
-        f"{k}={v:g}" if isinstance(v, int | float) else f"{k}={v}"
-        for k, v in json.loads(row[1]).items()
-    )
-    parents = tuple(lineage_tree(conn, parent) for parent in json.loads(row[2]))
-    return Node(digest, f"{row[0]}({params})", "derivative", parents)
+    parents = tuple(lineage_tree(conn, parent) for parent in inputs)
+    return Node(digest, recipe_label(str(row[0]), json.loads(row[1])), "derivative", parents)
+
+
+@dataclass(frozen=True, slots=True)
+class Derivative:
+    """A sound mph made (REQ-CAT-06): its recipe, what it was made from, when, how long
+    it is, and the stashes that keep it."""
+
+    digest: str
+    kind: str
+    params: Mapping[str, object]
+    inputs: tuple[str, ...]
+    created_at: str
+    duration_s: float | None
+    stashes: tuple[str, ...]
+
+    @property
+    def recipe(self) -> str:
+        return recipe_label(self.kind, self.params)
+
+
+def derivatives(conn: sqlite3.Connection) -> list[Derivative]:
+    """Everything mph made, newest first. A sound on record as made from itself, by a
+    trim that cut nothing off, wasn't made: it is as it was found."""
+    kept: dict[str, list[str]] = {}
+    for digest, name in conn.execute("SELECT asset_hash, name FROM stash ORDER BY name"):
+        kept.setdefault(str(digest), []).append(str(name))
+    found = []
+    for row in conn.execute(
+        "SELECT d.output_hash, r.kind, r.params_json, d.inputs_json, d.created_at, a.duration_s "
+        "FROM derivation d JOIN recipe r ON r.id = d.recipe_id "
+        "JOIN asset a ON a.hash = d.output_hash ORDER BY d.created_at DESC, d.output_hash"
+    ):
+        digest, inputs = str(row[0]), tuple(str(i) for i in json.loads(row[3]))
+        if digest not in inputs:
+            params = json.loads(row[2])
+            stashes = tuple(kept.get(digest, ()))
+            found.append(
+                Derivative(digest, str(row[1]), params, inputs, str(row[4]), row[5], stashes)
+            )
+    return found
+
+
+def made_from_it(conn: sqlite3.Connection, digest: str) -> list[Derivative]:
+    """What mph made from a sound, newest first."""
+    return [made for made in derivatives(conn) if digest in made.inputs]
 
 
 def lineage(conn: sqlite3.Connection, digest: str) -> list[str]:

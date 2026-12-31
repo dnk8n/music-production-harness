@@ -78,10 +78,12 @@ class BoothTabs extends HTMLElement {
     if (this.wired) return;
     this.wired = true;
     const { states } = this.attachInternals();
-    new ResizeObserver(() => {
+    const count = () => {
       const tops = [...this.querySelectorAll("li")].map((tab) => tab.offsetTop);
       states[tops.some((top) => top > tops[0]) ? "add" : "delete"]("rows");
-    }).observe(this);
+    };
+    count(); // before they are drawn, which the observer would come after
+    new ResizeObserver(count).observe(this);
     this.addEventListener("keydown", (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const links = [...this.querySelectorAll("a[href]")];

@@ -260,6 +260,13 @@ def test_takes_that_need_two_rows_are_boxes_of_their_own(page: Page) -> None:
     take_tab(page, "synth-kit").click()  # the view changes around the tabs
     expect(panel).to_contain_text("Rate synth-kit")
     boxes("synth-kit", True)
+    page.add_init_script(
+        """document.addEventListener('DOMContentLoaded', () => {
+             const tab = document.querySelector('.tab[aria-current]');
+             window.first = getComputedStyle(tab).borderBottomColor; });"""
+    )
+    page.reload()
+    assert page.evaluate("window.first") == line  # they aren't drawn open first
     page.set_viewport_size(browser.DESKTOP)
     boxes("synth-kit", False)
     page.locator(".tab").evaluate_all(

@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "strings"
+styles = { breakbeat = 1.0, detroit-techno = 0.4 }
+why = "Eight bars of a tune in octaves, slow over fast drums."
+bpm = 132.0
+bars = 8
+key = "G minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "D4 - - - - - - - - - - - - - - - | - - - - - - - - F4 - - - - - - - | G4 - - - - - - - - - - - - - - - | F4 - - - - - - - - - - - - - - - | D4 - - - - - - - - - - - - - - - | - - - - - - - - C4 - - - - - - - | A#3 - - - - - - - - - - - - - - - | C4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | - - - - - - - - x - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | - - - - - - - - x - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"
+chord = [0, 12]

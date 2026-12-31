@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "shaker"
+styles = { dub-techno = 1.0, tribal-techno = 1.0, afro-house = 0.5 }
+why = "Three sixteenths and a rest: a shaker that breathes on every beat."
+bpm = 122.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "x g x . x g x . x g x . x g x ."
+humanise = 0.1

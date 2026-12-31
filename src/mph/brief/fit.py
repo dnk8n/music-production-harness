@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
+from itertools import pairwise
 from typing import Any
 
 from mph.bench.score import BAR, STEPS, STRAIGHT, VELOCITY, bars_of
@@ -74,6 +75,23 @@ def clear_of(body: Mapping[str, Any], others: Iterable[Mapping[str, Any]]) -> di
 
 def _repeats(bars: list[str], every: int) -> bool:
     return len(bars) % every == 0 and all(b == bars[n % every] for n, b in enumerate(bars))
+
+
+def between_strokes(body: Mapping[str, Any]) -> float:
+    """The shortest time from one stroke of a drum's pattern to the next, in bars, from
+    its last to its first as it comes round too."""
+    if pulse := int(body.get("pulse", 0)):
+        return pulse / STEPS
+    bars = bars_of(str(body.get("grid", REST)))
+    struck = [
+        bar + place / len(row)
+        for bar, row in enumerate(bars)
+        for place, symbol in enumerate(row)
+        if symbol != REST
+    ]
+    if not struck:
+        return math.inf
+    return min(after - at for at, after in pairwise([*struck, len(bars) + struck[0]]))
 
 
 def offbeats(body: Mapping[str, Any]) -> float:

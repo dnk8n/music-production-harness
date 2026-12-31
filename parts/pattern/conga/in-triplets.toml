@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "conga"
+styles = { west-african = 1.0 }
+why = "A conga between the djembe's strokes, on the triplet grid."
+bpm = 118.0
+bars = 2
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . x . x x . . x . x x | . . x . x x . . x . x ."

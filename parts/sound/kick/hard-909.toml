@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "kick"
+styles = { acid-house = 1.0, tribal-techno = 1.0, detroit-techno = 0.8, breakbeat = 0.8 }
+why = "mph's 909 kick, short and driven, with its click up front."
+bpm = 126.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_kick909"
+why = "mph's 909 kick, short and driven, with its click up front."
+
+[body.params]
+tune = 52
+decay = 0.34
+punch = 2.4
+click = 0.5

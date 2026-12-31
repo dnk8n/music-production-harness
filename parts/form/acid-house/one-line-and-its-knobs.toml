@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { acid-house = 1.0, chicago-house = 0.4, detroit-techno = 0.4 }
+why = "One 303 line from bar 17 until the outro, and its knobs are the tune: bare for eight bars, alone with a pad for sixteen, and at its loudest after that."
+bpm = 126.0
+bars = 200
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Kit", bars = [1, 16], play = ["kick", "chh"] },
+  { name = "Line", bars = [17, 48], play = ["kick", "chh", "acid"] },
+  { name = "Clap", bars = [49, 80], play = ["kick", "clap", "chh", "ohh", "acid"] },
+  { name = "Bare", bars = [81, 88], play = ["chh", "acid"] },
+  { name = "Squelch", bars = [89, 120], play = ["kick", "clap", "chh", "ohh", "rim", "tom", "acid"] },
+  { name = "Alone", bars = [121, 136], play = ["acid", "pad"] },
+  { name = "Peak", bars = [137, 168], play = ["kick", "clap", "chh", "ohh", "rim", "ride", "tom", "acid", "pad"] },
+  { name = "Unwind", bars = [169, 184], play = ["kick", "clap", "chh", "ohh", "acid"] },
+  { name = "Out", bars = [185, 200], play = ["kick", "clap", "chh"] },
+]

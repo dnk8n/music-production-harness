@@ -1,6 +1,6 @@
 ---
 name: new-track
-description: Set mph up on someone's own computer from a clone URL and make them a track in the genre they name, from one prompt such as "Install <url> and use default settings to create a forest psytrance track". Covers installing, a config without Dean's example projects, researching the genre, writing the track as a project from what mph knows, rendering until every check passes, and saving the track as a bundle.
+description: Set mph up on someone's own computer from a clone URL and make them a track in the genre they name, from one prompt such as "Install <url> and use default settings to create a forest psytrance track". Covers installing, a config without Dean's example projects, researching the genre, writing a brief and only the parts mph lacks for it, rendering until every check passes, and saving the track as a bundle.
 ---
 
 # A track of your own, from one prompt
@@ -43,23 +43,28 @@ pattern, with every check, in under a minute.
 
 They go straight to their own track: Dean's example projects stay off
 until they ask for them (REQ-PRJ-03). Write `~/.config/mph/config.toml` if
-there isn't one (if there is, change only its `[projects]` table, after
-saying so):
+there isn't one (if there is, change only the tables below, after saying so):
 
 ```toml
 [projects]
 examples = false                      # true, or a list of names, brings Dean's back
 folders = ["~/Music/mph-projects"]
+
+[parts]
+folders = ["~/Music/mph-parts"]       # parts of their own, beside mph's
 ```
 
-Then `mkdir -p ~/Music/mph-projects/<track>` and check with `uv run mph
-projects list` that it's the only project on, once it has a score.
+Then `mkdir -p ~/Music/mph-projects ~/Music/mph-parts`.
 
-## 3. Learn the genre
+## 3. Write a brief
 
-First see whether mph knows it already. `uv run mph parts list` names the
-styles its parts fit. When the genre is one of them, or a blend of a few,
-a brief makes the track with nothing written by hand (REQ-BRF-06):
+Every track goes through a brief, whatever the genre (REQ-BRF-06): a few lines
+that say what to make, which `mph assemble` makes from parts. Steer it in the
+brief and in the parts. Never write its scores by hand.
+
+First see whether mph knows the genre. The table in
+[parts/README.md](../../../parts/README.md) lists the styles that can be a whole
+track. When theirs is one of them, or a blend of a few, this is all there is to it:
 
 ```sh
 uv run mph brief new night-bus --level 1 --style detroit-techno=0.6 --style jersey-garage=0.4
@@ -67,77 +72,147 @@ uv run mph brief check night-bus
 uv run mph assemble night-bus
 ```
 
-with the track's own id for `night-bus`. The last one says which block to
-render first. Render it and let them hear it, and steer it in the brief
-(`form`, `seed`, pinned parts, knobs), not in the scores;
-`docs/tutorials/level-1/grade-07-briefs-and-parts.md` has every step. Then
-render the whole track and go on at step 6. The rest of this step, and
-steps 4 and 5, are for a genre the parts don't cover, or for what they
-can't do yet.
+with the track's own id for `night-bus`. Go on at step 5.
+[Grade 7 of the tutorial](../../../docs/tutorials/level-1/grade-07-briefs-and-parts.md)
+has every field and every way to steer.
 
-Research it before writing a note: tempo, form and its section lengths,
-the kick and bass pattern, the other parts and their roles, typical
-sounds and how they move, the mix (what sits where, sends, sidechain) and
-how loud it's mastered. Use more than one source and prefer producers'
-own words and analyses of real tracks. Write what you found, with the
-sources, into the project's `README.md` under "What the genre asks", and
-say there which of mph's defaults it overrides and why.
+**For any other genre**, learn it before writing a note: tempo, form and the length
+of its sections, the kick and the bass, the other parts and their roles, typical
+sounds and how they move, the mix (what sits where, sends, what ducks) and how loud
+it is mastered. Use more than one source, and prefer producers' own words and
+bar-by-bar studies of real tracks.
+[docs/research/forms-and-lines.md](../../../docs/research/forms-and-lines.md) is an
+example, and its first section holds for most club music. Write what you found, with
+the sources, into the project's `README.md` under "What the genre asks", and say
+there which of mph's defaults it overrides and why. Then:
 
-## 4. Start from what mph knows
+```sh
+uv run mph brief new moss --level 3 --style forest-psytrance=1
+uv run mph brief check moss
+```
 
-Read these first. They are what Dean's tracks taught, each rule with its
-Why, and the genre's research overrides them only where it says otherwise:
-- [docs/lessons-free-remix.md](../../../docs/lessons-free-remix.md): how a
-  whole track was made, in one page.
-- `spec/components/benchmarks.md`: the score format (voices, grids, notes
-  and gates, sections, excerpts), REQ-BEN-20 (played, not programmed) and
-  REQ-BEN-22 (each part syncopates by its class: a locked kick, a bass
-  answering it off the strong beats, hats leaving steps open).
+The check says that no form and no mix fits. Write the form first (step 4) and check
+again: now it lists every role the form names that has no pattern or no sound for
+this style. That list is what there is to make, and nothing else is.
+
+A blend with a genre mph knows has that one's form already, and the check goes by it.
+To give the track the new genre's form, name it in the brief once it is written:
+`form = "form/forest-psytrance/<name>"`.
+
+## 4. Make what the check lists, as parts
+
+A part is a small TOML file in their parts folder, at `<kind>/<group>/<name>.toml`;
+[parts/README.md](../../../parts/README.md) has the format, and
+`uv run mph parts list bass uk-garage` finds examples to open: the parts that have
+both words. Each says its `styles` (the genre's name, `1.0`; a neighbour less), a
+`why`, the `bpm`, and `made = "by an agent at level 3, from the project's README"`.
+
+1. **A form**, `form/<genre>/<name>.toml`: its sections, their bars and who plays in
+   each. Bars in eights, one or two voices in or out at a time, the kick out once or
+   twice, and an end that undoes the start. Its fullest section needs a floor (a line
+   under C3), a middle (something held for half a bar or longer) and a top (hats, a
+   shaker or a ride on eight steps of the bar), or it will sound empty (REQ-ASM-14).
+   The intro may be dry, but from the second or third block on let something ring
+   between the hits: open hats, a ride, an echo on the chords.
+2. **A pattern and a sound for each role.** Where a plain one will do, such as four to
+   the floor, pin one of mph's in the brief instead: `kick = "pattern/kick/bm-ltdj-05"`
+   under `[parts]`. One of each makes one track. If they'd like more tracks in the
+   genre, make two or three basses, chords and hats, so that another seed makes another.
+3. **A mix**, `mix/<genre>/<name>.toml`, tagged `production`: a strip for every role,
+   the sends, what ducks, and the moves. It names the `form` its bars are counted in,
+   so it can move with other forms too (REQ-ASM-15).
+
+A line, its sound, and a strip that moves:
+
+```toml
+# pattern/acid/roots-under-bark.toml
+kind = "pattern"
+role = "acid"
+styles = { forest-psytrance = 1.0 }
+why = "A line that twists round two notes of the root's chord."
+made = "by an agent at level 3, from the project's README"
+bpm = 150
+key = "E minor"                # always say it: mph moves the line to the track's key
+
+[body]
+notes  = "E2 E2 G2 E2 -  E2 B2 E2 E3 E2 -  G2 E2 F2 E2 -"
+gate   = "x  x  x  x  .  x  x  x  x  x  .  x  x  x  x  ."     # x starts, - holds, . rests
+accent = ".  .  .  X  .  .  .  .  X  .  .  .  .  .  X  ."
+slide  = ".  .  S  .  .  .  .  .  .  .  .  .  .  S  .  ."     # into the next step's note
+```
+
+```toml
+# sound/acid/bark-and-sap.toml, below the same first lines and pitched = true
+[body.sound]
+synth = "mph_acid"             # its controls are in src/mph/bench/synthdefs.scd
+why = "wet and resonant"
+
+[body.params]
+cutoff = 380
+resonance = 0.8
+envmod = 1.2
+```
+
+```toml
+# in mix/forest-psytrance/mist-and-echo.toml
+[body.voices.acid]
+synth = "mph_acid"             # the synth its knobs belong to
+
+[body.voices.acid.mix]
+highpass = 120
+send = { echo = -9 }
+
+[body.voices.acid.knobs]
+cutoff = [[17, 250], [33, 900], [41, 400], [65, 2200]]   # [bar, value]; a bar twice is a jump
+```
+
+What Dean's tracks taught, each rule with its Why. The genre's research overrides
+them only where it says otherwise (a psytrance bass plays every sixteenth but the
+kick's, straight, where REQ-BEN-22's leaves strong beats open); say so in the part's
+`why` and in the README:
+- `spec/components/benchmarks.md`: the score format, which a part's `body` is
+  written in; REQ-BEN-20 (played, not programmed) and REQ-BEN-22 (each part
+  syncopates by its class: a locked kick, a bass answering it off the strong beats,
+  hats leaving steps open).
 - `spec/components/mix.md` (levels, sends, automation, sidechain) and
-  `spec/components/mastering.md` (REQ-MST-06, the club master, and
-  REQ-MST-08, mph's own limiter for SuperCollider takes).
-- `spec/components/projects.md`: a project is a folder with a
-  `project.toml` and one score per benchmark.
-- The worked example: `examples/projects/love-train-remix-1-free-synthesised/`.
-  `BM-LTFS-05.toml` is a whole track with every sound synthesised (its
-  `sections`, voices, mix, `[master]` and `[sidechain]` are a template),
-  and `BM-LTFS-01.toml` to `04` are blocks cut from it with `excerpt`.
-- For warmth, real players and a story: `examples/projects/acid-clave/`. Its
-  README says when each thing is heard and which requirement writes it: strings
-  and a bass played on one recorded note each (REQ-BEN-25), a synth's knobs
-  turning (REQ-BEN-24), words thrown into an echo (REQ-MIX-07), a chorus and a
-  strip's width (REQ-MIX-08), a phaser, a drive and an echo that bends
-  (REQ-MIX-06).
+  `spec/components/mastering.md` (REQ-MST-06 and REQ-MST-08, the club master).
 - [docs/research/warmth-and-depth.md](../../../docs/research/warmth-and-depth.md):
-  why a good beat can still sound cold, and what fills it. A full section needs a
-  bass under the kick, something held between the hits and something busy on top.
+  why a good beat can still sound cold, and what fills it.
+- [docs/lessons-free-remix.md](../../../docs/lessons-free-remix.md): how a whole
+  track was made, in one page.
+- `examples/projects/acid-clave/`: a track Dean loves, made from a brief. Its README
+  says when each thing is heard and which requirement writes it: a synth's knobs
+  turning (REQ-BEN-24), words thrown into an echo (REQ-MIX-07), a chorus and a strip's
+  width (REQ-MIX-08), a phaser, a drive and an echo that bends (REQ-MIX-06).
 
-A genre can override any of it: a psytrance bass plays every sixteenth but
-the kick's, straight, where REQ-BEN-22's bass leaves strong beats open; a
-genre that's mastered louder can set its own `loudness`. Say so in the
-score's comments and the README, as the example does. An override can
-make another rule moot: a bass that already leaves the kick's steps needs
-no `[sidechain]` on it, and the sidechain's check fails when it finds
-nothing under the kick to duck (seen in a psytrance sketch, 2026-12-13).
+What parts have got wrong before, so that a check failed or a track fell flat
+(2026-12-26):
+- **Hats:** the closed hat chokes the open one (`chokes = ["ohh"]`), and two open hats
+  need a closed one between them or more time than one rings.
+- **Noise that lasts**, such as rain or crackle, is struck once in as many bars as it
+  is long. Struck again before it ends, its hits can't be measured.
+- **A ringing drum**, such as a conga, takes no other stroke right after a hit, least of
+  all a ghost note.
+- **An accent** has to sound brighter, not only louder. A stab that is short and already
+  open can't: give it a `cutoff` of 900 or less and an `envmod` of 3 or 4. Nor can a 303
+  whose envelope is already wide open: keep its `envmod` near 1.
+- **A slide** leads into an accent, not out of one, or the note it lands on drops.
+- **A duck** that only makes room says `pumps = false`. One that doesn't must pull the
+  whole mix down by 2 dB, 100 to 200 ms after the kick, so mph has it duck the ride,
+  the shaker and any line its mix has no strip for as well. Under a deep one (24 dB)
+  the kicks stay an eighth or more apart, or the way back is too steep. A bass that
+  leaves the kick's steps needs none.
+- **Chords and basses** stay on the tonic for their first two bars, so that any of them
+  go together. mph counts a line down when it clashes with those it has (REQ-ASM-18).
+- **A breakdown** is about 3 dB quieter than the fullest section. Take the bass's floor
+  away with the kick (`highpass` to 120 for those bars, and a jump back at the drop):
+  otherwise the master makes it as loud as the drop, and nothing drops.
 
-## 5. Write the track, a block first
+## 5. Get a block right, then the track
 
-1. `project.toml` with `name`, `about` (the genre and the plan) and `needs`
-   ("Nothing: every sound is synthesised").
-2. The whole track as one score, `BM-<CODE>-05.toml` (an id is `BM`, two
-   to five capital letters, such as FPSY for forest psytrance, and two
-   digits), with its `sections`, every voice, the mix, `[sidechain]` and the
-   club master:
-   `[master]` with `loudness = -8`, `true_peak = -0.3` and `settle = true`, so
-   that it stops where the limiter would only flatten it (REQ-MST-08), after
-   `mono_below = 120`, `warmth = 1.5`, `glue = 2` and `clipper = 2`
-   (REQ-MST-09, REQ-MST-10); a Renoise take has a `compressor` and a
-   `maximizer` in their place (REQ-MST-01). Played and
-   syncopated by default (REQ-BEN-22).
-3. A block of it, `BM-<CODE>-01.toml` with `excerpt = { of = "BM-<CODE>-05",
-   bars = [first, last] }`: 16 to 32 bars where the main groove plays.
-   Render it and get it right before the whole track; a block renders in
-   under a minute, the whole track in a few.
+`mph assemble` writes the track, a block of up to 32 bars from its fullest section,
+and the record of the parts it used. Render the block first: it takes under a minute,
+the whole track a few.
 
 ```sh
 uv run mph bench render BM-<CODE>-01 --variant supercollider
@@ -151,16 +226,18 @@ check (REQ-BEN-26).
 
 Every check must pass (timing, levels, chokes, the sidechain's dip,
 determinism, loudness). A check that fails says what's off; change the
-score, not the check. Read each voice's syncopation in the report against
-its class (REQ-BEN-21). When the block passes, ask them to listen to it
-(`uv run mph bench serve` opens the listening page) before the whole track,
-as Dean asks; if they said to go ahead without them, go on.
+part or the brief, not the check, and assemble again. Read each voice's syncopation in
+the report against its class (REQ-BEN-21). When the block passes, ask them to listen to
+it (`uv run mph app` opens Booth) before the whole track, as Dean asks; if they said to
+go ahead without them, go on.
 
-4. Render the whole track as a trial, `--variant supercollider` (and
-   `renoise` too if they have Renoise). Its report has a `shape` line, with a word
-   and a hint for a master that is thin, dull, narrow or empty (REQ-MST-11):
-   answer it in the score. Render the blocks again when the track changes:
-   they play what it plays in their bars.
+Steer it in the brief: another `seed`, a pinned part, a tag, or `[knobs]` for a level,
+a filter or a synth's control, still or turning. A track keeps the parts it has when
+others are added later; `--fresh` draws them all again (REQ-ASM-16).
+
+Then render the whole track as a trial, `--variant supercollider` (and `renoise` too if
+they have Renoise). Its report has a `shape` line, with a word and a hint for a master
+that is thin, dull, narrow or empty (REQ-MST-11): answer it in the brief or the mix.
 
 ## 6. Deliver it
 

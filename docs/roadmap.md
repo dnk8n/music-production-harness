@@ -125,8 +125,10 @@ follows once the numbers show it helps
    the same day), so both ideas were made again as whole tracks with their
    sub bass, researched and mastered for a club: the project
    [Rave roots](../examples/projects/rave-roots/README.md), which waits
-   for Dean's ear. Left for Dean's Mac: rendering all of them with Dean's
-   library, a fresh take for BM-DRUM-11, and the Renoise check.
+   for Dean's ear. All of it was rendered and checked on Dean's Mac on
+   2026-12-30, and BM-DRUM-11 has a take on Dean's own sounds. Once Dean
+   has rated the two tracks, `mph parts backfill rave-roots` makes parts
+   of them for briefs.
 8. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).

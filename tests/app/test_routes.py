@@ -31,6 +31,9 @@ from tests.fakes import FakeRunner
 pytestmark = pytest.mark.req("REQ-APP-23")
 
 PAGES = (
+    "/",
+    "/ideas",
+    "/health",
     "/projects",
     "/projects/demo-drums",
     "/projects/demo-track",
@@ -52,11 +55,16 @@ PAGES = (
 SOUND_PAGES = ("bass", "beat", "rain", "shaker", "song")  # demo_sounds.Sounds: every kind
 HTMX = {**FROM_A_PAGE, "HX-Request": "true"}
 CONTROLS = ("input", "select", "textarea")
+ENDS_P = re.compile(  # what closes a paragraph that is still open, in every browser
+    r"address|article|aside|blockquote|details|dialog|div|dl|fieldset|figcaption|figure|"
+    r"footer|form|h[1-6]|header|hgroup|hr|main|menu|nav|ol|p|pre|search|section|table|ul"
+)
+QUOTED = re.compile(r"""(?:"[^"]*"|'[^']*')(.)""", re.S)  # an attribute's value, and what follows
 
 
 class Structure(HTMLParser):
     """What a screen reader would find on a page: its landmarks, headings,
-    controls and their labels, and every id."""
+    controls and their labels, and every id. And what a browser has to mend first."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -68,12 +76,19 @@ class Structure(HTMLParser):
         self.controls: list[tuple[str, dict[str, str], bool]] = []  # tag, attrs, inside a label
         self.buttons: list[tuple[dict[str, str], str]] = []
         self.links: list[str] = []
+        self.mended: list[str] = []
+        self._paragraph = False  # one is open
         self._labels = 0
+        self._inert = 0  # inside a <template>, which isn't part of the page until used
         self._button: dict[str, str] | None = None
         self._button_text = ""
         self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._mend(tag)
+        self._inert += tag == "template"
+        if self._inert:
+            return
         found = {name: value or "" for name, value in attrs}
         if "id" in found:
             self.ids.append(found["id"])
@@ -85,6 +100,14 @@ class Structure(HTMLParser):
             self.links.append(found["href"])
         else:
             self._landmark(tag, found)
+
+    def _mend(self, tag: str) -> None:
+        if self._paragraph and ENDS_P.fullmatch(tag):
+            self.mended.append(f"a <{tag}> inside a <p>, which ends there")
+            self._paragraph = False
+        self._paragraph = self._paragraph or tag == "p"
+        if any(after not in "/> \n" for after in QUOTED.findall(self.get_starttag_text() or "")):
+            self.mended.append(f"no space between two attributes of a <{tag}>")
 
     def _landmark(self, tag: str, found: dict[str, str]) -> None:
         match tag:
@@ -106,6 +129,12 @@ class Structure(HTMLParser):
                 pass
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "p":
+            self._paragraph = False
+        if tag == "template":
+            self._inert -= 1
+        if self._inert:
+            return
         if tag == "title":
             self._in_title = False
         elif tag == "label":
@@ -115,6 +144,8 @@ class Structure(HTMLParser):
             self._button = None
 
     def handle_data(self, data: str) -> None:
+        if self._inert:
+            return
         if self._in_title:
             self.title += data
         if self._button is not None:
@@ -193,6 +224,14 @@ def test_every_view_has_one_h1_headings_in_order_and_labels(pages: dict[str, Str
         assert not repeated, f"{address} repeats ids {repeated}"
 
 
+@pytest.mark.req("REQ-APP-09")
+@pytest.mark.req("REQ-APP-11")
+def test_a_browser_finds_nothing_to_mend_on_any_view(pages: dict[str, Structure]) -> None:
+    assert {address: page.mended for address, page in pages.items() if page.mended} == {}
+    pruned = "/benchmarks/BM-DEMO-02?take=renoise"  # its button to play is a form of its own
+    assert pruned in pages
+
+
 @pytest.mark.req("REQ-APP-06")
 def test_the_current_section_and_the_breadcrumbs_are_marked(client: TestClient) -> None:
     page = client.get("/benchmarks/BM-DEMO-01").text
@@ -204,9 +243,12 @@ def test_the_current_section_and_the_breadcrumbs_are_marked(client: TestClient) 
 
 
 @pytest.mark.req("REQ-APP-01")
-def test_the_app_opens_on_projects_until_the_inbox_is_built(client: TestClient) -> None:
+@pytest.mark.req("REQ-UX-01")
+def test_the_app_opens_on_the_inbox(client: TestClient) -> None:
     answer = client.get("/")
-    assert answer.status_code == 302 and answer.headers["location"] == "/projects"
+    assert answer.status_code == 200
+    assert "<h1>Inbox</h1>" in answer.text
+    assert '<a class="brand" href="/">' in answer.text
 
 
 @pytest.mark.req("REQ-APP-01")
@@ -361,6 +403,13 @@ def test_the_components_view_shows_each_component(client: TestClient) -> None:
     assert posted.status_code == 200 and "nothing was saved" in posted.text
 
 
+@pytest.mark.req("REQ-APP-11")
+def test_a_take_with_no_badge_leaves_no_gap_for_one(client: TestClient) -> None:
+    for take, badged in (("renoise", True), ("fresh-take", False)):
+        page = client.get(f"/benchmarks/BM-DEMO-01?take={take}").text
+        assert ('class="badges"' in page) is badged, take
+
+
 @pytest.mark.req("REQ-APP-21")
 def test_static_files_are_served_from_the_checkout_and_revalidated(client: TestClient) -> None:
     for address, kind in [
@@ -481,7 +530,7 @@ def test_only_the_finalize_form_takes_a_picture(client: TestClient) -> None:
 def test_an_error_gives_nothing_away_and_goes_to_the_log(
     booth: server.Booth, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def broken(lib: views.Library) -> views.ProjectsView:
+    def broken(lib: views.Library, went: object = None) -> views.ProjectsView:
         raise RuntimeError("secret at /Users/someone/library.sqlite")
 
     monkeypatch.setattr(views, "projects_view", broken)
@@ -603,6 +652,23 @@ def test_a_failed_save_says_why_next_to_the_form_and_keeps_the_notes(
     assert "Not saved:" in answer.text
     assert re.search(r'<p class="problem" role="alert">[^<]+</p>', answer.text)
     assert ">nothing to clear here</textarea>" in answer.text
+
+
+@pytest.mark.req("REQ-APP-13")
+@pytest.mark.parametrize("stars", ["²", "9", "many"])
+def test_stars_that_cant_be_read_are_refused(
+    client: TestClient, library: demo.Demo, stars: str
+) -> None:
+    form = {
+        "scope": "take",
+        "take": "synth-kit",
+        "score_hash": score_hash(library, "BM-DEMO-01", "synth-kit"),
+        "stars": stars,
+        "notes": "kept",
+    }
+    answer = client.post("/benchmarks/BM-DEMO-01/ratings", headers=HTMX, data=form)
+    assert answer.status_code == 422
+    assert "Not saved:" in answer.text and ">kept</textarea>" in answer.text
 
 
 @pytest.mark.req("REQ-APP-13")
@@ -869,5 +935,7 @@ def test_the_page_of_a_long_list_is_in_its_address(big: demo.Demo) -> None:
         first = c.get("/projects/demo-many-benchmarks?page=nonsense").text
         assert "Page 1 of 2: 1 to 50 of 51" in first
         assert 'href="/projects/demo-many-benchmarks?page=2" rel="next"' in first
+        odd = c.get("/projects/demo-many-benchmarks?page=²").text  # a digit, though not a number
+        assert "Page 1 of 2: 1 to 50 of 51" in odd
         found = c.get("/search?q=pattern&page=2").text
         assert "Page 2 of 2" in found and 'href="/search?q=pattern" rel="prev"' in found

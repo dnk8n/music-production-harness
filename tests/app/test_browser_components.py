@@ -9,10 +9,11 @@ import re
 from collections.abc import Callable
 
 import pytest
-from playwright.sync_api import Locator, Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, ViewportSize, expect
 
 from mph.bench import ratings
 from tests.app import browser
+from tests.app.browser import Console
 from tests.app.conftest import Served
 
 pytestmark = [pytest.mark.browser, pytest.mark.req("REQ-APP-23")]
@@ -26,6 +27,10 @@ def components(page: Page) -> Page:
 
 def player(page: Page) -> Locator:
     return page.get_by_role("region", name="Player")
+
+
+# On Linux WebKit reads back a volume that the sound server rounded, a moment after it was set.
+MATCHED = pytest.approx(0.71, abs=0.001)
 
 
 def audio_state(page: Page) -> dict[str, object]:
@@ -78,7 +83,7 @@ def test_the_player_plays_says_what_and_stops(page: Page) -> None:
     expect(bar.get_by_role("link", name="A made-up take")).to_have_attribute("href", "/components")
     expect(play).to_have_attribute("aria-pressed", "true")
     state = audio_state(page)
-    assert state["src"] == "/components/tone.wav" and state["volume"] == pytest.approx(0.71)
+    assert state["src"] == "/components/tone.wav" and state["volume"] == MATCHED
     page.keyboard.press("Escape")
     expect(bar.get_by_text("Nothing playing")).to_be_visible()
     expect(play).to_have_attribute("aria-pressed", "false")
@@ -89,9 +94,9 @@ def test_the_player_plays_says_what_and_stops(page: Page) -> None:
 def test_match_loudness_is_a_switch_that_holds(page: Page) -> None:
     components(page)
     page.locator("#main [data-play]").first.click()
-    assert audio_state(page)["volume"] == pytest.approx(0.71)
+    assert audio_state(page)["volume"] == MATCHED
     player(page).get_by_label("Match loudness").uncheck()
-    assert audio_state(page)["volume"] == pytest.approx(1.0)
+    assert audio_state(page)["volume"] == pytest.approx(1.0, abs=0.001)
     page.reload()
     expect(player(page).get_by_label("Match loudness")).not_to_be_checked()
     expect(player(page).get_by_label("Keep the playhead")).not_to_be_checked()
@@ -223,6 +228,127 @@ def test_the_arrow_keys_move_between_take_tabs(page: Page) -> None:
     expect(tabs.nth(0)).to_be_focused()
 
 
+@pytest.mark.req("REQ-APP-11")
+@pytest.mark.req("REQ-UX-03")
+def test_the_chosen_takes_tab_meets_its_panel(page: Page) -> None:
+    """Also beside a taller tab: on a Mac, a tab's stars are taller than another's words."""
+    page.goto("/benchmarks/BM-DEMO-01?take=fresh-take")
+    take_tab(page, "renoise").evaluate("(tab) => { tab.style.minHeight = '6rem'; }")
+    tab = take_tab(page, "fresh-take").bounding_box()
+    panel = page.get_by_role("region", name=re.compile("^fresh-take")).bounding_box()
+    assert tab and panel
+    assert abs(tab["y"] + tab["height"] - panel["y"]) < 1
+
+
+@pytest.mark.req("REQ-APP-14")
+@pytest.mark.req("REQ-UX-03")
+def test_takes_that_need_two_rows_are_boxes_of_their_own(page: Page) -> None:
+    """Only the last row meets the panel, so there the chosen take's tab isn't left open below
+    (Dean's Mac, 2026-12-31). The takes decide it, not the window's width alone."""
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    panel = page.locator("#take-panel")
+    line = str(panel.evaluate("(panel) => getComputedStyle(panel).borderLeftColor"))
+
+    def boxes(take: str, are: bool) -> None:
+        closed = expect(take_tab(page, take))
+        (closed.to_have_css if are else closed.not_to_have_css)("border-bottom-color", line)
+        expect(panel).to_have_css("border-top-width", "1px" if are else "0px")
+
+    boxes("renoise", False)
+    page.set_viewport_size(browser.PHONE)
+    boxes("renoise", True)
+    take_tab(page, "synth-kit").click()  # the view changes around the tabs
+    expect(panel).to_contain_text("Rate synth-kit")
+    boxes("synth-kit", True)
+    page.add_init_script(
+        """document.addEventListener('DOMContentLoaded', () => {
+             const tab = document.querySelector('.tab[aria-current]');
+             window.first = getComputedStyle(tab).borderBottomColor; });"""
+    )
+    page.reload()
+    assert page.evaluate("window.first") == line  # they aren't drawn open first
+    page.set_viewport_size(browser.DESKTOP)
+    boxes("synth-kit", False)
+    page.locator(".tab").evaluate_all(
+        "(tabs) => tabs.forEach((tab) => { tab.style.minWidth = '20rem'; })"
+    )
+    boxes("synth-kit", True)
+
+
+SIZES = pytest.mark.parametrize("size", [browser.PHONE, browser.DESKTOP], ids=["phone", "desktop"])
+
+
+def long_words(link: Locator) -> None:
+    link.evaluate("(link) => { link.textContent = 'a name or a reason of many words '.repeat(9); }")
+
+
+@SIZES
+@pytest.mark.req("REQ-APP-14")
+@pytest.mark.req("REQ-APP-26")
+def test_a_long_line_of_work_begins_beside_its_mark(page: Page, size: ViewportSize) -> None:
+    """Why a render failed may need two lines (Dean's Mac, 2026-12-31)."""
+    page.set_viewport_size(size)
+    components(page)
+    for key, mark in (("work-going", ".spinner"), ("work-done", ".mark"), ("work-failed", ".mark")):
+        line = page.locator(f"#{key}")
+        long_words(line.get_by_role("link").first)
+        beside: bool = line.evaluate(
+            """(line, mark) => {
+                 const sign = line.querySelector(mark).getBoundingClientRect();
+                 const words = line.querySelector('a').getClientRects();
+                 const middle = (sign.top + sign.bottom) / 2;
+                 return words.length > 1 && words[0].left > sign.left
+                   && words[0].top < middle && middle < words[0].bottom; }""",
+            mark,
+        )
+        assert beside, key
+
+
+@SIZES
+@pytest.mark.req("REQ-APP-14")
+@pytest.mark.req("REQ-UX-14")
+def test_a_long_name_stays_beside_its_buttons(page: Page, size: ViewportSize) -> None:
+    page.set_viewport_size(size)
+    page.goto("/made")
+    sound = page.get_by_role("list", name="Sounds mph made").get_by_role("listitem").first
+    long_words(sound.locator(".name"))
+    name = sound.locator(".name").bounding_box()
+    add = sound.get_by_role("button", name=re.compile("in the selection$")).bounding_box()
+    assert name and add
+    assert name["x"] >= add["x"] + add["width"]
+    assert name["y"] <= add["y"] + add["height"] / 2 <= name["y"] + name["height"]
+
+
+@pytest.mark.req("REQ-APP-13")
+@pytest.mark.req("REQ-APP-14")
+def test_what_booth_says_is_in_line_with_the_page(page: Page) -> None:
+    """In a wide window the page keeps to its middle, and the line above the player with it."""
+    form = rating_form(components(page), "A take not rated yet")
+    choose(form, "3 stars")
+    form.get_by_role("button", name="Save rating for fresh").click()
+    said = page.get_by_role("status")
+    expect(said).to_contain_text("nothing was saved")
+    for width in (360, 1280, 1800):
+        page.set_viewport_size({"width": width, "height": 800})
+        left = """(one) => { const words = document.createRange(); words.selectNodeContents(one);
+                             return words.getBoundingClientRect().left; }"""
+        assert said.evaluate(left) == page.get_by_role("heading", level=1).evaluate(left), width
+
+
+@pytest.mark.req("REQ-APP-11")
+def test_a_line_under_a_button_is_for_words(page: Page) -> None:
+    """Under a sign, such as Stop's square, it would read as a part of the sign."""
+    components(page).get_by_role("button", name="made-up kick.wav in the selection").click()
+    expect(page.get_by_role("button", name=re.compile("out of the selection$"))).to_be_visible()
+    underlined: list[str] = page.evaluate(
+        """() => [...document.querySelectorAll('button')].filter((button) =>
+             getComputedStyle(button).textDecorationLine === 'underline')
+             .map((button) => button.textContent.trim())"""
+    )
+    assert "Clear" in underlined
+    assert [words for words in underlined if not re.search(r"\w", words)] == []
+
+
 @pytest.mark.req("REQ-UX-04")
 @pytest.mark.req("REQ-APP-02")
 def test_a_rating_form_says_what_each_choice_means(page: Page) -> None:
@@ -343,6 +469,42 @@ def test_coming_back_to_booth_turns_a_sound_on_and_nothing_moves(
 
 
 @pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-13")
+def test_what_cant_be_played_says_why(page: Page, served: Served, console: Console) -> None:
+    console.allow(r"/audio/|status of 404|media resource|net::ERR_FAILED")  # logged of each
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    panel = page.get_by_role("region", name=re.compile("^renoise"))
+    said, sounds = page.get_by_role("status"), re.compile("/audio/")
+    # Its audio was pruned while its page was open, which says how to get it back, at once.
+    served.render_file("BM-DEMO-01", "renoise", "BM-DEMO-01.wav").unlink()
+    panel.get_by_role("button", name="Play renoise").click()
+    expect(said).to_have_text(
+        "Couldn't play BM-DEMO-01 Four on the floor · renoise: it isn't on disk now. "
+        "Its page says how to get it back."
+    )
+    expect(panel.get_by_role("button", name="Render renoise")).to_be_visible()
+    # Its Play renders it now, and then plays it: the same file, which wasn't there before.
+    panel.get_by_role("button", name="Play renoise").click()
+    expect(player(page).get_by_role("button", name="Pause")).to_be_visible(timeout=15_000)
+    player(page).get_by_role("button", name="Stop").click()
+    # Booth has stopped.
+    take_tab(page, "synth-kit").click()
+    page.route(sounds, lambda route: route.abort())
+    page.get_by_role("button", name="Play synth-kit").click()
+    expect(said).to_have_text(
+        "Couldn't play BM-DEMO-01 Four on the floor · synth-kit: Booth isn't answering. "
+        "Is `mph app` still running in the terminal?"
+    )
+    # It is there, and this browser can't read it.
+    page.unroute(sounds)
+    page.route(sounds, lambda route: route.fulfill(body="not a sound"))
+    page.get_by_role("button", name="Play synth-kit").click()
+    expect(said).to_have_text(
+        "Couldn't play BM-DEMO-01 Four on the floor · synth-kit: this browser can't read it."
+    )
+
+
+@pytest.mark.req("REQ-UX-03")
 @pytest.mark.req("REQ-APP-12")
 def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, served: Served) -> None:
     served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav").unlink()
@@ -380,6 +542,54 @@ def test_a_look_that_comes_back_after_dean_moved_on_is_dropped(page: Page, serve
     expect(page.get_by_role("heading", level=3).first).to_contain_text("supercollider")
 
 
+@pytest.mark.req("REQ-APP-24")
+@pytest.mark.req("REQ-APP-26")
+def test_leaving_a_page_calls_off_what_it_still_asks(page: Page) -> None:
+    """Firefox and Safari break off what a page still asks as soon as another page is asked
+    for, or the tab closes, and htmx logs that as an error (CI, 2026-12-25). Booth calls it
+    off first, with the question that waits behind it, which htmx would send next (CI,
+    2026-12-30). Both end quietly, and a page that stays asks on."""
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        """What the first page asks is never answered."""
+        if route.request.frame.url.endswith("/projects"):
+            held.append(route)
+        else:
+            route.continue_()
+
+    def comes_back() -> None:
+        page.evaluate("window.dispatchEvent(new Event('focus'))")  # asks how long work goes
+
+    def asks(count: int) -> None:
+        for _ in range(250):
+            comes_back()
+            if len(held) >= count:
+                return
+            page.wait_for_timeout(20)
+        raise AssertionError("coming back to Booth didn't ask about long work")
+
+    page.route(re.compile(r"/work$"), hold)
+    page.goto("/projects")
+    asks(1)
+    comes_back()  # one question is on its way now, and one waits for its answer
+    # As when what was asked for turns out not to be a page, so the page stays.
+    both_ended = page.evaluate(
+        """() => new Promise((done) => {
+             let going = 2;
+             const ends = () => { going -= 1; if (going === 0) done(true); };
+             document.addEventListener('htmx:finally:request', ends);
+             setTimeout(() => done(false), 5000);
+             window.dispatchEvent(new Event('beforeunload')); })"""
+    )
+    assert both_ended, "the question that waited was sent as the page was left"
+    asks(2)
+    expect(page.get_by_role("status")).to_have_text("")  # not "Booth isn't answering"
+    comes_back()
+    page.goto("/ideas")  # with one question on its way, and one that waits
+    expect(page).to_have_title("Ideas · Booth")
+
+
 @pytest.mark.req("REQ-APP-13")
 def test_a_save_that_would_do_nothing_isnt_sent_and_says_why(page: Page) -> None:
     form = rating_form(components(page), "A take not rated yet")
@@ -412,21 +622,121 @@ def test_a_save_says_how_it_went_and_nothing_moves(page: Page) -> None:
     assert audio_state(page)["src"] == "/components/tone.wav"  # the player wasn't touched
 
 
+def come_back(page: Page) -> None:
+    """Leave Booth's window and come back, and wait until it has looked again. While a look is
+    on its way Booth starts no other, and Firefox has a page look as it opens, by a focus of its
+    own (CI, 2026-12-30). So one from before is waited for, and then this comes back again."""
+    page.evaluate(
+        """() => new Promise((done) => {
+             let look = null;
+             const comeBack = () => document.dispatchEvent(new Event('visibilitychange'));
+             document.addEventListener('htmx:before:request', (e) => { look ??= e.detail.ctx; });
+             document.addEventListener('htmx:finally:request', (e) => {
+               if (e.detail.ctx === look) done();
+               else if (!look) setTimeout(comeBack); });
+             comeBack(); })"""
+    )
+
+
+@pytest.mark.req("REQ-APP-13")
 @pytest.mark.req("REQ-APP-12")
+def test_what_booth_says_moves_nothing(page: Page, served: Served) -> None:
+    """The line opens with the press it answers. Were it emptied between two things said, the
+    player bar would drop and come up again under Dean's pointer, which loses a click, and a
+    page at its end would jump."""
+    served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav").unlink()
+    page.goto("/benchmarks/BM-DEMO-01?take=renoise")
+    page.get_by_text("Sounds used (4)").click()
+    off = page.get_by_role("button", name="The ohh sound isn't on disk now")
+    why = str(
+        off.evaluate(
+            "(one) => document.getElementById(one.getAttribute('aria-describedby')).textContent"
+        )
+    ).strip()
+    said = browser.listen(page)
+
+    def says_why(times: int) -> None:
+        off.dispatch_event("click")  # with the page where it is
+        for _ in range(250):
+            if [one.announced for one in said()].count(why) == times:
+                return
+            page.wait_for_timeout(20)
+        raise AssertionError(f"not said {times} times: {said()}")
+
+    says_why(1)
+    says_why(2)
+    # To the eye the words are there at once and stay. A screen reader finds the line empty
+    # first, so it reads the same words again.
+    assert [one.announced for one in said()] == ["", why, "", why]
+    assert {one.shown for one in said()} == {why}
+    assert len({one.height for one in said()}) == 1
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    at_the_end = page.evaluate("window.scrollY")
+    says_why(3)
+    assert page.evaluate("window.scrollY") == at_the_end
+    # Coming back to Booth looks again, with nothing to say: what was said stays.
+    with page.expect_response(re.compile(r"\?take=renoise$")):
+        come_back(page)
+    expect(page.get_by_role("status")).to_have_text(why)
+    assert page.evaluate("window.scrollY") == at_the_end
+
+
+@pytest.mark.req("REQ-APP-13")
+def test_an_answer_that_says_the_same_again_is_announced_again(page: Page) -> None:
+    form = rating_form(components(page), "A take not rated yet")
+    said = browser.listen(page)
+    for stars in ("3 stars", "4 stars"):
+        choose(form, stars)
+        with page.expect_response(lambda r: r.request.method == "POST"):
+            form.get_by_role("button", name="Save rating for fresh").click()
+        expect(form).not_to_have_attribute("aria-busy", "true")
+    made_up = "That form is a made-up one, so nothing was saved."
+    expect(page.get_by_role("status").locator("[aria-hidden]")).to_have_count(0)
+    assert [one.announced for one in said()] == ["", made_up, "", made_up]
+
+
+@pytest.mark.req("REQ-APP-13")
+@pytest.mark.req("REQ-APP-26")
+@pytest.mark.parametrize("take", ["renoise", ""])
+def test_booth_says_when_it_answers_again(
+    take: str, page: Page, served: Served, console: Console
+) -> None:
+    """In a view that looks again as Dean comes back, for a sound that has gone, and in one
+    that asks only about long work: "is it still running" doesn't stay on once it is."""
+    console.allow(r"take=renoise: |/work: |net::ERR_FAILED")
+    console.allow(r"Failed to fetch|NetworkError when attempting|Load failed")  # each browser's
+    served.render_file("BM-DEMO-01", "renoise", "sounds/ohh.wav").unlink()
+    page.goto(f"/benchmarks/BM-DEMO-01?take={take}" if take else "/projects")
+    said, asked = page.get_by_role("status"), re.compile(r"\?take=renoise$" if take else "/work$")
+    page.route(asked, lambda route: route.abort())
+    come_back(page)
+    expect(said).to_have_text("Booth isn't answering. Is `mph app` still running in the terminal?")
+    page.unroute(asked)
+    come_back(page)
+    expect(said).to_have_text("Booth is answering again.")
+
+
+# Late, as when a browser puts an event off until it next draws the page.
+LATE_TOGGLES = """
+  const listen = document.addEventListener.bind(document);
+  document.addEventListener = (type, hear, options) => listen(
+    type, type === "toggle" ? (event) => setTimeout(() => hear(event), 5000) : hear, options);
+"""
+
+
+@pytest.mark.req("REQ-APP-12")
+@pytest.mark.req("REQ-APP-04")
 def test_a_section_stays_as_dean_left_it(page: Page) -> None:
+    """However soon after the click the page is left (Dean's Mac, 2026-12-30)."""
+    page.add_init_script(LATE_TOGGLES)
     components(page)
     ratings_so_far = page.locator("details[data-section=history]")
     expect(ratings_so_far).not_to_have_attribute("open", "")
     ratings_so_far.locator("summary").click()
     expect(ratings_so_far).to_have_attribute("open", "")
-    kept(page, "true")  # the browser keeps it under Booth's own key (REQ-APP-04)
     page.reload()
-    expect(page.locator("details[data-section=history]")).to_have_attribute("open", "")
-    page.locator("details[data-section=history] summary").click()
-    kept(page, "false")
+    expect(ratings_so_far).to_have_attribute("open", "")
+    ratings_so_far.locator("summary").click()
+    expect(ratings_so_far).not_to_have_attribute("open", "")
     page.reload()
-    expect(page.locator("details[data-section=history]")).not_to_have_attribute("open", "")
-
-
-def kept(page: Page, value: str) -> None:
-    page.wait_for_function(f"() => localStorage.getItem('booth.open:history') === '{value}'")
+    expect(ratings_so_far).not_to_have_attribute("open", "")

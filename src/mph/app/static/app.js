@@ -9,6 +9,7 @@ import { BoothPlayer, clock, itemOf } from "/static/player.js";
 
 const DRAFT = "booth.draft:"; // a form's unsaved choices and notes (REQ-APP-12)
 const OPEN = "booth.open:"; // which sections Dean left open (REQ-APP-12)
+const PLAY_AFTER = "booth.play-after"; // the take whose Play asked for its render first (REQ-UX-08)
 const PICKED = "booth.selection"; // the sounds Dean selected, and whether they loop (REQ-UX-12)
 // A box Dean types in, where no shortcut acts, and a control, which keeps
 // its own Space (REQ-APP-10). A link doesn't use Space, so on a link, a take
@@ -50,22 +51,39 @@ function store(key, value) {
 }
 
 // Say how something went in the status area, which screen readers announce
-// (REQ-APP-13). Cleared first, so the same words are announced again.
+// (REQ-APP-13); no words clear it. A screen reader finds it empty first, so the
+// same words are announced again; to the eye they are there at once. Were the
+// line itself empty for a moment, the player bar would drop and come up again
+// under the pointer, which loses a click, and a page at its end would jump
+// (REQ-APP-12).
 export function say(words) {
   const status = document.getElementById("status");
   if (!status) return;
-  status.textContent = "";
-  setTimeout(() => { status.textContent = words; }, 30);
+  const seen = document.createElement("span");
+  seen.setAttribute("aria-hidden", "true");
+  seen.textContent = words;
+  status.replaceChildren(...(words ? [seen] : []));
+  setTimeout(() => { if (seen.isConnected) status.textContent = words; }, 30);
 }
 
 // --- take tabs (REQ-UX-03, REQ-APP-10) -------------------------------------------------
 
 // The take tabs are links, so each take has an address; the arrow keys move
-// between them, as between the tabs of any tab bar.
+// between them, as between the tabs of any tab bar. Only the last row of them
+// meets the panel, so app.css draws tabs that need more rows than one as boxes
+// of their own: whether they do is a state of this element, which its markup
+// can't say and a new view doesn't undo.
 class BoothTabs extends HTMLElement {
   connectedCallback() {
     if (this.wired) return;
     this.wired = true;
+    const { states } = this.attachInternals();
+    const count = () => {
+      const tops = [...this.querySelectorAll("li")].map((tab) => tab.offsetTop);
+      states[tops.some((top) => top > tops[0]) ? "add" : "delete"]("rows");
+    };
+    count(); // before they are drawn, which the observer would come after
+    new ResizeObserver(count).observe(this);
     this.addEventListener("keydown", (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const links = [...this.querySelectorAll("a[href]")];
@@ -160,7 +178,9 @@ class BoothSelection extends HTMLElement {
     this.querySelector("[data-empty]").hidden = items.length > 0;
     this.querySelector("[data-actions]").hidden = items.length === 0;
     this.loopBox.checked = loop;
+    const had = this.list.childElementCount;
     this.list.replaceChildren(...items.map((item) => this.#rowOf(item)));
+    if (had && items.length > had) this.list.scrollTop = this.list.scrollHeight; // to the one just added
     player()?.mark(this);
     markPicks();
   }
@@ -594,12 +614,17 @@ document.addEventListener("submit", (event) => {
   }
 }, true);
 
-document.addEventListener("toggle", (event) => {
-  const section = event.target;
-  if (section instanceof HTMLDetailsElement && section.dataset.section) {
-    store(OPEN + section.dataset.section, section.open);
-  }
-}, true);
+// How Dean leaves a section is kept with the click that turns it: a browser may put its
+// toggle event off until it next draws, and a page left before that would forget it.
+function keepSection(section, open) {
+  if (section instanceof HTMLDetailsElement && section.dataset.section) store(OPEN + section.dataset.section, open);
+}
+
+document.addEventListener("click", (event) => {
+  const section = event.target.closest?.("summary")?.parentElement;
+  keepSection(section, !section?.open);
+});
+document.addEventListener("toggle", (event) => keepSection(event.target, event.target.open), true);
 
 // --- what the page asks by itself ------------------------------------------------------
 
@@ -616,6 +641,8 @@ const asked = new WeakMap(); // such a question -> the address it was asked at, 
 let looking = false;
 let done = 0; // requests Dean's own actions started
 let silent = false; // whether Booth has stopped answering, which is said once
+const STOPPED = "Booth isn't answering. Is `mph app` still running in the terminal?";
+const ANSWERS = "Booth is answering again.";
 
 function byItself(event) {
   return Boolean(event.target.matches?.("[data-asks]") || event.detail.ctx?.request?.headers?.[LOOK]);
@@ -629,21 +656,124 @@ function sayWhyOff(button) {
   say(named(button.getAttribute("aria-describedby"))?.textContent ?? "");
 }
 
+// What the player couldn't play, and why, which the player itself isn't told (REQ-APP-13):
+// one after another, so the last one said is the last one missed. One that has gone from
+// disk turns its play button off, if the view has one.
+let saying = Promise.resolve();
+
+async function sayMissed({ src, label }) {
+  const answer = await fetch(src, { method: "HEAD" }).catch(() => null);
+  let why = "it isn't on disk now. Its page says how to get it back.";
+  if (!answer) why = STOPPED;
+  else if (answer.ok) why = "this browser can't read it.";
+  else if (!looking && [...document.querySelectorAll("#main [data-src]")].some((one) => one.dataset.src === src)) await look();
+  say(`Couldn't play ${label}: ${why}`);
+}
+
+document.addEventListener("booth:missed", (event) => {
+  saying = saying.then(() => sayMissed(event.detail));
+});
+
 function here() {
   return location.pathname + location.search;
 }
 
-function lookAgain() {
-  if (looking || document.hidden || busy()) return;
-  if (!document.querySelector("#main [data-gone]")) return;
-  looking = true;
-  htmx.ajax("GET", here(), {
+function look() {
+  looking = true; // the view's answer has the header's line too
+  return htmx.ajax("GET", here(), {
     source: "#main", target: "#main", select: "#main", swap: "outerMorph", headers: { [LOOK]: "true" },
   }).catch(() => {}).finally(() => { looking = false; });
 }
 
+function lookAgain() {
+  if (looking || document.hidden || busy()) return;
+  if (document.querySelector("#main [data-gone], #main [data-looks]")) look();
+  else askLine(); // the view stays as it is, but long work may have started or ended elsewhere
+}
+
 window.addEventListener("focus", lookAgain);
 document.addEventListener("visibilitychange", lookAgain);
+
+// Leaving the page calls off what htmx still reads for it, and what waits behind that, and
+// both end quietly (REQ-APP-24): Firefox and Safari break such a read off as soon as another
+// page is asked for, or the tab closes, and htmx logs that as an error. What Dean sent, such
+// as a form, goes on as it would.
+const STAYS_MS = 250; // still here so long after: what was asked for isn't a page, so this one asks on
+let leaving = new AbortController();
+let left = 0;
+
+document.addEventListener("htmx:before:request", (event) => {
+  const { request } = event.detail.ctx;
+  if (request.method !== "GET" || !AbortSignal.any) return;
+  if (leaving.signal.aborted && performance.now() - left > STAYS_MS) leaving = new AbortController();
+  request.signal = AbortSignal.any([request.signal, leaving.signal]);
+});
+
+function leave() {
+  left = performance.now();
+  leaving.abort();
+}
+
+window.addEventListener("beforeunload", leave);
+window.addEventListener("pagehide", leave);
+
+// --- long work: the header's line, what ended, and a take that plays once it is rendered ---
+
+// The header says what long work does (REQ-APP-26). While work goes on it asks by itself;
+// coming back to Booth, it asks once, since work may have started or ended elsewhere.
+function askLine() {
+  const line = document.getElementById("work");
+  if (!line || line.hasAttribute("data-asks")) return;
+  htmx.ajax("GET", "/work", { source: line, target: line, swap: "outerHTML", headers: { [LOOK]: "true" } }).catch(() => {});
+}
+
+// Opening what ended, from the header or the Inbox, takes it off them (REQ-UX-01): that is
+// said first, so the view it opens no longer lists it, and then the link is followed.
+async function openEnded(link, event) {
+  if ("seenSent" in link.dataset) return; // followed now
+  const away = event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0;
+  const told = fetch(link.dataset.seen, { method: "POST", keepalive: true }).catch(() => {});
+  if (away) return; // another tab or window opens it
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  link.dataset.seenSent = "";
+  await told;
+  link.click();
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.("a[data-seen]");
+  if (link) openEnded(link, event);
+}, true);
+
+// A pruned take's Play renders it first (REQ-UX-08, step 4): once its render is done and
+// its page has its play button again, it plays. If it failed, or Dean went elsewhere, it
+// doesn't.
+document.addEventListener("submit", (event) => {
+  const asked = event.submitter;
+  if (asked?.dataset.playAfter) {
+    sessionStorage.setItem(PLAY_AFTER, JSON.stringify({ group: asked.dataset.playAfter, key: asked.dataset.take }));
+  }
+});
+
+function playWhenRendered() {
+  let wanted = null;
+  try {
+    wanted = JSON.parse(sessionStorage.getItem(PLAY_AFTER) ?? "null");
+  } catch {
+    sessionStorage.removeItem(PLAY_AFTER);
+  }
+  if (!wanted) return;
+  const ready = [...document.querySelectorAll("#main [data-play]")]
+    .find((one) => one.dataset.group === wanted.group && one.dataset.key === wanted.key);
+  if (ready) {
+    sessionStorage.removeItem(PLAY_AFTER);
+    player().play(itemOf(ready));
+    say(`Rendered: playing ${wanted.key}.`);
+  } else if (!document.querySelector(`#main .rendering[data-asks]`)) {
+    sessionStorage.removeItem(PLAY_AFTER);
+  }
+}
 
 // --- after htmx changes the page -------------------------------------------------------
 
@@ -655,6 +785,7 @@ function refresh(root = document) {
   for (const form of root.querySelectorAll("form[data-draft]")) restore(form);
   reopen(root);
   player()?.mark(root);
+  playWhenRendered();
   markPicks(root);
 }
 
@@ -682,9 +813,18 @@ document.addEventListener("htmx:after:request", (event) => {
 });
 
 document.addEventListener("htmx:before:swap", (event) => {
-  if (!byItself(event)) return;
-  const then = asked.get(event.detail.ctx);
-  if (!then || then.at !== here() || then.done !== done) event.preventDefault();
+  const { ctx, tasks } = event.detail;
+  const then = asked.get(ctx); // also when the part that asked has gone since
+  if (then && (then.at !== here() || then.done !== done)) {
+    event.preventDefault();
+    return;
+  }
+  // What an answer says is said as the page's own words are. One with nothing to say clears
+  // the line, unless Booth asked by itself: what was said last answered Dean (REQ-APP-13).
+  const line = tasks.findIndex(({ target }) => target?.id === "status"); // null: not on this page
+  if (line < 0) return;
+  const words = tasks.splice(line, 1)[0].fragment.textContent.trim();
+  if (words || !then) say(words);
 });
 
 document.addEventListener("htmx:finally:request", (event) => {
@@ -692,6 +832,7 @@ document.addEventListener("htmx:finally:request", (event) => {
   const pressed = event.detail.ctx?.request?.submitter;
   form.removeAttribute?.("aria-busy");
   pressed?.removeAttribute("data-pressed");
+  if (pressed?.dataset.focus) named(pressed.dataset.focus)?.focus(); // Undo, where Drop was
   if (!form.isConnected || !sent.has(event.detail.ctx)) return;
   const wrong = form.querySelector(".problem a[href^='#']");
   if (wrong) goTo(wrong.hash.slice(1));
@@ -726,6 +867,7 @@ document.addEventListener("htmx:after:swap", (event) => {
     }
   }
   refresh();
+  if (document.getElementById("status")?.textContent === STOPPED) say(ANSWERS);
 });
 
 document.addEventListener("htmx:error", (event) => {
@@ -733,9 +875,7 @@ document.addEventListener("htmx:error", (event) => {
   const again = silent && byItself(event);
   silent = error instanceof TypeError;
   if (again) return; // it asks every second, and says so once
-  say(silent
-    ? "Booth isn't answering. Is `mph app` still running in the terminal?"
-    : "Something went wrong on this page. Reload it to carry on.");
+  say(silent ? STOPPED : "Something went wrong on this page. Reload it to carry on.");
 });
 
 refresh();

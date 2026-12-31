@@ -59,7 +59,10 @@ in the thread that already owns it.
    by mph, with the selection beside them that plays sounds in order or
    together; #63's fault is fixed on the old page too. Once #110, #107 and
    #111 are in, a sound's page also marks an edited sound as the user's to
-   share (REQ-UX-13).
+   share (REQ-UX-13). Slice 3 (2026-12-25): the Inbox, which Booth opens on,
+   Ideas, Health, and a take rendered from its page, with #112: one line for
+   all long work, and a word in the header and the Inbox when some of it
+   ends.
 5. **#79** Slice 4, more parts for tracks made from briefs. It came forward
    at Dean's word on 2026-12-26, with 5 stars for Acid clave. Each style
    mph knows has a form, a mix, basses, chords, drums and sounds of its own

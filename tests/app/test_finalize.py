@@ -20,7 +20,7 @@ from starlette.testclient import TestClient
 from mph import jpeg
 from mph.app import demo, server
 from mph.app.demo_release import OUTSIDE, PULL, Tools, picture
-from mph.app.jobs import Jobs, Key, Progress, Step
+from mph.app.jobs import About, Jobs, Key, Progress, Step
 from mph.bench import covers, releases
 from mph.proc import Result
 from tests.app import forms, live
@@ -320,7 +320,8 @@ def test_six_covers_are_drawn_and_each_is_shown_when_it_is_there(
     assert "The covers are drawn." in whole.text and "Draw six more" in whole.text
     assert 'value="covers:6"' in whole.text  # the next six
     assert "fetches Setart" not in whole.text  # it is here now
-    assert desk.client.get(f"{ADDRESS}/covers/9").status_code == 404
+    for other in ("9", "²", "nine"):  # not drawn, a digit that isn't a number, and a word
+        assert desk.client.get(f"{ADDRESS}/covers/{other}").status_code == 404
 
 
 @pytest.mark.req("REQ-REL-07")
@@ -507,7 +508,7 @@ def test_a_release_that_cant_be_made_says_why(desk: Desk, tmp_path: Path) -> Non
     done = desk.finalized(cover_from="none", to=str(tmp_path / "elsewhere"))
     assert done.failed and not (tmp_path / "elsewhere").exists()
     assert "Not finalized: the demo saves only in its own folder" in words(desk.page())
-    assert done.last == OUTSIDE
+    assert f"not delivered: {done.last}" == OUTSIDE
     desk.take = "supercollider"  # never rendered
     assert desk.finalized(cover_from="none", to="~/Music").failed
     whole = desk.client.get(f"{ADDRESS}/progress/release")
@@ -579,8 +580,8 @@ def test_work_that_ended_at_once_says_how_it_went(
 ) -> None:
     start = Jobs.start
 
-    def and_wait(jobs: Jobs, key: Key, steps: Sequence[Step]) -> bool:
-        started = start(jobs, key, steps)
+    def and_wait(jobs: Jobs, key: Key, steps: Sequence[Step], about: About | None = None) -> bool:
+        started = start(jobs, key, steps, about)
         desk.ended(key[0])
         return started
 

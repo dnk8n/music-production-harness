@@ -594,6 +594,44 @@ chose to try it in cloud threads first: a cloud environment for this repo,
 music-production-harness, has rtk and the audio tools ready when a thread starts, and
 Dean's Mac follows once the numbers show it helps.
 
+## 2026-12-25: Booth, slice 3: the Inbox
+
+Booth now opens on an Inbox of what needs Dean: the takes waiting for an ear,
+rendered again since they were rated first, then the long work that runs or
+has ended, how many ideas are open and how many problems the doctor found,
+and the takes an agent works on. Dean asked for it with Finalize (#112): "the
+form should be instant and a job happens in the background with notification
+in inbox when ready". So everything that takes long waits in one line, one
+job at a time, since a release and a render at once would both slow down; the
+header of every view says what runs; and what ended stays in the Inbox, and
+in `data_dir/booth/ended.jsonl` through a restart, until Dean opens it or
+takes it off. A failed job says why and can be tried again with the same
+commands.
+
+A take whose audio was pruned, or that was never made, renders from its own
+page, as `mph bench render` with its id and variant, the command its page
+shows for the terminal, so only its master is made (REQ-BEN-26). Play on a
+pruned take renders it first and plays it when it is ready, so keeping only
+fresh renders (ADR-0010) never sends Dean to the terminal (REQ-RET-06).
+Ideas are added where they would go, kept while they are typed, and dropped
+with Undo; an Ideas view lists them all, and the search box finds them, so
+the old page is no longer needed for ideas. Health shows what `mph doctor`
+says, each problem with its fix to copy. The doctor starts each tool to see
+that it works, which takes seconds, so it checks beside the app from when it
+starts, and the page opens at once (REQ-APP-15).
+
+Found on the way: once the header asked about long work by itself, a page
+said "Booth isn't answering" again each time a refused question followed
+one that was answered, so the test now refuses all that the page asks, as a
+stopped Booth would. Buttons such as Take off now begin their names with the
+words they show (WCAG 2.5.3). A drop that couldn't be done answered as if it
+had been, and Try again on an old failure would have rendered a take that
+had already been rendered again. A take that rendered but failed a check was
+called not rendered, because `mph bench render` ends with the same code for
+both, so the take's own files say now whether it is there: when its render
+ends, and when its turn comes, since one rendered in the terminal meanwhile
+needs no other.
+
 ## 2026-12-26: a form and a cast for every style
 
 Dean gave Acid clave 5 stars and asked for more parts for briefs (#79). Until then a brief

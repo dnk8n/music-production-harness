@@ -9,6 +9,10 @@ import re
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from mph.app import views
+from tests.app.browser import Console
+from tests.app.conftest import Served
+
 pytestmark = [pytest.mark.browser, pytest.mark.req("REQ-APP-23")]
 
 # What the browser is asked to play together: each sound's start, and each level.
@@ -95,6 +99,26 @@ def test_plus_adds_a_sound_to_the_selection_which_outlasts_a_reload(page: Page) 
 
 
 @pytest.mark.req("REQ-UX-12")
+def test_a_long_selection_scrolls_under_its_buttons_which_stay_in_sight(page: Page) -> None:
+    page.goto("/sounds")
+    adds = page.locator("#main .found [data-pick]")
+    many = adds.count()
+    for n in range(many):
+        adds.nth(n).click()
+    expect(chosen(page)).to_have_count(many)
+    assert many >= 9  # more than the window has room for
+    expect(chosen(page).last).to_be_in_viewport()  # the one just added
+    bar = page.locator(".dock").bounding_box()
+    assert bar is not None
+    for scrolled in (0, 400):  # the page itself, at its top and further down
+        page.evaluate("(top) => window.scrollTo(0, top)", scrolled)
+        for name in ("Play in order", "Play together", "Stop", "Clear"):
+            button = selection(page).get_by_role("button", name=name, exact=True).bounding_box()
+            assert button is not None and button["y"] >= 0, name
+            assert button["y"] + button["height"] <= bar["y"], name
+
+
+@pytest.mark.req("REQ-UX-12")
 def test_the_selection_plays_together_from_one_start_each_at_its_level(page: Page) -> None:
     page.add_init_script(LISTEN)
     page.goto("/sounds")
@@ -155,6 +179,68 @@ def test_the_selection_plays_in_order_one_after_another(page: Page) -> None:
 
 
 @pytest.mark.req("REQ-UX-12")
+@pytest.mark.req("REQ-APP-13")
+def test_a_sound_that_has_gone_since_is_named_and_the_list_goes_on(
+    page: Page, served: Served, console: Console
+) -> None:
+    console.allow(r"410|media resource")  # what the browsers log of a sound that has gone
+
+    in_order = selection(page).get_by_role("button", name="Play in order")
+    play = player(page).get_by_role("button", name="Play")  # while nothing plays
+
+    def pick_only(*names: str) -> None:
+        page.goto("/sounds")
+        if (clear := selection(page).get_by_role("button", name="Clear")).is_visible():
+            clear.click()
+        for name in names:
+            pick(page, name).click()
+
+    def go(name: str, folder: str = "Demo Kit") -> str:
+        (served.library.root / "sounds" / folder / name).unlink()
+        return f"Couldn't play {name}: it isn't on disk now. Its page says how to get it back."
+
+    pick_only("demo kick.wav", "demo clap.wav")
+    said = go("demo kick.wav")
+    in_order.click()
+    expect(player(page)).to_contain_text("demo clap.wav (2 of 2)")
+    expect(status(page)).to_have_text(said)
+    # The last of the list: then nothing plays.
+    pick_only("demo clap.wav", "demo hat open.wav")
+    said = go("demo hat open.wav")
+    in_order.click()
+    expect(status(page)).to_have_text(said)
+    expect(play).to_be_visible()
+    # When none of them is there any more, looping ends too.
+    pick_only("demo hat.wav", "demo rim.wav")
+    go("demo hat.wav")
+    said = go("demo rim.wav")
+    asked: list[str] = []
+    page.on("request", lambda r: asked.append(r.url) if "/audio/" in r.url else None)
+    selection(page).get_by_label("Loop").check()
+    in_order.click()
+    expect(status(page)).to_have_text(said)
+    count = len(asked)
+    page.wait_for_timeout(300)
+    assert len(asked) == count
+    expect(play).to_be_visible()
+    selection(page).get_by_role("button", name="Play together").click()
+    expect(status(page)).to_have_text(
+        re.compile("^Couldn't play them together: demo (hat|rim).wav")
+    )
+    expect(player(page)).to_contain_text("Nothing playing")
+    # And one on its own, whose button goes off with the command that finds it again.
+    groove = page.locator(".sound", has_text="demo groove 124.wav")
+    button = groove.get_by_role("button", name="Play demo groove 124.wav")
+    said = go("demo groove 124.wav", "Demo Loops/Drums")
+    button.click()
+    expect(status(page)).to_have_text(said)
+    expect(play).to_be_visible()
+    expect(button).to_have_attribute("aria-disabled", "true")
+    expect(button).to_be_focused()
+    expect(groove).to_contain_text("mph catalogue scan")
+
+
+@pytest.mark.req("REQ-UX-12")
 def test_a_sound_that_isnt_on_disk_cant_be_added_and_says_why(page: Page) -> None:
     page.goto("/sounds")
     off = pick(page, "demo shaker.wav")
@@ -204,6 +290,22 @@ def test_every_step_of_a_lineage_plays(page: Page) -> None:
     )
     made = page.get_by_role("list", name="Sounds mph made from it")
     expect(made.get_by_role("link", name=STEM)).to_be_visible()
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-APP-15")
+def test_the_next_page_of_a_sounds_takes_opens_at_the_takes(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(views, "PAGE_SIZE", 2)
+    page.goto("/sounds?q=kick")
+    page.get_by_role("link", name="demo kick.wav").first.click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("demo kick.wav")
+    takes = page.get_by_role("region", name="Takes that played it")
+    takes.get_by_role("link", name="Next page").first.click()
+    expect(takes.get_by_text("Page 2 of 2").first).to_be_in_viewport()
+    expect(takes).to_be_focused()
+    expect(page).to_have_url(re.compile(r"[?]page=2#takes$"))
 
 
 @pytest.mark.req("REQ-APP-11")

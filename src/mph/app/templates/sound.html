@@ -36,7 +36,7 @@
         <thead><tr><th scope="col">Where</th><th scope="col">Source</th><th scope="col">Its licence</th><th scope="col">On disk</th></tr></thead>
         <tbody>
           {% for f in view.files %}
-          <tr><td class="where">{{ f.path }}<span class="small">{{ f.full_path }}</span></td><td>{{ f.source }}</td><td>{{ f.licence }}</td><td>{{ "yes" if f.there else "not now" }}</td></tr>
+          <tr><td class="long">{{ f.path }}<span class="small">{{ f.full_path }}</span></td><td>{{ f.source }}</td><td>{{ f.licence }}</td><td>{{ "yes" if f.there else "not now" }}</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -94,12 +94,13 @@
       <h3>Made from it</h3>
       {% if view.made_from_it %}
       {{ ui.made_list(view.made_from_it, "Sounds mph made from it", "made-from") }}
+      {% if view.made_cut %}<p class="small">{{ view.made_cut }}: <a href="/made">Made by mph</a> lists every one.</p>{% endif %}
       {% else %}
       {{ ui.empty("mph hasn't made anything from it.") }}
       {% endif %}
     </section>
 
-    <section aria-labelledby="takes-heading">
+    <section id="takes" tabindex="-1" aria-labelledby="takes-heading">
       <h2 id="takes-heading">Takes that played it</h2>
       <p>{{ view.used }}</p>
       {% if view.takes %}

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2026-12-26. GitHub issues
+Where the work stands and what comes next, as of 2027-01-01. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -41,11 +41,12 @@ in the thread that already owns it.
    rendered only when somebody asks for them (#107); and a sample edited in
    mph can be marked as its user's to share, once they agree to terms
    (#111). Built on 2026-12-25, and the table on 2026-12-30.
-4. **#31** Booth's next two slices: Sounds (the Sounds, Sound and Made by
-   mph views, which take over from the old page's sample browser, and with
-   it the derivatives view whose fault #63 found), then the Inbox (with
-   Ideas, Health and the render queue), including **#112**, which has the
-   Inbox say when a release, stems or covers are ready. Booth is the
+4. **#31** Booth's next two slices (PR #117 and PR #118, merged on
+   2026-12-31): Sounds (the Sounds, Sound and Made by mph views, which take
+   over from the old page's sample browser, and with it the derivatives view
+   whose fault #63 found: slice 2, 2026-12-25), then the Inbox (with Ideas,
+   Health and the render queue), including **#112**, which has the Inbox say
+   when a release, stems or covers are ready. Booth is the
    catalogue and benchmark site rebuilt as mph's local companion app, a
    prerequisite for #79: much easier to navigate, with a robust
    architecture and standard UI practice. The spec codifies its user
@@ -56,12 +57,18 @@ in the thread that already owns it.
    is built in six slices, one PR each; the spec's "Built so far" says which
    are done. Slice 1 (2026-12-18): `mph app`, the frame, and the Projects,
    Project and Benchmark views. Finalize came out of its turn, at Dean's
-   word (2026-12-23).
-5. **#79** Slice 4, more parts for tracks made from briefs. It came forward
-   at Dean's word on 2026-12-26, with 5 stars for Acid clave. Each style
-   mph knows has a form, a mix, basses, chords, drums and sounds of its own
-   now, so every style, and every blend of two, is a whole track from a
-   brief of three lines
+   word (2026-12-23). Slice 2 (2026-12-25): Sounds, a sound's page and Made
+   by mph, with the selection beside them that plays sounds in order or
+   together; #63's fault is fixed on the old page too. A sound's page also
+   marks an edited sound as the user's to share (#111, REQ-UX-13). Slice 3
+   (2026-12-25): the Inbox, which Booth opens on, Ideas, Health, and a take
+   rendered from its page, with #112: one line for all long work, and a word
+   in the header and the Inbox when some of it ends.
+5. **#79** Slice 4, more parts for tracks made from briefs (PR #123, merged
+   on 2026-12-31). It came forward at Dean's word on 2026-12-26, with 5
+   stars for Acid clave. Each style mph knows has a form, a mix, basses,
+   chords, drums and sounds of its own now, so every style, and every blend
+   of two, is a whole track from a brief of three lines
    ([research/forms-and-lines.md](research/forms-and-lines.md)). A mix
    moves with a form it didn't come with (REQ-ASM-15), a track keeps its
    parts when others arrive (REQ-ASM-16), a track Dean rates gives its own
@@ -111,7 +118,18 @@ follows once the numbers show it helps
 ([research/agent-output-tools.md](research/agent-output-tools.md)).
 
 7. **#49** A jungle take of the breakbeat chop (BM-DRUM-09) and an oldskool
-   tech house pattern: Dean's ideas 15 and 16.
+   tech house pattern: Dean's ideas 15 and 16. Built (2026-12-26): a break
+   chopped on sixteenths, with slices pitched, reversed and rolled
+   (REQ-BEN-27, REQ-REN-16), BM-DRUM-09's `jungle` and
+   `jungle-supercollider` takes at 165 BPM with a dub echo, and BM-DRUM-11,
+   the Tech house roller. Heard on their own they "don't cut it" (Dean,
+   the same day), so both ideas were made again as whole tracks with their
+   sub bass, researched and mastered for a club: the project
+   [Rave roots](../examples/projects/rave-roots/README.md), which waits
+   for Dean's ear. All of it was rendered and checked on Dean's Mac on
+   2026-12-30, and BM-DRUM-11 has a take on Dean's own sounds. Once Dean
+   has rated the two tracks, `mph parts backfill rave-roots` makes parts
+   of them for briefs.
 8. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).

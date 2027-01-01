@@ -11,12 +11,27 @@ from dataclasses import dataclass, field, replace
 
 import pytest
 
-from mph.app.jobs import BROKE, SHOWN, Jobs, Progress, Step, Work, work
+from mph.app.jobs import (
+    BROKE,
+    LONGEST_WHY,
+    NOT_SAID,
+    SHOWN,
+    STOPPED,
+    About,
+    Ending,
+    Jobs,
+    Key,
+    Progress,
+    Step,
+    Work,
+    work,
+)
 from mph.proc import Result, SubprocessRunner
 from tests.fakes import FakeRunner
 
 MPH = ("python", "-m", "mph.cli")
 A, B = ("release", "BM-A"), ("release", "BM-B")
+TRACED = "Traceback (most recent call last):\n  File x, line 1\n    boom()\nValueError: boom\n"
 
 
 @dataclass
@@ -84,22 +99,6 @@ def test_one_job_runs_at_a_time_and_the_next_one_waits() -> None:
 
 
 @pytest.mark.req("REQ-APP-26")
-def test_a_kind_of_job_can_be_looked_at_as_a_whole() -> None:
-    """So a page reads how its jobs stand before it reads what they leave."""
-    runner = Held()
-    jobs = Jobs(runner, MPH)
-    stems = ("stems", "BM-A renoise")
-    for key in (A, B, stems):
-        jobs.start(key, [step("bench")])
-    until(jobs, A, lambda found: bool(found.doing))
-    assert jobs.every("stems") == {"BM-A renoise": jobs.look(stems)}
-    assert set(jobs.every("release")) == {"BM-A", "BM-B"} and jobs.every("covers") == {}
-    runner.go.release(3)
-    ended(jobs, stems)
-    assert all(found.ended for found in jobs.every("release").values())
-
-
-@pytest.mark.req("REQ-APP-26")
 def test_what_a_page_shows_of_a_job() -> None:
     """What it does, or how many go first: "" says neither to somebody who waits."""
     waits = Progress("", (), 2, ended=False, failed=False)
@@ -123,12 +122,68 @@ def test_a_job_ends_at_the_first_step_it_cant_do_without(caplog: pytest.LogCaptu
     jobs = Jobs(runner, MPH)
     jobs.start(A, [step("deliver"), step("cover")])
     failed = ended(jobs, A)
-    assert failed.failed and failed.last == "not delivered: no room"
+    assert failed.failed and failed.why == failed.last == "no room"  # the page says of what
     assert runner.started == ["deliver"]
-    assert "no room" in caplog.text  # the log has all of it
+    assert "not delivered: no room" in caplog.text  # the log has all of it
     jobs.start(B, [step("cover", needed=False), step("bench")])
     assert not ended(jobs, B).failed
     assert runner.started[1:] == ["cover", "bench"]
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_a_commands_words_are_kept_without_whom_they_are_about() -> None:
+    """The page says that beside them."""
+    said = "BM-A [synth-kit]: rendering, never rendered\nBM-A [synth-kit]: no synth: kick\n"
+    runner = Held(says={"bench": Result(1, said), "cover": Result(1)})
+    runner.go.release(9)
+    jobs = Jobs(runner, MPH)
+    jobs.start(A, [step("bench")])
+    found = ended(jobs, A)
+    assert found.said == ("rendering, never rendered", "no synth: kick")
+    assert found.why == "no synth: kick"
+    jobs.start(B, [step("cover")])
+    assert ended(jobs, B).why == NOT_SAID
+    assert Progress("", ("made",), 0, ended=True, failed=False).why == ""
+
+
+RENDERING = "BM-A [kit]: rendering, never rendered\n"
+LISTEN = "\nlisten and rate them: mph bench serve\n"
+
+
+@pytest.mark.req("REQ-APP-26")
+@pytest.mark.parametrize(
+    ("done", "why"),
+    [
+        # `mph bench render` ends with where to listen, whatever came of it
+        (Result(1, f"{RENDERING}BM-A [kit]: Renoise is open\n{LISTEN}"), "Renoise is open"),
+        # a program's last words, over more lines than one
+        (
+            Result(1, f"{RENDERING}BM-A [kit]: sclang failed: ERROR: x\n  line 3\n{LISTEN}"),
+            "sclang failed: ERROR: x line 3",
+        ),
+        (Result(1, f"{RENDERING}{TRACED}\nRenoise is still open\n"), "ValueError: boom"),
+        (Result(1, "one.jpg\nno network\n"), "no network"),  # nothing of whom it is about
+        (Result(124, RENDERING, "timed out after 9s: mph"), "timed out after 9s: mph"),
+        (Result(-9, RENDERING), STOPPED),
+        (Result(1), NOT_SAID),
+    ],
+)
+def test_why_a_job_failed_is_what_it_said_of_that(done: Result, why: str) -> None:
+    heard: list[Ending] = []
+    runner = Held(says={"cover": Result(0, "BM-A [kit]: drawn\n"), "bench": done})
+    runner.go.release(9)
+    jobs = Jobs(runner, MPH, on_end=heard.append)
+    jobs.start(A, [step("cover"), step("bench")])
+    assert ended(jobs, A).why == why and [ending.why for ending in heard] == [why]
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_a_long_reason_is_cut() -> None:
+    runner = Held(says={"bench": Result(1, "BM-A [kit]: no\n" + "and on\n" * 500)})
+    runner.go.release(9)
+    jobs = Jobs(runner, MPH)
+    jobs.start(A, [step("bench")])
+    assert len(ended(jobs, A).why) == LONGEST_WHY
 
 
 @pytest.mark.req("REQ-APP-26")
@@ -146,8 +201,7 @@ def test_a_step_can_be_done_and_say_so_with_another_code() -> None:
 @pytest.mark.req("REQ-APP-26")
 @pytest.mark.req("REQ-APP-18")
 def test_a_page_never_shows_a_stack_trace(caplog: pytest.LogCaptureFixture) -> None:
-    trace = "Traceback (most recent call last):\n  File x, line 1\n    boom()\nValueError: boom\n"
-    runner = Held(says={"deliver": Result(1, f"rendering\n{trace}")})
+    runner = Held(says={"deliver": Result(1, f"rendering\n{TRACED}")})
     runner.go.release(9)
     jobs = Jobs(runner, MPH)
     jobs.start(A, [step("deliver")])
@@ -168,7 +222,7 @@ def test_a_job_that_breaks_says_so_and_the_next_one_runs(caplog: pytest.LogCaptu
     jobs = Jobs(runner, MPH)
     with caplog.at_level(logging.ERROR, "mph.app"):
         jobs.start(A, [step("deliver", "BM-A")])
-        assert ended(jobs, A) == Progress("", (BROKE,), 0, ended=True, failed=True)
+        assert ended(jobs, A) == Progress("", (BROKE,), 0, ended=True, failed=True, why=BROKE)
     assert "no more processes" in caplog.text
     jobs.start(B, [step("deliver", "BM-B")])
     assert not ended(jobs, B).failed
@@ -184,3 +238,96 @@ def test_the_command_is_a_real_one_that_says_what_it_does() -> None:
     gone = Jobs(SubprocessRunner(20), ("/no/such/program",))
     gone.start(A, [step("deliver")])
     assert ended(gone, A).last == "not found: /no/such/program"
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_what_a_job_makes_says_whether_it_was_made() -> None:
+    """Its command can end with a failed check and have made it, or say that it made it when
+    nothing is there. What is there when its turn comes isn't made once more."""
+    there: set[Key] = set()
+    heard: list[bool] = []
+
+    def made(key: Key, done: bool) -> bool:
+        heard.append(done)
+        return key in there
+
+    class Makes(Held):
+        def follow(self, argv: Sequence[str], said: Callable[[str], None]) -> Result:
+            found = super().follow(argv, said)
+            if "BM-A" in argv:
+                there.add(A)
+            return found
+
+    runner = Makes(says={"bench": Result(1, "FAIL\n"), "cover": Result(0)})
+    runner.go.release(9)
+    jobs = Jobs(runner, MPH, made=made)
+    jobs.start(A, [step("bench", "BM-A")])
+    assert not ended(jobs, A).failed and heard == [False, False]
+    jobs.start(A, [step("bench", "BM-A")])
+    assert not ended(jobs, A).failed and runner.started == ["bench BM-A"]
+    jobs.start(B, [step("cover", "BM-B")])
+    assert ended(jobs, B).failed and heard == [False, False, False, False, True]
+
+
+# --- the line: taking a job off, and hearing that one ended (REQ-APP-20, #112) ------------------
+
+
+@pytest.mark.req("REQ-APP-20")
+def test_a_job_that_waits_can_be_taken_off_but_one_that_runs_cant() -> None:
+    runner = Held()
+    jobs = Jobs(runner, MPH)
+    jobs.start(A, [step("deliver", "BM-A")])
+    jobs.start(B, [step("deliver", "BM-B")])
+    until(jobs, A, lambda found: found.doing != "")
+    assert [(w.key, w.before, bool(w.doing)) for w in jobs.line()] == [(A, 0, True), (B, 1, False)]
+    assert not jobs.take_off(A)  # it runs
+    assert jobs.take_off(B)
+    assert not jobs.take_off(B)  # it is gone
+    assert jobs.look(B) is None and [w.key for w in jobs.line()] == [A]
+    runner.go.release()
+    ended(jobs, A)
+    time.sleep(0.05)
+    assert runner.started == ["deliver BM-A"]  # what was taken off never ran
+    assert jobs.line() == ()
+    assert jobs.start(B, [step("deliver", "BM-B")])  # and it can be asked for again
+    runner.go.release()
+    ended(jobs, B)
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_the_end_of_each_job_is_heard_with_what_it_was() -> None:
+    heard: list[Ending] = []
+    runner = Held(says={"cover": Result(1, "drawing\nno network\n")})
+    jobs = Jobs(runner, MPH, on_end=heard.append)
+    about = About("Drawing covers for X", "The covers for X are drawn", "Couldn't draw", "/x")
+    jobs.start(A, [step("cover", "BM-A")], about)
+    jobs.start(B, [step("deliver", "BM-B")])
+    assert [w.about for w in jobs.line()] == [
+        about,
+        About("doing deliver", "BM-B: done", "BM-B: failed", ""),  # said for it
+    ]
+    runner.go.release(2)
+    ended(jobs, B)
+    deadline = time.monotonic() + 10
+    while len(heard) < 2:
+        assert time.monotonic() < deadline
+        time.sleep(0.005)
+    first, second = heard
+    assert (first.key, first.about, first.failed, first.why) == (A, about, True, "no network")
+    assert first.steps == (step("cover", "BM-A"),)  # what trying it again runs
+    assert (second.key, second.failed, second.why) == (B, False, "")
+
+
+@pytest.mark.req("REQ-APP-26")
+def test_a_job_still_ends_when_its_end_cant_be_kept(caplog: pytest.LogCaptureFixture) -> None:
+    def broken(_: Ending) -> None:
+        raise OSError("the disk is full")
+
+    runner = Held()
+    jobs = Jobs(runner, MPH, on_end=broken)
+    jobs.start(A, [step("deliver", "BM-A")])
+    jobs.start(B, [step("deliver", "BM-B")])
+    runner.go.release(2)
+    assert not ended(jobs, B).failed  # the next one ran
+    assert ended(jobs, A).ended
+    assert "couldn't note that a job ended" in caplog.text

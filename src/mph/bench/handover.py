@@ -224,7 +224,7 @@ def _rendered(cfg: Config, runner: Runner, asked: Asked, home: Path) -> Take:
     )
     report = _newest(cfg, found.id, variant)
     if report is None or (done.failed and not done.made):
-        raise NotDeliveredError(f"{found.id} [{variant}] didn't render")
+        raise NotDeliveredError(f"{found.id} [{variant}] didn't render: {done.why}")
     if wrong := [str(c["name"]) for c in report["measurements"] if not c["passed"]]:
         raise NotDeliveredError(f"it fails {len(wrong)} of its checks: {'; '.join(wrong)}")
     file = feedback.delivered(renders, report)

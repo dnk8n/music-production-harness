@@ -27,6 +27,7 @@ from mph.config import Config
 from mph.proc import Result, Runner
 
 PULL = "https://example.org/setart/pull/1"  # nobody's: nothing is offered
+Render = Callable[[str, str, bool], bool]  # a take, and all of it or not; whether it passes
 HERE = {"osascript", "open", "ffmpeg", "git", "uv", "gh"}  # what the demo pretends to have
 SIDE = 1400  # pixels of a cover at full size: the least that Bandcamp takes
 SMALL = 600
@@ -43,7 +44,7 @@ class Tools:
     root: Path
     cfg: Config
     home: Path
-    render: Callable[[str, str], None]  # a benchmark's take, in full
+    render: Render
     pace: Callable[[], object] = lambda: None  # what each long step waits for
     mac: Runner | None = None  # the computer of the person who tries it, when there is one
     closes_windows: bool = False  # as a person who changes their mind
@@ -86,7 +87,8 @@ class Tools:
 
         asked = cli.build_parser().parse_args(argv[argv.index("mph") + 1 :])
         if asked.command == "bench":
-            return self._render(asked.ids[0], asked.variant[0], said)
+            wanted = {"stems": asked.stems, "forced": asked.force_rerender}
+            return self._render(asked.ids[0], asked.variant[0], said, **wanted)
         found = releases.whole_track(asked.id)
         self.pace()
         if asked.command == "deliver":
@@ -127,17 +129,28 @@ class Tools:
 
     # --- a render ---------------------------------------------------------------------------------
 
-    def _render(self, benchmark_id: str, take: str, said: Callable[[str], None]) -> Result:
-        """`mph bench render ID --variant=TAKE --stems`."""
+    def _render(
+        self,
+        benchmark_id: str,
+        take: str,
+        said: Callable[[str], None],
+        *,
+        stems: bool = True,
+        forced: bool = False,
+    ) -> Result:
+        """`mph bench render ID --variant TAKE`, its master alone or with `--stems`, in the
+        words of the command, which ends with 1 for a take that fails a check too."""
         name = f"{benchmark_id} [{take}]"
-        said(f"{name}: rendering, never rendered with its stems")
+        said(f"{name}: rendering, {'asked to (--force-rerender)' if forced else 'never rendered'}")
         self.pace()
         if self.breaks:
             said(f"{name}: {self.breaks}")
             return Result(1)
-        self.render(benchmark_id, take)
-        said(f"{name}: pass")
-        return Result(0)
+        passed = self.render(benchmark_id, take, stems)
+        said(f"{name}: {'pass' if passed else 'FAIL'}")
+        said("")
+        said("listen and rate them: mph bench serve")
+        return Result(0 if passed else 1)
 
     # --- the release ------------------------------------------------------------------------------
 

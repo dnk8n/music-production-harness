@@ -99,14 +99,29 @@ is, the files, the analysis, the licence and the renders that used it.
 ## 7. Browse, play and layer
 
 ```sh
-uv run mph catalogue browse
+uv run mph app /sounds
 ```
 
-A page to search, play sounds, layer a selection and trace how a sound was
-made (REQ-BRW-02). **Coming:** Booth's Sounds and Sound views replace it
-(slice 2 of issue #31).
+Booth's Sounds view searches the catalogue by words and filters (role,
+tempo, key, form, length and loudness) and plays each sound; the address
+keeps your search (REQ-UX-11). Each sound's + adds it to the selection
+beside the list, which plays them in order or together, each at its own
+level, and stays there when you reload or move on (REQ-UX-12).
 
-![The sample browser](../../images/sample-browser.png)
+- A sound's page shows everything mph knows about it, the same as
+  `mph catalogue sound`, and how mph made it, step by step, each step with
+  its own play button (REQ-UX-13).
+- "Made by mph" lists every sound mph cut or parted into stems, the newest
+  first (REQ-UX-14).
+- In a list, ↑ and ↓ move through the sounds, Space plays one, `a` adds it
+  to the selection and `l` opens how it was made.
+- The header's search finds sounds too, and the first 8 characters of a
+  sound's hash open its page.
+
+![Booth's Sounds view, with the demo library](../../images/booth-sounds.png)
+
+The old page, `uv run mph catalogue browse`, works until Booth replaces it
+(slice 5 of issue #31).
 
 ## 8. Hear the benchmarks play your sounds
 

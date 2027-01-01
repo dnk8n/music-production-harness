@@ -118,6 +118,7 @@ class Freesound:
     store: secrets.SecretStore
     previews: bool = False
     preview_format: str = "mp3"  # or "ogg", which SuperCollider plays as it is
+    originals: frozenset[str] = frozenset()  # their types; any other's preview (empty: all of them)
     name: str = "freesound"
     _access: str | None = field(default=None, repr=False)
     _verifier: str | None = field(default=None, repr=False)
@@ -146,14 +147,14 @@ class Freesound:
         return [self._sound(item) for item in data.get("results", [])[:limit]]
 
     def _sound(self, item: Mapping[str, Any]) -> RemoteSound:
-        sound_id = str(item["id"])
-        if self.previews:
+        sound_id, kind = str(item["id"]), str(item.get("type") or "wav")
+        stem = safe_name(Path(str(item["name"])).stem)
+        if self.previews or (self.originals and kind not in self.originals):
             url = item["previews"][f"preview-hq-{self.preview_format}"]
-            filename = f"{safe_name(Path(str(item['name'])).stem)}.preview.{self.preview_format}"
+            filename = f"{stem}.preview.{self.preview_format}"
         else:
             url = f"{FREESOUND_API}/sounds/{sound_id}/download/"
-            stem = Path(str(item["name"])).stem
-            filename = f"{safe_name(stem)}.{item.get('type') or 'wav'}"
+            filename = f"{stem}.{kind}"
         return RemoteSound(
             remote_id=sound_id,
             title=str(item["name"]),
@@ -325,10 +326,14 @@ class Fetcher:
         clear_only: bool,
         max_bytes: int = DEFAULT_MAX_BYTES,
         filters: Sequence[str] = (),
+        this_file: bool = False,
     ) -> FetchReport:
+        """Download what the connector finds and isn't here yet. With ``this_file``,
+        a sound that is here as another file of it, such as an MP3 that SuperCollider
+        can't play, is fetched as the file the connector offers."""
         report = FetchReport()
         for sound in connector.search(query, limit, clear_only=clear_only, filters=filters):
-            if had := self._have(connector.name, sound.remote_id):
+            if had := self._have(connector.name, sound, this_file=this_file):
                 report.already += 1
                 report.hashes.append(had)
                 continue
@@ -369,13 +374,15 @@ class Fetcher:
             report.fetched.append(f"{digest[:12]} {title}")
         return report
 
-    def _have(self, source_id: str, remote_id: str) -> str:
+    def _have(self, source_id: str, sound: RemoteSound, *, this_file: bool) -> str:
         """The hash of a download that is already here, or ""."""
         row = self._conn.execute(
-            "SELECT rel_path, asset_hash FROM download WHERE source_id = ? AND remote_id = ?",
-            (source_id, remote_id),
+            "SELECT rel_path, asset_hash, url FROM download WHERE source_id = ? AND remote_id = ?",
+            (source_id, sound.remote_id),
         ).fetchone()
-        return str(row[1]) if row and (self.folder(source_id) / row[0]).is_file() else ""
+        if not row or (this_file and row[2] != sound.url):
+            return ""
+        return str(row[1]) if (self.folder(source_id) / row[0]).is_file() else ""
 
     def _get(self, connector: Connector, sound: RemoteSound, max_bytes: int) -> str:
         rel = f"{safe_name(sound.remote_id.replace('/', '_'))}/{sound.filename}"

@@ -18,3 +18,61 @@ title = "sounds an agent picked from the catalogue"
 [variants.fresh-take.voices.break.sound]
 hash = "4f2d6d33f5359ba304fd288983f9383b91c3dd85bd20a157f4a8d7620bad0c60"
 why = "A 125 bpm funk breakbeat (4 bars, little low end). At 130 it plays only 4% faster, where the 170 bpm Think break plays 24% slower."
+
+# Dean's idea 15 (2026-11-13): the break the jungle way (REQ-BEN-27). The same
+# Think break the other takes chop, at 165 BPM, where it plays only 3% slower;
+# a slice on any sixteenth, ghost snares pitched down, a roll rising into bar 5,
+# reversed snares into bar 7 and the end, and dub echoes on the snare that ends
+# bars 4 and 8. Slices 1, 5 and 6 are kicks, 3 and 7 snares, and 2, 4 and 8 hats.
+[variants.jungle]
+title = "jungle: chopped on sixteenths at 165, in Renoise"
+engine = "renoise"
+bpm = 165
+
+[variants.jungle.voices.break]
+chop = """
+  1 . 2 . 3 . 4 . 5 . 6 . 7 . 8 . | 1 . 2 . 3 . 4 6 . . 6 . 7 . 8 8 |
+  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 . | 1 . 2 . 3 . 4 6 . . 6 . 7 7 7 7 |
+  1 . 2 . 3 . 1 . 2 . 6 . 7 . 4 . | 1 . 2 . 3 . 4 6 . . 6 . 7 . 3 . |
+  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 . | 1 . 2 . 3 . 4 6 . . 6 . 7 . 7 .
+"""
+pitch = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . -5 . . . . | . . . . . . . . . . . . . +2 +4 +7 |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . -5 . . . . | . . . . . . . . . . . . . . . .
+"""
+reverse = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . R . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . R .
+"""
+roll = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . 2 2 2 |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .
+"""
+mix = { send = { echo = 0 } }
+throws = { echo = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . ." }
+
+[variants.jungle.voices.break.sound]
+hash = "c568b434015668e66b3cfd95cf758e0c9278b2ff59fdc9037916f774140a11b0"
+why = "The 170 bpm Think break the renoise and supercollider takes chop (kept from their passed render 5814b0d6302b5bc1): at 165 it plays only 3% slower."
+
+# A dotted eighth, each repeat darker and a little quieter: the dub echo. Loud
+# enough to be heard over the break it rings into: on a live kit its first three
+# repeats are within 4 dB of the break between 300 Hz and 3 kHz.
+[variants.jungle.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.6
+lowpass = 3000
+highpass = 250
+level = -3
+
+[variants.jungle-supercollider]
+like = "jungle"
+title = "jungle: chopped on sixteenths at 165, in SuperCollider"
+engine = "supercollider"

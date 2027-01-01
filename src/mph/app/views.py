@@ -24,7 +24,6 @@ from typing import Any
 from urllib.parse import quote, quote_plus, urlencode
 
 from mph import retention
-from mph.app.jobs import Work
 from mph.bench import feedback, ideas, listening, projects, ratings, releases, score
 from mph.catalogue import db, provenance
 
@@ -85,7 +84,13 @@ class NavItem:
     href: str
 
 
-NAV = (NavItem("projects", "Projects", "/projects"),)  # the rest arrive with their slices
+NAV = (  # Briefs arrive with #79
+    NavItem("inbox", "Inbox", "/"),
+    NavItem("projects", "Projects", "/projects"),
+    NavItem("sounds", "Sounds", "/sounds"),
+    NavItem("ideas", "Ideas", "/ideas"),
+    NavItem("health", "Health", "/health"),
+)
 
 
 # --- long lists (REQ-APP-15) -------------------------------------------------------------
@@ -104,23 +109,37 @@ class Paging:
     following: str = ""
 
 
+def paging(total: int, number: int, href: Callable[[int], str]) -> tuple[int, Paging | None]:
+    """Which page of ``total`` items to show, ``number`` held to the pages there are, and
+    where it is among them; no paging when they fit on one page."""
+    count = max(1, -(-total // PAGE_SIZE))
+    number = min(max(number, 1), count)
+    if count == 1:
+        return number, None
+    start = (number - 1) * PAGE_SIZE
+    return number, Paging(
+        number,
+        count,
+        f"{start + 1:,} to {min(start + PAGE_SIZE, total):,} of {total:,}",
+        href(number - 1) if number > 1 else "",
+        href(number + 1) if number < count else "",
+    )
+
+
 def paged[T](
     items: Sequence[T], number: int, href: Callable[[int], str]
 ) -> tuple[tuple[T, ...], Paging | None]:
     """Page ``number`` of ``items``, or all of them when they fit on one."""
-    if len(items) <= PAGE_SIZE:
-        return tuple(items), None
-    count = -(-len(items) // PAGE_SIZE)
-    number = min(max(number, 1), count)
+    number, found = paging(len(items), number, href)
     start = (number - 1) * PAGE_SIZE
-    chunk = tuple(items[start : start + PAGE_SIZE])
-    return chunk, Paging(
-        number,
-        count,
-        f"{start + 1} to {start + len(chunk)} of {len(items)}",
-        href(number - 1) if number > 1 else "",
-        href(number + 1) if number < count else "",
-    )
+    return tuple(items[start : start + PAGE_SIZE]), found
+
+
+def newest[T](items: Sequence[T]) -> tuple[tuple[T, ...], str]:
+    """The first of a list that only backs up its view, newest first and no longer than a
+    page, and how many of them those are; no words when they are all there."""
+    said = f"The newest {PAGE_SIZE} of {len(items):,}" if len(items) > PAGE_SIZE else ""
+    return tuple(items[:PAGE_SIZE]), said
 
 
 def with_page(address: str, number: int) -> str:
@@ -227,17 +246,6 @@ def standing_of(benchmark: Mapping[str, Any]) -> Standing:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class IdeaRow:
-    id: int
-    kind: str
-    ref: str
-    title: str
-    notes: str
-    added: str  # when, as words
-    added_iso: str
-
-
 def listed(names: Sequence[str]) -> str:
     """Names as a person lists them: "a", "a and b", "a, b and c"."""
     if len(names) < 2:  # noqa: PLR2004 - one name, or none
@@ -277,22 +285,225 @@ def number(value: object) -> str:
     return "n/a" if math.isnan(value) else f"{value:.2f}".rstrip("0").rstrip(".")
 
 
-def _ideas(
-    found: Sequence[ideas.Idea], known: ideas.Known, kind: str, parent: str
-) -> tuple[IdeaRow, ...]:
-    chosen = [
-        i
-        for i in ideas.open_ideas(found, known)
-        if i.kind == kind and (not parent or i.parent == parent)
-    ]
-    return tuple(
-        IdeaRow(i.id, i.kind, i.ref, i.title, i.notes, i.created_at[:10], i.created_at)
-        for i in chosen
+def _known(listed: Sequence[Mapping[str, Any]]) -> ideas.Known:
+    return ideas.known(listed, projects.current().specced())
+
+
+# --- ideas where they would go (REQ-UX-10, REQ-FBK-08) ---------------------------------------
+
+IDEA_KINDS = {
+    ideas.PROJECT: "Project idea",
+    ideas.BENCHMARK: "Benchmark idea",
+    ideas.VARIANT: "Variant idea",
+}
+IDEA_STATUS = {  # an idea's status, as its badge says it
+    ideas.OPEN: Badge("mid", "open", "waiting to be built"),
+    ideas.BUILT: Badge("ok", "built", "its project, benchmark or take exists now"),
+    ideas.DROPPED: Badge("none", "dropped"),
+}
+ADD_IDEA = "/ideas"  # where every idea form posts
+
+
+@dataclass(frozen=True, slots=True)
+class IdeaWent:
+    """What came of adding, dropping or bringing back an idea."""
+
+    said: str = ""  # for the status area
+    kind: str = ""  # the form that was sent, when it was refused
+    parent: str = ""
+    errors: Mapping[str, str] = field(default_factory=dict)  # by field: title, notes, ref, ""
+    sent: Mapping[str, str] = field(default_factory=dict)  # what was typed, when refused
+    added: int = 0  # the idea just added
+    dropped: int = 0  # the idea just dropped, shown with Undo in its place
+
+    @property
+    def refused(self) -> bool:
+        return bool(self.errors)
+
+
+@dataclass(frozen=True, slots=True)
+class IdeaField:
+    """One thing to fill in, as ``ui.field`` draws it."""
+
+    form: str  # the form's key
+    name: str
+    label: str
+    value: str = ""
+    hint: str = ""
+    error: str = ""
+    where: str = ""
+    choices: tuple[str, ...] = ()
+    number: bool = False
+    lines: int = 1
+
+    @property
+    def key(self) -> str:
+        return f"{self.form}-{self.name}"
+
+
+@dataclass(frozen=True, slots=True)
+class IdeaForm:
+    """ "+ Project idea", "+ Benchmark idea" or "+ Variant idea", and its fields."""
+
+    kind: str
+    parent: str
+    back: str  # the view it is on, shown again once it is sent
+    title: IdeaField
+    notes: IdeaField
+    ref: IdeaField
+    error: str = ""  # what is wrong with the idea, not with one of its fields
+    refused: bool = False  # so it stays open on what was typed
+    action: str = ADD_IDEA
+
+    @property
+    def key(self) -> str:
+        return f"idea-{self.kind}"
+
+    @property
+    def summary(self) -> str:
+        return f"+ {IDEA_KINDS[self.kind]}"
+
+    @property
+    def draft(self) -> str:
+        return f"idea:{self.kind}:{self.parent}"
+
+
+def idea_form(
+    kind: str, parent: str, back: str, went: IdeaWent | None = None, suggest: str = ""
+) -> IdeaForm:
+    """The form for an idea of ``kind`` under ``parent``, as it was sent when it was
+    refused. ``suggest`` is the id mph would fill in, when it can say it before the title
+    is typed."""
+    mine = went is not None and (went.kind, went.parent) == (kind, parent) and bool(went.errors)
+    errors = went.errors if went is not None and mine else {}
+    sent = went.sent if went is not None and mine else {}
+    key = f"idea-{kind}"
+    slugged = "Lower-case words joined by hyphens. Leave it empty to make one from the title."
+    numbered = f"Like BM-DRUM-01. Leave it empty for {suggest or 'the next free one'}."
+    hint = numbered if kind == ideas.BENCHMARK else slugged
+    return IdeaForm(
+        kind,
+        parent,
+        back,
+        IdeaField(key, "title", "Title", sent.get("title", ""), error=errors.get("title", "")),
+        IdeaField(
+            key,
+            "notes",
+            "What you want, and why",
+            sent.get("notes", ""),
+            error=errors.get("notes", ""),
+            lines=3,
+        ),
+        IdeaField(key, "ref", "Id (optional)", sent.get("ref", ""), hint, errors.get("ref", "")),
+        errors.get("", ""),
+        refused=mine,
     )
 
 
-def _known(listed: Sequence[Mapping[str, Any]]) -> ideas.Known:
-    return ideas.known(listed, projects.current().specced())
+@dataclass(frozen=True, slots=True)
+class IdeaItem:
+    """An idea, as a list shows it."""
+
+    n: int
+    kind: str
+    ref: str
+    title: str
+    notes: str
+    badge: Badge
+    where: str  # "A new benchmark in Demo drums"
+    href: str  # what it became, once it is built
+    added: str  # when, in words
+    added_iso: str
+    dropped: str = ""  # when, in words
+    drop: str = ""  # the address that drops it, while it is open
+    undo: str = ""  # the address that brings it back, once it is dropped
+    just_added: bool = False
+    just_dropped: bool = False  # Undo is shown in its place
+
+
+def drop_idea_href(n: int) -> str:
+    return f"/ideas/{n}/drop"
+
+
+def undo_idea_href(n: int) -> str:
+    return f"/ideas/{n}/undo"
+
+
+def idea_items(
+    chosen: Sequence[ideas.Idea],
+    every: Sequence[ideas.Idea],
+    known: ideas.Known,
+    tz: tzinfo | None,
+    went: IdeaWent | None = None,
+    *,
+    keep: bool = False,
+) -> tuple[IdeaItem, ...]:
+    """Each idea in ``chosen``. Unless ``keep``, those that aren't open are left out, but
+    for the one just dropped, which keeps its place with Undo (REQ-APP-12)."""
+    shown = []
+    for idea in chosen:
+        status = idea.status(known)
+        just_dropped = went is not None and went.dropped == idea.id
+        if status == ideas.OPEN or keep or just_dropped:
+            shown.append(_idea_item(idea, status, every, known, tz=tz, went=went))
+    return tuple(shown)
+
+
+def _idea_item(
+    idea: ideas.Idea,
+    status: str,
+    every: Sequence[ideas.Idea],
+    known: ideas.Known,
+    *,
+    tz: tzinfo | None,
+    went: IdeaWent | None,
+) -> IdeaItem:
+    return IdeaItem(
+        idea.id,
+        idea.kind,
+        idea.ref,
+        idea.title,
+        idea.notes,
+        IDEA_STATUS[status],
+        idea_where(idea, known, every),
+        _became(idea, known) if status == ideas.BUILT else "",
+        when(idea.created_at, tz),
+        idea.created_at,
+        when(idea.dropped_at, tz) if idea.dropped_at else "",
+        drop_idea_href(idea.id) if status == ideas.OPEN else "",
+        undo_idea_href(idea.id) if status == ideas.DROPPED else "",
+        just_added=went is not None and went.added == idea.id,
+        just_dropped=went is not None and went.dropped == idea.id,
+    )
+
+
+def idea_where(idea: ideas.Idea, known: ideas.Known, every: Sequence[ideas.Idea]) -> str:
+    """Where an idea would go, as people say it."""
+    if idea.kind == ideas.PROJECT:
+        return "A new project"
+    if idea.kind == ideas.BENCHMARK:
+        return f"A new benchmark in {project_name(idea.parent, known, every)}"
+    above = (i.title for i in every if i.kind == ideas.BENCHMARK and i.ref == idea.parent)
+    title = known.titles.get(idea.parent) or next(above, "")
+    return f"A new take of {idea.parent}" + (f" {title}" if title else "")
+
+
+def _became(idea: ideas.Idea, known: ideas.Known) -> str:
+    if idea.kind == ideas.PROJECT:
+        built = idea.ref in known.built_projects
+        return project_href(idea.ref if built else ideas.slug(idea.title))
+    if idea.kind == ideas.BENCHMARK:
+        return benchmark_href(idea.ref)
+    return benchmark_href(idea.parent, idea.ref)
+
+
+def project_name(project_id: str, known: ideas.Known, every: Sequence[ideas.Idea]) -> str:
+    named = (i.title for i in every if i.kind == ideas.PROJECT and i.ref == project_id)
+    return known.projects.get(project_id) or next(named, project_id)
+
+
+def _of_kind(every: Sequence[ideas.Idea], kind: str, parent: str) -> list[ideas.Idea]:
+    return [i for i in every if i.kind == kind and (not parent or i.parent == parent)]
 
 
 # --- Projects (REQ-UX-02) --------------------------------------------------------------
@@ -314,7 +525,9 @@ class ProjectsView:
     frame: Frame
     projects: tuple[ProjectRow, ...]
     elsewhere: ProjectRow | None  # benchmarks only another branch rendered (REQ-QRY-09)
-    ideas: tuple[IdeaRow, ...]  # open project ideas
+    ideas: tuple[IdeaItem, ...]  # open project ideas
+    idea_form: IdeaForm
+    status: str = ""  # what the last action did, for the status area
 
 
 def project_href(project_id: str) -> str:
@@ -331,7 +544,7 @@ def finalize_href(benchmark_id: str, take: str = "") -> str:
     return f"{address}?take={quote(take)}" if take else address
 
 
-def projects_view(lib: Library) -> ProjectsView:
+def projects_view(lib: Library, went: IdeaWent | None = None) -> ProjectsView:
     with lib.connect() as conn:
         listed = feedback.listing(lib.renders, conn, elsewhere=True)
         found = ideas.every(conn)
@@ -370,7 +583,9 @@ def projects_view(lib: Library) -> ProjectsView:
         Frame("Projects", "projects"),
         tuple(shown),
         elsewhere,
-        _ideas(found, known, ideas.PROJECT, ""),
+        idea_items(_of_kind(found, ideas.PROJECT, ""), found, known, lib.tz, went),
+        idea_form(ideas.PROJECT, "", "/projects", went),
+        went.said if went else "",
     )
 
 
@@ -397,12 +612,16 @@ class ProjectView:
     needs: str
     spec: str
     benchmarks: tuple[BenchmarkRow, ...]
-    ideas: tuple[IdeaRow, ...]  # open benchmark ideas
+    ideas: tuple[IdeaItem, ...]  # open benchmark ideas
+    idea_form: IdeaForm
     problem: str = ""  # a score that won't load
     paging: Paging | None = None
+    status: str = ""  # what the last action did, for the status area
 
 
-def project_view(lib: Library, project_id: str, page: int = 1) -> ProjectView | None:
+def project_view(
+    lib: Library, project_id: str, page: int = 1, went: IdeaWent | None = None
+) -> ProjectView | None:
     with lib.connect() as conn:
         listed = feedback.listing(lib.renders, conn, elsewhere=True)
         found = ideas.every(conn)
@@ -413,6 +632,11 @@ def project_view(lib: Library, project_id: str, page: int = 1) -> ProjectView | 
     name = project.name if project else str(mine[0]["project"])
     here = project_href(project_id)
     rows, paging = paged(_in_bar_order(mine), page, lambda n: with_page(here, n))
+    known = _known(listed)
+    try:
+        suggest = ideas.next_benchmark_id(project_id, known, found)
+    except ideas.IdeaError:
+        suggest = ""
     return ProjectView(
         Frame(name, "projects", (Crumb("Projects", "/projects"),)),
         project_id,
@@ -421,8 +645,10 @@ def project_view(lib: Library, project_id: str, page: int = 1) -> ProjectView | 
         project.needs if project else "",
         project.spec if project else "",
         rows,
-        _ideas(found, _known(listed), ideas.BENCHMARK, project_id),
+        idea_items(_of_kind(found, ideas.BENCHMARK, project_id), found, known, lib.tz, went),
+        idea_form(ideas.BENCHMARK, project_id, with_page(here, page), went, suggest),
         paging=paging,
+        status=went.said if went else "",
     )
 
 
@@ -546,14 +772,33 @@ class Gone:
 
 
 @dataclass(frozen=True, slots=True)
+class Rendering:
+    """What renders a take from its page (``mph.app.renders``): its button, with why the last
+    render failed, or how it stands in the line (REQ-UX-08, REQ-APP-20)."""
+
+    kind: str  # its master alone, or all of it
+    action: str  # where its button posts
+    benchmark: str  # with ``take``, what a play button waits for
+    take: str
+    button: str = ""  # its words
+    hint: str = ""
+    failed: str = ""  # what came of the last one, when it failed
+    place: str = ""  # in the line, once it is asked for: "Runs now", "Next", "3rd in the line"
+    said: str = ""  # what it does there, as the Inbox says it
+    last: str = ""  # of its command's own words, while it runs
+    address: str = ""  # what its part of the page asks every second, while it waits
+    off: str = ""  # where Take off posts, while it can be taken off,
+    job: tuple[str, str] = ("", "")  # with its kind and what it is for
+    back: str = ""  # the view that Take off shows again
+
+
+@dataclass(frozen=True, slots=True)
 class Stems:
-    """Why a take's parts can't all be heard, or are an older render's, and the button that
-    renders them (REQ-UX-03, step 6)."""
+    """Why a take's parts can't all be heard, or are an older render's, and what renders them
+    (REQ-UX-03, step 6), unless this checkout can't."""
 
     said: str
-    button: str = ""  # "Render stems", or "" when this checkout can't
-    work: Work | None = None  # how it goes
-    failed: str = ""  # why the last try made none
+    rendering: Rendering | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -652,6 +897,7 @@ class TakePanel:
     history: tuple[HistoryLine, ...] = ()
     earlier: int = 0  # ratings not shown
     missing: Gone | None = None  # its audio isn't on disk: never rendered, or pruned
+    rendering: Rendering | None = None  # then, the button that renders it here
     stems: Stems | None = None
     gone: tuple[Gone, ...] = ()  # sounds that aren't on disk now
     finalize: str = ""  # where it is made into a release (REQ-UX-18), if it can be
@@ -677,9 +923,11 @@ class BenchmarkView:
     measurements: Measurements
     whole: RatingForm | None
     whole_history: tuple[HistoryLine, ...]
-    ideas: tuple[IdeaRow, ...]  # open variant ideas
+    ideas: tuple[IdeaItem, ...]  # open variant ideas
+    idea_form: IdeaForm | None  # in this checkout only: a score here takes the idea
     asked_take: str = ""  # a take asked for that the benchmark doesn't have
     status: str = ""  # what the last action did, for the status area
+    back: str = ""  # this view, with its take: what a form on it shows again
 
 
 @dataclass(frozen=True, slots=True)
@@ -699,9 +947,11 @@ def benchmark_view(
     *,
     status: str = "",
     outcomes: Mapping[str, Outcome] | None = None,
+    went: IdeaWent | None = None,
 ) -> BenchmarkView | None:
     """``outcomes`` maps a form's key (a take, "all", or "renoise" for the
-    Renoise button) to how Dean's last action there went."""
+    Renoise button) to how Dean's last action there went; ``went`` how an idea
+    form went. ``mph.app.renders`` adds the buttons that render its take."""
     with lib.connect() as conn:
         found = feedback.benchmark(lib.renders, conn, benchmark_id)
         if found is None:
@@ -715,10 +965,12 @@ def benchmark_view(
     asked = take if take and take not in names else ""
     tabs = tuple(_tab(found, t, chosen_name, quietest) for t in takes)
     chosen = next((t for t in takes if t["name"] == chosen_name), None)
-    went = outcomes or {}
-    panel = _panel(lib, found, chosen, quietest, went) if chosen else None
+    outcome = outcomes or {}
+    panel = _panel(lib, found, chosen, quietest, outcome) if chosen else None
     known = ideas.known([found])
     project_href_ = project_href(str(found["project_id"]))
+    here = benchmark_href(str(found["id"]), chosen_name)
+    variant_ideas = _of_kind(every_idea, ideas.VARIANT, str(found["id"]))
     return BenchmarkView(
         Frame(
             f"{found['id']} {found['title']}".strip(),
@@ -735,13 +987,15 @@ def benchmark_view(
         tabs,
         panel,
         _measurements(rendered),
-        _whole_form(found, rendered, went.get("all"))
+        _whole_form(found, rendered, outcome.get("all"))
         if rendered and found["in_checkout"]
         else None,
         _whole_history(found, lib.tz),
-        _ideas(every_idea, known, ideas.VARIANT, str(found["id"])),
+        idea_items(variant_ideas, every_idea, known, lib.tz, went),
+        idea_form(ideas.VARIANT, str(found["id"]), here, went) if found["in_checkout"] else None,
         asked,
-        status,
+        status or (went.said if went else ""),
+        here,
     )
 
 
@@ -869,6 +1123,21 @@ def _measurements(rendered: Sequence[Mapping[str, Any]]) -> Measurements:
     return Measurements(tuple(str(t["name"]) for t in columns), tuple(rows))
 
 
+def render_words(lib: Library, benchmark_id: str, take: str) -> tuple[str, ...]:
+    """The words after ``mph`` of the command that renders a take here: the one its page
+    shows for the terminal (REQ-UX-08, REQ-APP-20). () when there is nothing to render: the
+    take plays already, or this checkout can't render it."""
+    with lib.connect() as conn:
+        found = feedback.benchmark(lib.renders, conn, benchmark_id)
+    chosen = next((t for t in (found or {}).get("takes", ()) if t["name"] == take), None)
+    if found is None or chosen is None:
+        return ()
+    report = chosen["report"]
+    if report and report.get("on_disk", True):
+        return ()
+    return _render_words(found, chosen, again=bool(report))
+
+
 def _panel(
     lib: Library,
     bench: Mapping[str, Any],
@@ -883,7 +1152,7 @@ def _panel(
     finalize = _finalize(benchmark_id, str(take["name"])) if in_checkout and not retired else ""
     if not report:
         command = _render(bench, take)
-        said = _said("Not rendered yet.", command and "Render it in the terminal:")
+        said = _said("Not rendered yet.", command and "Render it here, or in the terminal:")
         return TakePanel(
             str(take["name"]),
             str(take["title"]),
@@ -913,7 +1182,8 @@ def _panel(
     missing = None
     if pruned:
         said = _said(
-            "Its audio was pruned to save space.", again and "Render it again in the terminal:"
+            "Its audio was pruned to save space.",
+            again and "Render it again here, or in the terminal:",
         )
         missing = Gone(RENDER, said, again)
     with lib.connect() as conn:
@@ -1032,11 +1302,18 @@ def _render(
     skipped unless something changed since (REQ-BEN-14), so making its files
     again needs ``--force-rerender``. Without ``--stems`` that takes the
     ``parts`` it has away (REQ-BEN-26)."""
+    words = _render_words(bench, take, again=again, parts=parts)
+    return " ".join(("mph", *words)) if words else ""
+
+
+def _render_words(
+    bench: Mapping[str, Any], take: Mapping[str, Any], *, again: bool = False, parts: bool = False
+) -> tuple[str, ...]:
     if not take.get("in_checkout", True) or take["state"] == feedback.RETIRED:
-        return ""
-    in_full = " --stems" if parts else ""
-    forced = " --force-rerender" if again else ""
-    return f"mph bench render {bench['id']} --variant {take['name']}{in_full}{forced}"
+        return ()
+    in_full = ("--stems",) if parts else ()
+    forced = ("--force-rerender",) if again else ()
+    return ("bench", "render", str(bench["id"]), "--variant", str(take["name"]), *in_full, *forced)
 
 
 def count(n: int, thing: str) -> str:
@@ -1248,10 +1525,11 @@ def _whole_history(bench: Mapping[str, Any], tz: tzinfo | None) -> tuple[History
 
 @dataclass(frozen=True, slots=True)
 class Hit:
-    kind: str  # "Project" or "Benchmark"
+    kind: str  # "Project", "Benchmark", "Idea" or "Sound"
     label: str
     href: str
     detail: str = ""
+    play: Playable | None = None  # a sound's
 
 
 @dataclass(frozen=True, slots=True)
@@ -1262,26 +1540,57 @@ class SearchView:
     exact: str = ""  # where an exact id leads: open it straight away
     groups: tuple[tuple[str, tuple[Hit, ...]], ...] = field(default=())
     paging: Paging | None = None
+    more_sounds: Crumb | None = None  # all the sounds that match, on Sounds
+
+
+def ideas_href(n: int = 0) -> str:
+    """The Ideas view, at one idea when ``n`` is given."""
+    return f"/ideas?idea={n}" if n else "/ideas"
+
+
+Found = tuple[str, list[tuple[int, Hit]]]  # where an exact id leads, or the hits, ranked
 
 
 def search_view(lib: Library, query: str, page: int = 1) -> SearchView:
-    """Projects and benchmarks by id or title, best first; an exact id opens
-    its page (REQ-APP-07). Sounds and ideas join with their views."""
+    """Projects, benchmarks and ideas by id or title, best first; an exact id opens
+    its page (REQ-APP-07). ``mph.app.sounds`` adds the sounds."""
     words = query.strip()
     frame = Frame(f"Search: {words}" if words else "Search")
     if not words:
         return SearchView(frame, words)
-    wanted = words.casefold()
     hits: list[tuple[int, Hit]] = []
+    for finder in (_projects_found, _benchmarks_found, lambda w: _ideas_found(lib, w)):
+        exact, found = finder(words)
+        if exact:
+            return SearchView(frame, words, exact=exact)
+        hits += found
+    ranked = [hit for _, hit in sorted(hits, key=lambda h: (h[0], h[1].label))]
+    here = f"/search?q={quote_plus(words)}"
+    shown, paging = paged(ranked, page, lambda n: with_page(here, n))
+    groups = tuple(
+        (kind, tuple(h for h in shown if h.kind == kind))
+        for kind in ("Benchmark", "Project", "Idea")
+        if any(h.kind == kind for h in shown)
+    )
+    return SearchView(frame, words, shown, groups=groups, paging=paging)
+
+
+def _projects_found(words: str) -> Found:
+    wanted, hits = words.casefold(), []
     for project in projects.current().on():
         project_id = ideas.slug(project.name)
         if wanted in (project_id, project.name.casefold()):
-            return SearchView(frame, words, exact=project_href(project_id))
+            return project_href(project_id), []
         if wanted in project.name.casefold() or wanted in project_id:
             hits.append((1, Hit("Project", project.name, project_href(project_id), project.about)))
+    return "", hits
+
+
+def _benchmarks_found(words: str) -> Found:
+    wanted, hits = words.casefold(), []
     available = score.available()
     if words.upper() in available:
-        return SearchView(frame, words, exact=benchmark_href(words.upper()))
+        return benchmark_href(words.upper()), []
     for benchmark_id in available:
         title = _title(benchmark_id)
         if wanted in benchmark_id.casefold() or wanted in title.casefold():
@@ -1289,15 +1598,22 @@ def search_view(lib: Library, query: str, page: int = 1) -> SearchView:
             hits.append(
                 (rank, Hit("Benchmark", f"{benchmark_id} {title}", benchmark_href(benchmark_id)))
             )
-    ranked = [hit for _, hit in sorted(hits, key=lambda h: (h[0], h[1].label))]
-    here = f"/search?q={quote_plus(words)}"
-    shown, paging = paged(ranked, page, lambda n: with_page(here, n))
-    groups = tuple(
-        (kind, tuple(h for h in shown if h.kind == kind))
-        for kind in ("Benchmark", "Project")
-        if any(h.kind == kind for h in shown)
-    )
-    return SearchView(frame, words, shown, groups=groups, paging=paging)
+    return "", hits
+
+
+def _ideas_found(lib: Library, words: str) -> Found:
+    wanted, hits = words.casefold(), []
+    with lib.connect() as conn:
+        every = ideas.every(conn)
+    named = [idea for idea in every if idea.ref.casefold() == wanted]
+    only = [idea for idea in named if not idea.dropped_at] or named
+    if len(only) == 1:
+        return ideas_href(only[0].id), []
+    for idea in every:
+        if wanted in idea.ref.casefold() or wanted in idea.title.casefold():
+            kind = IDEA_KINDS[idea.kind] + (", dropped" if idea.dropped_at else "")
+            hits.append((3, Hit("Idea", f"{idea.title} ({idea.ref})", ideas_href(idea.id), kind)))
+    return "", hits
 
 
 def _title(benchmark_id: str) -> str:
@@ -1311,5 +1627,5 @@ def not_found(path: str) -> Missing:
     return Missing(
         Frame("Not found"),
         f"Nothing in Booth lives at {path}.",
-        (Crumb("Projects", "/projects"),),
+        (Crumb("Inbox", "/"), Crumb("Projects", "/projects")),
     )

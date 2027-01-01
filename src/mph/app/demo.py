@@ -2,8 +2,9 @@
 library for `mph app --demo`, the tests and the pictures in the docs.
 
 ``make`` writes it into a folder it is given: two projects with scores, takes
-with reports and audio, sounds in a catalogue, ratings and ideas, and one
-benchmark only "another branch" rendered. Everything is made up, the audio
+with reports and audio, sounds in a catalogue (``demo_sounds`` adds what the
+sound views show), ratings and ideas, and one benchmark only "another branch"
+rendered. Everything is made up, the audio
 included, and lives under that folder, so the demo never reads or writes the
 real catalogue, data folder or sources. Its runner only pretends: a take's
 stems are made up like the rest, and what a release needs is stood in for
@@ -23,18 +24,19 @@ import random
 import sqlite3
 import wave
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
 
-from mph import config, jpeg
-from mph.app import demo_song, views
+from mph import config, doctor, jpeg, retention
+from mph.app import demo_song, demo_sounds, health, views
 from mph.app.demo_release import Tools
 from mph.bench import feedback, projects, releases, render, score
 from mph.bench.kit import OWN
-from mph.catalogue import db, provenance
+from mph.catalogue import db
 from mph.proc import Result, Runner
 from mph.renoise import bridge
 
@@ -67,7 +69,6 @@ ROLES = {"kick": "kick", "clap": "clap", "chh": "hat", "ohh": "hat_open", "rim":
 VELOCITY = {"X": 1.0, "x": 0.8, "o": 0.8, "g": 0.45}
 HIT = 0.5  # the peak of a sound in the demo kit, of full scale
 CLAP = (300, 1800)  # a clap's hands: samples between them, and where its tail starts
-CUT = 0.2  # seconds of the open hat that the demo's track plays, cut out in mph
 MADE = ".made-up.json"  # beside a take's report: what it was made up from, to make it again
 RENOISE = "V3.5.4"  # the version whose preferences the demo's home has
 
@@ -111,6 +112,11 @@ class Demo:
     runner: DemoRunner
     cfg: config.Config
     home: Path
+
+    def sounds(self) -> demo_sounds.Sounds:
+        """Its loops, download, song, stems, trims and moved sample."""
+        with self.lib.connect() as conn:
+            return demo_sounds.found(conn)
 
 
 # --- made-up sounds --------------------------------------------------------------------
@@ -207,39 +213,13 @@ def _sounds(root: Path, conn: sqlite3.Connection) -> dict[str, str]:
     return found
 
 
-def _cut(conn: sqlite3.Connection, data_dir: Path, digest: str) -> str:
-    """The first part of a demo sound, as `mph catalogue derive` would have cut it out."""
-    recipe = provenance.recipe("trim", {"start": 0.0, "end": CUT})
-    made = data_dir / "cut.wav"
-    data = _wav(made, _drum("ohh")[: int(CUT * RATE)], HIT)
-    cut = _add_asset(conn, data, CUT, "derivative")
-    kept = provenance.cache_path(data_dir, cut)
-    kept.parent.mkdir(parents=True, exist_ok=True)
-    made.rename(kept)
-    conn.execute(
-        "INSERT INTO recipe (id, kind, version, params_json) VALUES (?, ?, ?, ?)",
-        (recipe.id, recipe.kind.name, recipe.kind.version, json.dumps(recipe.params)),
-    )
-    conn.execute(
-        "INSERT INTO derivation (output_hash, recipe_id, inputs_json, created_at) "
-        "VALUES (?, ?, ?, ?)",
-        (cut, recipe.id, json.dumps([digest]), WHEN.format(0)),
-    )
-    return cut
-
-
-def _add_asset(conn: sqlite3.Connection, data: bytes, seconds: float, origin: str) -> str:
+def _add_sound(conn: sqlite3.Connection, rel: str, data: bytes, seconds: float) -> str:
     digest = hashlib.blake2b(data, digest_size=32).hexdigest()
     conn.execute(
         "INSERT INTO asset (hash, bytes, container, codec, sample_rate, bit_depth, channels, "
-        "duration_s, origin) VALUES (?, ?, 'wav', 'pcm_s16le', ?, 16, 1, ?, ?)",
-        (digest, len(data), RATE, seconds, origin),
+        "duration_s, origin) VALUES (?, ?, 'wav', 'pcm_s16le', ?, 16, 1, ?, 'source')",
+        (digest, len(data), RATE, seconds),
     )
-    return digest
-
-
-def _add_sound(conn: sqlite3.Connection, rel: str, data: bytes, seconds: float) -> str:
-    digest = _add_asset(conn, data, seconds, "source")
     conn.execute(
         "INSERT INTO source_file (source_id, rel_path, size, mtime_ns, asset_hash, scan_id) "
         "VALUES (?, ?, ?, 0, ?, 1)",
@@ -341,6 +321,7 @@ class Take:
     song: bool = False  # it saved a Renoise song
     older: bool = False  # what shapes the take has changed since (REQ-BEN-14)
     plugged: tuple[str, ...] = ()  # voices that play a plug-in's patch (REQ-REN-15)
+    at: str = ""  # when it was rendered, unless ``minute`` says so
 
     @property
     def synths(self) -> bool:
@@ -405,8 +386,9 @@ def _render(
     bars: int = 2,
     bpm: float = 124.0,
     seconds: float | None = None,
-) -> None:
-    """Write one take's render: its delivered file, stems and report."""
+) -> bool:
+    """Write one take's render: its delivered file, stems and report. Returns whether it
+    passes its checks."""
     render_hash = _hash(benchmark_id, take.variant)
     folder = renders / benchmark_id / render_hash
     alone = () if take.trial else voices
@@ -432,6 +414,8 @@ def _render(
         files["project"] = f"{benchmark_id}.xrns"
         parts = [_part(voice, take, bars, gain, folder) for voice in voices]
         demo_song.write(folder / files["project"], demo_song.Song(title, ARTIST, bpm, parts))
+    measured = _measurements(take)
+    passed = all(check["passed"] for check in measured)
     report = {
         "id": benchmark_id,
         "title": title,
@@ -440,15 +424,15 @@ def _render(
         "score_hash": render_hash,
         "production_rate": RATE,
         "inputs": _hash(benchmark_id, take.variant),  # until _brought_up_to_date
-        "rendered_at": WHEN.format(take.minute),
+        "rendered_at": take.at or WHEN.format(take.minute),
         "engine": take.engine,
         "tools": {"mph": "demo"},
         "checkout": {"commit": COMMIT, "branch": "main", "uncommitted": False},
         "bpm": bpm,
         "bars": bars,
         "kit": [_used(take, v, round(-1.5 * n, 1), kit) for n, v in enumerate(voices)],
-        "measurements": _measurements(take),
-        "passed": not take.failing,
+        "measurements": measured,
+        "passed": passed,
         "levels": {
             "integrated_lufs": _lufs(master),
             "true_peak_dbtp": -1.0,
@@ -465,6 +449,7 @@ def _render(
     how: dict[str, Any] = {"title": title, "take": asdict(take), "voices": voices}
     how |= {"kit": dict(kit), "bars": bars, "bpm": bpm, "seconds": seconds}
     (folder / MADE).write_text(json.dumps(how) + "\n", "utf-8")
+    return passed
 
 
 def _brought_up_to_date(cfg: config.Config, home: Path, report_file: Path) -> None:
@@ -476,16 +461,43 @@ def _brought_up_to_date(cfg: config.Config, home: Path, report_file: Path) -> No
     report_file.write_text(json.dumps(report, indent=2) + "\n", "utf-8")
 
 
-def _in_full(cfg: config.Config, home: Path, benchmark_id: str, variant: str) -> None:
-    """Makes a take up again with its stems, as `mph bench render --stems` renders one."""
-    renders = cfg.data_dir / "renders"
+def _again(
+    cfg: config.Config, home: Path, benchmark_id: str, variant: str, stems: bool, *, at: str = ""
+) -> bool:
+    """Makes a take up as `mph bench render` renders one: its master alone, or all of it.
+    Returns whether it passes its checks."""
+    renders = cfg.data_dir / retention.RENDERS
     folder = renders / benchmark_id / _hash(benchmark_id, variant)
-    how = json.loads((folder / MADE).read_text("utf-8"))
-    before, title = how.pop("take"), how.pop("title")
-    now = {"minute": AGAIN, "trial": False, "pruned": False, "older": False}
-    take = Take(**before | now | {"plugged": tuple(before["plugged"])})
-    _render(renders, benchmark_id, title, take, **how)
+    if (folder / MADE).is_file():
+        how = json.loads((folder / MADE).read_text("utf-8"))
+    else:
+        how = _first(cfg, home, benchmark_id, variant)
+    before = how.pop("take")
+    now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    changed = {"at": at or now, "trial": not stems, "pruned": False, "older": False}
+    take = Take(**before | changed | {"plugged": tuple(before["plugged"])})
+    passed = _render(renders, benchmark_id, how.pop("title"), take, **how)
     _brought_up_to_date(cfg, home, folder / "report.json")
+    return passed
+
+
+def _first(cfg: config.Config, home: Path, benchmark_id: str, variant: str) -> dict[str, Any]:
+    """What a take that was never rendered is made up from: its score, and the demo kit."""
+    found, chosen, engine = render.take(benchmark_id, variant, "auto", home)
+    with closing(db.connect(cfg.data_dir / db.FILENAME)) as conn:
+        files = conn.execute(
+            "SELECT rel_path, asset_hash FROM source_file WHERE source_id = ?", (SOURCE,)
+        )
+        there = {str(rel): str(digest) for rel, digest in files}
+    voices = [voice.name for voice in found.voices]
+    return {
+        "title": found.title,
+        "take": asdict(Take(variant, chosen.title, engine, 0.8)),
+        "voices": voices,
+        "kit": {voice: there[_sample(voice)] for voice in voices},
+        "bars": min(found.bars, 4),
+        "bpm": found.bpm,
+    }
 
 
 def _used(take: Take, voice: str, gain_db: float, kit: Mapping[str, str]) -> dict[str, Any]:
@@ -579,11 +591,20 @@ def make(
     lib, settings = made.lib, made.settings
     with lib.connect() as conn:
         kit = _sounds(root, conn)
-        cut = {"ohh": _cut(conn, lib.data_dir, kit["ohh"])}
+        more = demo_sounds.add(
+            conn,
+            kit,
+            folder=root / "sounds",
+            data_dir=lib.data_dir,
+            source=SOURCE,
+            rate=RATE,
+            wav=_wav,
+            hit=_drum,
+        )
         _more_sounds(conn, sounds)
         conn.commit()
     _drums(root / "projects" / "demo-drums", lib.renders, kit)
-    _track(root / "projects" / "demo-track", lib.renders, kit | cut)
+    _track(root / "projects" / "demo-track", lib.renders, kit | {"ohh": more.cut})
     earlier = releases.Release({"label": "Demo Records"}, to="~/Downloads")
     releases.save(lib.data_dir, "BM-DEMOY-01", earlier)  # what the next one starts with
     _elsewhere(lib.renders, kit)
@@ -596,7 +617,8 @@ def make(
                 if not json.loads(how.read_text("utf-8"))["take"]["older"]:
                     _brought_up_to_date(made.cfg, made.home, how.with_name("report.json"))
         _rate(conn, lib.renders)
-        _in_full(made.cfg, made.home, "BM-DEMO-01", "supercollider")  # since it was rated
+        again = WHEN.format(AGAIN)  # since it was rated
+        _again(made.cfg, made.home, "BM-DEMO-01", "supercollider", stems=True, at=again)
         _ideas(conn, lib.renders)
     return made
 
@@ -610,13 +632,14 @@ def opened(
     library = views.Library(root / "data" / db.FILENAME, root / "data")
     with library.connect() as conn, conn:
         conn.execute("UPDATE source SET location = ? WHERE id = ?", (str(root / "sounds"), SOURCE))
+        demo_sounds.reopened(conn, library.data_dir)
     own = {"paths": {"data_dir": str(root / "data")}, "release": {"artist": ARTIST}}
     cfg, home = config.parse(config.deep_merge(config.defaults(), own)), root / "home"
     return Demo(
         root,
         library,
         projects.Settings(examples=False, folders=(root / "projects",), root=root / "no-examples"),
-        DemoRunner(Tools(root, cfg, home, partial(_in_full, cfg, home), pace, mac)),
+        DemoRunner(Tools(root, cfg, home, partial(_again, cfg, home), pace, mac)),
         cfg,
         home,
     )
@@ -856,6 +879,41 @@ def _ideas(conn: sqlite3.Connection, renders: Path) -> None:
         },
     ):
         feedback.add_idea(conn, renders, payload)
+
+
+FINDINGS = (  # what Health shows for the demo: as on a Mac without Renoise or a Freesound key
+    doctor.Finding("data_dir", doctor.Status.OK, "the demo's own folder, made for it"),
+    doctor.Finding("projects", doctor.Status.OK, f"2 projects on: {DRUMS}, {TRACK}"),
+    doctor.Finding(
+        "component:renoise",
+        doctor.Status.FAIL,
+        "Renoise not found (renders, mixes, and songs to change by hand)",
+        "mph install renoise",
+    ),
+    doctor.Finding(
+        "component:supercollider",
+        doctor.Status.OK,
+        "SuperCollider 3.14.0 at /Applications/SuperCollider.app",
+    ),
+    doctor.Finding("component:ffmpeg", doctor.Status.OK, "ffmpeg 8.0 at /opt/homebrew/bin/ffmpeg"),
+    doctor.Finding(
+        "secret:freesound",
+        doctor.Status.WARN,
+        "Freesound: no key in the Keychain, so mph can't download sounds from it",
+        "mph secrets set freesound",
+    ),
+)
+
+
+def check(made: Demo) -> health.Check:
+    """What Health checks in the demo (REQ-UX-15): made-up findings, and the disk that the
+    demo's renders really use."""
+
+    def checked() -> tuple[doctor.Report, int, int]:
+        tidy = retention.plan(made.cfg.data_dir, made.cfg.retention)
+        return doctor.Report(FINDINGS), tidy.renders_size, tidy.size
+
+    return checked
 
 
 def size_of(root: Path) -> int:

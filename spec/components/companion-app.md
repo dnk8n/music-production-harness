@@ -58,8 +58,10 @@ to the old one are still closing.
 The app is built in four layers (ADR-0015):
 1. domain modules (`mph.catalogue`, `mph.bench`, `mph.query`) hold every
    rule: search, ratings and standings, ideas, renders, the query tools;
-2. view models (`mph.app.views`) turn domain data into what one view shows,
-   as plain data, with no HTTP and no HTML;
+2. view models (`mph.app.views`, and beside it a module for each bigger
+   group of views, such as `mph.app.sounds` and `mph.app.finalize`) turn
+   domain data into what one view shows, as plain data, with no HTTP and no
+   HTML;
 3. routes render a view model as a page or as JSON (REQ-API-01), and turn a
    form into one domain call;
 4. the browser shows the pages, and its scripts handle sound and input.
@@ -138,10 +140,12 @@ The header's search box (`/` jumps to it) finds projects, benchmarks and
 ideas by id or title, and sounds by words (REQ-CAT-05), and lists them by
 kind, best first. An exact id, such as `BM-DRUM-02`, a project's id or the
 first 8 or more characters of a sound's hash, opens that thing on Enter.
-The Sounds view keeps the full search with its filters (REQ-BRW-02).
+Ideas can share an id, since a take's is only its benchmark's own: then the
+only open one opens, and otherwise they are listed. The Sounds view keeps the
+full search with its filters (REQ-BRW-02).
 - **Why:** Dean often knows the name already, from an agent's message, and
-  one box that jumps there is the standard way. Filters stay where they
-  help: on Sounds.
+  one box that jumps there is the standard way; opening one of several would
+  hide the others. Filters stay where they help: on Sounds.
 - **Verify:** test
 
 ### REQ-APP-08: The player stays
@@ -178,7 +182,11 @@ stars, tabs and lists, Escape closes what opened. The old shortcuts stay
 the selection, `l` shows lineage, Escape stops). They never act while a
 text box has focus, never take Space or Enter from a focused control, and
 `?` lists them. A link has no use for Space, so Space plays and pauses on
-one too: on the take tab just chosen, say.
+one too: on the take tab just chosen, say. In a list of sounds, ↑ and ↓ mark
+the next or the one before and move the focus to its play button, so Space
+or Enter plays it; `a` adds the marked sound to the selection, or takes it
+out again, as its + button does; `l` opens its page at its lineage. They
+leave a slider's or a list box's arrows alone.
 - **Why:** Dean works fast from the keyboard while listening. A shortcut
   that fired while typing would play, or worse rate, by accident. Choosing
   a take with the mouse leaves its tab focused, and Space there scrolled
@@ -190,10 +198,13 @@ Buttons, badges, stars, take tabs, forms, lists, and empty, loading and
 error states are each made one way, by one template macro or one custom
 element, and look and behave the same on every view. The Components view
 shows each in each of its states, from demo data (REQ-APP-25), and the
-tests scan it (REQ-APP-09).
+tests scan it (REQ-APP-09). Its markup is whole, so that no browser has to
+mend it. A count is written one way too, as 4,102.
 - **Why:** consistency makes an interface learnable, and one implementation
   per component keeps it consistent. The Components view lets Dean judge the
-  look without reading code (spec/vision.md, goal 3).
+  look without reading code (spec/vision.md, goal 3). A browser ends a
+  paragraph where a form begins, so a button inside one lost its place in
+  the line.
 - **Verify:** test
 
 ### REQ-APP-12: Nothing is lost, and nothing moves by itself
@@ -206,40 +217,57 @@ tests scan it (REQ-APP-09).
   was pressed, the part of the page that held it has the focus, so Tab goes on
   from there.
 - A section opens or closes only when clicked, and stays as Dean left it
-  across saves, renders and reloads; one that hides a field to put right
-  opens to show it.
+  across saves, renders and reloads, however soon after the click the page is
+  left; one that hides a field to put right opens to show it.
 - Dropping something offers Undo instead of asking first (REQ-FBK-08).
 - **Why:** Dean's rule for the old page's folds (REQ-FBK-01), kept for the
   new layout: the page must never jump while Dean is listening and writing.
-  A lost note is a lost listen.
+  A lost note is a lost listen. On Dean's Mac a form opened, typed in and
+  reloaded at once came back folded over its words (2026-12-30): a browser may
+  put off the event that says a section has turned, so Booth goes by the click.
 - **Verify:** test
 
 ### REQ-APP-13: Every action says how it went
 A button that starts something shows at once that it is working and can't
 be pressed twice. On success the view shows the result in place, with a
-short message in a status area that screen readers announce. On failure it
-says what went wrong and what to do, next to where Dean acted, and keeps
-what Dean entered. A wait longer than a second shows progress.
+short message in a status area that screen readers announce, the same words
+said again included. On failure it says what went wrong and what to do, next
+to where Dean acted, and keeps what Dean entered. A wait longer than a second
+shows progress. The message stays until something else is said or another view
+opens, so a question that Booth asks by itself (REQ-APP-26) never clears it,
+and the next one takes its place with nothing moved (REQ-APP-12). When Booth
+stops answering it says so once, and says when it answers again.
 - **Why:** standard practice. A silent button reads as broken, and a form
-  that forgets its input on an error punishes the person, not the fault.
+  that forgets its input on an error punishes the person, not the fault. The
+  status area's line was emptied for a moment before each message, for screen
+  readers: the player bar dropped by a line and came up again, so a click just
+  above it was lost (WebKit on GitHub, 2026-12-30), and a page scrolled to its
+  end jumped by that line.
 - **Verify:** test
 
 ### REQ-APP-14: Any window, light or dark
 Every view works from 360 pixels wide, a phone's width, to a wide screen,
-without sideways scrolling. It follows the system's light or dark setting
-and its reduced motion setting. It works in Chrome, Firefox and Safari: it is
-tested in all three engines (REQ-APP-23), and uses only web features that are
-Baseline widely available.
+without sideways scrolling, however long a name in it is: one with nowhere
+to break, such as a sound's file or a link in a note, breaks where it must.
+A long one stays beside its buttons, or beside the mark that says how it
+went. Only a wide table scrolls, in a box of its own. Every view follows the
+system's light or dark setting and its reduced motion setting. It works in
+Chrome, Firefox and Safari: it is tested in all three engines (REQ-APP-23),
+and uses only web features that are Baseline widely available.
 - **Why:** the app is used on whatever screen is at hand, and the old page's
   dark mode and narrow layout are kept. Baseline features keep the app off
-  anything one browser alone supports.
+  anything one browser alone supports. Sample packs join a file's name with
+  underscores, which no browser breaks: on Dean's library (2026-12-30) that
+  made four views up to 96 pixels wider than a phone, where the demo's names,
+  with their spaces, had fitted.
 - **Verify:** test
 
 ### REQ-APP-15: Quick with a big library
 With five times the library Dean had on 2026-11-21 (20,000 sounds) and 100
 benchmarks of 4 takes each, every view is ready within one second on Dean's
 Mac. Lists longer than 50 items are paged by the server, the page in the
-address.
+address. One that only backs up its view (the takes waiting for an agent,
+what mph made from a sound) shows its newest 50 and says how many there are.
 - **Why:** the library grows (4,060 sounds on 2026-11-21,
   docs/reference-mac.md), and the old page drew every benchmark at once.
 - **Verify:** test (the demo library at that size, timed by
@@ -320,26 +348,49 @@ its request and isn't kept.
 ### REQ-APP-20: Renders wait in a queue
 Renders asked for in the app (REQ-RET-06, and knobs with #79) join a queue:
 one runs at a time, the others wait in order, and one that hasn't started
-can be taken off. The Inbox shows the queue, the running render's progress
-and the last failure with its error; the header shows that something is
-rendering; and views update by themselves when a render ends
-(REQ-APP-12).
+can be taken off. The queue is the line long work waits in (REQ-APP-26): a
+render runs as `mph bench render` with the take's id and variant, the command
+the take's page shows for the terminal, so it renders the take's master
+alone (REQ-BEN-26), and a take that is asked for twice waits once. A take
+whose stems are asked for (REQ-UX-03) is rendered in full instead: a render of
+its master that still waits leaves the queue. A take that is there when its
+turn comes, rendered meanwhile, isn't rendered again. The Inbox shows the
+queue and the running render's progress, and a render that failed waits there
+with its error (REQ-APP-26); the header shows that something is rendering; and
+views update by themselves when a render ends (REQ-APP-12).
 - **Why:** the old page refused a second render while one ran, so asking
   for several meant waiting by the screen (issue #31). One at a time keeps
-  the Mac usable.
+  the Mac usable, and a release and a render at once would both slow down.
+  Rendering a take's master alone once it is there would take its stems away
+  (REQ-BEN-26) and, for one that plays by chance, the performance it kept
+  (REQ-RET-08).
 - **Verify:** test
 
 ### REQ-APP-26: Long work runs beside the app
-What takes longer than a page may (finalizing a track, drawing covers, rendering a take's
-stems) runs as an `mph` command of its own, started by the app and never twice at once: the
-next one waits. The page asks every second how it goes and shows the command's own words.
-Leaving the page stops nothing. What came of it is read from the files the command leaves,
-in `data_dir/releases/` or as the take's render, so it is there after the app starts again.
-A page looks at whether the work goes on before it reads those files: work can end while a
-page is made, and what the page shows must never be older than what it says of the work.
+What takes longer than a page may (finalizing a track, drawing covers, rendering a take or
+its stems) runs as an `mph` command of its own, started by the app and never twice at once:
+the next one waits. The page asks every second how it goes and shows the command's own
+words. Leaving the page stops nothing. What came of it is read from the files the command
+leaves, in `data_dir/releases/` or as the take's render, so it is there after the app starts
+again, and a take that rendered but fails a check is rendered, though its command ends as it
+does for one that it couldn't render (REQ-CLI-03). A page looks at whether the work goes on
+before it reads those files: work can end while a page is made, and what the page shows must
+never be older than what it says of the work. While work goes on, the header of every view
+says what it is, such as "Finalizing Acid clave", and how many more wait, linking to it.
+When it ends, the app notes what it was, whether it failed and why, in
+`data_dir/booth/ended.jsonl`, and the header says that it is ready or has failed, linking to
+it, until the user opens it from there or from the Inbox, or takes it off (REQ-UX-01). Why
+is what the command said last of that work, or of what went wrong with it, and not simply
+its last words, which can be of something else. A failed one can be tried again: the same
+commands join the line once more.
 - **Why:** a release may render 38 parts and draws at full size, which takes minutes, and a
   page that hangs looks broken. The same command in a terminal does the same, so there is
-  one way to release a track.
+  one way to release a track. Dean, 2026-12-23 (#112): "As such finalization could take
+  some time, the form should be instant and a job happens in the background with
+  notification in inbox when ready." Work that takes minutes can only be left alone when
+  something says that it has ended. The page of a render that failed gave where to listen as
+  the reason, the last line of its command, until one failed on a real library (2026-12-30):
+  the demo's command had ended with the reason.
 - **Verify:** test
 
 ### REQ-APP-21: Third-party files are pinned
@@ -365,15 +416,21 @@ journey changes here first, and its test changes with it.
    again since they were rated (REQ-FBK-06), then those never rated, each
    naming its project, benchmark and take, and linking to the benchmark
    with that take chosen.
-3. It shows the renders running or waiting, with progress, and the last one
-   that failed, with its error.
-4. It counts the open ideas and doctor's problems, linking to Ideas and
+3. It shows the renders and other long work running or waiting, with
+   progress, each waiting one with "Take off".
+4. It lists the long work that ended (REQ-APP-26), newest first, until Dean
+   opens it or takes it off: a release, with "Show in Finder"; covers
+   drawn; a render, linking to its take. One that failed says why, with
+   "Try again".
+5. It counts the open ideas and doctor's problems, linking to Ideas and
    Health, and lists the unresolved takes waiting for an agent
    (REQ-QRY-12) under a heading of their own, so Dean sees what is being
    worked on.
-5. With nothing waiting, it says so.
+6. With nothing waiting, it says so.
 - **Why:** Dean comes to the app to hear what changed and rate it. The old
-  page opened on a search form, with the takes to hear inside folds.
+  page opened on a search form, with the takes to hear inside folds. Long
+  work ends while Dean is elsewhere, so the Inbox is where it says so
+  (#112).
 - **Verify:** test
 
 ### REQ-UX-02: Find a benchmark
@@ -392,9 +449,9 @@ journey changes here first, and its test changes with it.
 
 ### REQ-UX-03: Compare takes
 1. A benchmark's page shows its title, id and what to hear; a tab for each
-   take (REQ-BEN-07), with its stars and standing; and one table of every
-   take's measurements side by side, each with its value, limit and pass or
-   fail.
+   take (REQ-BEN-07), with its stars and standing, in as many rows as they
+   need; and one table of every take's measurements side by side, each with
+   its value, limit and pass or fail.
 2. Playing a take plays it from the top, at matched loudness (REQ-FBK-01).
 3. Choosing another take while one plays switches to it from the top, or at
    the same moment when "Keep the playhead" is on; the address names the
@@ -418,13 +475,15 @@ journey changes here first, and its test changes with it.
    or made. Its play button is off, and says the same when pressed. A take that
    plays by chance says to save a copy first. Coming back to Booth, to its
    window or its tab, looks again, and turns each button on once its sound is
-   there, changing nothing else (REQ-APP-12).
+   there, changing nothing else (REQ-APP-12). What goes from disk while its
+   page is open says so when it is played, and its button turns off; once it is
+   back, it plays.
 6. Where its parts are listed, a take has "Render stems" while it is a trial
    (REQ-BEN-26), "Render stems again" when what shapes it has changed since they
    were made (REQ-BEN-14) or one of them isn't on disk, and neither when they are
-   all there. It renders the take in full beside the page, which says how that
-   goes, turns the parts' buttons on when it is done, and says why when it failed
-   (REQ-APP-26).
+   all there. It renders the take in full beside the page, which shows its place
+   in the queue and how it goes (REQ-APP-20), turns the parts' buttons on when it
+   is done, and says why when it failed (REQ-APP-26).
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
   keeps one take's details on screen instead of every take's at once, and a
   measurements table compares them better than lists opened one by one.
@@ -489,9 +548,10 @@ journey changes here first, and its test changes with it.
 ### REQ-UX-08: Render on demand
 1. A take whose audio was pruned, or never made, shows Render; pressing it
    puts the render in the queue (REQ-APP-20).
-2. While it waits the take shows its place in the queue, then the render's
-   progress.
-3. When it is done the take can play; if it failed, the take shows why.
+2. While it waits the take shows its place in the queue, with "Take off",
+   then the render's progress.
+3. When it is done the take can play, without a reload; if it failed, the
+   take shows why, until it has been rendered.
 4. Playing a pruned take queues its render and plays it when it is ready
    (REQ-RET-06).
 - **Why:** with only fresh renders kept, revisiting a take must not need the
@@ -508,22 +568,32 @@ journey changes here first, and its test changes with it.
 ### REQ-UX-10: Add and drop ideas
 1. "+ Project idea" on Projects, "+ Benchmark idea" on a project's page and
    "+ Variant idea" on a benchmark's page each open a form: title, notes and
-   an optional id.
+   an optional id. What is typed is kept until it is saved or discarded
+   (REQ-APP-12).
 2. Saving with no id fills one in (REQ-FBK-08) and shows the idea where it
    would go. A typed id that is taken or malformed is refused, with the
-   reason next to the field.
+   reason next to the field, and nothing typed is lost.
 3. Drop removes an open idea and the open ideas under it, and offers Undo,
    which brings back just those.
-4. Ideas lists every idea, open, built and dropped, by project.
+4. Ideas lists every idea, open, built and dropped, by project, each
+   built one linking to what it became; the header's search finds an idea
+   by its id or title (REQ-APP-07).
 - **Why:** ideas come while listening, and the page is where Dean is then
   (REQ-FBK-08).
 - **Verify:** test
 
 ### REQ-UX-11: Search the catalogue
 1. On Sounds, Dean searches by words and filters (role, BPM, key, form,
-   length, loudness), and the address holds the search.
-2. Each hit shows its name, pack, labels, why it matched and a play button;
-   ↑ and ↓ move through the hits, and Space plays the one marked.
+   length and loudness, each of those two from and to), and the address
+   holds the search. With nothing asked, it lists every sound by its folder
+   and name. A filter that can't be read, such as the key "purple", is named
+   beside its field, which keeps what was typed, and nothing is searched
+   (REQ-APP-13).
+2. Each hit shows its name, its folders (with its pack) or the site it was
+   fetched from, its labels, why it matched, its licence and a play button;
+   ↑ and ↓ move through the hits, and Space plays the one marked. A hit whose
+   file isn't where the catalogue last saw it says so, its play button off,
+   with the scan that finds it again (REQ-UX-03).
 3. Long results come in pages.
 4. With no catalogue yet, Sounds says to run `mph catalogue scan`.
 - **Why:** choosing samples is done by ear (REQ-BRW-02), quickly.
@@ -531,40 +601,74 @@ journey changes here first, and its test changes with it.
 
 ### REQ-UX-12: Layer a selection
 1. Dean adds hits to the selection, with + or `a`. It shows beside the
-   results on every Sounds view, and outlasts a reload.
+   list on Sounds, on a sound's page and on Made by mph, and outlasts a
+   reload. A sound's + is pressed while it is in the selection, and pressing
+   it again takes it out. However many sounds it holds, they scroll under
+   its buttons, which stay in sight.
 2. "Play in order" plays them one after another. "Play together" starts
    them at once from a common start, each at its own level, looping if
-   asked.
+   asked. The player bar says what plays, and its button pauses and plays
+   them all. A sound that has gone from disk since it was added is named: in
+   order, the next one plays instead, and together, none does.
 3. Stop stops them all, and Clear empties the selection.
 - **Why:** layering candidates is how to hear whether they fit
-  (REQ-BRW-02).
+  (REQ-BRW-02). A sound's page and Made by mph are where a sound mph made
+  is found, since a search lists only what the library has. With nine
+  sounds, "Play in order" was behind the player bar.
 - **Verify:** test
 
 ### REQ-UX-13: Trace a sound
 1. A sound's page shows its files, its labels and where each came from, its
-   analysis, licence and stashes, and the renders that used it, linking to
-   their takes.
-2. Its lineage tree has a play button on every step back to the source.
-3. One that was edited in mph can be marked there as the user's to share, or
-   have its mark taken back (REQ-CAT-13).
+   analysis, what the file says about itself (REQ-CAT-12), licence and
+   stashes, and the renders that used it, linking to their takes: a row for
+   each take, newest first, with how many of its renders used the sound. It
+   is the `sound` answer of `mph catalogue sound` and the query channel
+   (REQ-CAT-09), laid out. The licence is the one a render records, which
+   for a sound mph made is that of the file it came from (REQ-TRK-05), and
+   the page says what it allows: free to share; fine in a track, though not
+   by itself, as a sample pack's is; or not for a release (REQ-REL-03).
+2. Its lineage tree has a play button on every step back to the source, and
+   the sounds mph made from it are listed below it.
+3. A sound that isn't on disk says so, its play button off, with the command
+   that makes it again: a scan for a sample that moved, a refresh for a
+   sound mph downloaded or made (REQ-UX-03).
+4. One that was edited in mph can be marked there as the user's to share,
+   once they agree to the terms, or have its mark taken back (REQ-CAT-13).
 - **Why:** where a sound came from decides its licence, and so whether a
-  track can be marked `licence:clear` (REQ-MST-04); the renders that used
-  it say where it has been heard.
+  track can be marked `licence:clear` (REQ-MST-04) or released at all; the
+  renders that used it say where it has been heard. A take is rendered many
+  times, so a row for each render would bury the takes. The page shows all
+  there is to go by when a person judges whether an edit made a sound their
+  own: what it was made from, what was done to it, and how both sound.
 - **Verify:** test
 
 ### REQ-UX-14: See what mph made
-1. Made by mph lists every derivative, newest first, with its recipe, length
-   and the stashes keeping it, each playable and linking to its sound page.
-- **Why:** the old page's tab for it didn't open (#63).
+1. Made by mph lists every derivative, newest first, with its recipe, what
+   it was made from, its length, when it was made and the stashes keeping
+   it, each playable and linking to its sound page. A recipe's settings show
+   as they were given: a number as a number, and a word, such as the Demucs
+   model or the part of a song, as a word.
+2. One that isn't on disk, because the cache was emptied and no stash keeps
+   it, says so, its play button off, with `mph catalogue refresh`, which
+   makes it again (REQ-CAT-06).
+- **Why:** the old page's tab for it didn't open (#63): it wrote every
+  setting as a number, and a song's stems are named by words. A purged cache
+  is normal (REQ-CAT-06), so a sound that is gone is a state to show, not a
+  fault.
 - **Verify:** test
 
 ### REQ-UX-15: Check health
 1. Health shows doctor's findings, each problem with its fix as a command to
    copy; the config files in use and the data folder; and the disk renders
    use with what `mph prune` would free (REQ-RET-07).
-2. It changes nothing: fixes run in the terminal.
+2. The doctor checks beside the page, from when the app starts: the page
+   opens at once with the last check and when it was made, says while it
+   checks, and "Check again" checks anew.
+3. It changes nothing: fixes run in the terminal.
 - **Why:** Dean sees whether mph is ready without opening the terminal; the
-  page stays read-only, as `mph doctor` is.
+  page stays read-only, as `mph doctor` is. The doctor starts each tool to
+  see that it works, which takes seconds, and a view must be ready within
+  one (REQ-APP-15).
 - **Verify:** test
 
 ### REQ-UX-16: Write a brief
@@ -697,11 +801,12 @@ API), its capability, its arguments and its outcome.
 - **Verify:** test
 
 ### REQ-API-04: Dean's judgements stay Dean's
-No API call, with any capability turned on, can rate a take, resolve one, or
-add or drop an idea. Those are saved only from the app's own pages
-(REQ-APP-17).
+No API call, with any capability turned on, can rate a take, resolve one, add
+or drop an idea, or mark a sound as Dean's to share (REQ-CAT-13). Those are
+saved only from the app's own pages (REQ-APP-17).
 - **Why:** ratings are Dean's ear, the human gate every change passes
-  (ADR-0006). An agent must never be able to rate its own work.
+  (ADR-0006). An agent must never be able to rate its own work, or agree to
+  terms for Dean.
 - **Verify:** test
 
 ## Tests
@@ -801,23 +906,30 @@ The slice that replaces the old page also:
 
 ## Built so far
 
-Slice 1 of issue #31 (in order: 1 the frame with Projects, Project and
+Slices 1 to 3 of issue #31 (in order: 1 the frame with Projects, Project and
 Benchmark; 2 Sounds, Sound and Made by mph; 3 Inbox, Ideas, Health and the
 render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
 - `mph app` (REQ-APP-01), `--demo` (REQ-APP-25), and the `[app]` settings
-  `port` and `decode_cache_mb` (REQ-CFG-09). Until the Inbox comes, `/`
-  opens Projects, and the main navigation lists only Projects; `mph
-  catalogue browse` and `mph bench serve` still open the old page.
+  `port` and `decode_cache_mb` (REQ-CFG-09). `/` opens the Inbox, and the
+  main navigation lists the Inbox, Projects, Sounds, Ideas and Health; `mph
+  catalogue browse` and `mph bench serve` still open the old page, whose
+  made list now shows a stem's settings as words (#63).
 - The frame (REQ-APP-05, REQ-APP-06, REQ-APP-08), the search box over
-  projects and benchmarks (REQ-APP-07; ideas and sounds join with their
-  views), the Components view (REQ-APP-11), and the Projects, Project and
-  Benchmark views with paging (REQ-APP-15).
+  projects, benchmarks, ideas and sounds, where the start of a sound's hash
+  opens its page (REQ-APP-07), the Components view (REQ-APP-11), and the
+  Inbox, Projects, Project, Benchmark, Sounds, Sound, Made by mph, Ideas and
+  Health views with paging (REQ-APP-15). The demo library has a sound of
+  every kind the sound views show: found, fetched, made, kept in a stash,
+  emptied from the cache, and moved (REQ-APP-25).
+- The line of long work (REQ-APP-20, REQ-APP-26): a take's render asked for
+  from its page, alone or with its stems, Finalize's work, the header's line
+  on every view, and what ended, kept in `data_dir/booth/ended.jsonl` until
+  it is opened. The doctor checks beside the app from when it starts
+  (REQ-UX-15).
 - Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
   htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
-- Journeys REQ-UX-02 to REQ-UX-06, REQ-UX-09 and REQ-UX-18 (Finalize, with
-  REQ-APP-26, out of its turn at Dean's word, 2026-12-23), each with its
-  end-to-end test; REQ-UX-07 waits for the Inbox, and REQ-UX-08 for the
-  render queue (REQ-APP-20).
+- Journeys REQ-UX-01 to REQ-UX-15 and REQ-UX-18 (Finalize, with REQ-APP-26,
+  out of its turn at Dean's word, 2026-12-23), each with its end-to-end test.
 - The tests of REQ-APP-22 to REQ-APP-24, and the CI job that runs the
   browser tests.
 

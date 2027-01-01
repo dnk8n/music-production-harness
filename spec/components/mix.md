@@ -138,15 +138,20 @@ the mix would be missing.
 In Renoise the mix is built the Renoise way, with send tracks, native
 effect devices and automation in the patterns (REQ-REN-10). Its stems are
 rendered dry too, with the strips, sends and master devices switched off.
-Renoise builds a mix for arranged tracks first (REQ-BEN-07); a benchmark
-with a mix renders in SuperCollider until its Renoise take is built (#50).
+Renoise builds a benchmark's mix as it builds an arranged track's, as long
+as the mix uses only what REQ-REN-10 builds: delay and reverb sends, throws,
+and filters and levels that move. A benchmark whose mix needs more renders
+in SuperCollider until #30 and #50 build it (REQ-BEN-07).
 - **Why:** measuring the dry voices keeps every existing check meaningful.
   One pass for stems and master, instead of a separate bypass render and a
   full second render, keeps an 8-minute track within the Mac's disk (about
   9 GB free on 2026-11-14), and the master is what the determinism check
   needs. On 2026-11-14 a test mix with one echo at 96 kHz used up
   SuperCollider's default 8 MB: most notes never started, the render still
-  "succeeded", and only the timing check noticed.
+  "succeeded", and only the timing check noticed. A benchmark's mix waited
+  for its Renoise take until BM-DRUM-09's jungle takes (Dean's idea 15)
+  needed an echo in both engines, and a benchmark's echo and filters are the
+  same Renoise devices as a track's.
 - **Verify:** test, measure
 
 ### REQ-MIX-05: A take's sound against a target's

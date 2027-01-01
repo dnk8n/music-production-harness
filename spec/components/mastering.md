@@ -97,9 +97,10 @@ mastered take that leaves mph (`~/Documents` unless `--to` names a folder):
    named (REQ-REL-11), it takes only a render in full, and makes one when there is
    none. Stems go with a whole release of mph's own render, so they are refused
    with `--audio-only` and `--own`.
-2. It stops, and names them, when any of the take's checks fail (REQ-MST-03). A
-   trial has passed those that its master can answer. Those that only a stem can
-   (each hit's time and level, what a duck does) aren't asked for, and mph says so.
+2. It stops, and says why, when the take can't be rendered, or names the checks that
+   the take fails (REQ-MST-03). A trial has passed those that its master can answer.
+   Those that only a stem can (each hit's time and level, what a duck does) aren't
+   asked for, and mph says so.
 3. It tags the delivered AIFF (REQ-MST-12), reads it back, and stops unless its
    sound is the render's, byte for byte.
 4. It saves what its list says of the take's bundle (REQ-FBK-09, REQ-REL-11), with that
@@ -123,7 +124,9 @@ track), and is refused by name.
   rendered except when applicable at the right time". So a track that has just been heard
   is delivered without another render. What a listener or a club would hear wrong is
   measured on the master (REQ-MST-03); the checks on stems are there to find mistakes in a
-  score or in mph, and `mph bench render --stems` still makes them.
+  score or in mph, and `mph bench render --stems` still makes them. Booth shows what the
+  command says last of the release (REQ-APP-26), so that has the reason in it: with Renoise
+  open, "it didn't render" alone would leave Dean without the thing to do.
 - **Verify:** test
 
 ### REQ-MST-03: What every master is checked for

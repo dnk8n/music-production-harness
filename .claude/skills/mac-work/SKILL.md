@@ -84,6 +84,9 @@ from the thread".
   2026-12-13 the free remix took about 3 minutes from the clone to the file
   in Documents, Python's packages included.
 - The Lua tests need `luajit` (`brew install luajit`).
+- An analysis that dies with `BrokenProcessPool` or a segmentation fault, in a worktree of
+  a commit from before 2026-12-30, has a damaged install (REQ-CAT-04 says why). Run
+  `find .venv -name '*.nb[ic]' -delete` in it: the next run compiles them again.
 - With rtk on the Mac, a Remote Control session in the checkout reads short
   test, lint and `git status` output (REQ-PRC-09). Dean chose to try it in
   cloud threads first (2026-12-26), so it waits until their numbers show it
@@ -118,6 +121,12 @@ from the thread".
   releases left on the Mac, as second names of the files they are where the disk can. `mph
   cover ID --offer` opens a pull request from Dean's GitHub login, so only when Dean asked
   for it.
+- Dean's own projects folder (`[projects] folders` in the config) can hold a copy of an
+  example project, and a score there hides the branch's score with the same id
+  (REQ-PRJ-03, #131). On 2026-12-30 that hid two new takes of BM-DRUM-09: "has no variant".
+  To render or hear the branch's scores with Dean's library, pass `--config` a copy of
+  Dean's config without its `[projects]` part, kept in a scratch folder, and leave
+  Dean's folder alone.
 - Two scripts measure Renoise masters, with Renoise closed and this code's bridge
   installed: `scripts/renoise_master.py BM-ID` finds the Bus Compressor's threshold
   and the Maximizer's boost in one run, and prints the lines for `[master]`
@@ -152,6 +161,8 @@ from the thread".
   it's on the charger with an external display, and sleep pauses the render.
   `caffeinate` stops only idle sleep. So ask Dean to leave the lid open, on
   the charger for a long run, and run the render under `caffeinate -dims`.
+  Booth's browser tests need the lid open too: with it closed, Chrome plays
+  nothing and pages time out, which says nothing of the code (2026-12-30).
   When a take runs long, check `pmset -g log | grep -E ' (Sleep|Wake) '` to
   see whether the Mac slept (2026-12-12).
 - `uv run mph match analyse|check|run FILE` fits a synth to a recording

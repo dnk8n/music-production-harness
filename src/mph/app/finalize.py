@@ -61,7 +61,6 @@ COVERS, RELEASE, OFFER = "covers", "release", "offer"  # the long work there is
 IN_USE = "in-use"  # the name of the artwork in use, among the covers' addresses
 SHOWS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})  # what every browser can show
 PICTURES = ".jpg"  # a command's words that end like this are a cover, which the page shows
-FAILED = ("not delivered: ", "not offered: ")  # how a command starts to say why
 WIDE = 85  # letters of a text that fit on a line of its box, about
 ROWS = (6, 40)  # the fewest and the most lines it shows before it scrolls
 
@@ -510,7 +509,7 @@ def picture(desk: Desk, track: Score, name: str) -> Path | None:
     if name == IN_USE:
         return own_picture(desk.cfg, track.id)
     there = covers.drawn(data_dir, track.id)
-    if name.isdigit() and int(name) in there:
+    if name.isdecimal() and int(name) in there:
         return there[int(name)]
     picked = releases.load(data_dir, track.id).drawn
     full = releases.folder(data_dir, track.id) / covers.FULL
@@ -593,10 +592,8 @@ def _work(desk: Desk, track: Score, variant: str, kind: str) -> Work | None:
 
 def _failed(desk: Desk, key: Key) -> str:
     """Why the last work of a kind failed, in its command's own last words."""
-    ended = desk.jobs.look(key)
-    if ended is None or not ended.ended or not ended.failed:
-        return ""
-    return (ended.last or "it stopped").removeprefix(FAILED[0]).removeprefix(FAILED[1])
+    last = desk.jobs.look(key)
+    return last.why if last is not None else ""
 
 
 def _result(desk: Desk, found: Known) -> Result | None:

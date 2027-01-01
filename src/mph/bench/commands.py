@@ -278,6 +278,8 @@ def print_report(report: dict[str, Any]) -> None:
     print(f"{report['id']} {report['title']} [{variant}]: {verdict}   score {report['score_hash']}")
     for entry in report["kit"]:
         print(f"  sound  {entry['voice']:<7} {entry['sound']}  ({entry['why']})")
+    if missed := [str(entry["voice"]) for entry in report["kit"] if entry.get("stands_in")]:
+        print(f"  ! not the sound the score picks, as said above: {', '.join(missed)}")
     for check in report["measurements"]:
         mark = "✓" if check["passed"] else "✗"
         note = f"  [{check['note']}]" if check["note"] else ""
@@ -339,6 +341,7 @@ class Done:
     made: int = 0
     failed: int = 0  # not made, or made and failing a check
     skipped: int = 0
+    why: str = ""  # what stopped the last one that wasn't made
 
 
 def render_jobs(
@@ -413,7 +416,7 @@ def _render_jobs(
                 )
             except (score.ScoreError, kit.KitError, sc.RenderError, bridge.BridgeError) as exc:
                 print(f"{benchmark_id} [{variant or 'first take'}]: {exc}", file=sys.stderr)
-                done.failed += 1
+                done.failed, done.why = done.failed + 1, str(exc)
                 continue
             print_report(outcome.report)
             print(f"  files  {outcome.folder}   (made in {outcome.report['engine']})")

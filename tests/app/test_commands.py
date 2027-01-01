@@ -12,10 +12,12 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from mph import cli, config
+from mph import cli, config, secrets
 from mph.app import commands, demo, server
 from mph.bench import projects
+from mph.components import Context
 from mph.config import App, Config
+from mph.platform_info import Host
 from mph.proc import SubprocessRunner
 from tests.app import live
 from tests.fakes import FakeRunner
@@ -160,8 +162,13 @@ def test_demo_serves_a_made_up_library_and_removes_it_after(
     assert not (tmp_path / "data").exists()  # the real data folder isn't touched
 
 
-def test_the_command_line_reaches_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("system", ["Darwin", "Linux"])
+def test_the_command_line_reaches_the_app(
+    system: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     asked: dict[str, object] = {}
+    host = Host(system, "arm64", tmp_path)
+    monkeypatch.setattr(cli, "current_host", lambda: host)
 
     def fake_app(cfg: Config, runner: object, **kw: object) -> int:
         asked.update(kw)
@@ -171,6 +178,10 @@ def test_the_command_line_reaches_the_app(monkeypatch: pytest.MonkeyPatch) -> No
     argv = ["app", "/benchmarks/BM-DEMO-01", "--port", "9000", "--no-open", "--demo"]
     assert cli.main(argv) == 0
     assert isinstance(asked.pop("slow"), SubprocessRunner)  # for long work (REQ-APP-26)
+    checked = asked.pop("ctx")
+    assert isinstance(checked, Context) and checked.host is host  # Health's check (REQ-UX-15)
+    store = asked.pop("store")  # the Keychain, which is on macOS only
+    assert isinstance(store, secrets.KeychainStore) if system == "Darwin" else store is None
     assert asked == {
         "view": "/benchmarks/BM-DEMO-01",
         "port": 9000,

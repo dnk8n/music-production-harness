@@ -21,7 +21,7 @@ from starlette.testclient import TestClient
 from mph import aiff, jpeg, m3u
 from mph.app import demo, server
 from mph.app.demo_release import NO_FFMPEG, OUTSIDE, PULL, SIDE, Tools, picture
-from mph.app.jobs import Jobs, Key, Progress, Step
+from mph.app.jobs import About, Jobs, Key, Progress, Step
 from mph.bench import covers, delivery, releases
 from mph.catalogue import shares
 from mph.proc import Result
@@ -179,7 +179,8 @@ def test_the_form_starts_with_what_mph_knows_and_says_where_from(desk: Desk) -> 
 def test_the_text_for_its_page_is_there_to_read_first(desk: Desk) -> None:
     text = desk.form()["text"]
     assert text.startswith("A made-up 16-bar track, and the two blocks cut from it.\n\nHouse, ")
-    assert '- Kick: "demo kick" from Demo Kit, kick' in text.splitlines()
+    # its labels: its folder's role, and analysis's form (the demo's kit is analysed)
+    assert '- Kick: "demo kick" from Demo Kit, kick one-shot' in text.splitlines()
     desk.take = "supercollider"  # a take with no render yet has no sounds to credit
     assert "Kick" not in desk.form()["text"]
     assert "Its sounds are credited here once it is rendered." in words(desk.page())
@@ -570,7 +571,8 @@ def test_six_covers_are_drawn_and_each_is_shown_when_it_is_there(
     assert "The covers are drawn." in whole.text and "Draw six more" in whole.text
     assert 'value="covers:6"' in whole.text  # the next six
     assert "fetches Setart" not in whole.text  # it is here now
-    assert desk.client.get(f"{ADDRESS}/covers/9").status_code == 404
+    for other in ("9", "²", "nine"):  # not drawn, a digit that isn't a number, and a word
+        assert desk.client.get(f"{ADDRESS}/covers/{other}").status_code == 404
 
 
 @pytest.mark.req("REQ-REL-07")
@@ -895,7 +897,7 @@ def test_a_release_that_cant_be_made_says_why(desk: Desk, tmp_path: Path) -> Non
     done = desk.finalized(cover_from="none", to=str(tmp_path / "elsewhere"))
     assert done.failed and not (tmp_path / "elsewhere").exists()
     assert "Not finalized: the demo saves only in its own folder" in words(desk.page())
-    assert done.last == OUTSIDE
+    assert f"not delivered: {done.last}" == OUTSIDE
     desk.take = "supercollider"  # never rendered
     assert desk.finalized(cover_from="none", to="~/Music").failed
     whole = desk.client.get(f"{ADDRESS}/progress/release")
@@ -967,8 +969,8 @@ def test_work_that_ended_at_once_says_how_it_went(
 ) -> None:
     start = Jobs.start
 
-    def and_wait(jobs: Jobs, key: Key, steps: Sequence[Step]) -> bool:
-        started = start(jobs, key, steps)
+    def and_wait(jobs: Jobs, key: Key, steps: Sequence[Step], about: About | None = None) -> bool:
+        started = start(jobs, key, steps, about)
         desk.ended(key[0])
         return started
 

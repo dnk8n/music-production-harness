@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from mph.bench import credits
+from mph.bench import credits, kit
 from mph.bench.credits import Instrument, Recording
 from mph.bench.played import File
 from tests.bench.test_render import add_sample, conn
@@ -146,6 +146,26 @@ def test_a_sound_is_said_in_words_with_what_mph_made_of_it(conn: sqlite3.Connect
     )
     assert credits.said(conn, played_as(song)).startswith('"A choir" by Maker, Freesound')
     assert credits.said(None, played_as(line)) == '"x", unknown'  # no catalogue to ask
+
+
+@pytest.mark.req("REQ-TRK-05")
+@pytest.mark.req("REQ-MST-04")
+def test_a_report_has_the_licence_of_the_file_that_a_credit_names(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    """A trim was listed as unknown, so a take that played one of a free recording was marked
+    as private."""
+    choir = fetched(conn, "a" * 64, "7", "A choir")
+    part = {"model": "htdemucs_ft", "part": "vocals"}
+    voices = made_from(conn, "b" * 64, choir, recipe="stems", params=part)
+    line = made_from(conn, "c" * 64, voices, params={"start": 1.5, "end": 3})
+    loop = add_sample(conn, tmp_path / "lib", "Loop.wav", [], licence="commercial-pack")
+    cut = made_from(conn, "d" * 64, loop)
+    for made, licence, came_from in ((line, "cc0", choir), (cut, "commercial-pack", loop)):
+        assert kit.licensed(conn, made) == (licence, came_from)
+        assert credits.in_catalogue(conn, made)[0].licence == kit.licence_of(conn, made) == licence
+    gone = made_from(conn, "e" * 64, "f" * 64)  # what it was made from left the catalogue
+    assert kit.licensed(conn, gone) == ("unknown", "f" * 64)
 
 
 @pytest.mark.req("REQ-REL-03")

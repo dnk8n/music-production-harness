@@ -72,7 +72,9 @@ uv run mph catalogue share                 # everything you marked, or put into 
 ```
 
 The mark holds for that one sound, not for what it was made from or what is made from
-it, and `--take-back` ends it.
+it, and `--take-back` ends it. In Booth, open the sound under **Sounds**, **Made by mph**:
+its page plays every step back to the file it began with, and **Mine to share** there
+shows the same terms and marks it.
 
 ```sh
 uv run mph catalogue purge-cache    # delete cached derivatives; stashes stay

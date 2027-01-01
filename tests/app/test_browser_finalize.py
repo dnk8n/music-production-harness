@@ -75,6 +75,20 @@ def test_the_form_is_saved_without_the_pages_script_too(engine: Browser, served:
     context.close()
 
 
+@pytest.mark.req("REQ-APP-26")
+def test_opening_the_covers_from_the_header_takes_them_off_it_on_their_own_page(
+    form: Page,
+) -> None:
+    form.get_by_label("Draw one from the track").check()
+    press(form, "Draw six covers")
+    header = form.locator("#work")
+    ready = header.get_by_role("link", name=re.compile("^The covers for .* are drawn$"))
+    expect(ready).to_be_visible(timeout=SOON)
+    ready.click()
+    expect(form).to_have_url(re.compile(r"#finalize-cover$"))
+    expect(header).to_have_text("")
+
+
 @pytest.mark.req("REQ-APP-12")
 def test_what_is_filled_in_is_kept_until_it_is_saved_or_discarded(
     form: Page, served: Served
@@ -234,32 +248,32 @@ def test_covers_appear_while_the_user_types_and_picks(
 def test_booth_that_doesnt_answer_is_said_once(
     form: Page, held: threading.Semaphore, console: Console
 ) -> None:
-    console.allow(r"finalize/progress/covers|net::ERR_FAILED")
+    console.allow(r"finalize/progress/covers|/work: |net::ERR_FAILED")
     console.allow(r"Failed to fetch|NetworkError when attempting|Load failed")  # each browser's
     form.get_by_label("Draw one from the track").check()
-    form.evaluate(
-        """() => { window.told = []; const status = document.getElementById('status');
-                   new MutationObserver(() => status.textContent && told.push(status.textContent))
-                     .observe(status, {childList: true}); }"""
-    )
+    told = browser.listen(form)
     gone: list[Route] = []
 
     def refuse(route: Route) -> None:
         gone.append(route)
         route.abort()
 
-    form.route(re.compile("/progress/"), refuse)
+    asked = re.compile(r"/progress/|/work$")  # what the page asks by itself: the header's line too
+    form.route(asked, refuse)
     press(form, "Draw six covers")
     for _ in range(300):
-        if len(gone) > 2:
+        if len([r for r in gone if "/progress/" in r.request.url]) > 2:
             break
         form.wait_for_timeout(20)
-    form.unroute(re.compile("/progress/"))
-    held.release(10)  # it answers again, and the page goes on where it was
+    form.unroute(asked)
+    expect(said(form)).to_have_text("Booth is answering again.", timeout=SOON)
+    held.release(10)  # and the page goes on where it was
     expect(said(form)).to_have_text("The covers are drawn.", timeout=SOON)
-    assert form.evaluate("told") == [
+    expect(said(form).locator("[aria-hidden]")).to_have_count(0)
+    assert [one.announced for one in told() if one.announced] == [
         "Drawing six covers.",
         "Booth isn't answering. Is `mph app` still running in the terminal?",
+        "Booth is answering again.",
         "The covers are drawn.",
     ]
 

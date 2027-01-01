@@ -111,7 +111,7 @@ def _write(method: str, path: str, headers: Mapping[str, str], port: int) -> Ref
             f"A program can change things only through Booth's API, under {API}.",
         )
     length = headers.get("content-length")
-    if length is not None and (not length.isdigit() or int(length) > most(path)):
+    if length is not None and (not length.isdecimal() or int(length) > most(path)):
         return too_big(path)
     return None
 

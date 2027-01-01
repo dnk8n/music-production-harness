@@ -74,6 +74,29 @@ def copied(page: Page) -> str:
     return str(page.evaluate("navigator.clipboard.readText()"))
 
 
+@dataclass(frozen=True)
+class Said:
+    """What the status area held after one change of it (REQ-APP-13)."""
+
+    announced: str  # what a screen reader finds
+    shown: str  # what the eye sees
+    height: int  # of the bar at the bottom of the window, which it is the top of
+
+
+def listen(page: Page) -> Callable[[], list[Said]]:
+    """Keeps what the status area says from now on, for the call it returns."""
+    page.evaluate(
+        """() => { const status = document.getElementById('status');
+                   const words = (nodes) => nodes.map((one) => one.textContent).join('').trim();
+                   window.said = [];
+                   new MutationObserver(() => window.said.push({
+                     announced: words([...status.childNodes].filter((one) => !one.ariaHidden)),
+                     shown: words([status]), height: status.parentElement.offsetHeight,
+                   })).observe(status, {childList: true, characterData: true, subtree: true}); }"""
+    )
+    return lambda: [Said(**one) for one in page.evaluate("window.said")]
+
+
 @dataclass
 class Console:
     """What a page logged that it shouldn't have (REQ-APP-24): errors and

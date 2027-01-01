@@ -178,6 +178,17 @@ def test_a_take_that_fails_a_check_stays_here(
 
 
 @pytest.mark.req("REQ-MST-02")
+def test_a_take_that_doesnt_render_says_why_in_the_same_breath(
+    tmp_path: Path, music: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Booth shows what the command says last of the release, and no more (REQ-APP-26)."""
+    assert deliver(tmp_path, ID, fake=FakeRunner()) == 1  # with no SuperCollider here
+    said = capsys.readouterr().err
+    why = "SuperCollider isn't installed: run `mph install supercollider`"
+    assert f"not delivered: {ID} [supercollider] didn't render: {why}" in said
+
+
+@pytest.mark.req("REQ-MST-02")
 def test_only_a_mastered_track_is_handed_over(
     tmp_path: Path, music: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

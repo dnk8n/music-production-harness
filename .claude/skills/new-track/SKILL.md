@@ -80,10 +80,12 @@ has every field and every way to steer.
 of its sections, the kick and the bass, the other parts and their roles, typical
 sounds and how they move, the mix (what sits where, sends, what ducks) and how loud
 it is mastered. Use more than one source, and prefer producers' own words and
-bar-by-bar studies of real tracks.
+bar-by-bar studies of real tracks, back to the records that started the style.
 [docs/research/forms-and-lines.md](../../../docs/research/forms-and-lines.md) is an
-example, and its first section holds for most club music. Write what you found, with
-the sources, into the project's `README.md` under "What the genre asks", and say
+example, and its first section holds for most club music;
+[docs/research/rave-production.md](../../../docs/research/rave-production.md) is one for
+rave, with what jungle, hardcore, bleep and early tech house need. Write what you found,
+with the sources, into the project's `README.md` under "What the genre asks", and say
 there which of mph's defaults it overrides and why. Then:
 
 ```sh
@@ -184,6 +186,11 @@ kick's, straight, where REQ-BEN-22's leaves strong beats open); say so in the pa
   says when each thing is heard and which requirement writes it: a synth's knobs
   turning (REQ-BEN-24), words thrown into an echo (REQ-MIX-07), a chorus and a strip's
   width (REQ-MIX-08), a phaser, a drive and an echo that bends (REQ-MIX-06).
+- `examples/projects/rave-roots/`: breaks, sub bass and sampled chords, written by hand,
+  with its rules in `spec/tracks/rave-roots.md`. A live break cut to pads and played
+  again, whole or in pieces beside a second one (REQ-BEN-27), `mph_sub`, `mph_reese`,
+  `mph_rave`, `mph_hoover` and `mph_siren` (REQ-BEN-28), and a recording of a whole
+  chord played as a note (REQ-BEN-25).
 
 What parts have got wrong before, so that a check failed or a track fell flat
 (2026-12-26):

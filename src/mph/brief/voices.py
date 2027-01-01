@@ -90,7 +90,8 @@ class Slot:
 
 
 def slots(work: Work, sections: Sequence[Section]) -> list[Slot]:
-    work.lines += together.standing(work)
+    for bound in together.standing(work):
+        together.joins(work, bound, own=True)
     found = [_slot(work, n, s, role) for n, s in enumerate(sections) for role in s.roles]
     kept = [slot for slot in found if slot is not None]
     turned = {s.role for s in kept if any(not isinstance(knob, float) for _, knob in s.knobs)}
@@ -114,10 +115,8 @@ def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
     if pattern is None:
         work.gap(f"no {role} pattern among the parts", f"{role} is left out")
         return None
-    line = pattern.part
-    if harmony.pitched(line.body) and line not in work.lines and not doubles.follows(work, line):
-        work.lines.append(line)
-    sound = _pick(work, SOUND, role, tags, pins, pattern=line)
+    together.joins(work, pattern.part)
+    sound = _pick(work, SOUND, role, tags, pins, pattern=pattern.part)
     if sound is None:
         kind = MISSING_SOUND[brief.sounds]
         work.gap(f"no {kind} {role} sound among the parts", "mph's own synth stands in")
@@ -200,13 +199,15 @@ def _pick(
         return choose.pinned(mine[0], work.stars_of)
     if kind == PATTERN:
         found = choose.on_grid(choose.patterns(work.registry, role), triplets=work.triplets)
-        candidates = together.with_its_half(work, role, found)
+        candidates = together.with_its_kin(work, role, found)
         drawn = work.draw(
             candidates,
             kind,
             role,
             tags=tags,
-            worth=lambda part: together.line(work, part) * together.hat(work, part),
+            worth=lambda part: (
+                together.line(work, part) * together.hat(work, part) * together.its_own(work, part)
+            ),
         )
     else:
         candidates = choose.sounds(work.registry, role, work.brief)

@@ -22,6 +22,7 @@ from mph.config import MasterTargets
 from mph.parts.registry import PATTERN, Part, Registry, Source
 
 TRACK, BLOCK = "05", "01"  # a project's benchmarks (the new-track skill's layout)
+A_FEW = 4  # patterns in common with one take that are more than anybody's kick and hats
 
 
 def benchmark_id(brief: Brief, number: str) -> str:
@@ -32,6 +33,12 @@ def elsewhere(brief: Brief, part: Part) -> tuple[Source, ...]:
     """The takes of other projects that a part has been played in. The project's own
     don't count: they say nothing of where the part is from (REQ-ASM-12)."""
     return tuple(s for s in part.sources if not s.benchmark.startswith(benchmark_id(brief, "")))
+
+
+def too_close(shared: int, roles: int) -> bool:
+    """Whether one take plays so many of a track's patterns that it may sound like that
+    one (REQ-ASM-12)."""
+    return shared >= A_FEW and shared * 2 > roles
 
 
 def scored(brief: Brief, track: Mapping[str, Any], block: tuple[int, int] | None = None) -> Score:
@@ -68,7 +75,8 @@ class Work:
     gaps: list[Gap] = field(default_factory=list)
     drawn: dict[str, str] = field(default_factory=dict)  # this time
     choices: dict[str, Choice | None] = field(default_factory=dict)  # and what each was
-    lines: list[Part] = field(default_factory=list)  # those with notes, as the track gets them
+    patterns: list[Part] = field(default_factory=list)  # as the track gets them
+    lines: list[Part] = field(default_factory=list)  # and those with notes of their own
     played: harmony.Played = field(init=False)  # the lines of each take
     sections: tuple[Section, ...] = ()  # the track's, once its form is laid out
     styled: float = field(init=False)  # its styles' tempo
@@ -84,6 +92,11 @@ class Work:
     def bars(self) -> int:
         """The whole track's."""
         return self.sections[-1].last if self.sections else 0
+
+    @property
+    def roles(self) -> frozenset[str]:
+        """Everyone who plays in some section."""
+        return frozenset(role for section in self.sections for role in section.roles)
 
     def before(self, *slot: str) -> str | None:
         """The part a slot had by its id, "" for none, or None when the track hadn't it."""
@@ -160,8 +173,11 @@ def closest(brief: Brief, voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]
     together, and those roles (REQ-ASM-12). A line in a rhythm of its own is nobody
     else's, and nor is one that follows another role's."""
     found: dict[str, dict[str, None]] = {}
-    for voice in voices:
-        if voice.rhythm is None and voice.line is None:
+    playing = list(voices)
+    roles = {voice.role for voice in playing}
+    for voice in playing:
+        lead = None if voice.pattern.pinned else voice.pattern.part.follows
+        if voice.rhythm is None and (lead is None or lead.role not in roles):
             for source in elsewhere(brief, voice.pattern.part):
                 found.setdefault(source.benchmark, {})[voice.role] = None
     name = max(sorted(found), key=lambda n: len(found[n]), default="")

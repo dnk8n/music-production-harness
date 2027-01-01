@@ -184,6 +184,26 @@ def test_a_role_for_no_voice_or_that_is_none_is_refused(
 
 
 @pytest.mark.req("REQ-PRT-03")
+def test_a_score_says_its_key_for_the_patterns_that_play_notes(
+    tmp_path: Path, rated: Rated
+) -> None:
+    said = PADS.replace("bpm = 160\n", 'bpm = 160\nkey = "F minor"\n')
+    found = pads(tmp_path, rated, said)
+    keys = {part.role: part.key for part in found.values() if part.kind == "pattern"}
+    assert {role for role, key in keys.items() if key} == {
+        *("sub", "reese", "bleep", "roots", "pad", "stab")
+    }
+    assert set(keys.values()) == {"F minor", ""}
+    assert score.load_text(said).digest() == score.load_text(PADS).digest()  # for parts alone
+
+
+@pytest.mark.req("REQ-PRT-03")
+def test_a_score_whose_key_is_none_is_refused(tmp_path: Path, rated: Rated) -> None:
+    with pytest.raises(score.ScoreError, match="BM-PAD-00: key is one such as"):
+        pads(tmp_path, rated, PADS.replace("bpm = 160\n", 'bpm = 160\nkey = "F"\n'))
+
+
+@pytest.mark.req("REQ-PRT-03")
 def test_a_variants_own_styles_are_its_parts(tmp_path: Path, rated: Rated) -> None:
     """The jungle take of a breakbeat score is jungle, and its others are as they were."""
     renders, conn = rated

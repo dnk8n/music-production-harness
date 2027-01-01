@@ -38,6 +38,7 @@ from mph.brief.assembly import (
     benchmark_id,
     closest,
     elsewhere,
+    too_close,
 )
 from mph.brief.brief import Brief, BriefError
 from mph.brief.choose import Choice, StarsOf
@@ -47,7 +48,6 @@ from mph.config import AudioPolicy, MasterTargets
 from mph.parts.registry import FORM, MIX, Part, Registry
 
 SPOKEN = {"uk": "UK"}  # style words that aren't written as plain words
-A_FEW = 4  # fewer parts than this in common are anybody's beat
 ROLES = {"chh": "closed hat", "ohh": "open hat", "tamb": "tambourine"}
 HALVES = re.compile(r"_[a-d]$")
 
@@ -210,7 +210,7 @@ def _like_another(work: Work, playing: Sequence[Voice]) -> None:
     """A gap when most of a track is what one take already plays (REQ-ASM-12)."""
     benchmark, shared = closest(work.brief, playing)
     roles = {voice.role for voice in playing}
-    if len(shared) >= A_FEW and len(shared) * 2 > len(roles):
+    if too_close(len(shared), len(roles)):
         work.gap(
             f"{len(shared)} of its {len(roles)} parts play together in {benchmark} already",
             "it may sound like that one: another seed, another blend or a pinned pattern "

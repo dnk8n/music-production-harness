@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -136,23 +137,28 @@ def test_it_goes_as_well_as_the_line_it_follows() -> None:
         )
     )
     work = samples.work(registry_of(sub, sour), key="C minor")
-    work.lines.append(sub)
-    for plays, worth in ((PLAYS, 1.0), (["groove 16: kick reese"], 0.0)):
+    work.lines += [sub, replace(sub, id="pattern/bass/held", role="bass")]
+    for plays, worth in ((PLAYS, 1.0), (["groove 16: kick bass reese"], 0.0)):
         work.sections = forms.written(plays)
         assert together.line(work, sour) == worth
 
 
 @pytest.mark.req("REQ-ASM-12")
 @pytest.mark.req("REQ-ASM-19")
-def test_it_is_nobodys_beat_unless_it_plays_as_it_was_written() -> None:
-    """Dean's own reese over another sub isn't a part of Dean's track any more."""
+def test_it_is_nobodys_beat_where_the_track_has_the_line_it_follows() -> None:
+    """Dean's own reese says nothing more of whose track it is than the sub does, and by
+    itself it is a line of Dean's as any other is."""
     own, other = line("sub", "own", *SUB, take="hit"), line("sub", "other", *ANOTHER)
-    for sub, roles in ((own, ("sub", "reese")), (other, ("reese",))):
-        found = registry_of(*parts(sub, reese(take="hit")))
-        pinned = {"sub": sub.id}  # as it was written too (REQ-ASM-12)
-        made = samples.assembled(found, form=PLAYS, parts=pinned)
+    high = reese(take="hit")
+    for sub, plays, pins, roles in (
+        (own, PLAYS, {}, ("sub",)),
+        (other, PLAYS, {}, ()),
+        (other, ["groove 16: kick reese"], {}, ("reese",)),
+        (other, PLAYS, {"reese": high.id}, ("reese",)),  # as it was written
+    ):
+        made = samples.assembled(registry_of(*parts(sub, high)), form=plays, parts=pins)
         named, shared = closest(made.brief, made.voices)
-        assert (named == "BM-HIT-00" and shared == roles) is (sub is own)
+        assert (shared if named == "BM-HIT-00" else ()) == roles
 
 
 # --- how it is played ---------------------------------------------------------------------

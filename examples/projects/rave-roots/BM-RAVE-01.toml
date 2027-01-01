@@ -5,6 +5,7 @@ title = "All night long: jungle techno, the whole track"
 hear = "the drums sound played, not looped, and loud without being harsh. The sub is felt at 0:24 before it is heard as a tune, and it moves at half the drums' speed. Every eight bars something enters or leaves. The hoover at 1:36 is the biggest moment, and the piano at 2:00 the happiest."
 project = "Rave roots"
 styles = { jungle = 1.0 }
+key = "F minor"
 bpm = 160
 bars = 128
 rate = 48000

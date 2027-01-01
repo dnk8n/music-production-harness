@@ -5,6 +5,7 @@ title = "It's a beat: bleep and bass on tech house drums, the whole track"
 hear = "BM-DRUM-11's skip and swing, and a bass you follow as the tune. The bleep says the same thing far above it. Dry, deep and patient: the drums hardly change, and the parts over them do."
 project = "Rave roots"
 styles = { tech-house = 1.0 }
+key = "A minor"
 bpm = 127
 bars = 88
 rate = 48000

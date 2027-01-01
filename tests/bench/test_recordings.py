@@ -117,11 +117,41 @@ def test_a_tune_without_its_recording_plays_a_synth_and_never_searches(
         ('root = "C5", cents = nan', "up to 100 either way"),
         ('root = "C5", from = "Freesound"', 'like "freesound 331047", not'),
         ('root = "C5", bpm = 90', "a sound's bpm is for a break that is chopped"),
+        ('root = "C5", start = 2, end = 1.5', "end is where a note on the recording ends"),
+        ('root = "C5", end = inf', "end is where a note on the recording ends"),
+        ("end = 1.5", "end is for notes on a recording, so give its root"),
     ],
 )
 def test_mistakes_with_a_recorded_note_are_explained(more: str, message: str) -> None:
     with pytest.raises(score.ScoreError, match=message):
         tune(GONE, more)
+
+
+@pytest.mark.req("REQ-BEN-25")
+def test_a_note_ends_where_its_piece_of_the_recording_does(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    """One sung line of a take with more of them: a note held longer than it lasts would
+    go on into the next, and the sooner the higher it is, since it plays faster."""
+    note = add_sample(conn, tmp_path / "lib", "Two lines.wav", [], freq=523.25)
+    row = " ".join(["x", *["-"] * 7, "x", *["-"] * 7])  # two notes of a second each
+    high = " ".join(["C5", *["-"] * 7, "C6", *["-"] * 7])
+
+    def held(more: str) -> list[float]:
+        loaded = score.load_text(
+            f'id = "BM-LINE"\ntitle = "One line"\nbpm = 120\nbars = 1\n[voices.kalimba]\n'
+            f'notes = "{high}"\ngate = "{row}"\nsound = {{ role = "kalimba", hash = "{note}", '
+            f'why = "the first of two lines", root = "C5"{more} }}\n'
+        )
+        choices = kit.choose(loaded, conn, tmp_path / "data")
+        bundles = sc.build(sc.Plan(loaded, choices, 48000, tmp_path / "defs"), score.events(loaded))
+        starts = [b.time_s for b in bundles for m in b.messages if "mph_sampler1" in m.args]
+        ends = [b.time_s for b in bundles for m in b.messages if m.args[1:] == ("gate", 0)]
+        return [end - start for start, end in zip(starts, ends, strict=True)]
+
+    assert held("") == pytest.approx([1.0, 1.0], abs=0.001)
+    assert held(", start = 0.1, end = 0.9") == pytest.approx([0.8, 0.4], abs=0.001)
+    assert held(", start = 0.1, end = 9") == pytest.approx([1.0, 1.0], abs=0.001)
 
 
 @pytest.mark.req("REQ-BEN-25")

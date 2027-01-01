@@ -256,7 +256,8 @@ doesn't make it a passed take: Dean hasn't heard what it plays now. A voice that
 clips gives no parts. A part takes its styles and tags from its score's
 `styles` and `tags`, top-level keys that only parts read (an excerpt's from
 its track), so each of Dean's scores says the styles its takes fit; a variant's own
-stand in for them in its take. A part
+stand in for them in its take. A score may say its `key` the same way, such as
+`key = "F minor"`, and then so does each pattern of its that plays notes (REQ-PRT-01). A part
 that more than one take played fits what each of them does: it has every
 style of theirs, at the most any of them gives it, and every tag.
 
@@ -709,10 +710,14 @@ track is closest to.
   pattern pinned to a bass line, such as `bass = "pattern/clave/bm-drum-08"`,
   is the rhythm it plays in.
 - **The closest take** is the benchmark that plays the most of the track's
-  patterns together, not counting a line in a rhythm of its own. When it
-  plays at least four of them and more than half, that is a gap
-  (REQ-ASM-05), and it says what takes the track further away: another seed,
-  another blend or a pinned pattern.
+  patterns together, not counting a line in a rhythm of its own or one that
+  follows another role's (REQ-ASM-19). When it plays at least four of them and
+  more than half, that is a gap (REQ-ASM-05), and it says what takes the track
+  further away: another seed, another blend or a pinned pattern.
+- **Half at most:** so a benchmark gives way before it comes to that. A pattern of
+  its, which with those it has given and those that come with this one
+  (REQ-ASM-18) would be more than half, counts for a fifth: it is drawn only
+  where no other fits nearly as well.
 - **Why:** Dean, 2026-12-22, on the first track made from a brief: it "sounds too
   similar to the free remix, use parts completely differently". Its bass line and
   sound, its mix and four of its other six patterns were remix 1's, and nothing had
@@ -722,7 +727,12 @@ track is closest to.
   (2026-12-26). Notes that keep their order stay in the line's key, and in a figure
   turned by whole eighths a note between two eighths stays between two. Three
   patterns in common are anybody's kick, clap and hats, but four of the five in a
-  drum and bass groove are one take's groove.
+  drum and bass groove are one take's groove. Jungle and tech house have one 5-star
+  take of Dean's each, which has a pattern for every role: it gave 14 to 19 of the 25
+  in a jungle track, and 22 of 23 in tech house. With patterns beside them and the
+  half, 1 track in 16 is still told so. Of 336 in the other twelve styles and their
+  blends 4 had been, and now none is; 323 came out as before, note for note
+  (2027-01-01).
 - **Verify:** test, listen
 
 ### REQ-ASM-13: A brief's knobs
@@ -860,19 +870,25 @@ by the share of the track's roles that it has a strip for.
 The lines of a track are drawn in the order it first plays them. Those that can't give
 way, since the brief pins them or nothing else fits their role, count as there from
 the start. Each line counts for less the more it clashes with those there already, of
-other roles, once all of them are in one key (REQ-ASM-09): twice the share of the
-time they sound together in which a note of one is a semitone above a lower note of
-another, whatever the octave. That share is taken with all of them and with each, and
+other roles that play in some section with it, once all of them are in one key
+(REQ-ASM-09): twice the share of the time they sound together in which a note of one
+is a semitone above a lower note of another, whatever the octave. That share is taken with all of them and with each, and
 the largest counts. A minor chord's own third over its ninth is no clash, as long as its root
 sounds below them. So of two lines that fit equally well, one that clashes for a
 quarter of the time is drawn half as often, and one that does for half of it only
 when there is nothing else. Lines that one take played together don't count
 against each other.
 
-The halves of one part, whose roles end in `_a` to `_d`, go together: one take
-played both, or both have one name. The second is drawn from those that go with
-the first, when there are any, so the first counts for no more than the best of
-those does.
+Some roles go together. One player's do, whose names are the same up to an
+underscore: a pianist's hands (`piano_a`, `piano_c`), two halves of a string section,
+the strokes of one pair of hands on the congas (`conga_open`, `conga_slap`). In a
+track with a bass under its chords (the role `roots`), so does everyone who plays
+them: the piano, the keys, the strings, the cello, the pad and the roots. Their
+patterns go together when one take played both, or both have one name. Each after the
+first is drawn from those that go with it, when there are any, so the first counts
+for no more than the best of those does. A chord that some of its players have no
+part of counts for less: for the share of them that has, cubed. And one chord is one
+line, whoever plays it: the root in the cello is under the third in the strings.
 - **Why:** with one bass line a style, every line was heard with it before Dean
   passed it. With several, two bars of the root under two of the fourth can meet
   a chord that stays where it is, and nobody at level 1 listens before Dean does.
@@ -883,7 +899,10 @@ those does.
   under a minor third is what makes a house chord sound like one. Of 396 tracks of two
   styles, 8 still had stabs that clashed for up to half their time, with the only pad
   that fitted, drawn after them. A pad that rubs against every other stab does so for
-  little of its own time, so its share alone said nothing (2026-12-26).
+  little of its own time, so its share alone said nothing (2026-12-26). Dean's jungle
+  track has eight lines of one row of chords, and a piano with no bass under it that
+  never meets the riffs. Drawn each by itself, one track got two chords of Acid clave's
+  over a pad and a bass of two others (2027-01-01).
 - **Verify:** test
 
 ### REQ-ASM-19: A line that follows another role's

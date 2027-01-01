@@ -57,6 +57,7 @@ from mph.brief import fit, harmony
 from mph.parts import assembled, write
 from mph.parts.registry import (
     FORM,
+    KEY,
     KIND_KEYS,
     MIX,
     PATTERN,
@@ -156,7 +157,7 @@ def _takes(
     whole = "excerpt" not in raw
     track = benchmark if whole else str(raw["excerpt"]["of"])
     tables = raw if whole else {**_track(track), "excerpt": raw["excerpt"]}
-    _check_roles(tables)
+    _check_said(tables)
     files = dict.fromkeys(project.path(name).name for name in (track, benchmark))
     made = assembled.read(project.folder, files)
     found = []
@@ -184,8 +185,11 @@ def _takes(
     return found
 
 
-def _check_roles(raw: Mapping[str, Any]) -> None:
-    """A score's ``roles`` name voices it has, and a role for each."""
+def _check_said(raw: Mapping[str, Any]) -> None:
+    """What a score says for its parts: ``roles`` name voices it has, and a role for
+    each, and its ``key`` is one."""
+    if (key := raw.get("key")) is not None and not KEY.fullmatch(str(key)):
+        raise score.ScoreError(f'{raw["id"]}: key is one such as "A minor", not {key!r}')
     for voice, role in raw.get("roles", {}).items():
         named = isinstance(role, str) and ROLE.fullmatch(role)
         if voice not in raw["voices"] or not named:
@@ -243,7 +247,7 @@ def applied_variant(
     for key in ("sidechain", "master"):
         if key in changes and key in raw:
             found[key] = {**raw[key], **changes[key]}
-    own = ("swing", "feel", "styles", "tags", "bpm", "sends")
+    own = ("swing", "feel", "styles", "tags", "key", "bpm", "sends")
     found.update({key: changes[key] for key in own if key in changes})
     return found
 
@@ -459,7 +463,10 @@ def _pattern(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[st
         PATTERN, role, body, source=take.source(name), why=why, common={**common, "bars": bars}
     )
     return replace(
-        found, swing=swing if swing != score.STRAIGHT else None, follows=_follows(take, name)
+        found,
+        swing=swing if swing != score.STRAIGHT else None,
+        key=str(take.raw.get("key", "")) if harmony.pitched(body) else "",
+        follows=_follows(take, name),
     )
 
 

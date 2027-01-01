@@ -531,6 +531,8 @@ A pinned sound can say more about its recording:
   is judged by its hiss (REQ-BEN-05) from there too. A search that looks for
   something in its place never plays the same recording from its beginning,
   which is another sound.
+- `end`: where in the recording a note on it stops at the latest, for a voice that
+  plays notes on one phrase of a longer take (REQ-BEN-25).
 - `bpm`: a break's own tempo, which its slices are cut by and sped up from,
   for a loop the catalogue hasn't measured or has read at half its speed.
 - `root` and `cents`: the note it sounds at, for a voice that plays notes on
@@ -890,7 +892,8 @@ under it). SuperCollider plays the recording faster or slower for each note.
 Its params are `attack`, `release`, `cutoff` and `resonance` (a low-pass
 filter, open unless set), `accent`, `glide`, and `loop` (1 to go round for as
 long as a note is held). A slide glides, and a chord plays one copy for each
-of its notes.
+of its notes. Where the sound says its `end`, a note lasts until the recording gets
+there, however long it is held: sooner the higher it is, since it plays faster.
 
 A recording of a whole chord says which notes it holds: `chord = [-5, 0, 3]` is a
 minor triad with its fifth at the bottom, in semitones from its `root`. The
@@ -913,7 +916,9 @@ a score has no `renoise` take.
   A rave stab is a chord on a sampler: Rave roots plays recorded major and minor
   chords of a real piano (2026-12-26). In their place mph's electric piano played
   its own minor seventh for all of them, single notes too, so a major chord
-  clashed for anyone without the recordings.
+  clashed for anyone without the recordings. One sung line is often a piece of a
+  take with more of them: a third higher, All night long's would have gone on into the
+  first word of the next one (2027-01-01).
 - **Verify:** test (with the real SuperCollider: a recording 11 cents flat
   plays its tune within 4 cents, and with recordings missing each voice sounds its
   recording's own notes and no others), listen

@@ -341,6 +341,17 @@ def _note_args(
     return [*args, "part", part, *syllable_args(event.syllable)]
 
 
+def _sounds_s(plan: Plan, index: int, event: Event, above: int) -> float:
+    """How long a note is held: as written, or until its piece of a recording ends, the
+    sooner the faster that plays. ``above`` is how far a chord's highest note is over it
+    (REQ-BEN-25)."""
+    sound, choice = plan.score.voices[index].sound, plan.choices[index]
+    if not sound.end or not choice.is_sample:
+        return event.length_s
+    speed = hz(event.pitch + above) / choice.params["root"]
+    return min(event.length_s, (sound.end - sound.start) / speed)
+
+
 def chord_nodes(node: int, size: int) -> tuple[int, ...]:
     """The nodes of a chord's notes: the event's own, then one id per other note."""
     return (node, *(CHORD_NODE + node * MAX_CHORD + k for k in range(1, size)))
@@ -415,7 +426,8 @@ def _note(
     if event.tie:
         held[event.voice] = nodes
         return now, []
-    end = round((event.time_s + event.length_s) * plan.rate) / plan.rate
+    sounds = _sounds_s(plan, index, event, max(shape))
+    end = round((event.time_s + sounds) * plan.rate) / plan.rate
     release = sampling.release_s(plan.choices[index].synthdef, plan.controls(index, event))
     for n in nodes:
         generators.give_back(n, end, release)

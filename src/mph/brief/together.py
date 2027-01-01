@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Collection, Iterable, Iterator, Sequence
+from functools import lru_cache
 
-from mph.bench.score import HOLD, VELOCITY, bars_of
+from mph.bench.score import HOLD, VELOCITY
 from mph.brief import choose, doubles, figures, forms, fullness, harmony
 from mph.brief.assembly import Work, elsewhere, too_close
 from mph.brief.forms import Section
@@ -95,7 +96,8 @@ def line(work: Work, part: Part) -> float:
 def _whole(work: Work, part: Part, have: Collection[str]) -> float:
     """How much of a track's chords there is beside one of them, in a track that has a
     bass under them. The more is missing, the faster it counts for less."""
-    others = {role for role in work.roles if kin(role, part.role, work.roles)}
+    roles = work.roles
+    others = {role for role in roles if kin(role, part.role, roles)}
     if ROOTS not in others | {part.role}:
         return 1.0
     return (len(others & set(have)) / len(others)) ** 3 if others else 1.0
@@ -135,7 +137,8 @@ def hat(work: Work, part: Part) -> float:
 def with_its_kin(work: Work, role: str, candidates: Sequence[Part]) -> list[Part]:
     """The patterns of a role that go with what its kin have in the track already, or
     every one when none does."""
-    other = next((p for p in work.patterns if kin(p.role, role, work.roles)), None)
+    roles = work.roles
+    other = next((p for p in work.patterns if kin(p.role, role, roles)), None)
     if other is None:
         return list(candidates)
     return [p for p in candidates if _one(p, other)] or list(candidates)
@@ -156,8 +159,8 @@ def kin(one: str, other: str, roles: Collection[str]) -> bool:
 
 def _its_kin(work: Work, part: Part) -> list[Part]:
     """The patterns of other roles that come with one."""
-    every = (p for p in work.registry.of(PATTERN) if kin(p.role, part.role, work.roles))
-    return [p for p in every if _one(p, part)]
+    roles, every = work.roles, work.registry.of(PATTERN)
+    return [p for p in every if kin(p.role, part.role, roles) and _one(p, part)]
 
 
 def _one(part: Part, other: Part) -> bool:
@@ -203,10 +206,11 @@ def its_own(work: Work, part: Part) -> float:
     if not _counted(work, part):
         return 1.0
     have, comes = {p.role for p in work.patterns}, [part, *_its_kin(work, part)]
+    roles = work.roles
     for take in {source.benchmark for source in elsewhere(work.brief, part)}:
         gives = {p.role for p in work.patterns if _counted(work, p) and _played(work, p, take)}
-        gives |= {p.role for p in comes if p.role in work.roles - have and _played(work, p, take)}
-        if too_close(len(gives), len(work.roles)):
+        gives |= {p.role for p in comes if p.role in roles - have and _played(work, p, take)}
+        if too_close(len(gives), len(roles)):
             return GIVES_WAY
     return 1.0
 
@@ -251,6 +255,8 @@ def clash(
 def _as_one(lines: Sequence[Heard]) -> Heard:
     """The notes that several lines sound together, over as long as they take to come
     round."""
+    if len(lines) == 1:
+        return lines[0]
     steps = range(math.lcm(*map(len, lines)))
     return [frozenset().union(*(line[n % len(line)] for line in lines)) for n in steps]
 
@@ -269,22 +275,30 @@ def _rubbing(mine: Heard, theirs: Sequence[Heard]) -> float:
 def _heard(part: Part, semitones: int) -> Heard:
     """The notes a line has sounding in each sixteenth, its chord's included."""
     chord = harmony.chord_of(part)
-    heard = []
-    for written in harmony.lines(part.body):
-        if "notes" not in written:
-            continue
-        gate = [symbol for bar in bars_of(str(written.get("gate", ""))) for symbol in bar]
-        held: int | None = None
-        for note, symbol in zip(harmony.notes_of(written), gate, strict=False):
-            if symbol in VELOCITY:
-                held = note
-            elif symbol != HOLD:
-                held = None
-            sounds: Iterable[int] = () if held is None else (held + semitones + c for c in chord)
-            heard.append(frozenset(sounds))
-    return heard
+    rows = [
+        (str(line["notes"]), str(line.get("gate", "")))
+        for line in harmony.lines(part.body)
+        if "notes" in line
+    ]
+    return [sounding for row in rows for sounding in _sounding(*row, chord, semitones)]
 
 
+@lru_cache(maxsize=4096)  # every line there is, in the keys it is weighed in
+def _sounding(notes: str, gate: str, chord: tuple[int, ...], semitones: int) -> Heard:
+    """The notes that one row of a line sounds in each sixteenth."""
+    found = []
+    held: int | None = None
+    for note, symbol in zip(harmony.notes_of({"notes": notes}), harmony.cells(gate), strict=False):
+        if symbol in VELOCITY:
+            held = note
+        elif symbol != HOLD:
+            held = None
+        sounds: Iterable[int] = () if held is None else (held + semitones + c for c in chord)
+        found.append(frozenset(sounds))
+    return found
+
+
+@lru_cache(maxsize=65536)  # a line meets the same few notes again in every bar
 def _rub(ours: frozenset[int], theirs: frozenset[int]) -> bool:
     """Whether a note of one clashes with a note of the other."""
     every = ours | theirs

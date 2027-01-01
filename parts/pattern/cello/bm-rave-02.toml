@@ -6,6 +6,7 @@ why = "The cello of BM-RAVE-02, It's a beat: bleep and bass on tech house drums,
 bpm = 127.0
 bars = 8
 swing = 0.6
+key = "A minor"
 
 [[source]]
 benchmark = "BM-RAVE-02"

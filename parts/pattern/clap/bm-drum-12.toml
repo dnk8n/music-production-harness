@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "clap"
-styles = { chicago-house = 0.5, detroit-techno = 0.8 }
+styles = { chicago-house = 0.5, detroit-techno = 0.8, tech-house = 0.6 }
 why = "The clap of BM-DRUM-12, Played, not programmed (renoise)."
 bpm = 124.0
 swing = 0.56

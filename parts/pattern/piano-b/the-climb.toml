@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "piano_b"
+styles = { jungle = 1.0 }
+why = "Hard, even chords that climb: two major ones, home, and the third."
+bpm = 160.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "Db4 - - - Db4 - - Db4 - - Db4 - - Db4 - - | Eb4 - - - Eb4 - - Eb4 - - Eb4 - - Eb4 - - | - - - - - - - - - - - - - - - - | Ab4 - - - Ab4 - - Ab4 - - Eb4 - - Eb4 - -"
+gate = "x - - . x - . x - . x - . x - . | x - - . x - . x - . x - . x - . | . . . . . . . . . . . . . . . . | x - - . x - . x - . x - . x - ."
+accent = "X . . . . . . . . . X . . . . . | X . . . . . . . . . X . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . X . . . . ."
+chord = [0, 4, 7]

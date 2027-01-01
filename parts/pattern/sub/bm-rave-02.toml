@@ -6,6 +6,7 @@ why = "The sub of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, t
 bpm = 127.0
 bars = 4
 swing = 0.6
+key = "A minor"
 
 [[source]]
 benchmark = "BM-RAVE-02"

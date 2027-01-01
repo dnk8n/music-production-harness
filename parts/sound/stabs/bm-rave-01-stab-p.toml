@@ -16,7 +16,7 @@ voice = "stab_p"
 stars = 5
 
 [body]
-gain_db = -1
+gain_db = 3.0
 
 [body.params]
 attack = 0.001

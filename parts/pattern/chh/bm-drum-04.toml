@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "chh"
-styles = { acid-house = 0.2, afro-house = 0.2, electro = 1.0 }
+styles = { acid-house = 0.2, afro-house = 0.2, electro = 1.0, jungle = 0.6 }
 why = "The chh of BM-DRUM-04, Electro syncopation (renoise)."
 bpm = 128.0
 

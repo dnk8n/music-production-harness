@@ -6,6 +6,7 @@ why = "The roots of BM-RAVE-01, All night long: jungle techno, the whole track (
 bpm = 160.0
 bars = 4
 swing = 0.53
+key = "F minor"
 
 [[source]]
 benchmark = "BM-RAVE-01"

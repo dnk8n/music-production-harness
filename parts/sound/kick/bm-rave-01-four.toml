@@ -13,7 +13,7 @@ voice = "four"
 stars = 5
 
 [body]
-gain_db = -0.5
+gain_db = -4.5
 
 [body.params]
 tune = 51.9

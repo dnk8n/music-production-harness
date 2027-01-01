@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "top"
+styles = { jungle = 0.4 }
+why = "A break on mph's own drums, for a track without recordings."
+bpm = 160.0
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+gain_db = 1.5
+
+[body.sound]
+synth = "mph_break"
+role = "break"
+why = "A break on mph's own drums, for a track without recordings."

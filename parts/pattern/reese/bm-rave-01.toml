@@ -6,6 +6,7 @@ why = "The reese of BM-RAVE-01, All night long: jungle techno, the whole track (
 bpm = 160.0
 bars = 4
 swing = 0.53
+key = "F minor"
 follows = { role = "sub", octaves = 1 }
 
 [[source]]

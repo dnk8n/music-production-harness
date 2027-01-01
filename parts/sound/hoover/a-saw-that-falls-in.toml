@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "hoover"
+styles = { jungle = 0.8 }
+why = "Saws and a square with their pulse moving, each note falling into its pitch: the Juno's sound, on mph's synth."
+bpm = 160.0
+pitched = true
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+gain_db = 2
+
+[body.sound]
+synth = "mph_hoover"
+why = "Saws and a square with their pulse moving, each note falling into its pitch: the Juno's sound, on mph's synth."
+
+[body.params]
+cutoff = 6000
+resonance = 0.55
+under = 0.25
+pwm = 0.9
+detune = 28

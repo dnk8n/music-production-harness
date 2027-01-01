@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "piano_a"
+styles = { jungle = 1.0 }
+why = "The one minor chord of four, where the climb gets home."
+bpm = 160.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "- - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - - | F4 - - - F4 - - F4 - - F4 - - F4 - - | - - - - - - - - - - - - - - - -"
+gate = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | x - - . x - . x - . x - . x - . | . . . . . . . . . . . . . . . ."
+accent = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . X . . . . . | . . . . . . . . . . . . . . . ."
+chord = [-5, 0, 3]

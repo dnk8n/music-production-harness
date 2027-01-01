@@ -59,10 +59,34 @@ and one that isn't straight its `swing`. Say the key of any you write by hand:
 mph moves it to a track's key from there, where it would have to guess from the
 notes, and one held chord fits several keys (REQ-ASM-09).
 
+Three things let a pattern play in tracks it was never written for:
+
+- **It can play another role's line.** With `follows = { role = "sub", octaves = 3 }` a
+  bleep plays whatever bassline its track has, three octaves up, and a reese doubles it
+  one up (REQ-ASM-19). Its own notes are what it plays where there is no such role.
+- **It can come with others.** The roles of one player, `conga_open` and `conga_slap` or
+  `piano_a` and `piano_b`, and everyone who plays the chords over a bass of their own (the
+  role `roots`) are drawn together: give those patterns one name, as
+  `pattern/piano-a/the-climb` and `pattern/cello/the-climb` have (REQ-ASM-18).
+- **Its break is numbered the same way as every other.** A `chop` on a cut recording counts
+  a bar's eighths: 1 and 6 are kicks, 3 and 7 snares, 2, 4, 5 and 8 hats or quiet strokes,
+  and 9 to 16 the same of a second bar. So any chop plays on any of these breaks, once the
+  sound's `cuts` are in that order (REQ-BEN-27).
+
+A form may have a `boom`, a sub drop, where a section starts. The basslines wait a bar
+for it by themselves (REQ-ASM-20), so write them from the section's first bar.
+
+How loud a sound is, is one number over or under the level of its role, its `gain_db`
+(REQ-BEN-09). A synth that stands in for a recording needs the level that the recording
+plays at, in the loudest tenth of a second of its stem, and not its `gain_db`: one that
+starts partway is measured to its end. And an accent is worth up to 6 dB, so a line with
+one on every note isn't accented, only louder.
+
 `mph parts backfill` makes them from the takes Dean passed (REQ-PRT-03), with
 the styles each score says its takes fit, and `mph parts list` lists them;
-a test loads every one into a score. A part that several takes played fits
-every style of theirs. A mix tagged `production` was made to carry a whole
+a test loads every one into a score. A score can also say which role each of its voices
+plays, where a voice is one hit of a kit or one word of a line (`[roles]`), and its `key`.
+A part that several takes played fits every style of theirs. A mix tagged `production` was made to carry a whole
 track, so it is the one an assembled track gets unless its brief says
 otherwise. `mph assemble` adds the master's own stages, a mono low end, warmth,
 glue and a clipper, unless the mix sets them (REQ-ASM-11).
@@ -89,13 +113,23 @@ tempo, length or form.
 | `west-african` | `round-the-circle` | 121 bpm, 6:20 | a bell first and last, and a lead drum that calls every eighth bar |
 | `tribal-techno` | `skins-and-steel` | 127 bpm, 6:35 | skins alone, a kick under them, then steel on top |
 | `breakbeat` | `break-bass-rave` | 131 bpm, 5:20 | a break, a low line, stabs, then a tune with no drums at all |
+| `jungle` | `two-drops-and-a-dub` | 159 bpm, 5:15 | two breaks at once over a bass at half their speed, a dub, a piano with no drums, then a hoover |
+| `tech-house` | `drums-bleeps-and-a-roll` | 128 bpm, 5:15 | congas and swung hats, a bass you follow as the tune with a bleep far over it, strings with no kick |
 
 Most of these were made by an agent from research
-([docs/research/forms-and-lines.md](../docs/research/forms-and-lines.md)) and
+([forms-and-lines.md](../docs/research/forms-and-lines.md), and for the last two
+[rave-production.md](../docs/research/rave-production.md)) and
 measured, not heard, so they count as three stars until Dean rates a track with
-them in it. `detroit-techno` also has the form of Dean's first remix. A form fits a
+them in it. `detroit-techno` also has the form of Dean's first remix, and `jungle` and
+`tech-house` those of [Rave roots](../examples/projects/rave-roots/README.md), two tracks
+of about three minutes that Dean gave 5 stars. A form fits a
 neighbouring style too, for less, so some seeds in `chicago-house` and
 `jersey-garage` borrow one.
+
+Jungle and tech house are made of samples. mph's synths play all of it, but a brief in
+either is better off with `sounds = "free"`: a live break, a real piano and strings, a
+Juno's hoover, hands on a conga and a singer, each free to use, with whom to credit in
+its part. `mph projects fill` fetches them.
 
 A blend of any two makes a whole track as well. It takes the form of one of them, the
 heavier more often, or now and then a close neighbour's, and with it who plays: a 303

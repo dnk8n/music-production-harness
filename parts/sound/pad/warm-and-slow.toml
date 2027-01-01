@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "sound"
 role = "pad"
-styles = { dub-techno = 1.0, afro-house = 1.0, west-african = 1.0, chicago-house = 1.0, jersey-garage = 1.0, acid-house = 0.6, tribal-techno = 0.6 }
+styles = { acid-house = 0.6, afro-house = 1.0, chicago-house = 1.0, dub-techno = 1.0, jersey-garage = 1.0, tech-house = 0.8, tribal-techno = 0.6, west-african = 1.0 }
 why = "Soft saws, wide apart, that take a second to arrive and two to leave."
 bpm = 122.0
 pitched = true

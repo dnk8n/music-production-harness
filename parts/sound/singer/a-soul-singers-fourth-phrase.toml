@@ -1,0 +1,26 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "singer"
+styles = { jungle = 1.0 }
+why = "Kait Rayn sings a phrase with no words, in F minor as it was sung: the last of four."
+bpm = 160.0
+pitched = true
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+licence = "cc0"
+credit = "Beautiful Soul Woman Vocal Shots by CVLTIV8R, https://freesound.org/people/CVLTIV8R/sounds/817609/"
+
+[body]
+gain_db = 2
+
+[body.sound]
+role = "vocal"
+hash = "2aa38af27526578d16a138e9964dbc1c61b2244e0d5df90bd564437d897661ad"
+from = "freesound 817609"
+root = "F4"
+start = 19.5
+end = 24.0
+why = "Kait Rayn sings a phrase with no words, in F minor as it was sung: the last of four."
+
+[body.params]
+attack = 0.01
+release = 0.6

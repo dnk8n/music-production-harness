@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "hoover"
+styles = { jungle = 1.0 }
+why = "A hoover's riff: three the same, a third over them, and a way back down."
+bpm = 160.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "F3 - - F3 - - F3 - Ab3 - - - F3 - - - | Eb3 - - - - - - - Gb3 - - - F3 - - - | F3 - - F3 - - F3 - Ab3 - - - F3 - - - | Bb3 - - - - - - - Ab3 - - - Eb3 - - -"
+gate = "x - - x - - x - x - - . x - - . | x - - - - - . . x - - . x - - - | x - - x - - x - x - - . x - - . | x - - - - - . . x - - . x - - -"
+accent = "X . . . . . . . X . . . . . . . | X . . . . . . . X . . . . . . . | X . . . . . . . X . . . . . . . | X . . . . . . . X . . . . . . ."

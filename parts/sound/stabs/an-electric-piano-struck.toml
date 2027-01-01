@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "stabs"
+styles = { tech-house = 0.8 }
+why = "mph's electric piano, short: every note a minor seventh."
+bpm = 127.0
+pitched = true
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+gain_db = 1
+
+[body.sound]
+synth = "mph_keys"
+role = "keys"
+why = "mph's electric piano, short: every note a minor seventh."
+
+[body.params]
+length = 0.5
+accent = 0.4
+release = 0.12

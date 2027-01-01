@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "crash"
-styles = { tech-house = 1.0 }
+styles = { jungle = 0.8, tech-house = 1.0 }
 why = "The crash of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track (supercollider)."
 bpm = 127.0
 bars = 16

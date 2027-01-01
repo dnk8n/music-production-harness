@@ -14,7 +14,7 @@ voice = "sub_long"
 stars = 5
 
 [body]
-gain_db = -7
+gain_db = -3.5
 
 [body.params]
 drive = 5

@@ -1,0 +1,10 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "chh"
+styles = { tech-house = 1.0 }
+why = "Soft sixteenths that lean on every offbeat and leave out the one before beat three, where the skip is."
+bpm = 127.0
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+grid = "g g X g g . X . g g X g . g X g"

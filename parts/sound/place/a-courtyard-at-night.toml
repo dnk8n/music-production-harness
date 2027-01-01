@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "sound"
 role = "place"
-styles = { afro-house = 1.0, west-african = 1.0, tribal-techno = 0.5 }
+styles = { afro-house = 1.0, jungle = 0.4, tribal-techno = 0.5, west-african = 1.0 }
 why = "The air of a courtyard at night, with the last of some rain: there when the hands rest."
 bpm = 121.0
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

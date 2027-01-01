@@ -4,13 +4,14 @@ lines (spec/components/briefs.md, REQ-PRT-06)."""
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 import pytest
 
 from mph.brief import check, choose, harmony, together
 from mph.brief.assembly import Assembly
 from mph.parts import registry
-from mph.parts.registry import FORM, MIX, PATTERN, PRODUCTION, ROOT
+from mph.parts.registry import FORM, MIX, PATTERN, PRODUCTION, ROOT, Part
 from tests.brief import samples
 
 KNOWN = registry.discover()
@@ -35,12 +36,31 @@ def whole(made: Assembly, seed: int) -> None:
     placed = made.mix.part.body["voices"].keys()
     assert [v.name for v in made.voices if v.role not in placed and v.strip is None] == [], seed
     assert made.thin == (), seed
-    assert made.track["bars"] * 240 / made.bpm > 300, seed  # five minutes or more
-    lines = [v.pattern.part for v in made.voices if harmony.pitched(v.pattern.part.body)]
+    assert made.form is not None
+    if made.form.part.made:  # one from a take is as long as Dean passed it
+        assert made.track["bars"] * 240 / made.form.part.bpm > 300, seed  # five minutes or more
+    # a line that plays another role's goes with the others as that one does (REQ-ASM-19)
+    own = [v for v in made.voices if v.line is None and harmony.pitched(v.pattern.part.body)]
+    lines = list({v.pattern.part.id: v.pattern.part for v in own}.values())
     for part in lines:
-        others = [p for p in lines if p.role != part.role and not p.takes & part.takes]
-        rubs = together.clash(part, others, made.key, PLAYED) if others else 0
-        assert rubs < RUB, (seed, part.id)
+        assert rubs(made, part, lines) < RUB, (seed, part.id)
+
+
+def rubs(made: Assembly, part: Part, lines: Sequence[Part]) -> float:
+    """How much of the time that a line plays with others it clashes with them, over all
+    the sections it plays in, as they are heard."""
+    roles = {role for section in made.sections for role in section.roles}
+    beside = {
+        section: together.beside(part, [p for p in lines if p.role in section.roles], [section])
+        for section in made.sections
+        if part.role in section.roles
+    }
+    bars = {section: section.last - section.first + 1 for section, found in beside.items() if found}
+    rubbed = sum(
+        n * together.clash(part, beside[section], made.key, PLAYED, roles)
+        for section, n in bars.items()
+    )
+    return rubbed / sum(bars.values()) if bars else 0.0
 
 
 @pytest.mark.req("REQ-PRT-06")

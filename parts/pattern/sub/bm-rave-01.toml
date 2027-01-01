@@ -6,6 +6,7 @@ why = "The sub of BM-RAVE-01, All night long: jungle techno, the whole track (su
 bpm = 160.0
 bars = 8
 swing = 0.53
+key = "F minor"
 
 [[source]]
 benchmark = "BM-RAVE-01"

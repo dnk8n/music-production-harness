@@ -15,8 +15,6 @@ score = "47d03f8a1b69a8b2"
 voice = "stab"
 stars = 5
 
-[body]
-gain_db = -5
 
 [body.params]
 attack = 0.001

@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "piano_c"
+styles = { jungle = 1.0 }
+why = "A pianist's right hand, in threes over the chords."
+bpm = 160.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "Db5 - - F5 - - Db5 - - - Ab4 - - Db5 - - | Eb5 - - G5 - - Eb5 - - - Bb4 - - Eb5 - - | F5 - - Ab5 - - F5 - - - C5 - - F5 - - | Eb5 - - Ab5 - - Eb5 - - - Bb4 - - Eb5 - -"
+gate = "x - . x - . x - . . x - . x - . | x - . x - . x - . . x - . x - . | x - . x - . x - . . x - . x - . | x - . x - . x - . . x - . x - ."
+accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."

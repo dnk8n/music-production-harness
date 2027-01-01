@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "conga_slap"
+styles = { tech-house = 0.8 }
+why = "mph's conga struck near its rim: high, and gone at once."
+bpm = 127.0
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+gain_db = -2.5
+
+[body.sound]
+synth = "mph_conga"
+role = "conga"
+why = "mph's conga struck near its rim: high, and gone at once."
+
+[body.params]
+decay = 0.05
+tune = 9

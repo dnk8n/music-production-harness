@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "ohh"
-styles = { acid-house = 0.2, afro-house = 0.2, chicago-house = 1.0, detroit-techno = 0.8, electro = 0.6, jersey-garage = 1.0, speed-garage = 1.0 }
+styles = { acid-house = 0.2, afro-house = 0.2, chicago-house = 1.0, detroit-techno = 0.8, electro = 0.6, jersey-garage = 1.0, speed-garage = 1.0, tech-house = 0.6 }
 why = "The ohh sound of BM-DRUM-02, Jersey garage shuffle."
 bpm = 122.0
 

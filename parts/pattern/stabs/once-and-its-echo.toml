@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { tech-house = 1.0 }
+why = "One chord in two bars, and a lighter one behind it: the echo does the rest."
+bpm = 127.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "- - - - - - - A3 - - - - - - - - | - - A3 - - - - - - - - - - - - - | - - - - - - - D4 - - - - - - - - | - - A3 - - - - - - - - - - - - -"
+gate = ". . . . . . . x - . . . . . . . | . . x . . . . . . . . . . . . . | . . . . . . . x - . . . . . . . | . . x . . . . . . . . . . . . ."
+accent = ". . . . . . . X . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . X . . . . . . . . | . . . . . . . . . . . . . . . ."
+chord = [-12, -2, 0, 3, 7]

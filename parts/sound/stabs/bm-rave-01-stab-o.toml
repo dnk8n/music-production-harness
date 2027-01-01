@@ -13,8 +13,6 @@ score = "47d03f8a1b69a8b2"
 voice = "stab_o"
 stars = 5
 
-[body]
-gain_db = -5.5
 
 [body.params]
 cutoff = 1900

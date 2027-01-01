@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "sub"
+styles = { tech-house = 1.0 }
+why = "A bassline you follow as the tune: two bars that ask, two that answer a step lower."
+bpm = 127.0
+bars = 4
+key = "A minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "A1 - - A1 - - C2 - - - A1 - - - E2 - | D2 - - C2 - - A1 - - - G1 - - - - - | A1 - - A1 - - C2 - - - A1 - - - E2 - | G1 - - A1 - - C2 - - - D2 - - - - -"
+gate = "x - - x - . x - - . x - - . x - | x - - x - . x - - . x - - - . . | x - - x - . x - - . x - - . x - | x - - x - . x - - . x - - - . ."
+accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."

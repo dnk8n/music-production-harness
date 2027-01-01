@@ -264,18 +264,22 @@ style of theirs, at the most any of them gives it, and every tag.
 A voice is a role of its name, unless its score says which role it plays: `roles`,
 a top-level table that only parts read, such as `weight = "kick"`. Several voices may
 play one role. Where a section plays them at once, those with the same rows are
-layers of one sound: each gives its own, and the first of them in the score the
-pattern. Any others are pieces of what they play together, such as the words of a
-sung phrase or the hits of a break, and give neither. A part whose voice isn't named
-like its role has the voice's name in its id. A pattern starts where the first
-section that plays it does. One whose recording is of a chord (REQ-BEN-25) writes that
-chord down, so that another sound plays it too, and a line that strikes every note of a
-lower one with it, whole octaves over it, `follows` that one's role (REQ-ASM-19).
+layers of one sound: each gives its own, as loud by itself as all of them were
+together (REQ-BEN-09), and the first of them in the score the pattern. Any others are
+pieces of what they play together, such as the words of a sung phrase or the hits of a
+break, and give neither. A part whose voice isn't named like its role has the voice's
+name in its id. A pattern starts where the first section that plays it does. One whose
+recording is of a chord (REQ-BEN-25) writes that chord down, so that another sound plays
+it too, and a line that strikes every note of a lower one with it, whole octaves over
+it, `follows` that one's role (REQ-ASM-19).
 
 A form says when each role plays. Where a voice's strip is silent for the
 first bars of a section, or its last, counted in blocks of four, the form has
 two sections there, one without it. In a mix, a role with several voices does in each
-section what the first of them that plays there does. A take of a score that
+section what the first of them that plays there does. Voices that take turns in a role,
+one to a section, give sounds as loud as the first's, and the mix moves the role by what
+the score asks of each beside that: where one bass is softer in the breakdown than
+another in the last chorus, so is the one bass of a new track. A take of a score that
 `mph assemble` wrote is made of parts already, and what it gives is in REQ-PRT-05.
 
 The mix of a whole track is tagged `production`, since it was made to carry
@@ -302,7 +306,9 @@ where it stood.
   break and every word of a hook, as a sampler's pads do. Without `roles` they gave 145
   parts, most of them one hit or one word, a form with 45 roles that no other track has,
   and a mix for nobody else; with them they give 99, and a form and a mix that any
-  jungle track can use (2027-01-01).
+  jungle track can use (2027-01-01). A new track has one voice for a role: of the three
+  layers that are the chord of BM-RAVE-01 it plays one, which was 8 dB too quiet, and its
+  one bass was as loud in the breakdown as after it, where Dean's track has two.
 - **Verify:** test
 
 ### REQ-PRT-04: Parts declare their knobs
@@ -889,6 +895,9 @@ first is drawn from those that go with it, when there are any, so the first coun
 for no more than the best of those does. A chord that some of its players have no
 part of counts for less: for the share of them that has, cubed. And one chord is one
 line, whoever plays it: the root in the cello is under the third in the strings.
+
+Of two sounds that one take has for one role, a line gets the one that played notes as
+long as its own there: the one whose longest note is the fewest doublings from the line's.
 - **Why:** with one bass line a style, every line was heard with it before Dean
   passed it. With several, two bars of the root under two of the fourth can meet
   a chord that stays where it is, and nobody at level 1 listens before Dean does.
@@ -902,7 +911,10 @@ line, whoever plays it: the root in the cello is under the third in the strings.
   little of its own time, so its share alone said nothing (2026-12-26). Dean's jungle
   track has eight lines of one row of chords, and a piano with no bass under it that
   never meets the riffs. Drawn each by itself, one track got two chords of Acid clave's
-  over a pad and a bass of two others (2027-01-01).
+  over a pad and a bass of two others (2027-01-01). Its two basses under the chords differ
+  by 3.5 dB, the one that holds a bar being lower. The first jungle track that a brief made
+  held its notes at the other's level, and its breakdown came out louder than the drop
+  after it (-6.6 and -7.3 LUFS, 2027-01-01).
 - **Verify:** test
 
 ### REQ-ASM-19: A line that follows another role's
@@ -920,6 +932,18 @@ itself (REQ-ASM-12).
   (docs/research/rave-production.md). Both of Dean's rave tracks do so, and as parts of their own
   those lines would have met another track's sub with a tune in another rhythm
   (2027-01-01).
+- **Verify:** test, listen
+
+### REQ-ASM-20: A sub drop falls alone
+In each bar of a track where a `boom` strikes, its basslines (`sub`, `roots` and
+`bass`) are silent, by the level of their strips, and come in with the next bar as the
+mix has them. Whatever form the track has, and whatever its brief turns, they wait.
+- **Why:** a boom is one long note that falls onto the note its bassline starts on, and
+  both at once are one pitch twice. In the first bar of the drop they beat against each
+  other: in a track from a brief the two together were up to 5 dB under the louder of
+  them, and 5 dB over it a moment later (2027-01-01). Dean's two rave tracks wait a bar
+  for it in their mixes, and a track with another form didn't, since a form says in which
+  section a role plays and not how the first bar of it goes.
 - **Verify:** test, listen
 
 ## Later in #79

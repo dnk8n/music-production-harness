@@ -12,7 +12,7 @@ import pytest
 
 from mph.brief import choose, forms, together
 from mph.brief.assembly import Assembly
-from mph.parts.registry import PRODUCTION, Part
+from mph.parts.registry import PRODUCTION, Part, Source
 from tests.brief import samples
 from tests.brief.samples import grid, line, part, registry_of, sound
 
@@ -383,6 +383,29 @@ def test_one_pair_of_hands_plays_the_congas() -> None:
     ]
     assert all(len(names) == 1 for names in drawn)
     assert {name for names in drawn for name in names} == {"rolling", "sparse"}
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_line_gets_the_sound_that_its_take_made_for_notes_as_long() -> None:
+    """A bass that holds its notes is set lower than one that plays short, so one take has
+    a sound for each."""
+
+    def voice(name: str, gate: str) -> tuple[Part, Part]:
+        source = Source("BM-X-01", "supercollider", f"{1:016}", name, 5)
+        bass = sound("roots", name, "mph_sub", pitched=True)
+        found = (held("roots", "C1", name, gate=gate), bass)
+        return replace(found[0], sources=(source,)), replace(found[1], sources=(source,))
+
+    (long, deep), (short, hit) = voice("long", HELD), voice("short", ONCE)
+    other = sound("roots", "other", "mph_sub", pitched=True)
+    work = samples.work(registry_of(long, deep, short, hit, other))
+
+    def given(line: Part) -> list[str]:
+        return [s.name for s in together.as_long(work, line, [deep, hit, other])]
+
+    assert given(long) == given(held("roots", "G1", "new")) == ["long", "other"]
+    assert given(short) == given(held("roots", "G1", "new", gate=ONCE)) == ["short", "other"]
+    assert given(grid("roots", "drum")) == ["long", "short", "other"]  # it holds no note
 
 
 @pytest.mark.req("REQ-ASM-18")

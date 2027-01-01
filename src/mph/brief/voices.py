@@ -213,6 +213,7 @@ def _pick(
         candidates = choose.sounds(work.registry, role, work.brief)
         if pattern is not None:
             candidates = [p for p in candidates if harmony.agree(pattern, p)] or candidates
+            candidates = together.as_long(work, pattern, candidates)
         drawn = work.draw(candidates, kind, role, tags=tags)
     if drawn is not None and drawn.stand_in:
         kept = choose.carried(candidates, tags)

@@ -17,7 +17,8 @@ move as they did there; in any other they move with the track's sections
 (``follow.py``).
 
 The brief's knobs go in last (REQ-ASM-13): on the strips, the sends and the
-master, in the sections they are for.
+master, in the sections they are for. Only a bassline waits after them, in each bar
+where a sub drop falls (``drops.py``).
 
 The master is the brief's: the club's or streaming's targets from the config
 (REQ-MST-06), as loud as the limiter goes without saturating (REQ-MST-08),
@@ -32,7 +33,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from mph.bench import mix as mixing
-from mph.brief import choose, figures, harmony, knobs, together
+from mph.brief import choose, drops, figures, harmony, knobs, together
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
 from mph.brief.follow import Moves
@@ -105,6 +106,7 @@ def mix_into(
     tables, strips = track["voices"], _strips(work, mix, voices)
     synths = {v.name: _on_voice(tables, v, strips[v.role].table, moves) for v in voices}
     turned = knobs.on_voices(tables, work, voices, list(body.get("sends", {})))
+    waits = drops.alone(tables, voices, sections)
     if sends := _sends(body.get("sends", {}), tables, moves):
         track["sends"] = sends
     fullest = max(range(len(track["sections"])), key=lambda n: len(track["sections"][n]["play"]))
@@ -119,7 +121,12 @@ def mix_into(
                 v,
                 table=tables[v.name],
                 strip=strips[v.role].lent,
-                fitted=(*v.fitted, *synths[v.name], *_turned("its strip", turned.get(v.name, ()))),
+                fitted=(
+                    *v.fitted,
+                    *synths[v.name],
+                    *_turned("its strip", turned.get(v.name, ())),
+                    *([waits[v.name]] if v.name in waits else ()),
+                ),
             )
             for v in voices
         ),

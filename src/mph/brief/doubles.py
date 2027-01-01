@@ -10,6 +10,7 @@ track without that role, and when the brief pins it.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from itertools import takewhile
 from typing import Any
 
 from mph.bench.score import BAR, HOLD, STEPS, VELOCITY
@@ -40,7 +41,7 @@ def played(part: Part, line: Mapping[str, Any]) -> dict[str, Any]:
         return dict(part.body)
     own = {name: row for name, row in part.body.items() if name not in LINE}
     rows = {name: str(line[name]) for name in LINE[:3] if name in line}
-    rows["gate"] = _held(rows["gate"], _longest(str(part.body["gate"])))
+    rows["gate"] = _held(rows["gate"], longest(str(part.body["gate"])))
     return {**own, **harmony.transposed(rows, harmony.OCTAVE * lead.octaves)}
 
 
@@ -53,14 +54,14 @@ def said(part: Part) -> str:
     return f"plays the line of the {lead.role}, {octaves} over it"
 
 
-def _longest(gate: str) -> int:
+def longest(gate: str) -> int:
     """The longest a gate holds a note, in steps; one that it holds over its end goes on
     from its start."""
     cells, found = harmony.cells(gate), 0
     for start, symbol in enumerate(cells):
         if symbol in VELOCITY:
             after = (cells[(start + n) % len(cells)] for n in range(1, len(cells)))
-            found = max(found, 1 + next((n for n, s in enumerate(after) if s != HOLD), 0))
+            found = max(found, 1 + len([*takewhile(HOLD.__eq__, after)]))
     return found
 
 

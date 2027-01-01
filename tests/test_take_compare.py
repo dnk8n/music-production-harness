@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -83,7 +84,7 @@ def test_a_stem_is_measured_by_its_brightness_bands_width_and_partial(
 
 
 @pytest.mark.req("REQ-MIX-05")
-def test_a_take_is_compared_with_its_target_voice_by_voice_widest_gap_first(
+def test_a_take_is_compared_with_its_target_role_by_role_widest_gap_first(
     compare: ModuleType, data: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # The take's kick is tuned to C2 and its hat is 18 dB louder; it has a
@@ -100,8 +101,9 @@ def test_a_take_is_compared_with_its_target_voice_by_voice_widest_gap_first(
     assert "Left out: horn (only BM-TAK-00), vox (only BM-TGT-00)." in said
     assert "65.4 Hz C2 +0" in said and "55.0 Hz A1 +0" in said  # each kick's body, by note
     widest = said.split("Widest gaps, the take's minus the target's:\n")[1].splitlines()
+    assert widest[0] == "  hat loudness: +18.00 LU (4.1 against -13.9 LUFS)"
     # The take's kick sits in the low band, where the target's is all sub.
-    assert sorted(widest[:2]) == [
+    assert sorted(widest[1:3]) == [
         "  kick low (60-250 Hz): +40.00 dB (-0.0 dB against under -40 dB of its energy)",
         "  kick sub (20-60 Hz): -40.00 dB (under -40 dB against -0.0 dB of its energy)",
     ]
@@ -110,6 +112,48 @@ def test_a_take_is_compared_with_its_target_voice_by_voice_widest_gap_first(
     assert "  hat width: +30.0" in said  # as wide as can be, where the target's is mono
     assert "partial       none (a noise)   target none (a noise)" in said
     assert not any(line.startswith("  kick centroid") for line in widest)  # a quarter octave
+
+
+PADS = """id = "BM-TAK-00"
+title = "Pads"
+bpm = 120
+bars = 4
+styles = { jungle = 1.0 }
+[roles]
+four = "kick"
+weight = "kick"
+[voices.four]
+grid = "x . . . x . . . x . . . x . . ."
+sound = { synth = "mph_kick909" }
+[voices.weight]
+grid = "x . . . x . . . x . . . x . . ."
+sound = { synth = "mph_kick909" }
+"""
+
+
+@pytest.mark.req("REQ-MIX-05", "REQ-PRT-03")
+def test_voices_of_one_role_are_compared_together_and_where_they_play(
+    compare: ModuleType, data: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two layers of a kick are as loud as another track's one, though the track they are
+    in goes on for longer without them."""
+    folder = tmp_path / "tracks" / "pads"
+    folder.mkdir(parents=True)
+    (folder / "project.toml").write_text('name = "Pads"\n', "utf-8")
+    (folder / "BM-TAK-00.toml").write_text(PADS, "utf-8")
+    with (tmp_path / "mph.toml").open("a", encoding="utf-8") as settings:
+        settings.write(f'[projects]\nfolders = ["{folder.parent.as_posix()}"]\n')
+    layer, one = sine(55.0, -18.0206), sine(55.0, -12.0)
+    long, short = ((0, 10 * RATE), (0, 0)), ((0, RATE), (0, 0))
+    layers = dict.fromkeys(("four", "weight"), np.pad(layer, long))
+    rendered(data, "BM-TAK-00", "renoise", layers)
+    rendered(data, "BM-TGT-00", "renoise", {"kick": np.pad(one, short)})
+    assert compare.main(["BM-TAK-00", "BM-TGT-00"]) == 0
+    said = capsys.readouterr().out
+    assert "Left out" not in said
+    own, target = re.findall(r"kick\n  loudness +(\S+) LUFS target +(\S+)", said)[0]
+    assert float(own) == pytest.approx(float(target), abs=0.5)
+    assert "Widest gaps, the take's minus the target's:\n  none" in said
 
 
 @pytest.mark.req("REQ-MIX-05")

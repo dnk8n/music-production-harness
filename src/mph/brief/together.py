@@ -8,7 +8,8 @@ of the track, from 0 to 1: a mix counts by the voices it has a place for
 those that are bound to come (``line``, ``standing``), a closed hat that is alone
 on top by how it keeps a bar moving (``hat``), and a pattern for less once the take
 it is from would give the track most of what it plays (``its_own``). Those of one
-player, and the chords with the bass under them, come from one place (``with_its_kin``).
+player, and the chords with the bass under them, come from one place (``with_its_kin``),
+and a bass made for long notes plays those (``as_long``).
 
 Two notes clash when one is a semitone above a lower one, whatever the octave
 between them. A minor chord's ninth and third are the exception, with their
@@ -162,6 +163,37 @@ def _its_kin(work: Work, part: Part) -> list[Part]:
 def _one(part: Part, other: Part) -> bool:
     """Whether two patterns are one's: one take played both, or both have one name."""
     return bool(part.takes & other.takes) or part.name == other.name
+
+
+def as_long(work: Work, line: Part, sounds: Sequence[Part]) -> list[Part]:
+    """The sounds for a line: of those that one take has for its role, such as a bass
+    for long notes and one for short, the one whose own notes last most like its."""
+    off = {sound.id: _apart(work, sound, line) for sound in sounds}
+    return [
+        sound
+        for sound in sounds
+        if not any(s.takes & sound.takes and off[s.id] < off[sound.id] for s in sounds)
+    ]
+
+
+def _apart(work: Work, sound: Part, line: Part) -> float:
+    """How many doublings lie between the longest note of a line and the longest that a
+    sound played in its take; where either has none, a NaN: not nearer, and not further."""
+    mine, theirs = _lasts(line), [_lasts(p) for p in _own(work, sound)]
+    return min((abs(math.log2(n / mine)) for n in theirs if n and mine), default=math.nan)
+
+
+def _lasts(part: Part) -> int:
+    """The longest a line holds a note, in steps; 0 for a pattern that holds none."""
+    return doubles.longest(str(part.body.get("gate", "")))
+
+
+def _own(work: Work, sound: Part) -> Iterator[Part]:
+    """The patterns that a sound played in the takes it is from."""
+    voices = {(s.benchmark, s.variant, s.voice) for s in sound.sources}
+    for part in work.registry.of(PATTERN, sound.role):
+        if voices & {(s.benchmark, s.variant, s.voice) for s in part.sources}:
+            yield part
 
 
 def its_own(work: Work, part: Part) -> float:

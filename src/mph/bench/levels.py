@@ -76,9 +76,13 @@ def mean_loudness(loudness: Sequence[float]) -> float:
     return 10 * math.log10(sum(powers) / len(loudness)) if powers else float("-inf")
 
 
+def target(role: str) -> float:
+    """The hit loudness that sounds of a role are brought to."""
+    return TARGETS_DB.get(role, DEFAULT_TARGET_DB)
+
+
 def target_for(voice: Voice) -> float:
-    role = voice.sound.role or voice.name
-    return TARGETS_DB.get(role, DEFAULT_TARGET_DB) + voice.gain_db
+    return target(voice.sound.role or voice.name) + voice.gain_db
 
 
 def gain_db(voice: Voice, loudness_db: float) -> float:

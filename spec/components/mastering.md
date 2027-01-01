@@ -427,6 +427,8 @@ guide; none of them fails a take.
   | the free remix in SuperCollider | 4.5 | 0 | -6.3 | 15.1 |
   | remix 1 in Renoise, 5 stars | 0.8 | 0.4 | -10.4 | 15.6 |
   | remix 1 in SuperCollider, 5 stars | 1.9 | -0.8 | -9.7 | 15.2 |
+  | All night long in SuperCollider, 5 stars ("Amazing!", 2027-01-01) | 1.6 | -3.6 | -6.2 | 11.9 |
+  | It's a beat in SuperCollider, 5 stars (the same) | 4.5 | -2.9 | -9.7 | 16.6 |
   | the Love Train record | 5 | -0.5 | -8 | 16.5 |
   | Acid clave's second version, heard as cold and empty | 0.5 | -4 | -11 | 22.8 |
 

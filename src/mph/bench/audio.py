@@ -253,7 +253,7 @@ def match_hits(
     shortest, longest = round(TEMPLATE_S * rate), round(TEMPLATE_MAX_S * rate)
     loudest = int(np.argmax(np.abs(sound))) + 1 if len(sound) else 0
     starts = sorted(round(t * rate) for t in voice_times)
-    found = []
+    found: list[Match] = []
     for event in events:
         at = event.sample(rate)
         later = bisect.bisect_right(starts, at)
@@ -262,11 +262,35 @@ def match_hits(
         tpl = sound[: max(shortest, min(loudest, room, sounding, longest))]
         energy = float(np.dot(tpl, tpl))
         segment = _window(signal, at - reach, 2 * reach + len(tpl))
-        lag = _best_fit(segment, tpl, energy) - reach
-        piece = segment[lag + reach : lag + reach + len(tpl)]
-        level = float(np.dot(piece, tpl) / energy) if energy else 0.0
-        found.append(Match(event, 1000 * lag / rate, level))
+        ring = None if event.pitch else _ringing(sound, found, at - reach, len(segment), rate)
+        heard = [segment] if ring is None else [segment, segment - ring]
+        _, lag, level = min(_fitted(one, tpl, energy) for one in heard)
+        found.append(Match(event, 1000 * (lag - reach) / rate, level))
     return found
+
+
+def _fitted(segment: Audio, tpl: Audio, energy: float) -> tuple[float, int, float]:
+    """The template where it fits a segment best: what it leaves of it there, where that
+    is, and how loud it is."""
+    lag = _best_fit(segment, tpl, energy)
+    piece = segment[lag : lag + len(tpl)]
+    level = float(np.dot(piece, tpl) / energy) if energy else 0.0
+    left = piece - level * tpl
+    return float(np.dot(left, left)), lag, level
+
+
+def _ringing(
+    sound: Audio, before: Sequence[Match], first: int, length: int, rate: int
+) -> Audio | None:
+    """What a voice's hits so far sound of from frame ``first`` on, each as loud as it was
+    found, if they ring under the next; None when none lasts that long."""
+    ring = np.zeros(length)
+    for match in reversed(before):
+        since = first - match.event.sample(rate) - round(match.error_ms * rate / 1000)
+        if since >= len(sound):
+            break
+        ring += match.level * _window(sound, since, length)
+    return ring if ring.any() else None
 
 
 def _frames(signal: Audio, start: int, length: int) -> Audio:

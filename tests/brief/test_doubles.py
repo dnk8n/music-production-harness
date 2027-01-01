@@ -173,6 +173,8 @@ def test_a_note_held_over_the_end_lets_go_where_it_should() -> None:
     assert over == {"notes": "F2 - - - - - G2 -", "gate": ". . . x - . . ."}
     long = reese("long", "F2 - - -", "- . . x")  # two steps, over its end
     assert doubles.played(long, line_)["gate"] == ". . . x - . . ."
+    assert doubles.longest("x - - - | - - - -") == 8  # held all the way round
+    assert doubles.longest(". . . .") == 0
 
 
 @pytest.mark.req("REQ-PRT-03")

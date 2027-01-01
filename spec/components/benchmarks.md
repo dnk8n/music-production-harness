@@ -36,7 +36,10 @@ matched: the note before covers its start, and a steady pitch looks the
 same one period later. A line's first note, and every note after a rest,
 is. Nor is a hit of a recording that fades in for a quarter of a second or more
 (its `attack`) while the voice's hit before it still plays, as a bed of rain that
-crosses into itself does: the first of them is. A plug-in voice that plays by
+crosses into itself does: the first of them is. Any other hit that is struck while the
+one before may still ring is looked for twice, with that ring taken out of the stem,
+which mph knows from the sound alone, and as the stem is, for a voice whose hits cut
+each other: the closer match counts. A plug-in voice that plays by
 chance (REQ-REN-15) isn't matched either: each of its notes starts at a point in
 its cycle that no other render shares, so its sound rendered alone can't fit it
 to the sample. The check names the voices it leaves out.
@@ -55,7 +58,9 @@ to the sample. The check names the voices it leaves out.
   read half as loud as it was. On 2026-12-23 Acid clave's rain, 15 s of it every
   8 bars and 2 s of each fading into the next, read 1.3 ms late and its blackbird
   three times as loud as they were: their first quarter of a second was the
-  last one's end.
+  last one's end. On 2027-01-01 the quietest stroke of a conga, 150 ms of it every
+  97 ms, read a quarter louder than it was played, in the first tech house track that a
+  brief made; at the tempo and swing of Dean's own it had passed.
 - **Verify:** measure, test
 
 ### REQ-BEN-02: Every benchmark has a written expectation

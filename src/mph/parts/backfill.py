@@ -43,17 +43,19 @@ user's first parts folder) and returns what it did.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 import tomllib
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from mph.bench import feedback, kit, mix, projects, ratings, sc, score
+from mph.bench import feedback, kit, levels, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
-from mph.brief import fit, harmony
+from mph.brief import fit, harmony, turns
+from mph.brief.follow import LEVEL
 from mph.parts import assembled, write
 from mph.parts.registry import (
     FORM,
@@ -72,6 +74,7 @@ from mph.parts.registry import (
 )
 
 HASH = re.compile(r"[0-9a-f]{64}")
+SAME_DB = 0.05  # closer than this, two levels are one
 CHANCE_KEYS = ("drop", "double", "fumble", "nudge_ms", "maybe")
 ROWS = (
     "grid",
@@ -299,11 +302,12 @@ def _changed(voice: Mapping[str, Any], change: Mapping[str, Any]) -> dict[str, A
 def parts_of(take: Take) -> list[Part]:
     """The parts one passed take gives, before they are named."""
     common, (pieces, layers) = _common(take), _at_once(take)
+    take = _at_one_level(take, pieces, layers)
     found = []
     for name, voice in take.raw["voices"].items():
         if "clips" in voice or name in pieces:
             continue  # a recording's, or not a part by itself
-        if name not in layers:
+        if layers.get(name, [name])[0] == name:
             found.append(_pattern(take, name, voice, common))
         found.append(_sound(take, name, voice, common))
     found += _mix(take, common)
@@ -312,10 +316,11 @@ def parts_of(take: Take) -> list[Part]:
     return found
 
 
-def _at_once(take: Take) -> tuple[set[str], set[str]]:
+def _at_once(take: Take) -> tuple[set[str], dict[str, list[str]]]:
     """Of the voices that some section plays at once in one role: each that is a piece of
-    what they play, and each that is a layer over the first of them, with the same rows."""
-    voices, pieces, layers = take.raw["voices"], set[str](), set[str]()
+    what they play, and each that is a layer, with the same rows as the others, and which
+    those are."""
+    voices, pieces, layers = take.raw["voices"], set[str](), dict[str, list[str]]()
     for _, _, playing in assembled.sections(take.raw):
         by_role: dict[str, list[str]] = {}
         for name in (n for n in voices if n in playing):
@@ -324,9 +329,60 @@ def _at_once(take: Take) -> tuple[set[str], set[str]]:
             rows = {json.dumps([voices[name].get(row) for row in ROWS]) for name in names}
             if len(rows) > 1:
                 pieces |= set(names)
-            else:
-                layers |= set(names[1:])
+            elif len(names) > len(layers.get(names[0], names[:1])):
+                layers |= dict.fromkeys(names, names)
     return pieces, layers
+
+
+def _at_one_level(take: Take, pieces: Set[str], layers: Mapping[str, Sequence[str]]) -> Take:
+    """A take whose voices are as loud as parts of their roles: every sound of a role at the
+    level of its first voice, a layer at that of them all together (REQ-BEN-09), and what
+    the score asks of another voice beside that in the other's strip. Pieces keep theirs."""
+    voices = dict(take.raw["voices"])
+    by_role: dict[str, list[str]] = {}
+    for name in voices:
+        by_role.setdefault(take.role(name), []).append(name)
+    for role, names in by_role.items():
+        if pieces.isdisjoint(names):
+            asked = {name: _asked(voices, layers.get(name, [name])) for name in names}
+            level = asked[names[0]]
+            for name, db in asked.items():
+                voices[name] = _leveled(voices[name], role, level, db - level)
+    return replace(take, raw={**take.raw, "voices": voices})
+
+
+def _asked(voices: Mapping[str, Mapping[str, Any]], names: Sequence[str]) -> float:
+    """How loud a score asks a hit of some layers to be together, before the strip of the
+    first, which is the one a part of them gets."""
+    strips = [float(voices[name].get("mix", {}).get(LEVEL, 0)) for name in names]
+    heard = [
+        levels.target(voices[name].get("sound", {}).get("role") or name)
+        + float(voices[name].get("gain_db", 0))
+        + strip
+        for name, strip in zip(names, strips, strict=True)
+    ]
+    return 10 * math.log10(sum(10 ** (db / 10) for db in heard)) - strips[0]
+
+
+def _leveled(voice: Mapping[str, Any], role: str, level: float, over: float) -> dict[str, Any]:
+    """A voice whose sound is this loud in a role, and its strip so much louder."""
+    found = dict(voice)
+    gain = round(level - levels.target(voice.get("sound", {}).get("role") or role), 1)
+    if not math.isclose(gain, float(voice.get("gain_db", 0)), abs_tol=SAME_DB):
+        found.pop("gain_db", None)
+        found |= {"gain_db": gain} if gain else {}
+    if abs(over) > SAME_DB:
+        strip, moves = voice.get("mix", {}), voice.get("automate", {})
+        if lane := moves.get(LEVEL):
+            moved = tuple(
+                (bar, db if db <= mix.SILENT_DB else round(db + over, 1))
+                for bar, db in turns.read(lane)
+            )
+            found["automate"] = {**moves, LEVEL: turns.written(moved)}
+        else:
+            db = float(strip.get(LEVEL, 0)) + over
+            found["mix"] = {**strip, LEVEL: round(db, 1)}
+    return found
 
 
 def _common(take: Take) -> dict[str, Any]:

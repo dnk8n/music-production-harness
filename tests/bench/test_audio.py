@@ -111,6 +111,30 @@ def test_a_match_never_reaches_into_the_next_note() -> None:
 
 
 @pytest.mark.req("REQ-BEN-01")
+@pytest.mark.parametrize("cuts", [False, True])
+def test_a_hit_is_as_loud_as_it_was_struck_while_the_last_one_rings(cuts: bool) -> None:
+    """Quiet fingers on a conga, each stroke 150 ms of a drum that rings and the next one
+    97 ms later: what rings under a stroke isn't its own. Renoise cuts it, and there is
+    none."""
+    at = np.arange(round(0.15 * RATE)) / RATE
+    finger = np.random.default_rng(5).standard_normal(len(at)) * np.exp(-at / 0.004)
+    wave = 0.3 * finger + 0.5 * np.sin(2 * np.pi * 110 * at) * np.exp(-at / 0.2)
+    stroke = np.stack([wave, wave], axis=1).astype(np.float32)
+    times = [0.1 + n * 0.0975 for n in range(12)]
+    struck = [(0.5, 0.41, 0.47, 0.36)[n % 4] for n in range(12)]
+    stem = np.zeros((2 * RATE, 2), dtype=np.float32)
+    for time, velocity in zip(times, struck, strict=True):
+        start = round(time * RATE)
+        if cuts:
+            stem[start:] = 0
+        stem[start : start + len(stroke)] += velocity * stroke
+    events = [Event("touch", n, t, v) for n, (t, v) in enumerate(zip(times, struck, strict=True))]
+    found = audio.match_hits(stem, stroke, events, RATE, voice_times=times)
+    assert [m.level for m in found] == pytest.approx(struck, abs=0.005)
+    assert [round(m.error_ms, 3) for m in found] == [0.0] * 12
+
+
+@pytest.mark.req("REQ-BEN-01")
 def test_a_short_note_isnt_matched_with_a_long_ones_ring() -> None:
     """A line holds one C2 for a beat and cuts the next at half a step: both are at full
     level, though what they share is only the start."""

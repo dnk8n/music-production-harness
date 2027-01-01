@@ -136,6 +136,39 @@ def test_a_voice_gives_parts_under_the_role_its_score_says_it_plays(
 
 
 @pytest.mark.req("REQ-PRT-03")
+def test_a_layer_is_as_loud_alone_as_all_of_them_were(tmp_path: Path, rated: Rated) -> None:
+    """A kick at -20 dB and one at -27 under it, by their names and strips, are one of
+    -19.2, which a voice called kick reaches 5.2 dB under its target and 2 down its strip."""
+    found = pads(tmp_path, rated)
+    for name in ("four", "weight"):
+        assert found[f"sound/kick/bm-pad-00-{name}"].body["gain_db"] == -5.2
+    assert found["mix/jungle/bm-pad-00"].body["voices"]["kick"]["mix"] == {"level": -2}
+    assert all(
+        "gain_db" not in found[f"sound/{role}/bm-pad-00{voice}"].body
+        for role, voice in (("sub", ""), ("reese", "-mid"), ("roots", "-sub-long"))
+    )
+
+
+@pytest.mark.req("REQ-PRT-03")
+def test_a_voice_that_takes_over_a_role_is_as_much_louder_in_its_mix(
+    tmp_path: Path, rated: Rated
+) -> None:
+    """A bass for the words at -19 dB and one for the night at -23, by their names and
+    gains, are two sounds at one level, and the mix takes either down 4 dB for the night."""
+    text = (
+        PADS.replace('sub_long = "roots"', 'sub_long = "sub"')
+        .replace("[voices.sub]", "[voices.sub]\ngain_db = -3")
+        .replace("[voices.sub_long]", "[voices.sub_long]\ngain_db = -5")
+        .replace('"night", "sub", ', '"night", ')
+    )
+    found = pads(tmp_path, rated, text)
+    for name in ("", "-sub-long"):
+        assert found[f"sound/sub/bm-pad-00{name}"].body["gain_db"] == -3
+    sub = found["mix/jungle/bm-pad-00"].body["voices"]["sub"]
+    assert sub == {"automate": {"level": [[1, 0], [3, 0], [3, -4], [17, -4]]}}
+
+
+@pytest.mark.req("REQ-PRT-03")
 def test_a_form_and_a_mix_speak_of_the_roles(tmp_path: Path, rated: Rated) -> None:
     """A role's strip is that of the first of its voices that plays in each section."""
     found = pads(tmp_path, rated)

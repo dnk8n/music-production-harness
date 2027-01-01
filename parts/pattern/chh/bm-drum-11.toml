@@ -1,0 +1,41 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "chh"
+styles = { tech-house = 1.0 }
+why = "The chh of BM-DRUM-11, Tech house roller (renoise)."
+bpm = 127.0
+swing = 0.6
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "renoise"
+score = "ac9fb8bd323c8f79"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "supercollider"
+score = "a24c62b4bd1902f2"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "synth-kit"
+score = "27a1fe27334600c0"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "fresh-take"
+score = "ab42d0dbc63116fd"
+voice = "chh"
+stars = 3
+
+[body]
+grid = "g g X g . g X g g g X g . g X g"
+drop = 0.06
+double = 0.04
+nudge_ms = 2

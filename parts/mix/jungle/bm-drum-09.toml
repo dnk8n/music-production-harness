@@ -1,0 +1,34 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "mix"
+styles = { jungle = 1.0 }
+why = "The mix of BM-DRUM-09, Breakbeat chop (jungle)."
+bpm = 165.0
+bars = 8
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "jungle"
+score = "48feae1caa77ad80"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "jungle-supercollider"
+score = "6028a3f4a66abeed"
+stars = 5
+
+
+
+
+
+[body.voices.break.mix.send]
+echo = 0
+
+
+[body.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.6
+lowpass = 3000
+highpass = 250
+level = -3

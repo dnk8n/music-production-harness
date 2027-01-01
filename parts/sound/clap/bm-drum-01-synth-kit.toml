@@ -33,6 +33,13 @@ score = "e50581d684518b31"
 voice = "clap"
 stars = 5
 
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "synth-kit"
+score = "27a1fe27334600c0"
+voice = "clap"
+stars = 3
+
 
 [body.sound]
 synth = "mph_clap"

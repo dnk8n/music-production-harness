@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { tech-house = 1.0 }
+why = "The chh sound of BM-DRUM-11, Tech house roller."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "synth-kit"
+score = "27a1fe27334600c0"
+voice = "chh"
+stars = 3
+
+
+[body.sound]
+synth = "mph_hat"
+
+[body.params]
+decay = 0.06

@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "snare"
+styles = { tech-house = 1.0 }
+why = "A light, quick snare from a live band's pack, brighter than the clap, so the skip before beat 3 sounds like another drum and not like a second clap."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "fresh-take"
+score = "ab42d0dbc63116fd"
+voice = "snare"
+stars = 3
+
+
+[body.sound]
+role = "snare"
+hash = "b30d142a29ee89512d1b5b3561bd0f618c9c3eea098f772dd3f3ab883ed94132"
+why = "A light, quick snare from a live band's pack, brighter than the clap, so the skip before beat 3 sounds like another drum and not like a second clap."

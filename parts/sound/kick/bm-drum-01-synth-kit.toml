@@ -103,6 +103,13 @@ score = "90708110ed00a1be"
 voice = "kick"
 stars = 5
 
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "synth-kit"
+score = "27a1fe27334600c0"
+voice = "kick"
+stars = 3
+
 
 [body.sound]
 synth = "mph_kick"

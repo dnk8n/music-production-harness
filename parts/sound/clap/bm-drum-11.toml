@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { tech-house = 1.0 }
+why = "One of the shortest, driest claps in the catalogue (0.11 s), for a pattern this stripped down. The clap the search finds first is nearly a single note."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "fresh-take"
+score = "ab42d0dbc63116fd"
+voice = "clap"
+stars = 3
+
+
+[body.sound]
+role = "clap"
+hash = "16ef781153a466ff040cfbf041ca7ca82080a8970500636fba444d1654f71c8e"
+why = "One of the shortest, driest claps in the catalogue (0.11 s), for a pattern this stripped down. The clap the search finds first is nearly a single note."

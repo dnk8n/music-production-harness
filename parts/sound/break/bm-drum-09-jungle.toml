@@ -1,0 +1,26 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "break"
+styles = { jungle = 1.0 }
+why = "The 170 bpm Think break the renoise and supercollider takes chop (kept from their passed render 5814b0d6302b5bc1): at 165 it plays only 3% slower."
+bpm = 165.0
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "jungle"
+score = "48feae1caa77ad80"
+voice = "break"
+stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-09"
+variant = "jungle-supercollider"
+score = "6028a3f4a66abeed"
+voice = "break"
+stars = 5
+
+
+[body.sound]
+role = "break"
+hash = "c568b434015668e66b3cfd95cf758e0c9278b2ff59fdc9037916f774140a11b0"
+why = "The 170 bpm Think break the renoise and supercollider takes chop (kept from their passed render 5814b0d6302b5bc1): at 165 it plays only 3% slower."

@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { tech-house = 1.0 }
+why = "A short, deep kick from the Lost in Time dub-house pack (0.19 s, settling at 56 Hz). It hits at once and dies away by itself, where the kick the search finds first holds its level and stops dead."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "fresh-take"
+score = "ab42d0dbc63116fd"
+voice = "kick"
+stars = 3
+
+
+[body.sound]
+role = "kick"
+hash = "0ca8d904a4cd60ba0a9ea460f5f33a31bc6f267182c56ffb000b7b6bc267e62b"
+why = "A short, deep kick from the Lost in Time dub-house pack (0.19 s, settling at 56 Hz). It hits at once and dies away by itself, where the kick the search finds first holds its level and stops dead."

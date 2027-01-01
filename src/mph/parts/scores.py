@@ -7,8 +7,8 @@ What the part lacks gets a stand-in, each a SuperCollider synth for its role
 pattern, a pattern for a sound (notes if it is pitched, its slices in order if
 it is a break with its own tempo, a pulse if not), and both for each role a mix
 or a form names. A pattern that throws its hits into an effect gets an effect
-of that name. The score parses like any other, so a part that loads here plays
-in a score.
+of that name, and a role whose synth a mix turns gets that synth. The score
+parses like any other, so a part that loads here plays in a score.
 """
 
 from __future__ import annotations
@@ -16,14 +16,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from mph.bench import kit, score
+from mph.bench import kit, sc, score
 from mph.bench.score import Score, ScoreError
 from mph.parts.registry import FORM, MIX, PATTERN, SOUND, Part, PartError
 
 HIT_SYNTH = "mph_rim"  # an unpitched stand-in for a role kit.SYNTHS hasn't got
 NOTE_SYNTH = "mph_pad"  # a pitched stand-in
 PULSE = "X . . . X . . . X . . . X . . ."  # a stand-in pattern for an unpitched sound
-SLICES = {"slices": [1, 2, 3, 4, 5, 6, 7, 8]}  # and for a break
+SLICES = 8  # and for a break: its first slices in order
 THROWN = {"kind": "delay", "beats": 0.75}  # what a pattern throws to, whatever its track has
 NOTES = {"notes": "C3 - - - G3 - - - C3 - - - D#3 - - -", "gate": "x - - . x - - . x - - . x - - ."}
 
@@ -52,11 +52,12 @@ def raw_score(part: Part) -> dict[str, Any]:
     elif part.kind == SOUND:
         if "renoise" in body:  # it ducks only where a mix has a sidechain
             body["renoise"] = {k: v for k, v in body["renoise"].items() if k != "ducked"}
-        plays = SLICES if body["sound"].get("bpm") else _stand_in_notes(part.pitched)
+        found = body["sound"]
+        plays = _slices(found) if found.get("bpm") else _stand_in_notes(part.pitched)
         raw["voices"] = {part.role: {**body, **plays}}
     elif part.kind == MIX:
         strips = body.pop("voices", {})
-        raw["voices"] = {r: {**stand_in(r), **strips.get(r, {})} for r in part.roles()}
+        raw["voices"] = {r: _through(r, strips.get(r, {})) for r in part.roles()}
         raw.update(body)
     elif part.kind == FORM:
         raw["voices"] = {r: stand_in(r) for r in part.roles()}
@@ -74,11 +75,25 @@ def _pattern(role: str, body: Mapping[str, Any]) -> dict[str, Any]:
     return found
 
 
+def _through(role: str, strip: Mapping[str, Any]) -> dict[str, Any]:
+    """A role a mix names: a stand-in through its strip, on the synth whose knobs it turns."""
+    own = {name: table for name, table in strip.items() if name != "synth"}
+    if (synth := strip.get("synth")) is None:
+        return {**stand_in(role), **own}
+    plays_notes = "acc" in sc.controls_of(synth)  # each note has its accent
+    return {"sound": {"synth": synth}, **_stand_in_notes(plays_notes), **own}
+
+
 def stand_in_sound(role: str, *, pitched: bool) -> dict[str, str]:
     """mph's own synth for a role: one that plays notes, or one for its drum."""
     if pitched:
         return {"synth": NOTE_SYNTH}
     return {"role": role, "synth": kit.AUTO if role in kit.SYNTHS else HIT_SYNTH}
+
+
+def _slices(sound: Mapping[str, Any]) -> dict[str, Any]:
+    """A break's eighths, or as many of the pieces its score cuts (REQ-BEN-27)."""
+    return {"slices": list(range(1, min(len(sound.get("cuts", ())) or SLICES, SLICES) + 1))}
 
 
 def _stand_in_notes(pitched: bool) -> dict[str, str]:

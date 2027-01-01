@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { afro-house = 1.0, tribal-techno = 0.4 }
+why = "Thirty-two bars of hands on skins before a bass comes in, a thumb piano over it, a night with no kick, and forty-eight bars where everybody plays."
+bpm = 121.0
+bars = 200
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Hands", bars = [1, 32], play = ["place", "kick", "shaker", "conga", "clave"] },
+  { name = "Ground", bars = [33, 48], play = ["place", "kick", "clap", "shaker", "conga", "clave", "bass"] },
+  { name = "Thumbs", bars = [49, 80], play = ["place", "kick", "clap", "chh", "ohh", "shaker", "conga", "clave", "bass", "kalimba"] },
+  { name = "Night", bars = [81, 104], play = ["place", "shaker", "conga", "kalimba", "pad"] },
+  { name = "Fire", bars = [105, 152], play = ["place", "kick", "clap", "chh", "ohh", "shaker", "conga", "clave", "tom", "bell", "bass", "kalimba", "pad"] },
+  { name = "Thumbs again", bars = [153, 176], play = ["place", "kick", "clap", "chh", "shaker", "conga", "clave", "bass", "kalimba", "pad"] },
+  { name = "Hands again", bars = [177, 200], play = ["place", "kick", "shaker", "conga", "clave"] },
+]

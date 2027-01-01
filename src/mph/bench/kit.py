@@ -25,12 +25,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from mph.bench import audio
-from mph.bench.score import Score, Sound, Voice, midi, recorded
+from mph.bench.score import MAX_CHORD, Score, Sound, Voice, midi, recorded
 from mph.catalogue import provenance, search
 from mph.catalogue.licences import CLEAR
 
@@ -41,6 +41,7 @@ AUTO = "auto"  # a score's way of saying "any synth voice for this role"
 ORDINALS = {2: "second", 3: "third"}
 NOISE_ROLES = frozenset({"hat", "hat_open", "shaker", "cymbal", "ride", "crash"})
 TONAL_FLATNESS = 0.05  # below this, a noise-like sound whistles (spectral flatness)
+HISS_TOP_HZ = 16000.0  # judged up to here: a lossy file is empty above, and many a real cymbal soft
 SHORT_HASH = 12  # hex digits of a hash that name a sound in a reason
 PICKED = "picked: "  # how a reason starts when a score says why it chose the sound
 ASKED_FOR_SYNTH = "the score asks for a synth"
@@ -50,7 +51,9 @@ STRUCK = ("rate", "attack", "release")  # and those its ``params`` may set (REQ-
 SAMPLER = "mph_sampler"  # and its channels: the synth that plays notes on a recording
 RINGS = {"mph_conga": 320.0, "mph_tom": 125.0}  # the drums that ring at one pitch, in Hz, and
 # have a ``tune``, in semitones from it (REQ-ASM-09)
+WEATHER = "mph_weather"  # sounds for its ``length`` in seconds, whatever plays next (REQ-ASM-09)
 START_FADE_S = 0.001  # click-free, where a sound starts partway into its recording
+CHORDS = frozenset({"mph_keys", "mph_rave"})  # synths whose one sound is a whole chord
 
 # role -> (synthdef, parameters)
 SYNTHS: dict[str, tuple[str, dict[str, float]]] = {
@@ -78,6 +81,13 @@ SYNTHS: dict[str, tuple[str, dict[str, float]]] = {
     "sax": ("mph_reed", {}),
     "tambourine": ("mph_beads", {}),
     "place": ("mph_weather", {"length": 14.0}),
+    # The rave records' own sounds (REQ-BEN-28).
+    "sub": ("mph_sub", {}),
+    "reese": ("mph_reese", {}),
+    "stab": ("mph_rave", {}),
+    "hoover": ("mph_hoover", {}),
+    "siren": ("mph_siren", {}),
+    "crash": ("mph_ride909", {"decay": 2.5, "ping": 0.0, "metal": 0.45, "low": 1500}),
 }
 
 
@@ -116,6 +126,8 @@ class Choice:
     licence: str = OWN
     bpm: float = 0.0  # a break's own tempo, for slicing
     params: dict[str, float] = field(default_factory=dict)
+    cuts: tuple[tuple[float, float], ...] = ()  # where the score cuts this very recording
+    stands_in: bool = False  # for the sound its score picks, which can't play here
 
     @property
     def is_sample(self) -> bool:
@@ -142,9 +154,9 @@ def synth_for(voice: Voice, reason: str) -> Choice:
     return Choice(voice.name, name, reason, label=name, params=dict(params))
 
 
-def _licence(conn: sqlite3.Connection, digest: str) -> str:
-    """A sound's licence: its download's or its folder's, or for a stem, its
-    recording's (REQ-TRK-05)."""
+def licence_of(conn: sqlite3.Connection, digest: str) -> str:
+    """A sound's licence, as a render records it: its download's or its folder's, or
+    for a stem, its recording's (REQ-TRK-05). Booth's Sound page says it too."""
     row = conn.execute("SELECT licence FROM download WHERE asset_hash = ?", (digest,)).fetchone()
     if row:
         return str(row[0])
@@ -156,16 +168,18 @@ def _licence(conn: sqlite3.Connection, digest: str) -> str:
     if row:
         return str(row[0])
     recording = _separated_from(conn, digest)
-    return _licence(conn, recording) if recording else "unknown"
+    return licence_of(conn, recording) if recording else "unknown"
 
 
-def tonal(path: Path) -> bool:
-    """A sound that rings at a few pitches rather than hissing (REQ-BEN-05)."""
+def tonal(path: Path, start: float = 0.0) -> bool:
+    """A sound that rings at a few pitches rather than hissing (REQ-BEN-05), heard
+    from where in its recording it starts."""
     try:
         data, rate = audio.read(path)
     except (OSError, RuntimeError, ValueError):
         return False  # unreadable here: let the render report it
-    return audio.flatness(data, rate) < TONAL_FLATNESS
+    heard = data[round(start * rate) :]
+    return audio.flatness(heard, rate, below_hz=HISS_TOP_HZ) < TONAL_FLATNESS
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,21 +190,26 @@ class _Found:
     synthdef: str
     bpm: float
     params: dict[str, float] = field(default_factory=dict)
+    cuts: tuple[tuple[float, float], ...] = ()
 
 
 def _candidates(
     conn: sqlite3.Connection, data_dir: Path, voice: Voice, words: tuple[str, ...]
 ) -> list[_Found]:
-    form = "loop" if voice.slices else "oneshot"
+    form = "loop" if voice.chopped else "oneshot"
     query = search.Query(roles=(voice.sound.role,), form=form, text=words, limit=SEARCH_DEPTH)
+    # From its beginning, a recording a pin starts partway into is another sound.
+    partway = {voice.sound.hash, _same_sound(conn, voice.sound)} if voice.sound.start else set()
     found = []
     for hit in search.search(conn, query).hits:
+        if hit.digest in partway:
+            continue
         row = conn.execute(
             "SELECT container, channels FROM asset WHERE hash = ?", (hit.digest,)
         ).fetchone()
         if not row or row[0] not in READABLE or row[1] not in (1, 2):
             continue
-        if voice.slices and not hit.facts.get("bpm"):
+        if voice.chopped and not hit.facts.get("bpm"):
             continue  # slicing a break needs its tempo
         path = provenance.locate(conn, data_dir, hit.digest)
         if path is None or not path.is_file():
@@ -201,7 +220,7 @@ def _candidates(
 
 
 def _sample(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | None:
-    form = "loop" if voice.slices else "oneshot"
+    form = "loop" if voice.chopped else "oneshot"
     attempts = [voice.sound.words, ()] if voice.sound.words else [()]
     for words in attempts:
         found = _candidates(conn, data_dir, voice, words)
@@ -227,7 +246,7 @@ def _sample(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | 
             path=str(chosen.path),
             digest=chosen.digest,
             label=chosen.label,
-            licence=_licence(conn, chosen.digest),
+            licence=licence_of(conn, chosen.digest),
             bpm=chosen.bpm,
         )
     return None
@@ -271,7 +290,7 @@ def _exact(conn: sqlite3.Connection, data_dir: Path, voice: Voice, digest: str) 
     """One catalogue sound, ready to play for this voice, or why it can't be."""
     if digest not in (voice.sound.hash, _same_sound(conn, voice.sound)):
         # What the score says of the recording it pins isn't true of another one.
-        voice = replace(voice, sound=replace(voice.sound, start=0.0, bpm=0.0))
+        voice = replace(voice, sound=replace(voice.sound, start=0.0, bpm=0.0, cuts=()))
     row = conn.execute(
         "SELECT container, channels, sample_rate FROM asset WHERE hash = ?", (digest,)
     ).fetchone()
@@ -284,13 +303,14 @@ def _exact(conn: sqlite3.Connection, data_dir: Path, voice: Voice, digest: str) 
     path = provenance.locate(conn, data_dir, digest)
     if path is None or not path.is_file():
         return "isn't on disk"
-    timed = bool(voice.slices or voice.clips)  # a break is sliced by its tempo, clips placed by it
+    timed = bool(voice.chopped or voice.clips)  # a break is sliced by its tempo, clips placed by it
     bpm = (voice.sound.bpm or _best_bpm(conn, digest)) if timed else 0.0
     if timed and not bpm:
-        use = "slice it by" if voice.slices else "place its clips by"
+        use = "slice it by" if voice.chopped else "place its clips by"
         return f"has no known tempo to {use}"
     synthdef, params = _player(voice, row[1], row[2])
-    return _Found(digest, path, _label(conn, digest), synthdef, bpm, params)
+    label = _label(conn, digest)
+    return _Found(digest, path, label, synthdef, bpm, params, voice.sound.cuts)
 
 
 def _player(voice: Voice, channels: int, rate: int) -> tuple[str, dict[str, float]]:
@@ -333,9 +353,10 @@ def _kept(
         path=str(found.path),
         digest=kept.digest,
         label=kept.label,
-        licence=_licence(conn, kept.digest),
+        licence=licence_of(conn, kept.digest),
         bpm=found.bpm,
         params=found.params,
+        cuts=found.cuts,
     )
 
 
@@ -353,14 +374,16 @@ def _same_sound(conn: sqlite3.Connection, sound: Sound) -> str:
 
 def _pin(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> tuple[_Found | str, str]:
     """The sound a score pins, or another file of it (REQ-BEN-16), or what is
-    wrong with it; and what to say of the file that plays instead. A clip plays
+    wrong with each; and what to say of the file that plays instead. A clip plays
     no file but its own (REQ-TRK-02)."""
     sound = voice.sound
     found = _exact(conn, data_dir, voice, sound.hash)
     other = "" if isinstance(found, _Found) or voice.clips else _same_sound(conn, sound)
-    instead = _exact(conn, data_dir, voice, other) if other else ""
-    if isinstance(instead, str):
+    if other in ("", sound.hash):
         return found, ""
+    instead = _exact(conn, data_dir, voice, other)
+    if isinstance(instead, str):
+        return f"{found}, and the file of {sound.source} that is here {instead}", ""
     pin = sound.hash[:SHORT_HASH]
     return instead, f"; the file it pins, {pin}, {found}, so another file of {sound.source} plays"
 
@@ -370,7 +393,7 @@ def _picked(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | 
     found, instead = _pin(conn, data_dir, voice)
     if isinstance(found, str):
         return found
-    if voice.sound.role in NOISE_ROLES and tonal(found.path):
+    if voice.sound.role in NOISE_ROLES and tonal(found.path, voice.sound.start):
         return "whistles rather than hisses"  # REQ-BEN-05 holds for picks too
     return Choice(
         voice=voice.name,
@@ -379,9 +402,10 @@ def _picked(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> Choice | 
         path=str(found.path),
         digest=found.digest,
         label=found.label,
-        licence=_licence(conn, found.digest),
+        licence=licence_of(conn, found.digest),
         bpm=found.bpm,
         params=found.params,
+        cuts=found.cuts,
     )
 
 
@@ -434,7 +458,27 @@ def covered(conn: sqlite3.Connection, data_dir: Path, voice: Voice) -> bool:
 def _fallback(voice: Voice, conn: sqlite3.Connection | None) -> Choice:
     """A synth voice, when the catalogue has nothing for this voice."""
     why = "no catalogue" if conn is None else f"no {voice.sound.role} in the catalogue"
-    return synth_for(voice, f"synth fallback: {why}")
+    found = synth_for(voice, f"synth fallback: {why}")
+    if voice.melodic and voice.sound.hash and found.synthdef in CHORDS:
+        return replace(found, params={**found.params, "chord": 0.0})  # the score has the notes
+    return found
+
+
+def voiced(score: Score, choices: Sequence[Choice]) -> Score:
+    """The score as its sounds here play it: where it pins a recording of a chord that
+    isn't here, each note is that chord on the synth in its place (REQ-BEN-25)."""
+    voices = tuple(
+        replace(voice, chord=_stacked(voice.chord, voice.sound.chord))
+        if voice.sound.chord and not choice.is_sample
+        else voice
+        for voice, choice in zip(score.voices, choices, strict=True)
+    )
+    return replace(score, voices=voices)
+
+
+def _stacked(shape: tuple[int, ...], held: tuple[int, ...]) -> tuple[int, ...]:
+    """The notes of one chord played at every note of another, lowest first."""
+    return tuple(sorted({a + b for a in shape or (0,) for b in held}))[:MAX_CHORD]
 
 
 def choose(
@@ -460,12 +504,19 @@ def choose(
         found = found or _fallback(voice, conn)
         if voice.sound.hash and problem:  # say what became of the pick (REQ-BEN-16)
             pin = voice.sound.hash[:SHORT_HASH]
-            found = replace(found, reason=f"{found.reason}; the picked sound {pin} {problem}")
+            reason = f"{found.reason}; the picked sound {pin} {problem}"
+            found = replace(found, reason=reason, stands_in=True)
         choices.append(found)
     return choices
 
 
+def clear(licence: str) -> bool:
+    """Whether a sound with this licence may be published in a track: one made here, or
+    one whose licence allows it."""
+    return licence == OWN or licence in CLEAR
+
+
 def licence_marker(choices: list[Choice]) -> str:
     """``licence:clear`` only if every ingredient may be published."""
-    ok = all(c.licence == OWN or c.licence in CLEAR for c in choices)
+    ok = all(clear(c.licence) for c in choices)
     return "licence:clear" if ok else "licence:private"

@@ -479,6 +479,16 @@ it sounded.
   duck doubles that, up to what a four-bar pattern of 512 lines holds.
 - A new song's track headroom is -6 dB: set it to 0 dB (REQ-REN-12), or
   every Renoise take comes out 6 dB quieter than its SuperCollider take.
+- A slice is a key: a sliced instrument's slices share its transpose, and a
+  pitch command slides or retriggers rather than setting one note's pitch.
+  So a chopped break (REQ-BEN-27) plays each pitch on a copy of its sliced
+  instrument, transposed before it is sliced, and a reversed slice on the
+  break's first bar written backwards into the render's `work/`, sliced
+  where the slices end, so the reversed copy's first slice is the break's
+  last (REQ-REN-16, `render.chop_copies`). A note names its copy as
+  `sound`, from 1, as a sampled synth's accented notes do. Not yet heard in
+  real Renoise (2026-12-26): render BM-DRUM-09's `jungle` take on Dean's Mac
+  and read its `chops` and timing checks before trusting it.
 - A check that fails on one voice in the Renoise take only: look at what
   else is heard in that voice's templates. They once came from one render
   of the templates song, and the strings' last one, released over 1.4 s,

@@ -276,6 +276,8 @@ def print_report(report: dict[str, Any]) -> None:
     print(f"{report['id']} {report['title']} [{variant}]: {verdict}   score {report['score_hash']}")
     for entry in report["kit"]:
         print(f"  sound  {entry['voice']:<7} {entry['sound']}  ({entry['why']})")
+    if missed := [str(entry["voice"]) for entry in report["kit"] if entry.get("stands_in")]:
+        print(f"  ! not the sound the score picks, as said above: {', '.join(missed)}")
     for check in report["measurements"]:
         mark = "✓" if check["passed"] else "✗"
         note = f"  [{check['note']}]" if check["note"] else ""

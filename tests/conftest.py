@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -28,6 +29,10 @@ def pytest_configure(config: pytest.Config) -> None:
     if os.environ.get("PYTEST_XDIST_WORKER"):
         for name in MATHS_THREADS:
             os.environ.setdefault(name, "1")
+    # One time zone on every machine, and not UTC, which Linux in the cloud is on: a time
+    # shown in the machine's own zone by mistake shows there too (REQ-ENG-03).
+    os.environ["TZ"] = "Asia/Kathmandu"  # 5:45 ahead of UTC, all year
+    time.tzset()
 
 
 @pytest.fixture

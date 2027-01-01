@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "stabs"
+styles = { chicago-house = 1.0, jersey-garage = 1.0, uk-garage = 1.0, speed-garage = 0.8 }
+why = "An organ's chord, short and wooden."
+bpm = 124.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = -4
+
+[body.sound]
+synth = "mph_organ"
+why = "An organ's chord, short and wooden."
+
+[body.params]
+cutoff = 2200
+envmod = 1.5
+decay = 0.18
+chorus = 0.5
+fifth = 0.15

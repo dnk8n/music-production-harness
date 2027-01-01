@@ -28,9 +28,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-import librosa
 import numpy as np
 from numpy.typing import NDArray
+
+from mph.compiled import librosa
 
 Signal = NDArray[np.float32]
 Floats = NDArray[np.float64]

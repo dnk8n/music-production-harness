@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "ride"
+styles = { detroit-techno = 1.0, tribal-techno = 1.0, breakbeat = 1.0, chicago-house = 0.8, jersey-garage = 0.8 }
+why = "mph's 909 ride, long enough that its strokes run together."
+bpm = 128.0
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+gain_db = -5
+
+[body.sound]
+synth = "mph_ride909"
+role = "ride"
+why = "mph's 909 ride, long enough that its strokes run together."
+
+[body.params]
+decay = 1.1
+ping = 0.3

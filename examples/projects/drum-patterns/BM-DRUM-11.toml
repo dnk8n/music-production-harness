@@ -1,0 +1,66 @@
+# spec/components/benchmarks.md#bm-drum-11: oldskool tech house, swung hard, a skippy snare
+id = "BM-DRUM-11"
+title = "Tech house roller"
+# The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
+styles = { tech-house = 1.0 }
+hear = "a short, deep kick locked four to the floor under hats that swing hard, accented on the offbeats with ghost notes between, and a snare a sixteenth before beat 3 of every bar that makes the groove skip. The conga answers the kick across two bars. Drier and more stripped down than the Jersey or Chicago patterns: no open hat."
+bpm = 127
+swing = 0.6
+project = "Drum patterns"
+bars = 8
+
+# Every fourth bar the kick skips: a ghost on the "and" of 4.
+[voices.kick]
+grid = """
+  X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . |
+  X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . g .
+"""
+sound = { role = "kick", words = ["tech"] }
+
+# And a ghost clap on its last sixteenth picks up into the next phrase.
+[voices.clap]
+grid = """
+  . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . |
+  . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . g
+"""
+sound = { role = "clap" }
+
+# A sixteenth before beat 3: the snare "just before" the third kick.
+[voices.snare]
+grid = ". . . . . . . x . . . . . . . ."
+sound = { role = "snare", words = ["tech"] }
+
+[voices.chh]
+grid = "g g X g . g X g g g X g . g X g"
+sound = { role = "hat", words = ["tech"] }
+drop = 0.06
+double = 0.04
+nudge_ms = 2
+
+# The rumba clave over two bars, 3 then 2, with a ghost between.
+[voices.conga]
+grid = "x . . . . . x . . . . g . . x . | . . . . x . . . x . . . . g . ."
+sound = { role = "conga" }
+
+[variants.fresh-take]
+title = "sounds an agent picked from the catalogue"
+
+[variants.fresh-take.voices.kick.sound]
+hash = "0ca8d904a4cd60ba0a9ea460f5f33a31bc6f267182c56ffb000b7b6bc267e62b"
+why = "A short, deep kick from the Lost in Time dub-house pack (0.19 s, settling at 56 Hz). It hits at once and dies away by itself, where the kick the search finds first holds its level and stops dead."
+
+[variants.fresh-take.voices.clap.sound]
+hash = "16ef781153a466ff040cfbf041ca7ca82080a8970500636fba444d1654f71c8e"
+why = "One of the shortest, driest claps in the catalogue (0.11 s), for a pattern this stripped down. The clap the search finds first is nearly a single note."
+
+[variants.fresh-take.voices.snare.sound]
+hash = "b30d142a29ee89512d1b5b3561bd0f618c9c3eea098f772dd3f3ab883ed94132"
+why = "A light, quick snare from a live band's pack, brighter than the clap, so the skip before beat 3 sounds like another drum and not like a second clap."
+
+[variants.fresh-take.voices.chh.sound]
+hash = "611a053092a272757c3d1c4675accea63248f6751f61e8ee700d667ac3e12367"
+why = "A small, quick closed hat (gone in 0.07 s), so the ghost notes tick and the accents don't run into them; it hisses rather than whistles."
+
+[variants.fresh-take.voices.conga.sound]
+hash = "01111ab58f24f8502d227d04f3336d6136b224a885e98a8fd94dd188bfc42e43"
+why = "The deep-house conga of BM-DRUM-08's fresh take, which you rated 5 stars: a drum with a tone, where the conga the search finds first is a click of 0.06 s."

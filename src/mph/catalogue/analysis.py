@@ -18,7 +18,6 @@ from dataclasses import asdict, dataclass, field
 from multiprocessing import get_context
 from pathlib import Path
 
-import librosa
 import numpy as np
 import pyloudnorm
 import soundfile
@@ -27,6 +26,7 @@ from numpy.typing import NDArray
 from mph.catalogue import grid
 from mph.catalogue.keys import estimate_key
 from mph.catalogue.probe import probe
+from mph.compiled import librosa
 from mph.proc import Runner, SubprocessRunner
 
 ANALYSER = "core"

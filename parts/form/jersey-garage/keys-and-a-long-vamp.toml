@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { jersey-garage = 1.0, chicago-house = 0.5 }
+why = "Keys before the bass, a hook with strings, a dub, sixteen bars where only a shaker keeps time, and a vamp that is in no hurry to end."
+bpm = 122.0
+bars = 192
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Drums", bars = [1, 16], play = ["kick", "clap", "chh", "shaker"] },
+  { name = "Keys", bars = [17, 32], play = ["kick", "clap", "chh", "ohh", "shaker", "stabs"] },
+  { name = "Verse", bars = [33, 64], play = ["kick", "clap", "chh", "ohh", "shaker", "bass", "stabs"] },
+  { name = "Hook", bars = [65, 80], play = ["kick", "clap", "chh", "ohh", "shaker", "tamb", "bass", "stabs", "strings"] },
+  { name = "Dub", bars = [81, 96], play = ["kick", "rim", "chh", "ohh", "shaker", "bass"] },
+  { name = "Breakdown", bars = [97, 112], play = ["shaker", "stabs", "strings", "pad"] },
+  { name = "Hook again", bars = [113, 144], play = ["kick", "clap", "chh", "ohh", "rim", "shaker", "tamb", "tom", "bass", "stabs", "strings"] },
+  { name = "Vamp", bars = [145, 176], play = ["kick", "clap", "chh", "ohh", "rim", "shaker", "tamb", "bass", "stabs"] },
+  { name = "Out", bars = [177, 192], play = ["kick", "clap", "chh", "shaker"] },
+]

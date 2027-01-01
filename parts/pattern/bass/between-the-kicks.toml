@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "bass"
+styles = { detroit-techno = 1.0, tribal-techno = 0.6, breakbeat = 0.4 }
+why = "Eighths between the kicks on one note, that step up to the sixth and the seventh in every fourth bar."
+bpm = 128.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - F1 - - - F1 - - - F1 - - - F1 - | - - F1 - - - F1 - - - G#1 - - - C2 - | - - F1 - - - F1 - - - F1 - - - F1 - | - - C#2 - - - C#2 - - - D#2 - - - D#2 -"
+gate = ". . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x - | . . x - . . x - . . x - . . x -"

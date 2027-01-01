@@ -1,0 +1,20 @@
+{#- Made by mph (REQ-UX-14): every sound mph made, the newest first, with its
+    recipe and what it was made from, each to play and to add to the
+    selection (REQ-UX-12). -#}
+{% extends "frame.html" %}
+{% block main %}
+<h1>Made by mph</h1>
+<div class="with-selection">
+  <div class="found">
+    {% if not view.made %}
+    <p class="empty">mph hasn't made a sound yet. It trims sounds and parts songs into stems: {{ ui.command(view.derive) }}</p>
+    {% else %}
+    <p>{{ view.said }} A sound's settings are as they were given.</p>
+    {{ ui.pager(view.paging) }}
+    {{ ui.made_list(view.made, "Sounds mph made") }}
+    {{ ui.pager(view.paging) }}
+    {% endif %}
+  </div>
+  {{ ui.selection() }}
+</div>
+{% endblock %}

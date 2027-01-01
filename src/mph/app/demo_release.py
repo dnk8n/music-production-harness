@@ -1,6 +1,6 @@
-"""What stands in for a release's tools in the demo (spec/components/companion-app.md,
-REQ-APP-25, REQ-UX-18): the pictures Setart draws, GitHub, the render that `mph deliver`
-makes first, and the Mac's windows.
+"""What stands in for the tools of long work in the demo (spec/components/companion-app.md,
+REQ-APP-25, REQ-UX-08, REQ-UX-18): the pictures Setart draws, GitHub, rendering a take, and
+the Mac's windows.
 
 Around them mph's own code runs: the facts a cover is drawn from, the text, the zip, and
 what is kept of it all. Nothing is fetched or offered, and nothing is written outside the
@@ -24,6 +24,7 @@ from mph.config import Config
 from mph.proc import Result, Runner
 
 PULL = "https://example.org/setart/pull/1"  # nobody's: nothing is offered
+Render = Callable[[str, str], bool]  # a benchmark, and its take; whether it passes its checks
 HERE = {"osascript", "open", "ffmpeg", "git", "uv", "gh"}  # what the demo pretends to have
 SIDE = 1400  # pixels of a cover at full size: the least that Bandcamp takes
 SMALL = 600
@@ -38,9 +39,11 @@ class Tools:
     root: Path
     cfg: Config
     home: Path
+    render: Render
     pace: Callable[[], object] = lambda: None  # what each long step waits for
     closes_windows: bool = False  # as a person who changes their mind
     signed_in: bool = True  # to GitHub
+    breaks: str = ""  # why a take can't be rendered
 
     def run(self, runner: Runner, argv: Sequence[str]) -> Result:
         match argv[0]:
@@ -65,8 +68,11 @@ class Tools:
         """Setart drawing, or a command of mph's own (REQ-APP-26)."""
         if argv[0] == "uv":
             return self._setart(argv, said)
-        do, benchmark_id, *options = argv[argv.index("mph") + 1 :]
-        asked = dict(_option(word) for word in options)
+        do, *words = argv[argv.index("mph") + 1 :]
+        if do == "bench":
+            return self._render(words[1], _options(words[2:]), said)
+        benchmark_id, *options = words
+        asked = _options(options)
         found = releases.whole_track(benchmark_id)
         self.pace()
         if do == "deliver":
@@ -104,6 +110,23 @@ class Tools:
             file.write_bytes(picture(SMALL if "--scale" in argv else SIDE, seed))
             said(str(file))
         return Result(0)
+
+    # --- a render ---------------------------------------------------------------------------------
+
+    def _render(
+        self, benchmark_id: str, asked: dict[str, str], said: Callable[[str], None]
+    ) -> Result:
+        """`mph bench render ID --variant TAKE`, in the words of the command, which ends with
+        1 for a take that fails a check too, and always with where to listen."""
+        name = f"{benchmark_id} [{asked['variant']}]"
+        forced = "force-rerender" in asked
+        said(f"{name}: rendering, {'asked to (--force-rerender)' if forced else 'never rendered'}")
+        self.pace()
+        passed = not self.breaks and self.render(benchmark_id, asked["variant"])
+        said(f"{name}: {self.breaks or ('pass' if passed else 'FAIL')}")
+        said("")
+        said("listen and rate them: mph bench serve")
+        return Result(0 if passed else 1)
 
     # --- the release ------------------------------------------------------------------------------
 
@@ -159,9 +182,16 @@ class Tools:
         return Result(0, stdout=f"{_mix(music / 'my own mix.wav')}\n")
 
 
-def _option(word: str) -> tuple[str, str]:
-    name, _, value = word.removeprefix("--").partition("=")
-    return name, value
+def _options(words: Sequence[str]) -> dict[str, str]:
+    """A command's options, each with its value after "=" or in the next word."""
+    found, name = {}, ""
+    for word in words:
+        if word.startswith("--"):
+            name, _, value = word.removeprefix("--").partition("=")
+            found[name] = value
+        else:
+            found[name] = word
+    return found
 
 
 def _mix(file: Path) -> Path:

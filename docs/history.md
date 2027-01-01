@@ -534,6 +534,28 @@ now 4 s), and the fake Surge XT played all three of its oscillators for every no
 test's second run, which checks the files a run leaves and not its fit, searches 24
 patches instead of 360.
 
+## 2026-12-25: Booth, slice 2: the sounds
+
+Booth's second slice brings in the sample library. Sounds searches the
+catalogue by words and filters with the search that `mph catalogue search`
+and the agents use, and the address keeps the search; a filter it can't
+read is named beside its field, and nothing is searched. Each sound plays,
+says why it was found, and has a + that adds it to the selection beside
+the list, which plays its sounds one after another, or together from one
+start, each at its own level, and stays through a reload. A sound's page
+is the `sound` answer laid out: its files, its labels and where each came
+from, its analysis, what the file says about itself, its licence and the
+takes that played it, with how mph made it, step by step, each step with
+its own play button. Made by mph lists what mph cut or parted into stems,
+and says how to make again one whose cache was emptied.
+
+It fixed #63, which had been closed with its bug still there: the old
+page's made list wrote every setting as a number, so a song's stems, whose
+model and part are words, broke it. One function now writes a recipe
+wherever one is shown, and a test looks at each of those places. The demo
+library gained a sound of every kind these views show, so the tests and
+the pictures never need Dean's own.
+
 ## 2026-12-25: Booth's north star, a pre-DAW
 
 The same day Dean gave Booth a north star, for later: a "pre-DAW" with music's structure
@@ -574,6 +596,168 @@ was merged, it turned out that Claude Code runs no hook from a repository in a p
 cloud threads, and that it would have had almost nothing to do there: of 296 commands four
 threads had run, it would have shortened 2, because agents already cut the output of tests
 themselves and mostly read files. So rtk came out again, and REQ-PRC-09 is retired.
+
+## 2026-12-25: Booth, slice 3: the Inbox
+
+Booth now opens on an Inbox of what needs Dean: the takes waiting for an ear,
+rendered again since they were rated first, then the long work that runs or
+has ended, how many ideas are open and how many problems the doctor found,
+and the takes an agent works on. Dean asked for it with Finalize (#112): "the
+form should be instant and a job happens in the background with notification
+in inbox when ready". So everything that takes long waits in one line, one
+job at a time, since a release and a render at once would both slow down; the
+header of every view says what runs; and what ended stays in the Inbox, and
+in `data_dir/booth/ended.jsonl` through a restart, until Dean opens it or
+takes it off. A failed job says why and can be tried again with the same
+commands.
+
+A take whose audio was pruned, or that was never made, renders from its own
+page, as `mph bench render` with its id and variant, the command its page
+shows for the terminal, so only its master is made (REQ-BEN-26). Play on a
+pruned take renders it first and plays it when it is ready, so keeping only
+fresh renders (ADR-0010) never sends Dean to the terminal (REQ-RET-06).
+Ideas are added where they would go, kept while they are typed, and dropped
+with Undo; an Ideas view lists them all, and the search box finds them, so
+the old page is no longer needed for ideas. Health shows what `mph doctor`
+says, each problem with its fix to copy. The doctor starts each tool to see
+that it works, which takes seconds, so it checks beside the app from when it
+starts, and the page opens at once (REQ-APP-15).
+
+Found on the way: once the header asked about long work by itself, a page
+said "Booth isn't answering" again each time a refused question followed
+one that was answered, so the test now refuses all that the page asks, as a
+stopped Booth would. Buttons such as Take off now begin their names with the
+words they show (WCAG 2.5.3). A drop that couldn't be done answered as if it
+had been, and Try again on an old failure would have rendered a take that
+had already been rendered again. A take that rendered but failed a check was
+called not rendered, because `mph bench render` ends with the same code for
+both, so the take's own files say now whether it is there: when its render
+ends, and when its turn comes, since one rendered in the terminal meanwhile
+needs no other.
+
+## 2026-12-26: a break chopped the jungle way, and oldskool tech house
+
+Dean's ideas 15 and 16 (2026-11-13, #49) were built once the rtk trial was up for review.
+A jungle take had to do more than put a break's eight slices in another order, so a break
+can now be chopped on sixteenths, each slice pitched up or down, played backwards or
+rolled, as jungle producers did on their samplers
+([research/jungle-and-oldskool-tech-house.md](research/jungle-and-oldskool-tech-house.md)).
+SuperCollider plays a slice faster or slower, or backwards from its end; Renoise, whose
+slices are keys and can't each be pitched, plays a copy of the sliced break for each pitch,
+and the first bar written backwards for a reversed slice (REQ-REN-16). A declared take can
+now have its own tempo and mix, and start from another's changes, so BM-DRUM-09's jungle
+takes chop the same Think break at 165 BPM, with a dub echo on the snare that ends every
+fourth bar, in Renoise and in SuperCollider (REQ-BEN-07). The new measurement compares
+each pitched or reversed slice with the recording's slice, changed the same way by mph,
+below 4 kHz: real SuperCollider scored 0.997 or more, on a made-up break and on a live
+kit, and a slice a quarter of a semitone out of tune about 0.85 on the first and under 0.4
+on the second, so the limit is 0.9. BM-DRUM-11, the Tech house roller, takes the number
+kept for it: hats swung hard and accented on the offbeats, a skippy snare before beat 3,
+and a conga playing the rumba clave over two bars. Every score that chops nothing keeps its
+hash, so a take Dean resolved stays as it is; any other renders once more, as the code that
+renders it changed.
+
+Dean asked to hear them before the Mac could render them, so both were rendered in the
+cloud and shared as MP3s: the roller on mph's own drums, and the jungle take on Acid
+clave's live kit, sped up. That was the chop's first real recording, and it showed two
+things a made-up break hadn't. mph cut five of the bar's eight slices 12 to 26 ms into their
+hits, so a snare lost its crack and the slice before it ended on it; a chop now cuts where
+each hit starts, and the takes Dean rated keep their cuts (REQ-BEN-27). And the echo could
+hardly be heard under the break it rings into, so it was turned up.
+
+## 2026-12-26: not a beat, a record
+
+Dean heard both on the road: "I think we need to step up the research effort to produce
+viable results. These don't cut it. Look into rave history from late 80s and early 90s for
+their techniques. Combine with sub base and other sounds that combine. Don't optimize for
+a phone, keep to the club. Do a mastered sample so I can hear it in its fullness." mph's own
+measurements had called one loop thin and empty and the other narrow and empty (REQ-MST-11),
+and nobody had read them before sharing.
+
+So the research went back to the people who made the records, in their own words: LFO,
+Unique 3, 4hero, 2 Bad Mice, The Prodigy, Rob Playford and others
+([research/rave-production.md](research/rave-production.md)). A bare break was never the
+record. The sub came first, the break was cut to pads and played like an instrument, and
+over them went one chord, one voice and one sound nobody knew. The two ideas were made again
+that way, as whole tracks: [Rave roots](../examples/projects/rave-roots/README.md) holds
+**All night long**, jungle techno at 160 BPM, and **It's a beat**, bleep and bass on tech
+house drums at 127.
+
+What mph gained: a break cut to pads from anywhere in its recording, softer hits and a
+tuning of its own (REQ-BEN-27); a sub, a reese, a rave stab, a hoover and a siren
+(REQ-BEN-28); and a recording of a whole chord that says which notes it holds, so that a
+copy of mph without the recording plays the same harmony (REQ-BEN-25). Both were rendered
+and mastered in the cloud from Freesound's public previews, and shared as FLAC and MP3.
+
+The first files Dean got had no crash cymbal. mph took the crash for a whistle, because a
+preview holds nothing near the top of what was measured, then found the same recording by
+searching and played the drum fill at its beginning instead. The render's list of sounds
+said so, but only its checks had been read. Both causes were fixed the same day (REQ-BEN-05,
+REQ-BEN-16), and both tracks were sent again.
+
+Four days later they were rendered on Dean's Mac from the original recordings, and that
+showed what no test and no cloud render had. Two voices of "All night long" were called
+`piano_m` and `piano_M`, which a Mac's disk keeps as one file, so it couldn't render there
+(REQ-BEN-04). The crash was taken for a whistle again, this time in its original
+(REQ-BEN-05). The crowd's original is an MP3, which SuperCollider can't play, so a synth
+played instead (REQ-PRJ-05). And the first analysis on that new install crashed, as did
+every one after it, because two processes had compiled the same function at once
+(REQ-CAT-04).
+
+The two patterns got their due the same day. The jungle takes chopped the real Think break,
+in Renoise too, with every slice what a sampler would have made of it; and the tech house
+roller got a take on Dean's own sounds, picked by measuring 361 one-shots, since the first
+ones a search finds were poor (#52).
+
+## 2026-12-26: a form and a cast for every style
+
+Dean gave Acid clave 5 stars and asked for more parts for briefs (#79). Until then a brief
+of two lines, in any style, became a cousin of the free remix: mph knew one form, three bass
+lines, and mixes that stood still in any track but their own. Before anything was written, a
+trial put the 5 stars in a copy of the catalogue, and two things broke that nobody had
+asked about. The rating's own parts wouldn't load, 22 of 35, and Acid clave, assembled again,
+would have been another track: new parts change what a seed draws. So a track now keeps the
+parts it has (REQ-ASM-16), and one that Dean rates gives its form, its mix and its lines back
+as parts for others (REQ-PRT-05).
+
+**A cast for each style.** From bar-by-bar studies of records people still play
+([research/forms-and-lines.md](research/forms-and-lines.md)), each of the twelve styles mph
+knows got a form, a mix that moves over it, two or more bass lines, something held, chords or
+a thumb piano in most, and every drum its form names: 160 parts, all with synths alone
+(REQ-PRT-06). A mix moves with a form it didn't come with now, each section as the one most
+like it (REQ-ASM-15), which was the last thing a track written by hand could do and one from
+a brief couldn't. So the `new-track` skill writes every track as a brief, and an agent makes
+only the parts a new genre lacks (REQ-BRF-06).
+
+**Parts that had never met.** With one line a style, every line had been heard beside the
+others. With several, mph has to listen for itself: it counts a line down when it rubs against
+those a track has (REQ-ASM-18), and a form or a mix that the parts can't fill (REQ-ASM-17).
+Blends were the harder test. Of 396 tracks of two styles, 32 had a line that clashed, hats too
+thin for the room, or triplets over straight drums; and one in four took its form, and with it
+who plays, from a third style that nobody had named. Now none of the first do, and only close
+neighbours lend a form (REQ-ASM-03, REQ-ASM-10). Tests hold all 66 pairs to it.
+
+**What the renders found.** Every style's whole track and hundreds of blocks were rendered and
+measured before anyone heard them. With the kick gone, the club master lifted the breakdowns to
+within half a decibel of the drops, so a line's floor now leaves with the kick, and they fall
+2 to 5 dB, as they do in the track Dean loves. mph's own hats, made for drum patterns of their
+own, came out 4 dB too loud in every other mix (REQ-ASM-09). And Dean's pump, 24 dB deep, was
+too weak to hear in 6 Detroit tracks of 16: it ducked only what it had ducked in the remix, so
+it takes along new lines, and what keeps time over the hats (REQ-ASM-11).
+
+**Passing isn't sounding good.** With every check passed, the report called tribal techno
+and a blend "empty", by the measure made when Dean heard Acid clave as cold (REQ-MST-11). The
+blend had five voices of twelve that its mix knew nothing of, dry and in the middle, so a role
+without a strip now borrows one from another mix (REQ-ASM-11). And the forms held their hats
+and rides back too long: beside the free remix, whose ride comes in at bar 9, there was silence
+between the hits. They come in earlier now, and ring longer. Afro house and the West African
+circle, the driest two, got the air of a place, as Acid clave has its rain.
+
+**Acid clave gives its parts back.** On 2026-12-30 its 5 stars went into Dean's catalogue, and
+its form, its mix and the 303 line made for it came out as parts, while the 71 parts it plays
+gained the take. A cloud copy, given the same take and stars, wrote the same files byte for
+byte. With them in, many a seed draws another track than it did the week before, which is what
+a rating is for; a track that is already assembled keeps its parts (REQ-ASM-16).
 
 ## Outside the repo
 

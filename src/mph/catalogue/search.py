@@ -58,6 +58,7 @@ class Query:
     licence: str | None = None
     text: tuple[str, ...] = ()
     limit: int = 20
+    offset: int = 0  # the best hits to pass over: a later page of a long list
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,9 +313,11 @@ def facts(item: Candidate) -> dict[str, str]:
 
 
 def search(conn: sqlite3.Connection, query: Query) -> Result:
+    """The sounds that pass the query's filters, best first and then by path: ``limit``
+    of them after the first ``offset``, and how many matched in all."""
     candidates = load(conn)
     hits = [hit for item in candidates.values() if (hit := score(item, query))]
     hits.sort(key=lambda h: (-h.score, h.path))
     loudness = query.min_lufs is not None or query.max_lufs is not None
     unanalysed = sum(1 for c in candidates.values() if loudness and _lufs(c) is None)
-    return Result(hits[: query.limit], len(hits), unanalysed)
+    return Result(hits[query.offset : query.offset + query.limit], len(hits), unanalysed)

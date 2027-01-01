@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from mph.app import demo, views
+from mph.app import demo, demo_sounds, views
 from mph.bench import feedback, projects, score
+from mph.catalogue import provenance
 
 pytestmark = pytest.mark.req("REQ-APP-25")
 
@@ -47,8 +48,47 @@ def test_it_holds_every_kind_of_thing_the_views_show(tmp_path: Path) -> None:
         assert conn.execute("SELECT count(*) FROM rating").fetchone()[0] >= 3
         assert conn.execute("SELECT count(*) FROM idea").fetchone()[0] == 3
         assert {r[0] for r in conn.execute("SELECT DISTINCT location FROM source")} == {
-            str(tmp_path / "demo" / "sounds")
+            str(tmp_path / "demo" / "sounds"),
+            str(demo_sounds.store(made.lib.data_dir)),
         }
+
+
+@pytest.mark.req("REQ-UX-11", "REQ-UX-13", "REQ-UX-14")
+def test_it_holds_every_kind_of_sound_the_sound_views_show(tmp_path: Path) -> None:
+    made = demo.make(tmp_path / "demo")
+    sounds = made.sounds()
+    data_dir = made.lib.data_dir
+    with made.lib.connect() as conn:
+        origin = dict(conn.execute("SELECT hash, origin FROM asset").fetchall())
+
+        def there(digest: str) -> bool:
+            path = provenance.locate(conn, data_dir, digest)
+            return path is not None and path.is_file()
+
+        assert origin[sounds.rain] == "download" and there(sounds.rain)
+        fetched = conn.execute(
+            "SELECT licence, creator FROM download WHERE asset_hash = ?", (sounds.rain,)
+        ).fetchone()
+        assert tuple(fetched) == ("cc-by", "A Made-Up Recordist")
+        assert {origin[d] for d in (sounds.beat, sounds.half, *sounds.stems.values())} == {
+            "derivative"
+        }
+        assert set(sounds.stems) == set(demo_sounds.PARTS)
+        assert not there(sounds.stems[demo_sounds.EMPTIED])  # emptied, and no stash keeps it
+        assert all(there(d) for part, d in sounds.stems.items() if part != demo_sounds.EMPTIED)
+        stashed = conn.execute("SELECT name FROM stash WHERE asset_hash = ?", (sounds.beat,))
+        assert [r[0] for r in stashed] == [demo_sounds.PICKS]
+        assert origin[sounds.shaker] == "source" and not there(sounds.shaker)  # moved
+        assert there(sounds.groove) and there(sounds.bass) and there(sounds.song)
+        embedded = conn.execute(
+            "SELECT count(*) FROM embedded WHERE asset_hash = ?", (sounds.bass,)
+        ).fetchone()[0]
+        assert embedded == 1  # what the file says about itself
+        beat = provenance.lineage_tree(conn, sounds.beat)
+        (stem,) = beat.inputs
+        (song,) = stem.inputs
+        assert beat.label.startswith("trim(") and stem.label.startswith("stems(")
+        assert (song.digest, song.kind) == (sounds.song, "source")
 
 
 def test_its_fake_tools_record_what_they_were_asked(tmp_path: Path) -> None:
@@ -64,8 +104,12 @@ def test_a_copy_plays_its_own_sounds(tmp_path: Path) -> None:
     shutil.copytree(tmp_path / "first", tmp_path / "copy")
     copy = demo.opened(tmp_path / "copy")
     with copy.lib.connect() as conn:
-        (location,) = conn.execute("SELECT location FROM source").fetchone()
-    assert location == str(tmp_path / "copy" / "sounds")
+        locations = {r[0] for r in conn.execute("SELECT location FROM source")}
+    assert locations == {
+        str(tmp_path / "copy" / "sounds"),
+        str(demo_sounds.store(copy.lib.data_dir)),  # its downloads too
+    }
+    assert copy.lib.data_dir.is_relative_to(tmp_path / "copy")
 
 
 def test_it_can_be_made_as_big_as_a_big_library(tmp_path: Path) -> None:

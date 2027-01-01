@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { breakbeat = 1.0, dub-techno = 0.4 }
+tags = ["dub"]
+why = "One chord in the first bar and two in the second, with all the room in between."
+bpm = 132.0
+bars = 2
+key = "G minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - - G3 - - - - - - - - - - - - | - - - G3 - - - - - - G3 - - - - -"
+gate = ". . . x . . . . . . . . . . . . | . . . x . . . . . . x . . . . ."
+accent = ". . . X . . . . . . . . . . . . | . . . X . . . . . . . . . . . ."
+chord = [0, 3, 7, 10]

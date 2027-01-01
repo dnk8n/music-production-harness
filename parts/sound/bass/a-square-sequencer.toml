@@ -1,0 +1,21 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "bass"
+styles = { electro = 1.0, detroit-techno = 0.7, acid-house = 1.0 }
+why = "A square wave through a filter that opens a little on every note: a sequencer's bass."
+bpm = 130.0
+pitched = true
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_acid"
+why = "A square wave through a filter that opens a little on every note: a sequencer's bass."
+
+[body.params]
+cutoff = 300
+resonance = 0.35
+envmod = 0.4
+decay = 0.2
+square = 1
+glide = 0.03

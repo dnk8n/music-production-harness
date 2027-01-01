@@ -483,6 +483,8 @@ def dispatch(
                 port=args.port,
                 open_page=not args.no_open,
                 made_up=args.demo,
+                ctx=ctx,
+                store=store,
             )
         case "catalogue" | "mcp" | "projects" | "brief" | "assemble" | "parts":
             return _library_commands(args, cfg, ctx, store)

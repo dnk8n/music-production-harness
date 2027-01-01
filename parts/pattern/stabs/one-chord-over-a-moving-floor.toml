@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { uk-garage = 1.0, jersey-garage = 0.5 }
+why = "One triad that stays where it is: the bass under it makes it four chords."
+bpm = 132.0
+bars = 2
+key = "G minor"
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+notes = "- - - - - - A#3 - - - - A#3 - - - - | - - - - - - A#3 - - - A#3 - - - - -"
+gate = ". . . . . . x - . . . x - . . . | . . . . . . x - . . x - - . . ."
+chord = [0, 4, 7]

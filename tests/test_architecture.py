@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -47,13 +48,19 @@ def test_only_proc_spawns_processes() -> None:
     assert offenders == []
 
 
+@pytest.mark.req("REQ-ENG-03")
+def test_the_tests_run_in_a_time_zone_of_their_own() -> None:
+    """So a time shown in the machine's zone by mistake shows on every machine."""
+    assert time.localtime().tm_gmtoff == (5 * 60 + 45) * 60
+
+
 # Third-party runtime imports, each justified by an ADR (REQ-ENG-05), and the
 # only modules allowed to use them, so heavy dependencies stay contained.
 AUDIO_IO = {"catalogue/analysis.py", "bench/audio.py", "bench/own.py", "deliver.py"}
 MATCHING = {"match/candidates.py", "match/describe.py", "match/fit.py", "match/views.py"}
 JUSTIFIED = {
-    "librosa": {"catalogue/analysis.py", "catalogue/grid.py"}
-    | {"match/describe.py", "match/views.py"},  # ADR-0008, ADR-0014
+    "librosa": {"compiled.py"},  # ADR-0008, ADR-0014: the rest of mph takes it from there
+    "numba": {"compiled.py"},  # ADR-0008: librosa's compiler, for its lock (REQ-CAT-04)
     "numpy": AUDIO_IO
     | {"bench/render.py", "bench/levels.py", "catalogue/grid.py", "catalogue/keys.py"}  # ADR-0008
     | {"bench/limiter.py", "bench/mastering.py"}  # ADR-0008: mph's own mastering (REQ-MST-08, 10)

@@ -19,6 +19,7 @@ import math
 import struct
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +44,10 @@ LRA_RELATIVE_GATE_LU = 20.0  # nor those this far under the rest's mean
 LRA_PERCENTILES = (10, 95)  # the range runs between these
 SLICES_PER_BAR = 8
 ONSET_SNAP_S = 0.03
+HIT_LOOK_MS = 10  # a chop's hit is a rise in level: this long against as long before (REQ-BEN-27)
+HIT_RISE_DB = 6.0  # by at least this much, or the slice is cut on its beat
+HIT_NEAR_DB = 12.0  # to within this of the loudest nearby, so a soft stroke before a hit isn't it
+HIT_FLOOR_DB = 40.0  # quieter than this, against the recording's loudest, counts as silence
 WAVE_FLOAT = 3  # WAVE_FORMAT_IEEE_FLOAT
 FLOAT_BYTES = 4  # and each of its samples
 APART_FRAMES = 2**18  # what ``apart`` reads of a file at a time
@@ -84,6 +89,19 @@ def read_frames(path: Path, first: int, count: int) -> Audio:
         str(path), start=first, stop=first + count, dtype="float32", always_2d=True
     )
     return np.asarray(data)
+
+
+def reversed_copy(source: Path, frames: int, target: Path) -> Path:
+    """The first ``frames`` of a recording backwards, written at its own rate,
+    depth and format, so nothing is converted (ADR-0003): a chopped break's
+    reversed copy for Renoise (REQ-REN-16). Whole numbers are read as whole
+    numbers, so every sample comes back exactly as stored."""
+    found = soundfile.info(str(source))
+    dtype = "float64" if found.subtype in ("FLOAT", "DOUBLE") else "int32"
+    data, rate = soundfile.read(str(source), frames=frames, dtype=dtype, always_2d=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    soundfile.write(str(target), data[::-1], rate, subtype=found.subtype, format=found.format)
+    return target
 
 
 def common_step_s(native: int, rate: int) -> float:
@@ -334,6 +352,53 @@ def residue_after(stem: Audio, start_s: float, end_s: float, rate: int) -> float
     return float(piece.max()) if piece.size else 0.0
 
 
+def played_slice(
+    signal: Audio,
+    rate: int,
+    start: int,
+    frames: int,
+    *,
+    speed: float,
+    backwards: bool,
+    to_rate: int,
+) -> Audio:
+    """A slice of a recording as a sampler plays it (REQ-BEN-27): ``speed``
+    times as fast, its pitch going with it, backwards if asked, heard at
+    ``to_rate``. mph's own making, to hold an engine's against."""
+    piece = signal[start : start + frames].astype(np.float64)
+    if backwards:
+        piece = piece[::-1]
+    return np.asarray(soxr.resample(piece, rate * speed, to_rate, quality="VHQ"))
+
+
+def lowpassed(signal: Audio, rate: int, below_hz: float) -> Audio:
+    """A sound's mono mix below ``below_hz``: its spectrum shaped as a 4-pole
+    low-pass run forwards and then back would shape it, so nothing in it moves
+    in time. Padded with silence, so its end doesn't wrap round into its start."""
+    flat = mono(signal).astype(np.float64)
+    if not len(flat):
+        return flat
+    size = 2 * len(flat)
+    gain = 1 / (1 + (np.fft.rfftfreq(size, 1 / rate) / below_hz) ** 8)
+    return np.asarray(np.fft.irfft(np.fft.rfft(flat, size) * gain, size)[: len(flat)])
+
+
+def likeness(heard: Audio, wanted: Audio, rate: int, reach_s: float = SEARCH_S) -> float:
+    """How alike two sounds are in shape, levels aside, from -1 to 1: their
+    correlation over all of ``wanted``, at the lag within ``reach_s`` where
+    ``heard`` agrees with it best."""
+    shape = mono(wanted).astype(np.float64)
+    energy = float(np.dot(shape, shape))
+    if not energy:
+        return 0.0
+    reach = round(reach_s * rate)
+    segment = _window(mono(heard), -reach, 2 * reach + len(shape))
+    scores = np.correlate(segment, shape, mode="valid")
+    sums = np.concatenate(([0.0], np.cumsum(segment * segment)))
+    power = np.maximum(sums[len(shape) :] - sums[: -len(shape)], energy * QUIET)
+    return float(np.max(scores / np.sqrt(power * energy)))
+
+
 def edge_jumps(stem: Audio, edges_s: Sequence[float], rate: int) -> float:
     """How much bigger the one-sample jumps at slice edges are than the jumps
     just around them. A click is a jump the music around it doesn't have, so
@@ -379,7 +444,7 @@ class Dip:
     """One trigger hit's dip in a gain curve (REQ-BEN-12)."""
 
     depth_db: float  # how far the level fell
-    reach_ms: float  # from the hit (or the target's first sound) until it had fallen ``reached_db``
+    reach_ms: float  # how long the target sounded after the hit until it had fallen ``reached_db``
     recovered_db: float  # the level ``recover_s`` after the hit, or as soon as heard after it
     # (nan if silent until the next hit, or cut short by it)
     step_db: float  # the biggest change between neighbouring windows on the way back
@@ -396,14 +461,17 @@ def dips(
     *,
     rate: int,
     window_s: float,
+    attack_s: float,
     search_s: float,
     recover_s: float,
     reached_db: float,
 ) -> list[Dip]:
-    """The dip at each trigger, from ``wet`` against ``dry``; hits where the
-    dry signal is silent are left out. How fast the dip came is counted from
-    the hit, or from the target's first sound after it if it starts later (a
-    pad fading in on the kick): a dip can't be heard, or measured, in silence.
+    """The dip at each trigger, from ``wet`` against ``dry``. A dip can't be heard,
+    or measured, in silence: hits where the dry signal is silent are left out, and
+    so are those where it is gone before the ``attack_s`` is over, as a note that
+    ends on the kick is. How fast the dip came is counted from the hit, in the
+    windows where the target sounds: a pad may fade in on the kick, and a shaker
+    rest between the end of one stroke and the next.
     A dip that the next hit interrupts is followed only up to that hit, and has
     no recovery to measure. Its steps are counted on the way back, which ends
     at its highest point before the next dip starts to fall."""
@@ -416,12 +484,12 @@ def dips(
     for n, at in enumerate(ordered):
         start = int(at / window)
         near = gain[start : start + math.ceil(search_s / window)]
-        if near.size == 0 or np.isnan(near).all():
+        down = math.ceil(round((at + attack_s) / window, 6)) - start  # the first all the way down
+        if np.isnan(near[down:]).all():
             continue
         deepest = start + int(np.nanargmin(near))
-        heard = int(np.flatnonzero(~np.isnan(near))[0])
-        reached = np.flatnonzero(near[heard:] <= -reached_db)
-        reach = (reached[0] + 1) if reached.size else len(near) - heard + 1
+        reached = np.flatnonzero(near[~np.isnan(near)] <= -reached_db)
+        reach = (reached[0] + 1) if reached.size else len(near) + 1
         end = start + round(recover_s / window)
         following = int(ordered[n + 1] / window) if n + 1 < len(ordered) else len(gain)
         last = min(end, following - 1)
@@ -546,18 +614,22 @@ def pitch_hz(signal: Audio, rate: int, low: float, high: float) -> float:
     return float(rate / (lags[best] + shift))
 
 
-def flatness(signal: Audio, rate: int, above_hz: float = FLATNESS_FROM_HZ) -> float:
+def flatness(
+    signal: Audio, rate: int, above_hz: float = FLATNESS_FROM_HZ, below_hz: float = np.inf
+) -> float:
     """Spectral flatness above ``above_hz`` over the first half second: the
     geometric over the arithmetic mean of the power spectrum. Near 0 for a
     tone (energy in a few sharp peaks), near 1 for white noise. A real hi-hat
-    sits around 0.1 to 0.2; a hat that whistles sits under 0.05."""
+    sits around 0.1 to 0.2; a hat that whistles sits under 0.05. ``below_hz``
+    leaves out a top that holds nothing, which would read as a tone's."""
     flat = mono(signal)[: round(FLATNESS_SPAN_S * rate)].astype(np.float64)
     if len(flat) < FLATNESS_MIN_FRAMES or not np.any(flat):
         return 1.0  # too short or silent to call tonal
     padded = np.zeros(max(FLATNESS_FFT, len(flat)))
     padded[: len(flat)] = flat * np.hanning(len(flat))
     power = np.abs(np.fft.rfft(padded)) ** 2
-    band = power[np.fft.rfftfreq(len(padded), 1 / rate) >= above_hz] + 1e-30
+    hz = np.fft.rfftfreq(len(padded), 1 / rate)
+    band = power[(hz >= above_hz) & (hz <= below_hz)] + 1e-30
     return float(np.exp(np.mean(np.log(band))) / np.mean(band))
 
 
@@ -613,8 +685,9 @@ def _quietest_before(signal: Audio, at: int, reach: int) -> int:
 
 def slice_points(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
     """Eight slices of the first bar, each start moved to the strongest onset
-    within 30 ms, then back to the quietest sample just before it, so the cut
-    never lands inside an attack. (start, frames) pairs."""
+    within 30 ms, then back to the quietest sample just before it. (start,
+    frames) pairs. The strongest single millisecond can come well into a live
+    snare, so a chop is cut by ``hit_slices``; the takes Dean rated keep this."""
     eighth = round(60 / bpm / 2 * rate)
     hop = max(rate // 1000, 1)
     flux = _flux(signal, hop)
@@ -627,6 +700,51 @@ def slice_points(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
         starts.append(_quietest_before(signal, best * hop, hop) if n else 0)
     ends = [*starts[1:], min(SLICES_PER_BAR * eighth, len(signal))]
     return [(s, max(e - s, 1)) for s, e in zip(starts, ends, strict=True)]
+
+
+def hit_slices(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
+    """Eight slices of the first bar for a chop (REQ-BEN-27), each with the whole
+    of its hit and nothing of the next: cut just before the greatest rise in
+    level within 30 ms of its eighth, and ending at the next one's cut, which
+    for slice 8 is the next bar's first hit. (start, frames) pairs."""
+    eighth = 60 / bpm / 2 * rate
+    hop = max(rate // 1000, 1)
+    # Its top as well as the whole sound: a hat over a kick's ring shows only there.
+    rises = [_rise(part, hop) for part in (signal, np.diff(signal, prepend=0.0))]
+    beats = [min(round(n * eighth), len(signal)) for n in range(SLICES_PER_BAR + 1)]
+    cuts = [_hit_near(signal, rises, beat, rate) for beat in beats]
+    return [(start, max(end - start, 1)) for start, end in pairwise(cuts)]
+
+
+def _rise(part: Audio, hop: int) -> tuple[Audio, Audio]:
+    """The level in dB of the HIT_LOOK_MS from each millisecond on, and how far it
+    is above the level of as long before. Before a recording there is silence."""
+    frames = len(part) // hop
+    energy = np.sum(part[: frames * hop].reshape(frames, hop).astype(np.float64) ** 2, axis=1)
+    total = np.concatenate(([0.0], np.cumsum(energy)))
+    at = np.arange(frames)
+    after = total[np.minimum(at + HIT_LOOK_MS, frames)] - total[at]
+    before = total[at] - total[np.maximum(at - HIT_LOOK_MS, 0)]
+    floor = max(float(after.max(initial=0.0)), QUIET) * 10 ** (-HIT_FLOOR_DB / 10)
+    level = 10 * np.log10(after + floor)
+    return level, level - 10 * np.log10(before + floor)
+
+
+def _hit_near(signal: Audio, rises: Sequence[tuple[Audio, Audio]], beat: int, rate: int) -> int:
+    """Where the hit nearest a beat starts, or the beat itself if none does."""
+    hop = max(rate // 1000, 1)
+    reach = round(ONSET_SNAP_S * rate) // hop
+    first = max(beat // hop - reach, 0)
+    most, hit = HIT_RISE_DB, -1
+    for levels, risen in rises:
+        level, rise = (part[first : beat // hop + reach + 1] for part in (levels, risen))
+        if not len(level):
+            continue
+        rise = np.where(level >= level.max() - HIT_NEAR_DB, rise, 0.0)
+        best = int(np.argmax(rise))
+        if rise[best] >= most:
+            most, hit = float(rise[best]), first + best
+    return beat if hit < 0 else _quietest_before(signal, hit * hop, 2 * hop)
 
 
 # --- loudness and levels -------------------------------------------------------------

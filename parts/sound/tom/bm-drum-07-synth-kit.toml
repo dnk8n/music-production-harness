@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "tom"
-styles = { tribal-techno = 1.0 }
+styles = { acid-house = 0.2, afro-house = 0.2, electro = 0.6, tribal-techno = 1.0 }
 why = "The tom sound of BM-DRUM-07, Tribal techno, 3 against 4."
 bpm = 128.0
 
@@ -9,6 +9,13 @@ bpm = 128.0
 benchmark = "BM-DRUM-07"
 variant = "synth-kit"
 score = "5526e98f88fa3f0d"
+voice = "tom"
+stars = 5
+
+[[source]]
+benchmark = "BM-ACL-05"
+variant = "supercollider"
+score = "90708110ed00a1be"
 voice = "tom"
 stars = 5
 

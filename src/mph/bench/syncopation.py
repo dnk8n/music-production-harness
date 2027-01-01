@@ -51,7 +51,7 @@ def _grid(voice: Voice) -> int:
 def _measured(voice: Voice) -> bool:
     """Voices whose notes sit on a grid: drums, pulses and melodic voices.
     A break's hits are inside its slices, and a clip is a recording."""
-    return not (voice.slices or voice.clips)
+    return not (voice.chopped or voice.clips)
 
 
 def onsets(voice: Voice, found: Sequence[Event]) -> set[int]:

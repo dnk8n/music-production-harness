@@ -1,0 +1,30 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "place"
+styles = { jungle = 1.0 }
+why = "Thirty thousand people, cheering and whistling."
+bpm = 160.0
+licence = "cc0"
+credit = "Crowd of 30,000 People with Whistles, Applause and Cheering V9 by sophia.hussain, https://freesound.org/people/sophia.hussain/sounds/729994/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "crowd"
+stars = 5
+
+[body]
+seconds = 22
+gain_db = 6
+
+[body.params]
+attack = 1.5
+release = 3.0
+
+[body.sound]
+role = "place"
+hash = "d307188c3d2e4b1b955ffc26c483749ddd6b51b22578563b8ddd3cf8cb8bc6fb"
+why = "Thirty thousand people, cheering and whistling."
+start = 16.0
+from = "freesound 729994"

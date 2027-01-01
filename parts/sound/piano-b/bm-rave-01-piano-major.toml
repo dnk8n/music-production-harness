@@ -1,0 +1,33 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "piano_b"
+styles = { jungle = 1.0 }
+why = "One major chord on the same piano."
+bpm = 160.0
+pitched = true
+licence = "cc-by"
+credit = "piano F Major chord.4th octave.wav by juskiddink, https://freesound.org/people/juskiddink/sounds/112564/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "piano_major"
+stars = 5
+
+[body]
+gain_db = 0.5
+
+[body.params]
+attack = 0.001
+release = 0.09
+accent = 0.35
+
+[body.sound]
+role = "keys"
+hash = "8d1b6f3e576b9b16306065115d7229d90955dda57922af5a2ec7979e7498e470"
+why = "One major chord on the same piano."
+root = "E4"
+cents = 41
+chord = [0, 4, 7]
+from = "freesound 112564"

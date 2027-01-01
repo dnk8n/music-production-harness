@@ -1,0 +1,32 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "hoover"
+styles = { jungle = 1.0 }
+why = "The hoover itself: a real Roland Juno-2, as on the records of 1991."
+bpm = 160.0
+pitched = true
+licence = "cc0"
+credit = "Hooooover.wav by woowah, https://freesound.org/people/woowah/sounds/11506/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "hoover"
+stars = 5
+
+[body]
+gain_db = 0
+
+[body.params]
+attack = 0.003
+release = 0.09
+accent = 0.4
+
+[body.sound]
+role = "hoover"
+hash = "56c12cd6d9e9cd67e1f1ab250c7d701fb72bbb4911eaaecc199343c68a36fbf9"
+why = "The hoover itself: a real Roland Juno-2, as on the records of 1991."
+root = "G#3"
+cents = 8
+from = "freesound 11506"

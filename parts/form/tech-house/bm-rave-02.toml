@@ -1,0 +1,26 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "form"
+styles = { tech-house = 1.0 }
+why = "The form of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+stars = 5
+
+[body]
+sections = [
+  { name = "drums", bars = [1, 4], play = ["kick", "chh", "conga_touch", "conga_tone", "conga_open"] },
+  { name = "in", bars = [5, 8], play = ["kick", "clap", "chh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs"] },
+  { name = "bass", bars = [9, 16], play = ["kick", "clap", "skip", "chh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs", "sub", "break", "crash", "boom"] },
+  { name = "bass 2", bars = [17, 24], play = ["kick", "clap", "skip", "chh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs", "sub", "bleep", "break", "crash", "boom"] },
+  { name = "voice", bars = [25, 40], play = ["kick", "clap", "skip", "chh", "ohh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs", "sub", "bleep", "break", "crash", "hook"] },
+  { name = "strings", bars = [41, 48], play = ["cello", "strings_a", "strings_b", "pad", "bleep", "roots", "conga_touch", "conga_tone", "conga_slap", "crash", "hook"] },
+  { name = "back in", bars = [49, 56], play = ["kick", "cello", "strings_a", "strings_b", "pad", "bleep", "roots", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "break", "chh", "hook"] },
+  { name = "roll", bars = [57, 72], play = ["kick", "clap", "skip", "chh", "ohh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs", "sub", "reese", "bleep", "break", "crash", "boom", "hook"] },
+  { name = "full", bars = [73, 80], play = ["kick", "clap", "skip", "chh", "ohh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs", "sub", "reese", "bleep", "break", "crash", "cello", "strings_a", "strings_b", "hook"] },
+  { name = "out", bars = [81, 84], play = ["kick", "clap", "skip", "chh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs", "sub", "reese", "bleep", "break"] },
+  { name = "out 2", bars = [85, 88], play = ["kick", "clap", "skip", "chh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "stabs", "break"] },
+]

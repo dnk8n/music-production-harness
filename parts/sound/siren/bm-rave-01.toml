@@ -1,0 +1,28 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "siren"
+styles = { jungle = 1.0 }
+why = "The siren sound of BM-RAVE-01, All night long: jungle techno, the whole track."
+bpm = 160.0
+pitched = true
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "siren"
+stars = 5
+
+[body]
+gain_db = -8
+
+[body.params]
+length = 1.05
+speed = 7
+slower = 0.4
+depth = 8
+drive = 6
+
+[body.sound]
+synth = "mph_siren"
+role = "siren"

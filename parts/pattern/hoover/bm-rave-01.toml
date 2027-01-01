@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "hoover"
+styles = { jungle = 1.0 }
+why = "The hoover of BM-RAVE-01, All night long: jungle techno, the whole track (supercollider)."
+bpm = 160.0
+bars = 4
+swing = 0.53
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "hoover"
+stars = 5
+
+[body]
+notes = "F3 - - - - - - - F3 - - - Gb3 - - - | F3 - - - - - - - Eb3 - - - - - - - | F3 - - - - - - - F3 - - - Ab3 - - - | Gb3 - - - - - - - Eb3 - - - F3 - - -"
+gate = "x - - - - - . . x - - - x - - - | x - - - - - . . x - - - - - - - | x - - - - - . . x - - - x - - - | x - - - - - . . x - - - x - - -"
+accent = "X . . . . . . . . . . . X . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . X . . . | X . . . . . . . . . . . . . . ."

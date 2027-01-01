@@ -1,0 +1,31 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "piano_c"
+styles = { jungle = 1.0 }
+why = "One note of an upright piano, close up."
+bpm = 160.0
+pitched = true
+licence = "cc0"
+credit = "Upright Piano Remeau up close XY - C4 by Sadiquecat, https://freesound.org/people/Sadiquecat/sounds/794435/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "piano_t"
+stars = 5
+
+[body]
+gain_db = -2
+
+[body.params]
+attack = 0.001
+release = 0.08
+accent = 0.4
+
+[body.sound]
+role = "keys"
+hash = "c118c3220f4c62e45c55dd51ec337af8395006d3ed304ba2f6a4a8cfc3dcb4db"
+why = "One note of an upright piano, close up."
+root = "C4"
+from = "freesound 794435"

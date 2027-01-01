@@ -1,0 +1,32 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "stabs"
+styles = { jungle = 1.0 }
+why = "One note of a real Roland JX-3P, 1983, on its player's patch called Rave Stabbing: played as one chord."
+bpm = 160.0
+pitched = true
+licence = "cc0"
+credit = "Roland JX-3P - Rave Stabbing - E#4 (0-WHHU.aif) by modularsamples, https://freesound.org/people/modularsamples/sounds/307100/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "stab"
+stars = 5
+
+[body]
+gain_db = -5
+
+[body.params]
+attack = 0.001
+release = 0.05
+accent = 0.5
+
+[body.sound]
+role = "stab"
+hash = "988ae84666325a51ac141e7e753de5cf6d00b104bb6271e0d9241b174fb56a10"
+why = "One note of a real Roland JX-3P, 1983, on its player's patch called Rave Stabbing: played as one chord."
+root = "F4"
+cents = -12
+from = "freesound 307100"

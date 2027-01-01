@@ -1,0 +1,34 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "boom"
+styles = { jungle = 1.0, tech-house = 1.0 }
+why = "The boom sound of BM-RAVE-01, All night long: jungle techno, the whole track."
+bpm = 160.0
+pitched = true
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "boom"
+stars = 5
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "boom"
+stars = 5
+
+[body]
+gain_db = -2.5
+
+[body.params]
+drop = 24
+drop_s = 0.4
+drive = 9
+release = 0.06
+
+[body.sound]
+synth = "mph_sub"
+role = "sub"

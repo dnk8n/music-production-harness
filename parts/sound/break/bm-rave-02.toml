@@ -1,0 +1,29 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "break"
+styles = { tech-house = 1.0 }
+why = "A live funk beat, one microphone in a room, cut to pads and played again under the drum machine."
+bpm = 127.0
+licence = "cc0"
+credit = "Drums Funk Groove 6.wav by RutgerMuller, https://freesound.org/people/RutgerMuller/sounds/50721/"
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "break"
+stars = 5
+
+[body]
+gain_db = -2.5
+
+[body.params]
+tune = 4.3
+
+[body.sound]
+role = "break"
+hash = "8c567d1b3786566f069b73c945f20563cc21fddc784210afc1420fc037f1d6ff"
+why = "A live funk beat, one microphone in a room, cut to pads and played again under the drum machine."
+bpm = 145.4
+cuts = [[3.595, 3.806], [7.304, 7.523], [5.245, 5.443], [2.749, 2.953], [6.667, 6.88], [3.8075, 3.905], [9.774, 9.982], [6.048, 6.262], [10.192, 10.4], [9.359, 9.56], [13.285, 13.68], [11.011, 11.209]]
+from = "freesound 50721"

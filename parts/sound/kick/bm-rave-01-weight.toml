@@ -1,0 +1,28 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { jungle = 1.0 }
+why = "The kick sound of BM-RAVE-01, All night long: jungle techno, the whole track."
+bpm = 160.0
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "weight"
+stars = 5
+
+[body]
+gain_db = -4.5
+
+[body.params]
+tune = 65.4
+decay = 0.18
+punch = 2.4
+click = 0.15
+sweep = 4
+drop = 0.03
+
+[body.sound]
+synth = "mph_kick909"
+role = "kick"

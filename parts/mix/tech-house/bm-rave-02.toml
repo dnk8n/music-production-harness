@@ -1,0 +1,310 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "mix"
+styles = { tech-house = 1.0 }
+tags = ["production"]
+why = "The mix of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track (supercollider)."
+bpm = 127.0
+bars = 88
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+stars = 5
+
+
+
+
+[body.voices.kick.mix]
+highpass = 30
+
+[body.voices.kick.mix.send]
+grit = -17
+
+[body.voices.kick.automate]
+level = [[1.0, 0], [24.75, 0], [24.75, -90], [25, -90], [25, 0], [40.75, 0], [40.75, -90], [49, -90], [49, -3], [56.5, -1], [56.5, -90], [57, -90], [57, 0], [89, 0]]
+lowpass = [[1.0, 20000], [49, 20000], [49, 160], [55.9, 400], [57, 20000], [89, 20000]]
+
+
+[body.voices.clap.mix]
+highpass = 300
+pan = 0.05
+
+[body.voices.clap.mix.send]
+room = -12
+hall = -20
+
+
+[body.voices.skip.mix]
+highpass = 200
+pan = -0.1
+
+[body.voices.skip.mix.send]
+room = -10
+grit = -14
+
+
+[body.voices.chh.mix]
+highpass = 5000
+pan = -0.18
+
+[body.voices.chh.mix.send]
+room = -16
+
+
+[body.voices.ohh.mix]
+highpass = 4200
+pan = 0.14
+
+[body.voices.ohh.mix.send]
+room = -15
+
+
+[body.voices.conga_open.mix]
+highpass = 110
+pan = 0.24
+
+[body.voices.conga_open.mix.send]
+room = -11
+echo = -22
+
+
+[body.voices.conga_tone.mix]
+highpass = 110
+pan = 0.2
+
+[body.voices.conga_tone.mix.send]
+room = -11
+echo = -22
+
+
+[body.voices.conga_slap.mix]
+highpass = 110
+pan = 0.16
+
+[body.voices.conga_slap.mix.send]
+room = -11
+echo = -14
+
+
+[body.voices.conga_low.mix]
+highpass = 110
+pan = 0.28
+
+[body.voices.conga_low.mix.send]
+room = -11
+echo = -22
+
+
+[body.voices.conga_touch.mix]
+highpass = 110
+pan = 0.3
+
+[body.voices.conga_touch.mix.send]
+room = -11
+echo = -22
+
+
+[body.voices.break.mix]
+highpass = 170
+pan = -0.1
+
+[body.voices.break.mix.send]
+grit = -8
+room = -13
+
+[body.voices.break.automate]
+level = [[9, -90], [9, -5], [24.9, -4], [24.9, -90], [25, -90], [25, 0], [40.75, 0], [40.75, -90], [49, -90], [49, -8], [56.5, -2], [56.5, -90], [57, -90], [57, 0], [89, 0]]
+lowpass = [[9, 20000], [49, 20000], [49, 500], [55.9, 5000], [57, 20000], [89, 20000]]
+
+
+[body.voices.crash.mix]
+highpass = 500
+pan = -0.2
+
+[body.voices.crash.mix.send]
+hall = -13
+
+
+[body.voices.sub.mix]
+highpass = 28
+lowpass = 900
+
+[body.voices.sub.automate]
+level = [[10, -90], [10, 0], [40.75, 0], [40.75, -90], [58, -90], [58, 0], [84.75, 0], [84.75, -90]]
+
+
+[body.voices.roots.mix]
+highpass = 28
+lowpass = 700
+
+
+[body.voices.reese.mix]
+highpass = 105
+
+[body.voices.reese.mix.send]
+grit = -13
+room = -17
+
+[body.voices.reese.automate]
+level = [[57, -90], [57, -6], [84.75, 0], [84.75, -90]]
+
+
+[body.voices.boom.mix]
+highpass = 26
+
+[body.voices.boom.mix.send]
+hall = -15
+
+
+[body.voices.bleep.mix]
+highpass = 400
+pan = 0.1
+
+[body.voices.bleep.mix.send]
+echo = -12
+hall = -18
+grit = -17
+
+[body.voices.bleep.automate]
+level = [[17, -90], [17, -6], [40.75, 0], [40.75, -90], [41, -90], [41, -11], [56.75, -4], [56.75, -90], [57, -90], [57, 0], [84.75, -2], [84.75, -90]]
+echo = [[17, -12], [40, -12], [41, -7], [56.9, -7], [57, -12], [81, -9], [89, -6]]
+
+
+[body.voices.stabs.mix]
+highpass = 240
+pan = -0.12
+
+[body.voices.stabs.mix.send]
+echo = -7
+chorus = -10
+room = -14
+hall = -17
+
+[body.voices.stabs.automate]
+level = [[5.0, -90], [5.0, -7], [40.9, 0], [40.9, -90], [57, -90], [57, 0], [89, -2]]
+lowpass = [[5.0, 700], [9, 2000], [25, 5000], [57, 6500], [81, 6500], [89, 1200]]
+
+
+[body.voices.pad.mix]
+highpass = 160
+
+[body.voices.pad.mix.send]
+chorus = -8
+echo = -16
+hall = -12
+
+
+[body.voices.cello.mix]
+highpass = 110
+pan = -0.2
+
+[body.voices.cello.mix.send]
+chorus = -12
+hall = -11
+
+[body.voices.cello.automate]
+level = [[41, -90], [41, -5], [56.75, 0], [56.75, -90], [73, -90], [73, -7], [81, -7], [81, -90]]
+
+
+[body.voices.strings_a.mix]
+highpass = 240
+pan = -0.3
+
+[body.voices.strings_a.mix.send]
+chorus = -7
+hall = -10
+
+[body.voices.strings_a.automate]
+level = [[41, -90], [41, -5], [56.75, 0], [56.75, -90], [73, -90], [73, -7], [81, -7], [81, -90]]
+
+
+[body.voices.strings_b.mix]
+highpass = 240
+pan = 0.3
+
+[body.voices.strings_b.mix.send]
+chorus = -7
+hall = -10
+
+[body.voices.strings_b.automate]
+level = [[41, -90], [41, -5], [56.75, 0], [56.75, -90], [73, -90], [73, -7], [81, -7], [81, -90]]
+
+
+[body.voices.hook.mix]
+highpass = 200
+
+[body.voices.hook.mix.send]
+echo = -13
+room = -13
+hall = -16
+grit = -18
+
+
+[body.sends.grit]
+kind = "drive"
+drive = 20
+tone = 9000
+highpass = 120
+level = -4
+
+[body.sends.chorus]
+kind = "chorus"
+rate = 0.4
+sweep_ms = 3.5
+tone = 8000
+highpass = 200
+
+[body.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.52
+lowpass = 2600
+pingpong = true
+highpass = 350
+level = -2
+
+[body.sends.echo.send]
+room = -16
+hall = -13
+
+[body.sends.room]
+kind = "reverb"
+decay_s = 0.7
+damping = 6500
+predelay_ms = 8
+highpass = 220
+level = -2
+
+[body.sends.hall]
+kind = "reverb"
+decay_s = 3.4
+damping = 4300
+predelay_ms = 32
+highpass = 280
+level = -3
+
+[body.master]
+mono_below = 120.0
+warmth = 1.5
+glue = 2.0
+clipper = 2.0
+highpass = 25
+loudness = -8.0
+true_peak = -0.3
+settle = true
+
+[body.master.maximizer]
+boost = 10.0
+ceiling = -1.0
+
+[body.master.automate]
+level = [[1, 0], [40.9, 0], [41, -2.5], [56.9, -1.5], [57, 0.3], [89, 0]]
+
+[body.sidechain]
+trigger = "kick"
+targets = ["sub", "roots", "boom", "reese", "cello"]
+depth_db = 7.0
+attack_ms = 2.0
+release_ms = 130.0
+pumps = false

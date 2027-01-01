@@ -1,0 +1,29 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "sub"
+styles = { tech-house = 1.0 }
+why = "The sub sound of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track."
+bpm = 127.0
+pitched = true
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "sub"
+stars = 5
+
+[body]
+gain_db = -3
+
+[body.params]
+drop = 4
+drop_s = 0.02
+drive = 7
+glide = 0.04
+release = 0.04
+accent = 0.5
+
+[body.sound]
+synth = "mph_sub"
+role = "sub"

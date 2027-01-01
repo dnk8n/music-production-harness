@@ -1,0 +1,30 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "reese"
+styles = { jungle = 1.0 }
+why = "The reese sound of BM-RAVE-01, All night long: jungle techno, the whole track."
+bpm = 160.0
+pitched = true
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "reese"
+stars = 5
+
+[body]
+gain_db = 1
+
+[body.params]
+detune = 38
+cutoff = 900
+move = 1.0
+move_s = 3.0
+drive = 10
+under = 0.2
+width = 0.7
+
+[body.sound]
+synth = "mph_reese"
+role = "bass"

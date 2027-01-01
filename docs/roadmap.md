@@ -77,7 +77,10 @@ in the thread that already owns it.
    their parts and as many written beside them: a line that follows another's
    (REQ-ASM-19), chords that come with their bass and hands that stay one
    player's (REQ-ASM-18), and a track that is at most half one take
-   (REQ-ASM-12). Still to come, once Dean has rated the free remix's
+   (REQ-ASM-12). And Dean's 2 stars for the Jersey garage shuffle the same
+   evening ("Don't repeat the same bar over and over for a phrase") made
+   every brief's drums turn at the end of a phrase (REQ-ASM-21), and its
+   swing its style's own (REQ-ASM-09). Still to come, once Dean has rated the free remix's
    four blocks: its fitted 909 kit and its mix. #79 builds projects from a
    brief at one of three levels (Dean, 2026-12-05): with no LLM
    (established patterns and templates, plus local statistics, machine
@@ -132,8 +135,11 @@ follows once the numbers show it helps
    [Rave roots](../examples/projects/rave-roots/README.md). All of it was
    rendered and checked on Dean's Mac on 2026-12-30, and BM-DRUM-11 has a
    take on Dean's own sounds. Merged on 2027-01-01 (PR #121), the day Dean
-   gave both tracks 5 stars: "Amazing!". BM-DRUM-09's jungle takes and
-   BM-DRUM-11 wait to be rated, in no hurry.
+   gave both tracks 5 stars: "Amazing!". That evening BM-DRUM-09's jungle
+   takes got 5 stars too and BM-DRUM-11 3 ("Good."). Next: BM-DRUM-09's
+   three older takes, 2 stars beside the jungle ones ("I think we can do
+   better with current capabilities"), and a better Jersey garage shuffle
+   (BM-DRUM-02).
 8. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).

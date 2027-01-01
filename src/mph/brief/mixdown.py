@@ -47,6 +47,7 @@ MASTERING = frozenset({"maximizer", "loudness", "true_peak", "settle"})
 VOCAL = "vocal"  # the role of a sound that is a voice (REQ-BEN-09)
 STRIP = "strip"  # the slot of a strip that another mix lends
 SWELLS = frozenset({"ride", "shaker", "tamb"})  # they swell between the kicks of a pumping mix
+THROWN = 0  # dB: how much of a stroke goes to what it is thrown to, unless its strip says
 STAGES = {"mono_below": 120.0, "warmth": 1.5, "glue": 2.0, "clipper": 2.0}  # REQ-MST-09, -10
 
 
@@ -105,6 +106,7 @@ def mix_into(
     moves = None if mix is None else Moves.of(mix.part, here, tuple(sections), work.registry)
     tables, strips = track["voices"], _strips(work, mix, voices)
     synths = {v.name: _on_voice(tables, v, strips[v.role].table, moves) for v in voices}
+    thrown = {v.name: _thrown(tables, v.name, body.get("sends", {})) for v in voices}
     turned = knobs.on_voices(tables, work, voices, list(body.get("sends", {})))
     waits = drops.alone(tables, voices, sections)
     if sends := _sends(body.get("sends", {}), tables, moves):
@@ -124,6 +126,7 @@ def mix_into(
                 fitted=(
                     *v.fitted,
                     *synths[v.name],
+                    *thrown[v.name],
                     *_turned("its strip", turned.get(v.name, ())),
                     *([waits[v.name]] if v.name in waits else ()),
                 ),
@@ -215,6 +218,26 @@ def _on_voice(
     found = knobs.on_synth(table, turning, voice.turns)
     tables[voice.name] = found.table
     return (f"its synth as the mix turns it: {', '.join(found.said)}",)
+
+
+def _thrown(
+    tables: dict[str, dict[str, Any]], name: str, sends: Collection[str]
+) -> tuple[str, ...]:
+    """Give a voice whose pattern throws some of its strokes to a send (REQ-MIX-07) a level
+    there, where the mix gives it none; what it throws to a send that the mix hasn't got, or
+    moves by itself, goes nowhere. How, in words."""
+    table = tables[name]
+    if not (throws := table.get("throws")):
+        return ()
+    moving, strip = table.get("automate", {}), table.get("mix", {})
+    kept = {to: row for to, row in throws.items() if to in sends and to not in moving}
+    levels = {**dict.fromkeys(kept, THROWN), **strip.get("send", {})}
+    tables[name] = {k: v for k, v in table.items() if k != "throws"}
+    if kept:
+        tables[name] |= {"throws": kept, "mix": {**strip, "send": levels}}
+    new, lost = [to for to in kept if to not in strip.get("send", {})], [*(throws - kept.keys())]
+    said = [f"thrown to the mix's own {' and '.join(new)}"] if new else []
+    return (*said, *([f"without its throws to {' and '.join(sorted(lost))}"] if lost else []))
 
 
 def _over_all(table: Mapping[str, Any], moves: Moves | None) -> dict[str, Any]:

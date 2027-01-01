@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from itertools import batched, groupby
 
 import pytest
 
-from mph.brief import check, choose, harmony, together
+from mph.bench.score import bars_of
+from mph.brief import check, choose, harmony, together, turnaround
 from mph.brief.assembly import Assembly
 from mph.parts import registry
 from mph.parts.registry import FORM, MIX, PATTERN, PRODUCTION, ROOT, Part
@@ -21,6 +23,7 @@ STYLES = re.findall(r"^\| `([a-z-]+)` \| `[a-z-]+` \|", PAGE, re.MULTILINE)  # i
 SEEDS = range(1, 7)
 CLOSE = "parts play together in BM-"  # the one thing it may be told (REQ-ASM-12)
 RUB = 1 / 3  # of the time a line sounds with the others, in which it clashes at most
+IN_A_ROW = 3  # times at most that a beat plays one bar, before its phrase turns (REQ-ASM-21)
 
 
 def two_lines(seed: int, **styles: float) -> Assembly:
@@ -29,8 +32,8 @@ def two_lines(seed: int, **styles: float) -> Assembly:
 
 
 def whole(made: Assembly, seed: int) -> None:
-    """Whether a track misses nothing, lasts, each voice has a place, and its lines go
-    together."""
+    """Whether a track misses nothing, lasts, each voice has a place, its lines go
+    together and its beat isn't one bar over and over."""
     assert [gap.what for gap in made.gaps if CLOSE not in gap.what] == [], seed
     assert made.mix is not None
     placed = made.mix.part.body["voices"].keys()
@@ -44,6 +47,26 @@ def whole(made: Assembly, seed: int) -> None:
     lines = list({v.pattern.part.id: v.pattern.part for v in own}.values())
     for part in lines:
         assert rubs(made, part, lines) < RUB, (seed, part.id)
+    assert in_a_row(made) <= IN_A_ROW, seed
+
+
+def in_a_row(made: Assembly) -> int:
+    """The most times in a row that a track's beat, a kick, a backbeat, a hat or a hand with
+    another of them, plays the same bar in a phrase."""
+    grids = {
+        v.name: bars_of(made.track["voices"][v.name]["grid"])
+        for v in made.voices
+        if v.role in turnaround.ROLES and "grid" in v.pattern.part.body
+    }
+    most = 0
+    for section in made.track["sections"]:
+        beat = [grids[name] for entry in section["play"] if (name := entry.split("@")[0]) in grids]
+        first, last = section["bars"]
+        bars = [[grid[n % len(grid)] for grid in beat] for n in range(first - 1, last)]
+        if len(beat) > 1:
+            same = (len([*run]) for phrase in batched(bars, 8) for _, run in groupby(phrase))
+            most = max(most, *same)
+    return most
 
 
 def rubs(made: Assembly, part: Part, lines: Sequence[Part]) -> float:
@@ -82,6 +105,7 @@ def test_a_style_has_a_form_a_mix_and_parts_of_its_own(style: str) -> None:
 
 
 @pytest.mark.req("REQ-PRT-06")
+@pytest.mark.req("REQ-ASM-21")
 @pytest.mark.parametrize("style", STYLES)
 def test_two_lines_make_a_whole_track_with_nothing_missing(style: str) -> None:
     for seed in SEEDS:
@@ -100,6 +124,14 @@ def test_a_blend_of_two_styles_misses_nothing_either(style: str) -> None:
         assert [gap.what for gap in found.gaps] == [], other
         for seed in (1, 2):
             whole(two_lines(seed, **blend), seed)
+
+
+@pytest.mark.req("REQ-PRT-06")
+@pytest.mark.req("REQ-ASM-09")
+def test_jersey_garage_swings_as_it_should() -> None:
+    """Dean, of a shuffle at 56%: "Not enough swing or groove or syncopation, which is what
+    makes the Jersey Shuffle interesting" (docs/research/forms-and-lines.md)."""
+    assert {two_lines(seed, **{"jersey-garage": 1.0}).swing for seed in SEEDS} == {0.62}
 
 
 @pytest.mark.req("REQ-PRT-06")

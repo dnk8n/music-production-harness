@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
 
@@ -343,3 +344,12 @@ def test_every_part_in_the_repo_loads_into_a_score() -> None:
     assert found.problems == ()
     for part in found.parts.values():
         scores.score_of(part)
+
+
+@pytest.mark.req("REQ-PRT-03")
+def test_no_two_parts_in_the_repo_are_one() -> None:
+    """A take would be given to either, and a seed would draw one of them twice as often."""
+    same = defaultdict(list)
+    for part in registry.discover().parts.values():
+        same[part.digest].append(part.id)
+    assert [ids for ids in same.values() if len(ids) > 1] == []

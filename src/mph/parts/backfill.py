@@ -54,7 +54,7 @@ from typing import Any
 
 from mph.bench import feedback, kit, levels, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
-from mph.brief import fit, harmony, turns
+from mph.brief import fit, harmony, turnaround, turns
 from mph.brief.follow import LEVEL
 from mph.parts import assembled, write
 from mph.parts.registry import (
@@ -505,6 +505,8 @@ def _pattern(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[st
     body = {k: v for k, v in voice.items() if k in KIND_KEYS[PATTERN]}
     starts = (first for first, _, playing in assembled.sections(take.raw) if name in playing)
     body = fit.rotated(body, 1 - next(starts, 1))  # from where its first section starts it
+    if take.made is not None:  # one bar that mph wrote out over a phrase is still one
+        body = turnaround.loop(body, role)
     if "notes" in body and not body.get("chord") and (held := voice["sound"].get("chord")):
         body["chord"] = list(held)  # its recording's (REQ-BEN-25)
     if chokes := body.get("chokes"):
@@ -599,7 +601,8 @@ def _group(part: Part, project: str) -> str:
 def backfill(takes: Iterable[Take], folder: Path) -> list[Done]:
     """Write the parts of each take into ``folder``; one already there gains the take."""
     have = discover(root=folder)
-    by_body = {p.digest: p for p in have.parts.values() if not p.own}
+    own = [p for p in have.parts.values() if not p.own]
+    by_body = {p.digest: p for p in sorted(own, key=lambda p: bool(p.sources))}
     taken = set(have.parts)
     done = []
     for take in sorted(takes, key=lambda t: not t.whole):  # a track names its parts first

@@ -74,8 +74,9 @@ def test_each_voice_says_which_parts_it_plays_and_how_they_were_fitted(tmp_path:
     part = kick.pattern.part
     assert f"{part.id} ({part.digest}, 5 stars, from BM-KICKFOUR-00's" in said
     assert kick.sound is not None and f"its sound is {kick.sound.part.id}" in said
-    fitted = "fitted: as loud as any closed hat, played with the feel of pattern/shaker/played"
-    assert fitted in said
+    turns = "leaves the end of every fourth bar open"
+    lent_by = "played with the feel of pattern/shaker/played"
+    assert f"fitted: as loud as any closed hat, {turns}, {lent_by}" in said
     assert hat.feel is not None
     assert all(len(row) <= 88 for row in text.splitlines() if row.startswith("#"))
 

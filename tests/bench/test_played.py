@@ -364,6 +364,7 @@ def test_renoise_gives_every_strike_a_line_of_its_own() -> None:
 
 
 @pytest.mark.req("REQ-BEN-20")
+@pytest.mark.req("REQ-BEN-29")
 @pytest.mark.req("REQ-BEN-01")
 def test_a_played_pattern_renders_and_passes_its_checks(tmp_path: Path) -> None:
     cfg = cfg_for(tmp_path)
@@ -384,4 +385,8 @@ def test_a_played_pattern_renders_and_passes_its_checks(tmp_path: Path) -> None:
         assert {"swing: chh", "choke: chh cuts ohh (dB left)"} <= names
         assert ("chh" in report["rolled"]) is (variant != "tight")  # type: ignore[operator]
         assert report["syncopation"]["voices"]["kick"] == 0.0  # type: ignore[index]
+        variety = report["variety"]
+        assert variety["different_bars"] == 1.0  # type: ignore[index]
+        played = variety["different_bars_played"]  # type: ignore[index]
+        assert (played > 1.0) is (variant != "tight")
     assert np.isfinite(report["syncopation"]["drums"])  # type: ignore[index]

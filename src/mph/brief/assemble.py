@@ -21,7 +21,6 @@ from mph.bench.score import CUE
 from mph.brief import (
     choose,
     feel,
-    fit,
     forms,
     fullness,
     harmony,
@@ -79,8 +78,7 @@ def assemble(
     keyed = harmony.of(brief.key, lines, work.played)
     playing = voices.voices(work, sections, slots, keyed, bpm=bpm)
     _like_another(work, playing)
-    own = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values() if _swings(s))
-    swing = own if brief.swing is None else brief.swing
+    swing = work.swing if brief.swing is None else brief.swing
     rate = audio.delivery_sample_rate  # where a mix's levels hold (REQ-ASM-01)
     track = _track(work, sections, playing, bpm=bpm, swing=swing, rate=rate)
     mix = mixdown.chosen(work, {voice.role for voice in playing})
@@ -101,7 +99,7 @@ def assemble(
         gaps=tuple(work.gaps),
         thin=fullness.thin(mixed.voices, sections, bpm),
         track=track,
-        drawn=Drawn({**work.had.parts, **work.drawn}, work.styled, work.triplets),
+        drawn=Drawn({**work.had.parts, **work.drawn}, work.styled, work.triplets, swing=work.swing),
         moved=frozenset(_moved(keyed, playing, form, sections, mix if mixed.moves else None)),
     )
 
@@ -162,14 +160,6 @@ def _unplayed(work: Work, sections: Sequence[Section], key: str) -> None:
     if not any(role in s.roles for s in where):
         called = f" called {name}" if name else ""
         work.gap(f"the brief sets {key}, but no section{called} plays {role}", "unused")
-
-
-def _swings(slot: voices.Slot) -> bool:
-    """Whether a pattern has a say in the track's swing: one that says its own, or
-    that came from a take. One that was written swings with the others, in every take
-    that plays it."""
-    part = slot.pattern.part
-    return part.swing is not None or not part.made
 
 
 def _unused_knobs(work: Work, sections: Sequence[Section], track: Mapping[str, Any]) -> None:

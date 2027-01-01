@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "chh"
+styles = { chicago-house = 0.5, jersey-garage = 1.0 }
+why = "A closed hat late on the sixteenth before each open one, and busier in the second half of the bar: two hats that answer each other. Played loosely, but few are missed: the late ones are the shuffle."
+bpm = 122.0
+bars = 4
+swing = 0.62
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". x . g . x . g . x . x g x . x | . x . g . x g . . x . x . x g x | . x . g . x . g . x . x g x . x | . x . g . x g x . x . g . . . ."
+chokes = ["ohh"]
+drop = 0.06
+double = 0.04
+nudge_ms = 2

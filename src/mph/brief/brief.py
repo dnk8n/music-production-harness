@@ -55,7 +55,7 @@ class Brief:
     about: str = ""
     bpm: float | tuple[float, float] | None = None  # None: the styles' tempos
     key: str | None = None
-    swing: float | None = None  # None: its patterns' own
+    swing: float | None = None  # None: its styles' own
     form: str | tuple[str, ...] | None = None  # a form part's id, or sections written out
     length: int | str | None = None  # bars, or "M:SS"
     sounds: str = "synth"

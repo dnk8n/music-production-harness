@@ -165,6 +165,18 @@ def test_a_hat_a_track_already_had_stays_as_loud_as_it_was() -> None:
 
 
 @pytest.mark.req("REQ-ASM-16")
+@pytest.mark.req("REQ-ASM-09")
+def test_a_track_goes_on_swinging_as_it_did() -> None:
+    hat = grid("chh", "swung", SIXTEENTHS, swing=0.56)
+    parts = [p for p in samples.groove() if p.id != "pattern/chh/eighths"]
+    asked: dict[str, Any] = {"form": ["groove 16: kick chh"]}
+    first = samples.assembled(registry_of(*parts, hat), **asked)
+    later = registry_of(*parts, hat, *(replace(hat, id=f"{hat.id}-{n}", swing=0.64) for n in "ab"))
+    assert samples.again(later, first.drawn, **asked).track == first.track
+    assert samples.assembled(later, **asked).swing > first.swing
+
+
+@pytest.mark.req("REQ-ASM-16")
 @pytest.mark.req("REQ-ASM-12")
 def test_a_loved_take_of_its_own_changes_nothing_about_a_track() -> None:
     """Its parts gain the take (REQ-PRT-05): it isn't what they are from, nor another
@@ -199,7 +211,7 @@ def test_the_record_holds_what_the_seed_drew(tmp_path: Path) -> None:
     folder, asked = written(tmp_path, registry_of(*made), form=FORM)
     had = project.had(folder, asked)
     assert had == samples.assembled(registry_of(*made), form=FORM).drawn
-    assert (had.bpm, had.triplets) == (120, False)
+    assert (had.bpm, had.swing, had.triplets) == (120, 0.5, False)
     assert had.parts["pattern kick"] == "pattern/kick/four" and had.parts["mix production"]
     assert had.parts["rhythm bass pattern/bass/rolling"] == ""
     text = (folder / projects.ASSEMBLED_FILE).read_text("utf-8")
@@ -220,6 +232,19 @@ def test_another_seed_blend_or_kind_of_sound_draws_every_part_again(
     assert project.had(folder, asked).parts  # what the draws are made from is the same
     asked = samples.brief_of(**{"form": FORM, "sounds": "free", **fields})
     assert project.had(folder, asked) == Drawn()
+
+
+@pytest.mark.req("REQ-ASM-16")
+@pytest.mark.req("REQ-ASM-09")
+def test_a_record_from_before_a_track_swung_as_its_styles_keeps_its_swing(tmp_path: Path) -> None:
+    """Acid clave's: its swing was worked out from the patterns it plays."""
+    folder, asked = written(tmp_path, registry_of(*samples.groove()), form=FORM, swing=0.56)
+    path = folder / projects.ASSEMBLED_FILE
+    text = path.read_text("utf-8")
+    assert "swing = 0.56" in text and "swing = 0.5\n" in text  # the track's, and its styles'
+    assert project.had(folder, asked).swing == 0.5
+    path.write_text(text.replace("swing = 0.5\n", ""), "utf-8")
+    assert project.had(folder, asked).swing == 0.56
 
 
 @pytest.mark.req("REQ-ASM-16")

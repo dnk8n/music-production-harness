@@ -57,3 +57,19 @@ the report.
   mastered. Both ideas were made again as whole tracks, in
   [Rave roots](../rave-roots/README.md). Here they stay patterns, to learn
   the chop and the shuffle from.
+- 2027-01-01: Dean rated these in Booth, in the evening of the day the rave
+  tracks got their 5 stars.
+  - BM-DRUM-09's two jungle takes, chopping the Think break on Dean's Mac:
+    5 stars each. Its three older takes: 2 each. "Given the Jungle results, I
+    think we can do better with current capabilities."
+  - BM-DRUM-11, all four takes: 3 stars. "Good."
+  - BM-DRUM-02, the Jersey garage shuffle, in Dean's own copy of this project:
+    2 stars for every take, where they had 4 and 5 in December. "Not enough
+    swing or groove or syncopation, which is what makes the Jersey Shuffle
+    interesting. Don't repeat the same bar over and over for a phrase, make some
+    variation."
+
+  The jungle takes and the roller became parts, so that briefs can use them. What
+  Dean said of the shuffle became rules for the drums of every brief: they turn at
+  the end of a phrase (REQ-ASM-21) and swing as their style does (REQ-ASM-09). To
+  make here next: new takes of BM-DRUM-09 and of BM-DRUM-02.

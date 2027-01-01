@@ -69,6 +69,10 @@ Write the parts so they pull against the beat, then loosen them:
   of a two-bar pattern), or the section's first beat goes empty.
   Every report gives each part's syncopation and the drums' sum
   (REQ-BEN-21): use it to compare takes and see what a change did.
+- **A phrase, not a bar.** "Don't repeat the same bar over and over for a phrase, make
+  some variation" (Dean, 2027-01-01, of a beat at 2 stars). Write a beat over four bars
+  or eight, with more happening where the phrase ends; a report says how many of the
+  eight bars are different ones (`variety`, REQ-BEN-29).
 - **Medium, not the most.** Listeners want to move most at medium
   syncopation and less at low or high (Witek and colleagues, 2014). Keep
   something steady (the kick, or a hat) for the rest to pull against, and

@@ -25,7 +25,18 @@ from typing import Any
 
 from mph.bench import kit
 from mph.bench.score import BEATS
-from mph.brief import choose, doubles, feel, figures, fit, harmony, knobs, lines, together
+from mph.brief import (
+    choose,
+    doubles,
+    feel,
+    figures,
+    fit,
+    harmony,
+    knobs,
+    lines,
+    together,
+    turnaround,
+)
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
 from mph.brief.forms import Section
@@ -37,6 +48,8 @@ from mph.parts.registry import PATTERN, SOUND, Part
 SLUG = re.compile(r"[^a-z0-9]+")
 CHORDED = frozenset({"mph_pad", *kit.CHORDS})  # the synths that play a chord on every note
 LEVEL = "level"  # the slot that says which role a synth hat is as loud as
+PHRASE = "phrase"  # and the one that says whether a drum's single bar turns
+TURNS = "turns"
 LEVELS = {"chh": "hat", "ohh": "hat_open"}  # as REQ-BEN-09 names them
 HATS = {"hat": "any closed hat", "hat_open": "any open hat"}  # and in words
 MISSING_SOUND = {"synth": "synthesised", "free": "synthesised or free", "library": "catalogue"}
@@ -54,6 +67,7 @@ class Slot:
     feel: Choice | None  # the played pattern it borrows its feel from, if any
     knobs: tuple[tuple[str, Knob], ...]
     level: str = ""  # the role its sound is as loud as, where its part names none
+    turns: bool = False  # a pattern of one bar comes round as a phrase does
     rhythm: lines.Rhythm | None = None  # the drum's figure a line plays its notes in
     turned: bool = False  # its role's knobs turn in some section
     lead: Slot | None = None  # what the role whose line it follows plays, if it plays that
@@ -78,7 +92,9 @@ class Slot:
         part = self.pattern.part
         if self.lead is not None:
             return doubles.played(part, self.lead.body)
-        return part.body if self.rhythm is None else lines.played(part.body, self.rhythm)
+        if self.rhythm is not None:
+            return lines.played(part.body, self.rhythm)
+        return turnaround.turned(part.body, self.role)[0] if self.turns else part.body
 
     @property
     def turn(self) -> int:
@@ -129,6 +145,7 @@ def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
         feel=feel.borrowed(work, pattern.part),
         knobs=tuple(sorted(knobs.asked(work, section, role).items())),
         level=_level(work, role, sound),
+        turns=_turns_round(work, role, pattern),
     )
 
 
@@ -138,11 +155,15 @@ def _level(work: Work, role: str, sound: Choice | None) -> str:
     table = sound.part.body.get("sound", {}) if sound else {"synth": True}
     if role not in LEVELS or not table.get("synth") or table.get("role"):
         return ""
-    found = work.before(LEVEL, role)
-    if found is None:
-        found = "" if sound and sound.part.id in work.had.played else LEVELS[role]
-    work.keep(found, LEVEL, role)
-    return found
+    return work.ruled(LEVELS[role], sound, LEVEL, role)
+
+
+def _turns_round(work: Work, role: str, pattern: Choice) -> bool:
+    """Whether a pattern of one bar turns as its phrase does (REQ-ASM-21): not one that the
+    brief pins or wants as it was written, nor in a track that had it before mph did this."""
+    if role not in turnaround.ROLES or pattern.pinned or not work.brief.played:
+        return False
+    return bool(work.ruled(TURNS, pattern, PHRASE, role, pattern.part.id))
 
 
 def _pinned(work: Work, section: Section, role: str) -> list[Part]:
@@ -391,6 +412,8 @@ def _pattern(slot: Slot, keyed: Harmony) -> tuple[dict[str, Any], list[str]]:
     body, fitted = dict(slot.body), []
     if slot.level:
         fitted.append(f"as loud as {HATS[slot.level]}")
+    if slot.turns and (said := turnaround.turned(part.body, slot.role)[1]):
+        fitted.append(said)
     if slot.rhythm is not None:
         fitted.append(slot.rhythm.said)
     if slot.turn:

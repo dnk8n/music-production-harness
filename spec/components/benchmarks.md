@@ -756,6 +756,9 @@ alone while the two together fill every sixteenth. Moderate, idiomatic
 figures, not every note moved: a part that is already syncopated by its
 class (an offbeat open hat, offbeat stabs, a clave) keeps its figure.
 
+A beat made for Dean to hear is a phrase, not a bar: over four bars or eight, with a turn
+at its end in the ways above, unless one bar is the point of it (REQ-BEN-29).
+
 A track is played and syncopated by default: its masters (REQ-MST-06) are
 rendered from its played parts, syncopated this way and with its players'
 chances (REQ-BEN-20), and a take with every note as written
@@ -785,7 +788,10 @@ Train keeps its `as-written` take.
   "on the half beat either side of the drum hit", leaving the snare room
   (Attack Magazine, 2013). Having heard the free remix's block both ways,
   Dean: "Out of those two, I prefer 'Played' ... in future we should opt
-  for syncopated" (2026-12-12).
+  for syncopated" (2026-12-12). BM-DRUM-02, one bar of four to the floor under swung
+  sixteenths, had 4 and 5 stars in December and 2 when Dean heard it again: "Not enough swing or
+  groove or syncopation, which is what makes the Jersey Shuffle interesting. Don't repeat
+  the same bar over and over for a phrase, make some variation" (2027-01-01).
 - **Verify:** test (the free remix of Love Train: every part syncopates,
   none less than in remix 1, the kick least, with four to the floor in three
   bars of four, the clap on 2 and 4, the bass off beats 1 and 3 with its push
@@ -1061,6 +1067,25 @@ out what spreads a note on purpose: a chord, a second pitch, a sweep, a sampler'
   and a real piano, and these are what is heard without them.
 - **Verify:** test (with the real SuperCollider: each plays its note in tune, louder and
   brighter when it is accented, and passes the aliasing probe), listen
+
+### REQ-BEN-29: How much the drums change in a phrase
+Each report says how many different bars the drums play in a phrase (`variety`). A phrase
+is eight bars, counted from where its section starts, with a drum in every one. Two bars
+are the same when the same drums strike on the same steps, and a break plays the same
+pieces of itself, however loud. The report gives the number of phrases, how many of the
+eight bars are different ones, as written (`different_bars`) and as chance plays them in
+this take (`different_bars_played`, REQ-BEN-20), and how many times in a row one bar is
+written at most (`same_bar_in_a_row`), each the mean over the phrases. A take with no
+whole phrase of drums has none of it. It is reported, not judged.
+- **Why:** Dean, 2027-01-01, of BM-DRUM-02 heard again, at 2 stars: "Don't repeat the
+  same bar over and over for a phrase, make some variation". An agent that writes a beat
+  doesn't hear it, so it has to see this. The number goes with what Dean last said of
+  takes: 7.8 and 5.5 different bars as written in the rave tracks, 7.0 in BM-DRUM-09's
+  jungle takes and 4.5 in Acid clave, at 5 stars each; 3.0 in BM-DRUM-11, at 3; 2.0 in
+  BM-DRUM-09's first takes and 1.0 in BM-DRUM-02, at 2. It isn't the whole of it:
+  BM-DRUM-12, at 5 stars, is one bar as written and eight as chance plays it, and a style
+  made of repetition, such as Detroit techno, needs fewer than jungle.
+- **Verify:** test
 
 ## Drum patterns
 

@@ -10,11 +10,10 @@
 - **Pieces.** A break's pattern numbers the pieces its break is cut to. On a
   recording with fewer, ``in_pieces`` plays the one eight before, which is the
   same eighth of the bar.
-- **Swing.** A track has one swing (REQ-BEN-13): the chosen patterns' own,
-  weighed by how many notes each plays on the sixteenths swing moves, so a
-  straight kick doesn't pull a swung hat straight.
 
-Its key is ``harmony.py``'s, its feel ``feel.py``'s and its knobs ``knobs.py``'s.
+Its tempo and swing are its styles' (``choose.py``), its key is ``harmony.py``'s, its feel
+``feel.py``'s and its knobs ``knobs.py``'s. ``offbeats`` counts the notes that swing moves
+(REQ-BEN-13), so that a straight kick says nothing of how a style swings.
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ from collections.abc import Iterable, Mapping
 from itertools import pairwise
 from typing import Any
 
-from mph.bench.score import BAR, CHOP_SLICES, STEPS, STRAIGHT, VELOCITY, bars_of
+from mph.bench.score import BAR, CHOP_SLICES, STEPS, VELOCITY, bars_of
 
 ROWS = ("notes", "gate", "grid", "accent", "slide", "syllables")  # a voice's rows, bar by bar
 CHOP = ("chop", "pitch", "reverse", "roll", "soft")  # a chopped break's (REQ-BEN-27)
@@ -137,13 +136,3 @@ def offbeats(body: Mapping[str, Any]) -> float:
             for step, symbol in enumerate(row)
         )
     return found / bars if bars else 0.0
-
-
-def swing(played: Iterable[tuple[Mapping[str, Any], float | None]]) -> float:
-    """One swing for the patterns that play together, each a body and the swing of
-    its take: each one's own, weighed by the notes it plays where swing moves them."""
-    weighed = [(offbeats(body), STRAIGHT if own is None else own) for body, own in played]
-    total = sum(weight for weight, _ in weighed)
-    if total == 0:
-        return STRAIGHT
-    return round(sum(weight * found for weight, found in weighed) / total, 3)

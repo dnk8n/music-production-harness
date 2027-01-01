@@ -55,7 +55,8 @@ why = "one soft note"
 ```
 
 A pattern that plays notes may say which key it is written in (`key = "C minor"`),
-and one that isn't straight its `swing`. Say the key of any you write by hand:
+and one that isn't straight its `swing`. Say the swing of a drum that is a style's own:
+a track swings as its styles' patterns do (REQ-ASM-09). Say the key of any you write by hand:
 mph moves it to a track's key from there, where it would have to guess from the
 notes, and one held chord fits several keys (REQ-ASM-09).
 
@@ -72,6 +73,10 @@ Three things let a pattern play in tracks it was never written for:
   a bar's eighths: 1 and 6 are kicks, 3 and 7 snares, 2, 4, 5 and 8 hats or quiet strokes,
   and 9 to 16 the same of a second bar. So any chop plays on any of these breaks, once the
   sound's `cuts` are in that order (REQ-BEN-27).
+
+A kick, a clap, a snare, a closed hat or a conga can be a single bar: mph writes it out over
+a phrase, and turns it a little in the fourth bar and more in the eighth (REQ-ASM-21).
+Write several bars where it should go its own way, as a beat worth hearing by itself does.
 
 A form may have a `boom`, a sub drop, where a section starts. The basslines wait a bar
 for it by themselves (REQ-ASM-20), so write them from the section's first bar.

@@ -154,6 +154,14 @@ def test_a_duck_over_lines_that_answer_the_kick_only_makes_room() -> None:
     assert pumps("x - . . . . . . . . . . . . . .")  # or held over it, if only once
     assert not pumps(". . x - . . x - . . x - . . x -")
     assert not pumps("x . x . x . x . x . x . x . x .")  # a note on the kick is over by then
+    # and nobody hears a dip after the soft stroke that leads into the next bar
+    soft = samples.grid("kick", "four", f"{samples.FOUR[:-3]}g .")
+    lead = ". . x - . . x - . . x - . . x x"
+    line = samples.line("bass", "x", " ".join(["A1"] * 16), lead, key="A minor")
+    found = samples.assembled(
+        registry_of(soft, *GROOVE[1:4], *GROOVE[5:], ducked, line), form=["groove 16: kick bass"]
+    )
+    assert found.track["sidechain"]["pumps"] is False
     pad = samples.part("pattern", "pad", "x", {"notes": " ".join(["A2"] * 16), "gate": HELD})
     offbeat = ". . x - . . x - . . x - . . x -"
     wide = mix("track", {"sidechain": {**DUCK, "targets": ["bass", "pad"]}})
@@ -200,6 +208,49 @@ def test_a_mix_that_pumps_takes_along_new_lines_and_what_keeps_time_over_the_hat
     assert ducked({**DUCK, "targets": ["bass", "strings"]}, *answers) == {"bass", "strings"}
     # a mix that ducks a voice that sings says so
     assert "vox" in ducked({**DUCK, "targets": ["bass", "vox"]})
+
+
+# --- what a pattern throws ---------------------------------------------------------------
+
+THROW = ". . . . X . . . . . . . . . . ."
+ECHO = {"echo": {"kind": "delay", "beats": 0.75}}
+
+
+def thrown(*more: Part, **fields: Any) -> tuple[dict[str, Any], str]:
+    """A clap that throws its first stroke into an echo, as a track plays it, and how it
+    was fitted there."""
+    body = {"grid": samples.BACKBEAT, "throws": {"echo": THROW}}
+    clap = samples.part("pattern", "clap", "thrown", body)
+    asked = {"form": ["groove 16"], "parts": {"clap": clap.id}, **fields}
+    found = samples.assembled(registry_of(*GROOVE, clap, *more), **asked)
+    voice = next(v for v in found.voices if v.name == "clap")
+    return dict(found.track["voices"]["clap"]), "; ".join(voice.fitted)
+
+
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-MIX-07")
+def test_a_pattern_throws_strokes_to_its_mixs_effect_of_that_name() -> None:
+    """The jungle take of BM-DRUM-09, at 5 stars, throws its snare into an echo."""
+    table, said = thrown(mix("track", {"sends": ECHO}))
+    assert (table["throws"], table["mix"]) == ({"echo": THROW}, {"send": {"echo": 0}})
+    assert "thrown to the mix's own echo" in said
+    strip = {"clap": {"mix": {"pan": 0.1, "send": {"echo": -6}}}}
+    table, said = thrown(mix("track", {"sends": ECHO, "voices": strip}))
+    assert (table["throws"], table["mix"]) == ({"echo": THROW}, strip["clap"]["mix"])
+    assert "thrown" not in said  # it goes there by as much as its strip says
+
+
+@pytest.mark.req("REQ-ASM-11")
+@pytest.mark.req("REQ-MIX-07")
+def test_a_throw_goes_nowhere_when_its_mix_has_no_such_effect_or_moves_it() -> None:
+    table, said = thrown(mix("track", {"sends": {"hall": HALL}}))
+    assert "throws" not in table and "without its throws to echo" in said
+    strip = {"mix": {"send": {"echo": -30}}, "automate": {"echo": [[1, -30], [9, -6]]}}
+    moves = mix("track", {"sends": ECHO, "voices": {"clap": strip}}, take="track", bars=16)
+    form = samples.part("form", "house", "long", FORM, take="track", bars=16)
+    table, said = thrown(moves, form, form="form/house/long")  # it opens and closes by itself
+    assert "throws" not in table and "without its throws to echo" in said
+    assert table["automate"]["echo"] == [[1, -30], [9, -6]]
 
 
 # --- a mix that moves --------------------------------------------------------------------

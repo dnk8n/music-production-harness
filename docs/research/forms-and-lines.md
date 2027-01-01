@@ -65,6 +65,28 @@ notes stay the same: a filter, an echo, a singer, a drum.
   Jersey alike [20].
 - **A tune is slow over a fast beat.** Strings change once or twice in four bars.
 
+## The Jersey shuffle
+
+Added on 2027-01-01, when Dean heard the Jersey garage shuffle (BM-DRUM-02) again and gave
+it 2 stars: "Not enough swing or groove or syncopation, which is what makes the Jersey
+Shuffle interesting. Don't repeat the same bar over and over for a phrase, make some
+variation". Four studies of the style's drums say what it lacked:
+
+| | In the studies | In BM-DRUM-02 |
+|---|---|---|
+| Swing | 58 to 63% in Jersey garage [32], 60 to 65% in garage as a whole [33] [34] | 58% |
+| Kick | four to the floor with softer strokes between [34], and one more off the beat in the second bar, "to propel the rhythm forward" [31] | four to the floor |
+| Snare | a "sneaky" hit after the first kick of each bar [31], a ghost at the bar's end [33], two just before the turnaround [34] | none beside the clap |
+| Hats | loud and soft in turn, "absolutely crucial to get the swing and groove of the beat just right" [31]; a closed one just ahead of the open one "to emphasise the swing" [34]; ghosts [33] | sixteen of one loudness |
+| Phrase | a second half of the bar that is busier than the first [34], and a turnaround [31] [34] | one bar, over and over |
+
+So the style has drums of its own now, each over four bars: a kick that pushes between the
+beats, soft snares round the claps, and two rows of hats that lean on the late sixteenth.
+The shuffle's own sixteen hats fit it a quarter as well as they did. It swings at 62%
+whatever its seed draws (REQ-ASM-09). And Detroit, electro, dub techno and Afro house had
+the same fault, one bar for a whole phrase, so in every style a drum of one bar turns where
+its phrase does (REQ-ASM-21).
+
 ## What mph does with it
 
 Each style has a form, a mix written over it, two or more bass lines, something held,
@@ -150,3 +172,7 @@ three stars until Dean rates a track made from them (REQ-ASM-06).
 28. Attack Magazine, [Tessela, "Hackney Parrot" (Special Request VIP)](https://www.attackmagazine.com/technique/deconstructed/tessela-hackney-parrot-special-request-vip/).
 29. Attack Magazine, [Lone, "Dragonrush"](https://www.attackmagazine.com/technique/deconstructed/lone-dragonrush/).
 30. Attack Magazine, [The Prodigy, "Out of Space"](https://www.attackmagazine.com/technique/deconstructed/prodigy-out-of-space/).
+31. Attack Magazine, [90s Jersey garage house](https://www.attackmagazine.com/technique/beat-dissected/90s-jersey-garage-house/).
+32. Attack Magazine, [Jersey garage](https://www.attackmagazine.com/technique/beat-dissected/jersey-garage/).
+33. Attack Magazine, [Garage shuffle](https://www.attackmagazine.com/technique/beat-dissected/garage-shuffle/).
+34. Attack Magazine, [Retro garage](https://www.attackmagazine.com/technique/beat-dissected/retro-garage/).

@@ -61,6 +61,7 @@ class Drawn:
     bpm: float | None = None  # its styles' tempo
     triplets: bool | None = None  # the grid most of their patterns are on
     played: frozenset[str] = field(default=frozenset(), compare=False)  # the ids of all it had
+    swing: float | None = None  # its styles', as its tempo is
 
 
 @dataclass(slots=True)
@@ -80,11 +81,13 @@ class Work:
     played: harmony.Played = field(init=False)  # the lines of each take
     sections: tuple[Section, ...] = ()  # the track's, once its form is laid out
     styled: float = field(init=False)  # its styles' tempo
+    swing: float = field(init=False)  # and their swing
     triplets: bool = field(init=False)  # the grid it plays on; False: sixteenths
 
     def __post_init__(self) -> None:
         had, known = self.had, (self.registry, self.brief.styles)
         self.styled = choose.styled_tempo(*known) if had.bpm is None else had.bpm
+        self.swing = choose.styled_swing(*known) if had.swing is None else had.swing
         self.triplets = choose.mostly_triplets(*known) if had.triplets is None else had.triplets
         self.played = harmony.by_take(self.registry.of(PATTERN))
 
@@ -105,6 +108,15 @@ class Work:
     def keep(self, part_id: str, *slot: str) -> None:
         """Record what a slot has, for the next time."""
         self.drawn[" ".join(slot)] = part_id
+
+    def ruled(self, says: str, part: Choice | None, *slot: str) -> str:
+        """What a rule of mph's says of a slot, or "" in a track that had the part before
+        mph had the rule: it keeps what it was (REQ-ASM-16)."""
+        found = self.before(*slot)
+        if found is None:
+            found = "" if part is not None and part.part.id in self.had.played else says
+        self.keep(found, *slot)
+        return found
 
     def draw(
         self,

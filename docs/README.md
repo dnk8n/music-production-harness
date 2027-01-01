@@ -19,6 +19,8 @@ where a page here and the spec differ, the spec wins.
 | [research/warmth-and-depth.md](research/warmth-and-depth.md) | how producers make club tracks warm, full and human, what ours lacked against two records Dean loves, and what mph does about it |
 | [research/forms-and-lines.md](research/forms-and-lines.md) | how twelve club styles lay out a track and what their basses and chords do, from bar-by-bar studies of records, and the forms, mixes and lines mph made from it |
 | [research/syncopation-by-instrument.md](research/syncopation-by-instrument.md) | how to syncopate each class of instrument, from groove studies, dance-music theory and practice |
+| [research/jungle-and-oldskool-tech-house.md](research/jungle-and-oldskool-tech-house.md) | how jungle producers chop, pitch, reverse, roll and echo a break, and what set oldskool tech house's drums apart (#49) |
+| [research/rave-production.md](research/rave-production.md) | how rave records were made, 1988 to 1994: the sub, the break as an instrument, stabs, hoovers, voices and form, with 43 sources, and what mph does with each (#49) |
 | [research/pre-daw-learning-platform.md](research/pre-daw-learning-platform.md) | Booth's north star, for later: how mph could become a pre-DAW that takes a person from zero to their own DAW, built from what it already has |
 | [research/agent-output-tools.md](research/agent-output-tools.md) | rtk and the tools like it, which shorten what commands print before an agent reads it: what rtk runs and sends, a trial on this repo's commands, and how it is set up here |
 | [images/](images/) | the screenshots these pages show |
@@ -34,7 +36,7 @@ where a page here and the spec differ, the spec wins.
 | [config/example.toml](../config/example.toml) | a config to start yours from |
 | [src/mph/](../src/mph/) | the code |
 | [tests/](../tests/) | the tests, each linked to its requirement |
-| [scripts/](../scripts/) | checks that run whole: `mac-check`, `renoise-check`, `kit-diff`, `cloud-check` |
+| [scripts/](../scripts/) | checks that run whole: `mac-check`, `renoise-check`, `kit-diff`, `cloud-check`; and small tools, such as `freesound_previews.py`, which gets a track's free recordings where there are no keys |
 | [.claude/skills/](../.claude/skills/) | how agents do recurring work: `cloud-checks`, `mac-work`, `renoise-bridge`, `pick-sounds`, `remix`, and `new-track` (a track of someone's own, from one prompt; [AGENTS.md](../AGENTS.md) points other agents to it) |
 | [CLAUDE.md](../CLAUDE.md) | the short rules every agent follows |
 

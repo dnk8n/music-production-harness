@@ -509,6 +509,188 @@ write.(SynthDef(\mph_stab, { |out = 0, amp = 1, gate = 1, freq = 261.63, acc = 0
     OffsetOut.ar(out, [mid + side, mid - side] * level * 0.5);
 }));
 
+// The sounds of the rave records of 1988 to 1994 (REQ-BEN-28; where each comes
+// from is in docs/research/rave-production.md). Sub: one sine under everything,
+// as the records had it from a sampler's test tone or an 808's kick, played at
+// each note's pitch. Like a sampled kick it can start `drop` semitones above
+// its note and fall to it within about `drop_s` seconds, and die away over
+// `fade` seconds (0 holds it as long as its note). `drive` is dB of overdrive,
+// whose odd harmonics are what is heard of it where there is no sub; an accent
+// is louder and driven harder.
+write.(SynthDef(\mph_sub, { |out = 0, amp = 1, gate = 1, freq = 49, acc = 0, fade = 0,
+    drop = 0, drop_s = 0.03, drive = 0, accent = 0.5, glide = 0.05, attack = 0.004,
+    release = 0.03|
+    var accented = Lag.kr(acc, 0.005) * accent;
+    var fall = EnvGen.ar(Env([1, 0], [drop_s], [-4])) * drop;
+    var sine = SinOsc.ar(Lag.ar(K2A.ar(freq), glide) * fall.midiratio);
+    var dying = Select.ar(fade > 0, [DC.ar(1),
+        EnvGen.ar(Env([1, 1, 0], [drop_s, fade.max(0.01)], [0, -3]))]);
+    var level = EnvGen.ar(Env.asr(attack, 1, release, \sin), gate, doneAction: 2)
+        * (0.7 + (accented * 0.9)) * amp;
+    var bent = ~overdrive.(sine, drive + (accented * 8));
+    OffsetOut.ar(out, (Select.ar(drive > 0, [sine, bent]) * dying * level * 0.6) ! 2);
+}));
+
+// Reese: the bass Kevin Saunderson made in 1988 and jungle sampled. Two
+// band-limited saws `detune` cents apart beat against each other, over a third
+// an octave down (under), through a ladder low-pass that a slow sine opens and
+// closes by `move` octaves every `move_s` seconds, then `drive` dB of overdrive.
+// What is under 120 Hz is the same on both sides, and `width` spreads the rest.
+write.(SynthDef(\mph_reese, { |out = 0, amp = 1, gate = 1, freq = 65.41, acc = 0,
+    cutoff = 700, resonance = 0.15, detune = 35, under = 0.4, move = 0.7, move_s = 6,
+    drive = 0, width = 0.5, accent = 0.4, glide = 0.09, release = 0.06|
+    var top = ~top.value;
+    var accented = Lag.kr(acc, 0.005) * accent;
+    var pitch = Lag.kr(freq, glide);
+    var ratio = (detune / 100).midiratio.sqrt;
+    var below = ~saw.(pitch * 0.5, 64, top) * under;
+    var sway = SinOsc.kr(1 / move_s, -0.5pi, move);
+    var cf = (cutoff * (2 ** sway) * (1 + (accented * 1.5))).clip(30, 18000);
+    var res = resonance.linlin(0, 1, 0, 3.6);
+    var sides = [[pitch * ratio, 0.75], [pitch / ratio, 0.75]].collect { |own, i|
+        var other = [pitch / ratio, pitch * ratio][i];
+        MoogFF.ar((~saw.(own[0], 96, top) * own[1]) + (~saw.(other, 96, top) * (1 - own[1]))
+            + below, cf, res)
+    };
+    var mid = (sides[0] + sides[1]) * 0.5;
+    var side = HPF.ar(HPF.ar((sides[0] - sides[1]) * 0.5, 120), 120) * width * 2;
+    var level = EnvGen.ar(Env.asr(0.004, 1, release, \sin), gate, doneAction: 2)
+        * (0.7 + (accented * 0.6)) * amp;
+    var bent = Select.ar(drive > 0, [mid, ~overdrive.(mid * 1.5, drive)]);
+    OffsetOut.ar(out, [bent + side, bent - side] * level * 0.55);
+}));
+
+// Rave stab: a whole chord as one sampled sound, as the records of 1990 to 1993
+// had it. The chord is played once by a stack of synths (its root an octave
+// down, its root, third, fifth and octave on detuned saws, and an organ on the
+// same notes), saturated and sampled at a few bits, then played from one key:
+// so it keeps its shape at every pitch, and played lower it is slower and darker,
+// played higher faster and brighter, from the pitch it was sampled at (home, Hz;
+// tape 0 leaves its times and its brightness alone). seventh adds the minor
+// seventh, and chord 0 leaves the root alone, for a voice that has the notes
+// itself. held 1 doesn't die away, for the aliasing probe, with the grit (bits
+// 24, crush 1), the breath and the organ off.
+write.(SynthDef(\mph_rave, { |out = 0, amp = 1, gate = 1, freq = 349.23, acc = 0, seed = 1,
+    rid = 0, third = 3, fifth = 7, seventh = 0, chord = 1, cutoff = 2400, resonance = 0.1,
+    envmod = 3, decay = 0.38, detune = 18, organ = 0.45, chiff = 0.2, drive = 7, bits = 12,
+    crush = 0.75, home = 349.23, tape = 1, held = 0, accent = 0.4, release = 0.06,
+    width = 0.7|
+    var top = ~top.value;
+    var accented = Lag.kr(acc, 0.005) * accent;
+    var speed = (freq / home) ** tape;
+    var ratio = (detune / 100).midiratio.sqrt;
+    var notes = [[-12, 0.55 * chord], [0, 1], [third, 0.85 * chord], [fifth, 0.8 * chord],
+        [10, 0.6 * chord * seventh], [12, 0.6 * chord]];
+    var fenv = EnvGen.ar(Env([0, 1, 0], [0.002, decay / speed], [0, -4]));
+    var cf = (cutoff * speed * (1 + (envmod * fenv) + (accented * 2 * fenv))).clip(30, 18000);
+    var res = resonance.linlin(0, 1, 0, 3.5);
+    var pipes = Mix(notes.collect { |n|
+        var f = freq * n[0].midiratio;
+        Mix([[1, 0.8], [2, 0.6], [3, 0.45], [4, 0.25], [6, 0.2], [8, 0.12]].collect { |p|
+            ~partial.(f, p[0], p[1], top)
+        }) * n[1]
+    }) * organ * 0.5;
+    var breath = { RandID.ir(rid); RandSeed.ir(1, seed); WhiteNoise.ar }.value
+        * EnvGen.ar(Env.perc(0.0005, 0.018 / speed, curve: -5)) * chiff;
+    var sides = [ratio, ratio.reciprocal].collect { |r, i|
+        var saws = Mix(notes.collect { |n, k|
+            var f = freq * n[0].midiratio * (if(k.odd) { r } { r.reciprocal });
+            ~saw.(f, 40, top) * n[1]
+        });
+        MoogFF.ar(saws + pipes + breath, cf, res)
+    };
+    var loud = Select.ar(held > 0, [EnvGen.ar(Env([0, 1, 0.55, 0.18, 0],
+        [0.0015, 0.07 / speed, decay / speed, decay * 0.8 / speed], [0, -3, -3, -3])), DC.ar(1)]);
+    var level = EnvGen.ar(Env.asr(0, 1, release, [0, -3]), gate, doneAction: 2)
+        * (0.65 + (accented * 0.6)) * amp;
+    var made = sides.collect { |side|
+        var hit = side * loud * 0.55;
+        ~grit.(Select.ar(drive > 0, [hit, ~overdrive.(hit, drive)]), bits, crush)
+    };
+    var mid = (made[0] + made[1]) * 0.5;
+    var side = (made[0] - made[1]) * 0.5 * width;
+    OffsetOut.ar(out, [mid + side, mid - side] * level * 0.6);
+}));
+
+// Hoover: the Roland Alpha Juno's preset "What the?" (1986), which "Mentasm" and
+// "Dominator" made the sound of 1991. Each voice is a saw with part of every
+// cycle cut out, whose share a fast sine moves (pwm, pwm_hz), over squares one
+// and two octaves down (under), the lower the louder, three of them detuned
+// apart; a pitch that starts `swoop` semitones off its note and gets there within
+// swoop_s (a real Juno-2's falls from an octave up in about a third of a second);
+// then a chorus that sweeps deep and fast. pwm 0 cuts nothing out, and with
+// detune, under, swoop and chorus 0 one saw is left, for the aliasing probe.
+write.(SynthDef(\mph_hoover, { |out = 0, amp = 1, gate = 1, freq = 174.61, acc = 0,
+    cutoff = 5200, resonance = 0.1, detune = 22, under = 0.8, pwm = 0.35, pwm_hz = 3.1,
+    swoop = 12, swoop_s = 0.35, chorus = 0.6, drive = 0, width = 0.9, accent = 0.4,
+    glide = 0.12, attack = 0.01, release = 0.18|
+    var top = ~top.value;
+    var accented = Lag.kr(acc, 0.005) * accent;
+    var off = EnvGen.kr(Env([1, 0], [swoop_s], [-3])) * swoop;
+    var pitch = Lag.kr(freq, glide) * off.midiratio;
+    // A saw that sounds only for the first `kept` of each cycle: its harmonics,
+    // each a sine and a cosine whose levels follow the cut as it moves.
+    var cutSaw = { |f, kept|
+        Mix.fill(96, { |i|
+            var n = i + 1;
+            var k = 2pi * n;
+            var turn = k * kept;
+            var along = (2 * kept) - 1;
+            var cosine = ((along * sin(turn)) / k) + (2 * (cos(turn) - 1) / (k * k));
+            var sine = ((along * cos(turn)).neg / k) + (2 * sin(turn) / (k * k)) - (1 / k);
+            var fade = ((top - (f * n)) / 1000).clip(0, 1) * 2;
+            (SinOsc.ar(f * n, 0) * (sine * fade)) + (SinOsc.ar(f * n, 0.5pi) * (cosine * fade))
+        })
+    };
+    var voices = [0, 1, -1].collect { |place, i|
+        var f = pitch * (detune * place / 100).midiratio;
+        var kept = 1 - (pwm * (0.5 + (0.5 * SinOsc.kr(pwm_hz * [1, 1.13, 0.89][i], i * 2.1))));
+        cutSaw.(f, kept)
+    };
+    var low = ((~square.(pitch * 0.5, 24, top) * 0.35) + (~square.(pitch * 0.25, 32, top) * 0.75))
+        * under;
+    var cf = (cutoff * (1 + (accented * 1.5))).clip(30, 18000);
+    var res = resonance.linlin(0, 1, 0, 3.4);
+    var sides = [voices[0] + (voices[1] * 1.1) + (voices[2] * 0.4),
+        voices[0] + (voices[2] * 1.1) + (voices[1] * 0.4)].collect { |sig, i|
+        var dry = MoogFF.ar((sig * 0.6) + (low * 0.7), cf, res);
+        var swept = DelayC.ar(dry, 0.03, 0.0045 + LFTri.kr([0.83, 0.97][i], i, 0.003));
+        (dry * (1 - (chorus * 0.4))) + (swept * chorus * 0.7)
+    };
+    var mid = (sides[0] + sides[1]) * 0.5;
+    var side = HPF.ar((sides[0] - sides[1]) * 0.5, 150) * width;
+    var level = EnvGen.ar(Env.asr(attack, 1, release, [0, -3]), gate, doneAction: 2)
+        * (0.7 + (accented * 0.6)) * amp;
+    var bent = [mid + side, mid - side].collect { |x|
+        Select.ar(drive > 0, [x, ~overdrive.(x * 1.2, drive)])
+    };
+    OffsetOut.ar(out, bent * level * 0.5);
+}));
+
+// Dub siren: a hollow tone whose pitch a slower wave sweeps `depth` semitones
+// up from its note, `speed` times a second at first and `slower` times that by
+// the end of `length` seconds: a saw that climbs and starts again (shape 0), a
+// triangle up and down (1) or two tones in turn (2). A sound system's box, played
+// into its echo.
+write.(SynthDef(\mph_siren, { |out = 0, amp = 1, gate = 1, freq = 523.25, acc = 0,
+    speed = 6, slower = 0.35, depth = 9, shape = 0, length = 1.5, cutoff = 2600, drive = 0,
+    accent = 0.4, release = 0.05|
+    var top = ~top.value;
+    var accented = Lag.kr(acc, 0.005) * accent;
+    var turning = Phasor.ar(0, XLine.ar(speed, (speed * slower).max(0.05), length)
+        * SampleDur.ir, 0, 1);
+    var wave = Select.ar(shape.round.clip(0, 2), [turning,
+        1 - ((turning * 2) - 1).abs, K2A.ar(1) * (turning < 0.5)]);
+    var pitch = freq * (Lag.ar(wave, 0.004) * depth).midiratio;
+    var tone = ~square.(pitch, 20, top) * 0.6;
+    var sig = LPF.ar(tone, (cutoff * (1 + accented)).clip(30, 18000));
+    var level = EnvGen.ar(Env.asr(0.004, 1, release, [0, -3]), gate, doneAction: 2)
+        * EnvGen.ar(Env([1, 1, 0], [length, 0.05]), doneAction: 2)
+        * (0.7 + (accented * 0.5)) * amp;
+    OffsetOut.ar(out, (Select.ar(drive > 0, [sig, ~overdrive.(sig * 1.2, drive)]) * level * 0.5)
+        ! 2);
+}));
+
 // Kalimba: a metal tine plucked by a thumb, over a small wooden box, and what
 // a voice that plays a recorded one falls back on (REQ-BEN-25). The tine is
 // nearly a sine: a bar held at one end, whose next two modes are 6.27 and
@@ -714,16 +896,24 @@ write.(SynthDef(\mph_shout, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, tu
 // isn't here (REQ-BEN-25). Each note of a minor seventh on freq is a sine bent by
 // another at its own pitch, a lot as it is struck and hardly at all soon after,
 // as a tine over a pickup sounds, with a touch of the tine's own bell. It dies
-// away over length seconds.
-write.(SynthDef(\mph_keys, { |out = 0, amp = 1, gate = 1, freq = 261.63, seed = 1, rid = 0,
-    length = 1.2|
+// away over length seconds. An accent bends it further, which is louder and
+// brighter. chord 0 leaves the root alone, for a voice that has the notes itself;
+// held 1 doesn't die away, for the aliasing probe.
+write.(SynthDef(\mph_keys, { |out = 0, amp = 1, gate = 1, freq = 261.63, acc = 0, seed = 1,
+    rid = 0, length = 1.2, chord = 1, held = 0, accent = 0.4, release = 0.005|
+    var top = ~top.value;
+    var accented = Lag.kr(acc, 0.005) * accent;
+    var dying = { |env| Select.ar(held > 0, [EnvGen.ar(env), DC.ar(1)]) };
     var sig = Mix(([0, 3, 7, 10].midiratio * freq).collect { |f, n|
-        var bend = SinOsc.ar(f) * EnvGen.ar(Env.perc(0.001, length * 0.4, curve: -5)) * 1.1;
-        var bell = SinOsc.ar(f * 14) * EnvGen.ar(Env.perc(0.001, 0.05)) * 0.03;
-        (SinOsc.ar(f, bend) + bell) * (0.35 - (n * 0.04))
+        var bend = SinOsc.ar(f) * dying.(Env.perc(0.001, length * 0.4, curve: -5))
+            * (1.1 + (accented * 2.5));
+        var bell = ~partial.(f, 14, 1, top) * EnvGen.ar(Env.perc(0.001, 0.05))
+            * (0.03 + (accented * 0.1));
+        (SinOsc.ar(f, bend) + bell) * (0.35 - (n * 0.04)) * if(n > 0) { chord } { 1 }
     });
-    var level = EnvGen.ar(Env.perc(0.002, length, curve: -3), doneAction: 2);
-    var choke = EnvGen.ar(Env([1, 1, 0], [0, 0.005], releaseNode: 1), gate, doneAction: 2);
+    var level = dying.(Env.perc(0.002, length, curve: -3)) * (1 + (accented * 1.7));
+    var choke = EnvGen.ar(Env([1, 1, 0], [0, release], releaseNode: 1), gate, doneAction: 2);
+    DetectSilence.ar(level, 0.0002, 0.05, 2);
     OffsetOut.ar(out, (sig * level * choke * amp * 0.6) ! 2);
 }));
 

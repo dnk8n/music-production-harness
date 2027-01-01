@@ -66,7 +66,9 @@ hears their public previews once its network allows `cdn.freesound.org`.
 - **Pin the original, and say where it is:** `hash`, `from = "freesound
   <id>"`, and in a part the `licence` and `credit` too (REQ-BEN-16,
   REQ-PRT-01). The preview is another file with another hash, and it plays
-  where the original isn't.
+  where the original isn't. Where the sound's page says it is an MP3, pin the
+  OGG preview: SuperCollider can't play the original, and `mph projects fill`
+  fetches the preview of one (REQ-PRJ-05).
 - **One good note is an instrument** (REQ-BEN-25). Look for a single clean
   note, soft or held, with little room on it, and measure it, since a name
   gives the note but not how far off it is:

@@ -8,6 +8,7 @@ requires-python = ">=3.12"
 dependencies = [
     "jinja2>=3.1.6",
     "librosa>=1.0.1",
+    "numba>=0.68.1",
     "numpy>=2.5.5",
     "pyloudnorm>=0.2.0",
     "python-multipart>=0.0.37",

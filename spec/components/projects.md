@@ -87,14 +87,24 @@ the role it was found for, analyses them, and says what is still missing.
 A sound whose score says where it came from (`from`, REQ-BEN-16) needs no
 search: it is listed by its id there and fetched by that id, whatever its
 length, as long as its licence is still one of those. `--limit` doesn't count
-it.
+it. Where a Freesound original is in a format that SuperCollider can't play, such as
+MP3, its OGG preview is fetched instead, even beside an original that is here.
 A voice that plays a recording (a clip, REQ-TRK-02) can't be filled, so the
 list names the recording it needs.
+Where there are no keys, as in a cloud copy, `scripts/freesound_previews.py`
+fetches the public previews of Freesound sounds named by their numbers, and
+records each as a download of that sound, so a score that says it came `from`
+there plays it (REQ-BEN-16).
 - **Why:** a demo of Dean's projects should render from a fresh install with
   real sounds, not only synths, without Dean's sample packs. Free,
   publishable placeholders do that, and the user can swap in their own later.
   A track made of free sounds should play the very ones Dean heard, and any
   spoken line of the right length is no stand-in for its words (2026-12-22).
+  One of Rave roots' 18 recordings, its crowd, is an MP3 at Freesound: with
+  Dean's sign-in it was fetched, could never play, and a synth played in its
+  place, though anyone without a sign-in heard the crowd (2026-12-30).
+  Dean asked to hear tracks while the Mac was out of reach (2026-12-26), and
+  only the previews let a cloud copy play their recordings.
 - **Verify:** test
 
 ### REQ-PRJ-06: Doctor and status see the projects

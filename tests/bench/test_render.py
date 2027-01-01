@@ -65,6 +65,7 @@ def add_sample(
     licence: str = "commercial-pack",
     noise: bool = False,
     freq: float = 400.0,
+    digest: str = "",
 ) -> str:
     rate = 44100
     t = np.arange(round(seconds * rate)) / rate
@@ -79,7 +80,7 @@ def add_sample(
         soundfile.write(str(folder / name), wave, rate, subtype="PCM_16")
     else:
         (folder / name).write_bytes(b"not something scsynth can read")
-    digest = f"{abs(hash(name)):064x}"[:64]
+    digest = digest or f"{abs(hash(name)):064x}"[:64]
     with conn:
         conn.execute(
             "INSERT OR IGNORE INTO source VALUES ('lib', 'local', ?, ?, NULL)",

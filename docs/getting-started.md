@@ -206,14 +206,15 @@ uv run mph bench render BM-DRUM-01 --variant synth-kit --stems   # just one take
   on     acid-clave                            2 benchmarks  Acid clave  (example)
   on     bass                                  1 benchmark  Bass  (example)
   on     delivery-and-professional-qa          1 benchmark  Delivery and professional QA  (example)
-  on     drum-patterns                        11 benchmarks  Drum patterns  (example)
+  on     drum-patterns                        12 benchmarks  Drum patterns  (example)
   on     effects                               0 benchmarks  Effects  (example)
   on     love-train-remix-1-detroit-x-jersey   5 benchmarks  Love Train remix 1: Detroit x Jersey  (example)
   on     love-train-remix-1-free-synthesised   5 benchmarks  Love Train remix 1, free: synthesised  (example)
   on     north-star                            2 benchmarks  North star  (example)
+  on     rave-roots                            2 benchmarks  Rave roots  (example)
   on     sidechain                             1 benchmark  Sidechain  (example)
   on     vocals                                0 benchmarks  Vocals  (example)
-28 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
+31 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
 ```
 
 From a fresh clone with no samples and no Renoise, `render --all` took

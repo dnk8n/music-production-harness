@@ -185,6 +185,16 @@ def test_variants_are_standard_plus_declared() -> None:
     assert "synth-kit" not in [v.name for v in score.all_variants(score.load("BM-DRUM-09"))]
 
 
+@pytest.mark.req("REQ-BEN-04")
+def test_only_capitals_between_two_voices_is_refused() -> None:
+    """Their files would be one file on a Mac's disk."""
+    hat = '[voices.chh]\ngrid = ". . x . . . x . . . x . . . x ."\nsound = { role = "hat" }\n'
+    assert hat in VARIED
+    twice = VARIED.replace(hat, hat.replace("chh", "CHH") + "\n" + hat)
+    with pytest.raises(score.ScoreError, match="only capitals tell the voices CHH and chh apart"):
+        score.load_text(twice)
+
+
 def test_variant_mistakes_are_reported() -> None:
     loaded = score.load_text(VARIED)
     with pytest.raises(score.ScoreError, match="no variant 'nope'"):
@@ -345,8 +355,8 @@ def test_a_melodic_voice_plays_notes_with_303_slides() -> None:
     assert not found[9].tie and found[9].length_s == pytest.approx(step)
     assert not found[15].tie and found[15].length_s == pytest.approx(step)
     assert {e.kind for e in (found[2], found[0])} == {
-        (0, 48, True, "", ()),
-        (0, 36, False, "", ()),
+        (0, 48, True, "", (), 0, False),
+        (0, 36, False, "", (), 0, False),
     }
 
 

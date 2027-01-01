@@ -129,7 +129,9 @@ def test_strips_sends_and_master_are_read_from_the_score() -> None:
         '[voices.kick]\ngrid = "x . . . x . . . x . . . x . . ."\n'
     )
     assert master_only.mixed and master_only.master == Strip(level=-1.0)
-    assert master_only.supercollider_only == "a mix (strips, sends and automation)"
+    # Renoise builds a benchmark's mix too, as long as it has what the mix uses (REQ-MIX-04).
+    assert master_only.supercollider_only == ""
+    assert "renoise" in [v.name for v in score.standard_variants(master_only)]
 
 
 @pytest.mark.req("REQ-MIX-01")
@@ -395,12 +397,13 @@ def test_a_mixed_render_measures_dry_stems_and_delivers_the_mixed_master(
 
 
 @pytest.mark.req("REQ-MIX-04")
-def test_renoise_refuses_a_mix(tmp_path: Path) -> None:
+def test_renoise_refuses_a_mix_it_doesnt_build(tmp_path: Path) -> None:
+    """A benchmark's echo and hall are built in Renoise too, but not a phaser."""
     only = score.load_text(
-        'id = "X"\nbpm = 120\nbars = 1\n[master]\nlevel = -1\n'
-        '[voices.kick]\ngrid = "x . . . x . . . x . . . x . . ."\n'
+        'id = "X"\nbpm = 120\nbars = 1\n[sends.sweep]\nkind = "phaser"\nbeats = 4\n'
+        '[voices.kick]\ngrid = "x . . . x . . . x . . . x . . ."\nmix = { send = { sweep = -6 } }\n'
     ).supercollider_only
-    with pytest.raises(sc.RenderError, match=r"a mix .*only SuperCollider can play so far"):
+    with pytest.raises(sc.RenderError, match=r"a phaser in its mix, which only SuperCollider"):
         render.pick_engine("renoise", tmp_path, only=only)
 
 

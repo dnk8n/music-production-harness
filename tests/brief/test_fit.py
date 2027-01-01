@@ -19,6 +19,7 @@ from tests.brief.samples import (
     grid,
     groove,
     line,
+    part,
     registry_of,
     sound,
 )
@@ -38,6 +39,42 @@ def test_a_pattern_of_several_bars_turns_to_start_with_its_section() -> None:
     assert fit.rotated(body, 4) == body and fit.rotated(body, 0) == body
     line_ = {"notes": "A1 B1 | C2 D2", "gate": "x . | x x"}
     assert fit.rotated(line_, 1) == {"notes": "C2 D2 | A1 B1", "gate": "x x | x ."}
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-BEN-27")
+def test_a_breaks_pattern_plays_on_the_pieces_its_recording_is_cut_to() -> None:
+    """A number past the last is the same eighth of the bar, or goes round."""
+    chop = {
+        "chop": "1 . 9 . | 3 . 14 16",
+        "pitch": "+2 . . . | . . -5 .",
+        "roll": "2 . . . | . . . .",
+    }
+    assert fit.in_pieces(chop, 16) == chop
+    assert fit.in_pieces(chop, 13) == {**chop, "chop": "1 . 9 . | 3 . 6 8"}
+    assert fit.in_pieces(chop, 8) == {**chop, "chop": "1 . 1 . | 3 . 6 8"}
+    assert fit.in_pieces(chop, 5) == {**chop, "chop": "1 . 1 . | 3 . 1 3"}
+    assert fit.in_pieces({"slices": [1, 11, 7]}, 8) == {"slices": [1, 3, 7]}
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-ASM-01")
+def test_an_assembled_breaks_numbers_fit_its_recording() -> None:
+    """The one cut to pieces of its own plays on those, and mph's own as it was written."""
+    chop = f"1 . . . 3 . . . 9 . . . 11 . . . | {'12 . . . ' * 4}".strip()
+    pattern = part("pattern", "break", "cut", {"chop": chop})
+    cuts = [[n * 0.2, n * 0.2 + 0.19] for n in range(10)]
+    cut = {"role": "break", "hash": "ab" * 32, "why": "a break", "cuts": cuts}
+    recorded = replace(sound("break", "cut"), body={"sound": cut})
+    for played, said, rows in (
+        (recorded, "on the 10 pieces its recording is cut to", ["1", "3", "9", "3", "4", "4"]),
+        (sound("break", "own", "mph_break"), "", ["1", "3", "9", "11", "12", "12"]),
+    ):
+        found = samples.assembled(
+            registry_of(pattern, played), form=["groove 16: break"], sounds="library"
+        ).voices[0]
+        assert [s for s in found.table["chop"].split() if s.isdigit()][:6] == rows
+        assert (said in found.fitted) is bool(said)
 
 
 @pytest.mark.req("REQ-ASM-09")

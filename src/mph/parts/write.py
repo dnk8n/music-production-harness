@@ -73,6 +73,7 @@ def _head(part: Part) -> dict[str, Any]:
         (bool(part.licence), "licence", part.licence),
         (bool(part.credit), "credit", part.credit),
         (bool(part.form), "form", part.form),
+        (part.follows is not None, "follows", part.follows.to_dict() if part.follows else {}),
     ]
     return {name: found for shown, name, found in fields if shown}
 

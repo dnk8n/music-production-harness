@@ -7,6 +7,9 @@
 - **Hands.** One pair of hands plays a hi-hat, so a closed hat with a feel
   leaves the steps where the open hat it chokes plays (``clear_of``): struck
   a few milliseconds late there, it would cut the open hat off as it starts.
+- **Pieces.** A break's pattern numbers the pieces its break is cut to. On a
+  recording with fewer, ``in_pieces`` plays the one eight before, which is the
+  same eighth of the bar.
 - **Swing.** A track has one swing (REQ-BEN-13): the chosen patterns' own,
   weighed by how many notes each plays on the sixteenths swing moves, so a
   straight kick doesn't pull a swung hat straight.
@@ -21,7 +24,7 @@ from collections.abc import Iterable, Mapping
 from itertools import pairwise
 from typing import Any
 
-from mph.bench.score import BAR, STEPS, STRAIGHT, VELOCITY, bars_of
+from mph.bench.score import BAR, CHOP_SLICES, STEPS, STRAIGHT, VELOCITY, bars_of
 
 ROWS = ("notes", "gate", "grid", "accent", "slide", "syllables")  # a voice's rows, bar by bar
 CHOP = ("chop", "pitch", "reverse", "roll", "soft")  # a chopped break's (REQ-BEN-27)
@@ -73,6 +76,25 @@ def clear_of(body: Mapping[str, Any], others: Iterable[Mapping[str, Any]]) -> di
         bars.append(" ".join(REST if n in taken else s for n, s in enumerate(row)))
     repeated = next(n for n in range(1, len(bars) + 1) if _repeats(bars, n))
     return {**body, "grid": f" {BAR} ".join(bars[:repeated])}
+
+
+def in_pieces(body: Mapping[str, Any], pieces: int) -> dict[str, Any]:
+    """A break's pattern on a recording that a score cuts to so many pieces: a number
+    above them plays the one eight before, or goes round when there are fewer than that
+    (REQ-BEN-27)."""
+
+    def there(number: int) -> int:
+        while number > max(pieces, CHOP_SLICES):
+            number -= CHOP_SLICES
+        return (number - 1) % pieces + 1
+
+    found = dict(body)
+    if "slices" in found:
+        found["slices"] = [there(int(n)) for n in found["slices"]]
+    if "chop" in found:
+        row = (str(there(int(s))) if s.isdigit() else s for s in str(found["chop"]).split())
+        found["chop"] = " ".join(row)
+    return found
 
 
 def _repeats(bars: list[str], every: int) -> bool:

@@ -49,7 +49,7 @@ from mph.parts.registry import FORM, MIX, Part, Registry
 SPOKEN = {"uk": "UK"}  # style words that aren't written as plain words
 A_FEW = 4  # fewer parts than this in common are anybody's beat
 ROLES = {"chh": "closed hat", "ohh": "open hat", "tamb": "tambourine"}
-HALVES = re.compile(r"_[ab]$")
+HALVES = re.compile(r"_[a-d]$")
 
 
 def assemble(
@@ -75,7 +75,8 @@ def assemble(
     if not slots:
         raise BriefError(f"{brief.project}: no part plays any of the roles its form asks for")
     patterns = {s.pattern.part.id: s for s in slots}
-    keyed = harmony.of(brief.key, [s.pattern.part for s in patterns.values()], work.played)
+    lines = [s.pattern.part for s in patterns.values() if s.lead is None]
+    keyed = harmony.of(brief.key, lines, work.played)
     playing = voices.voices(work, sections, slots, keyed, bpm=bpm)
     _like_another(work, playing)
     own = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values() if _swings(s))
@@ -101,15 +102,21 @@ def assemble(
         thin=fullness.thin(mixed.voices, sections, bpm),
         track=track,
         drawn=Drawn({**work.had.parts, **work.drawn}, work.styled, work.triplets),
-        moved=frozenset(_moved(keyed, form, sections, mix if mixed.moves else None)),
+        moved=frozenset(_moved(keyed, playing, form, sections, mix if mixed.moves else None)),
     )
 
 
 def _moved(
-    keyed: Harmony, form: Choice | None, sections: tuple[Section, ...], mix: Choice | None
+    keyed: Harmony,
+    playing: Sequence[Voice],
+    form: Choice | None,
+    sections: tuple[Section, ...],
+    mix: Choice | None,
 ) -> Iterator[str]:
-    """The parts that play in another key, or over other sections, than they have."""
+    """The parts that play in another key, over other sections or on another line than
+    they have."""
     yield from (part_id for part_id, semitones in keyed.moves.items() if semitones)
+    yield from (voice.pattern.part.id for voice in playing if voice.line is not None)
     if form is not None and forms.of_part(form.part) != sections:
         yield form.part.id
     if mix is not None:
@@ -307,7 +314,7 @@ def _from(brief: Brief, part: Part) -> str:
 
 
 def _said(role: str) -> str:
-    """A role in words; two halves of one part (keys_a and keys_b) are the same."""
+    """A role in words; the halves of one part (keys_a and keys_b) are the same."""
     return ROLES.get(role, HALVES.sub("", role).replace("_", " "))
 
 

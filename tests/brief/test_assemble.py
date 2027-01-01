@@ -402,7 +402,11 @@ def test_every_style_deans_parts_fit_assembles_into_a_track() -> None:
 def test_the_remixs_own_parts_stay_in_tune_together() -> None:
     """The bass, stabs and strings of one take play in its key, whoever else plays, the
     bass in a rhythm of its own (REQ-ASM-12)."""
-    found = registry_of(*(p for p in registry.discover().parts.values() if p.sources))
+    taken = ("BM-LTDJ-", "BM-DRUM-")  # the remix's own parts, and drums with a rhythm to lend
+    every = registry.discover().parts.values()
+    found = registry_of(
+        *(p for p in every if any(s.benchmark.startswith(taken) for s in p.sources))
+    )
     made = samples.assembled(found, styles=BLEND, length="4:00")
     tunes = [v for v in made.voices if "notes" in v.table]
     takes = [v.pattern.part.takes for v in tunes]

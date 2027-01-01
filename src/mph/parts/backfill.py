@@ -22,8 +22,15 @@ A take's variant is applied first, so a part is what Dean heard. A voice
 that plays a recording's clips gives no parts: they are the recording's.
 A score says which styles its takes fit, and words for them, with its own
 top-level ``styles`` and ``tags`` (an excerpt with its track's), which only
-parts read; a variant's ``tags`` stand in for the score's in its take. The
+parts read; a variant's own stand in for the score's in its take. The
 mix of a whole track has the tag ``production`` too: it was made for one.
+
+A voice is a role of its name, unless its score says which it plays (``roles``,
+which only parts read too). Of several that play one role at once, those that play
+the same rows are layers: each gives its sound, and the first of them the pattern.
+Any other is a piece of what they play together (one word of a phrase, one hit of a
+break) and gives neither. A line that strikes every note of a lower one with it,
+whole octaves over it, follows that one's role (REQ-ASM-19).
 
 A part whose body is already in the folder isn't written twice: the take is
 added to its sources, and what it fits to the part's styles and tags, since a
@@ -35,6 +42,7 @@ user's first parts folder) and returns what it did.
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 import tomllib
@@ -45,6 +53,7 @@ from typing import Any
 
 from mph.bench import feedback, kit, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
+from mph.brief import fit, harmony
 from mph.parts import assembled, write
 from mph.parts.registry import (
     FORM,
@@ -52,7 +61,9 @@ from mph.parts.registry import (
     MIX,
     PATTERN,
     PRODUCTION,
+    ROLE,
     SOUND,
+    Follows,
     Part,
     Source,
     body_digest,
@@ -61,6 +72,15 @@ from mph.parts.registry import (
 
 HASH = re.compile(r"[0-9a-f]{64}")
 CHANCE_KEYS = ("drop", "double", "fumble", "nudge_ms", "maybe")
+ROWS = (
+    "grid",
+    "pulse",
+    "slices",
+    "chop",
+    "notes",
+    "gate",
+    "phrases",
+)  # when a voice plays, and what
 SYNTH_KIT = "synth-kit"
 RENOISE = "renoise"
 
@@ -98,9 +118,15 @@ class Take:
     origins: Mapping[str, Origin]  # of the recordings it played that were downloaded, by hash
     made: assembled.Made | None = None  # what `mph assemble` made it from, if it did
 
+    @property
+    def roles(self) -> assembled.Roles:
+        """The role each voice plays that isn't one by its name: in an assembled track,
+        which may have several voices of one, or as its score says."""
+        return self.raw.get("roles", {}) if self.made is None else self.made.roles
+
     def role(self, voice: str) -> str:
-        """The role a voice plays: its name, unless an assembled track has several."""
-        return voice if self.made is None else self.made.roles.get(voice, voice)
+        """The role a voice plays."""
+        return str(self.roles.get(voice, voice))
 
     def source(self, voice: str = "") -> Source:
         return Source(
@@ -130,6 +156,7 @@ def _takes(
     whole = "excerpt" not in raw
     track = benchmark if whole else str(raw["excerpt"]["of"])
     tables = raw if whole else {**_track(track), "excerpt": raw["excerpt"]}
+    _check_roles(tables)
     files = dict.fromkeys(project.path(name).name for name in (track, benchmark))
     made = assembled.read(project.folder, files)
     found = []
@@ -155,6 +182,17 @@ def _takes(
             )
         )
     return found
+
+
+def _check_roles(raw: Mapping[str, Any]) -> None:
+    """A score's ``roles`` name voices it has, and a role for each."""
+    for voice, role in raw.get("roles", {}).items():
+        named = isinstance(role, str) and ROLE.fullmatch(role)
+        if voice not in raw["voices"] or not named:
+            raise score.ScoreError(
+                f"{raw['id']}: roles says {voice} = {role!r}, but it gives each of the score's "
+                'voices, by its name, the role it plays for parts, such as weight = "kick"'
+            )
 
 
 def _passed(rating: Rating, report: Mapping[str, Any]) -> bool:
@@ -205,9 +243,8 @@ def applied_variant(
     for key in ("sidechain", "master"):
         if key in changes and key in raw:
             found[key] = {**raw[key], **changes[key]}
-    found.update(
-        {key: changes[key] for key in ("swing", "feel", "tags", "bpm", "sends") if key in changes}
-    )
+    own = ("swing", "feel", "styles", "tags", "bpm", "sends")
+    found.update({key: changes[key] for key in own if key in changes})
     return found
 
 
@@ -257,17 +294,35 @@ def _changed(voice: Mapping[str, Any], change: Mapping[str, Any]) -> dict[str, A
 
 def parts_of(take: Take) -> list[Part]:
     """The parts one passed take gives, before they are named."""
-    common = _common(take)
+    common, (pieces, layers) = _common(take), _at_once(take)
     found = []
     for name, voice in take.raw["voices"].items():
-        if "clips" in voice:
-            continue  # a recording's: not a part
-        found.append(_pattern(take, name, voice, common))
+        if "clips" in voice or name in pieces:
+            continue  # a recording's, or not a part by itself
+        if name not in layers:
+            found.append(_pattern(take, name, voice, common))
         found.append(_sound(take, name, voice, common))
     found += _mix(take, common)
     if _is_track(take):
         found += _form(take, common)
     return found
+
+
+def _at_once(take: Take) -> tuple[set[str], set[str]]:
+    """Of the voices that some section plays at once in one role: each that is a piece of
+    what they play, and each that is a layer over the first of them, with the same rows."""
+    voices, pieces, layers = take.raw["voices"], set[str](), set[str]()
+    for _, _, playing in assembled.sections(take.raw):
+        by_role: dict[str, list[str]] = {}
+        for name in (n for n in voices if n in playing):
+            by_role.setdefault(take.role(name), []).append(name)
+        for names in by_role.values():
+            rows = {json.dumps([voices[name].get(row) for row in ROWS]) for name in names}
+            if len(rows) > 1:
+                pieces |= set(names)
+            else:
+                layers |= set(names[1:])
+    return pieces, layers
 
 
 def _common(take: Take) -> dict[str, Any]:
@@ -282,7 +337,7 @@ def _is_track(take: Take) -> bool:
 
 
 def _mix(take: Take, common: Mapping[str, Any]) -> list[Part]:
-    if not (body := assembled.mix_body(take.raw, _roles(take))):
+    if not (body := assembled.mix_body(take.raw, take.roles)):
         return []
     said = tuple(str(t) for t in take.raw.get("tags", ()))
     tags = tuple(dict.fromkeys((*said, PRODUCTION))) if _is_track(take) else said
@@ -292,13 +347,9 @@ def _mix(take: Take, common: Mapping[str, Any]) -> list[Part]:
 
 
 def _form(take: Take, common: Mapping[str, Any]) -> list[Part]:
-    body = assembled.form_body(take.raw, _roles(take))
+    body = assembled.form_body(take.raw, take.roles)
     why = f"The form of {take.benchmark}, {take.title}."
     return [_part(FORM, "", body, source=take.source(), why=why, common=common)]
-
-
-def _roles(take: Take) -> assembled.Roles:
-    return {} if take.made is None else take.made.roles
 
 
 def given_back(take: Take, made: assembled.Made, have: Mapping[str, Part]) -> list[Part]:
@@ -392,6 +443,10 @@ def _part(
 def _pattern(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[str, Any]) -> Part:
     role = take.role(name)
     body = {k: v for k, v in voice.items() if k in KIND_KEYS[PATTERN]}
+    starts = (first for first, _, playing in assembled.sections(take.raw) if name in playing)
+    body = fit.rotated(body, 1 - next(starts, 1))  # from where its first section starts it
+    if "notes" in body and not body.get("chord") and (held := voice["sound"].get("chord")):
+        body["chord"] = list(held)  # its recording's (REQ-BEN-25)
     if chokes := body.get("chokes"):
         body["chokes"] = list(dict.fromkeys(take.role(str(other)) for other in chokes))
     phrases = list(body.get("phrases", {}).values())
@@ -403,7 +458,26 @@ def _pattern(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[st
     found = _part(
         PATTERN, role, body, source=take.source(name), why=why, common={**common, "bars": bars}
     )
-    return replace(found, swing=swing if swing != score.STRAIGHT else None)
+    return replace(
+        found, swing=swing if swing != score.STRAIGHT else None, follows=_follows(take, name)
+    )
+
+
+def _follows(take: Take, name: str) -> Follows | None:
+    """The role whose line a voice plays note for note, whole octaves over it: the lowest
+    there is. A line of a note or less to a bar says nothing, as a chord's every root is
+    the same."""
+    voices = take.raw["voices"]
+    own = voices[name]
+    if "notes" not in own or harmony.strokes_a_bar(own) <= 1:
+        return None
+    over = {
+        take.role(other): octaves
+        for other, voice in voices.items()
+        if take.role(other) != take.role(name) and (octaves := harmony.over(own, voice))
+    }
+    lowest = max(over, key=lambda role: over[role], default="")
+    return Follows(lowest, over[lowest]) if over and over[lowest] > 0 else None
 
 
 def _sound(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[str, Any]) -> Part:
@@ -512,7 +586,9 @@ def _same_take(a: Source, b: Source) -> bool:
 
 def _free_id(made: Part, take: Take, taken: set[str]) -> str:
     stem = f"{made.kind}/{_group(made, take.project)}"
-    name = take.benchmark.lower()
+    name, voice = take.benchmark.lower(), made.sources[0].voice
+    if voice != made.role:  # one of several that play this role in it, perhaps
+        name += f"-{voice.lower().replace('_', '-')}"
     for candidate in (name, f"{name}-{take.variant}"):
         if f"{stem}/{candidate}" not in taken:
             return f"{stem}/{candidate}"

@@ -180,6 +180,46 @@ def test_a_pad_plays_its_patterns_chord_or_its_synths_and_not_both() -> None:
 
 
 @pytest.mark.req("REQ-ASM-09")
+@pytest.mark.parametrize("synth", ["mph_keys", "mph_rave"])
+def test_a_synth_that_is_a_chord_plays_its_patterns_chord_alone(synth: str) -> None:
+    """mph's electric piano and its rave stab each play a chord of their own."""
+    plain = line("stab", "x", " ".join(["C3"] * 16), HELD)
+    opened = replace(plain, body={**plain.body, "chord": [0, 4, 7]})
+    played = sound("stab", "x", synth, pitched=True)
+    for pattern, params in ((plain, None), (opened, {"chord": 0})):
+        parts = registry_of(*samples.groove(), pattern, played)
+        voice = samples.assembled(parts, form=["groove 16: kick stab"]).voices[1]
+        assert voice.table.get("params") == params
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-BEN-25")
+def test_a_recording_of_a_chord_plays_that_one_under_patterns_it_agrees_with() -> None:
+    """A minor one plays no major chord, nor the other way round, while another sound can."""
+
+    def recorded(name: str, *chord: int) -> Part:
+        held = {"role": "stab", "hash": "ab" * 32, "why": "a chord", "root": "C3"}
+        body = {"sound": {**held, "chord": list(chord)}}
+        return replace(sound("stab", name, pitched=True), body=body)
+
+    plain = line("stab", "x", " ".join(["C3"] * 16), HELD)
+    minor, major = recorded("minor", 0, 3, 7), recorded("major", -5, 0, 4)
+    for chord, fits in (([0, 3, 7], minor), ([0, 4, 7, 11], major)):
+        pattern = replace(plain, body={**plain.body, "chord": chord})
+        assert [harmony.agree(pattern, s) for s in (minor, major)] == [fits is minor, fits is major]
+        for seed in range(1, 6):
+            parts = registry_of(*samples.groove(), pattern, minor, major)
+            voice = samples.assembled(
+                parts, form=["groove 16: kick stab"], sounds="library", seed=seed
+            ).voices[1]
+            assert voice.sound is not None and voice.sound.part is fits
+            assert "chord" not in voice.table and voice.table["sound"]["chord"]
+            assert "its recording is of a chord, and plays that one alone" in voice.fitted
+    bare = replace(plain, body={**plain.body, "chord": [0, 7, 12]})
+    assert harmony.agree(plain, minor) and harmony.agree(bare, major)  # no third to clash with
+
+
+@pytest.mark.req("REQ-ASM-09")
 def test_a_pitch_counts_for_as_long_as_it_sounds_with_its_whole_chord() -> None:
     body = {"notes": " ".join(["A2"] * 16), "gate": HELD, "chord": [0, 3, 7]}
     sounding = harmony.pitches(body)

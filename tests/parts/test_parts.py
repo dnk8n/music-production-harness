@@ -325,7 +325,8 @@ def test_every_recording_among_the_repos_parts_is_free_and_credited() -> None:
     for part in found:
         source, remote_id = str(part.body["sound"]["from"]).split(" ")
         assert part.licence in CLEAR and source == "freesound", part.id
-        assert part.credit.endswith(f"https://freesound.org/s/{remote_id}/"), part.id
+        page = part.credit.rpartition(" ")[2]  # /s/ID/, or /people/NAME/sounds/ID/
+        assert page.startswith("https://freesound.org/") and page.endswith(f"/{remote_id}/"), page
 
 
 @pytest.mark.req("REQ-PRT-02")

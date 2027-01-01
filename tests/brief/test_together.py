@@ -270,6 +270,24 @@ def test_two_halves_of_one_part_go_together() -> None:
 
 
 @pytest.mark.req("REQ-ASM-18")
+def test_four_halves_of_one_part_go_together() -> None:
+    """A pianist's hands, a chord each: the one that plays first says whose the others are."""
+    both = [
+        held(f"piano_{side}", note, name, take=f"{name}{side}")
+        for name, note in (("rise", "C4"), ("fall", "G4"))
+        for side in "abcd"
+    ]
+    plays = ["in 8: kick piano_c", "groove 8: kick piano_a piano_b piano_c piano_d"]
+    seen = set()
+    for seed in SEEDS:
+        track = samples.assembled(registry_of(*samples.groove(), *both), form=plays, seed=seed)
+        names = {n for side in "abcd" for n in played(track, f"piano_{side}")}
+        assert len(names) == 1
+        seen |= names
+    assert seen == {"rise", "fall"}
+
+
+@pytest.mark.req("REQ-ASM-18")
 def test_the_first_half_counts_as_the_two_of_them_do() -> None:
     """The half that clashes comes with the one that doesn't, so neither is drawn while
     another pair goes with the track."""

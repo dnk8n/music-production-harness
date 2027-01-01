@@ -152,15 +152,16 @@ class Voice:
     turns: Turns = field(default_factory=Turns)  # the brief's knobs for it, by section
     left: tuple[str, ...] = ()  # those that aren't its own, for its strip
     strip: Choice | None = None  # the mix that lends it a strip, when the track's has none
+    line: Part | None = None  # another role's pattern, whose notes it plays (REQ-ASM-19)
 
 
 def closest(brief: Brief, voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]]:
     """The benchmark of another project that plays the most of these roles' patterns
     together, and those roles (REQ-ASM-12). A line in a rhythm of its own is nobody
-    else's."""
+    else's, and nor is one that follows another role's."""
     found: dict[str, dict[str, None]] = {}
     for voice in voices:
-        if voice.rhythm is None:
+        if voice.rhythm is None and voice.line is None:
             for source in elsewhere(brief, voice.pattern.part):
                 found.setdefault(source.benchmark, {})[voice.role] = None
     name = max(sorted(found), key=lambda n: len(found[n]), default="")

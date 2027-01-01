@@ -20,12 +20,13 @@ import re
 from collections.abc import Collection, Iterable, Iterator, Sequence
 
 from mph.bench.score import HOLD, VELOCITY, bars_of
-from mph.brief import choose, forms, fullness, harmony
+from mph.brief import choose, doubles, forms, fullness, harmony
 from mph.brief.assembly import Work
 from mph.brief.harmony import OCTAVE, Played
 from mph.parts.registry import PATTERN, Part
 
-HALF = re.compile(r"_[ab]$")  # strings_a and strings_b are two halves of one part
+HALF = re.compile(r"_[a-d]$")  # strings_a and strings_b are halves of one part, piano_a to
+# piano_d a pianist's hands
 HAT = "chh"
 SPARSE = frozenset({HAT, "ohh", "ride"})  # those that mostly play four times a bar
 RUB, NINTH = 1, 2  # semitones: above a lower note, and of a chord's ninth above its root
@@ -51,7 +52,7 @@ def standing(work: Work) -> Iterator[Part]:
         ids = [i for key, pins in work.brief.parts.items() if _role(key) == role for i in pins]
         pinned = [p for i in ids if (p := work.registry.get(i)) is not None and p.kind == PATTERN]
         fitting = [p for p in _written(work, role) if choose.fit(p, work.brief.styles) > 0]
-        only = fitting if len(fitting) == 1 else []
+        only = [p for p in fitting if len(fitting) == 1 and not doubles.follows(work, p)]
         yield from (p for p in pinned or only if harmony.pitched(p.body))
 
 
@@ -66,7 +67,9 @@ def _written(work: Work, role: str) -> list[Part]:
 def line(work: Work, part: Part) -> float:
     """How well a pattern goes with the lines of other roles the track has already. One
     half of a part goes no better than the best of its other halves does, since one of
-    them plays with it."""
+    them plays with it. One that follows another role's line goes as that one does."""
+    if doubles.follows(work, part):
+        return 1.0
     halves = [p for p in work.registry.of(PATTERN) if _halves(p.role, part.role) and _one(p, part)]
     return min(_beside(work, part), max((_beside(work, half) for half in halves), default=1.0))
 

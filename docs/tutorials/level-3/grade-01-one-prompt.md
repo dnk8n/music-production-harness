@@ -33,7 +33,7 @@ all on your computer:
    `~/Music/mph-parts`;
 3. writes a [brief](../level-1/grade-07-briefs-and-parts.md), a few lines
    that name the genre, and asks mph what it has no parts for. For one of the
-   [twelve styles mph knows](../../../parts/README.md), that is nothing, and
+   [fourteen styles mph knows](../../../parts/README.md), that is nothing, and
    it goes on at 5;
 4. researches the genre from more than one source (tempo, form, the kick
    and bass, the other parts, the mix, how loud it's mastered), writes

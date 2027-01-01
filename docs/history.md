@@ -756,6 +756,40 @@ gained the take. A cloud copy, given the same take and stars, wrote the same fil
 byte. With them in, many a seed draws another track than it did the week before, which is what
 a rating is for; a track that is already assembled keeps its parts (REQ-ASM-16).
 
+## 2027-01-01: two styles out of two tracks
+
+Dean gave both tracks of Rave roots 5 stars, "Amazing!", and had asked for more parts for
+briefs (#79). Taken apart as they stood, the two gave 145 parts, and most were one hit of a
+break or one word of a song: in a sampler's track every pad is a voice. So a score can now
+say which role each of its voices plays (REQ-PRT-03), and 99 came out instead, under names
+that other tracks know: a kick of two layers, one hook, one pair of hands on a conga.
+
+**Lines that only make sense together.** A bleep that copies its own bassline is a second
+tune over anybody else's, so a pattern can follow a role, and plays whatever line that role
+has in its track (REQ-ASM-19). A piano, a cello and two violins share one row of chords over
+a bass of their own, and drawn one by one they came out of three songs, so now they come
+together, as the five strokes of the conga do (REQ-ASM-18). And one recording of a singer
+holds four lines, so a sound can say where a note on it ends (REQ-BEN-25).
+
+**A track of its own.** With one 5-star take in each style, a brief made that take again: 14
+to 19 of 25 patterns were its own in jungle, 22 of 23 in tech house. So 93 parts were written
+beside them, from the same research: breaks, basslines, rows of chords, a form of five
+minutes each, and a synth for every recording. And a take that has given a track half its
+patterns gives way to others (REQ-ASM-12). One track in 16 is still told that it sounds like
+one of the two. Of 336 tracks in the other twelve styles and their blends, 323 came out note
+for note as before, and 4 that had been too close to Acid clave no longer are.
+
+**What their first renders said.** A track of each style was made from a brief of a few
+lines and rendered with every voice alone, and each role was held beside the same one in
+Dean's two (`scripts/take_compare.py`, REQ-MIX-05). That showed what reading the parts had
+not. One layer of a chord was 8 dB quieter than the three it came from, and the one bass of
+a track as loud in the breakdown as in the last chorus (REQ-PRT-03). The long notes of the
+breakdown were played by the bass made for short ones (REQ-ASM-18). The bassline started
+together with the sub drop, on the same pitch, which Dean's tracks leave to fall alone
+(REQ-ASM-20). A line with an accent on every note was up to 6 dB louder than Dean's, which
+has none. And one check failed on a track that was right: a soft touch of the conga, struck
+while the last stroke still rang, was measured with that ring in it (REQ-BEN-01).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

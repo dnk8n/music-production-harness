@@ -148,5 +148,8 @@ number is within 0.1 dB of these.
   with sub base and other sounds that combine. Don't optimize for a phone, keep to the
   club. Do a mastered sample so I can hear it in its fullness."
 - These two are the answer. They were balanced by measurement and by a sound tagger, not
-  by ear, and wait for Dean's. The first files Dean was sent lacked their crash cymbals
-  (REQ-BEN-16 says why); the second ones, the same day, have them.
+  by ear. The first files Dean was sent lacked their crash cymbals (REQ-BEN-16 says why);
+  the second ones, the same day, have them.
+- 2027-01-01, of both, rated in Booth: 5 stars each, "Amazing!". Dean asked for no change.
+  What they are made of are parts now, so a brief of two lines makes a track of the same
+  kinds: `jungle`, or `tech-house` ([parts/](../../../parts/README.md), #79).

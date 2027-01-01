@@ -68,10 +68,12 @@ counts as three stars until a take with it is rated.
 | `mix` | strips, sends, automation, the ducking and the master |
 | `form` | sections and the roles that play in each |
 
-Twelve styles have all of these, for a whole track with synths alone: the table in
+Fourteen styles have all of these, for a whole track with synths alone: the table in
 [parts/README.md](../../../parts/README.md) says what each one's track is like, and
-[forms-and-lines.md](../../research/forms-and-lines.md) where its form and lines
-come from.
+[forms-and-lines.md](../../research/forms-and-lines.md) and
+[rave-production.md](../../research/rave-production.md) where its form and lines
+come from. `jungle` and `tech-house` are made of samples, so give those two
+`sounds = "free"` in the brief: free recordings of real players.
 
 More: REQ-PRT-01, REQ-PRT-02 and REQ-PRT-06 in
 [briefs.md](../../../spec/components/briefs.md#req-prt-01-a-part-is-a-file).
@@ -84,7 +86,7 @@ uv run mph brief new night-bus --level 1 --style detroit-techno=0.6 --style jers
 
 makes a project folder, `night-bus`, in the first of your
 `[projects].folders`, with a `brief.toml` of a few lines. Only `level` and
-`styles` are needed, and in one of the twelve styles they already make a track of five
+`styles` are needed, and in one of the fourteen styles they already make a track of five
 minutes or more. Every other field has mph's default. Add what you care about:
 
 ```toml

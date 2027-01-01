@@ -120,11 +120,19 @@ sending it to anyone.
 
 - **A sub drop sounds alone.** The falling note and the line's own first note were the
   same pitch at once, and partly cancelled: up to 5 dB weaker than one of them. The
-  line now starts a bar later.
+  line now starts a bar later, and so does any that a brief makes (REQ-ASM-20).
 - **A stroke cut out of a longer take comes out quiet.** mph sets a sound's level from
   where it starts to the end of its recording, not only the piece that plays, so a soft
   conga touch with a loud hit after it sat 27 dB low (#124). Read each stem's level, and
   set the voice's `gain_db` by it.
+- **A gain isn't a level.** So nothing that stands in for such a stroke can take its gain:
+  a synth conga given the recorded touch's would play 27 dB over it. It is set by how loud
+  the recorded one plays, in the loudest tenth of a second of its stem.
+- **An accent on every note is no accent.** It is a line up to 6 dB louder, which is what
+  happened to long basses and sung lines written for briefs beside these tracks, whose own
+  have none. Accent the note that the others lean on.
+- **Layers are one sound.** The chord of "All night long" is three instruments, and each of
+  them alone is 2 to 7 dB quieter than the three. A part made from one plays as loud as all.
 - **A sung word lands later than its file starts.** "All night long" is struck a
   sixteenth early, so that its first word is on the beat.
 - **A sampled chord fits only some of its key.** An A minor seventh on a Rhodes moved to

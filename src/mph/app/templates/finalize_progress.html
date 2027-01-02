@@ -1,4 +1,0 @@
-{#- The part of the Finalize view that is asked for again every second while
-    work goes on (REQ-APP-26). -#}
-{% import "components.html" as ui %}
-{% if part.cover %}{{ ui.covers(part.cover) }}{% else %}{{ ui.working(part.work) }}{% endif %}

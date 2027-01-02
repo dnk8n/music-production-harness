@@ -12,7 +12,7 @@ import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Browser, Page, ViewportSize
 
-from mph.app import demo
+from mph.app import demo, sounds
 from tests.app import browser
 from tests.app.conftest import Served
 
@@ -29,6 +29,7 @@ VIEWS = (
     "/benchmarks/BM-DEMO-01?take=synth-kit",
     "/benchmarks/BM-DEMO-01?take=fresh-take",
     "/benchmarks/BM-DEMO-02?take=renoise",
+    "/benchmarks/BM-DEMO-02?take=supercollider",  # a trial, with its button for the stems
     "/benchmarks/BM-DEMO-03",
     "/benchmarks/BM-DEMOT-05",
     "/benchmarks/BM-DEMOT-05/finalize?take=renoise",
@@ -82,8 +83,10 @@ def everything_open(page: Page) -> None:
 
 def every_view(served: Served) -> tuple[str, ...]:
     made = served.library.sounds()
+    sounds.mark(served.library.lib, made.half, mine=True)  # made too, and the user's to share
     gone = made.stems["vocals"]  # emptied from the cache
-    return (*VIEWS, *(f"/sounds/{getattr(made, name)}" for name in SOUNDS), f"/sounds/{gone}")
+    shown = [*(getattr(made, name) for name in SOUNDS), made.half, gone]
+    return (*VIEWS, *(f"/sounds/{digest}" for digest in shown))
 
 
 def violations(page: Page) -> str:

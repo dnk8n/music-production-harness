@@ -264,6 +264,7 @@ def test_the_arrows_mark_a_sound_space_plays_it_a_adds_it_and_l_opens_its_lineag
     page.keyboard.press("ArrowDown")
     expect(rows.nth(1)).to_have_attribute("data-marked", "")
     expect(rows.nth(0)).not_to_have_attribute("data-marked", "")
+    page.keyboard.press("ArrowDown")  # to the stem's first beat
     page.keyboard.press(" ")
     expect(player(page).get_by_role("link", name=STEM)).to_be_visible()
     page.keyboard.press("a")
@@ -320,3 +321,25 @@ def test_the_components_selection_is_made_up_and_keeps_nothing(page: Page) -> No
     assert page.evaluate("() => localStorage.getItem('booth.selection')") is None
     page.goto("/sounds")
     expect(chosen(page)).to_have_count(0)
+
+
+@pytest.mark.req("REQ-APP-10")
+@pytest.mark.req("REQ-APP-12")
+@pytest.mark.req("REQ-CAT-13")
+def test_a_sound_is_marked_by_keyboard_alone(page: Page) -> None:
+    """The buttons take each other's place, and Tab goes on from there."""
+    page.goto("/made")
+    page.get_by_role("link", name=STEM).first.click()
+    page.get_by_text("Mine to share").focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("button", name="I agree")).to_be_focused()
+    page.keyboard.press("Enter")
+    back = page.get_by_role("button", name=f"Take it back: {STEM}")
+    expect(back).to_be_visible()
+    page.keyboard.press("Tab")
+    expect(back).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("Mine to share")).to_be_visible()
+    page.keyboard.press("Tab")
+    expect(page.locator("summary").filter(has_text="Mine to share")).to_be_focused()

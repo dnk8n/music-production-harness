@@ -104,10 +104,12 @@ each ducked render and its dry render are, the duck's shape around a kick
 on the tone, where each part's deepest moment and biggest step fall, each
 part's first two milliseconds (where a part that starts with the song starts
 from silence), and REQ-BEN-12's checks on both, so a name the plan got
-wrong, or how Renoise applies automation, is learnt from one run. If a step
+wrong, or how Renoise applies automation, is learnt from one run. The song of
+Booth's demo, which mph writes itself (REQ-APP-25), must open with the notes
+and sounds that mph gave it. If a step
 fails, it still asks the Renoise it started to quit. It puts back the bridge
 tool that was installed before. Run it before merging a change to the bridge
-tool.
+tool or to the demo's song (`src/mph/app/demo_song.py`).
 
 `scripts/kit-diff REF [BASE]` checks a change against Dean's own library:
 the sounds every benchmark take would pick, and the sounds whose roles

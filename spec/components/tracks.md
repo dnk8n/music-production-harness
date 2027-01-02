@@ -129,13 +129,16 @@ A stem separated from a recording (REQ-CAT-11) plays at the recording's
 speed, so a clip voice that pins a stem places its clips by the tempo the
 catalogue measured for the recording it came from, when the stem has no
 tempo of its own. Bar 1 is where it is in the recording. The report lists a
-stem with its recording's licence.
+stem with its recording's licence, and any other sound that mph made, such as
+a trim, with that of the file it came from.
 - **Why:** remix 1's second version plays the vocals and the train's horn
   from their stems, not from the mix. Demucs keeps every sample in place,
   so a stem has its recording's grid, but the catalogue measures tempo for
   sources, not for derivatives. A stem is still the recording's music: on
   Dean's Mac the report listed the stems' licence as unknown, where the
-  whole recording had been private (2026-11-14).
+  whole recording had been private (2026-11-14). A trim is too, and was
+  listed as unknown until 2026-12-30, so that a track which played a cut of a
+  recording that is free to use couldn't be marked `licence:clear`.
 - **Verify:** test
 
 ### REQ-TRK-06: A track's sample rate

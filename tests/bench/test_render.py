@@ -5,6 +5,7 @@ import math
 import os
 import re
 import sqlite3
+import zipfile
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -554,7 +555,7 @@ def test_renoise_render_builds_a_song_and_measures_it(
     assert report["engine"] == "renoise"
     assert report["tools"]["renoise"] == "3.5.4 (fake)"  # type: ignore[index]
     assert report["files"]["project"] == "BM-DRUM-02.xrns"  # type: ignore[index]
-    assert (outcome.folder / "BM-DRUM-02.xrns").read_bytes() == b"fake xrns"
+    assert zipfile.is_zipfile(outcome.folder / "BM-DRUM-02.xrns")
     main, templates = fake.performed[0]["songs"]
     assert [t["name"] for t in main["tracks"]] == ["kick", "clap", "chh", "ohh"]
     assert [r.get("solo") for r in main["renders"]] == [None, None, None, 1, 2, 3, 4]

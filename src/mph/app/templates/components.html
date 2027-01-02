@@ -37,6 +37,15 @@
   {%- if g.command %} <button type="button" class="quiet" data-copy="{{ g.command }}">Copy</button>{% endif %}</p>
 {%- endmacro %}
 
+{#- Why a take's parts can't all be heard, with what renders them (REQ-UX-03). Off
+    buttons point at the words. -#}
+{% macro stems(s, take, live=true) -%}
+<div class="stems"{% if live %} data-gone{% endif %}>
+  {% if s.said %}<p id="gone-stems-{{ take }}">{{ s.said }}</p>{% endif %}
+  {% if s.rendering %}{{ rendering(s.rendering, live) }}{% endif %}
+</div>
+{%- endmacro %}
+
 {% macro stars(n) -%}
 <span class="stars" role="img" aria-label="{{ n | star_words }} of 5">{{ n | stars }}</span>
 {%- endmacro %}
@@ -463,6 +472,104 @@
 {% for one in c.notes %}<p class="note">{{ one }}</p>{% endfor %}
 {%- endmacro %}
 
+{#- A page elsewhere, by its address. -#}
+{% macro page(address) -%}
+<a href="{{ address }}" target="_blank" rel="noreferrer">{{ address | replace("https://", "") }}</a>
+{%- endmacro %}
+
+{#- Whether a sound that was edited in mph is the user's to share (REQ-CAT-13), with the
+    terms to agree to when it isn't. -#}
+{% macro sharing(digest, name, since, terms) -%}
+{% if since %}
+<p><strong>Yours to share</strong> since {{ since }}, so it isn’t private, and a release holds it unless you exclude it. <button type="submit" name="do" value="unshare:{{ digest }}" class="quiet" aria-label="Take it back: {{ name }}">Take it back</button></p>
+{% else %}
+<details>
+  <summary>Mine to share<span class="visually-hidden">: {{ name }}</span></summary>
+  <p id="terms-{{ digest }}">{{ terms }}</p>
+  <p><button type="submit" name="do" value="share:{{ digest }}" aria-describedby="terms-{{ digest }}">I agree</button> <span class="small">Then it isn’t private, and a release holds it unless you exclude it.</span></p>
+</details>
+{% endif %}
+{%- endmacro %}
+
+{#- Everything that a release can hold, each thing in the bundle or excluded from it
+    (REQ-UX-18, step 7), and the words to confirm once something private is in (REQ-REL-13).
+    The script counts what is in and names what is private as it is chosen. -#}
+{% macro contents(t, key="finalize") -%}
+<h3 id="{{ key }}-contents">What goes into the bundle</h3>
+{% if t.note %}<p class="small">{{ t.note }}</p>{% endif %}
+<table class="contents" aria-labelledby="{{ key }}-contents" data-contents>
+  <thead><tr><th scope="col">What</th><th scope="col">In the bundle</th><th scope="col">Excluded</th></tr></thead>
+  {% for g in t.groups %}
+  <tbody{% if g.only %} data-only="{{ g.only }}"{% endif %}>
+    <tr class="group">
+      <th scope="rowgroup">
+        <details data-section="{{ key }}-contents-{{ g.key }}"{% if g.short %} open{% endif %}><summary>{{ g.name }} <span class="small"><span data-count>{{ g.there }} of {{ g.lines | length }}</span> in the bundle</span></summary></details>
+        {% if g.note %}<span class="small">{{ g.note }}</span>{% endif %}
+      </th>
+      <td colspan="2">{% if g.many %}{% if g.mixed %}<button type="button" class="quiet" data-set="fine" aria-label="All but private: {{ g.name }}">All but private</button> {% endif %}<button type="button" class="quiet" data-set="in" aria-label="All: {{ g.name }}">All</button> <button type="button" class="quiet" data-set="out" aria-label="None: {{ g.name }}">None</button>{% endif %}</td>
+    </tr>
+    {% for line in g.lines %}
+    {% set row = line.row %}
+    <tr data-row="{{ line.goes }}"{% if row.private %} data-private{% endif %}{% if row.fixed %} data-fixed{% endif %}{% if line.is_cover %} data-cover{% if not t.pictured %} hidden{% endif %}{% endif %}>
+      <th scope="row">{{ row.title }}{% if row.whose %} {{ row.whose }}{% endif %}{% if row.private %} {{ badge({"kind": "mid", "label": "private", "title": "mph can’t say that you may pass it on"}) }}{% endif %}
+        <span class="small">{{ [row.says, row.licence] | select | join(" · ") }}{% if row.link %} · {{ page(row.link) }}{% endif %}</span></th>
+      {% if line.offered %}
+      {% for value, words in [("in", "In the bundle"), ("out", "Excluded")] %}
+      <td><label class="pick"><input type="radio" name="{{ line.goes }}" value="{{ value }}"{% if line.there == (value == "in") %} checked{% endif %}><span class="visually-hidden">{{ words }}: {{ row.called }}</span></label></td>
+      {% endfor %}
+      {% elif row.fixed %}
+      <td class="small">Always</td><td></td>
+      {% else %}
+      <td colspan="2" class="small">It isn’t on this computer</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+<div class="allow" data-allow{% if not t.asks %} hidden{% endif %}>
+  <p>These are private, and you are putting them in:</p>
+  <ul>{% for line in t.private %}<li data-of="{{ line.goes }}"{% if not t.goes_out(line) %} hidden{% endif %}>{{ line.row.called }}</li>{% endfor %}</ul>
+  <label class="tick"><input type="checkbox" id="{{ key }}-allowed" name="allowed" value="{{ t.word }}" autocomplete="off" data-each-time{% if t.allowed %} checked{% endif %} aria-describedby="{% if t.error %}{{ key }}-allowed-wrong {% endif %}{{ key }}-allowed-says"{% if t.error %} aria-invalid="true"{% endif %}> <span>{{ t.terms }}</span></label>
+  {% if t.error %}<p class="wrong beside-tick" id="{{ key }}-allowed-wrong">{{ t.error }}</p>{% endif %}
+  <p class="small beside-tick" id="{{ key }}-allowed-says">Every release asks this again. mph keeps when you said it, and for what.</p>
+</div>
+{%- endmacro %}
+
+{#- A cell with something to copy (REQ-UX-18, step 9). -#}
+{% macro copied(words, name) -%}
+<button type="button" class="copy" data-copy="{{ words }}" title="Copy" aria-label="Copy: {{ name }}"></button>
+{%- endmacro %}
+
+{#- What a release could hold and doesn't, and where each thing is (REQ-REL-12). -#}
+{% macro left_out(r, address, key) -%}
+<h3 id="{{ key }}-left-out">Excluded from the bundle</h3>
+<p>{{ r.left_said }}. This list is for you alone, and isn’t in the bundle.</p>
+{% if r.playlist %}<p><a class="button" href="{{ r.playlist }}" download="{{ r.playlist_as }}" data-save>Download the playlist</a> <span class="small" data-saved>The audio among them, to play where it is.</span></p>{% endif %}
+<form method="post" action="{{ address }}" hx-post="{{ address }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+<div class="table-wrap" tabindex="0" role="region" aria-labelledby="{{ key }}-left-out">
+<table class="left-out" aria-labelledby="{{ key }}-left-out">
+  <thead><tr><th scope="col">What</th><th scope="col">What it is</th><th scope="col">Licence</th><th scope="col">Where it is</th></tr></thead>
+  {% for group, found in r.left_out %}
+  <tbody>
+    <tr class="group"><th scope="rowgroup" colspan="4">{{ group }}</th></tr>
+    {% for one in found %}
+    <tr>
+      <th scope="row">{{ one.title }} {{ copied(one.title, one.title) }}</th>
+      <td>{{ one.says }} {{ copied(one.says, "what " ~ one.title ~ " is") }}</td>
+      <td>{% if one.terms %}{{ one.licence }}{% if one.link %}{% if one.licence %} · {% endif %}{{ page(one.link) }}{% endif %} {{ copied(one.terms, "the licence of " ~ one.title) }}{% endif %}</td>
+      <td>{% if one.where %}<span class="place">{{ one.where }}</span> {{ copied(one.path, "where " ~ one.title ~ " is") }}
+        {% if not one.there %}<span class="small">It isn’t there any more</span>{% elif r.finder %}<button type="submit" name="do" value="show:{{ one.name }}" class="quiet" aria-label="Show in Finder: {{ one.title }}">Show in Finder</button>{% endif %}
+        {% else %}<span class="small">It isn’t on this computer</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+</form>
+{%- endmacro %}
+
 {#- Words to copy whole, into a page elsewhere. -#}
 {% macro to_copy(key, label, text, lines=1) -%}
 <div class="field whole">
@@ -479,7 +586,7 @@
 </form>
 {%- endmacro %}
 
-{#- What came of a release (REQ-UX-18, step 8). -#}
+{#- What came of a release (REQ-UX-18, step 9). -#}
 {% macro finished(r, address, offering=None, wrong="", key="finished", live=true) -%}
 <p><strong>{{ r.name }}</strong> is in {{ r.folder }} <span class="small">({{ when(r.when, r.when_iso) }})</span></p>
 {% if r.shows %}{{ act(address, "show", "Show in Finder") }}{% endif %}
@@ -487,6 +594,7 @@
 <p>{{ r.sound }}. {{ "Only an AIFF carries tags for a DJ’s player, so this has none." if not r.tagged else "Every CDJ since the first CDJ-2000 can play it." if not r.unsafe }}</p>
 {% for one in r.unsafe %}{{ problem("A club player would refuse it: " ~ one) }}{% endfor %}
 {% for one in r.notes %}<p class="note">{{ one }}</p>{% endfor %}
+{% if r.allowed %}<p>In it because you said, on {{ when(r.when, r.when_iso) }}, that you may pass it on: {{ r.allowed | join(", ") }}.</p>{% endif %}
 {% if offering %}{{ working(offering, live) }}
 {% elif r.pull and r.pull.url %}<p>Its cover is offered to Setart: <a href="{{ r.pull.url }}" target="_blank" rel="noreferrer">{{ r.pull.url }}</a></p>
 {% elif r.pull %}<p class="note">Its cover wasn’t offered to Setart: {{ r.pull.why }}</p>
@@ -496,6 +604,7 @@
 {{ to_copy(key ~ "-text", "Description", r.text, r.lines) }}
 {% if r.tags %}{{ to_copy(key ~ "-tags", "Tags", r.tags) }}{% endif %}
 {% if r.credits %}{{ to_copy(key ~ "-credits", "Credits", r.credits, 3) }}{% endif %}
+{% if r.left_out %}{{ left_out(r, address, key) }}{% endif %}
 {%- endmacro %}
 
 
@@ -545,10 +654,10 @@
 </section>
 {%- endmacro %}
 
-{#- What renders a take from its page (REQ-UX-08): its button, with why the last render
-    failed, or its place in the line, how it goes and Take off. -#}
+{#- What renders a take from its page, its stems too (REQ-UX-08, REQ-UX-03): its button,
+    with why the last render failed, or its place in the line, how it goes and Take off. -#}
 {% macro rendering(r, live=true) -%}
-<div class="rendering" id="render-{{ r.take }}"{% if r.place %}{{ asks(r, live) }}{% endif %}>
+<div class="rendering" id="{{ r.kind }}-{{ r.take }}"{% if r.place %}{{ asks(r, live) }}{% endif %}>
   {% if r.place %}
   <p class="working"><span class="spinner" aria-hidden="true"></span> <span><strong>{{ r.place }}:</strong> {{ r.said }}{% if r.last %} <span class="small">{{ r.last }}</span>{% endif %}</span></p>
   {% if r.off %}{{ button_to(r.off, "Take off", r.back, "Take off “" ~ r.said ~ "”", fields=[("kind", r.job[0]), ("subject", r.job[1])]) }}{% endif %}
@@ -556,7 +665,7 @@
   {% if r.failed %}{{ problem(r.failed) }}{% endif %}
   <form class="inline" method="post" action="{{ r.action }}" hx-post="{{ r.action }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
     <input type="hidden" name="take" value="{{ r.take }}">
-    <button type="submit">{{ r.button }}</button>
+    <button type="submit"{% if r.hint %} title="{{ r.hint }}"{% endif %}>{{ r.button }}</button>
   </form>
   {% endif %}
 </div>

@@ -145,9 +145,19 @@ code (REQ-BEN-23). Each sound the take played from a file is listed in its
 report's kit with the name it has in the take's bundle (REQ-FBK-09),
 `samples/<voice>/<file name>`. Intermediate
 files go in `work/`, which is deleted when the render finishes (REQ-RET-03).
+
+Renders can run at once, two takes of one benchmark too: what a render makes
+before its hash is known (the sounds whose levels are part of it, and mph's
+synths, compiled by the first render that needs them) it makes in a folder of its
+own, and puts in place whole.
 - **Why:** the feedback page and the AI reviewer find everything for one
-  render in one folder, keyed by exactly what was rendered.
-- **Verify:** test
+  render in one folder, keyed by exactly what was rendered. Agents render takes
+  side by side to save time, and Booth can render while a terminal does. The
+  first of two takes of BM-DRUM-09 to get its sounds cleared the other's away,
+  which stopped with "System error" (2027-01-02), and two renders that both
+  found no compiled synths wrote them over each other (#122).
+- **Verify:** test (a take rendered whole while another makes its sounds; synths
+  compiled while another render compiles them)
 
 ### REQ-BEN-26: A trial renders its master alone
 `mph bench render` makes a trial: the take's master, delivered as any other,

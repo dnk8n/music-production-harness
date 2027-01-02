@@ -36,6 +36,7 @@ import itertools
 import math
 import re
 import shutil
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
@@ -157,18 +158,23 @@ def check_knobs(score: Score, choices: Sequence[Choice]) -> None:
 
 
 def compile_synthdefs(runner: Runner, tools: Tools, data_dir: Path) -> Path:
-    """The folder of compiled .scsyndef files, compiling only when the source changed."""
+    """The folder of compiled .scsyndef files, compiling only when the source changed.
+    They go in place one whole file at a time, and DONE last: two renders that both find
+    none each compile in a folder of their own, and neither reads half a synth (REQ-BEN-06)."""
     source = synthdef_source()
     folder = data_dir / "synthdefs" / hashlib.blake2b(source.encode(), digest_size=8).hexdigest()
     if (folder / DONE).is_file():
         return folder
     folder.mkdir(parents=True, exist_ok=True)
-    script = folder / "synthdefs.scd"
-    script.write_text(source, "utf-8")
-    result = runner.run([tools.sclang, str(script), str(folder)])
-    if not result.ok or not any(folder.glob("*.scsyndef")):
-        detail = (result.stderr or result.stdout).strip()[-500:]
-        raise RenderError(f"sclang could not compile the synth voices: {detail}")
+    with tempfile.TemporaryDirectory(prefix="compiling-", dir=folder.parent) as own:
+        script = Path(own) / "synthdefs.scd"
+        script.write_text(source, "utf-8")
+        result = runner.run([tools.sclang, str(script), own])
+        if not result.ok or not any(Path(own).glob("*.scsyndef")):
+            detail = (result.stderr or result.stdout).strip()[-500:]
+            raise RenderError(f"sclang could not compile the synth voices: {detail}")
+        for made in Path(own).iterdir():
+            made.replace(folder / made.name)
     (folder / DONE).write_text("ok\n", "utf-8")
     return folder
 

@@ -43,6 +43,7 @@ import json
 import math
 import shutil
 import sqlite3
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -1959,32 +1960,36 @@ def prepare(
         break_rate,
         clip_rates=clip_rates(score, choices),
     )
-    staging = renders_dir(cfg) / score.id / "staging"
-    oneshots = synth_oneshots(runner, tools, plan, staging) if tools else {}
-    sounds = {
-        c.voice: _sound_file(c, staging) if c.in_place else oneshots[c.voice]
-        for c in choices
-        if c.voice not in plugged
-    }
-    gains = level_gains(score, sounds)
-    digest = score.digest(
-        {
-            "kit": [c.fingerprint() for c in choices],
-            "rate": rate,
-            "synthdefs": synthdefs.name if needs_sc else "",
-            "slices": [(s.start, s.frames) for s in slices],
-            "levels": gains,
-            "engine": engine,
+    takes = renders_dir(cfg) / score.id
+    takes.mkdir(parents=True, exist_ok=True)
+    # Their levels are part of the take's hash, so its sounds come before its folder: in
+    # one of this render's own, or another take's would clear them away (REQ-BEN-06).
+    with tempfile.TemporaryDirectory(prefix="staging-", dir=takes) as own:
+        staging = Path(own)
+        oneshots = synth_oneshots(runner, tools, plan, staging) if tools else {}
+        sounds = {
+            c.voice: _sound_file(c, staging) if c.in_place else oneshots[c.voice]
+            for c in choices
+            if c.voice not in plugged
         }
-    )
-    folder = renders_dir(cfg) / score.id / digest
-    for name, path in list(sounds.items()):
-        if path.is_relative_to(staging):
-            target = folder / path.relative_to(staging)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            path.replace(target)
-            sounds[name] = target
-    shutil.rmtree(staging, ignore_errors=True)
+        gains = level_gains(score, sounds)
+        digest = score.digest(
+            {
+                "kit": [c.fingerprint() for c in choices],
+                "rate": rate,
+                "synthdefs": synthdefs.name if needs_sc else "",
+                "slices": [(s.start, s.frames) for s in slices],
+                "levels": gains,
+                "engine": engine,
+            }
+        )
+        folder = takes / digest
+        for name, path in list(sounds.items()):
+            if path.is_relative_to(staging):
+                target = folder / path.relative_to(staging)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(target)
+                sounds[name] = target
     plan = replace(plan, gains=tuple(levels.linear(gains.get(v.name, 0.0)) for v in score.voices))
     return Setup(score, choices, rate, folder, events(score), plan, sounds), tools, gains
 

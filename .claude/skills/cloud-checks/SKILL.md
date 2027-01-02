@@ -172,6 +172,9 @@ trial's numbers (docs/research/agent-output-tools.md).
   PID` shows where: per-hit work on a whole stem is the usual cause (the
   choke check took 17 minutes of a whole track until it cut before mixing
   to mono).
+- Renders that don't wait for each other run side by side, each with
+  `OPENBLAS_NUM_THREADS=1`, as the tests have it: two blocks with stems took 10 seconds
+  so, and over 110 without, each render's maths threads in the other's way (2027-01-02).
 
 - Recordings from Freesound can be played here without keys: a sound's preview is
   at `cdn.freesound.org` once the environment allows that host. The address on the

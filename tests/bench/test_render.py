@@ -227,6 +227,55 @@ def test_synthdefs_compile_once(tmp_path: Path) -> None:
         sc.compile_synthdefs(broken, tools, tmp_path / "other")
 
 
+@pytest.mark.req("REQ-BEN-06")
+def test_two_renders_that_find_no_synths_compile_them_apart(tmp_path: Path) -> None:
+    """Neither reads what the other has half written (#122)."""
+    tools = sc.find_tools(runner())
+    assert tools
+
+    def sclang(argv: Sequence[str]) -> Result:
+        place = sc.compile_synthdefs(runner(), tools, tmp_path)  # another render's, meanwhile
+        (Path(argv[2]) / "mph_kick.scsyndef").write_bytes(b"SC")  # half of one, so far
+        assert (place / "mph_kick.scsyndef").read_bytes() == b"SCgf"
+        return fake_sclang(argv)
+
+    folder = sc.compile_synthdefs(runner(sclang=sclang), tools, tmp_path)
+    assert (folder / "mph_kick.scsyndef").read_bytes() == b"SCgf"
+    assert list(folder.parent.iterdir()) == [folder]  # nothing half made is left
+
+
+@pytest.mark.req("REQ-BEN-06")
+def test_a_take_renders_while_another_makes_its_sounds(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    cfg = cfg_for(tmp_path)
+    made: list[render.Outcome] = []
+
+    def scsynth(argv: Sequence[str]) -> Result:
+        if not made:  # the other take renders whole in the middle of this one's first call
+            made.append(
+                render.run("BM-DRUM-02", cfg, runner(), conn, home=tmp_path, variant="synth-kit")
+            )
+        return fake_scsynth(argv)
+
+    made.append(
+        render.run(
+            "BM-DRUM-02",
+            cfg,
+            runner(scsynth=scsynth),
+            conn,
+            home=tmp_path,
+            variant="supercollider",
+        )
+    )
+    assert [outcome.report["variant"] for outcome in made] == ["synth-kit", "supercollider"]
+    for outcome in made:
+        sounds = sorted(path.stem for path in (outcome.folder / "sounds").glob("*.wav"))
+        assert outcome.passed and sounds == ["chh", "clap", "kick", "ohh"]
+    takes = made[0].folder.parent
+    assert sorted(takes.iterdir()) == sorted(outcome.folder for outcome in made)
+
+
 def test_score_bundles_schedule_hits_chokes_and_slices(tmp_path: Path) -> None:
     loaded = score.load("BM-DRUM-02")
     choices = kit.choose(loaded, None, tmp_path)
@@ -550,7 +599,7 @@ def test_renoise_render_builds_a_song_and_measures_it(
     assert main["tracks"][0]["sample"] == str(outcome.folder / "sounds" / "kick.wav")
     assert (outcome.folder / "sounds" / "kick.wav").is_file()
     assert templates["save"].endswith("work/templates.xrns")
-    assert not (cfg.data_dir / "renders" / "BM-DRUM-02" / "staging").exists()
+    assert not list((cfg.data_dir / "renders" / "BM-DRUM-02").glob("staging*"))
     # The same score through SuperCollider is a different render, in its own folder.
     plain = render.run("BM-DRUM-02", cfg, runner(), None, home=home, engine="supercollider")
     assert plain.folder != outcome.folder and plain.report["engine"] == "supercollider"

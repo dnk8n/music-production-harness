@@ -1471,7 +1471,8 @@ def _plug_in(
         audio.write_float(setup.folder / "sounds" / f"{voice.name}.wav", trimmed, setup.rate)
         table = voice.renoise
         assert table is not None  # noqa: S101 - only plug-in voices
-        matched = levels.gain_db(voice, plugged_loudness(heard[voice.name], by_chance, setup.rate))
+        loudness = plugged_loudness(heard[voice.name], by_chance, setup.rate)
+        matched = levels.gain_db(voice, loudness)
         gains[voice.name] = round(matched + table.gain_db, 2)  # then its fader (REQ-REN-15)
         rang[voice.name] = _rang_s(data, setup.rate, hit.length_s or song_plan.hit_held_s(score))
         if by_chance:
@@ -1487,6 +1488,7 @@ def _plug_in(
             "why": _plugged_why(table, apart),
             "gain_db": gains[voice.name],
             "chance": by_chance,
+            **_too_quiet(voice, loudness),
         }
     gain_of = dict(zip((v.name for v in score.voices), setup.plan.gains, strict=True))
     gain_of |= {voice: levels.linear(db) for voice, db in gains.items()}
@@ -1716,6 +1718,43 @@ def level_gains(score: Score, sounds: dict[str, Path]) -> dict[str, float]:
         data, rate = audio.read(sounds[voice.name])
         gains[voice.name] = levels.gain_db(voice, levels.hit_loudness(data, rate))
     return gains
+
+
+def _too_quiet(voice: Voice, loudness_db: float) -> dict[str, object]:
+    """What its kit entry says of a voice that stays under its level (REQ-BEN-09)."""
+    under = levels.under_db(levels.target_for(voice), loudness_db)
+    return {"under_db": under} if under else {}
+
+
+def _kit_of(
+    score: Score, setup: Setup, gains: Mapping[str, float], rendered: Rendered
+) -> list[dict[str, object]]:
+    """The sound that plays each voice, as the report lists it."""
+    found = []
+    most = levels.GAIN_RANGE_DB[1]
+    for c in setup.choices:
+        voice = setup.score.voice(c.voice)
+        entry: dict[str, object] = {
+            "voice": c.voice,
+            "sound": c.label,
+            "hash": c.digest,
+            "licence": c.licence,
+            "why": c.reason,
+            "request": kit.request_of(score.voice(c.voice)),
+            "gain_db": gains.get(c.voice, 0.0),
+            **({"stands_in": True} if c.stands_in else {}),
+            **({"file": scd.sample_file(c.voice, c.path)} if c.is_sample else {}),
+        }
+        if not voice.clips and gains.get(c.voice, 0.0) >= most:
+            entry |= _too_quiet(voice, levels.hit_loudness(*audio.read(setup.sounds[c.voice])))
+        entry |= rendered.sounds.get(c.voice, {})  # a plug-in's patch (REQ-REN-15)
+        if under := entry.get("under_db"):
+            entry["why"] = (
+                f"{entry['why']}; it is so quiet that it stays {under:g} dB under its level, "
+                f"since mph turns a sound up by {most:g} dB at most"
+            )
+        found.append(entry)
+    return found
 
 
 def clip_rates(score: Score, choices: Sequence[kit.Choice]) -> dict[str, int]:
@@ -2221,21 +2260,7 @@ def run(
         "rolled": rolled(score, setup.found),  # what chance did (REQ-BEN-20)
         "syncopation": syncopation.of(score, setup.found),  # REQ-BEN-21
         "variety": variety.of(score, setup.found),  # REQ-BEN-29
-        "kit": [
-            {
-                "voice": c.voice,
-                "sound": c.label,
-                "hash": c.digest,
-                "licence": c.licence,
-                "why": c.reason,
-                "request": kit.request_of(score.voice(c.voice)),
-                "gain_db": gains.get(c.voice, 0.0),
-                **({"stands_in": True} if c.stands_in else {}),
-                **({"file": scd.sample_file(c.voice, c.path)} if c.is_sample else {}),
-                **rendered.sounds.get(c.voice, {}),  # a plug-in's patch (REQ-REN-15)
-            }
-            for c in choices
-        ],
+        "kit": _kit_of(score, setup, gains, rendered),
         "measurements": [c.to_dict() for c in found_checks],
         "passed": all(c.passed for c in found_checks),
         "levels": measured,

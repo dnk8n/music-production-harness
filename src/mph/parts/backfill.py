@@ -19,7 +19,9 @@ take, and only what its brief made itself becomes a part: a form it wrote out, a
 mix its knobs turned, and a line in a drum's rhythm (``assembled.py``).
 
 A take's variant is applied first, so a part is what Dean heard. A voice
-that plays a recording's clips gives no parts: they are the recording's.
+that plays a recording's clips gives no parts: they are the recording's. One that
+stayed under its level in the take, since its sound was too quiet for the most a gain
+may add, doesn't give that sound.
 A score says which styles its takes fit, and words for them, with its own
 top-level ``styles`` and ``tags`` (an excerpt with its track's), which only
 parts read; a variant's own stand in for the score's in its take. The
@@ -55,7 +57,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from mph.bench import feedback, kit, levels, mix, projects, ratings, sc, score
+from mph.bench import audio, feedback, kit, levels, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
 from mph.brief import fit, harmony, turnaround, turns
 from mph.brief.backgrounds import BACKGROUNDS
@@ -127,6 +129,7 @@ class Take:
     origins: Mapping[str, Origin]  # of the recordings it played that were downloaded, by hash
     made: assembled.Made | None = None  # what `mph assemble` made it from, if it did
     lasts: Mapping[str, float] = field(default_factory=dict)  # each recording's seconds, by hash
+    faint: frozenset[str] = frozenset()  # the voices that stayed under their level (REQ-BEN-09)
 
     @property
     def roles(self) -> assembled.Roles:
@@ -195,9 +198,32 @@ def _takes(
                 took,
                 made,
                 _lasts(conn, report),
+                _faint(renders / benchmark / str(report["score_hash"]), applied, report),
             )
         )
     return found
+
+
+def _faint(folder: Path, raw: Mapping[str, Any], report: Mapping[str, Any]) -> frozenset[str]:
+    """The voices that stayed under their level in a take, as its report says, or, for one
+    made before reports did, the note that its render kept of each plug-in."""
+    found = set()
+    for heard in report.get("kit", ()):
+        name = str(heard.get("voice"))
+        note, voice = folder / feedback.made_sound(name), raw["voices"].get(name, {})
+        if heard.get("under_db") or _was_faint(note, name, voice, float(heard.get("gain_db") or 0)):
+            found.add(name)
+    return frozenset(found)
+
+
+def _was_faint(note: Path, name: str, voice: Mapping[str, Any], gain_db: float) -> bool:
+    table = voice.get(versions.PLUGGED)
+    if table is None or not note.is_file():
+        return False
+    matched = round(gain_db - float(table.get("gain_db", 0)), 2)  # without its fader
+    if matched < levels.GAIN_RANGE_DB[1]:
+        return False
+    return levels.under_db(_level(name, voice), levels.hit_loudness(*audio.read(note))) > 0
 
 
 def _check_said(raw: Mapping[str, Any]) -> None:
@@ -341,7 +367,8 @@ def parts_of(take: Take) -> list[Part]:
             continue  # a recording's, or not a part by itself
         if layers.get(name, [name])[0] == name:
             found.append(_pattern(take, name, voice, common))
-        found.append(_sound(take, name, voice, common))
+        if name not in take.faint:
+            found.append(_sound(take, name, voice, common))
     found += _mix(take, common)
     if _is_track(take):
         found += _form(take, common)
@@ -387,13 +414,14 @@ def _asked(voices: Mapping[str, Mapping[str, Any]], names: Sequence[str]) -> flo
     """How loud a score asks a hit of some layers to be together, before the strip of the
     first, which is the one a part of them gets."""
     strips = [float(voices[name].get("mix", {}).get(LEVEL, 0)) for name in names]
-    heard = [
-        levels.target(voices[name].get("sound", {}).get("role") or name)
-        + float(voices[name].get("gain_db", 0))
-        + strip
-        for name, strip in zip(names, strips, strict=True)
-    ]
+    heard = [_level(name, voices[name]) + strip for name, strip in zip(names, strips, strict=True)]
     return 10 * math.log10(sum(10 ** (db / 10) for db in heard)) - strips[0]
+
+
+def _level(name: str, voice: Mapping[str, Any]) -> float:
+    """How loud a score asks a hit of a voice to be, before its strip (REQ-BEN-09)."""
+    role = voice.get("sound", {}).get("role") or name
+    return levels.target(role) + float(voice.get("gain_db", 0))
 
 
 def _leveled(voice: Mapping[str, Any], role: str, level: float, over: float) -> dict[str, Any]:
@@ -487,8 +515,8 @@ def _heard(take: Take) -> list[str]:
 
 def _as_it_is(take: Take, part: Part, voice: str) -> bool:
     """Whether a take played one of its track's parts: a pattern or a sound that no
-    voice in it plays wasn't heard, nor a sound that another stood in for, and a form
-    only in the whole track."""
+    voice in it plays wasn't heard, nor a sound that another stood in for or that stayed
+    under its level, and a form only in the whole track."""
     if part.kind == MIX:
         return True
     if part.kind == FORM:
@@ -496,6 +524,8 @@ def _as_it_is(take: Take, part: Part, voice: str) -> bool:
     if not voice:
         return False
     played = take.raw["voices"][voice]
+    if part.kind == SOUND and voice in take.faint:
+        return False
     return part.kind == PATTERN or all(
         _but_its_level(played.get(key, {})) == _but_its_level(part.body.get(key, {}))
         for key in ("sound", "renoise")

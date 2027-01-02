@@ -279,17 +279,26 @@ templates get the same gain.
 | place | -30 |
 
 Roles not in the table aim for -18 dB. A synth of mph's own sounds loud
-enough that its gain stays inside that range.
+enough that its gain stays inside that range. Another sound can be too quiet
+for it, and its voice then stays under its level in the whole mix. When that
+is by more than 3 dB, the report says by how much, beside the voice's gain
+and in its words on the sound, and what a render prints names the voice. It
+fails no check: what to do about it is for whoever made the score.
 - **Why:** catalogue sounds arrive at whatever level their pack chose, so a
   hat can jump out of the kit (Dean, on BHG2_Analogue_Hat_17 in
   BM-DRUM-01). Matching by role gives a balanced starting mix, and the
   table is the one place to change it. A synth that needs more than +12 dB
   is held there and sits under its target in every mix: on 2026-11-21 the
   first singing synths needed 24 to 29 dB, and their lines sat 12 to 17 dB
-  too quiet in the free remix's first block. A spoken line leads, so it sits
-  just under the snare. A choir and a thumb piano ring for longer than a drum
-  does, so at a drum's level they would cover the drums and fill the gaps the
-  sidechain opens (REQ-BEN-12, 2026-12-22).
+  too quiet in the free remix's first block. The Surge XT patch picked for
+  that remix's rim shot on 2026-12-06 needed 38 dB, so in every Renoise take
+  since it has been 26 dB under its level, as good as silent. Nobody knew
+  until two takes were held side by side, voice by voice (2027-01-02): a
+  check holds each voice to itself, and the sound lab hears every candidate
+  at one level. A spoken line leads, so it sits just under the snare. A choir
+  and a thumb piano ring for longer than a drum does, so at a drum's level
+  they would cover the drums and fill the gaps the sidechain opens
+  (REQ-BEN-12, 2026-12-22).
 - **Verify:** test
 
 ### REQ-BEN-10: Renoise is the render engine

@@ -2,7 +2,9 @@
 
 A sound's *hit loudness* is the K-weighted power (the ITU-R BS.1770 filter)
 of its loudest 100 ms, in dB. Each voice gets the gain that brings its sound
-to its role's target, plus the score's own ``gain_db`` for that voice.
+to its role's target, plus the score's own ``gain_db`` for that voice. A sound
+too quiet for the most a gain may add stays under that, and ``under_db`` says
+by how much.
 """
 
 from __future__ import annotations
@@ -18,6 +20,8 @@ from mph.bench.score import Voice
 WINDOW_S = 0.1
 DEFAULT_TARGET_DB = -18.0
 GAIN_RANGE_DB = (-30.0, 12.0)
+UNDER_DB = 3.0  # a voice that stays further under its level than this is said to
+SILENT_DB = -120.0  # how loud a sound with nothing in it counts as
 BS1770_OFFSET_DB = -0.691
 
 # role -> target hit loudness in dB. The table in benchmarks.md is the source.
@@ -91,6 +95,13 @@ def gain_db(voice: Voice, loudness_db: float) -> float:
     if not math.isfinite(loudness_db):
         return 0.0
     return round(min(max(target_for(voice) - loudness_db, low), high), 2)
+
+
+def under_db(target_db: float, loudness_db: float) -> float:
+    """How far under its target a sound stays when a gain can't add enough, or 0
+    when that is too little to matter."""
+    under = target_db - max(loudness_db, SILENT_DB) - GAIN_RANGE_DB[1]
+    return round(under, 1) if under > UNDER_DB else 0.0
 
 
 def linear(db: float) -> float:

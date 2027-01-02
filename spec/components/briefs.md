@@ -257,8 +257,12 @@ changes to the voices, sidechain and master, a plug-in only in the Renoise
 take, and the sound the take actually played, pinned by its hash when it
 came from the catalogue (REQ-BEN-16). A rating that stands for a take's
 newest render only because it stood for the render before (REQ-FBK-06)
-doesn't make it a passed take: Dean hasn't heard what it plays now. A voice that plays a recording's
-clips gives no parts. A part takes its styles and tags from its score's
+doesn't make it a passed take: Dean hasn't heard what it plays now. Nor does a
+take give the sound of a voice that stayed under its level in it, by enough for
+its report to say so (REQ-BEN-09): it was hardly heard there, and would be as
+quiet in the next track. For a plug-in voice of a take from before reports said
+so, the note that its render kept tells. A voice that plays a recording's clips
+gives no parts. A part takes its styles and tags from its score's
 `styles` and `tags`, top-level keys that only parts read (an excerpt's from
 its track), so each of Dean's scores says the styles its takes fit; a variant's own
 stand in for them in its take. A score may say its `key` the same way, such as
@@ -329,7 +333,9 @@ where it stood.
   gave 31 parts: 8 were its kit and its horn a second time, without their plug-ins, and
   its form and its mix were remix 1's but for a voice, a siren and the horn. With all of
   those in, 37 Detroit tracks of 60 had that one form where 30 had had it before; with
-  what the two versions share in once, 30 have (2027-01-02).
+  what the two versions share in once, 30 have (2027-01-02). Its rim shot is as good as
+  silent in the Renoise take, which Dean passed, so a Detroit track that drew that part was
+  missing its rim there and had it in SuperCollider (2027-01-02).
 - **Verify:** test
 
 ### REQ-PRT-04: Parts declare their knobs
@@ -351,7 +357,8 @@ plays. While the score is as `assembled.toml` says `mph assemble` wrote it:
   there, gains the take and its stars, whatever was done to fit it (its key,
   the feel it borrowed, the brief's knobs). One that an agent made keeps its
   `made`. One that only lent its feel, its rhythm or a strip gains nothing, and nor
-  does one in another folder than the one backfill writes to;
+  does a sound that stayed under its level (REQ-PRT-03), or a part in another folder
+  than the one backfill writes to;
 - a form the brief wrote out becomes a form part, its voices written as the
   roles they play;
 - a mix the brief turned (REQ-ASM-13) becomes a mix part. A role with a voice of

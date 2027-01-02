@@ -310,6 +310,15 @@ def as_played(take: backfill.Take) -> backfill.Take:
 
 
 @pytest.mark.req("REQ-PRT-05")
+def test_a_sound_that_stayed_under_its_level_gains_nothing(tmp_path: Path, rated: Rated) -> None:
+    kept, _, takes = track(tmp_path, parts(), rated, form=["groove 16"])
+    done, _ = given(kept, [replace(take, faint=frozenset({"clap"})) for take in takes])
+    added = set(ids(done, "added the take to"))
+    assert "sound/clap/909" not in added
+    assert {"pattern/clap/backbeat", "sound/kick/909"} <= added
+
+
+@pytest.mark.req("REQ-PRT-05")
 def test_a_score_someone_changed_gives_parts_as_any_other_under_their_roles(
     tmp_path: Path, rated: Rated
 ) -> None:

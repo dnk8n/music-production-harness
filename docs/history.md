@@ -937,6 +937,15 @@ its patterns from all the versions of one (REQ-ASM-12). The kit had been fitted 
 sounds and fits Detroit techno in full, where the track is a blend; with the track's own
 fit it would never have been drawn beside drums with 5 stars.
 
+**A rim shot that wasn't there.** Two tracks from briefs, with that kit on Surge XT, passed
+every check in the real Renoise. Only when their takes in the two engines were held side by
+side, voice by voice, did it show: in Renoise the rim shot was 24 dB quieter. Its patch is so
+quiet that the most mph turns a sound up by isn't enough, in the free remix too, whose Renoise
+takes had been without their rim shot for four weeks. Each check holds a voice to itself, so
+none could say it. Of the 1,087 voices in Dean's library it was the only one. The remix stays
+as Dean passed it, the part has its synth alone, and a render now names a voice that stays
+under its level (REQ-BEN-09).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

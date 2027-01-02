@@ -16,6 +16,7 @@ from mph.bench.audio import Match
 from mph.bench.score import Event, Plugged, Route, ScoreError, Turn
 from mph.renoise import bridge, mixplan, surge
 from mph.renoise import plan as song_plan
+from tests.bench import fake_renoise
 from tests.bench.fake_renoise import PLUGIN_LEVEL, FakeRenoise
 from tests.bench.test_render import cfg_for, renoise_ready, runner
 from tests.renoise.test_surge import fxp
@@ -339,6 +340,35 @@ def test_a_tables_gain_moves_the_plug_ins_fader_once_its_level_is_matched(
     )
     entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
     assert entry["gain_db"] == faded
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-BEN-09")
+def test_a_patch_too_quiet_for_its_level_plays_as_loud_as_it_may_and_is_said_to(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(fake_renoise, "PLUGIN_LEVEL", 0.001)
+    faded = plugged(PLUGGED + "gain_db = -6\n")  # which moves it, but from where it is
+    monkeypatch.setattr(render, "load", {"BM-PLUG": faded}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    clock = FakeRenoise(bridge.jobs_dir(cfg)).clock()
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=clock, stems=False)
+
+    loudness = levels.hit_loudness(*audio.read(outcome.folder / "sounds" / "bass.wav"))
+    entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    under = round(levels.DEFAULT_TARGET_DB - loudness - 12, 1)
+    assert under > 20 and (entry["gain_db"], entry["under_db"]) == (6.0, under)
+    assert entry["why"] == (
+        "the score names this patch and the knobs it turns; it is so quiet that it stays "
+        f"{under:g} dB under its level, since mph turns a sound up by 12 dB at most"
+    )
 
 
 KICK_TABLE = """

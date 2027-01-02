@@ -9,8 +9,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
+from mph.bench import audio, levels
 from mph.parts import backfill, registry, versions, write
 from mph.parts.registry import Part, Source
 from tests.brief import samples
@@ -59,6 +61,37 @@ def test_a_sound_that_one_take_plays_on_a_plug_in_is_one_part(
     assert takes(kick) == [("BM-LTFS-05", first), ("BM-LTFS-05", other)]
     again, same = run()
     assert {d.action for d in again} == {"already had"} and same == after
+
+
+@pytest.mark.req("REQ-PRT-03")
+@pytest.mark.req("REQ-BEN-09")
+@pytest.mark.parametrize("said", [True, False])
+def test_a_voice_that_stayed_under_its_level_gives_no_sound(
+    rated: Rated, run: Run, said: bool
+) -> None:
+    """The free remix's rim shot in Renoise, where its patch was 26 dB too quiet. A report
+    from before reports said so has each gain, and its render kept each plug-in's note."""
+    notes = {"rim": (12.0, -58.5), "shaker": (12.0, -37.4), "ride": (-9.1, -60.0), "horn": (8, -9)}
+    kit: list[dict[str, Any]] = [{"voice": v, "gain_db": gain} for v, (gain, _) in notes.items()]
+    if said:
+        kit[0] |= {"under_db": 26.5}
+        kit[2] |= {"under_db": 27.0}
+    folder = rated[0] / "BM-LTFS-05" / render(*rated, "BM-LTFS-05", "renoise", 3, *kit)
+    for voice, (_, loudness) in {} if said else notes.items():
+        tone = np.sin(2 * np.pi * 1000 * np.arange(9600) / 48000)[:, None].astype(np.float32)
+        needed = loudness - levels.hit_loudness(tone, 48000)
+        (folder / "sounds").mkdir(exist_ok=True)
+        audio.write_float(folder / "sounds" / f"{voice}.wav", tone * levels.linear(needed), 48000)
+    _, found = run()
+    sounds = {part.role for part in found.values() if part.kind == "sound"}
+    patterns = {part.role for part in found.values() if part.kind == "pattern"}
+    assert patterns - sounds == {"rim", "ride"}  # the ride's fader, -21.1 dB, isn't its level
+    shaker = found["sound/shaker/bm-ltfs-05"]  # 1.4 dB short, which is hardly to be heard
+    assert shaker.body["renoise"]["plugin"] == "Surge XT"
+    render(*rated, "BM-LTFS-05", "supercollider", 3)  # where they are at their level
+    _, after = run()
+    rim = after["sound/rim/bm-ltfs-05"]
+    assert "renoise" not in rim.body and takes(rim) == [("BM-LTFS-05", "supercollider")]
 
 
 @pytest.mark.req("REQ-PRT-03")

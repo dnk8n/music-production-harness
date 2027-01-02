@@ -1011,7 +1011,8 @@ A stroke starts half a millisecond or a little more before its hit, and leaves o
 one that comes just before that. It ends where the next one starts, or up to 10 ms before
 that, at the last place from where it can be played backwards without a click. The script
 writes `cuts` from them for sixteen pads in that order, and says of a score's own cuts how
-far into its stroke each pad starts, and which run into the next stroke or click.
+far into its stroke each pad starts, and which run into the next stroke or click. It only
+reads, and opens the catalogue as REQ-QRY-02 says.
 
 `tune` in a chopped voice's `params` tunes all of the break at once, in semitones
 from the pitch that fitting it to the tempo gives it, as a sampler's tuning knob

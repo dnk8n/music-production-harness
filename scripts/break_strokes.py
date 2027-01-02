@@ -15,7 +15,7 @@ listed again. A stroke starts about half a millisecond before its hit, and ends 
 doesn't click if a chop plays it backwards. With ``--score``, a score or a part that cuts
 this break, it says instead how far into its stroke each of its pads starts, since one that
 starts late has lost its attack, and which pads end in the next stroke or click.
-Only numbers are printed, and nothing is written.
+Only numbers are printed, and nothing is written, the catalogue included.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ import numpy as np
 from mph import config
 from mph.bench import audio, checks
 from mph.catalogue import db, provenance
+from mph.query import Unanswerable, readonly
 
 LOW, MIDDLE, TOP = (30.0, 110.0), (250.0, 2500.0), (2500.0, 16000.0)
 LOOK_S = 0.08  # what of a stroke tells what it is
@@ -164,7 +165,7 @@ def _read(ref: str) -> tuple[Path, str, float]:
     if Path(ref).is_file():
         return Path(ref), "", 0.0
     cfg = config.load()
-    with closing(db.connect(cfg.data_dir / db.FILENAME)) as conn:
+    with closing(readonly.connect(cfg.data_dir / db.FILENAME)) as conn:
         digest = provenance.resolve(conn, ref)
         path = provenance.locate(conn, cfg.data_dir, digest)
         said = conn.execute(
@@ -185,7 +186,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     asked = parser.parse_args(argv)
     try:
         path, digest, bpm = _read(asked.sound)
-    except (config.ConfigError, provenance.ProvenanceError) as exc:
+    except (config.ConfigError, provenance.ProvenanceError, Unanswerable) as exc:
         print(exc, file=sys.stderr)
         return 1
     data, rate = audio.read(path)

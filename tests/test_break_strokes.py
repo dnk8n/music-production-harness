@@ -7,14 +7,17 @@ import importlib.util
 import json
 import sys
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 from types import ModuleType
 
 import numpy as np
 import pytest
 
+from mph import config
 from mph.bench import audio
 from mph.bench.checks import EDGE_LIMIT
+from mph.catalogue import db
 from tests.bench.test_chop import drum_break
 
 pytestmark = pytest.mark.req("REQ-BEN-27")
@@ -150,4 +153,30 @@ def test_pads_that_arent_one_whole_stroke_are_named(
     score.write_text("bpm = 170\n")
     assert finder.main([str(recording), "--score", str(score)]) == 1
     assert "has no cuts of" in capsys.readouterr().err
-    assert finder.main(["no-such-sound"]) == 1
+
+
+@pytest.mark.req("REQ-QRY-02")
+def test_it_reads_the_library_and_changes_nothing_in_it(
+    finder: ModuleType, recording: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Run from a newer branch than Dean's checkout, it upgraded Dean's library, and the
+    mph tools there could read it no more (2027-01-02)."""
+    library = config.load().data_dir / db.FILENAME
+    assert finder.main(["ab12cd"]) == 1
+    assert "no catalogue yet" in capsys.readouterr().err and not library.exists()
+    with closing(db.connect(library)) as conn, conn:
+        where = str(recording.parent)
+        conn.execute("INSERT INTO source VALUES ('dj', 'local', ?, 'pack', NULL)", (where,))
+        conn.execute("INSERT INTO asset (hash, bytes, origin) VALUES ('ab12cd34', 1, 'source')")
+        conn.execute(
+            "INSERT INTO source_file VALUES ('dj', ?, 1, 1, ?, 1)", ("break.wav", "ab12cd34")
+        )
+        conn.execute("INSERT INTO tag VALUES ('ab12cd34', 'bpm', '170', 'filename', 0.9)")
+    assert finder.main(["ab12cd"]) == 0
+    assert "32 strokes, 170 BPM" in capsys.readouterr().out
+    with closing(db.connect(library)) as conn:
+        conn.execute("PRAGMA user_version = 10")
+    before = library.read_bytes()
+    assert finder.main(["ab12cd"]) == 1
+    assert "from an older mph" in capsys.readouterr().err
+    assert library.read_bytes() == before

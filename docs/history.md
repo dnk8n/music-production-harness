@@ -951,6 +951,13 @@ three reasons:
 The stand-in fades as Renoise does since then. A take with a new trick in it is tried in real
 Renoise before its pull request, on a copy of Dean's library.
 
+**A test that opened the real library.** The whole check on Dean's Mac ran a new test that asks
+`scripts/break_strokes.py` for a sound that doesn't exist. The script opened the catalogue as a
+command does, and the tests' settings named no data folder, so what it opened was Dean's own
+library, and that upgraded it two versions past Dean's checkout. Nothing in it was lost, but
+the mph tools that Claude uses there refused to answer. The script only reads now, and every
+test has settings and a library of its own (REQ-ENG-03).
+
 Dean hasn't heard these takes yet. They were set by measurement: the break leads, 3 to 4 dB
 over the machine's kick, since the jungle takes' stars are for a break alone.
 

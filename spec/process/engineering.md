@@ -20,8 +20,9 @@ when the package outgrows a handful of modules.
 ### REQ-ENG-03: Side effects behind seams
 Processes, the filesystem outside `data_dir`, network and clocks are
 reached through injected interfaces (`Runner`, `Host`, ...). Unit tests never
-touch the real system, the home folder included, and run in a time zone of
-their own that isn't UTC. A program that `Runner` starts isn't told of the git
+touch the real system, the home folder and the library in it included, and run
+in a time zone of their own that isn't UTC. Each test has settings and a data
+folder of its own, which an mph that it starts reads too. A program that `Runner` starts isn't told of the git
 repository that mph itself was started from (`GIT_DIR` and the rest that a hook
 is given), so a git of mph's works where mph says.
 - **Why:** tests are fast and deterministic, and they run on Linux CI without
@@ -36,7 +37,9 @@ is given), so a git of mph's works where mph says.
   in this repo in its place (2026-12-23), as `mph cover` would have. Booth
   showed when a download was made in the machine's zone instead of its
   library's, and the cloud's machines are on UTC, so only the check on Dean's
-  Mac could tell (2026-12-30).
+  Mac could tell (2026-12-30). A test of a script that looks a sound up opened
+  Dean's own library in a mac-check, and so upgraded it past what the mph in
+  Dean's checkout can read (2027-01-02).
 - **Verify:** test
 
 ### REQ-ENG-04: Security baseline

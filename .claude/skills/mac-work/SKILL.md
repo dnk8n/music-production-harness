@@ -49,12 +49,20 @@ from the thread".
   from the worktree, then give Dean `cd /tmp/mph-<name> && uv run mph app
   --port 8770`. That Booth uses Dean's own library and keeps the ratings in
   it, beside any Booth from the checkout, which doesn't know a new project
-  yet. Don't do it for a branch that changes the catalogue's tables
-  (`src/mph/catalogue/db.py`), which the checkout has to read afterwards.
+  yet. Look at the library's version first.
+- **The library's version.** The first command of a newer branch that opens
+  Dean's catalogue upgrades it for good. An older checkout's Booth works on,
+  but its `mph mcp` refuses to answer. `sqlite3 "file:<catalogue.sqlite>?mode=ro"
+  "PRAGMA user_version"` says the library's version, and the number of
+  `MIGRATIONS` in `src/mph/catalogue/db.py` the branch's. Where the branch's is
+  higher, render on a copy of the catalogue, with an `MPH_CONFIG` whose
+  `data_dir` holds it, and then copy the finished render folders into Dean's
+  `renders/`: no path in them is absolute. Dean hears them once the checkout is
+  as new, which needs Dean's word; copy the catalogue to `backups/` before that.
 - The scripts take a ref and make their own temporary worktree:
   - `scripts/mac-check [REF]`: doctor, every pre-commit hook, then every test,
     those marked `tools` and `macos` too. Any skip fails it (REQ-ENG-08). It
-    takes about 15 minutes. Run it before merging anything that touches
+    takes 15 to 30 minutes. Run it before merging anything that touches
     renders, the Renoise bridge or the Keychain. If Dean merged before it
     ran, run it on `origin/main`. It runs Booth's browser tests in Google
     Chrome too (or Playwright's Chromium, which `uv run playwright install

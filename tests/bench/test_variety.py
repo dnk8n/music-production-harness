@@ -88,8 +88,8 @@ def test_a_take_without_a_phrase_of_drums_says_nothing() -> None:
 
 @pytest.mark.req("REQ-BEN-29")
 def test_deans_loved_tracks_change_and_the_take_that_didnt_move_is_one_bar() -> None:
-    """Dean, 2027-01-01, of the Jersey garage shuffle at 2 stars: "Don't repeat the same bar
-    over and over for a phrase, make some variation"."""
+    """Dean, 2027-01-01, of a version of the Jersey garage shuffle at 2 stars: "Don't repeat
+    the same bar over and over for a phrase, make some variation"."""
     loved = [score.load(name) for name in ("BM-RAVE-01", "BM-RAVE-02", "BM-ACL-05")]
     shuffle = score.load("BM-DRUM-02")
     assert measured(shuffle)["different_bars"] == 1.0

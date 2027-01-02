@@ -37,7 +37,8 @@ added to its sources, and what it fits to the part's styles and tags, since a
 kick that passed in a techno take and a garage one fits both. Whole scores go
 first, so a part a track and its excerpts share is named after the track. It
 writes only into the folder it is given (``parts/`` in the repo, or the
-user's first parts folder) and returns what it did.
+user's first parts folder) and returns what it did. ``rated_again`` gives the
+parts of that folder the stars their takes have now, where Dean changed them.
 """
 
 from __future__ import annotations
@@ -613,6 +614,28 @@ def backfill(takes: Iterable[Take], folder: Path) -> list[Done]:
             found = given_back(take, take.made, now)
         for made in found:
             done.append(_one(made, take, folder, by_body, taken))
+    return done
+
+
+def rated_again(conn: sqlite3.Connection | None, folder: Path) -> list[Done]:
+    """Each part in ``folder`` records the stars its takes have now. Dean may have heard
+    one again since and given it others, too few to pass among them (REQ-FBK-02)."""
+    rated: dict[str, list[Rating]] = {}
+    done = []
+    for part in [p for p in discover(root=folder).parts.values() if not p.own]:
+        now = []
+        for was in part.sources:
+            if was.benchmark not in rated:
+                rated[was.benchmark] = ratings.history(conn, was.benchmark)
+            stands = ratings.stood_on(was.score, rated[was.benchmark])
+            stars = was.stars if stands is None or stands.cleared else stands.stars
+            now.append(replace(was, stars=stars))
+            if stars != was.stars:
+                before = "unrated" if was.stars is None else was.stars
+                take = f"{was.benchmark} {was.variant}: {before} to {stars}"
+                done.append(Done(part.id, take, "changed the stars of"))
+        if tuple(now) != part.sources:
+            _save(replace(part, sources=tuple(now)), folder)
     return done
 
 

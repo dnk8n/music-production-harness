@@ -1,8 +1,8 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "break"
-styles = { acid-house = 0.2, afro-house = 0.2, breakbeat = 1.0, electro = 0.6 }
-why = "The break of BM-DRUM-09, Breakbeat chop (renoise)."
+styles = { acid-house = 0.2, afro-house = 0.2, breakbeat = 0.25, electro = 0.6 }
+why = "The break of BM-DRUM-09, Breakbeat chop (renoise). Eight slices a bar: heard beside the jungle chops it got 2 stars (Dean, 2027-01-01: \"I think we can do better with current capabilities\"), so breakbeat has chops of its own now. Quiet under other drums it is part of Acid clave."
 bpm = 130.0
 
 [[source]]
@@ -10,21 +10,21 @@ benchmark = "BM-DRUM-09"
 variant = "renoise"
 score = "5814b0d6302b5bc1"
 voice = "break"
-stars = 5
+stars = 2
 
 [[source]]
 benchmark = "BM-DRUM-09"
 variant = "supercollider"
 score = "49e4125affbd3224"
 voice = "break"
-stars = 5
+stars = 2
 
 [[source]]
 benchmark = "BM-DRUM-09"
 variant = "fresh-take"
 score = "2059f1eca771bc5f"
 voice = "break"
-stars = 5
+stars = 2
 
 [[source]]
 benchmark = "BM-ACL-05"

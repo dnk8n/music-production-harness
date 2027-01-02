@@ -1,0 +1,14 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "break"
+styles = { breakbeat = 1.0 }
+why = "A heavy break off pads: one kick and a snare, then two kicks that run to the third beat, and two more at the end of the second bar. The fourth bar turns it round, with two snares that fall."
+bpm = 130.0
+bars = 4
+swing = 0.55
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+chop = "1 . 2 . 3 . 4 . 2 6 1 . 7 . 8 . | 9 . 10 . 11 . 12 7 . 14 9 . 15 . 6 6 | 1 . 2 . 3 . 4 . 2 6 1 . 7 . 16 7 | 9 . 10 . 11 . 6 . 12 7 3 . 1 . 7 7"
+soft = ". . . . . . . . . 4 . . . . . . | . . . . . . . 9 . 4 . . . . 4 . | . . . . . . . . . 4 . . . . . 9 | . . . . . . . . . 9 . . . . 3 ."
+pitch = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . -2 -4"

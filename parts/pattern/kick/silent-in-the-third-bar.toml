@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "kick"
+styles = { breakbeat = 1.0 }
+why = "A drum machine's kick under a break: the first beat, and the last offbeat or the late third beat. It misses the whole third bar, so the fourth lands."
+bpm = 130.0
+bars = 4
+swing = 0.55
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "X . . . . . . . . . . . . . x . | X . . . . . . . . . X . . . . . | . . . . . . . . . . . . . . . . | X . . . . . . . . . X . . . x ."

@@ -83,6 +83,7 @@ up, add it to the spec, skill or doc it belongs to, and list it here.
 | Lean into syncopation, and into missed, double-tapped and fumbled notes, across the board (2026-12-12); medium syncopation, not the most | REQ-BEN-20, REQ-BEN-21, BM-DRUM-12, the `remix` skill |
 | Syncopation in every instrument, each class in its own way, from research (2026-12-12) | REQ-BEN-22, docs/research/syncopation-by-instrument.md, the `remix` skill |
 | Played and syncopated by default: a track's masters are rendered from its played parts, and a take as written is kept only as a reference (2026-12-12) | REQ-BEN-22, REQ-ASM-10 for tracks made from a brief, the `remix` skill |
+| A beat is a phrase, not a bar: "Don't repeat the same bar over and over for a phrase, make some variation". What makes the Jersey shuffle interesting is its "swing or groove or syncopation" (2027-01-01) | REQ-BEN-22, REQ-BEN-29, REQ-ASM-21, the `remix` and `new-track` skills |
 | A new track doesn't sound like one Dean already has: it uses mph's parts "completely differently" (2026-12-22) | REQ-ASM-12, examples/projects/acid-clave/README.md |
 | An example shows what mph can do: vocals, a voice or an instrument from Freesound, and effects and acid knobs that get "twisty" (2026-12-22) | examples/projects/acid-clave/README.md, REQ-BEN-24, REQ-MIX-06, REQ-ASM-13 |
 

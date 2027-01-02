@@ -129,9 +129,19 @@ def test_a_blend_of_two_styles_misses_nothing_either(style: str) -> None:
 @pytest.mark.req("REQ-PRT-06")
 @pytest.mark.req("REQ-ASM-09")
 def test_jersey_garage_swings_as_it_should() -> None:
-    """Dean, of a shuffle at 56%: "Not enough swing or groove or syncopation, which is what
-    makes the Jersey Shuffle interesting" (docs/research/forms-and-lines.md)."""
+    """Inside the 58 to 63% its makers give (docs/research/forms-and-lines.md)."""
     assert {two_lines(seed, **{"jersey-garage": 1.0}).swing for seed in SEEDS} == {0.62}
+
+
+@pytest.mark.req("REQ-PRT-06")
+@pytest.mark.req("REQ-PRT-03")
+def test_breakbeat_is_not_made_of_the_chop_that_lost_its_stars() -> None:
+    """Dean, 2027-01-01, of BM-DRUM-09's first takes, at 2 stars where they had 5: "I think
+    we can do better with current capabilities"."""
+    tracks = [two_lines(seed, breakbeat=1.0) for seed in SEEDS]
+    chops = {v.pattern.part.id for made in tracks for v in made.voices if v.role == "break"}
+    assert len(chops) > 1
+    assert "pattern/break/bm-drum-09" not in chops
 
 
 @pytest.mark.req("REQ-PRT-06")

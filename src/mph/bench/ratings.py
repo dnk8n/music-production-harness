@@ -189,14 +189,14 @@ def standing(
     one given on a ``main`` render (in ``legacy``) after this take was rendered,
     else an unresolved one that stood for the take's render before
     (REQ-FBK-06). A cleared rating of its own leaves the take to the others."""
-    if here := _stood_on(str(report["score_hash"]), found):
+    if here := stood_on(str(report["score_hash"]), found):
         return here
     rendered = str(report.get("rendered_at", ""))
     old = next((r for r in found if r.score_hash in legacy and r.created_at >= rendered), None)
     return old or _from_before(report, found)
 
 
-def _stood_on(score_hash: str, found: Sequence[Rating]) -> Rating | None:
+def stood_on(score_hash: str, found: Sequence[Rating]) -> Rating | None:
     """The rating given on one render that stands for it: the take's own, unless
     cleared, else the newest whole-benchmark one."""
     own = [r for r in found if r.score_hash == score_hash]
@@ -218,7 +218,7 @@ def _from_before(report: Mapping[str, Any], found: Sequence[Rating]) -> Rating |
     with only a cleared rating stood under the one before it, so it is passed over."""
     earlier = dict.fromkeys(r.score_hash for r in found if on_earlier_render(r, report))
     for score_hash in earlier:  # newest first
-        if stood := _stood_on(score_hash, found):
+        if stood := stood_on(score_hash, found):
             return stood if stood.state == UNRESOLVED else None
     return None
 

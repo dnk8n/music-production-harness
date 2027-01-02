@@ -788,10 +788,11 @@ Train keeps its `as-written` take.
   "on the half beat either side of the drum hit", leaving the snare room
   (Attack Magazine, 2013). Having heard the free remix's block both ways,
   Dean: "Out of those two, I prefer 'Played' ... in future we should opt
-  for syncopated" (2026-12-12). BM-DRUM-02, one bar of four to the floor under swung
-  sixteenths, had 4 and 5 stars in December and 2 when Dean heard it again: "Not enough swing or
-  groove or syncopation, which is what makes the Jersey Shuffle interesting. Don't repeat
-  the same bar over and over for a phrase, make some variation" (2027-01-01).
+  for syncopated" (2026-12-12). Dean's own version of BM-DRUM-02, one bar from start to end
+  under sixteen hats all as loud, got 2 stars though it swings by 75%, the most there is:
+  "Not enough swing or groove or syncopation, which is what makes the Jersey Shuffle
+  interesting. Don't repeat the same bar over and over for a phrase, make some variation"
+  (2027-01-01).
 - **Verify:** test (the free remix of Love Train: every part syncopates,
   none less than in remix 1, the kick least, with four to the floor in three
   bars of four, the clap on 2 and 4, the bass off beats 1 and 3 with its push
@@ -1077,14 +1078,16 @@ eight bars are different ones, as written (`different_bars`) and as chance plays
 this take (`different_bars_played`, REQ-BEN-20), and how many times in a row one bar is
 written at most (`same_bar_in_a_row`), each the mean over the phrases. A take with no
 whole phrase of drums has none of it. It is reported, not judged.
-- **Why:** Dean, 2027-01-01, of BM-DRUM-02 heard again, at 2 stars: "Don't repeat the
+- **Why:** Dean, 2027-01-01, of a version of BM-DRUM-02 at 2 stars: "Don't repeat the
   same bar over and over for a phrase, make some variation". An agent that writes a beat
-  doesn't hear it, so it has to see this. The number goes with what Dean last said of
-  takes: 7.8 and 5.5 different bars as written in the rave tracks, 7.0 in BM-DRUM-09's
-  jungle takes and 4.5 in Acid clave, at 5 stars each; 3.0 in BM-DRUM-11, at 3; 2.0 in
-  BM-DRUM-09's first takes and 1.0 in BM-DRUM-02, at 2. It isn't the whole of it:
-  BM-DRUM-12, at 5 stars, is one bar as written and eight as chance plays it, and a style
-  made of repetition, such as Detroit techno, needs fewer than jungle.
+  doesn't hear it, so it has to see this. The number goes with what Dean said of takes
+  that day: 7.8 and 5.5 different bars as written in the rave tracks and 7.0 in
+  BM-DRUM-09's jungle takes, at 5 stars each; 3.0 in BM-DRUM-11, at 3; 2.0 in
+  BM-DRUM-09's first takes and 1.0 in that version of BM-DRUM-02, at 2. It isn't the
+  whole of it: BM-DRUM-02 itself, one bar too, got 4 and 5 stars in December, before
+  there was more to hear it beside. BM-DRUM-12, at 5 stars, is one bar as written and
+  eight as chance plays it, and a style made of repetition, such as Detroit techno, needs
+  fewer than jungle.
 - **Verify:** test
 
 ## Drum patterns

@@ -67,10 +67,12 @@ notes stay the same: a filter, an echo, a singer, a drum.
 
 ## The Jersey shuffle
 
-Added on 2027-01-01, when Dean heard the Jersey garage shuffle (BM-DRUM-02) again and gave
-it 2 stars: "Not enough swing or groove or syncopation, which is what makes the Jersey
-Shuffle interesting. Don't repeat the same bar over and over for a phrase, make some
-variation". Four studies of the style's drums say what it lacked:
+Added on 2027-01-01, when Dean gave a Jersey garage shuffle 2 stars: "Not enough swing or
+groove or syncopation, which is what makes the Jersey Shuffle interesting. Don't repeat the
+same bar over and over for a phrase, make some variation". It was Dean's own version of
+BM-DRUM-02: one bar from start to end, its sixteen hats all as loud, and swung by 75%, the
+most mph does. So more swing wasn't what it lacked. Four studies of the style's drums say
+what was missing, there and in BM-DRUM-02:
 
 | | In the studies | In BM-DRUM-02 |
 |---|---|---|
@@ -80,12 +82,32 @@ variation". Four studies of the style's drums say what it lacked:
 | Hats | loud and soft in turn, "absolutely crucial to get the swing and groove of the beat just right" [31]; a closed one just ahead of the open one "to emphasise the swing" [34]; ghosts [33] | sixteen of one loudness |
 | Phrase | a second half of the bar that is busier than the first [34], and a turnaround [31] [34] | one bar, over and over |
 
-So the style has drums of its own now, each over four bars: a kick that pushes between the
-beats, soft snares round the claps, and two rows of hats that lean on the late sixteenth.
-The shuffle's own sixteen hats fit it a quarter as well as they did. It swings at 62%
-whatever its seed draws (REQ-ASM-09). And Detroit, electro, dub techno and Afro house had
-the same fault, one bar for a whole phrase, so in every style a drum of one bar turns where
-its phrase does (REQ-ASM-21).
+A late stroke is heard as late between softer ones: where every hat is as loud, swing only
+makes the row uneven. So the style has drums of its own now, each over four bars: a kick
+that pushes between the beats, soft snares round the claps, and two rows of hats that lean
+on the late sixteenth. The shuffle's own sixteen hats fit it a quarter as well as they did.
+It swings at 62% whatever its seed draws (REQ-ASM-09). And Detroit, electro, dub techno and
+Afro house had the same fault, one bar for a whole phrase, so in every style a drum of one
+bar turns where its phrase does (REQ-ASM-21).
+
+## Breakbeat's chops
+
+Added on 2027-01-02. The same evening Dean gave the first takes of the Breakbeat chop
+(BM-DRUM-09) 2 stars, and its jungle takes 5: "Given the Jungle results, I think we can do
+better with current capabilities". The first takes put a break's eight eighths in another
+order. Studies of breakbeat at 125 to 140 BPM [35] do more:
+
+| | In the studies |
+|---|---|
+| Kick | on the first beat and "fourth 8th-note" of a bar, and none in the third bar "to create some tension" [36]; a 909's under the break, on the first beat and the last offbeat [38]; two more at the end of a two-bar loop [40] |
+| Snare | ghost notes "to add more swing", softer than the main hits [36] |
+| Fills | a hit struck twice and a flam in the second bar [37]; the first beat and a half again from halfway between beats two and three, a last snare pitched down every four bars, and a roll into the next bar at -12, -9, -6 and -3 dB [41] |
+| Swing | none [36], 53% [37], 55 to 60% [38]. Stanton Warriors: "We spend a week on our drums! Tweaking all the nuances and make sure all those swings and rolls are there" [39] |
+| Layers | two breaks, one of them only its middle [37]; a machine's kick, for which the break's own are turned down [38] |
+
+So the style has two chops on sixteenths with soft snares between the loud ones, and a kick
+that misses the third bar. It swings at 55%. With free sounds it plays the live breaks of
+Dean's two rave tracks, cut to the same pads, where it had only mph's own drums.
 
 ## What mph does with it
 
@@ -176,3 +198,10 @@ three stars until Dean rates a track made from them (REQ-ASM-06).
 32. Attack Magazine, [Jersey garage](https://www.attackmagazine.com/technique/beat-dissected/jersey-garage/).
 33. Attack Magazine, [Garage shuffle](https://www.attackmagazine.com/technique/beat-dissected/garage-shuffle/).
 34. Attack Magazine, [Retro garage](https://www.attackmagazine.com/technique/beat-dissected/retro-garage/).
+35. Wikipedia, [Nu skool breaks](https://en.wikipedia.org/wiki/Nu_skool_breaks).
+36. Attack Magazine, [Bicep-style breakbeats](https://www.attackmagazine.com/technique/beat-dissected/bicep-style-breakbeats/).
+37. Attack Magazine, [Programming and layering sliced drum breaks for use in techno](https://www.attackmagazine.com/technique/tutorials/programming-and-layering-sliced-drum-breaks-for-use-in-techno/).
+38. Attack Magazine, [Breakbeat techno](https://www.attackmagazine.com/technique/beat-dissected/breakbeat-techno/).
+39. UKF, [Bosses #2: Stanton Warriors](https://ukf.com/read/bosses-2-stanton-warriors/).
+40. MusicRadar, [Beat building: how to make a Big Beat beat](https://musicradar.com/news/beat-building-how-to-build-a-big-beat-beat).
+41. Native Instruments, [How to make breakbeat music](https://blog.native-instruments.com/how-to-make-breakbeat-music/) (Tim Cant).

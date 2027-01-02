@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "break"
-styles = { jungle = 1.0 }
+styles = { breakbeat = 0.8, jungle = 1.0 }
 why = "A live funk beat with a ride cymbal, one microphone in a room: each hit cut to a pad and played again, tuned up four semitones."
 bpm = 160.0
 licence = "cc0"

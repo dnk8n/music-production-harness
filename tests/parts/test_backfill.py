@@ -105,6 +105,46 @@ def test_the_same_body_gains_the_take_instead_of_a_second_part(
 
 
 @pytest.mark.req("REQ-PRT-03")
+@pytest.mark.req("REQ-FBK-02")
+def test_a_take_rated_again_changes_the_stars_of_its_parts(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    """Dean took BM-DRUM-09's first takes from 5 stars to 2, and their parts still had 5."""
+    renders, conn = rated
+    digest = render(renders, conn, "BM-DRUM-01", "supercollider", 5)
+    render(renders, conn, "BM-SC-01", "supercollider", 3)  # the same kick
+    folder = tmp_path / "parts"
+    backfill.backfill(backfill.passed_takes(renders, conn), folder)
+    before = registry.discover(root=folder).parts
+    assert backfill.rated_again(conn, folder) == backfill.rated_again(None, folder) == []
+
+    def rate(stars: int, scope: str, score_hash: str) -> None:
+        conn.execute(
+            "INSERT INTO rating (benchmark, score_hash, scope, stars, notes, created_at, take, "
+            "via) VALUES ('BM-DRUM-01', ?, ?, ?, '', '2027-01-01T00:00:00Z', 'sc', 'page')",
+            (score_hash, scope, stars),
+        )
+
+    rate(1, "take", "f" * 16)  # another render's rating says nothing of this one
+    rate(4, "all", digest)  # nor does the whole benchmark's, beside the take's own
+    assert backfill.rated_again(conn, folder) == []
+    rate(2, "take", digest)
+    done = backfill.rated_again(conn, folder)
+    kick = registry.discover(root=folder).parts["pattern/kick/bm-drum-01"]
+    assert [(s.benchmark, s.stars) for s in kick.sources] == [("BM-DRUM-01", 2), ("BM-SC-01", 3)]
+    assert {d.take for d in done} == {"BM-DRUM-01 supercollider: 5 to 2"}
+    now = registry.discover(root=folder).parts
+    assert now.keys() == before.keys()  # a part that no longer passes stays, and counts for less
+    assert {p.digest for p in now.values()} == {p.digest for p in before.values()}
+    assert [t.benchmark for t in backfill.passed_takes(renders, conn)] == ["BM-SC-01"]
+    rate(0, "take", digest)  # cleared, so the whole benchmark's 4 stars stand again
+    assert {d.take for d in backfill.rated_again(conn, folder)} == {
+        "BM-DRUM-01 supercollider: 2 to 4"
+    }
+    assert backfill.rated_again(conn, folder) == []
+
+
+@pytest.mark.req("REQ-PRT-03")
 def test_where_two_parts_are_one_the_take_goes_to_the_one_dean_has_heard(
     tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
 ) -> None:

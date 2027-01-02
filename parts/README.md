@@ -96,6 +96,12 @@ track, so it is the one an assembled track gets unless its brief says
 otherwise. `mph assemble` adds the master's own stages, a mono low end, warmth,
 glue and a clipper, unless the mix sets them (REQ-ASM-11).
 
+Backfill also writes down the stars takes have now, where Dean rated one again. A part
+counts by its best take (REQ-ASM-03), so a pattern that gets 2 stars by itself can still
+have 5 from a track it is a small part of. When Dean's note is about one part, lower its fit
+to that style by hand, to a quarter of what it was, and say why in its `why`, as
+`pattern/chh/bm-drum-02` and `pattern/break/bm-drum-09` do. Then write what the note asks for.
+
 ## Styles that can be a whole track
 
 A brief of two lines, `level = 1` and one of these styles, makes a whole track
@@ -134,7 +140,7 @@ neighbouring style too, for less, so some seeds in `chicago-house` and
 Jungle and tech house are made of samples. mph's synths play all of it, but a brief in
 either is better off with `sounds = "free"`: a live break, a real piano and strings, a
 Juno's hoover, hands on a conga and a singer, each free to use, with whom to credit in
-its part. `mph projects fill` fetches them.
+its part. `mph projects fill` fetches them. Breakbeat plays the same two live breaks then.
 
 A blend of any two makes a whole track as well. It takes the form of one of them, the
 heavier more often, or now and then a close neighbour's, and with it who plays: a 303

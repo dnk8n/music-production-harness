@@ -793,19 +793,30 @@ while the last stroke still rang, was measured with that ring in it (REQ-BEN-01)
 
 **A phrase, not a bar.** The same evening Dean rated eighteen takes in Booth. The jungle
 takes of BM-DRUM-09 got 5 stars and the Tech house roller 3, so both gave their parts, 18
-of them new. The Jersey garage shuffle, one of mph's first patterns, which had 4 and 5
-stars in December, got 2: "Not enough swing or groove or syncopation, which is what makes
-the Jersey Shuffle interesting. Don't repeat the same bar over and over for a phrase, make
-some variation". Held against that, the drums of briefs failed in five styles of fourteen.
-In a Detroit track 23 phrases of 30 were one bar eight times over, and in an electro track
-all 19, because most of the drums that passed first are one bar long, and playing by
-chance moves a few strokes of each bar alike. The two rave tracks turn in every fourth bar.
-So now a brief's drums do: the kick pushes, the clap picks up and then fills, the hats
-leave room, a hand fills in (REQ-ASM-21), and each report says how many different bars a
-phrase has (REQ-BEN-29). Jersey garage got drums of its own from four studies of them, and
-a track swings as its styles do, whatever its seed draws: 62% there, where it had been 53
-to 60 ([research/forms-and-lines.md](research/forms-and-lines.md)). A track from before all
-this keeps its drums and its swing (REQ-ASM-16): Acid clave comes out as Dean rated it.
+of them new. Dean's own version of the Jersey garage shuffle, one bar from start to end
+with the most swing mph has, got 2: "Not enough swing or groove or syncopation, which is
+what makes the Jersey Shuffle interesting. Don't repeat the same bar over and over for a
+phrase, make some variation". Held against that, the drums of briefs failed in five styles
+of fourteen. In a Detroit track 23 phrases of 30 were one bar eight times over, and in an
+electro track all 19, because most of the drums that passed first are one bar long, and
+playing by chance moves a few strokes of each bar alike. The two rave tracks turn in every
+fourth bar. So now a brief's drums do: the kick pushes, the clap picks up and then fills,
+the hats leave room, a hand fills in (REQ-ASM-21), and each report says how many different
+bars a phrase has (REQ-BEN-29). Jersey garage got drums of its own from four studies of
+them, and a track swings as its styles do, whatever its seed draws: 62% there, where it had
+been 53 to 60 ([research/forms-and-lines.md](research/forms-and-lines.md)). A track from
+before all this keeps its drums and its swing (REQ-ASM-16): Acid clave comes out as Dean
+rated it.
+
+**Stars taken back.** BM-DRUM-09's first takes had 5 stars in December, and got 2 beside
+the jungle ones: "I think we can do better with current capabilities". Their chop was still
+the best-rated part for breakbeat, so six in ten of its tracks were built on it. Now
+`mph parts backfill` also writes down what takes are rated since (REQ-PRT-03). But the same
+chop, quiet under other drums, is part of Acid clave, whose 5 stars would have kept it in
+front. Which part a note is about takes reading it, so an agent lowers that part's fit by
+hand and says why in the part, as for the hats of the shuffle
+([parts/README.md](../parts/README.md)). Breakbeat has chops of its own now, from studies of
+the style ([research/forms-and-lines.md](research/forms-and-lines.md)).
 
 ## Outside the repo
 

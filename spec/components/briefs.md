@@ -238,15 +238,16 @@ gets an echo to throw them into. A pattern's meter is 4/4, as every score's is.
 - **Verify:** test
 
 ### REQ-PRT-03: A passed take becomes parts
-`mph parts backfill [project ...]` turns each passed take (3 stars or more,
-REQ-FBK-02) of the projects that are on into parts: each voice's pattern
-and sound, the take's mix, and a track's form. A part whose body is already
-there isn't written twice: the take is added to its sources, and where an agent wrote
-what Dean had heard already, to the sources of the one that has takes. It writes only
-under `parts/` or the user's parts folder, and says what it wrote. It runs
-where the ratings are, on Dean's Mac (REQ-PRC-06), and its parts reach the
-repo by a pull request like any other change. `--own` writes into the
-first of `[parts].folders` instead.
+`mph parts backfill [project ...]` turns each passed take (3 stars or more, REQ-FBK-02) of
+the projects that are on into parts: each voice's pattern and sound, the take's mix, and a
+track's form. A part whose body is already there isn't written twice: the take is added to
+its sources, and where an agent wrote what Dean had heard already, to the sources of the
+one that has takes. Dean may have rated a take otherwise since, so each part also gets the
+stars its takes have now (REQ-FBK-02), whichever projects were asked for. A part stays when
+its take no longer passes, with the stars it has. Backfill writes only under `parts/` or
+the user's parts folder, and says what it wrote. It runs where the ratings are, on Dean's
+Mac (REQ-PRC-06), and its parts reach the repo by a pull request like any other change.
+`--own` writes into the first of `[parts].folders` instead.
 
 A take's variant is applied first, so each part is what Dean heard: its
 changes to the voices, sidechain and master, a plug-in only in the Renoise
@@ -309,7 +310,9 @@ where it stood.
   and a mix for nobody else; with them they give 99, and a form and a mix that any
   jungle track can use (2027-01-01). A new track has one voice for a role: of the three
   layers that are the chord of BM-RAVE-01 it plays one, which was 8 dB too quiet, and its
-  one bass was as loud in the breakdown as after it, where Dean's track has two.
+  one bass was as loud in the breakdown as after it, where Dean's track has two. Most who
+  use the parts have no catalogue, so the stars a part records are all they see. On
+  2027-01-01 BM-DRUM-09's first takes went from 5 stars to 2 and their parts still said 5.
 - **Verify:** test
 
 ### REQ-PRT-04: Parts declare their knobs
@@ -624,9 +627,8 @@ one:
   second stroke came in 13% too loud over the end of the first (2026-12-27). A track's
   swing was that of the patterns its seed drew, so a brief for Jersey garage gave
   anything from 53% to 60%, where the style's own makers say 58 to 63 and up to 65
-  (docs/research/forms-and-lines.md). Dean, of the Jersey garage shuffle at 58%, heard
-  again at 2 stars: "Not enough swing or groove or syncopation, which is what makes the
-  Jersey Shuffle interesting" (2027-01-01).
+  (docs/research/forms-and-lines.md), and swing is, in Dean's words, part of "what makes
+  the Jersey Shuffle interesting" (2027-01-01).
 - **Verify:** test
 
 ### REQ-ASM-10: An assembled track is played
@@ -982,17 +984,17 @@ The other bars play as they were written, and a phrase starts with its section
 - what keeps time over the others: shakers, rides, open hats, bells and claves;
 - a pattern the brief pins, every one with `played = false`, and one the track had before
   mph did this (REQ-ASM-16).
-- **Why:** Dean, 2027-01-01, of the Jersey garage shuffle heard again, at 2 stars: "Don't
-  repeat the same bar over and over for a phrase, make some variation". Most of the drums
-  that passed first are one bar each, and a brief's track was made of them: in one of
-  Detroit techno, 23 phrases of 30 were one bar eight times over, and in one of electro,
-  all 19. The two rave tracks, which Dean gave 5 stars, have 7.8 and 5.5 different bars in
-  eight (REQ-BEN-29): BM-RAVE-02 turns its kick and its clap in just these ways in every
-  fourth bar, and BM-RAVE-01 its snare in the fourth and more in the eighth. Playing by
-  chance (REQ-ASM-10) moves a few strokes of every bar alike, so it says nothing of where
-  a phrase ends. The kick turns alike both times: it is the pulse, and one that comes round
-  every four bars is one voice in more sections, which the sidechain needs, as it follows
-  one (REQ-ASM-11).
+- **Why:** Dean, 2027-01-01, of a Jersey garage shuffle at 2 stars, one bar from start to
+  end: "Don't repeat the same bar over and over for a phrase, make some variation". Most of
+  the drums that passed first are one bar each, and a brief's track was made of them: in
+  one of Detroit techno, 23 phrases of 30 were one bar eight times over, and in one of
+  electro, all 19. The two rave tracks, which Dean gave 5 stars, have 7.8 and 5.5 different
+  bars in eight (REQ-BEN-29): BM-RAVE-02 turns its kick and its clap in just these ways in
+  every fourth bar, and BM-RAVE-01 its snare in the fourth and more in the eighth. Playing
+  by chance (REQ-ASM-10) moves a few strokes of every bar alike, so it says nothing of
+  where a phrase ends. The kick turns alike both times: it is the pulse, and one that comes
+  round every four bars is one voice in more sections, which the sidechain needs, as it
+  follows one (REQ-ASM-11).
 - **Verify:** test (in the first tracks of every style, and of every two blended, no beat
   plays one bar more than three times in a row), listen
 

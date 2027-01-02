@@ -10,7 +10,7 @@ benchmark = "BM-DRUM-09"
 variant = "renoise"
 score = "5814b0d6302b5bc1"
 voice = "break"
-stars = 5
+stars = 2
 
 
 [body.sound]

@@ -8,10 +8,12 @@ from __future__ import annotations
 import re
 import threading
 import zipfile
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from mph import m3u
 from mph.app.demo_release import PULL
 from mph.bench import ratings
 from tests.app import browser
@@ -167,11 +169,12 @@ def test_compare_takes(page: Page, served: Served) -> None:
     expect(panel.get_by_role("form", name="Rate renoise")).to_be_visible()
     expect(panel.get_by_text("Your ratings so far (1)")).to_be_visible()
     hear_its_sounds(page, served, panel)
+    render_its_stems(page)
 
 
 def hear_its_sounds(page: Page, served: Served, panel: Locator) -> None:
-    """REQ-UX-03's step 4 for the renoise take's sounds: each plays alone and
-    as its part, and one that isn't on disk says how to get it back."""
+    """REQ-UX-03's steps 4 and 5 for the renoise take's sounds: each plays alone
+    and as its part, and one that isn't on disk is off and says so."""
     panel.get_by_text("Sounds used (4)").click()
     sounds = panel.get_by_role("region", name="Sounds used in renoise")
     expect(sounds.get_by_role("rowheader")).to_have_text(["kick", "clap", "chh", "ohh"])
@@ -181,26 +184,41 @@ def hear_its_sounds(page: Page, served: Served, panel: Locator) -> None:
     # render kept it.
     sounds.get_by_role("button", name="Play the ohh sound on its own").click()
     assert str(playing(page)["src"]).endswith("/sounds/ohh.wav")
-    # A part that isn't on disk is off, tied to the command that makes it
-    # again, and coming back to Booth turns it on once it is there.
+    # A part that isn't on disk is off, tied to the note that says so, and
+    # coming back to Booth turns it on once it is there.
     clap = served.render_file("BM-DEMO-01", "renoise", "stems/clap.wav")
     made = clap.read_bytes()
     clap.unlink()
     page.reload()
     off = sounds.get_by_role("button", name="The clap part of renoise isn't on disk now")
-    said = (
-        "A part isn't on disk now. Render the take again to make it:"
-        " mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender"
-    )
+    said = "A part isn't on disk now."
     expect(off).to_have_attribute("aria-disabled", "true")
     expect(off).to_have_accessible_description(said)
+    off.evaluate("button => button.scrollIntoView({block: 'center'})")  # clear of the player
     off.click(force=True)  # aria-disabled, so it can still be found, and says why
     expect(page.get_by_role("status")).to_have_text(said)
     assert playing(page)["src"] == ""  # it played nothing
+    expect(panel.get_by_role("button", name="Render stems again")).to_be_visible()
     clap.write_bytes(made)
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     expect(sounds.get_by_role("button", name="Play the clap part of renoise")).to_be_visible()
     expect(panel.get_by_text("isn't on disk now")).to_have_count(0)
+
+
+def render_its_stems(page: Page) -> None:
+    """REQ-UX-03's step 6: a trial is its master alone until its stems are rendered."""
+    page.goto("/benchmarks/BM-DEMO-02?take=supercollider")
+    panel = page.get_by_role("region", name=re.compile(r"^supercollider"))
+    sounds = panel.get_by_role("region", name="Sounds used in supercollider")  # still open
+    expect(sounds.get_by_role("button", name="Play the kick sound on its own")).to_be_visible()
+    expect(sounds.get_by_role("button", name=re.compile("part"))).to_have_count(0)
+    expect(panel.get_by_text("This is a trial: its master alone.")).to_be_visible()
+    panel.get_by_role("button", name="Render stems").click()
+    done = "The stems of BM-DEMO-02, supercollider are rendered"
+    expect(page.get_by_role("status")).to_have_text(done)
+    sounds.get_by_role("button", name="Play the kick part of supercollider").click()
+    assert "/stems/kick.wav" in str(playing(page)["src"])
+    expect(panel.get_by_role("button", name=re.compile("Render stems"))).to_have_count(0)
 
 
 @pytest.mark.req("REQ-UX-04")
@@ -347,8 +365,8 @@ def beside(page: Page, name: str) -> Locator:
     return page.locator(".field").filter(has=field(page, name))
 
 
-def press(page: Page, name: str) -> None:
-    page.get_by_role("button", name=name, exact=True).click()
+def press(where: Page | Locator, name: str) -> None:
+    where.get_by_role("button", name=name, exact=True).click()
 
 
 def looked_over(page: Page) -> None:
@@ -398,7 +416,7 @@ def covered(page: Page) -> None:
 
 
 def written(page: Page) -> str:
-    """Steps 5 and 6. Returns the text for its page as it is left."""
+    """Steps 5 to 7. Returns the text for its page as it is left."""
     # 5. "On Bandcamp" holds mph's text, to change or to go back to, its tags and credits.
     page.get_by_label("Tags").fill("house, demo")
     page.get_by_label("Credits").fill("Mastered by nobody")
@@ -411,22 +429,49 @@ def written(page: Page) -> str:
     page.get_by_role("button", name="Go back to mph").click()
     expect(text).not_to_have_value(re.compile("Thank you"))
     text.fill(mine)
-    # 6. "What to export" says which version, with its stems or without, and where to.
+    # 6. "What to export" says which version.
     expect(page.get_by_role("radio", name=re.compile("^mph.s own render"))).to_be_checked()
-    page.get_by_label("With its stems").uncheck()
+    # 7. "What goes into the bundle" has a row for everything that the release can hold. What
+    #    is private starts excluded, and so do the stems.
+    table = page.get_by_role("table", name="What goes into the bundle")
+    for group, count in (
+        ("The track", "4 of 4"),
+        ("What made it", "4 of 5"),
+        ("Stems", "0 of 4"),
+        ("Recordings", "0 of 4"),
+    ):
+        summary = table.locator("summary").filter(has_text=re.compile(f"^{group}"))
+        expect(summary).to_contain_text(f"{count} in the bundle")
+    row = table.get_by_role("row", name=re.compile("^demo hat open, 0 to 0.2 s from Demo Kit"))
+    expect(row).to_contain_text("plays Open hats (ohh) · own recording")
+    press(page, "All but private: Stems")
+    expect(page.get_by_role("status")).to_have_text(re.compile("^Stems 1 of 4 in the bundle"))
+    page.get_by_role("radio", name="In the bundle: the stem of Open hats (ohh)").check()
+    #    Something private goes in on the user's word alone.
+    allow = page.locator("[data-allow]")
+    expect(allow).to_contain_text("These are private, and you are putting them in:")
+    expect(allow.get_by_role("listitem").filter(visible=True)).to_have_text(
+        ["the stem of Open hats (ohh)"]
+    )
+    # 8. "Save it in" says into which folder.
     press(page, "Choose: Save it in")
     expect(field(page, "Save it in")).to_have_value("~/Music")
     return mine
 
 
 def finalized(page: Page, served: Served) -> None:
-    """Step 7: a field that can't be used is named beside it, and nothing starts. While it
+    """Step 8: a field that can't be used is named beside it, and nothing starts. While it
     runs the page says what mph is doing, also after it is closed and opened again."""
     field(page, "Save it in").fill("Music")
     press(page, "Finalize")
     expect(field(page, "Save it in")).to_be_focused()
     expect(beside(page, "Save it in")).to_contain_text("Write a whole path")
     field(page, "Save it in").fill("~/Music")
+    allowed = page.get_by_role("checkbox", name=re.compile("^I am allowed to pass on"))
+    press(page, "Finalize")
+    expect(allowed).to_be_focused()
+    expect(page.get_by_role("alert")).to_contain_text("Say that you may pass on what is private")
+    allowed.check()
     tools, go = served.library.runner.tools, threading.Semaphore(0)
     assert tools is not None
     tools.pace = lambda: go.acquire(timeout=20)
@@ -446,15 +491,20 @@ def finalized(page: Page, served: Served) -> None:
 @pytest.mark.req("REQ-REL-01")
 @pytest.mark.req("REQ-REL-05")
 @pytest.mark.req("REQ-REL-07")
+@pytest.mark.req("REQ-REL-11")
+@pytest.mark.req("REQ-REL-12")
+@pytest.mark.req("REQ-REL-13")
 def test_finalize_a_track(page: Page, served: Served) -> None:
     looked_over(page)
     covered(page)
     mine = written(page)
     finalized(page, served)
-    # 8. It says where the zip is and what a player would refuse, has the texts to copy, and
-    #    the pull request to Setart.
+    # 9. It says where the zip is and what a player would refuse, has the texts to copy and the
+    #    pull request to Setart, and lists what isn't in the bundle with where that is.
     done, status = page.get_by_role("region", name="The finished track"), page.get_by_role("status")
     expect(done).to_contain_text("Night rain (Club master).zip is in ~/Music")
+    expect(done).to_contain_text(re.compile("In it because you said, on .*: the stem of Open hats"))
+    expect(done).to_contain_text("4 recordings, 2 stems and 1 song. This list is for you alone")
     expect(done).to_contain_text("Every CDJ since the first CDJ-2000 can play it.")
     expect(done.get_by_role("link", name=PULL)).to_be_visible()
     browser.may_copy(page, served.url)
@@ -468,17 +518,29 @@ def test_finalize_a_track(page: Page, served: Served) -> None:
         assert browser.copied(page) == words
     press(page, "Show in Finder")
     expect(status).to_have_text("Showing Night rain (Club master).zip in the Finder.")
+    left_out = done.get_by_role("table", name="Excluded from the bundle")
+    expect(left_out.get_by_role("row")).to_have_count(1 + 3 + 7)  # with its heads and its groups
+    for name in ("Copy: where demo clap from Demo Kit is", "Show in Finder: Kick"):
+        expect(left_out.get_by_role("button", name=name)).to_be_visible()
+    playlist = done.get_by_role("link", name="Download the playlist").get_attribute("href") or ""
+    listed = m3u.files(page.request.get(playlist).text())
+    assert len(listed) == 6 and all(Path(file).is_file() for file in listed)
     made = served.library.home / "Music" / "Night rain (Club master).zip"
     with zipfile.ZipFile(made) as packed:
         inside = {name.partition("/")[2] for name in packed.namelist()}
         assert packed.read("Night rain (Club master)/Bandcamp.md").decode().strip() == mine
     assert {"Night rain (Club master).aiff", "Bandcamp.md", "Cover.jpg", "README.md"} <= inside
-    assert not [name for name in inside if name.startswith("stems/")]
+    assert {name for name in inside if name.startswith("stems/")} == {
+        "stems/chh.wav",
+        "stems/ohh.wav",
+    }
+    assert not {name for name in inside if name.startswith("samples/")}
 
 
 # --- the sound views (REQ-UX-11 to REQ-UX-14) -------------------------------------------
 
 STEM = "0 to 0.484 s of the drums of The Made-Ups - Demo song.wav"
+CUT = "0 to 0.2 s of demo hat open.wav"
 
 
 def found_list(page: Page, name: str = "Sounds found") -> Locator:
@@ -645,7 +707,7 @@ def test_trace_a_sound(page: Page) -> None:
     labels = page.get_by_role("region", name="Labels", exact=True)
     expect(labels.get_by_role("row", name=re.compile("^Role kick its folders"))).to_be_visible()
     expect(page.get_by_role("region", name="Licence", exact=True)).to_contain_text(
-        "free to share made here"
+        "free to share your own recording"
     )
     takes = page.get_by_role("region", name="Takes that played it", exact=True)
     expect(takes).to_contain_text("4 renders of 4 takes played it.")
@@ -688,6 +750,30 @@ def test_trace_a_sound(page: Page) -> None:
     page.goto("/sounds?q=shaker")
     page.get_by_role("link", name="demo shaker.wav").click()
     expect(page.locator("#main .found > .gone")).to_contain_text("mph catalogue scan")
+    shared(page)
+
+
+def shared(page: Page) -> None:
+    """Step 4: one that was edited in mph can be marked there as the user's to share, once
+    they agree to the terms, or have its mark taken back."""
+    page.goto("/made")
+    page.get_by_role("link", name=CUT).click()
+    licence = page.get_by_role("region", name="Licence", exact=True)
+    expect(licence).to_contain_text("the licence of what mph made it from: demo hat open.wav")
+    licence.get_by_text("Mine to share").click()
+    expect(licence).to_contain_text("passing it on by itself breaks no copyright and no licence")
+    press(page, "I agree")
+    expect(licence).to_contain_text("Yours to share since")
+    expect(page.get_by_role("status")).to_have_text(f"Yours to share: {CUT}.")
+    page.goto("/benchmarks/BM-DEMOT-05/finalize?take=renoise")  # the track that plays it
+    row = page.get_by_role("table", name="What goes into the bundle").get_by_role("row")
+    cut = row.filter(has=page.get_by_role("radio", name="In the bundle: demo hat open, 0 to 0.2 s"))
+    expect(cut.get_by_role("radio", name=re.compile("^In the bundle"))).to_be_checked()
+    expect(cut).not_to_contain_text("private")
+    page.go_back()
+    press(page, f"Take it back: {CUT}")
+    expect(licence).to_contain_text("Mine to share")
+    expect(page.get_by_role("status")).to_have_text(f"Not yours to share any more: {CUT}.")
 
 
 @pytest.mark.req("REQ-UX-14")
@@ -700,9 +786,10 @@ def test_see_what_mph_made(page: Page) -> None:
     page.get_by_role("link", name="Made by mph").click()
     expect(page).to_have_title("Made by mph · Booth")
     rows = found_list(page, "Sounds mph made")
-    expect(rows).to_have_count(6)
+    expect(rows).to_have_count(7)
     expect(rows.locator(".name")).to_have_text(
         [
+            CUT,
             "0 to 0.968 s of demo groove 124.wav",
             STEM,
             "The vocals of The Made-Ups - Demo song.wav",
@@ -711,11 +798,11 @@ def test_see_what_mph_made(page: Page) -> None:
             "The drums of The Made-Ups - Demo song.wav",
         ]
     )
-    beat = rows.nth(1)
+    beat = rows.nth(2)
     expect(beat.locator("code")).to_have_text("trim(start=0, end=0.484)")
     expect(beat).to_contain_text("Made from The drums of The Made-Ups - Demo song.wav")
     expect(beat).to_contain_text("0.48 s · made 17 Dec 2026, 16:05 · kept in demo-picks")
-    expect(rows.nth(5).locator("code")).to_have_text("stems(model=htdemucs_ft, part=drums)")
+    expect(rows.nth(6).locator("code")).to_have_text("stems(model=htdemucs_ft, part=drums)")
     beat.get_by_role("button", name=f"Play {STEM}").click()
     expect(page.get_by_role("region", name="Player").get_by_role("link")).to_have_text(STEM)
     beat.get_by_role("link", name=STEM).click()
@@ -723,7 +810,7 @@ def test_see_what_mph_made(page: Page) -> None:
     page.go_back()
     # 2. One that isn't on disk, because the cache was emptied and no stash keeps it,
     #    says so, its play button off, with `mph catalogue refresh`.
-    vocals = rows.nth(2)
+    vocals = rows.nth(3)
     expect(vocals.get_by_role("button", name=re.compile("^Play "))).to_have_attribute(
         "aria-disabled", "true"
     )

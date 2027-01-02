@@ -8,27 +8,26 @@ Every fact comes from the functions the CLI and the query channel use
 (REQ-QRY-03): hits and why they matched from ``mph.catalogue.search``, a sound from
 the ``sound`` answer (``mph.query.answers``), worded as ``mph catalogue sound``
 words it (``mph.query.sound_words``), its licence as a render records it
-(``mph.bench.kit``), and lineage and what mph made from ``mph.catalogue.provenance``.
-What is left here is choosing and wording for a page.
+(``mph.bench.kit``) and what that allows as a release goes by it
+(``mph.bench.credits``), and lineage and what mph made from
+``mph.catalogue.provenance``. What is left here is choosing and wording for a page.
 """
 
 from __future__ import annotations
 
-import json
 import math
 import re
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import tzinfo
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlencode
 
 from mph.app import views
 from mph.app.views import Badge, Crumb, Frame, Gone, Library, Paging, Playable
-from mph.bench import kit
-from mph.catalogue import provenance, search
+from mph.bench import credits, kit
+from mph.catalogue import provenance, search, shares
 from mph.query import answers, sound_words
 
 SECTION = "sounds"
@@ -73,7 +72,7 @@ LABELS = {  # a label's name, in words
     "track": "Track",
 }
 LICENCES = {  # a licence's short name (REQ-CAT-07), in words
-    kit.OWN: "made here",
+    kit.OWN: "your own recording",
     "cc0": "CC0: free to use",
     "public-domain": "in the public domain",
     "cc-by": "CC BY: free to use, with credit",
@@ -91,8 +90,12 @@ REASON = re.compile(  # one of search's reasons: "bass (folder 0.5)", "124 BPM (
     rf"(?P<what>.+) \((?P<origin>{'|'.join(ORIGINS)})(?: (?P<sure>[0-9.]+))?\)"
 )
 KEY = re.compile(r"\b([A-G][#b]?):(major|minor)\b")  # "A:minor", as search writes a key
-FREE = Badge("ok", "free to share", "A track that plays it may be published")
-NOT_FREE = Badge("mid", "not free to share", "A track that plays it stays yours alone")
+# What a licence allows (REQ-REL-03, REQ-MST-04).
+FREE = Badge("ok", "free to share", "A track that plays it may be released")
+IN_A_TRACK = Badge(
+    "ok", "fine in a track", "A track that plays it may be released, but not the sound by itself"
+)
+NOT_RELEASED = Badge("mid", "not for a release", "Its licence doesn't allow a release")
 
 
 def sound_href(digest: str) -> str:
@@ -150,16 +153,6 @@ def _hearing(
 # --- what a sound is called -------------------------------------------------------------
 
 
-def _did(kind: str, params: Mapping[str, Any]) -> str:
-    """What a recipe took of a sound, to be read before "of" it: "0 to 0.48 s", "the drums"."""
-    if kind == "trim" and {"start", "end"} <= set(params):
-        return f"{float(params['start']):g} to {float(params['end']):g} s"
-    if kind == "stems" and "part" in params:
-        part = str(params["part"])
-        return "the other instruments" if part == "other" else f"the {part}"
-    return f"a {kind}"
-
-
 def _file_name(conn: sqlite3.Connection, digest: str) -> str:
     row = conn.execute(
         "SELECT f.rel_path FROM source_file f JOIN source s ON s.id = f.source_id "
@@ -172,30 +165,12 @@ def _file_name(conn: sqlite3.Connection, digest: str) -> str:
 def name_of(conn: sqlite3.Connection, digest: str) -> str:
     """A sound as a person calls it: its file's name, or what mph did to which file:
     "The drums of The Made-Ups - Demo song.wav"."""
-    steps: list[str] = []
-    seen = {digest}
-    while (made := _made_by(conn, digest)) is not None and made[2][0] not in seen:
-        kind, params, inputs = made
-        steps.append(_did(kind, params))
-        digest = inputs[0]
-        seen.add(digest)
-    file = _file_name(conn, digest) or digest[:12]
-    if not steps:
+    made = provenance.made(conn, digest)
+    file = _file_name(conn, made.began) or made.began[:12]
+    if not made.steps:
         return file  # as it is spelled on disk
-    named = " of ".join([*steps, file])
+    named = " of ".join([*made.steps, file])
     return named[:1].upper() + named[1:]
-
-
-def _made_by(conn: sqlite3.Connection, digest: str) -> tuple[str, dict[str, Any], list[str]] | None:
-    row = conn.execute(
-        "SELECT r.kind, r.params_json, d.inputs_json FROM derivation d "
-        "JOIN recipe r ON r.id = d.recipe_id WHERE d.output_hash = ?",
-        (digest,),
-    ).fetchone()
-    inputs = [str(one) for one in json.loads(row[2])] if row else []
-    if row is None or not inputs or digest in inputs:  # on record as made from itself
-        return None
-    return str(row[0]), dict(json.loads(row[1])), inputs
 
 
 # --- the search form (REQ-UX-11) --------------------------------------------------------
@@ -569,14 +544,23 @@ class Licence:
 
     short: str
     words: str
-    badge: Badge
+    badge: Badge  # what it allows
+    made_from: Crumb | None = None  # for one that mph made: the sound whose licence it has
     title: str = ""  # a download's own name for it
     creator: str = ""
     page: str = ""  # where it was fetched from
     terms: str = ""  # the licence's own page
     fetched: str = ""
     fetched_iso: str = ""
-    recording: Crumb | None = None  # a stem's: the recording whose licence it has
+
+
+@dataclass(frozen=True, slots=True)
+class Mark:
+    """Whether a sound that was edited in mph is the user's to share (REQ-CAT-13)."""
+
+    address: str  # where its button is sent
+    since: str = ""  # when they agreed to the terms, if they have
+    terms: str = shares.TERMS
 
 
 @dataclass(frozen=True, slots=True)
@@ -671,6 +655,7 @@ class SoundView:
     play: Playable | None
     gone: Gone | None
     licence: Licence
+    mark: Mark | None  # None for a sound as it was found, which can't have one
     files: tuple[FileRow, ...]
     labels: tuple[LabelRow, ...]
     measures: tuple[Measure, ...]
@@ -709,7 +694,7 @@ def sound_view(lib: Library, digest: str, page: int = 1) -> SoundView | None:
         used = answers.renders_using(lib.renders, digest)
         answer = answers.sound_answer(conn, lib.data_dir, digest, used)
         name = name_of(conn, digest)
-        licence = _licence(conn, answer, lib.tz)
+        licence = _licence(conn, lib, digest)
         lineage = _lineage(conn, lib, digest) if answer["made_from"] else None
         newest, made_cut = views.newest(provenance.made_from_it(conn, digest))
         made = tuple(_made_row(conn, lib, one) for one in newest)
@@ -728,6 +713,7 @@ def sound_view(lib: Library, digest: str, page: int = 1) -> SoundView | None:
         _playable(digest, name) if there else None,
         None if there else _gone(str(answer["origin"])),
         licence,
+        _mark(answer, lib, page) if lineage else None,
         _files(answer),
         _label_rows(answer["tags"]),
         _measures(answer["analysis"]),
@@ -743,24 +729,50 @@ def sound_view(lib: Library, digest: str, page: int = 1) -> SoundView | None:
     )
 
 
-def _licence(conn: sqlite3.Connection, answer: Mapping[str, Any], tz: tzinfo | None) -> Licence:
-    short = kit.licence_of(conn, str(answer["hash"]))
-    badge = FREE if kit.clear(short) else NOT_FREE
-    found = Licence(short, _licence_words(short), badge)
-    if fetched := answer["download"]:
-        return replace(
-            found,
-            title=str(fetched["title"] or ""),
-            creator=str(fetched["creator"] or ""),
-            page=str(fetched["page_url"] or ""),
-            terms=str(fetched["licence_url"] or ""),
-            fetched=views.when(str(fetched["fetched_at"]), tz),
-            fetched_iso=str(fetched["fetched_at"]),
-        )
-    if not answer["files"] and (made := _made_by(conn, str(answer["hash"]))) and made[0] == "stems":
-        recording = made[2][0]
-        return replace(found, recording=Crumb(name_of(conn, recording), sound_href(recording)))
-    return found
+def _allows(licence: str) -> Badge:
+    """What a licence allows: a sample pack's lets a track play its sounds, and not the
+    sounds go out by themselves."""
+    if kit.clear(licence):
+        return FREE
+    return IN_A_TRACK if licence in credits.MAY_BE_RELEASED else NOT_RELEASED
+
+
+def _licence(conn: sqlite3.Connection, lib: Library, digest: str) -> Licence:
+    short, whose = kit.licensed(conn, digest)
+    found = Licence(short, _licence_words(short), _allows(short))
+    if whose != digest:
+        found = replace(found, made_from=Crumb(name_of(conn, whose), sound_href(whose)))
+    fetched = answers.download(conn, whose)
+    if fetched is None:
+        return found
+    return replace(
+        found,
+        title=str(fetched["title"] or ""),
+        creator=str(fetched["creator"] or ""),
+        page=str(fetched["page_url"] or ""),
+        terms=str(fetched["licence_url"] or ""),
+        fetched=views.when(str(fetched["fetched_at"]), lib.tz),
+        fetched_iso=str(fetched["fetched_at"]),
+    )
+
+
+def _mark(answer: Mapping[str, Any], lib: Library, page: int) -> Mark:
+    since = answer["share"]["agreed_at"] if answer["share"] else ""
+    address = views.with_page(f"{sound_href(str(answer['hash']))}/share", page)
+    return Mark(address, views.when(since, lib.tz) if since else "")
+
+
+def mark(lib: Library, digest: str, *, mine: bool) -> str:
+    """Marks a sound that the user edited as theirs to share, once they have agreed to the
+    terms that stand above the button, or takes the mark back (REQ-CAT-13); what became of
+    it, in words. Raises ``ProvenanceError`` for a sound as it was found."""
+    with lib.connect() as conn:
+        if mine:
+            shares.agree(conn, digest)
+        else:
+            shares.take_back(conn, digest)
+        name = name_of(conn, digest)
+    return f"{'Yours to share' if mine else 'Not yours to share any more'}: {name}."
 
 
 def _files(answer: Mapping[str, Any]) -> tuple[FileRow, ...]:

@@ -10,9 +10,10 @@ import threading
 import pytest
 from playwright.sync_api import Browser, FilePayload, Locator, Page, Route, expect
 
-from mph import jpeg
+from mph import jpeg, m3u
 from mph.app.demo_release import picture
 from mph.bench import releases
+from mph.catalogue import shares
 from tests.app import browser
 from tests.app.browser import Console
 from tests.app.conftest import Served
@@ -22,6 +23,7 @@ pytestmark = [pytest.mark.browser, pytest.mark.req("REQ-UX-18")]
 TRACK = "BM-DEMOT-05"
 ADDRESS = f"/benchmarks/{TRACK}/finalize?take=renoise"
 SOON = 15_000  # ms: long work answers once a second
+HATS, KICK = "the stem of Hats (chh)", "the stem of Kick"  # one plays a synth, one a recording
 
 
 @pytest.fixture
@@ -39,6 +41,16 @@ def typed(served: Served) -> releases.Release:
 
 def field(page: Page, name: str) -> Locator:
     return page.get_by_label(name, exact=True)
+
+
+def pick(page: Page, thing: str, where: str = "In the bundle") -> Locator:
+    """The choice of a thing in the table of what goes into the bundle."""
+    return page.get_by_role("radio", name=f"{where}: {thing}", exact=True)
+
+
+def heading(page: Page, group: str) -> Locator:
+    """A heading of that table, which says how many of its things are in."""
+    return page.locator(".contents summary").filter(has_text=re.compile(f"^{group}"))
 
 
 def press(page: Page, name: str) -> None:
@@ -87,19 +99,24 @@ def test_what_is_filled_in_is_kept_until_it_is_saved_or_discarded(
     field(form, "Title").fill("Typed")
     field(form, "Key").select_option("A minor")
     form.get_by_label("No cover").check()
-    form.get_by_label("With its stems").uncheck()
+    pick(form, HATS).check()
+    pick(form, "master.wav", "Excluded").check()
     field(form, "Description").fill("All my own words")
     form.reload()
     expect(field(form, "Title")).to_have_value("Typed")
     expect(field(form, "Key")).to_have_value("A minor")
     expect(form.get_by_label("No cover")).to_be_checked()
-    expect(form.get_by_label("With its stems")).not_to_be_checked()
+    expect(pick(form, HATS)).to_be_checked()
+    expect(pick(form, "master.wav", "Excluded")).to_be_checked()
+    expect(heading(form, "What made it")).to_contain_text("3 of 5 in the bundle")
     expect(field(form, "Description")).to_have_value("All my own words")
     expect(unsaved).to_be_visible()
     press(form, discard)
     expect(field(form, "Title")).to_have_value("Demo track, the whole track")
     expect(form.get_by_label("No cover")).not_to_be_checked()
-    expect(form.get_by_label("With its stems")).to_be_checked()
+    expect(pick(form, HATS, "Excluded")).to_be_checked()
+    expect(pick(form, "master.wav")).to_be_checked()
+    expect(heading(form, "What made it")).to_contain_text("4 of 5 in the bundle")
     expect(unsaved).to_be_hidden()
     assert typed(served) == releases.Release()  # all of it was in the browser alone
     field(form, "Title").fill("Typed")
@@ -139,6 +156,24 @@ def test_enter_in_a_field_saves_and_does_no_more(form: Page, served: Served) -> 
     expect(said(form)).to_have_text("Saved.")
     assert typed(served).said["artist"] == "Somebody"
     assert served.library.runner.calls and not list(served.library.home.rglob("*.zip"))
+
+
+@pytest.mark.req("REQ-APP-10")
+@pytest.mark.req("REQ-APP-12")
+def test_what_held_a_button_that_is_gone_has_the_focus(form: Page) -> None:
+    """By keyboard alone, a changed text goes back to mph's, and Tab goes on from there."""
+    text = field(form, "Description")
+    before = text.input_value()
+    text.fill("All my own words")
+    press(form, "Save for later")
+    back = form.get_by_role("button", name="Go back to mph")
+    back.focus()
+    form.keyboard.press("Enter")
+    expect(back).to_have_count(0)
+    expect(text).to_have_value(before)
+    expect(form.get_by_role("region", name="On Bandcamp")).to_be_focused()
+    form.keyboard.press("Tab")
+    expect(text).to_be_focused()
 
 
 @pytest.mark.req("REQ-APP-13")
@@ -200,7 +235,8 @@ def test_covers_appear_while_the_user_types_and_picks(
     expect(form.get_by_label("Cover 0")).to_be_checked()
     held.release(10)
     expect(said(form)).to_have_text("The covers are drawn.", timeout=SOON)
-    expect(form.get_by_role("radio")).to_have_count(3 + 6 + 2)  # its kinds, and its versions
+    small = form.get_by_role("radiogroup", name="Pick a cover").get_by_role("radio")
+    expect(small).to_have_count(6)
     expect(title).to_have_value("Half a title")
     expect(title).to_be_focused()
     expect(form.get_by_label("Cover 0")).to_be_checked()
@@ -273,7 +309,119 @@ def test_what_is_chosen_shows_only_what_belongs_to_it(form: Page) -> None:
     expect(field(form, "Your finished file")).to_be_hidden()
     form.get_by_label("One I finished myself").check()
     expect(field(form, "Your finished file")).to_be_visible()
-    expect(form.get_by_label("With its stems")).to_be_hidden()
+    # What mph made of the take goes with mph's render, and what it came from with the other.
+    for group, shown in (("What it came from", True), ("What made it", False), ("Stems", False)):
+        expect(heading(form, group)).to_be_visible(visible=shown)
+    expect(heading(form, "Recordings")).to_be_visible()
+    row = form.get_by_role("row", name=re.compile("^Cover.jpg"))
+    expect(row).to_be_hidden()  # there is none
+    form.get_by_label("Use my own picture").check()
+    expect(row).to_be_visible()
+
+
+# --- what goes into the bundle -----------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-REL-11")
+@pytest.mark.req("REQ-REL-13")
+def test_the_table_counts_what_is_in_and_names_what_is_private(form: Page) -> None:
+    stems, recordings = heading(form, "Stems"), heading(form, "Recordings")
+    allow = form.locator("[data-allow]")
+    tick = allow.get_by_role("checkbox")
+    named = allow.get_by_role("listitem").filter(visible=True)
+    expect(stems).to_contain_text("0 of 4 in the bundle")
+    expect(allow).to_be_hidden()  # nothing in it is private
+    pick(form, HATS).check()
+    expect(stems).to_contain_text("1 of 4 in the bundle")
+    expect(allow).to_be_hidden()
+    pick(form, KICK).check()
+    expect(named).to_have_text([KICK])
+    expect(tick).not_to_be_checked()
+    expect(allow).to_contain_text(shares.WORD[:60])
+    tick.check()
+    pick(form, "demo kick").check()  # the word was for something else, so it is asked again
+    expect(named).to_have_text([KICK, "demo kick"])
+    expect(tick).not_to_be_checked()
+    tick.check()
+    pick(form, "master.wav", "Excluded").check()  # which isn't private, and changes nothing
+    expect(tick).to_be_checked()
+
+    press(form, "All: Stems")
+    expect(said(form)).to_have_text(re.compile("^Stems 4 of 4 in the bundle"))
+    expect(tick).not_to_be_checked()
+    expect(named).to_have_count(4)
+    press(form, "All but private: Stems")
+    expect(stems).to_contain_text("1 of 4 in the bundle")
+    press(form, "None: Recordings")
+    expect(recordings).to_contain_text("0 of 4 in the bundle")
+    expect(allow).to_be_hidden()
+    # A version of the user's own has no stems of mph's, and so nothing of theirs to confirm.
+    press(form, "All: Stems")
+    expect(allow).to_be_visible()
+    form.get_by_label("One I finished myself").check()
+    expect(allow).to_be_hidden()
+    form.get_by_role("radio", name=re.compile("^mph.s own render")).check()
+    expect(allow).to_be_visible()
+
+
+@pytest.mark.req("REQ-REL-13")
+def test_every_release_asks_for_the_word_again(form: Page, served: Served) -> None:
+    form.get_by_label("No cover").check()
+    pick(form, "demo kick").check()
+    tick = form.get_by_role("checkbox", name=re.compile("^I am allowed to pass on"))
+    press(form, "Finalize")
+    expect(tick).to_be_focused()  # it is what is missing, and nothing starts
+    expect(tick).to_have_accessible_description(re.compile("^Say that you may pass on what is"))
+    assert not list(served.library.home.rglob("*.zip"))
+    tick.check()
+    press(form, "Finalize")
+    expect(said(form)).to_have_text(re.compile(r"^Finalized: .*\.zip$"), timeout=SOON)
+    done = form.get_by_role("region", name="The finished track")
+    expect(done).to_contain_text(re.compile("In it because you said, on .*: demo kick\\."))
+    # What goes in is as it was, and the tick is gone, also from the browser's own notes.
+    for _ in range(2):
+        expect(pick(form, "demo kick")).to_be_checked()
+        expect(tick).not_to_be_checked()
+        form.reload()
+    tick.check()
+    form.reload()
+    expect(tick).not_to_be_checked()
+    with served.library.lib.connect() as conn:
+        assert [one.thing.name for one in shares.passed(conn)] == ["samples/kick/demo kick.wav"]
+
+
+@pytest.mark.req("REQ-REL-12")
+def test_what_was_left_out_can_be_copied_shown_and_played(form: Page, served: Served) -> None:
+    form.get_by_label("No cover").check()
+    press(form, "Finalize")
+    table = form.get_by_role("table", name="Excluded from the bundle")
+    expect(table).to_be_visible(timeout=SOON)
+    row = table.get_by_role("row", name=re.compile("^demo kick from Demo Kit"))
+    where = str(next(served.library.root.rglob("Demo Kit/demo kick.wav")))
+    browser.may_copy(form, served.url)
+    for name, words in (
+        ("demo kick from Demo Kit", "demo kick from Demo Kit"),
+        ("what demo kick from Demo Kit is", "plays Kick"),
+        ("the licence of demo kick from Demo Kit", "own recording"),
+        ("where demo kick from Demo Kit is", where),
+    ):
+        row.get_by_role("button", name=f"Copy: {name}", exact=True).click()
+        expect(said(form)).to_have_text(f"Copied: {words}")
+        assert browser.copied(form) == words
+    show = row.get_by_role("button", name="Show in Finder: demo kick from Demo Kit")
+    show.focus()
+    form.keyboard.press("Enter")
+    expect(said(form)).to_have_text("Showing demo kick.wav in the Finder.")
+    assert ("open", "-R", where) in served.library.runner.calls
+    expect(show).to_be_focused()
+    # The audio among it is a playlist to download, by a browser with no window to ask where.
+    form.evaluate("() => { delete window.showSaveFilePicker; }")
+    with form.expect_download() as started:
+        form.get_by_role("link", name="Download the playlist").click()
+    found = started.value
+    name = found.suggested_filename.replace("_", " ")  # some builds of WebKit write no spaces
+    assert name.endswith("(Club master), excluded.m3u8")
+    assert where in m3u.files(found.path().read_text("utf-8"))
 
 
 @pytest.mark.req("REQ-APP-13")

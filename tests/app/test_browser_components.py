@@ -6,6 +6,7 @@ benchmark's takes), through the roles and names a screen reader would use."""
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Callable
 
 import pytest
@@ -740,3 +741,54 @@ def test_a_section_stays_as_dean_left_it(page: Page) -> None:
     expect(ratings_so_far).not_to_have_attribute("open", "")
     page.reload()
     expect(ratings_so_far).not_to_have_attribute("open", "")
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-APP-12")
+@pytest.mark.req("REQ-APP-26")
+def test_a_take_can_be_heard_and_rated_while_its_stems_are_rendered(
+    page: Page, held: threading.Semaphore
+) -> None:
+    page.goto("/benchmarks/BM-DEMO-02?take=supercollider")
+    page.get_by_text("Sounds used (3)").click()
+    page.get_by_role("button", name="Render stems").click()
+    going = "Rendering the stems of BM-DEMO-02, supercollider"
+    expect(page.locator(".stems")).to_contain_text(f"Runs now: {going}")
+    expect(page.get_by_role("status")).to_have_text(f"{going}.")
+    page.get_by_role("button", name="Play supercollider").click()
+    notes = rating_form(page, "Rate supercollider").get_by_label("What you heard")
+    notes.fill("0:02 the hats")
+    expect(page.get_by_text("rendering, never rendered")).to_be_visible()
+    held.release()
+    done = "The stems of BM-DEMO-02, supercollider are rendered"
+    expect(page.get_by_role("status")).to_have_text(done)
+    sounds = page.get_by_role("region", name="Sounds used in supercollider")
+    expect(sounds.get_by_role("button", name="Play the kick part of supercollider")).to_be_visible()
+    expect(notes).to_be_focused()
+    expect(notes).to_have_value("0:02 the hats")
+    state = audio_state(page)
+    assert not state["paused"] and str(state["src"]).endswith("/BM-DEMO-02.wav")
+
+
+@pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-UX-08")
+@pytest.mark.req("REQ-APP-26")
+def test_a_pruned_take_whose_stems_are_rendered_can_be_heard_whole_and_in_parts(
+    page: Page, held: threading.Semaphore
+) -> None:
+    """It says how that goes where its own render would, and by its parts."""
+    page.goto("/benchmarks/BM-DEMO-02?take=renoise")
+    panel = page.get_by_role("region", name=re.compile(r"^renoise"))
+    panel.get_by_text("Sounds used (3)").click()
+    panel.get_by_role("button", name="Render stems again").click()
+    going = panel.locator(".rendering")
+    expect(going).to_have_count(2)
+    for part in going.all():
+        expect(part).to_contain_text("Runs now: Rendering the stems of BM-DEMO-02, renoise")
+        expect(part).to_contain_text("asked to (--force-rerender)")  # as it goes on
+    expect(panel.get_by_role("button", name=re.compile("^Render"))).to_have_count(0)
+    held.release()
+    expect(panel.get_by_role("button", name="Play renoise", exact=True)).to_be_enabled()
+    sounds = panel.get_by_role("region", name="Sounds used in renoise")
+    expect(sounds.get_by_role("button", name="Play the kick part of renoise")).to_be_visible()
+    expect(going).to_have_count(0)

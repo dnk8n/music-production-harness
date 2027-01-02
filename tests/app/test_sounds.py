@@ -4,12 +4,14 @@ sounds the header's search finds (REQ-APP-07), as plain data (REQ-APP-02)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 from mph.app import demo, demo_sounds, sounds, views
-from mph.bench import projects
+from mph.bench import credits, projects
+from mph.catalogue import provenance, shares
 
 pytestmark = pytest.mark.req("REQ-APP-23")
 
@@ -64,7 +66,7 @@ def test_with_nothing_asked_it_lists_every_sound_by_its_folder_and_name(
     assert names[:3] == ["rain on a tin roof.wav", "demo clap.wav", "demo hat open.wav"]
     assert len(names) == 10  # what the library has: mph's own sounds are on Made by mph
     bass = named(found, "demo bass 124 Am.wav")  # a file's name, spelled as it is on disk
-    assert (bass.folder, bass.licence, bass.why) == ("Demo Loops / Bass", "made here", "")
+    assert (bass.folder, bass.licence, bass.why) == ("Demo Loops / Bass", "your own recording", "")
     assert bass.labels == ("bass", "124 BPM", "A minor", "loop", "1.94 s", "-12.7 LUFS")
     assert bass.href == f"/sounds/{bass.digest}"
     assert bass.play is not None
@@ -267,14 +269,14 @@ def test_a_sounds_page_lays_out_everything_mph_knows_about_it(library: demo.Demo
     assert found.play is not None
     assert (found.licence.short, found.licence.words, found.licence.badge) == (
         "own",
-        "made here",
+        "your own recording",
         sounds.FREE,
     )
     (row,) = found.files
     assert (row.source, row.path, row.licence, row.there) == (
         "demo",
         demo_sounds.BASS,
-        "made here",
+        "your own recording",
         True,
     )
     labels = [(r.name, r.value, r.origin, r.sure) for r in found.labels]
@@ -318,14 +320,9 @@ def test_a_sound_mph_made_shows_its_lineage_with_a_play_button_on_every_step(
 
 
 @pytest.mark.req("REQ-UX-13")
-def test_a_stem_has_its_recordings_licence_and_lists_what_was_made_from_it(
-    library: demo.Demo,
-) -> None:
+def test_a_sounds_page_lists_what_mph_made_from_it(library: demo.Demo) -> None:
     made = library.sounds()
     drums = page_of(library, made.stems["drums"])
-    assert drums.licence.short == "own"
-    assert drums.licence.recording is not None
-    assert drums.licence.recording.href == f"/sounds/{made.song}"
     assert [row.digest for row in drums.made_from_it] == [made.beat]
     song = page_of(library, made.song)
     assert [row.name for row in song.made_from_it] == [  # the newest first
@@ -334,7 +331,81 @@ def test_a_stem_has_its_recordings_licence_and_lists_what_was_made_from_it(
         "The bass of The Made-Ups - Demo song.wav",
         "The drums of The Made-Ups - Demo song.wav",
     ]
-    assert song.licence.recording is None  # the recording itself
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-TRK-05")
+def test_a_sound_mph_made_has_the_licence_of_the_file_it_came_from(library: demo.Demo) -> None:
+    made = library.sounds()
+    assert page_of(library, made.song).licence.made_from is None  # the recording itself
+    for stem_or_trim in (made.stems["drums"], made.beat):  # the beat is a trim of the stem
+        licence = page_of(library, stem_or_trim).licence
+        assert (licence.short, licence.badge) == ("own", sounds.FREE)
+        assert licence.made_from is not None
+        assert (licence.made_from.label, licence.made_from.href) == (
+            "The Made-Ups - Demo song.wav",
+            f"/sounds/{made.song}",
+        )
+    with library.lib.connect() as conn, conn:  # the trim of the groove, as if of the rain
+        conn.execute(
+            "UPDATE derivation SET inputs_json = ? WHERE output_hash = ?",
+            (json.dumps([made.rain]), made.half),
+        )
+    licence = page_of(library, made.half).licence
+    assert (licence.short, licence.title, licence.creator) == (
+        "cc-by",
+        "Rain on a tin roof",
+        "A Made-Up Recordist",
+    )
+    assert licence.page.startswith("https://example.org/") and licence.terms
+    assert licence.made_from is not None and licence.made_from.label == "rain on a tin roof.wav"
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-REL-03")
+@pytest.mark.parametrize(
+    ("licence", "badge"),
+    [
+        ("own", sounds.FREE),
+        ("cc0", sounds.FREE),
+        ("cc-by", sounds.FREE),
+        ("commercial-pack", sounds.IN_A_TRACK),  # not by itself, but in a track that is released
+        ("cc-by-nc", sounds.NOT_RELEASED),
+        ("private", sounds.NOT_RELEASED),
+        ("unknown", sounds.NOT_RELEASED),
+    ],
+)
+def test_a_licence_says_what_it_allows_as_a_release_goes_by_it(
+    library: demo.Demo, licence: str, badge: views.Badge
+) -> None:
+    with library.lib.connect() as conn, conn:
+        conn.execute("UPDATE source SET licence = ? WHERE id = 'demo'", (licence,))
+    made = library.sounds()
+    assert page_of(library, made.groove).licence.badge == badge
+    assert page_of(library, made.half).licence.badge == badge  # and a trim of it
+    refused = credits.unreleasable([credits.Recording(("Drums",), "groove", licence=licence)])
+    assert bool(refused) == (badge == sounds.NOT_RELEASED)  # what Finalize says of it
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-CAT-13")
+def test_a_sound_edited_in_mph_can_be_marked_as_the_users_to_share(library: demo.Demo) -> None:
+    made = library.sounds()
+    before = page_of(library, made.beat).mark
+    assert before == sounds.Mark(f"/sounds/{made.beat}/share", "", shares.TERMS)
+    name = "0 to 0.484 s of the drums of The Made-Ups - Demo song.wav"
+    assert sounds.mark(library.lib, made.beat, mine=True) == f"Yours to share: {name}."
+    with library.lib.connect() as conn:
+        (agreed,) = shares.standing(conn).values()
+    marked = page_of(library, made.beat).mark
+    assert marked is not None and marked.since == views.when(agreed.agreed_at, library.lib.tz)
+    unmarked = page_of(library, made.stems["drums"]).mark  # what it was made from has none
+    assert unmarked is not None and unmarked.since == ""
+    assert sounds.mark(library.lib, made.beat, mine=False).startswith("Not yours to share any more")
+    assert page_of(library, made.beat).mark == before
+    assert page_of(library, made.groove).mark is None  # as it was found
+    with pytest.raises(provenance.ProvenanceError, match="is as it was found"):
+        sounds.mark(library.lib, made.groove, mine=True)
 
 
 @pytest.mark.req("REQ-UX-13")
@@ -440,13 +511,14 @@ def test_a_plain_file_name_keeps_its_spelling_and_mphs_steps_start_with_a_capita
 def test_made_by_mph_lists_every_sound_mph_made_newest_first(library: demo.Demo) -> None:
     made = library.sounds()
     found = sounds.made_view(library.lib)
-    assert found.said == "mph made 6 sounds." and found.paging is None
+    assert found.said == "mph made 7 sounds." and found.paging is None
     assert [row.digest for row in found.made] == [
+        made.cut,
         made.half,
         made.beat,
         *(made.stems[p] for p in ("vocals", "other", "bass", "drums")),
     ]
-    half, beat, vocals = found.made[:3]
+    half, beat, vocals = found.made[1:4]
     assert (half.recipe, half.length, half.when, half.stashes) == (
         "trim(start=0, end=0.968)",
         "0.97 s",

@@ -265,16 +265,21 @@ an artist the file says "Unknown Artist". Then:
 uv run mph deliver BM-<CODE>-05
 ```
 
-renders it once in full, stops if a check fails, and saves the take as a bundle in
-`~/Documents`: the finished AIFF, tagged for a DJ's player, its master and stems, the
-SuperCollider code that renders it without mph
-(`supercollider/`, REQ-BEN-23), or the Renoise song, the project and a
-README (REQ-FBK-09, REQ-MST-02). Tell them where it is, how loud it came out, what the
-genre research changed from mph's defaults, and how to listen, rate and
+takes the render they heard, stops if one of its checks failed, and saves it in
+`~/Documents` with what made it: the finished AIFF, tagged for a DJ's player, its
+master, the SuperCollider code that renders it without mph (`supercollider/`,
+REQ-BEN-23), or the Renoise song, the project and a README (REQ-FBK-09, REQ-MST-02).
+`--stems` adds each voice on its own, which takes longer. The recordings it plays are
+private, and so are their stems: they are left out, and mph lists where they are
+(REQ-REL-11, REQ-REL-12). Say so, and why. Tell them where it is, how loud it came out,
+what the genre research changed from mph's defaults, and how to listen, rate and
 ask for changes on the listening page. If they want to release it, open Booth at
 the track, `uv run mph app /benchmarks/BM-<CODE>-05`, where **Finalize** asks for its
 tags and a cover, writes the text for its Bandcamp page and makes one zip (REQ-UX-18).
-Offering a drawn cover to Setart is public, so that switch is theirs. Say once that
+Offering a drawn cover to Setart is public, so that switch is theirs. So is their word on
+what they may pass on: never mark a sound as theirs to share for them (REQ-CAT-13), nor
+confirm that something private may go into a release, with `--agree CODE` or in Booth
+(REQ-REL-13). Say once that
 Dean's example projects, the free remix of Love Train among them, are there whenever they
 want them: `examples = true` in the config.
 

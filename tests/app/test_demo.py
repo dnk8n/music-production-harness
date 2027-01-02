@@ -10,8 +10,9 @@ from pathlib import Path
 import pytest
 
 from mph.app import demo, demo_sounds, views
-from mph.bench import feedback, projects, score
+from mph.bench import feedback, projects, score, stems
 from mph.catalogue import provenance
+from mph.query import answers
 
 pytestmark = pytest.mark.req("REQ-APP-25")
 
@@ -44,6 +45,19 @@ def test_it_holds_every_kind_of_thing_the_views_show(tmp_path: Path) -> None:
     assert synths is not None
     assert all(feedback.kept(renders, synths, s) for s in feedback.made_sounds(synths))
     with made.lib.connect() as conn:
+        # A take with its stems, a trial, and one that has changed since (REQ-BEN-26).
+        found = {
+            take: stems.wanted(made.cfg, conn, benchmark_id, take, made.home)
+            for benchmark_id, take in (
+                ("BM-DEMO-01", "renoise"),
+                ("BM-DEMO-02", "supercollider"),
+                ("BM-DEMO-01", "synth-kit"),
+            )
+        }
+        trial, changed = found["supercollider"], found["synth-kit"]
+        assert found["renoise"] is None
+        assert trial is not None and trial.trial and not trial.changed
+        assert changed is not None and changed.changed and not changed.trial
         assert conn.execute("SELECT count(*) FROM asset").fetchone()[0] >= 5
         assert conn.execute("SELECT count(*) FROM rating").fetchone()[0] >= 3
         assert conn.execute("SELECT count(*) FROM idea").fetchone()[0] == 3
@@ -70,9 +84,8 @@ def test_it_holds_every_kind_of_sound_the_sound_views_show(tmp_path: Path) -> No
             "SELECT licence, creator FROM download WHERE asset_hash = ?", (sounds.rain,)
         ).fetchone()
         assert tuple(fetched) == ("cc-by", "A Made-Up Recordist")
-        assert {origin[d] for d in (sounds.beat, sounds.half, *sounds.stems.values())} == {
-            "derivative"
-        }
+        made_by_mph = (sounds.beat, sounds.half, sounds.cut, *sounds.stems.values())
+        assert {origin[d] for d in made_by_mph} == {"derivative"}
         assert set(sounds.stems) == set(demo_sounds.PARTS)
         assert not there(sounds.stems[demo_sounds.EMPTIED])  # emptied, and no stash keeps it
         assert all(there(d) for part, d in sounds.stems.items() if part != demo_sounds.EMPTIED)
@@ -89,6 +102,8 @@ def test_it_holds_every_kind_of_sound_the_sound_views_show(tmp_path: Path) -> No
         (song,) = stem.inputs
         assert beat.label.startswith("trim(") and stem.label.startswith("stems(")
         assert (song.digest, song.kind) == (sounds.song, "source")
+    track = answers.renders_using(made.lib.renders, sounds.cut)
+    assert [(played["benchmark"], played["voice"]) for played in track] == [("BM-DEMOT-05", "ohh")]
 
 
 def test_its_fake_tools_record_what_they_were_asked(tmp_path: Path) -> None:

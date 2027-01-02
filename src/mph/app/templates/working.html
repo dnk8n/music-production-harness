@@ -1,0 +1,4 @@
+{#- The part of a page that is asked for again every second while long work
+    goes on (REQ-APP-26). -#}
+{% import "components.html" as ui %}
+{% if cover is defined and cover %}{{ ui.covers(cover) }}{% else %}{{ ui.working(work) }}{% endif %}

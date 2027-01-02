@@ -14,11 +14,14 @@ import struct
 import wave
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 from mph import doctor
-from mph.app import health, renders, sounds, views, work
-from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small, Work
+from mph.app import finalize_contents, health, renders, sounds, views, work
+from mph.app.finalize import DRAWN, Cover, Field, Pull, Result, Small
+from mph.app.finalize_contents import LeftOut, Line, Table
 from mph.app.inbox import InboxWork
+from mph.app.jobs import Work
 from mph.app.sounds import Filter, MadeRow, SoundHit, Step
 from mph.app.views import (
     Badge,
@@ -36,7 +39,9 @@ from mph.app.views import (
     TakeTab,
 )
 from mph.app.work import Notice, Queued
-from mph.bench import ideas, ratings
+from mph.bench import contents, ideas, ratings
+from mph.bench.contents import MADE, RECORDINGS, STEMS, Choice, Inside, Row
+from mph.catalogue import shares
 
 DEMO_PLAY = Playable(
     "/components/tone.wav", "A made-up take", "/components", 0.71, 1.0, "BM-DEMO", "a"
@@ -74,6 +79,7 @@ class ReleaseParts:
     path: Field
     covers: tuple[tuple[str, str, Cover], ...]  # what each shows, and its key
     upload: Cover
+    contents: tuple[tuple[str, str, Table], ...]
     working: Work
     finished: tuple[tuple[str, str, Result], ...]
 
@@ -87,6 +93,8 @@ class SoundParts:
     made: tuple[MadeRow, ...]
     lineage: Step
     picked: str  # the made-up selection's sounds, as the browser keeps them
+    marks: tuple[tuple[str, str, str], ...]  # an edited sound, and since when it is to share
+    terms: str = shares.TERMS
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +114,7 @@ class ComponentsView:
     sounds: SoundParts
     command: str
     gone: views.Gone
+    stems: tuple[tuple[str, str, views.Stems], ...]  # what each shows, and its key
     empty: str
     problem: str
 
@@ -155,6 +164,57 @@ def _cover(
     )
 
 
+PAGE, CC0 = "https://example.org/sounds/1", "public domain (CC0)"
+STEM, RAIN = "stems/rain.wav", "samples/Rain on a window.wav"
+
+
+def _contents() -> tuple[tuple[str, str, Table], ...]:
+    rain = (Inside("made-up", "Rain on a window, by nobody"),)
+    song, has = "Made up.xrns", "has inside: Rain on a window, by nobody"
+    pack = ("Street", "plays Street (street)", "from Made-up Pack", "commercial pack")
+    track = contents.of_the_track("Made up (Club master).aiff")
+    rows = (
+        *track,
+        Row(song, MADE, song, "the Renoise song, which has a recording inside", inside=rain),
+        Row("report.json", MADE, "report.json", "every check and measurement"),
+        Row("stems/bass.wav", STEMS, "Acid (bass)", "plays one of mph's own synths"),
+        Row(STEM, STEMS, "Rain (rain)", has, inside=rain),
+        Row(
+            *(RAIN, RECORDINGS, "Rain on a window", "plays Rain (rain)", "by nobody", CC0, PAGE),
+            path=Path(RAIN), inside=rain,
+        ),
+        Row("samples/street.wav", RECORDINGS, *pack, inside=rain),
+    )  # fmt: skip
+    lines, before = [Line(row) for row in rows], (*track, *contents.before_a_render())
+    chosen, unsaid = Choice(stems=True, put_in=(STEM,)), finalize_contents.UNSAID
+    return (
+        (
+            "With something private put in",
+            "private-in",
+            finalize_contents.table(lines, chosen, {}, first=True, error=unsaid),
+        ),
+        (
+            "Of a take that was never rendered",
+            "not-rendered",
+            finalize_contents.table([Line(row) for row in before], Choice(), {}, first=False),
+        ),
+    )
+
+
+def _left_out() -> tuple[tuple[str, tuple[LeftOut, ...]], ...]:
+    song, place = "Made up.xrns", "~/Music/Made up"
+    says = "the Renoise song, which has a recording inside"
+    recordings = (
+        LeftOut(
+            *(RAIN, "Rain on a window by nobody", "plays Rain (rain)", CC0, PAGE),
+            *(f"{place}/rain.wav", "/made up/rain.wav"), there=False,
+        ),
+        LeftOut(RAIN, "Street from Made-up Pack", "plays Street", "", "", "", "", there=False),
+    )  # fmt: skip
+    there = LeftOut(song, song, says, "", "", f"{place}/{song}", f"/made up/{song}", there=True)
+    return ((MADE, (there,)), (RECORDINGS, recordings))
+
+
 def _release() -> ReleaseParts:
     drawing = Work("covers", "Drawing covers", "fetching Setart", "/components")
     done = Result(
@@ -171,6 +231,12 @@ def _release() -> ReleaseParts:
         credits="Mixed by nobody",
         pull=Pull("https://example.org/setart/pull/1", "", failed=False),
         shows=True,
+        finder=True,
+        left_out=_left_out(),
+        left_said="2 recordings and 1 song",
+        playlist="/components",
+        playlist_as="Made up (Club master), excluded.m3u8",
+        allowed=("the stem of Rain (rain)",),
     )
     refused = replace(
         done,
@@ -179,6 +245,8 @@ def _release() -> ReleaseParts:
         pull=Pull("", "gh isn't signed in: run `gh auth login`", failed=True),
         tags="",
         credits="",
+        left_out=(),
+        allowed=(),
     )
     return ReleaseParts(
         (
@@ -200,13 +268,14 @@ def _release() -> ReleaseParts:
             picture=PICTURE,
             notes=refused.notes,
         ),
+        _contents(),
         Work("release", "Making the release", "drawing cover 2 at full size", "/components"),
         (("One that went well", "done", done), ("One with problems", "refused", refused)),
     )
 
 
-def _rendering(take: str, **more: object) -> Rendering:
-    made_up = Rendering(HERE, "BM-DEMO", take, f"Render {take}")
+def _rendering(take: str, kind: str = renders.RENDER, **more: object) -> Rendering:
+    made_up = Rendering(kind, HERE, "BM-DEMO", take, f"Render {take}")
     return replace(made_up, **more)  # type: ignore[arg-type]
 
 
@@ -386,7 +455,7 @@ def _sounds() -> SoundParts:
                 "Made-up Kit / Kicks",
                 ("kick", "one-shot", "0.3 s", "-13.9 LUFS"),
                 "kick, from its folders, 100% sure; “kick” in its name",
-                "made here",
+                "your own recording",
                 kick,
             ),
             SoundHit(
@@ -396,7 +465,7 @@ def _sounds() -> SoundParts:
                 "Made-up Kit",
                 ("shaker", "one-shot"),
                 "",
-                "made here",
+                "your own recording",
                 None,
                 moved,
             ),
@@ -447,6 +516,24 @@ def _sounds() -> SoundParts:
                     "level": 0.5,
                 },
             ]
+        ),
+        (("made-up-1", cut.name, ""), ("made-up-2", loop.label, "18 Dec 2026, 17:05")),
+    )
+
+
+def _stems() -> tuple[tuple[str, str, views.Stems], ...]:
+    def asked(take: str, **more: object) -> views.Stems:
+        part = _rendering(take, renders.STEMS, **{"button": "Render stems", **more})
+        return views.Stems("This is a trial: its master alone.", part)
+
+    going = {"place": "Runs now", "said": "Rendering the stems of BM-DEMO, going"}
+    return (
+        ("A take whose stems weren't rendered", "trial", asked("trial")),
+        ("While they are rendered", "going", asked("going", **going)),
+        (
+            "When this checkout can't render them",
+            "elsewhere",
+            views.Stems("This is a trial: its master alone. This checkout can't render it."),
         ),
     )
 
@@ -528,6 +615,7 @@ def view() -> ComponentsView:
             "A sound isn't on disk now. Render the take again to make it:",
             "mph bench render BM-DEMO-01 --variant renoise --stems --force-rerender",
         ),
+        _stems(),
         "Nothing here yet.",
         "Something went wrong, and this says what to do.",
     )

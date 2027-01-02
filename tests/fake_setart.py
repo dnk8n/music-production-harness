@@ -151,7 +151,7 @@ class GitHub:
         if not self.signed_in or self.offline:
             return Result(4, stderr="To get started with GitHub CLI, please run:  gh auth login")
         assert argv[1] == "api", argv
-        said = dict(w.split("=", 1) for i, w in enumerate(argv) if argv[i - 1] == "-f")
+        said = dict(w.split("=", 1) for i, w in enumerate(argv) if argv[i - 1] in ("-f", "-F"))
         path = next(w for w in argv[2:] if w == "user" or w.startswith("repos/"))
         method = argv[argv.index("-X") + 1] if "-X" in argv else "GET"
         if path == "user":

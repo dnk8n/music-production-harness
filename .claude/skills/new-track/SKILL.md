@@ -14,7 +14,8 @@ with it. The docs say "Dean" because it is Dean's repo; read it as the
 person you're working for.
 
 **Default settings** mean mph's defaults: no samples (every sound
-synthesised in SuperCollider), Renoise only if it's already installed, the
+synthesised in SuperCollider), Renoise only if it's already installed (then
+install Surge XT too, which is free: some of mph's sounds play it there), the
 club master (-8 LUFS, or as near it as the limiter gets without flattening the
 track, true peaks at or under -0.3 dBTP, REQ-MST-06), delivered as a
 48 kHz / 24-bit AIFF. Ask only what you can't decide: their

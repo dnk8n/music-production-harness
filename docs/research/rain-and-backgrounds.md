@@ -43,6 +43,10 @@ single drops too, and say how many fall rather than how loud it is [2]. mph's ha
 hush that deepens as it rains harder, and over it five streams of drops on each side, from
 10 drops a second to 250.
 
+A second ear agrees. YAMNet, which was trained to name 521 sounds, hears a waterfall in what
+mph had (0.79 of 1) and next to no rain (0.01). In the recording it hears rain at 0.49, and in
+mph's rain now at 0.23 when light, 0.44 halfway and 0.56 when heavy.
+
 It was also the same fourteen seconds, every eight bars, with a hole between. A listener
 learns that within a minute. Now each stroke is other rain and lasts until the next has come
 in over it. Two strokes are at most 0.02 alike, and where they overlap the level dips by less

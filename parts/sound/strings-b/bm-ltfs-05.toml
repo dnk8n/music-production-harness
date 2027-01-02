@@ -1,0 +1,30 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "strings_b"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The strings_b sound of BM-LTFS-05, Remix 1 for everyone, the whole track."
+pitched = true
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "strings_b"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[body]
+gain_db = -3
+
+[body.sound]
+synth = "mph_strings"
+
+[body.params]
+attack = 0.6
+release = 1.4
+cutoff = 4500.0
+vibrato = 0.1
+
+[body.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/Pads/70s Fizzy String.fxp"

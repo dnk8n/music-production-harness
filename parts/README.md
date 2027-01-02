@@ -98,6 +98,9 @@ one on every note isn't accented, only louder.
 the styles each score says its takes fit, and `mph parts list` lists them;
 a test loads every one into a score. A score can also say which role each of its voices
 plays, where a voice is one hit of a kit or one word of a line (`[roles]`), and its `key`.
+One that is another version of a track says of which (`version_of`, as the free remix does
+of remix 1): what the two share goes in once, and a new track takes no more from both
+together than from one.
 A part that several takes played fits every style of theirs. A mix tagged `production` was made to carry a whole
 track, so it is the one an assembled track gets unless its brief says
 otherwise. `mph assemble` adds the master's own stages, a mono low end, warmth,
@@ -108,6 +111,9 @@ counts by its best take (REQ-ASM-03), so a pattern that gets 2 stars by itself c
 have 5 from a track it is a small part of. When Dean's note is about one part, lower its fit
 to that style by hand, to a quarter of what it was, and say why in its `why`, as
 `pattern/chh/bm-drum-02` and `pattern/break/bm-drum-09` do. Then write what the note asks for.
+Raise one by hand where a part fits a style better than its track does. The free remix is part
+Detroit and part Jersey, but its kit was fitted to techno sounds, drum by drum, so that fits
+Detroit techno in full. Backfill keeps the better of the two.
 
 ## Styles that can be a whole track
 

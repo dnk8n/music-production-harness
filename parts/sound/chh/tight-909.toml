@@ -2,6 +2,7 @@
 kind = "sound"
 role = "chh"
 styles = { acid-house = 1.0, breakbeat = 1.0, detroit-techno = 0.8, chicago-house = 0.8, tribal-techno = 0.8, afro-house = 0.6 }
+tags = ["909"]
 why = "mph's 909 closed hat, tight and a little metallic."
 bpm = 126.0
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

@@ -1,0 +1,28 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "shaker"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The shaker of BM-LTFS-05, Remix 1 for everyone, the whole track (renoise)."
+swing = 0.55
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "shaker"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "shaker"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[body]
+grid = "x x X x . x X x x x X x . x X x"
+drop = 0.04
+fumble = 0.03
+nudge_ms = 5

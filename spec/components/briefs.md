@@ -184,8 +184,9 @@ gives:
 - `source`: the takes it came from, one `[[source]]` table each
   (benchmark, variant, the render's score hash, and the voice for a
   pattern or a sound), each with `stars`, that take's stars when the part
-  was made, and `moved = true` when it played the part in another key, or over
-  other sections, than the part has; or `made`: who made it and how (a
+  was made, `moved = true` when it played the part in another key, or over
+  other sections, than the part has, and `version_of`, the track that its
+  benchmark is another version of (REQ-PRT-03); or `made`: who made it and how (a
   level-3 agent in a PR, a level-1 method). A part that was made, and then
   played in a take that passed (REQ-PRT-05), has both;
 - `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
@@ -286,6 +287,15 @@ the score asks of each beside that: where one bass is softer in the breakdown th
 another in the last chorus, so is the one bass of a new track. A take of a score that
 `mph assemble` wrote is made of parts already, and what it gives is in REQ-PRT-05.
 
+What two takes share is one part, though they write it differently. A SuperCollider take
+plays a voice's synth where the Renoise take plays a plug-in in its place (REQ-REN-15):
+that sound is one part, with the plug-in, and both are its takes. And a score may be
+another version of a track, `version_of = "BM-LTDJ-05"`, which names the first of them in a
+top-level key that only parts read. Its form is that track's when its sections have the same
+names and bars, whoever plays in them. Its mix is, when it treats each voice that both have
+the same, and the sends, the sidechain and the master too, however loud each was made
+(REQ-MST-06); the part then gains the strips of the voices it hadn't got.
+
 The mix of a whole track is tagged `production`, since it was made to carry
 a track (REQ-ASM-11). A variant's own `tags` stand in for its score's in its
 take, so a take can be tagged that way too: the sidechain's `exaggerated`
@@ -315,6 +325,11 @@ where it stood.
   one bass was as loud in the breakdown as after it, where Dean's track has two. Most who
   use the parts have no catalogue, so the stars a part records are all they see. On
   2027-01-01 BM-DRUM-09's first takes went from 5 stars to 2 and their parts still said 5.
+  The free remix is remix 1 without its recordings. Its two takes, 3 stars each that day,
+  gave 31 parts: 8 were its kit and its horn a second time, without their plug-ins, and
+  its form and its mix were remix 1's but for a voice, a siren and the horn. With all of
+  those in, 37 Detroit tracks of 60 had that one form where 30 had had it before; with
+  what the two versions share in once, 30 have (2027-01-02).
 - **Verify:** test
 
 ### REQ-PRT-04: Parts declare their knobs
@@ -736,7 +751,8 @@ track is closest to.
   is the rhythm it plays in.
 - **The closest take** is the benchmark that plays the most of the track's
   patterns together, not counting a line in a rhythm of its own or one that
-  follows another role's (REQ-ASM-19). When it plays at least four of them and
+  follows another role's (REQ-ASM-19). The versions of one track (REQ-PRT-03) count
+  as one. When it plays at least four of them and
   more than half, that is a gap (REQ-ASM-05), and it says what takes the track
   further away: another seed, another blend or a pinned pattern.
 - **Half at most:** so a benchmark gives way before it comes to that. A pattern of
@@ -756,7 +772,9 @@ track is closest to.
   take of Dean's each, which has a pattern for every role: it gave 14 to 19 of the 25
   in a jungle track, and 22 of 23 in tech house. With patterns beside them and the
   half, 1 track in 16 is still told so. Of 336 in the other twelve styles and their
-  blends 4 had been, and now none is (2027-01-01).
+  blends 4 had been, and now none is (2027-01-01). What Dean heard as the free remix was
+  made of remix 1's parts: to an ear, two versions of a track are one. Counted apart,
+  they gave a Detroit track up to 9 of its 13 patterns between them (2027-01-02).
 - **Verify:** test, listen
 
 ### REQ-ASM-13: A brief's knobs

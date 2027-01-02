@@ -237,6 +237,23 @@ def test_a_score_whose_key_is_none_is_refused(tmp_path: Path, rated: Rated) -> N
 
 
 @pytest.mark.req("REQ-PRT-03")
+def test_a_score_says_which_track_it_is_another_version_of(tmp_path: Path, rated: Rated) -> None:
+    said = PADS.replace("bpm = 160\n", 'bpm = 160\nversion_of = "BM-HIT-00"\n')
+    sources = [s for part in pads(tmp_path, rated, said).values() for s in part.sources]
+    assert {(s.benchmark, s.track) for s in sources} == {("BM-PAD-00", "BM-HIT-00")}
+    assert score.load_text(said).digest() == score.load_text(PADS).digest()  # for parts alone
+
+
+@pytest.mark.req("REQ-PRT-03")
+@pytest.mark.parametrize("wrong", ['"BM-PAD-00"', '"the first one"', "5"])
+def test_a_score_that_is_a_version_of_no_other_track_is_refused(
+    tmp_path: Path, rated: Rated, wrong: str
+) -> None:
+    with pytest.raises(score.ScoreError, match="BM-PAD-00: version_of is the id of the track"):
+        pads(tmp_path, rated, PADS.replace("bpm = 160\n", f"bpm = 160\nversion_of = {wrong}\n"))
+
+
+@pytest.mark.req("REQ-PRT-03")
 def test_a_variants_own_styles_are_its_parts(tmp_path: Path, rated: Rated) -> None:
     """The jungle take of a breakbeat score is jungle, and its others are as they were."""
     renders, conn = rated

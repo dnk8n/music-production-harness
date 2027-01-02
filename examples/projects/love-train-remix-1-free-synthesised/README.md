@@ -806,3 +806,26 @@ either way, and holding them takes back what the boost brought. The
 `club-glued` take is that master, to hear beside the club master, which stays
 the default until Dean says otherwise. Rendered on Dean's Mac it passes every
 check: -10.98 LUFS, -0.3 dBTP, its loudest 3 s at -8.9 LUFS and a range of 4.4 LU.
+
+### Finished, and its parts for briefs
+
+On 1 January 2027 Dean gave both takes of the whole track 3 stars, and marked both as
+done. Of the Renoise take: "It's a pass". Of the SuperCollider take: "Not as good as the
+Renoise one, but it is acceptable. Not going to continue working on it." So nothing more is
+planned here.
+
+A take with 3 stars or more gives its parts to tracks made from briefs (REQ-PRT-03 in
+[briefs.md](../../../spec/components/briefs.md)). This one gave 21: the kit, the bass, the
+stabs, the strings and the horn, each on its synth and on its Surge XT patch, and nine
+patterns. Its form and its mix are remix 1's, which briefs had already.
+
+- **The kit** was fitted to techno sounds, drum by drum, so it fits Detroit techno in full:
+  more than a quarter of that style's new tracks get this kick, and nearly half this ride.
+  The word `909` asks for such a kit (`kick = ["909"]` and so on under `[tags]` in a
+  brief), this one or one of the plainer ones.
+- **The horn** plays only where a brief writes `horn` into a section of its form. No track
+  gets a train by itself.
+- **This track and remix 1 count as one** (REQ-ASM-12), so a new track has at most half of
+  its patterns from the two together. The first track made from a brief was remix 1's in its
+  bass line, its mix and half of its patterns, and Dean heard it as "too similar to the
+  free remix".

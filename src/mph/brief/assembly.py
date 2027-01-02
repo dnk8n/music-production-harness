@@ -183,7 +183,8 @@ class Voice:
 def closest(brief: Brief, voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]]:
     """The benchmark of another project that plays the most of these roles' patterns
     together, and those roles (REQ-ASM-12). A line in a rhythm of its own is nobody
-    else's, and nor is one that follows another role's."""
+    else's, and nor is one that follows another role's. The first version of a track
+    stands for them all."""
     found: dict[str, dict[str, None]] = {}
     playing = list(voices)
     roles = {voice.role for voice in playing}
@@ -191,7 +192,7 @@ def closest(brief: Brief, voices: Iterable[Voice]) -> tuple[str, tuple[str, ...]
         lead = None if voice.pattern.pinned else voice.pattern.part.follows
         if voice.rhythm is None and (lead is None or lead.role not in roles):
             for source in elsewhere(brief, voice.pattern.part):
-                found.setdefault(source.benchmark, {})[voice.role] = None
+                found.setdefault(source.track, {})[voice.role] = None
     name = max(sorted(found), key=lambda n: len(found[n]), default="")
     return name, tuple(found.get(name, ()))
 

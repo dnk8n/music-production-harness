@@ -23,7 +23,9 @@ that plays a recording's clips gives no parts: they are the recording's.
 A score says which styles its takes fit, and words for them, with its own
 top-level ``styles`` and ``tags`` (an excerpt with its track's), which only
 parts read; a variant's own stand in for the score's in its take. The
-mix of a whole track has the tag ``production`` too: it was made for one.
+mix of a whole track has the tag ``production`` too: it was made for one. One that
+is another version of a track says so, and what it shares with that one is one part
+(``versions.py``).
 
 A voice is a role of its name, unless its score says which it plays (``roles``,
 which only parts read too). Of several that play one role at once, those that play
@@ -58,7 +60,7 @@ from mph.bench.ratings import PASS, Rating
 from mph.brief import fit, harmony, turnaround, turns
 from mph.brief.backgrounds import BACKGROUNDS
 from mph.brief.follow import LEVEL
-from mph.parts import assembled, write
+from mph.parts import assembled, versions, write
 from mph.parts.registry import (
     FORM,
     KEY,
@@ -89,6 +91,7 @@ ROWS = (
 )  # when a voice plays, and what
 SYNTH_KIT = "synth-kit"
 RENOISE = "renoise"
+VERSION_OF = "version_of"  # a score's key for the track it is another version of
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +140,12 @@ class Take:
 
     def source(self, voice: str = "") -> Source:
         return Source(
-            self.benchmark, self.variant, str(self.report["score_hash"]), voice, self.rating.stars
+            self.benchmark,
+            self.variant,
+            str(self.report["score_hash"]),
+            voice,
+            self.rating.stars,
+            version_of=str(self.raw.get(VERSION_OF, "")),
         )
 
 
@@ -194,7 +202,7 @@ def _takes(
 
 def _check_said(raw: Mapping[str, Any]) -> None:
     """What a score says for its parts: ``roles`` name voices it has, and a role for
-    each, and its ``key`` is one."""
+    each, its ``key`` is one, and it is a version of another track than itself."""
     if (key := raw.get("key")) is not None and not KEY.fullmatch(str(key)):
         raise score.ScoreError(f'{raw["id"]}: key is one such as "A minor", not {key!r}')
     for voice, role in raw.get("roles", {}).items():
@@ -204,6 +212,12 @@ def _check_said(raw: Mapping[str, Any]) -> None:
                 f"{raw['id']}: roles says {voice} = {role!r}, but it gives each of the score's "
                 'voices, by its name, the role it plays for parts, such as weight = "kick"'
             )
+    first = raw.get(VERSION_OF)
+    if first is not None and (first == raw["id"] or not str(first).startswith("BM-")):
+        raise score.ScoreError(
+            f"{raw['id']}: version_of is the id of the track that it is another version of, "
+            f'such as "BM-HIT-00", not {first!r}'
+        )
 
 
 def _passed(rating: Rating, report: Mapping[str, Any]) -> bool:
@@ -665,19 +679,23 @@ def rated_again(conn: sqlite3.Connection | None, folder: Path) -> list[Done]:
 def _one(made: Part, take: Take, folder: Path, by_body: dict[str, Part], taken: set[str]) -> Done:
     label = f"{take.benchmark} {take.variant}"
     digest = body_digest(made.kind, made.role, made.body)
-    known = by_body.get(digest)
+    known = by_body.get(digest) or versions.known(
+        made, by_body.values(), plays_plug_ins=take.report.get("engine") == RENOISE
+    )
     if known is not None:
         source = made.sources[0]
         if any(_same_take(s, source) for s in known.sources):
             return Done(known.id, label, "already had")
         known = replace(
             known,
+            body=versions.both(known, made),
             sources=(*known.sources, source),
             styles=_most(known.styles, made.styles),
             tags=tuple(dict.fromkeys((*known.tags, *made.tags))),
         )
         _save(known, folder)
-        by_body[digest] = known
+        by_body.update({found: known for found, part in by_body.items() if part.id == known.id})
+        by_body[known.digest] = known
         return Done(known.id, label, "added the take to")
     part_id = _free_id(made, take, taken)
     named = replace(made, id=part_id, path=folder / f"{part_id}.toml")

@@ -160,5 +160,21 @@ score = "e1bdeb08feefa498"
 voice = "ohh"
 stars = 5
 
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "ohh"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "ohh"
+stars = 3
+version_of = "BM-LTDJ-05"
+
 [body]
 grid = ". . o . . . o . . . o . . . o ."

@@ -1,0 +1,40 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "rim"
+styles = { detroit-techno = 1.0, jersey-garage = 0.4 }
+tags = ["909"]
+why = "A hard house rim shot, fitted to one from Dean's library: resonators near 360 Hz and 1.1 kHz ringing for a quarter of a second, a loud click, driven almost square."
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "rim"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "rim"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+
+[body.sound]
+role = "rim"
+synth = "mph_rim909"
+why = "A hard house rim shot, fitted to one from Dean's library: resonators near 360 Hz and 1.1 kHz ringing for a quarter of a second, a loud click, driven almost square."
+
+[body.params]
+decay = 0.225
+tune = 0.7521
+snap = 0.6611
+drive = 39.2
+
+[body.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/John Valentine/FX/Grandfather Clock Ticking.fxp"
+turn = [["A Pan", "8.48 %", 0.5423872470855713], ["A Filter 1 Cutoff", "20122.81 Hz", 0.9706324338912964], ["A LFO 5 Rate", "0.014 Hz", 0.05138782039284706], ["A Filter 2 Cutoff", "875.45 Hz", 0.5531551241874695], ["A Osc 1 Shape", "Waveshaper", 0.09440135210752487], ["A Scene LFO 2 Rate", "9.681 Hz", 0.6422017216682434], ["A LFO 3 Decay", "836.2 ms", 0.5955349206924438], ["FX S1 Param 2", "-", 0.3035973012447357], ["A Scene LFO 2 Delay", "5.73 s", 0.8090305328369141], ["FX G4 Param 7", "-", 0.9532498717308044], ["A Send FX 1 Level", "-6.70 dB", 0.48664653301239014], ["A LFO 3 Delay", "4.9 ms", 0.02624416910111904], ["FX S3 Param 12", "-", 0.07498130947351456]]
+transpose = 16

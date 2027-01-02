@@ -1,0 +1,33 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "shaker"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "A garage shaker: seeded beads that swell and thin out through a high resonance."
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "shaker"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "shaker"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+
+[body.sound]
+role = "shaker"
+synth = "mph_beads"
+why = "A garage shaker: seeded beads that swell and thin out through a high resonance."
+
+[body.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Cybersoda/Drums/Shaker Loop.fxp"
+turn = [["A LFO 1 Phase", "61.62 %", 0.6162199974060059], ["A LFO 1 Deform", "-32.35 %", 0.33826944231987], ["A Amp EG Release", "0.0 ms", 0.0], ["A Width", "88.05 %", 0.9402551054954529], ["A Noise Volume", "-4.57 dB", 0.8386002779006958], ["A Pan", "-14.06 %", 0.42968475818634033], ["A Noise Color", "-44.39 %", 0.2780543267726898], ["A Filter Balance", "-25.10 %", 0.37448081374168396], ["A Osc 2 Sync", "34.38 semitones", 0.5730037689208984], ["A Osc 2 Shape", "-27.53 %", 0.3623468279838562], ["FX S4 Param 4", "-", 0.31178346276283264], ["A LFO 1 Attack", "131.1 ms", 0.3899061977863312], ["A LFO 3 Attack", "1.93 s", 0.68845134973526], ["A LFO 4 Hold", "222.9 ms", 0.4488127529621124], ["A Osc 2 Sub Mix", "14.93 %", 0.14930079877376556]]
+transpose = 21

@@ -839,6 +839,23 @@ or pour, and every stroke is other rain (REQ-BEN-30). A recording goes on from s
 stroke where it used to start over. Acid clave, whose rain comes and goes with its scenes,
 plays as Dean rated it.
 
+## 2027-01-02: two versions of one track
+
+The free remix got 3 stars in both engines on the evening of 1 January: "It's a pass", and
+of the SuperCollider take "acceptable. Not going to continue working on it". So it is
+finished, and its parts could join those for briefs, which had waited for that since
+December. Made as every take's are, they were 31, and tracks made with them showed what was
+wrong: in Detroit techno up to 9 of 13 patterns came from the free remix and remix 1
+together, in the form that both have. Dean had turned that down in the very first track
+from a brief: "too similar to the free remix".
+
+So mph knows now that one is another version of the other, and what they share goes in once
+(REQ-PRT-03), as does a sound that the two engines' takes play each in its own way. That
+left 21 parts: a kit, lines, a horn and nine patterns. A new track takes at most half of
+its patterns from all the versions of one (REQ-ASM-12). The kit had been fitted to techno
+sounds and fits Detroit techno in full, where the track is a blend; with the track's own
+fit it would never have been drawn beside drums with 5 stars.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

@@ -2,6 +2,7 @@
 kind = "sound"
 role = "ride"
 styles = { acid-house = 1.0, afro-house = 0.8, electro = 1.0 }
+tags = ["909"]
 why = "mph's 909 ride, short enough to stay out of the open hat's way."
 bpm = 128.0
 made = "by an agent at level 3, for Acid clave (issue #79)"

@@ -272,7 +272,7 @@ REGISTRY: tuple[Component, ...] = (
         "surge-xt",
         "Surge XT",
         Stage.RENOISE,
-        "Free open-source synth used in the Renoise template",
+        "Free open-source synth that some Renoise takes play, and the Renoise template",
         Bundle(
             (
                 "/Library/Audio/Plug-Ins/Components/Surge XT.component",

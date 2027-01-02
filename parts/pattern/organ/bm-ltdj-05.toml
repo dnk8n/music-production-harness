@@ -76,6 +76,22 @@ score = "e1bdeb08feefa498"
 voice = "organ"
 stars = 5
 
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "organ"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "organ"
+stars = 3
+version_of = "BM-LTDJ-05"
+
 [body]
 notes = "C2 -  -  C3 -  -  C2 -  C2 -  -  C3 -  -  G2 -  | F2 -  -  F3 -  -  F2 -  F2 -  -  F3 -  F2 G2 -"
 gate = "x  -  .  x  .  .  x  .  x  -  .  x  .  .  x  .  | x  -  .  x  .  .  x  .  x  -  .  x  .  x  x  ."

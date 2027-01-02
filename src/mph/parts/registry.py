@@ -114,7 +114,7 @@ PART_KEYS = frozenset(
         "follows",
     }
 )
-SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars", "moved")
+SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars", "moved", "version_of")
 
 
 class PartError(ValueError):
@@ -131,6 +131,13 @@ class Source:
     voice: str = ""  # for a pattern or a sound
     stars: int | None = None  # None: Dean hadn't rated it
     moved: bool = False  # it played in another key, or over other sections, than the part has
+    version_of: str = ""  # the track its benchmark is another version of (REQ-PRT-03)
+
+    @property
+    def track(self) -> str:
+        """The benchmark that stands for every version of its track: itself, when it is the
+        only one or the first."""
+        return self.version_of or self.benchmark
 
     def to_dict(self) -> dict[str, Any]:
         found: dict[str, Any] = {
@@ -144,6 +151,8 @@ class Source:
             found["stars"] = self.stars
         if self.moved:
             found["moved"] = True
+        if self.version_of:
+            found["version_of"] = self.version_of
         return found
 
 
@@ -431,6 +440,7 @@ def _sources(raw: Mapping[str, Any]) -> tuple[Source, ...]:
                 str(entry.get("voice", "")),
                 stars,
                 _flag(entry.get("moved", False), "a source's moved"),
+                str(entry.get("version_of", "")),
             )
         )
     return tuple(found)

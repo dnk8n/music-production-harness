@@ -1,0 +1,45 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { detroit-techno = 1.0, jersey-garage = 0.4 }
+tags = ["909"]
+why = "A closed hat fitted to an analogue one from Dean's library: bright, cut below 4.2 kHz, ringing for about a tenth of a second, at half the rate for a little grit."
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "chh"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "chh"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+
+[body.sound]
+role = "hat"
+synth = "mph_hat909"
+why = "A closed hat fitted to an analogue one from Dean's library: bright, cut below 4.2 kHz, ringing for about a tenth of a second, at half the rate for a little grit."
+
+[body.params]
+decay = 0.1419
+metal = 0.9677
+tone = 13160
+ring = 1.171
+band = 0.5023
+low = 4240
+bits = 16.39
+crush = 0.5
+
+[body.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Kinsey Dulcet/Percussion/Tasty Hats.fxp"
+turn = [["A Filter 1 Type", "HP 12 dB", 0.12121212482452393]]
+transpose = -17
+gain_db = -4.0

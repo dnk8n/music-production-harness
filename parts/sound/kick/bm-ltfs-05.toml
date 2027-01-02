@@ -1,0 +1,46 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "kick"
+styles = { detroit-techno = 1.0, jersey-garage = 0.4 }
+tags = ["909"]
+why = "A distorted techno kick, fitted to one from Dean's library: a body driven hard, falling from about 450 Hz to its 40 Hz over 130 ms under a burst of dark noise, with a 909's short hold and half-second fade so the duck is heard after every hit."
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "kick"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "kick"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+
+[body.sound]
+role = "kick"
+synth = "mph_kick909"
+why = "A distorted techno kick, fitted to one from Dean's library: a body driven hard, falling from about 450 Hz to its 40 Hz over 130 ms under a burst of dark noise, with a 909's short hold and half-second fade so the duck is heard after every hit."
+
+[body.params]
+tune = 40.18
+decay = 0.4484
+punch = 6.34
+click = 0.9709
+sweep = 11.18
+drop = 0.1294
+hold = 0.02762
+shape = 0.155
+bright = 2243
+snap = 0.02365
+
+[body.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Kinsey Dulcet/Percussion/808s & More.fxp"
+turn = [["A Pan", "-3.24 %", 0.48381173610687256], ["A LFO 1 Rate", "19.850 Hz", 0.7069399952888489], ["A VCA Gain", "7.51 dB", 0.5782075524330139], ["A Pre-Filter Gain", "3.09 dB", 0.5321976542472839], ["A Feedback", "8.11 %", 0.540554940700531], ["A Filter 1 Cutoff", "778.00 Hz", 0.5374404788017273], ["A Osc 1 Width 1", "-32.13 %", 0.33935418725013733], ["A LFO 2 Rate", "483.888 Hz", 0.9949080348014832], ["A Amp EG Release", "57.3 ms", 0.29804089665412903], ["A LFO 1 Phase", "17.71 %", 0.177100270986557], ["A Amp EG Decay", "285.8 ms", 0.4763755202293396], ["A Waveshaper Drive", "9.18 dB", 0.6912755966186523], ["A Amp EG Sustain", "6.83 %", 0.06831751763820648], ["FX A1 Param 2", "-3.42 dB", 0.42881909012794495], ["A LFO 1 Deform", "3.11 %", 0.515574038028717], ["A Filter EG Decay", "9.5 ms", 0.09877198189496994]]
+transpose = -15

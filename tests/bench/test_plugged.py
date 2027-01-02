@@ -752,16 +752,26 @@ def test_a_voice_with_accents_gets_its_level_from_a_plain_note(
 
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-15")
+@pytest.mark.parametrize(
+    ("installed", "says"),
+    [
+        (True, r"bass: Surge XT has no patch .*Acid Classic"),
+        (False, r"bass: .* Surge XT, which isn't installed .*mph install surge-xt .*--variant"),
+    ],
+)
 def test_a_patch_surge_xt_lacks_stops_the_render(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, installed: bool, says: str
 ) -> None:
     monkeypatch.setattr(surge, "DATA", tmp_path / "Surge XT")
+    if installed:
+        surge.DATA.mkdir()
     monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
     fake = FakeRenoise(bridge.jobs_dir(cfg))
-    with pytest.raises(sc.RenderError, match=r"bass: Surge XT has no patch .*Acid Classic"):
+    with pytest.raises(sc.RenderError, match=says):
         render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+    assert fake.performed == []  # before Renoise starts
 
 
 @pytest.mark.req("REQ-REN-13")

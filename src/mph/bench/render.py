@@ -1292,10 +1292,22 @@ def patches(voices: Sequence[Voice]) -> dict[str, surge.Patch]:
             built = surge.with_formulas(patch, dict(table.formula))
             found[voice.name] = surge.with_routes(built, routes)
         except OSError:
-            raise sc.RenderError(f"{voice.name}: Surge XT has no patch {path}") from None
+            raise sc.RenderError(_no_patch(voice.name, path)) from None
         except surge.SurgeError as bad:
             raise sc.RenderError(f"{voice.name}: {path}: {bad}") from None
     return found
+
+
+def _no_patch(voice: str, path: Path) -> str:
+    """What to do when a patch can't be read: a track from a brief can play Surge XT on
+    a computer whose owner never chose it (REQ-REN-15)."""
+    if surge.DATA.is_dir():
+        return f"{voice}: Surge XT has no patch {path}"
+    return (
+        f"{voice}: in Renoise this sound plays Surge XT, which isn't installed here: run "
+        "`mph install surge-xt --yes` (it's free), or render the take in SuperCollider with "
+        "`--variant supercollider`"
+    )
 
 
 def _replaced_by(patch: surge.Patch) -> Callable[[surge.Patch], surge.Patch]:

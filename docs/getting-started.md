@@ -54,7 +54,7 @@ render needs; a ! is optional.
 | SuperCollider 3.13+ | every SuperCollider take | `brew install --cask supercollider` |
 | FFmpeg | reading samples; playing renders on the listening page | `brew install ffmpeg` |
 | Renoise 3.5+ | Renoise takes: songs you can open and change by hand | a licensed app; `mph install renoise` says where |
-| Surge XT | the free remix's Renoise take, and the Renoise template | `brew install --cask surge-xt` |
+| Surge XT | Renoise takes of the free remix, and of tracks from briefs that use its sounds; the Renoise template | `brew install --cask surge-xt` |
 | sc3-plugins | extra filters some synths use | `mph install sc3-plugins` (by hand) |
 | Demucs | separating a song into stems, for remixes | `mph install demucs --yes` |
 | LuaJIT | the Renoise bridge's tests, for developers | `brew install luajit` |

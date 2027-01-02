@@ -1,0 +1,28 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "strings_a"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The strings_a of BM-LTFS-05, Remix 1 for everyone, the whole track (renoise)."
+bars = 2
+swing = 0.55
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "strings_a"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "strings_a"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[body]
+notes = "E4 -  -  -  -  -  E4 -  -  -  -  -  -  -  -  -  | -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -"
+gate = "x  -  -  -  -  -  x  -  -  -  -  -  -  -  .  .  | .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  ."
+chord = [0, 3, 7, 10]

@@ -80,8 +80,12 @@ in the thread that already owns it.
    (REQ-ASM-12). And what Dean said of a Jersey garage shuffle the same
    evening ("Don't repeat the same bar over and over for a phrase") made
    every brief's drums turn at the end of a phrase (REQ-ASM-21), and its
-   swing its style's own (REQ-ASM-09). Still to come, once Dean has rated the free remix's
-   four blocks: its fitted 909 kit and its mix. #79 builds projects from a
+   swing its style's own (REQ-ASM-09). What Dean said of the rain in
+   [Hands in the fog](../examples/projects/hands-in-the-fog/README.md)
+   made every background grow through its track (REQ-ASM-22). And the free
+   remix, which got 3 stars ("It's a pass") and is finished, gave its 909
+   kit, its lines and its horn; its form and its mix are remix 1's, which
+   briefs had already (REQ-PRT-03). #79 builds projects from a
    brief at one of three levels (Dean, 2026-12-05): with no LLM
    (established patterns and templates, plus local statistics, machine
    learning and optimisation), with local LLMs, or with Claude, whose

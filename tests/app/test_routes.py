@@ -22,7 +22,7 @@ from mph import __version__
 from mph.app import demo, guard, server, views
 from mph.bench import feedback
 from mph.bench.storedzip import Sink
-from mph.catalogue import provenance
+from mph.catalogue import provenance, shares
 from mph.proc import Result
 from tests.app import live
 from tests.app.conftest import FROM_A_PAGE, ORIGIN, PORT
@@ -366,11 +366,59 @@ def test_a_sound_the_catalogue_doesnt_know_says_so_with_links_back(
     assert 'href="/sounds"' in answer.text and 'href="/made"' in answer.text
 
 
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-CAT-13")
+def test_an_edited_sounds_page_marks_it_as_the_users_to_share(
+    client: TestClient, library: demo.Demo
+) -> None:
+    beat = library.sounds().beat
+    address = f"/sounds/{beat}"
+
+    def button() -> str:
+        """What the form's one button sends."""
+        (form,) = re.findall(rf'<form method="post" action="{address}/share".*?</form>',
+                             client.get(address).text, re.S)  # fmt: skip
+        (do,) = re.findall(r'<button type="submit" name="do" value="([^"]+)"', form)
+        return str(do)
+
+    assert button() == f"share:{beat}"
+    assert shares.TERMS in client.get(address).text
+    marked = client.post(f"{address}/share", headers=HTMX, data={"do": button()})
+    assert marked.status_code == 200
+    assert status_of(marked.text).startswith("Yours to share: 0 to 0.484 s of the drums")
+    assert "Yours to share</strong> since" in marked.text and "I agree" not in marked.text
+    assert button() == f"unshare:{beat}"
+    # From a page without the script: back to the sound, at the page of its takes.
+    back = client.post(f"{address}/share?page=2", headers=FROM_A_PAGE, data={"do": button()})
+    assert back.status_code == 303 and back.headers["location"] == f"{address}?page=2"
+    assert button() == f"share:{beat}"
+
+
+@pytest.mark.req("REQ-UX-13")
+@pytest.mark.req("REQ-CAT-13")
+def test_a_sound_as_it_was_found_and_a_program_cant_mark_one(
+    client: TestClient, library: demo.Demo
+) -> None:
+    made = library.sounds()
+    assert "Mine to share" not in client.get(f"/sounds/{made.groove}").text
+    agreed = {"do": f"share:{made.groove}"}
+    refused = client.post(f"/sounds/{made.groove}/share", headers=HTMX, data=agreed)
+    assert refused.status_code == 422
+    assert status_of(refused.text).startswith("Not marked:")
+    assert "is as it was found: only a sound that was edited in mph" in status_of(refused.text)
+    unknown = client.post(f"/sounds/{'f' * 64}/share", headers=HTMX, data={"do": "share"})
+    assert unknown.status_code == 404 and "The catalogue has no sound ffffffffffff." in unknown.text
+    # Only the user agrees to the terms, on a page of Booth's (REQ-APP-17).
+    assert client.post(f"/sounds/{made.beat}/share", data={"do": "share"}).status_code == 403
+    with library.lib.connect() as conn:
+        assert shares.standing(conn) == {}
+
+
 @pytest.mark.req("REQ-UX-14")
 def test_made_by_mph_lists_what_mph_made(client: TestClient, library: demo.Demo) -> None:
     page = client.get("/made")
     assert page.status_code == 200
-    assert "mph made 6 sounds." in page.text
+    assert "mph made 7 sounds." in page.text
     assert "<code>stems(model=htdemucs_ft, part=vocals)</code>" in page.text  # #63
     assert page.text.count("<code>mph catalogue refresh</code>") == 1  # the emptied stem
     assert status_of(page.text) == ""
@@ -761,9 +809,14 @@ def test_every_button_that_is_off_points_at_the_note_that_says_why(
     (folder / "sounds" / "ohh.wav").unlink()
     (folder / "stems" / "kick.wav").unlink()
     (library.root / "sounds" / "Demo Kit" / "demo clap.wav").unlink()
+    trial = feedback.latest(library.lib.renders, "BM-DEMO-02", "supercollider")
+    assert trial is not None
+    rendered = library.lib.renders / "BM-DEMO-02" / str(trial["score_hash"])
+    (rendered / "sounds" / "chh.wav").unlink()
     for address in (
         "/benchmarks/BM-DEMO-01?take=renoise",  # a sound, a part and a sample gone
         "/benchmarks/BM-DEMO-02?take=renoise",  # pruned: the take and its parts
+        "/benchmarks/BM-DEMO-02?take=supercollider",  # a trial, and one of its sounds gone
         "/components",
     ):
         text = client.get(address).text
@@ -772,7 +825,7 @@ def test_every_button_that_is_off_points_at_the_note_that_says_why(
         assert off and set(off) <= ids, address
     page = client.get("/benchmarks/BM-DEMO-01?take=renoise").text
     assert page.count("data-gone") == 2  # one note for the render, one for the library
-    assert "--force-rerender" in page and "mph catalogue scan" in page
+    assert "Render stems again" in page and "mph catalogue scan" in page
 
 
 @pytest.mark.req("REQ-APP-19")

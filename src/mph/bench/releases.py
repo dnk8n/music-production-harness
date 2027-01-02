@@ -2,8 +2,10 @@
 
 ``data_dir/releases/<benchmark id>/`` belongs to one track: ``release.json`` holds what
 the user typed in Booth and how it was exported last, and beside it are the picture they
-gave and the covers drawn for it (``mph.bench.covers``). It is the user's own: mph never
-prunes it. ``said`` puts it before the project's ``[release]`` and the config's.
+gave and the covers drawn for it (``mph.bench.covers``). All that is the user's own, and
+mph never prunes it. ``room`` is where it keeps the private files of a release
+(``mph.bench.excluded``), which ``mph prune`` looks after (REQ-RET-09). ``said`` puts what
+was typed before the project's ``[release]`` and the config's.
 """
 
 from __future__ import annotations
@@ -15,13 +17,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from mph import release
+from mph import release, retention
 from mph.bench import feedback, projects, score
 from mph.bench.score import Score
 from mph.config import Config, MasterTargets
 from mph.release import Said
 
-FOLDER = "releases"
+FOLDER = retention.RELEASES
 FILE = "release.json"
 TYPED = "typed for this release"
 MADE_BY = "made with mph"
@@ -50,7 +52,9 @@ class Release:
     text: str = ""  # the Bandcamp text, when the user changed it
     drawn: Drawn | None = None
     to: str = ""  # the folder it goes to
-    stems: bool = True
+    with_stems: bool = False  # what goes in (REQ-REL-11): every stem that isn't private,
+    put_in: tuple[str, ...] = ()  # and what else the user changed of its list, by name
+    left_out: tuple[str, ...] = ()
     own: str = ""  # a file the user finished (REQ-REL-10), in place of mph's render,
     project_file: str = ""  # and the song or code it came from
     offer: bool = True  # whether a drawn cover goes back to Setart (REQ-REL-09)
@@ -75,6 +79,12 @@ def folder(data_dir: Path, benchmark_id: str) -> Path:
     return data_dir / FOLDER / benchmark_id
 
 
+def room(data_dir: Path, report: Mapping[str, Any]) -> Path:
+    """Where the private files of a take's release are kept (REQ-RET-09)."""
+    own = folder(data_dir, str(report["id"])) / retention.PRIVATE
+    return own / feedback.variant_of_report(dict(report)) / str(report["score_hash"])
+
+
 def load(data_dir: Path, benchmark_id: str) -> Release:
     """What was typed before, or an empty release."""
     path = folder(data_dir, benchmark_id) / FILE
@@ -82,7 +92,9 @@ def load(data_dir: Path, benchmark_id: str) -> Release:
         return Release()
     try:
         raw = json.loads(path.read_text("utf-8"))
+        raw.pop("stems", None)  # it was on until somebody turned it off, so nobody asked for it
         drawn = raw.pop("drawn", None)
+        raw |= {name: tuple(raw.get(name, ())) for name in ("put_in", "left_out")}
         found = Release(**raw, drawn=Drawn(**drawn) if drawn else None)
     except (ValueError, TypeError, AttributeError) as exc:
         raise ReleaseError(f"{path} isn't one that mph wrote: {exc}") from exc

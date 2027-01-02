@@ -16,6 +16,7 @@
     <section aria-labelledby="licence-heading">
       <h2 id="licence-heading">Licence</h2>
       <p>{{ ui.badge(view.licence.badge) }} {{ view.licence.words }} <span class="id">{{ view.licence.short }}</span></p>
+      {% if view.licence.made_from %}<p>It has the licence of what mph made it from: <a href="{{ view.licence.made_from.href }}">{{ view.licence.made_from.label }}</a>.</p>{% endif %}
       {% if view.licence.title %}
       <p>“{{ view.licence.title }}”{% if view.licence.creator %} by {{ view.licence.creator }}{% endif %}{% if view.licence.fetched %}, fetched {{ ui.when(view.licence.fetched, view.licence.fetched_iso) }}{% endif %}.</p>
       {% endif %}
@@ -25,7 +26,12 @@
         {% if view.licence.terms %}<li><a href="{{ view.licence.terms }}" target="_blank" rel="noreferrer">The licence</a></li>{% endif %}
       </ul>
       {% endif %}
-      {% if view.licence.recording %}<p>A stem has the licence of the recording it was parted from: <a href="{{ view.licence.recording.href }}">{{ view.licence.recording.label }}</a>.</p>{% endif %}
+      {% if view.mark %}
+      <form method="post" action="{{ view.mark.address }}" hx-post="{{ view.mark.address }}" hx-target="#main" hx-select="#main" hx-swap="outerMorph" hx-sync="drop">
+        {% if not view.mark.since %}<p>It is private, as every recording is, so a release leaves it out unless you put it in. If your edit made it your own, you can say so here, once.</p>{% endif %}
+        {{ ui.sharing(view.digest, view.name, view.mark.since, view.mark.terms) }}
+      </form>
+      {% endif %}
     </section>
 
     <section aria-labelledby="files-heading">

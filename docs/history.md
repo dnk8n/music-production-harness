@@ -534,6 +534,42 @@ now 4 s), and the fake Surge XT played all three of its oscillators for every no
 test's second run, which checks the files a run leaves and not its fit, searches 24
 patches instead of 360.
 
+## 2026-12-25: a release holds only what may be passed on
+
+Dean looked at Finalize on 2026-12-23 and answered with a list before merging it. The first
+three things on it are built. A project that somebody changed by hand, coming back as a new
+version of itself (#108), and a notice in the Inbox when long work is ready (#112) come later.
+
+**Recordings stay home** (#110). "External sounds and stems from external sounds (freesound
+and private samples) are always private and never for sending to anyone." The first release of
+Acid clave had all of them inside. A release is sorted voice by voice now: what mph
+synthesised goes in, and a recording stays, its stem and a Renoise song that holds it too,
+whatever its licence says. Dean asked for "a manifest (maybe M3U8 playlist format using all
+useful features) of their final location (alongside, not inside, the zip)", so a playlist lies
+beside it that a player opens (REQ-REL-11, REQ-REL-12). A stem goes when a newer render is
+done, so a release keeps a second name for each file it lists, which takes no room until then
+(REQ-RET-09).
+
+**Stems wait to be asked for** (#107). A delivery is the render Dean has just heard, with none
+in between. Stems are a box in the form, or "Render stems" where a take's parts are listed,
+which runs beside the page like any long work (REQ-MST-02, REQ-UX-03). In a cloud copy Acid
+clave's zip took 20 seconds that way, and is 0.2 GB. With every stem and every recording in it,
+it had been 1.2 GB, after a render of ten minutes.
+
+**An edit can be the user's own** (#111). "It is up to the user to be honest": a sound edited in
+mph can be marked as the user's to share, once they agree that the judgement is theirs. The
+mark holds for that one sound, can be taken back, and is never made by an agent (REQ-CAT-13).
+Trying it with sounds that can't be marked showed that a trim that cuts nothing off gave the
+same file back, so the sound was recorded as made from itself, and its lineage had no end. Such
+an edit is refused now (REQ-CAT-06).
+
+**What else told too much.** A last look at what a release holds found two older things. A
+project that is a git repository of its own went along with its whole history, name and address
+of its maker included, and a square photo for a cover kept the place where it was taken. Neither
+goes out now (REQ-FBK-09, REQ-REL-06). The songs on Dean's Mac showed a third on 2026-12-30:
+Renoise writes into a song which folder each of its samples came from, and shows that to
+nobody. The song in a release keeps the files' names alone (REQ-REL-11).
+
 ## 2026-12-25: Booth, slice 2: the sounds
 
 Booth's second slice brings in the sample library. Sounds searches the
@@ -555,6 +591,13 @@ model and part are words, broke it. One function now writes a recipe
 wherever one is shown, and a test looks at each of those places. The demo
 library gained a sound of every kind these views show, so the tests and
 the pictures never need Dean's own.
+
+It took in what Dean's feedback on Finalize had brought meanwhile (above).
+A sound's page says what its licence allows as a release goes by it, so a
+sample pack's sound is fine in a track, though not by itself. A sound that
+was edited in mph can be marked there as the user's to share. A trim has
+the licence of the file it was cut from, on its page and in a render's
+report, where it had been "unknown" (REQ-TRK-05).
 
 ## 2026-12-25: Booth's north star, a pre-DAW
 
@@ -631,6 +674,11 @@ called not rendered, because `mph bench render` ends with the same code for
 both, so the take's own files say now whether it is there: when its render
 ends, and when its turn comes, since one rendered in the terminal meanwhile
 needs no other.
+
+A take's stems, rendered from its page since #107, wait in the same line, so
+a take has one render in it at most: with its stems when they are asked for.
+A render of its master that was asked for before its stems would have come
+after them and taken them away, so it leaves the line (REQ-APP-20).
 
 ## 2026-12-26: a break chopped the jungle way, and oldskool tech house
 
@@ -755,6 +803,39 @@ its form, its mix and the 303 line made for it came out as parts, while the 71 p
 gained the take. A cloud copy, given the same take and stars, wrote the same files byte for
 byte. With them in, many a seed draws another track than it did the week before, which is what
 a rating is for; a track that is already assembled keeps its parts (REQ-ASM-16).
+
+## 2026-12-30: one table for a release
+
+Dean tried Finalize again, in the demo, before merging what the first answer had led to (PR
+#115), and nothing came out of it. No Finder window opened, and the bundle "was no where to be
+found despite saying it was done". The demo stood in for the Mac's windows, and read a typed
+`~` as its own home folder, which goes when the demo stops. It opens the Mac's own windows now,
+and saves where a person says. Only the tests have somebody made up who chooses (REQ-APP-25).
+
+**What comes out of the demo has to be real too.** With its files in Dean's hands, two that had
+only stood in for something showed: "The incorrect cover art makes it into the track metadata,
+although it is correct as .jpg file. And when I try open the renoise project it crashes
+Renoise." The tag had another made-up picture, and the song was an empty one. The person's own
+ffmpeg makes the tag's picture now, and a take of the demo has a small real song, with its
+sounds and notes in it (REQ-APP-25). In Dean's Renoise the first of these crashed as well, for
+want of a mixer in its tracks, so `scripts/renoise-check` opens one from now on.
+
+**One table in place of three parts.** A box for the stems, a part for what stays on the
+computer and the marks for sounds to share each said some of what a zip leaves out. "A single
+tabular format for what is included / excluded in the zip is a less confusing to the user."
+So everything that a release can hold is a row, in the bundle or excluded, and `mph deliver`
+works by the same list (REQ-REL-11).
+
+**The user has the last word.** "They can override and include anything but each time need to
+confirm that they are allowed to. Track this event in the DB." mph still leaves out every
+recording by itself. Its user can put one in, and says for that release that they may pass it
+on. The word is given for what was shown, by the recordings' hashes, so it can't be taken for
+others after a new render, and each one stays on record with its wording and its time
+(REQ-REL-13).
+
+**What was left out is a table too,** with where each thing is, a button to copy each cell and
+one to show each place in the Finder. The playlist, which used to come with every zip, is a
+download for those who want it (REQ-REL-12).
 
 ## Outside the repo
 

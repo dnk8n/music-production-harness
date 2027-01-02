@@ -224,12 +224,13 @@ Then:
 uv run mph deliver BM-LTFS-05 --variant supercollider
 ```
 
-It renders the take once in full, with every stem, and refuses to go on if any
-check fails: the loudness and the true peaks, nothing clipped, no offset, a mono
-low end, a start with no gap. Then it writes your words into the file, with the tempo
-and the year, and saves the take's bundle in `~/Documents`. It says where each value
-came from, and what nobody has said yet. Changed your mind about the title?
-Change the table and deliver again: nothing needs rendering.
+It takes the render you last heard, or makes one if something has changed since, and
+refuses to go on if any check fails: the loudness and the true peaks, nothing clipped,
+no offset, a mono low end, a start with no gap. Then it writes your words into the
+file, with the tempo and the year, and saves it in `~/Documents` with what made it. It
+says where each value came from, and what nobody has said yet. Changed your mind about
+the title? Change the table and deliver again: nothing needs rendering. `--stems` adds
+each voice on its own, and renders them if they aren't there yet.
 
 A CDJ or a laptop then shows the track by its name, and mph checks that every
 CDJ since the first CDJ-2000 can play the file. It can ask that of any AIFF you
@@ -259,11 +260,42 @@ uv run mph app /benchmarks/BM-LTFS-05
 | On a DJ's player | Check the title, artist, genre and key, which a CDJ shows. Each field says where its value comes from, and one you change counts for this release alone. What you leave empty is left out, everywhere |
 | Cover | **Draw six covers** has [Setart](https://github.com/dnk8n/setart) draw them from the track itself: its key, its tempo and who plays in which bars. Pick one, or draw six more. Or use a picture of your own, at least 1400 x 1400 pixels for Bandcamp |
 | On Bandcamp | Read the text for the track's page: what it is about, every recording with who made it and a link, its synths, and where its score is. Change what you like. A text you changed is yours, and stays |
-| What to export | Choose mph's own render, or a file you finished from it yourself, in Renoise or anything else; with its stems, which are most of the zip, or without; and the folder |
+| What to export | Choose mph's own render, or a file you finished from it yourself, in Renoise or anything else. Then say what goes into the bundle (below), and which folder to save it in |
 
-**Finalize** at the bottom then renders the track in full, checks it and saves the zip. The
-page says how far it is, and you can leave it and come back. When it is done it shows where
-the zip is, with the text, the tags and the credits to copy into Bandcamp's own fields.
+**Finalize** at the bottom then checks the track, rendering only what is missing, and saves
+the zip. The page says how far it is, and you can leave it and come back. When it is done it
+shows where the zip is, with the text, the tags and the credits to copy into Bandcamp's own
+fields.
+
+**One table says what goes in.** Everything the zip can hold has a row there, either in the
+bundle or excluded from it, and you can change every row but the finished file and its README.
+Two kinds of things start excluded:
+
+- **The stems**, each voice on its own. They are most of the zip, and may have to be rendered
+  first, which takes minutes.
+- **What is private:** every recording, whether from Freesound or from your own library, and
+  what has one inside, such as its stem or a Renoise song. A sample pack lets you use its
+  sounds in a track, and rarely lets you pass them on by themselves, and a stem with one
+  sample in it is that sample. The free remix plays only synths, so it has nothing private.
+
+**Some of it you may pass on after all,** such as a recording you made yourself. Put it in
+the bundle, and confirm that you are allowed to. Only you can judge that, and mph takes no
+responsibility for it. Every release asks again, and mph keeps what you said, and when:
+`uv run mph catalogue share` lists it.
+
+![What goes into a release, with the demo library](../../images/booth-contents.png)
+
+**What was excluded stays with you.** Once the release is made, a second table lists all of
+it, with where each thing is on your computer. Copy any cell, or press **Show in Finder**
+beside a place. **Download the playlist** saves the audio among it as one `.m3u8` file, to
+play in a player such as VLC. Neither the table nor the playlist is in the zip.
+
+![What a release left out, with the demo library](../../images/booth-excluded.png)
+
+When you have edited a recording in mph so far that it is your own, you can mark it as yours
+to share, once
+([grade 9, step 3](grade-09-stems-and-fitting.md#3-trim-trace-and-keep-what-you-make)). It
+isn't private then, and no release asks about it.
 
 A cover that Setart drew goes back to Setart as a pull request from your own GitHub login,
 code and no picture, unless you turn that off. It takes the GitHub CLI (`brew install gh`,
@@ -279,9 +311,15 @@ The command line does the same:
 ```sh
 uv run mph cover BM-LTFS-05              # six covers to choose from
 uv run mph cover BM-LTFS-05 --pick 3     # the one that is its artwork from now on
-uv run mph deliver BM-LTFS-05 --zip      # add --no-stems for a much smaller one
+uv run mph deliver BM-LTFS-05 --contents # what the zip can hold, and what of it goes in
+uv run mph deliver BM-LTFS-05 --zip      # add --stems for each voice on its own too
 uv run mph cover BM-LTFS-05 --offer      # the pull request, once you're happy with it
 ```
+
+`--include NAME` and `--exclude NAME` change a row of that list, such as `--exclude master.wav`.
+With something private put in, mph saves nothing yet: it shows what you are to confirm, and a
+code to say so with. It prints the list of what was excluded, and `--playlist` saves the
+playlist too.
 
 A mix that you finished by hand goes out the same way, with the song it came from:
 

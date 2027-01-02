@@ -141,9 +141,7 @@ def _heading(one: Recording) -> str:
 
 
 def _credit(one: Recording) -> str:
-    where = f" from {one.pack}" if one.pack else ""
-    by = f" by {one.by}" if one.by else ""
-    return ", ".join(p for p in (f'"{one.title}"{by}{where}', one.kind, one.link) if p)
+    return ", ".join(p for p in (one.called, one.kind, one.link) if p)
 
 
 def _synths(what: Made) -> list[tuple[str, str]]:

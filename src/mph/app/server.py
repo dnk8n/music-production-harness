@@ -16,7 +16,6 @@ import socket
 import threading
 from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass, field
-from functools import partial
 from http import HTTPStatus
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -41,7 +40,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from mph import __version__
+from mph import __version__, m3u
 from mph.app import (
     audio,
     components,
@@ -59,10 +58,11 @@ from mph.app import (
     views,
     work,
 )
+from mph.app.desk import Desk
 from mph.app.jobs import Jobs
 from mph.app.views import IdeaWent
 from mph.app.work import Now
-from mph.bench import feedback, projects, ratings, releases, score
+from mph.bench import delivery, feedback, projects, ratings, releases, score
 from mph.bench.storedzip import Sink
 from mph.catalogue import provenance
 from mph.config import Config
@@ -92,10 +92,11 @@ class Booth:
     slow: Runner | None = None  # for work that takes minutes; ``runner`` when there is none
     mph: Sequence[str] = ("mph",)  # what starts this very mph, for that work (REQ-APP-26)
     home: Path = field(default_factory=Path.home)
+    tilde: Path | None = None  # what ~ stands for, when it isn't ``home`` (the demo's is its own)
     decode_limit: int = audio.DECODE_CACHE_MB * 1024 * 1024
     check: health.Check = health.unchecked  # what Health checks: the doctor (REQ-UX-15)
     decodes: audio.Decodes = field(init=False)
-    desk: finalize.Desk = field(init=False)
+    desk: Desk = field(init=False)
     work: work.LongWork = field(init=False)  # and what of it ended (REQ-APP-26)
     checkup: health.Checkup = field(init=False)
 
@@ -103,10 +104,11 @@ class Booth:
         self.decodes = audio.Decodes(self.runner, self.decode_limit)
         slow = self.slow or self.runner
         log = ended.Log(self.lib.data_dir)
-        jobs = Jobs(slow, self.mph, log.add, partial(renders.made, self.lib.renders))
+        jobs = Jobs(slow, self.mph, log.add, lambda key, done: renders.made(self.desk, key, done))
         self.work = work.LongWork(jobs, log)
         self.checkup = health.Checkup(self.check)
-        self.desk = finalize.Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home)
+        tilde = self.tilde or self.home
+        self.desk = Desk(self.cfg, self.lib, self.runner, slow, jobs, self.home, tilde)
 
 
 def page(template: str, view: Any, status: HTTPStatus = HTTPStatus.OK, **context: Any) -> Response:
@@ -290,7 +292,7 @@ async def _benchmark(
         found = views.benchmark_view(
             state.lib, benchmark_id, take, status=status, outcomes=outcomes, went=went
         )
-        return renders.on_page(found, now) if found else None
+        return renders.on_page(state.desk, found, now) if found else None
 
     try:
         view = await run_in_threadpool(made)
@@ -352,10 +354,33 @@ async def sound_page(request: Request) -> Response:
             return _no_sound(f"No sound's hash begins with {asked}, or more than one's does.")
         there = views.with_page(sounds.sound_href(digest), _page(request))
         return RedirectResponse(there, status_code=HTTPStatus.SEE_OTHER)
-    view = await run_in_threadpool(sounds.sound_view, state.lib, asked, _page(request))
+    return await _sound(request, asked)
+
+
+async def _sound(
+    request: Request, digest: str, said: str = "", code: HTTPStatus = HTTPStatus.OK
+) -> Response:
+    lib = booth(request).lib
+    view = await run_in_threadpool(sounds.sound_view, lib, digest, _page(request))
     if view is None:
-        return _no_sound(f"The catalogue has no sound {asked[:12]}.")
-    return shown(request, "sound.html", view)
+        return _no_sound(f"The catalogue has no sound {digest[:12]}.")
+    return shown(request, "sound.html", view, code, said_status=said)
+
+
+async def share_sound(request: Request) -> Response:
+    """Mark a sound that was edited in mph as the user's to share, or take its mark back
+    (REQ-UX-13, REQ-CAT-13)."""
+    digest, state = request.path_params["digest"], booth(request)
+    do, _, _ = _field(await request.form(), "do").partition(":")
+    code = HTTPStatus.OK
+    try:
+        said = await run_in_threadpool(sounds.mark, state.lib, digest, mine=do == "share")
+    except provenance.ProvenanceError as exc:
+        said, code = f"Not marked: {exc}", HTTPStatus.UNPROCESSABLE_ENTITY
+    if code == HTTPStatus.OK and not _htmx(request):
+        there = views.with_page(sounds.sound_href(digest), _page(request))
+        return RedirectResponse(there, HTTPStatus.SEE_OTHER)
+    return await _sound(request, digest, said, code)
 
 
 async def made_page(request: Request) -> Response:
@@ -479,7 +504,7 @@ async def open_in_renoise(request: Request) -> Response:
 # --- finalizing a track (REQ-UX-18, REQ-APP-26) ------------------------------------------
 
 
-async def _finalizing(request: Request) -> tuple[finalize.Desk, score.Score, str] | Response:
+async def _finalizing(request: Request) -> tuple[Desk, score.Score, str] | Response:
     """The track and the take that an address is for, or the answer when it is another's:
     a block of a track is finalized as its whole track."""
     desk, asked = booth(request).desk, request.path_params["benchmark_id"]
@@ -498,11 +523,7 @@ async def finalize_page(request: Request) -> Response:
 
 
 async def _finalize_view(
-    request: Request,
-    desk: finalize.Desk,
-    track: score.Score,
-    take: str,
-    went: finalize.Went | None = None,
+    request: Request, desk: Desk, track: score.Score, take: str, went: finalize.Went | None = None
 ) -> Response:
     now = booth(request).work.now()  # before the view, which is never older (REQ-APP-26)
     try:
@@ -554,11 +575,24 @@ async def finalize_progress(request: Request) -> Response:
         return found
     kind = request.path_params["kind"]
     if (part := await run_in_threadpool(finalize.progress, *found, kind)) is not None:
-        body = pages.render("finalize_progress.html", part=part)
-        return HTMLResponse(body, headers={"Cache-Control": "no-store"})
+        return _part("working.html", work=part.work, cover=part.cover)
     desk, track, take = found
     went = finalize.Went(await run_in_threadpool(finalize.ended, desk, track, kind))
     return _instead(await _finalize_view(request, desk, track, take, went))
+
+
+async def finalize_playlist(request: Request) -> Response:
+    """The audio that the track's last release left out, for a player (REQ-REL-12)."""
+    found = await _finalizing(request)
+    if isinstance(found, Response):
+        return found
+    desk, track, _ = found
+    done = await run_in_threadpool(delivery.last_delivery, desk.cfg.data_dir, track.id)
+    text = await run_in_threadpool(delivery.playlist, done) if done else ""
+    if done is None or not text:
+        why = "Its last release left out no audio that is still on this computer."
+        return problem_page(HTTPStatus.NOT_FOUND, "No playlist", why)
+    return Response(text, media_type=m3u.MIME, headers=saved_as(finalize.playlist_name(done)))
 
 
 async def finalize_cover(request: Request) -> Response:
@@ -697,24 +731,41 @@ async def _done(request: Request, back: str, said: str) -> Response:
 
 async def render_take(request: Request) -> Response:
     """Render a take whose audio isn't on disk (REQ-UX-08)."""
+    return await _render(request, renders.RENDER)
+
+
+async def render_stems(request: Request) -> Response:
+    """Render a take with its stems (REQ-UX-03, step 6)."""
+    return await _render(request, renders.STEMS)
+
+
+async def _render(request: Request, kind: str) -> Response:
     benchmark_id = request.path_params["benchmark_id"]
     take = _field(await request.form(), "take")[:MAX_TAKE]
-    state = booth(request)
-    said = await run_in_threadpool(renders.start, state.lib, state.work.jobs, benchmark_id, take)
+    desk = booth(request).desk
+    said = await run_in_threadpool(renders.start, desk, kind, benchmark_id, take)
     if not _htmx(request):
         return _back(benchmark_id, take)
     return await _benchmark(request, benchmark_id, take, status=said)
 
 
 async def render_progress(request: Request) -> Response:
+    return await _rendering(request, renders.RENDER)
+
+
+async def stems_progress(request: Request) -> Response:
+    return await _rendering(request, renders.STEMS)
+
+
+async def _rendering(request: Request, kind: str) -> Response:
     """How a render stands, asked every second: its part of the page while it waits or runs,
     and all of the page once it has ended."""
     benchmark_id, take = request.path_params["benchmark_id"], _take(request)
     state = booth(request)
     now = state.work.now()
-    if (part := renders.waiting(benchmark_id, take, now)) is not None:
+    if (part := renders.waiting(kind, benchmark_id, take, now)) is not None:
         return _part("render_progress.html", r=part)
-    said = renders.ended(state.work.jobs, benchmark_id, take, now)
+    said = renders.ended(state.desk, benchmark_id, take, now)
     return _instead(await _benchmark(request, benchmark_id, take, status=said, now=now))
 
 
@@ -1099,8 +1150,11 @@ def create(state: Booth) -> App:
         Route("/benchmarks/{benchmark_id}/finalize", finalize_act, methods=["POST"]),
         Route("/benchmarks/{benchmark_id}/finalize/progress/{kind}", finalize_progress),
         Route("/benchmarks/{benchmark_id}/finalize/covers/{name}", finalize_cover),
+        Route("/benchmarks/{benchmark_id}/finalize/playlist", finalize_playlist),
         Route("/benchmarks/{benchmark_id}/renders", render_progress),
         Route("/benchmarks/{benchmark_id}/renders", render_take, methods=["POST"]),
+        Route("/benchmarks/{benchmark_id}/stems", stems_progress),
+        Route("/benchmarks/{benchmark_id}/stems", render_stems, methods=["POST"]),
         Route("/ideas", ideas_page),
         Route("/ideas", add_idea, methods=["POST"]),
         Route("/ideas/{n:int}/drop", drop_idea, methods=["POST"]),
@@ -1114,6 +1168,7 @@ def create(state: Booth) -> App:
         Route("/search", search_page),
         Route("/sounds", sounds_page),
         Route("/sounds/{digest}", sound_page),
+        Route("/sounds/{digest}/share", share_sound, methods=["POST"]),
         Route("/made", made_page),
         Route("/components", components_page, methods=["GET", "POST"]),
         Route("/components/tone.wav", tone),

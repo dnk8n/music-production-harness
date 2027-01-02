@@ -213,7 +213,9 @@ mend it. A count is written one way too, as 4,102.
   restart, until it is saved or discarded.
 - A save, a finished render or any other update the app makes changes only
   what changed: the scroll position, open sections, focus and playing audio
-  stay as they were.
+  stay as they were. When what had the focus is gone, such as the button that
+  was pressed, the part of the page that held it has the focus, so Tab goes on
+  from there.
 - A section opens or closes only when clicked, and stays as Dean left it
   across saves, renders and reloads, however soon after the click the page is
   left; one that hides a field to put right opens to show it.
@@ -349,12 +351,13 @@ one runs at a time, the others wait in order, and one that hasn't started
 can be taken off. The queue is the line long work waits in (REQ-APP-26): a
 render runs as `mph bench render` with the take's id and variant, the command
 the take's page shows for the terminal, so it renders the take's master
-alone (REQ-BEN-26), and a take that is asked for twice waits once. A take that
-is there when its turn comes, rendered meanwhile, isn't rendered again. The
-Inbox shows the queue and the running render's progress, and a render that
-failed waits there with its error (REQ-APP-26); the header shows that
-something is rendering; and views update by themselves when a render ends
-(REQ-APP-12).
+alone (REQ-BEN-26), and a take that is asked for twice waits once. A take
+whose stems are asked for (REQ-UX-03) is rendered in full instead: a render of
+its master that still waits leaves the queue. A take that is there when its
+turn comes, rendered meanwhile, isn't rendered again. The Inbox shows the
+queue and the running render's progress, and a render that failed waits there
+with its error (REQ-APP-26); the header shows that something is rendering; and
+views update by themselves when a render ends (REQ-APP-12).
 - **Why:** the old page refused a second render while one ran, so asking
   for several meant waiting by the screen (issue #31). One at a time keeps
   the Mac usable, and a release and a render at once would both slow down.
@@ -364,13 +367,13 @@ something is rendering; and views update by themselves when a render ends
 - **Verify:** test
 
 ### REQ-APP-26: Long work runs beside the app
-What takes longer than a page may (finalizing a track, drawing covers, rendering a take)
-runs as an `mph` command of its own, started by the app and never twice at once: the next
-one waits. The page asks every second how it goes and shows the command's own words.
-Leaving the page stops nothing. What came of it is read from the files the command leaves,
-in `data_dir/releases/` or as the take's render, so it is there after the app starts again,
-and a take that rendered but fails a check is rendered, though its command ends as it does
-for one that it couldn't render (REQ-CLI-03). A page looks at whether the work goes on
+What takes longer than a page may (finalizing a track, drawing covers, rendering a take or
+its stems) runs as an `mph` command of its own, started by the app and never twice at once:
+the next one waits. The page asks every second how it goes and shows the command's own
+words. Leaving the page stops nothing. What came of it is read from the files the command
+leaves, in `data_dir/releases/` or as the take's render, so it is there after the app starts
+again, and a take that rendered but fails a check is rendered, though its command ends as it
+does for one that it couldn't render (REQ-CLI-03). A page looks at whether the work goes on
 before it reads those files: work can end while a page is made, and what the page shows must
 never be older than what it says of the work. While work goes on, the header of every view
 says what it is, such as "Finalizing Acid clave", and how many more wait, linking to it.
@@ -380,7 +383,7 @@ it, until the user opens it from there or from the Inbox, or takes it off (REQ-U
 is what the command said last of that work, or of what went wrong with it, and not simply
 its last words, which can be of something else. A failed one can be tried again: the same
 commands join the line once more.
-- **Why:** a release renders 38 parts and draws at full size, which takes minutes, and a
+- **Why:** a release may render 38 parts and draws at full size, which takes minutes, and a
   page that hangs looks broken. The same command in a terminal does the same, so there is
   one way to release a track. Dean, 2026-12-23 (#112): "As such finalization could take
   some time, the form should be instant and a job happens in the background with
@@ -467,15 +470,20 @@ journey changes here first, and its test changes with it.
    catalogue's sample, or for a synth or plug-in voice the one its render
    made (`sounds/<voice>.wav`).
 5. A take, sound or part that isn't on disk says so, with the command that
-   makes it again: a forced render (`--force-rerender`, with `--stems` for a
-   part) for what the render made, a scan for a sample that moved, a refresh
-   for a sound mph downloaded or made. Its play button is off, and says the
-   same when pressed. A trial (REQ-BEN-26) says that it is one, and how to
-   render its parts. A take that plays by chance says to save a copy first. Coming
-   back to Booth, to its window or its tab, looks again, and turns each
-   button on once its sound is there, changing nothing else (REQ-APP-12).
-   What goes from disk while its page is open says so when it is played, and
-   its button turns off; once it is back, it plays.
+   makes it again: a forced render (`--force-rerender`) for what the render
+   made, a scan for a sample that moved, a refresh for a sound mph downloaded
+   or made. Its play button is off, and says the same when pressed. A take that
+   plays by chance says to save a copy first. Coming back to Booth, to its
+   window or its tab, looks again, and turns each button on once its sound is
+   there, changing nothing else (REQ-APP-12). What goes from disk while its
+   page is open says so when it is played, and its button turns off; once it is
+   back, it plays.
+6. Where its parts are listed, a take has "Render stems" while it is a trial
+   (REQ-BEN-26), "Render stems again" when what shapes it has changed since they
+   were made (REQ-BEN-14) or one of them isn't on disk, and neither when they are
+   all there. It renders the take in full beside the page, which shows its place
+   in the queue and how it goes (REQ-APP-20), turns the parts' buttons on when it
+   is done, and says why when it failed (REQ-APP-26).
 - **Why:** judging is comparing takes by ear (REQ-FBK-01). A tab per take
   keeps one take's details on screen instead of every take's at once, and a
   measurements table compares them better than lists opened one by one.
@@ -488,7 +496,10 @@ journey changes here first, and its test changes with it.
   to re-render it, and when sound becomes available re-activate button".
   A plain render skips a take that hasn't changed (REQ-BEN-14), so only a
   forced one makes its files again, and a forced render of a take that
-  plays by chance replaces the performance it kept (REQ-RET-08).
+  plays by chance replaces the performance it kept (REQ-RET-08). Dean,
+  2026-12-23, on stems: "make a little button 'render stems' as a placeholder
+  where the stems currently show up, or re-render stems if there has been a
+  change since last render".
 - **Verify:** test
 
 ### REQ-UX-04: Rate a take
@@ -612,16 +623,23 @@ journey changes here first, and its test changes with it.
    stashes, and the renders that used it, linking to their takes: a row for
    each take, newest first, with how many of its renders used the sound. It
    is the `sound` answer of `mph catalogue sound` and the query channel
-   (REQ-CAT-09), laid out.
+   (REQ-CAT-09), laid out. The licence is the one a render records, which
+   for a sound mph made is that of the file it came from (REQ-TRK-05), and
+   the page says what it allows: free to share; fine in a track, though not
+   by itself, as a sample pack's is; or not for a release (REQ-REL-03).
 2. Its lineage tree has a play button on every step back to the source, and
    the sounds mph made from it are listed below it.
 3. A sound that isn't on disk says so, its play button off, with the command
    that makes it again: a scan for a sample that moved, a refresh for a
    sound mph downloaded or made (REQ-UX-03).
+4. One that was edited in mph can be marked there as the user's to share,
+   once they agree to the terms, or have its mark taken back (REQ-CAT-13).
 - **Why:** where a sound came from decides its licence, and so whether a
-  track can be marked `licence:clear` (REQ-MST-04); the renders that used
-  it say where it has been heard. A take is rendered many times, so a row
-  for each render would bury the takes.
+  track can be marked `licence:clear` (REQ-MST-04) or released at all; the
+  renders that used it say where it has been heard. A take is rendered many
+  times, so a row for each render would bury the takes. The page shows all
+  there is to go by when a person judges whether an edit made a sound their
+  own: what it was made from, what was done to it, and how both sound.
 - **Verify:** test
 
 ### REQ-UX-14: See what mph made
@@ -697,19 +715,34 @@ Built with #79's knobs (its slice 6).
 5. "On Bandcamp" holds the text for the page, as mph wrote it (REQ-REL-02), to change or to
    go back to, and Bandcamp's tags and credits.
 6. "What to export" says which version: mph's own render or a file the user finished
-   (REQ-REL-10), with the stems or without them, and into which folder. On a Mac, "Choose"
-   opens the system's own window for a folder or a file, at once and in front of the browser,
-   one that fills the screen too, and the page says to choose there.
-7. "Finalize" saves the form and starts. A field that can't be used is named beside it and
-   gets the focus, and nothing starts. While it runs the page says what mph is doing, also
-   after it is closed and opened again, and a second release waits its turn.
-8. When it is done the page shows where the zip is, with "Show in Finder"; the text, the
-   tags and the credits, each with "Copy"; what a club player would refuse, if anything; and
-   the pull request to Setart, or why there is none.
+   (REQ-REL-10).
+7. "What goes into the bundle" is one table with a row for everything that the release can
+   hold (REQ-REL-11), under a heading for each group: the track, what made it, stems and
+   recordings. A row says what the thing is, what it plays or has inside, and whose it
+   is with its licence and page, and is either "In the bundle" or "Excluded". A heading says
+   how many of its rows are in, folds them away, and has buttons for all, none, or all that
+   isn't private. A take that was never rendered has one row for its stems, and says that
+   the rest is listed once it is. The table says when stems have to be rendered first. As
+   soon as something private is put in, the words to confirm stand under the table with a box
+   to tick (REQ-REL-13).
+8. "Save it in" says into which folder. On a Mac, "Choose" opens the system's own window for
+   a folder or a file, at once and in front of the browser, one that fills the screen too,
+   and the page says to choose there. "Finalize" saves the form and starts. A field that
+   can't be used is named beside it and gets the focus, and nothing starts. While it runs the
+   page says what mph is doing, also after it is closed and opened again, and a second
+   release waits its turn.
+9. When it is done the page shows where the zip is, with "Show in Finder"; the text, the tags
+   and the credits, each with "Copy"; what a club player would refuse, if anything; the pull
+   request to Setart, or why there is none; and "Excluded from the bundle", a table of all
+   that isn't in it (REQ-REL-12): what each thing is, its licence and where it is. Every cell
+   has "Copy", every place "Show in Finder", and with audio among them there is a button to
+   download the playlist. What went in on the user's word is named, with when they gave it.
 - **Why:** Dean, 2026-12-23: build it "into Booth app as part of a finalization workflow (an
   extended workflow to the shorter export a copy)": "A user at any point in the process can
   export a copy of the full project 'finalized' and it takes them to a form where they can
-  enter all appropriate tags fit for a DJ".
+  enter all appropriate tags fit for a DJ". The table is how Dean asked to see it
+  (2026-12-30, REQ-REL-11): before that the stems, the recordings and the sounds to share each
+  had a part of their own.
 - **Verify:** test
 
 ## API
@@ -768,11 +801,12 @@ API), its capability, its arguments and its outcome.
 - **Verify:** test
 
 ### REQ-API-04: Dean's judgements stay Dean's
-No API call, with any capability turned on, can rate a take, resolve one, or
-add or drop an idea. Those are saved only from the app's own pages
-(REQ-APP-17).
+No API call, with any capability turned on, can rate a take, resolve one, add
+or drop an idea, or mark a sound as Dean's to share (REQ-CAT-13). Those are
+saved only from the app's own pages (REQ-APP-17).
 - **Why:** ratings are Dean's ear, the human gate every change passes
-  (ADR-0006). An agent must never be able to rate its own work.
+  (ADR-0006). An agent must never be able to rate its own work, or agree to
+  terms for Dean.
 - **Verify:** test
 
 ## Tests
@@ -828,10 +862,32 @@ projects, takes with renders and reports, ratings and ideas, and a fake
 renderer and Renoise. The tests, the Components view and the pictures in the
 docs use it. It never reads or writes the real catalogue, data folder or
 sources.
+
+What it says is so. A person who tries it has their own computer's windows to
+choose in and to see a file in, and a track that they finalize is saved where
+they say, for them to keep. So the files hold up in their hands:
+- The cover beside a release is the one in its audio file's tags. The person's
+  own ffmpeg makes it smaller. Without one, the demo draws its own pictures
+  again at that size, and says that it can't read any other.
+- A take's Renoise song is a small real one, with the demo's sounds and notes
+  in it. Renoise opens it, from Booth too, and plays it as the take sounds.
+
+What isn't real says so: the pull request it "opened" is at `example.org`.
+Only the tests have somebody made up who chooses, and a home folder of the
+demo's own.
 - **Why:** journeys need the same known data every run, and pictures for the
   docs must never show Dean's own files or ratings (the `cloud-checks`
-  skill). A new user can see the app before scanning a library.
-- **Verify:** test
+  skill). A new user can see the app before scanning a library. Dean reviewed
+  Finalize in the demo (2026-12-30): "the finder window not opening", and "the
+  bundle was no where to be found despite saying it was done". It was in the
+  demo's own home folder, which goes when the demo stops. Once the bundle was
+  Dean's to open, what had stood in for its parts showed: "The incorrect cover
+  art makes it into the track metadata", and "when I try open the renoise
+  project it crashes Renoise". The tag had another made-up picture, and the
+  song was an empty one. Renoise makes a real take's song itself, and so it is
+  sure to open (REQ-REN-01). mph writes the demo's, which has to work without
+  Renoise, so it is opened in the real one before a change to it is merged.
+- **Verify:** test; `scripts/renoise-check` for the song
 
 ## When this is built
 
@@ -866,9 +922,10 @@ render queue; 4 the API; 5 the old page goes; 6 knobs and briefs, with #79):
   every kind the sound views show: found, fetched, made, kept in a stash,
   emptied from the cache, and moved (REQ-APP-25).
 - The line of long work (REQ-APP-20, REQ-APP-26): a take's render asked for
-  from its page, Finalize's work, the header's line on every view, and what
-  ended, kept in `data_dir/booth/ended.jsonl` until it is opened. The doctor
-  checks beside the app from when it starts (REQ-UX-15).
+  from its page, alone or with its stems, Finalize's work, the header's line
+  on every view, and what ended, kept in `data_dir/booth/ended.jsonl` until
+  it is opened. The doctor checks beside the app from when it starts
+  (REQ-UX-15).
 - Every request check and header (REQ-APP-16 to REQ-APP-19), the pinned
   htmx (REQ-APP-21), and the layers (REQ-APP-02 to REQ-APP-04).
 - Journeys REQ-UX-01 to REQ-UX-15 and REQ-UX-18 (Finalize, with REQ-APP-26,

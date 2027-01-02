@@ -5,10 +5,11 @@ REQ-UX-14).
 Loops labelled by their names, by what the file says about itself (REQ-CAT-12) and
 by analysis; a sound fetched from a made-up page, with its licence and its maker; a
 song, the four stems mph made of it and trims of a stem and of a loop, one kept in a
-stash, and a stem whose cache was emptied; and a sample that isn't where the
-catalogue last saw it. Everything is made up, the audio included, and written only
-into the demo's own folders. Analysis is written as `mph catalogue analyse` writes
-it, without loading what it analyses with, which takes seconds to start.
+stash, and a stem whose cache was emptied; a trim of the kit's open hat, which the
+demo's track plays; and a sample that isn't where the catalogue last saw it.
+Everything is made up, the audio included, and written only into the demo's own
+folders. Analysis is written as `mph catalogue analyse` writes it, without loading
+what it analyses with, which takes seconds to start.
 """
 
 from __future__ import annotations
@@ -47,6 +48,8 @@ BASS = "Demo Loops/Bass/demo bass 124 Am.wav"
 SONG = "Demo Songs/The Made-Ups - Demo song.wav"
 RAIN = "4321/rain on a tin roof.wav"  # in the download store
 SHAKER = "Demo Kit/demo shaker.wav"  # moved after the last scan
+OPEN_HAT = "Demo Kit/demo hat open.wav"
+CUT = 0.2  # seconds of it that the demo's track plays
 GROOVE_GRID = {"kick": "X...", "clap": "....X...", "chh": "..x."}  # sixteenths, a bar
 DROPS = 1709  # samples between drops of rain
 BASS_LINE = (110.0, 110.0, 130.81, 110.0, 82.41, 110.0, 98.0, 82.41)  # A, C, E and G
@@ -74,6 +77,7 @@ class Sounds:
     stems: Mapping[str, str]  # part -> the stem mph made of the song
     beat: str  # the drums stem's first beat, kept in a stash
     half: str  # the groove's first half, in the cache
+    cut: str  # the first part of the kit's open hat, which the demo's track plays
     shaker: str  # a sample that isn't where the catalogue last saw it
 
 
@@ -207,7 +211,9 @@ def add(
     write.stash(beat, PICKS)
     first_half = provenance.recipe("trim", {"start": 0, "end": round(BAR / 2, 3)})
     half = write.made(first_half, [groove], loop[: int(BAR / 2 * rate)], 6)
-    return Sounds(groove, bass, _rain(write), song, stems, beat, half, _moved(write))
+    first_part = provenance.recipe("trim", {"start": 0, "end": CUT})
+    cut = write.made(first_part, [kit["ohh"]], hit("ohh")[: int(CUT * rate)], 7)
+    return Sounds(groove, bass, _rain(write), song, stems, beat, half, cut, _moved(write))
 
 
 def found(conn: sqlite3.Connection) -> Sounds:
@@ -237,6 +243,7 @@ def found(conn: sqlite3.Connection) -> Sounds:
         stems,
         made_of(stems["drums"])[""],
         made_of(groove)[""],
+        made_of(file(OPEN_HAT))[""],
         file(SHAKER),
     )
 

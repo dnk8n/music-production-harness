@@ -1,8 +1,8 @@
 """Long work beside the app (spec/components/companion-app.md, REQ-APP-26, REQ-APP-20).
 
-What takes longer than a page may, such as a release, six covers or a take's render, runs as
-an ``mph`` command of its own, the one that does the same in a terminal. One worker runs them
-in turn, a job that hasn't started can be taken off, and a page asks how its job goes.
+What takes longer than a page may, such as a release, six covers, a take or its stems, runs
+as an ``mph`` command of its own, the one that does the same in a terminal. One worker runs
+them in turn, a job that hasn't started can be taken off, and a page asks how its job goes.
 What comes of a job is in the files its command leaves; that it ended, and how, goes to
 ``on_end``, which keeps it for the Inbox (``mph.app.ended``).
 """
@@ -77,6 +77,21 @@ class Progress:
     @property
     def last(self) -> str:
         return self.said[-1] if self.said else ""
+
+
+@dataclass(frozen=True, slots=True)
+class Work:
+    """A job that goes on, as its page shows it."""
+
+    kind: str
+    doing: str
+    last: str  # of its command's own words
+    address: str  # to ask how it goes
+
+
+def work(kind: str, how: Progress | Waiting, address: str) -> Work:
+    ahead = f"Waiting for {how.before} other job{'s' if how.before > 1 else ''} to end"
+    return Work(kind, how.doing or (ahead if how.before else "Starting"), how.last, address)
 
 
 @dataclass(slots=True)

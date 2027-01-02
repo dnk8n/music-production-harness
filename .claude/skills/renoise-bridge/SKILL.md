@@ -486,9 +486,13 @@ it sounded.
   break's first bar written backwards into the render's `work/`, sliced
   where the slices end, so the reversed copy's first slice is the break's
   last (REQ-REN-16, `render.chop_copies`). A note names its copy as
-  `sound`, from 1, as a sampled synth's accented notes do. Not yet heard in
-  real Renoise (2026-12-26): render BM-DRUM-09's `jungle` take on Dean's Mac
-  and read its `chops` and timing checks before trusting it.
+  `sound`, from 1, as a sampled synth's accented notes do. BM-DRUM-09's
+  `jungle` take, which Dean gave 5 stars, was made so.
+- A slice plays up to the next marker, and a note-off is a fade: about 6 dB a
+  millisecond, so 8 to 11 ms until a sample is silent (63 cuts measured in two
+  renders, 2027-01-02). So whatever has to stop at an exact place in a
+  recording needs a marker there (`plan.slice_marks`). The fake fades a sample
+  the same way since then, but a new note still stops one dead there.
 - A check that fails on one voice in the Renoise take only: look at what
   else is heard in that voice's templates. They once came from one render
   of the templates song, and the strings' last one, released over 1.4 s,

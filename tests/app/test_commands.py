@@ -201,7 +201,7 @@ def test_the_command_line_reaches_the_app(
 @pytest.mark.req("REQ-APP-26")
 def test_long_work_is_this_very_mph_with_the_config_it_has(tmp_path: Path) -> None:
     file = tmp_path / "my config.toml"
-    file.write_text(f'data_dir = "{tmp_path}"\n')
+    file.write_text(f'[paths]\ndata_dir = "{tmp_path}"\n')
     start = commands.this_mph(config.load(file))
     assert f"--config={file}" in start
     found = SubprocessRunner(60).capture([*start, "cover", "BM-NOPE-00"])

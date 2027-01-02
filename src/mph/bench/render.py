@@ -43,6 +43,7 @@ import json
 import math
 import shutil
 import sqlite3
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -257,7 +258,10 @@ def _slicing(score: Score, choices: Sequence[kit.Choice]) -> tuple[list[sc.Slice
                 points = cut(audio.mono(signal), rate, bpm)
                 if voice.last_slice > len(points):  # its spares: the same again
                     points = [*points, *points]
-            tuned = 2 ** (dict(voice.params).get(TUNE, 0.0) / 12)  # as a sampler tunes it
+            # As a sampler tunes it. What the score cuts is what it tunes: a break in that
+            # one's place plays as the tempo fits it.
+            away = bool(voice.sound.cuts) and not choice.cuts
+            tuned = 1.0 if away else 2 ** (dict(voice.params).get(TUNE, 0.0) / 12)
             return [sc.Slice(s, n) for s, n in points], score.bpm / bpm * tuned, rate
     return [], 1.0, 0
 
@@ -609,7 +613,9 @@ def take_inputs(cfg: Config, score: Score, engine: str) -> str:
 def first_take(score: Score, home: Path, engine: str = "auto") -> Variant:
     """The first take that can render here, in the engine asked for if one was."""
     takes = [
-        v for v in all_variants(score) if not can_render(v, home, only=score.supercollider_only)
+        v
+        for v in all_variants(score)
+        if not can_render(v, home, only=variant_of(score, v.name)[0].supercollider_only)
     ]
     if engine != "auto":
         takes = [v for v in takes if v.engine == engine] or [v for v in takes if not v.engine]
@@ -904,8 +910,9 @@ def renoise_tracks(
         copies, lengths = tuple[song_plan.Copy, ...](), tuple[float, ...]()
         if voice.chopped:
             semitones = 12 * math.log2(plan.slice_rate)
-            starts = tuple(sorted({s.start for s in plan.slices}))
-            numbers = tuple(starts.index(s.start) + 1 for s in plan.slices)
+        if voice.chopped and choice.is_sample:
+            rate, frames = audio.info(Path(choice.path))
+            starts, numbers = song_plan.slice_marks(_pieces(plan), rate, frames)
         if voice.chop and choice.is_sample:
             copies = chop_copies(setup, voice, Path(choice.path), semitones)
             lengths = tuple(s.frames / plan.break_rate / plan.slice_rate for s in plan.slices)
@@ -933,6 +940,11 @@ def renoise_tracks(
     return tracks
 
 
+def _pieces(plan: sc.Plan) -> list[tuple[int, int]]:
+    """Where each of a break's slices starts and ends, in its frames."""
+    return [(s.start, s.start + s.frames) for s in plan.slices]
+
+
 def chop_copies(
     setup: Setup, voice: Voice, sample: Path, semitones: float
 ) -> tuple[song_plan.Copy, ...]:
@@ -947,22 +959,26 @@ def chop_copies(
     )
     if not wanted:
         return ()
-    starts = tuple(sorted({s.start for s in plan.slices}))
-    bar = max(s.start + s.frames for s in plan.slices)
+    rate, frames = audio.info(sample)
+    pieces = _pieces(plan)
+    bar = max(end for _, end in pieces)
+    ahead = song_plan.slice_marks(pieces, rate, frames)
+    back = song_plan.slice_marks([(bar - end, bar - start) for start, end in pieces], rate, bar)
     backwards = ""
     if any(reverse for _, reverse in wanted):
         target = setup.folder / "work" / f"{voice.name} reversed{sample.suffix}"
         backwards = str(audio.reversed_copy(sample, bar, target))
-    ends = tuple(sorted({bar - (s.start + s.frames) for s in plan.slices}))
     copies = []
     for shift, reverse in wanted:
         words = [*(["reversed"] if reverse else []), *([f"{shift:+d}"] if shift else [])]
+        marks, numbers = back if reverse else ahead
         copies.append(
             song_plan.Copy(
                 name=" ".join([voice.name, *words]),
                 sample=backwards if reverse else str(sample),
                 semitones=semitones + shift,
-                slices=ends if reverse else starts,
+                slices=marks,
+                numbers=numbers,
                 shift=shift,
                 backwards=reverse,
             )
@@ -1957,32 +1973,36 @@ def prepare(
         break_rate,
         clip_rates=clip_rates(score, choices),
     )
-    staging = renders_dir(cfg) / score.id / "staging"
-    oneshots = synth_oneshots(runner, tools, plan, staging) if tools else {}
-    sounds = {
-        c.voice: _sound_file(c, staging) if c.in_place else oneshots[c.voice]
-        for c in choices
-        if c.voice not in plugged
-    }
-    gains = level_gains(score, sounds)
-    digest = score.digest(
-        {
-            "kit": [c.fingerprint() for c in choices],
-            "rate": rate,
-            "synthdefs": synthdefs.name if needs_sc else "",
-            "slices": [(s.start, s.frames) for s in slices],
-            "levels": gains,
-            "engine": engine,
+    takes = renders_dir(cfg) / score.id
+    takes.mkdir(parents=True, exist_ok=True)
+    # Their levels are part of the take's hash, so its sounds come before its folder: in
+    # one of this render's own, or another take's would clear them away (REQ-BEN-06).
+    with tempfile.TemporaryDirectory(prefix="staging-", dir=takes) as own:
+        staging = Path(own)
+        oneshots = synth_oneshots(runner, tools, plan, staging) if tools else {}
+        sounds = {
+            c.voice: _sound_file(c, staging) if c.in_place else oneshots[c.voice]
+            for c in choices
+            if c.voice not in plugged
         }
-    )
-    folder = renders_dir(cfg) / score.id / digest
-    for name, path in list(sounds.items()):
-        if path.is_relative_to(staging):
-            target = folder / path.relative_to(staging)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            path.replace(target)
-            sounds[name] = target
-    shutil.rmtree(staging, ignore_errors=True)
+        gains = level_gains(score, sounds)
+        digest = score.digest(
+            {
+                "kit": [c.fingerprint() for c in choices],
+                "rate": rate,
+                "synthdefs": synthdefs.name if needs_sc else "",
+                "slices": [(s.start, s.frames) for s in slices],
+                "levels": gains,
+                "engine": engine,
+            }
+        )
+        folder = takes / digest
+        for name, path in list(sounds.items()):
+            if path.is_relative_to(staging):
+                target = folder / path.relative_to(staging)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(target)
+                sounds[name] = target
     plan = replace(plan, gains=tuple(levels.linear(gains.get(v.name, 0.0)) for v in score.voices))
     return Setup(score, choices, rate, folder, events(score), plan, sounds), tools, gains
 

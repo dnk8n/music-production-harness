@@ -145,9 +145,19 @@ code (REQ-BEN-23). Each sound the take played from a file is listed in its
 report's kit with the name it has in the take's bundle (REQ-FBK-09),
 `samples/<voice>/<file name>`. Intermediate
 files go in `work/`, which is deleted when the render finishes (REQ-RET-03).
+
+Renders can run at once, two takes of one benchmark too: what a render makes
+before its hash is known (the sounds whose levels are part of it, and mph's
+synths, compiled by the first render that needs them) it makes in a folder of its
+own, and puts in place whole.
 - **Why:** the feedback page and the AI reviewer find everything for one
-  render in one folder, keyed by exactly what was rendered.
-- **Verify:** test
+  render in one folder, keyed by exactly what was rendered. Agents render takes
+  side by side to save time, and Booth can render while a terminal does. The
+  first of two takes of BM-DRUM-09 to get its sounds cleared the other's away,
+  which stopped with "System error" (2027-01-02), and two renders that both
+  found no compiled synths wrote them over each other (#122).
+- **Verify:** test (a take rendered whole while another makes its sounds; synths
+  compiled while another render compiles them)
 
 ### REQ-BEN-26: A trial renders its master alone
 `mph bench render` makes a trial: the take's master, delivered as any other,
@@ -217,6 +227,15 @@ recording's own tempo, and one without a mix can have one of its own:
 adds its own, so the same take can be made in each engine without writing
 it twice. A declared variant with no engine uses
 the engine REQ-BEN-10 picks.
+`whole = true` says that a take is written out whole: its tables are all it
+plays, with its own voices, swing, feel, chances, mix and sidechain, as a
+score's are. From the benchmark's score it has only what that is about, where
+it doesn't say so itself: the id, title, project, `hear`, tempo, bars, `seed`,
+`tail_s`, styles, tags and key. So the other takes can change and it stays as
+it was, and which engines can play it (REQ-BEN-10) follows from its own voices
+and mix. A take `like` one that is whole is whole too. A mistake in it is
+reported under the take's name. A track's takes share its sections, so a track
+has none.
 `mph bench render BM-...` renders every variant that has something new
 (REQ-BEN-14); one whose engine isn't installed here is skipped with a note,
 not counted as a failure. `--variant NAME` renders just that one, and fails
@@ -239,6 +258,13 @@ renders and ratings, and the query channel lists it as retired (REQ-QRY-09).
   same break at jungle's tempo, chopped and echoed the jungle way, so a take
   needs its own tempo, rows and mix. Each piece of software gets a take of
   it (#30), and the second take is the first one in another engine.
+  Dean gave those takes 5 stars, and BM-DRUM-09's three older ones 2: "Given
+  the Jungle results, I think we can do better with current capabilities"
+  (2027-01-01). Doing better gave the older three a drum machine's kick and
+  snare, hats and a swing. A take that says only what it changes changes with
+  all it doesn't say, so the jungle takes would have swung too. And a take of
+  the Jersey garage shuffle with what that beat lacked has seven voices, where
+  the takes Dean had rated have four (BM-DRUM-02).
 - **Verify:** test
 
 ### REQ-BEN-09: Kit sounds are level-matched
@@ -971,18 +997,29 @@ at the strongest rise of a single millisecond.
 A break's sound can say where its recording is cut instead: `cuts` on a pinned
 sound (REQ-BEN-16) lists up to 16 pieces, each `[start, end]` in seconds into it
 and none over another. Slice 1 is the first of the list, wherever in the recording
-it lies, so a chop can play any hit of a long take, as a sampler's pads do. A chop
+it lies, so a chop can play any hit of a long take, as a sampler's pads do. The same
+piece can be listed again, for a break with one good kick where a chop has four. A chop
 that plays a piece past the last is an error, and so are cuts with no chop, nor
 row of `slices`, to play them. Cuts are true of that recording alone. Any other
 break is sliced in eighths, and so is mph's own, with slices 9 to 16 the same as 1
 to 8. A score whose second kick is at 9 and second snare at 11, where the first
 ones are 1 and 3, so plays on any break.
 
+`scripts/break_strokes.py` finds the strokes of a break, each where its level rises 6 dB
+or more, measured as above, and says where each starts and ends and what it sounds like.
+A stroke starts half a millisecond or a little more before its hit, and leaves out a softer
+one that comes just before that. It ends where the next one starts, or up to 10 ms before
+that, at the last place from where it can be played backwards without a click. The script
+writes `cuts` from them for sixteen pads in that order, and says of a score's own cuts how
+far into its stroke each pad starts, and which run into the next stroke or click. It only
+reads, and opens the catalogue as REQ-QRY-02 says.
+
 `tune` in a chopped voice's `params` tunes all of the break at once, in semitones
 from the pitch that fitting it to the tempo gives it, as a sampler's tuning knob
 does: a break played at 160 BPM that was recorded at 97.5 is 8.6 semitones up,
 and with `tune = -4.6` it is 4 up. Its hits play that much longer or shorter
-and start where the chop says all the same.
+and start where the chop says all the same. Where a score cuts its recording, it is
+that recording it tunes: any other break plays as the tempo fits it.
 
 Each engine plays it the way its own users chop a break. SuperCollider
 plays each strike from the slice's start at the rate that fits the break to
@@ -1036,11 +1073,21 @@ recording, so it has nothing to compare.
   of eighths has at most two snares, each with the hat that came with it, and the
   same snare every time is what a machine sounds like. The strength each hit was
   played at is what makes a pattern of them groove, so a slice can be struck softer.
+  The Think break has one kick with nothing else struck on it (measured 2027-01-02), and a
+  chop that any break can play has kicks on four of its slices. Cuts worked out by hand for
+  the two live breaks of Rave roots started 5 to 28 ms into their strokes, and no check of a
+  render can hear that, since each slice is compared with itself. A snare that BM-DRUM-09's
+  funk break plays backwards was cut half a millisecond into the next hit, so it began on
+  that: in Renoise, which starts a slice at once, a click 11 times the jumps around it, where
+  3 is the limit. SuperCollider's fades had hidden it (2027-01-02).
 - **Verify:** test (hits like a live kit's, early, late, growing after they
   start and over a kick's ring, are each cut at their start; with the real
   SuperCollider, a pitched and a reversed slice each match the recording's
   slice changed the same way, and pieces cut out of order each play their own
-  part of it, tuned), measure, listen
+  part of it, tuned; a piece on two pads plays alike from both in each engine;
+  every stroke of a made-up break is found where it starts, and clicks neither way
+  round; pads that start late, run into the next stroke or click are named), measure,
+  listen
 
 ### REQ-BEN-28: The sounds of a rave
 Five synths play what the rave records of 1988 to 1994 were made of. A voice asks
@@ -1123,8 +1170,35 @@ ohh   . . o . . . o . . . o . . . o .
 Hear: the same four-on-the-floor, but every second 16th hat arrives late, so
 the hats skip and bounce. Open hats on the offbeat give the Jersey and
 Paradise Garage lift (Tony Humphries, Kerri Chandler).
+
+Its `phrase` take, in Renoise, and `phrase-supercollider` change from bar to bar
+(written out whole, REQ-BEN-07), at a swing of 62%, in two phrases of four bars:
+
+    kick    a soft stroke before a beat in bars 2, 4, 6 and 8, and a push into the
+            next bar at the end of both phrases
+    clap    on two and four; it picks up at the end of bar 4 and fills bar 8, and
+            one clap at the end of each phrase rings in a hall
+    snare   soft strokes round the claps, and firmer ones to end a phrase
+    rim     the line Remix 1's rim plays between the beats, over two bars
+    chh     loudest on the late sixteenth of a beat, soft between, and silent for the
+            last beat of both phrases
+    ohh     every offbeat, and none at the end of bar 8
+    shaker  from bar 5
+
+Its hats are played a little loosely: 6% are missed, 4% double-tapped, and each up to
+2 ms off (REQ-BEN-20). Its sounds are the fresh take's, and a snare, a rim and a shaker
+from other takes that got 5 stars.
+Hear: the same shuffle, played: every second sixteenth is later still, and the hats lean
+on the last one of each beat with soft ones between. The kick slips a stroke in before a
+beat, soft snares and a rim answer round the claps, and a shaker joins in bar 5. Bars 4
+and 8 turn into the next phrase, each in its own way.
 - **Why:** swing is the main thing that separates the Jersey sound from Detroit.
-  It tests that swing is applied and measured correctly.
+  It tests that swing is applied and measured correctly. The `phrase` takes answer
+  what Dean said of their own version of this beat, one bar from start to end with the
+  most swing mph has: "Not enough swing or groove or syncopation, which is what makes the
+  Jersey Shuffle interesting. Don't repeat the same bar over and over for a phrase, make
+  some variation" (2027-01-01, 2 stars). What the style's own studies do is in
+  docs/research/forms-and-lines.md, "The Jersey shuffle".
 - **Verify:** measure, listen
 
 ### BM-DRUM-03: UK garage 2-step
@@ -1178,20 +1252,22 @@ ohh   . . o . . . o . . . o . . . o .
 ```
 Hear: busy, jacking 909 hats with an open hat cutting through on each offbeat.
 The open hat is choked (cut short) by the next closed hat.
-Measured: from 8 ms after each closed hat that chokes it, until a 64th of a
+Measured: from 11 ms after each closed hat that chokes it, until a 64th of a
 beat before the open hat plays again (50 ms at most), the open hat stays at
 least 60 dB below its peak. The same check runs wherever a score chokes a
 voice (BM-DRUM-02, 10).
 - **Why:** tests hat choke groups. An open hat ringing over a closed one is a
   classic programming error. A choke fades out rather than clicking off:
-  SuperCollider's release takes 5 ms, and Renoise's note-off fade measured
-  6.6 to 7.2 ms in the renders of 2026-11-10. With the check starting at
-  6 ms, four Renoise-made takes failed (BM-DRUM-02 and 10 synth-kit, BM-DRUM-06
-  renoise and synth-kit) while Dean passed all four by ear. 8 ms covers both
-  engines. A hat that keeps ringing still fails. Renoise's Choke lifts a tick
-  before the open hat's next note, so the note sounds whole (REQ-REN-13), and
-  a tick is at most a 64th of a beat (16 ticks a line, 4 lines a beat or
-  more). A closed hat used to come no nearer an open hat than a sixteenth,
+  SuperCollider's release takes 5 ms, and Renoise's note-off takes about 6 dB
+  off a sample each millisecond, so an open hat still near its peak when it is
+  cut is 60 dB down after up to 11 ms (63 cuts in two renders, measured
+  2027-01-02). The check started at 6 ms, and four Renoise-made takes failed
+  (BM-DRUM-02 and 10 synth-kit, BM-DRUM-06 renoise and synth-kit) while Dean
+  passed all four by ear; then at 8, and BM-DRUM-02's `phrase`, whose open hat
+  is long, failed by 0.7 dB. A hat that keeps ringing still fails. Renoise's
+  Choke lifts a tick before the open hat's next note, so the note sounds whole
+  (REQ-REN-13), and a tick is at most a 64th of a beat (16 ticks a line, 4 lines
+  a beat or more). A closed hat used to come no nearer an open hat than a sixteenth,
   but a double tap's second strike can land 48 ms before one (REQ-BEN-20): in
   BM-LTFS-01's Renoise take on 2026-12-12, a window running right up to that
   note caught its first 1.6 ms, -9.6 dB under the open hat's peak, where the
@@ -1227,24 +1303,49 @@ natural, uneven velocity (±10% humanisation, seeded).
 - **Verify:** measure, listen
 
 ### BM-DRUM-09: Breakbeat chop
-130 BPM. A catalogued break (Photek or Mutant Breaks) sliced at onsets and
-re-sequenced: slice order 1 2 3 4 1 2 7 8 / 1 2 3 4 5 5 7 8.
-Hear: the original break's feel, with a repeated slice in bar 2 creating a
-stutter. No clicks at slice boundaries.
-Its fresh take (REQ-BEN-16) chops a 125 BPM funk break from another pack
-instead, which plays only 4% faster at 130 BPM. Without a sound library,
-SuperCollider plays the same slices on mph's own drums (REQ-BEN-05).
+130 BPM, 16th swing 57%. A catalogued break cut to single strokes and played again, as
+off a sampler's pads (REQ-BEN-27), with a drum machine's kick and snare under it.
+```
+kick   X . . . . . . . . . x . . . . .
+snare  . . . . X . . . . . . . X . . .
+```
+Slices 1, 6, 9 and 14 are kicks, 3, 7, 11 and 15 loud snares, 4, 10, 12 and 16 soft
+ones, and 2, 5, 8 and 13 hats, as every break mph cuts to pads has them (parts/README.md):
 
-Its jungle takes (Dean's idea 15) play the same break at 165 BPM, chopped
-on sixteenths (REQ-BEN-27) over eight bars. Slices 1, 5 and 6 are its
-kicks, 3 and 7 its snares, and 2, 4 and 8 its hats, as `mph_break` has
-them:
+    bar 1  1 . 2 . 3 . 8 4 5 10 6 . 7 . 2 16     soft snares on both sides of beat 3
+    bar 2  1 . 2 4 3 . 6 9 . 10 6 . 7 . 8 8      the kick twice, the second softer
+    bar 3  2 . 12 4 3 . 8 4 5 10 12 4 11 . 8 4   no kick; its last snare echoes
+    bar 4  1 . 2 . 3 . 8 9 . 10 6 . 7 7 7 7      a roll that gets louder and higher
+    bar 5  1 . 2 . 3 . 8 4 5 10 6 3 7 . 2 16     a low, soft snare before beat 4
+    bar 6  1 . 2 4 3 . 6 9 . 10 6 . 7 . 11 .     a snare backwards into bar 7
+    bar 7  2 . 12 4 3 . 8 4 5 10 12 3 11 . 11 4  no kick
+    bar 8  1 . 2 . 3 4 9 . 2 4 11 . 6 . 7 .      its second snare half a beat early, and a
+                                                 last one that falls and echoes
+
+A machine's hats join from bar 5, and its kick stays out of bars 3 and 7.
+Its break is the Think break the jungle takes play, tuned to less than two semitones
+below its own pitch: fitted to 130 BPM it would be almost five below. Its fresh take
+(REQ-BEN-16) is the same beat from a 125 BPM funk break of four bars in another pack, with
+rows of its own, since that break has kicks and snares to choose from where the Think break
+has one kick and two snares, and with the kick, snare and hat of BM-DRUM-10's fresh take
+under it. Without a sound library, SuperCollider plays the same slices on mph's own drums
+(REQ-BEN-05).
+Hear: a funk break cut into single strokes and played again: soft snares between the loud
+ones, and a drum machine's kick and snare under it. No kick in bars 3 and 7, a snare roll
+that climbs out of bar 4, hats from bar 5, and a last snare that falls into an echo. No
+clicks where a stroke is cut.
+
+Its jungle takes (Dean's idea 15) play the Think break at 165 BPM, chopped
+on sixteenths (REQ-BEN-27) over eight bars, each slice an eighth of its bar.
+Slice 1 is its kick, 3 and 7 are its snares, 7 with a kick under it, and the
+others hats, most with a soft snare after them (measured 2027-01-02). mph's own
+drums (`mph_break`) have a second kick on 6:
 
     bar 1  1 . 2 . 3 . 4 . 5 . 6 . 7 . 8 .   the break as it plays
-    bar 2  1 . 2 . 3 . 4 6 . . 6 . 7 . 8 8   a kick pushed early, a hat stutter
+    bar 2  1 . 2 . 3 . 4 6 . . 6 . 7 . 8 8   slice 6 early too, and a stutter
     bar 3  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 .   a ghost snare 5 semitones down
     bar 4  1 . 2 . 3 . 4 6 . . 6 . 7 7 7 7   a roll rising +2, +4, +7
-    bar 5  1 . 2 . 3 . 1 . 2 . 6 . 7 . 4 .   a two-step kick
+    bar 5  1 . 2 . 3 . 1 . 2 . 6 . 7 . 4 .   the kick again before beat 3
     bar 6  1 . 2 . 3 . 4 6 . . 6 . 7 . 3 .   a reversed snare into bar 7
     bar 7  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 .   the ghost snare again
     bar 8  1 . 2 . 3 . 4 6 . . 6 . 7 . 7 .   a reversed snare to the end
@@ -1252,17 +1353,24 @@ them:
 The roll strikes each of its last three sixteenths twice, in
 thirty-seconds. The snare on beat 4 of bars 4 and 8 is thrown into an echo
 a dotted eighth long, each repeat darker than the one before (REQ-MIX-07).
-`jungle` is made in Renoise and `jungle-supercollider` in SuperCollider.
-Hear: the break's own feel in bar 1, then the same hits pushed around it on
-sixteenths, the low ghost snares, a snare roll that climbs into the next
-phrase and dub echoes that ring over the bar line. The reversed snares
-swell into the beat after them. No clicks where a slice is cut.
-- **Why:** tests onset slicing, re-sequencing and click-free edits (fades of
+`jungle` is made in Renoise and `jungle-supercollider` in SuperCollider, and both are
+written out whole (REQ-BEN-07).
+Hear: the original break's feel, with a repeated slice in bar 2 creating a stutter. No
+clicks at slice boundaries. Then the low ghost snares, a snare roll that climbs into the
+next phrase, dub echoes that ring over the bar line, and reversed snares that swell into
+the beat after them.
+- **Why:** tests cutting, re-sequencing and click-free edits (fades of
   1 ms or less at zero crossings). The jungle takes test the jungle way of
   chopping a break (REQ-BEN-27): jungle runs from about 160 to 180 BPM, and
   Roni Size went "straight in at 165" (1995). There the 170 BPM Think break
-  the other takes chop plays only 3% slower, where at 130 it plays 24%
-  slower.
+  plays only 3% slower.
+  Until 2027-01-02 the other takes played the break's eight eighths in another order
+  (1 2 3 4 1 2 7 8 / 1 2 3 4 5 5 7 8), on eighths, straight and with nothing under them.
+  Dean gave them 5 stars in December, and 2 beside the jungle takes' 5: "Given the
+  Jungle results, I think we can do better with current capabilities" (2027-01-01).
+  What they do now is what studies of breakbeat at this tempo do
+  (docs/research/forms-and-lines.md, "Breakbeat's chops"): soft snares for swing, a machine's
+  kick for weight, a third bar without one, and a fourth that turns.
 - **Verify:** measure, listen
 
 ### BM-DRUM-10: Speed garage drive

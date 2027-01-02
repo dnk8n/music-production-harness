@@ -296,7 +296,7 @@ def test_benchmarks_show_what_the_page_shows(full: Library) -> None:
     assert [b["id"] for b in found["benchmarks"]] == [b["id"] for b in page]
     drum = next(b for b in found["benchmarks"] if b["id"] == "BM-DRUM-02")
     takes = {take["take"]: take for take in drum["takes"]}
-    assert list(takes) == ["renoise", "supercollider", "synth-kit", "fresh-take"]
+    assert list(takes)[:4] == ["renoise", "supercollider", "synth-kit", "fresh-take"]
     assert takes["fresh-take"]["state"] == "not rendered"
     assert takes["renoise"]["score_hash"] == NEW_RENOISE
     assert takes["renoise"]["state"] == "resolved"
@@ -533,6 +533,17 @@ def test_benchmark_in_full(full: Library) -> None:
         OLD_RENOISE,
     ]
     assert found["renders"]["newest"][2]["audio_on_disk"] is False
+
+
+@pytest.mark.req("REQ-QRY-03")
+@pytest.mark.req("REQ-BEN-07")
+def test_a_take_says_its_tempo_and_what_to_hear_where_they_are_its_own(full: Library) -> None:
+    found = ask(full, "benchmark", id="BM-DRUM-09")
+    takes = {take["take"]: take for take in found["takes"]}
+    assert found["bpm"] == 130
+    assert {"bpm", "hear"}.isdisjoint(takes["renoise"])  # the benchmark's, as above
+    for name in ("jungle", "jungle-supercollider"):
+        assert takes[name]["bpm"] == 165 and "stutter" in takes[name]["hear"]
 
 
 @pytest.mark.req("REQ-QRY-05")

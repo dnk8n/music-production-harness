@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
 
 from mph import config
+from mph.proc import SubprocessRunner
 
 
 def write(path: Path, text: str) -> Path:
@@ -12,8 +14,19 @@ def write(path: Path, text: str) -> Path:
     return path
 
 
+@pytest.mark.req("REQ-ENG-03")
+def test_tests_never_see_the_real_library(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A test of a script opened Dean's on the Mac, and so upgraded it (2027-01-02)."""
+    asked = "from mph import config; print(config.load().data_dir)"
+    started = SubprocessRunner(60).run([sys.executable, "-c", asked]).stdout.strip()
+    assert Path(started) == config.load().data_dir == tmp_path / "library"
+    monkeypatch.delenv("MPH_CONFIG")  # and with the settings of somebody who has none
+    assert config.load().data_dir == tmp_path / "home/Library/Application Support/mph"
+
+
 @pytest.mark.req("REQ-CFG-01")
-def test_defaults_load_without_user_file() -> None:
+def test_defaults_load_without_user_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("MPH_CONFIG", str(tmp_path / "absent.toml"))
     cfg = config.load()
     assert cfg.audio.delivery_sample_rate == 48000
     assert cfg.audio.delivery_bit_depth == 24

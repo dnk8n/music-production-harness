@@ -6,7 +6,7 @@ import os
 import re
 import sqlite3
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from mph.bench import audio, checks, commands, kit, levels, osc, render, sc, sco
 from mph.catalogue import db
 from mph.proc import Result
 from mph.renoise import bridge
+from tests.bench.breaks import EIGHTHS
 from tests.bench.fake_renoise import FakeRenoise
 from tests.bench.fake_sc import fake_sclang, fake_scsynth
 from tests.fakes import FakeRunner
@@ -152,9 +153,19 @@ def test_a_role_with_no_synth_of_its_own_needs_a_sound(tmp_path: Path) -> None:
 # --- SuperCollider seam ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("fade_s", "passes"), [(0.005, True), (0.0072, True), (0.02, False)])
-def test_a_choke_may_fade_but_not_ring(fade_s: float, passes: bool) -> None:
-    """SuperCollider releases a choked hat in 5 ms, Renoise in about 7 ms (BM-DRUM-06)."""
+@pytest.mark.parametrize(
+    ("down_db", "passes"),
+    [
+        (lambda ms: -20 * np.log10(np.maximum(1 - ms / 5, 1e-9)), True),  # SuperCollider's
+        (lambda ms: 6 * ms, True),  # Renoise's
+        (lambda ms: 6 * ms / 2, False),  # one that rings on
+    ],
+)
+def test_a_choke_may_fade_but_not_ring(
+    down_db: Callable[[np.ndarray], np.ndarray], passes: bool
+) -> None:
+    """SuperCollider releases a choked hat in 5 ms, and Renoise takes 6 dB off it each
+    millisecond: up to 11 ms, for a hat that is near its peak (BM-DRUM-06)."""
     loaded, rate = score.load("BM-DRUM-06"), 48000
     found = score.events(loaded)
     ohh = np.zeros(round(loaded.length_s * rate))
@@ -163,9 +174,8 @@ def test_a_choke_may_fade_but_not_ring(fade_s: float, passes: bool) -> None:
         start = round(hit.time_s * rate)
         piece = ring[: len(ohh) - start].copy()
         cut = next(e.time_s for e in found if e.voice == "chh" and e.time_s > hit.time_s)
-        at, length = round((cut - hit.time_s) * rate), round(fade_s * rate)
-        piece[at : at + length] *= np.linspace(1.0, 0.0, length)[: len(piece[at : at + length])]
-        piece[at + length :] = 0.0
+        at = round((cut - hit.time_s) * rate)
+        piece[at:] *= 10 ** (-down_db(np.arange(len(piece) - at) / rate * 1000) / 20)
         ohh[start : start + len(piece)] = piece
     stems = {"ohh": ohh[:, None]}
     (check,) = checks.chokes(loaded, found, stems, {"ohh": float(np.abs(ohh).max())}, rate)
@@ -225,6 +235,55 @@ def test_synthdefs_compile_once(tmp_path: Path) -> None:
     broken = runner(sclang=Result(1, stderr="ERROR: syntax"))
     with pytest.raises(sc.RenderError, match="syntax"):
         sc.compile_synthdefs(broken, tools, tmp_path / "other")
+
+
+@pytest.mark.req("REQ-BEN-06")
+def test_two_renders_that_find_no_synths_compile_them_apart(tmp_path: Path) -> None:
+    """Neither reads what the other has half written (#122)."""
+    tools = sc.find_tools(runner())
+    assert tools
+
+    def sclang(argv: Sequence[str]) -> Result:
+        place = sc.compile_synthdefs(runner(), tools, tmp_path)  # another render's, meanwhile
+        (Path(argv[2]) / "mph_kick.scsyndef").write_bytes(b"SC")  # half of one, so far
+        assert (place / "mph_kick.scsyndef").read_bytes() == b"SCgf"
+        return fake_sclang(argv)
+
+    folder = sc.compile_synthdefs(runner(sclang=sclang), tools, tmp_path)
+    assert (folder / "mph_kick.scsyndef").read_bytes() == b"SCgf"
+    assert list(folder.parent.iterdir()) == [folder]  # nothing half made is left
+
+
+@pytest.mark.req("REQ-BEN-06")
+def test_a_take_renders_while_another_makes_its_sounds(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    cfg = cfg_for(tmp_path)
+    made: list[render.Outcome] = []
+
+    def scsynth(argv: Sequence[str]) -> Result:
+        if not made:  # the other take renders whole in the middle of this one's first call
+            made.append(
+                render.run("BM-DRUM-02", cfg, runner(), conn, home=tmp_path, variant="synth-kit")
+            )
+        return fake_scsynth(argv)
+
+    made.append(
+        render.run(
+            "BM-DRUM-02",
+            cfg,
+            runner(scsynth=scsynth),
+            conn,
+            home=tmp_path,
+            variant="supercollider",
+        )
+    )
+    assert [outcome.report["variant"] for outcome in made] == ["synth-kit", "supercollider"]
+    for outcome in made:
+        sounds = sorted(path.stem for path in (outcome.folder / "sounds").glob("*.wav"))
+        assert outcome.passed and sounds == ["chh", "clap", "kick", "ohh"]
+    takes = made[0].folder.parent
+    assert sorted(takes.iterdir()) == sorted(outcome.folder for outcome in made)
 
 
 def test_score_bundles_schedule_hits_chokes_and_slices(tmp_path: Path) -> None:
@@ -345,7 +404,7 @@ def test_render_needs_supercollider(tmp_path: Path) -> None:
 
 
 def test_templates_cover_every_distinct_sound() -> None:
-    loaded = score.load("BM-DRUM-09")
+    loaded = score.load_text(EIGHTHS)
     templates = render.template_events(loaded, score.events(loaded))
     assert sorted(e.slice for e in templates) == [1, 2, 3, 4, 5, 7, 8]
     ref = render.template_score(loaded, templates)
@@ -550,7 +609,7 @@ def test_renoise_render_builds_a_song_and_measures_it(
     assert main["tracks"][0]["sample"] == str(outcome.folder / "sounds" / "kick.wav")
     assert (outcome.folder / "sounds" / "kick.wav").is_file()
     assert templates["save"].endswith("work/templates.xrns")
-    assert not (cfg.data_dir / "renders" / "BM-DRUM-02" / "staging").exists()
+    assert not list((cfg.data_dir / "renders" / "BM-DRUM-02").glob("staging*"))
     # The same score through SuperCollider is a different render, in its own folder.
     plain = render.run("BM-DRUM-02", cfg, runner(), None, home=home, engine="supercollider")
     assert plain.folder != outcome.folder and plain.report["engine"] == "supercollider"

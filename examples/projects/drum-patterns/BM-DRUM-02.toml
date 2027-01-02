@@ -45,3 +45,115 @@ why = "A short closed hat from the same dub-house kit as the clap, so the skippi
 [variants.fresh-take.voices.ohh.sound]
 hash = "925ae4da178a0a7ff008fa51e8a5d4fcea29bf058cb9e9a313407d94660c60a0"
 why = "A longer open hat from the garage pack, so the offbeat lift rings until the closed hat chokes it; it hisses rather than whistles."
+
+# What Dean said of a version of this beat (2027-01-01): "Not enough swing or groove or
+# syncopation, which is what makes the Jersey Shuffle interesting. Don't repeat the same
+# bar over and over for a phrase, make some variation". So this take is written out whole:
+# a kick that pushes between the beats, soft snares round the claps, hats that lean on the
+# late sixteenth, a rim between the beats, and two phrases of four bars that end differently.
+[variants.phrase]
+title = "two phrases that change, with the late hats leaned on, in Renoise"
+engine = "renoise"
+whole = true
+hear = "the same shuffle, played: every second sixteenth is later still, and the hats lean on the last one of each beat with soft ones between. The kick slips a stroke in before a beat, soft snares and a rim answer round the claps, and a shaker joins in bar 5. Bars 4 and 8 turn into the next phrase, each in its own way."
+swing = 0.62
+seed = 2
+
+[variants.phrase.voices.kick]
+grid = """
+  X . . . X . . . X . . . X . . . | X . . . X . . . X . g . X . . . |
+  X . . . X . . . X . . . X . . . | X . . . X . g . X . . . X . x . |
+  X . . . X . . . X . . . X . . . | X . . . X . . . X . g . X . . g |
+  X . . . X . . . X . . . X . . . | X . . . X . g . X . . x . . x .
+"""
+sound = { role = "kick", hash = "8842515c911a92edc17d44a3b0e95864c546bd20dfcc5bd3d2dc33da044d565f", why = "The rounded deeper-house kick of the 5-star fresh take." }
+
+[variants.phrase.voices.clap]
+grid = """
+  . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . |
+  . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . g |
+  . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . |
+  . . . . x . . . . . . . x . . . | . . . . x . . g . . . . x . g x
+"""
+sound = { role = "clap", hash = "4c5e8621f5e096a6b79a1f652ae87806af87ea19b5b008a939e38731e7116973", why = "The roomy dub-house clap of the 5-star fresh take." }
+mix = { highpass = 150, send = { room = -14, hall = 0 } }
+throws = { hall = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . X" }
+
+[variants.phrase.voices.snare]
+grid = """
+  . . . . . . . . . g . . . . . g | . . . g . . . g . . . . . . . g |
+  . . . . . . . . . g . . . . . g | . . . g . . . g . g . . . x . x |
+  . . . . . . . . . g . . . . . g | . . . g . . . g . . . . . . . g |
+  . . . . . g . . . g . . . . . . | . . . g . . . g . g . g . g x .
+"""
+gain_db = -3
+sound = { role = "snare", hash = "574aecb4c655599ea89fe97664322cee038f636b30137e5546c60319659661c0", why = "A crisp garage snare-clap with no low end (BM-DRUM-03's 5-star fresh take): light enough for soft strokes round the claps." }
+mix = { highpass = 200, pan = -0.08, send = { room = -11 } }
+
+[variants.phrase.voices.rim]
+grid = """
+  . . . x . . x . . . . x . . x . | . x . . . . x . . . x . . . . . |
+  . . . x . . x . . . . x . . x . | . x . . . . x . . . x . . x . . |
+  . . . x . . x . . . . x . . x . | . x . . . . x . . . x . . . . . |
+  . . . x . . x . . . . x . . x . | . x . . . . x . . x . . . . . .
+"""
+sound = { role = "rim", hash = "73338a9ed6b945fe413eaef1493608095f15acc499572a31b73e8d82415bd2d4", why = "A real rimshot with body (BM-DRUM-05's 5-star fresh take), for the line that Remix 1 plays between the beats." }
+mix = { highpass = 300, pan = -0.3, send = { room = -12 } }
+
+[variants.phrase.voices.chh]
+grid = """
+  x g . X g g . X x g . X g x . X | x g . X g g . X x g . X g . . g |
+  x g . X g g . X x g . X g x . X | x g . X g x . X x g . X . . . . |
+  x g . X g g . X x g . X g x . X | x g . X g g . X x g . X g . . X |
+  x g . X g g . X x g . X g x . X | x g . X g x . X x g . X . . . .
+"""
+sound = { role = "hat", hash = "96e616a03bd565bd08eac268b14fdb9aec63c9bce1741deb7167538b4eba6dfd", why = "The short closed hat of the 5-star fresh take, from the clap's own kit." }
+gain_db = 2
+chokes = ["ohh"]
+seconds = 0.25
+drop = 0.06
+double = 0.04
+nudge_ms = 2
+mix = { highpass = 350, pan = 0.12, send = { room = -14 } }
+
+[variants.phrase.voices.ohh]
+grid = """
+  . . o . . . o . . . o . . . o . | . . o . . . o . . . o . . . o . |
+  . . o . . . o . . . o . . . o . | . . o . . . o . . . o . . . o . |
+  . . o . . . o . . . o . . . o . | . . o . . . o . . . o . . . o . |
+  . . o . . . o . . . o . . . o . | . . o . . . o . . . o . . . . .
+"""
+sound = { role = "hat_open", hash = "925ae4da178a0a7ff008fa51e8a5d4fcea29bf058cb9e9a313407d94660c60a0", why = "The longer open hat of the 5-star fresh take, which rings until the closed hat cuts it." }
+mix = { highpass = 400, pan = -0.15, send = { room = -15 } }
+
+[variants.phrase.voices.shaker]
+grid = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  g . x g g . x g g . x g g . x g | g . x g g . x g g . x g g . x g |
+  g . x g g . x g g . x g g . x g | g . x g g . x g g . x g . . . .
+"""
+sound = { role = "shaker", hash = "ed169b6ae476d44e1ab8e3f91b2b404918778e879feed7fc4954c9d4a3012f96", why = "A short, crisp shaker (BM-DRUM-08's 5-star fresh take)." }
+mix = { highpass = 500, pan = 0.3, send = { room = -16 } }
+
+[variants.phrase.sends.room]
+kind = "reverb"
+decay_s = 0.6
+damping = 7000
+predelay_ms = 5
+highpass = 200
+level = -2
+
+# A hall that one clap at the end of each phrase is thrown into.
+[variants.phrase.sends.hall]
+kind = "reverb"
+decay_s = 2.2
+damping = 5000
+predelay_ms = 25
+highpass = 300
+level = -6
+
+[variants.phrase-supercollider]
+like = "phrase"
+title = "two phrases that change, with the late hats leaned on, in SuperCollider"
+engine = "supercollider"

@@ -340,11 +340,12 @@ TOOLS: tuple[Tool, ...] = (
         "One benchmark in full",
         "One benchmark in full: what Dean should hear, its score file (TOML: tempo, swing, bars, "
         "voices and their grids and sounds, variants), each take's newest render in brief (kit, "
-        "failed measurements, levels, commit) and the rating that stands for it, the newest "
-        "renders, and Dean's ratings as he gave them, with their feedback (long feedback "
-        "clipped; ratings has it whole): each for one take, or for the whole benchmark with "
-        "every take it covered. report has a render's full report. A benchmark another branch "
-        "defines comes from its renders, with no score or hear text.",
+        "failed measurements, levels, commit), its tempo and hear text where they are its own, "
+        "and the rating that stands for it, the newest renders, and Dean's ratings as given, "
+        "with their feedback (long feedback clipped; ratings has it whole): each for one take, "
+        "or for the whole benchmark with every take it covered. report has a render's full "
+        "report. A benchmark another branch defines comes from its renders, with no score or "
+        "hear text.",
         _args({"id": BENCHMARK_ID}, required=["id"]),
         lambda lib, a: bench.benchmark(lib, a["id"]),
     ),

@@ -1,32 +1,188 @@
-# spec/components/benchmarks.md#bm-drum-09: a catalogued break, 8 slices per bar
+# spec/components/benchmarks.md#bm-drum-09: a break cut to pads and played again
 id = "BM-DRUM-09"
 title = "Breakbeat chop"
 # The styles its takes fit, which the parts made from them carry (REQ-PRT-03).
 styles = { breakbeat = 1.0 }
-hear = "the original break's feel, with a repeated slice in bar 2 creating a stutter. No clicks at slice boundaries."
+hear = "a funk break cut into single strokes and played again: soft snares between the loud ones, and a drum machine's kick and snare under it. No kick in bars 3 and 7, a snare roll that climbs out of bar 4, hats from bar 5, and a last snare that falls into an echo. No clicks where a stroke is cut."
 bpm = 130
 project = "Drum patterns"
 bars = 8
+swing = 0.57
 
+# Each number is a pad of a sampler that holds one stroke: 1, 6, 9 and 14 a kick, 3, 7,
+# 11 and 15 a loud snare, 4, 10, 12 and 16 a soft one, 2, 5, 8 and 13 a hat.
 [voices.break]
-slices = [1, 2, 3, 4, 1, 2, 7, 8, 1, 2, 3, 4, 5, 5, 7, 8]
-sound = { role = "break", words = ["photek"] }
+chop = """
+  1 . 2 . 3 . 8 4 5 10 6 . 7 . 2 16 | 1 . 2 4 3 . 6 9 . 10 6 . 7 . 8 8 |
+  2 . 12 4 3 . 8 4 5 10 12 4 11 . 8 4 | 1 . 2 . 3 . 8 9 . 10 6 . 7 7 7 7 |
+  1 . 2 . 3 . 8 4 5 10 6 3 7 . 2 16 | 1 . 2 4 3 . 6 9 . 10 6 . 7 . 11 . |
+  2 . 12 4 3 . 8 4 5 10 12 3 11 . 11 4 | 1 . 2 . 3 4 9 . 2 4 11 . 6 . 7 .
+"""
+soft = """
+  . . . . . . . . . . . . . . . . | . . . . . . . 4 . . . . . . . 4 |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . 8 5 2 |
+  . . . . . . . . . . . 6 . . . . | . . . . . . . 4 . . . . . . . . |
+  . . . . . . . . . . . 6 . . 5 . | . . . . . . . . . . . . . . . .
+"""
+pitch = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . +2 +4 +7 |
+  . . . . . . . . . . . -5 . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . -5 . . . . | . . . . . . . . . . . . . . -4 .
+"""
+reverse = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . R . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .
+"""
+roll = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . 2 2 2 |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .
+"""
+params = { tune = 3 }
+mix = { highpass = 60, send = { room = -9, echo = 0 } }
+throws = { echo = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . X ." }
+
+[voices.break.sound]
+role = "break"
+hash = "c568b434015668e66b3cfd95cf758e0c9278b2ff59fdc9037916f774140a11b0"
+bpm = 170
+cuts = [[0, 0.18102], [0.18102, 0.35717], [0.35717, 0.5449], [0.6324, 0.70707], [0.70707, 0.78426], [0, 0.18102], [1.06628, 1.34848], [0.5449, 0.6324], [0, 0.18102], [0.78433, 0.88549], [0.35717, 0.5449], [0.88549, 1.06546], [0.5449, 0.6324], [0, 0.18102], [1.06628, 1.34848], [1.34848, 1.41175]]
+why = "The Think break the jungle takes play, whose one clean kick is on four pads. Played on its own at 130 it would be 24% slower and almost five semitones lower: cut to strokes, it is tuned back up to less than two."
+
+# A machine's kick under the break's own, which has little low end. It stays out of bars
+# 3 and 7.
+[voices.kick]
+grid = """
+  X . . . . . . . . . x . . . . . | X . . . . . x . . . x . . . . . |
+  . . . . . . . . . . . . . . . . | X . . . . . . x . . x . . . . . |
+  X . . . . . . . . . x . . . . . | X . . . . . x . . . x . . . . . |
+  . . . . . . . . . . . . . . . . | X . . . . . x . . . . . x . . .
+"""
+gain_db = -3.5
+params = { tune = 52, decay = 0.26, punch = 2.4, click = 0.25 }
+sound = { role = "kick", synth = "mph_kick909" }
+
+# And its snare under the loud ones: short, with no low end.
+[voices.snare]
+grid = """
+  . . . . X . . . . . . . X . . . | . . . . X . . . . . . . X . . . |
+  . . . . X . . . . . . . X . . . | . . . . X . . . . . . . X . . . |
+  . . . . X . . . . . . . X . . . | . . . . X . . . . . . . X . . . |
+  . . . . X . . . . . . . X . . . | . . . . X . . . . . X . . . X .
+"""
+gain_db = -7
+params = { decay = 0.14 }
+sound = { role = "snare", synth = "mph_snare" }
+mix = { highpass = 170, send = { room = -9 } }
+
+# From bar 5, hats that skip: each late sixteenth is soft.
+[voices.hats]
+grid = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  g . x g g . x g g . x g g . x g | g . x g g . x g g . x g g . x . |
+  g . x g g . x g g . x g g . x g | g . x g g . x g g . x g . . . .
+"""
+gain_db = -1.5
+params = { decay = 0.05, tone = 8800 }
+sound = { role = "hat", synth = "mph_hat909" }
+mix = { highpass = 6000, pan = -0.25, send = { room = -15 } }
+
+[sends.room]
+kind = "reverb"
+decay_s = 0.5
+damping = 7000
+predelay_ms = 5
+highpass = 200
+level = -2
+
+# A dotted eighth, each repeat darker and a little quieter: a dub echo.
+[sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.6
+lowpass = 3000
+highpass = 250
+level = -3
 
 [variants.fresh-take]
 title = "sounds an agent picked from the catalogue"
 
+[variants.fresh-take.voices.break]
+chop = """
+  1 . 2 4 3 . 8 10 5 4 6 . 7 . 2 10 | 1 . 2 12 11 4 6 9 . 10 14 . 15 . 8 16 |
+  2 10 5 4 3 . 8 10 5 4 13 12 11 . 8 4 | 1 . 2 4 7 . 8 9 . 10 6 . 3 3 3 3 |
+  1 . 2 4 3 . 8 10 5 4 6 7 11 . 2 10 | 1 . 2 12 15 4 6 9 . 10 14 . 3 . 7 . |
+  2 10 5 4 11 . 8 10 5 4 13 7 3 . 15 4 | 1 . 2 4 7 4 9 . 5 10 15 . 6 . 3 .
+"""
+soft = """
+  . . . . . . . . . . . . . . . . | . . . . . . . 4 . . . . . . . 5 |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . 8 5 2 |
+  . . . . . . . . . . . 6 . . . . | . . . . . . . 4 . . . . . . . . |
+  . . . . . . . . . . . 6 . . 5 . | . . . . . . . . . . . . . . . .
+"""
+pitch = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . +2 +4 +7 |
+  . . . . . . . . . . . -5 . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . -5 . . . . | . . . . . . . . . . . . . . -4 .
+"""
+reverse = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . R . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .
+"""
+roll = """
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . 2 2 2 |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . |
+  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .
+"""
+gain_db = 1.5
+params = { tune = -1 }
+
 [variants.fresh-take.voices.break.sound]
 hash = "4f2d6d33f5359ba304fd288983f9383b91c3dd85bd20a157f4a8d7620bad0c60"
-why = "A 125 bpm funk breakbeat (4 bars, little low end). At 130 it plays only 4% faster, where the 170 bpm Think break plays 24% slower."
+bpm = 125
+cuts = [[5.79084, 5.96422], [0.72408, 0.83374], [1.42862, 1.68261], [0.60472, 0.72408], [0.95957, 1.07206], [1.17147, 1.371], [6.03673, 6.26522], [1.68261, 1.79531], [3.24966, 3.36036], [2.53385, 2.66186], [5.29896, 5.45898], [4.50422, 4.5871], [2.66186, 2.77515], [1.91102, 2.04143], [4.33166, 4.50422], [3.02327, 3.13932]]
+why = "A 125 bpm funk break of four bars. Four of its kicks and four of its loud snares are on the pads, so but for the roll no bar strikes one of them twice."
+
+[variants.fresh-take.voices.kick.sound]
+hash = "1be493407915f3f87ba084c0f30dc203c5dd2523e2e2910453ec0d752c0cc2b3"
+synth = ""
+why = "The punchy Freemasons house kick under BM-DRUM-10's 5-star fresh take, also at 130 bpm."
+
+[variants.fresh-take.voices.snare.sound]
+hash = "83110e0ca814a79c2633d61047c0b19ec0835eee4c060e7f2d233dc7dc15e1f3"
+synth = ""
+why = "The layered snare-clap of the same take: two onsets and no low end, so it widens the break's snare."
+
+[variants.fresh-take.voices.hats]
+gain_db = -3.5  # the break's own hats are loud here
+
+[variants.fresh-take.voices.hats.sound]
+hash = "af6e1b8a875bffec7c45c823c7c6d1de44b4154ac3e8a33ce07d3465580744c8"
+synth = ""
+why = "The short, bright closed hat of the same take."
 
 # Dean's idea 15 (2026-11-13): the break the jungle way (REQ-BEN-27). The same
-# Think break the other takes chop, at 165 BPM, where it plays only 3% slower;
-# a slice on any sixteenth, ghost snares pitched down, a roll rising into bar 5,
-# reversed snares into bar 7 and the end, and dub echoes on the snare that ends
-# bars 4 and 8. Slices 1, 5 and 6 are kicks, 3 and 7 snares, and 2, 4 and 8 hats.
+# Think break, at 165 BPM, where it plays only 3% slower; a slice on any sixteenth,
+# ghost snares pitched down, a roll rising into bar 5, reversed snares into bar 7 and
+# the end, and dub echoes on the snare that ends bars 4 and 8. Its slices are the
+# break's eighths: 1 is its kick, 3 and 7 its snares, 7 with a kick under it, and the
+# others hats, most with a soft snare after them.
+# Dean gave it and its copy below 5 stars (2027-01-01). They are written out whole
+# (REQ-BEN-07), so they stay as Dean heard them when the takes above change.
 [variants.jungle]
 title = "jungle: chopped on sixteenths at 165, in Renoise"
 engine = "renoise"
+whole = true
+hear = "the original break's feel, with a repeated slice in bar 2 creating a stutter. No clicks at slice boundaries."
 bpm = 165
 styles = { jungle = 1.0 }
 
@@ -59,6 +215,8 @@ mix = { send = { echo = 0 } }
 throws = { echo = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . X . . ." }
 
 [variants.jungle.voices.break.sound]
+role = "break"
+words = ["photek"]
 hash = "c568b434015668e66b3cfd95cf758e0c9278b2ff59fdc9037916f774140a11b0"
 why = "The 170 bpm Think break the renoise and supercollider takes chop (kept from their passed render 5814b0d6302b5bc1): at 165 it plays only 3% slower."
 

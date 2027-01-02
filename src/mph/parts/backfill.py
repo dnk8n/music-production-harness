@@ -237,10 +237,13 @@ def applied_variant(
     each synth the synth-kit take chose named, and the one that stood in for a
     recording that wasn't there, and chance left out of a take that plays every
     note as written (REQ-BEN-20). A variant ``like`` another starts from that
-    one's changes, and one that changes the tempo or adds a mix brings those
+    one's changes, one that changes the tempo or adds a mix brings those, and one
+    written out whole has nothing of the score's but what that is about
     (REQ-BEN-07)."""
-    found = {k: v for k, v in raw.items() if k != "variants"}
     changes = score.declared_tables(raw).get(variant, {})
+    if changes.get(score.WHOLE):
+        raw, changes = score.written_out(raw, changes), {}
+    found = {k: v for k, v in raw.items() if k != "variants"}
     voices = {name: dict(table) for name, table in raw.get("voices", {}).items()}
     for name, change in changes.get("voices", {}).items():
         voices[name] = _changed(voices[name], change)

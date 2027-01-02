@@ -88,7 +88,8 @@ that pushes between the beats, soft snares round the claps, and two rows of hats
 on the late sixteenth. The shuffle's own sixteen hats fit it a quarter as well as they did.
 It swings at 62% whatever its seed draws (REQ-ASM-09). And Detroit, electro, dub techno and
 Afro house had the same fault, one bar for a whole phrase, so in every style a drum of one
-bar turns where its phrase does (REQ-ASM-21).
+bar turns where its phrase does (REQ-ASM-21). BM-DRUM-02 itself has two takes that do what
+the studies do, `phrase` and its copy in SuperCollider (2027-01-02).
 
 ## Breakbeat's chops
 
@@ -108,6 +109,8 @@ order. Studies of breakbeat at 125 to 140 BPM [35] do more:
 So the style has two chops on sixteenths with soft snares between the loud ones, and a kick
 that misses the third bar. It swings at 55%. With free sounds it plays the live breaks of
 Dean's two rave tracks, cut to the same pads, where it had only mph's own drums.
+BM-DRUM-09's first three takes do the same with Dean's own breaks (2027-01-02), at 57%, with
+a machine's kick and snare under the break's and the chop's every bar its own.
 
 ## What mph does with it
 

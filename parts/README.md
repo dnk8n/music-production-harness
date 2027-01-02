@@ -72,7 +72,7 @@ Three things let a pattern play in tracks it was never written for:
 - **Its break is numbered the same way as every other.** A `chop` on a cut recording counts
   a bar's eighths: 1 and 6 are kicks, 3 and 7 snares, 2, 4, 5 and 8 hats or quiet strokes,
   and 9 to 16 the same of a second bar. So any chop plays on any of these breaks, once the
-  sound's `cuts` are in that order (REQ-BEN-27).
+  sound's `cuts` are in that order (REQ-BEN-27). `scripts/break_strokes.py` writes them so.
 
 A kick, a clap, a snare, a closed hat or a conga can be a single bar: mph writes it out over
 a phrase, and turns it a little in the fourth bar and more in the eighth (REQ-ASM-21).

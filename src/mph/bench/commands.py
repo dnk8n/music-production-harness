@@ -463,8 +463,7 @@ def _decide(
 def _cannot(benchmark_id: str, variant: str, home: Path | None) -> str:
     from mph.bench import render  # noqa: PLC0415 - heavy audio imports, on demand
 
-    loaded = score.load(benchmark_id)
-    _, take = score.variant_of(loaded, variant)
+    made, take = score.variant_of(score.load(benchmark_id), variant)
     return render.can_render(
-        take, Path.home() if home is None else home, only=loaded.supercollider_only
+        take, Path.home() if home is None else home, only=made.supercollider_only
     )

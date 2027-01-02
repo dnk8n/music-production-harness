@@ -48,8 +48,8 @@ its own sliced instrument and on a copy of it for each pitch and direction
 the chop plays: a copy transposed before it is sliced, or the break's first
 bar backwards, sliced where its slices end, so its slices run the other way.
 A roll's strikes are notes of their own, so they too raise the lines per
-beat, and a note-off ends a slice at its own end where the next strike
-comes later.
+beat. A slice ends where the next one is marked, or a note-off ends it there
+where the next strike comes later.
 """
 
 from __future__ import annotations
@@ -89,6 +89,7 @@ LEAD_IN_NAME = "lead-in"
 CHANCE_LPB = 16  # the most chance asks for: a 64th note, a voice's closest strikes, a line
 CHANCE_TRIPLET_LPB = 24  # with triplets (REQ-REN-06)
 OFF_SLACK_S = 0.008  # an off this close before a note on its line gives way: the note cuts in time
+MARK_SLACK_S = 0.001  # a piece that ends this near the next mark ends there
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +169,7 @@ class Copy:
     sample: str  # the break, or its first bar backwards
     semitones: float  # its pitch change, the tempo's fit included
     slices: tuple[int, ...]  # slice start frames in its sample
+    numbers: tuple[int, ...]  # which of those each of the chop's slices is, from 1
     shift: int = 0  # the semitones the chop asks for
     backwards: bool = False
 
@@ -181,7 +183,7 @@ class Track:
     gain: float  # linear, on the sample's volume (REQ-BEN-09), or the plug-in's
     semitones: float = 0.0  # pitch change, e.g. to fit a break to the tempo
     slices: tuple[int, ...] = ()  # slice start frames in the sample, rising
-    # Which of those each of a chop's slices is, from 1, where its cuts aren't in order.
+    # Which of those each of a chop's slices is, from 1, where they aren't one and the same.
     numbers: tuple[int, ...] = ()
     # A clip voice's (file, name), one sample each; None for any other voice.
     clips: tuple[tuple[str, str], ...] | None = None
@@ -373,16 +375,32 @@ def _offs(score: Score, events: Sequence[Event], name: str) -> list[float]:
     return sorted(times)
 
 
+def slice_marks(
+    pieces: Sequence[tuple[int, int]], rate: int, frames: int
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Where a recording of ``frames`` is marked so that each (start, end) piece of it is a
+    slice, and which of its slices each piece is, from 1 (REQ-REN-16). Renoise plays a
+    slice up to the next mark, so a piece with a gap after it has its end marked too: a
+    note-off there is still fading 8 ms later, over the start of the recording's next hit."""
+    starts = {start for start, _ in pieces}
+    near = round(MARK_SLACK_S * rate)
+    ends = {
+        end
+        for _, end in pieces
+        if frames - end > near and all(abs(end - start) > near for start in starts)
+    }
+    marks = tuple(sorted(starts | ends))
+    return marks, tuple(marks.index(start) + 1 for start, _ in pieces)
+
+
 def _sliced(event: Event, track: Track | None) -> dict[str, Data]:
     """Which slice a note plays, and on which of a chopped break's copies, from
     1 (REQ-REN-16): a copy backwards has its slices the other way round."""
-    number = track.numbers[event.slice - 1] if track and track.numbers else event.slice
-    copies = [(c.shift, c.backwards) for c in track.copies] if track else []
-    if (event.shift, event.backwards) not in copies or track is None:
-        return {"slice": number}
-    sound = copies.index((event.shift, event.backwards)) + 1
-    number = len(track.slices) + 1 - number if event.backwards else number
-    return {"slice": number, "sound": sound}
+    for sound, copy in enumerate(track.copies if track else (), start=1):
+        if (copy.shift, copy.backwards) == (event.shift, event.backwards):
+            return {"slice": copy.numbers[event.slice - 1], "sound": sound}
+    numbers = track.numbers if track else ()
+    return {"slice": numbers[event.slice - 1] if numbers else event.slice}
 
 
 def _slice_ends(own: Sequence[Event], track: Track) -> list[float]:

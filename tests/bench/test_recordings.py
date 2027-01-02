@@ -488,11 +488,11 @@ def test_a_break_is_chopped_by_the_tempo_its_score_gives(
 def test_mphs_own_drums_stand_in_for_a_break_in_supercollider_only(tmp_path: Path) -> None:
     loaded = score.load("BM-DRUM-09")
     choices = kit.choose(loaded, None, tmp_path)
-    assert [c.synthdef for c in choices] == ["mph_break"]
-    assert choices[0].reason == "synth fallback: no catalogue"
+    assert choices[0].synthdef == "mph_break"
+    assert choices[0].reason.startswith("synth fallback: no catalogue")
     bundles = sc.build(sc.Plan(loaded, choices, 48000, tmp_path / "d"), score.events(loaded))
     hits = [args_of(m) for m in started(bundles, "mph_break")]
-    written = [e.slice for e in score.events(loaded)]
+    written = [(e.slice - 1) % 8 + 1 for e in score.events(loaded) if e.slice]
     assert [h["slice"] for h in hits] == written and len(set(written)) > 4
     assert {h["step"] for h in hits} == {loaded.step_s}
     outcome = render.run("BM-DRUM-09", cfg_for(tmp_path), runner(), None, home=tmp_path)

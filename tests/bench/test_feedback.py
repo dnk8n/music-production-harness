@@ -79,7 +79,7 @@ def test_listing_shows_every_benchmark_with_its_latest_render(app: browse.App) -
     assert sorted(b["id"] for b in listed) == score.available()
     shuffle = next(b for b in listed if b["id"] == "BM-DRUM-02")
     takes = {t["name"]: t for t in shuffle["takes"]}
-    assert list(takes) == ["renoise", "supercollider", "synth-kit", "fresh-take"]  # no main
+    assert list(takes)[:4] == ["renoise", "supercollider", "synth-kit", "fresh-take"]  # no main
     assert takes["renoise"]["report"]["score_hash"] == HASH
     assert takes["supercollider"]["report"] is None
     assert shuffle["hear"].startswith("the same four-on-the-floor")
@@ -258,7 +258,9 @@ def test_bench_serve_opens_the_benchmarks_tab(
 @pytest.mark.parametrize("benchmark_id", specced())
 def test_the_page_shows_the_spec_description(benchmark_id: str) -> None:
     section = " ".join(spec_sections()[benchmark_id].split())
-    assert f"Hear: {score.load(benchmark_id).hear}" in section
+    loaded = score.load(benchmark_id)
+    for take in score.all_variants(loaded):  # one can have its own (REQ-BEN-07)
+        assert f"Hear: {score.told(loaded, take)['hear']}" in section
 
 
 @pytest.mark.req("REQ-REN-07")

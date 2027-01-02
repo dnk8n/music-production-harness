@@ -53,23 +53,37 @@ def make_bundle(root: Path, relative: str, version: str | None) -> Path:
     return bundle
 
 
+@pytest.fixture(scope="session")
+def _settings(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return tmp_path_factory.mktemp("settings")
+
+
 @pytest.fixture(autouse=True)
-def _isolate_user_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Never read Dean's real ~/.config/mph during tests."""
-    monkeypatch.setenv("MPH_CONFIG", str(tmp_path / "absent.toml"))
+def _isolate_user_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, _settings: Path) -> None:
+    """Never read Dean's real ~/.config/mph during tests, and never open Dean's library:
+    each test has settings with a data folder of its own, which an mph that it starts
+    reads too (REQ-ENG-03)."""
+    file = _settings / f"{tmp_path.name}.toml"
+    file.write_text(f'[paths]\ndata_dir = "{tmp_path / "library"}"\n', "utf-8")
+    monkeypatch.setenv("MPH_CONFIG", str(file))
 
 
 @pytest.fixture(autouse=True)
 def _isolate_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Never look in Dean's real home folder (REQ-ENG-03). On his Mac the Renoise
+    """Never look in Dean's real home folder (REQ-ENG-03). On Dean's Mac the Renoise
     bridge is installed there, so a render left to pick its engine would pick
-    Renoise and wait for it. Tools the tests start still get the real home."""
+    Renoise and wait for it, and so is the library that settings without a data
+    folder open. Tools the tests start still get the real home."""
     home = tmp_path / "home"
 
     def elsewhere(cls: type[Path]) -> Path:
         return home
 
+    def expanded(path: Path) -> Path:
+        return home.joinpath(*path.parts[1:]) if path.parts[:1] == ("~",) else path
+
     monkeypatch.setattr(Path, "home", classmethod(elsewhere))
+    monkeypatch.setattr(Path, "expanduser", expanded)
 
 
 @pytest.fixture(autouse=True)

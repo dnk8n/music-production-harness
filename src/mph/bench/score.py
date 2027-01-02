@@ -133,6 +133,11 @@ REVERSED = "R"  # in a reverse row: the slice plays backwards
 MAX_SOFT_DB = 24  # how much quieter a chopped slice is struck, at most
 ROLLS = (2, 3, 4)  # strikes a roll gives its sixteenth
 LIKE = "like"  # a declared variant that starts from another's changes (REQ-BEN-07)
+WHOLE = "whole"  # a declared variant that is a score of its own (REQ-BEN-07)
+SHARED = (  # what it has from the benchmark's score, unless it says otherwise
+    *("id", "title", "project", "hear", "bpm", "bars", "seed", "tail_s"),
+    *("styles", "tags", "key"),  # what its parts carry (REQ-PRT-03)
+)
 TEMPOS = (20.0, 400.0)  # a variant's own tempo, in BPM
 
 
@@ -472,6 +477,7 @@ class Variant:
     sends: tuple[Send, ...] = ()  # a mix of its own, for a score without one
     strips: tuple[tuple[str, Strip], ...] = ()  # voice -> its strip in that mix
     throws: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()  # voice -> (send, row)
+    whole: Score | None = None  # written out whole: all it plays, none of it the score's
 
     @property
     def as_scored(self) -> bool:
@@ -808,16 +814,17 @@ def _sound(raw: dict[str, Any], where: str) -> Sound:
 
 def _cuts(raw: object, where: str) -> tuple[tuple[float, float], ...]:
     """The pieces a chop cuts from a recording, each [start, end] in seconds, slice 1
-    first and none over another (REQ-BEN-27): a sampler's pads, up to MAX_CUTS."""
+    first and none over another (REQ-BEN-27): a sampler's pads, up to MAX_CUTS. A
+    recording's one kick can be on several."""
     pairs = raw if isinstance(raw, list | tuple) else []
     if 1 <= len(pairs) <= MAX_CUTS and all(_is_piece(pair) for pair in pairs):
         found = tuple((float(start), float(end)) for start, end in pairs)
-        edges = [0.0, *(edge for pair in sorted(found) for edge in pair)]
+        edges = [0.0, *(edge for pair in sorted(set(found)) for edge in pair)]
         if edges == sorted(edges) and math.isfinite(edges[-1]):
             return found
     raise ScoreError(
         f"{where}: cuts are 1 to {MAX_CUTS} pieces of the recording, each [start, end] in "
-        "seconds and none over another"
+        "seconds and none over another, though one can be listed again"
     )
 
 
@@ -1072,10 +1079,42 @@ def declared_tables(raw: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     return found
 
 
-def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Variant:
+def written_out(raw: Mapping[str, Any], table: Mapping[str, Any]) -> dict[str, Any]:
+    """The tables of a take written out whole: its own, and what the benchmark is about
+    (``SHARED``) from the score's where the take doesn't say (REQ-BEN-07)."""
+    about = {key: raw[key] for key in SHARED if key in raw}
+    own = {k: v for k, v in table.items() if k not in (WHOLE, "title", "engine")}
+    return {**about, **own}
+
+
+def _is_whole(name: str, table: Mapping[str, Any]) -> bool:
+    return _flag(table.get(WHOLE, False), WHOLE, f"variant {name}")
+
+
+def _whole_take(name: str, table: Mapping[str, Any], raw: Mapping[str, Any]) -> Variant:
+    """A take that is a score of its own (REQ-BEN-07), read and checked as one. A track's
+    takes share its sections, so it has none."""
+    where = f"variant {name}"
+    if "sections" in raw or "sections" in table:
+        raise ScoreError(f"{where} is written out whole, and a track's takes share its sections")
+    if not table.get("voices"):
+        raise ScoreError(f"{where} is written out whole, so it lists every voice it plays")
+    try:
+        own = parse(written_out(raw, table))
+    except ScoreError as exc:
+        raise ScoreError(f"{where}: {exc}") from exc
+    return Variant(name, str(table.get("title", name)), _variant_engine(name, table), whole=own)
+
+
+def _variant_engine(name: str, raw: Mapping[str, Any]) -> str:
     engine = str(raw.get("engine", ""))
     if engine and engine not in ENGINE_NAMES:
         raise ScoreError(f"variant {name}: engine must be one of {', '.join(ENGINE_NAMES)}")
+    return engine
+
+
+def _variant(name: str, raw: dict[str, Any], voices: dict[str, Voice]) -> Variant:
+    engine = _variant_engine(name, raw)
     changes = raw.get("voices", {})
     if unknown := set(changes) - set(voices):
         raise ScoreError(f"variant {name} changes unknown voices {sorted(unknown)}")
@@ -1819,7 +1858,10 @@ def parse(raw: dict[str, Any]) -> Score:
         )
         by_name = {v.name: v for v in voices}
         declared = tuple(
-            _variant(name, table, by_name) for name, table in declared_tables(raw).items()
+            _whole_take(name, table, raw)
+            if _is_whole(name, table)
+            else _variant(name, table, by_name)
+            for name, table in declared_tables(raw).items()
         )
         sidechain = _sidechain(raw["sidechain"], by_name) if "sidechain" in raw else None
         for variant in declared:
@@ -2777,12 +2819,21 @@ def all_variants(score: Score) -> list[Variant]:
     return [*standard, *score.variants]
 
 
+def told(score: Score, variant: Variant) -> dict[str, Any]:
+    """What to hear in a take, and its tempo: the benchmark's unless it has its own
+    (REQ-BEN-07)."""
+    own = variant.whole or score
+    return {"hear": own.hear, "bpm": own.bpm if variant.bpm is None else variant.bpm}
+
+
 def variant_of(score: Score, name: str) -> tuple[Score, Variant]:
     """The score as this variant makes it, and the variant (for its engine)."""
     found = next((v for v in all_variants(score) if v.name == name), None)
     if found is None:
         names = ", ".join(v.name for v in all_variants(score))
         raise ScoreError(f"{score.id} has no variant {name!r} (have: {names})")
+    if found.whole is not None:
+        return replace(found.whole, variant=found.name), found
     sounds, gains, params = dict(found.sounds), dict(found.gains), dict(found.params)
     grids, chances, chops = dict(found.grids), dict(found.chances), dict(found.chops)
     strips = dict(found.strips)

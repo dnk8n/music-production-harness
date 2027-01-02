@@ -997,18 +997,25 @@ at the strongest rise of a single millisecond.
 A break's sound can say where its recording is cut instead: `cuts` on a pinned
 sound (REQ-BEN-16) lists up to 16 pieces, each `[start, end]` in seconds into it
 and none over another. Slice 1 is the first of the list, wherever in the recording
-it lies, so a chop can play any hit of a long take, as a sampler's pads do. A chop
+it lies, so a chop can play any hit of a long take, as a sampler's pads do. The same
+piece can be listed again, for a break with one good kick where a chop has four. A chop
 that plays a piece past the last is an error, and so are cuts with no chop, nor
 row of `slices`, to play them. Cuts are true of that recording alone. Any other
 break is sliced in eighths, and so is mph's own, with slices 9 to 16 the same as 1
 to 8. A score whose second kick is at 9 and second snare at 11, where the first
 ones are 1 and 3, so plays on any break.
 
+`scripts/break_strokes.py` finds the strokes of a break, each where its level rises 6 dB
+or more, measured as above, and says where each starts and ends and what it sounds like.
+It writes `cuts` from them for sixteen pads in that order, and says of a score's own cuts
+how far into its stroke each pad starts.
+
 `tune` in a chopped voice's `params` tunes all of the break at once, in semitones
 from the pitch that fitting it to the tempo gives it, as a sampler's tuning knob
 does: a break played at 160 BPM that was recorded at 97.5 is 8.6 semitones up,
 and with `tune = -4.6` it is 4 up. Its hits play that much longer or shorter
-and start where the chop says all the same.
+and start where the chop says all the same. Where a score cuts its recording, it is
+that recording it tunes: any other break plays as the tempo fits it.
 
 Each engine plays it the way its own users chop a break. SuperCollider
 plays each strike from the slice's start at the rate that fits the break to
@@ -1062,11 +1069,16 @@ recording, so it has nothing to compare.
   of eighths has at most two snares, each with the hat that came with it, and the
   same snare every time is what a machine sounds like. The strength each hit was
   played at is what makes a pattern of them groove, so a slice can be struck softer.
+  The Think break has one kick with nothing else struck on it (measured 2027-01-02), and a
+  chop that any break can play has kicks on four of its slices. Cuts worked out by hand for
+  the two live breaks of Rave roots started 5 to 28 ms into their strokes, and no check of a
+  render can hear that, since each slice is compared with itself.
 - **Verify:** test (hits like a live kit's, early, late, growing after they
   start and over a kick's ring, are each cut at their start; with the real
   SuperCollider, a pitched and a reversed slice each match the recording's
   slice changed the same way, and pieces cut out of order each play their own
-  part of it, tuned), measure, listen
+  part of it, tuned; a piece on two pads plays alike from both in each engine;
+  every stroke of a made-up break is found where it starts), measure, listen
 
 ### REQ-BEN-28: The sounds of a rave
 Five synths play what the rave records of 1988 to 1994 were made of. A voice asks

@@ -210,6 +210,21 @@ def test_mistakes_in_cuts_are_reported(cuts: str, said: str) -> None:
         score.load_text(CUT.replace(str(CUTS), cuts))
 
 
+def _kick_on_two_pads() -> score.Score:
+    """CUT with its kick, pad 2, on pad 9 as well, in place of the second snare there."""
+    return score.load_text(CUT.replace(str(CUTS), str([*CUTS[:8], CUTS[1]])))
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_one_piece_of_a_recording_can_be_on_several_pads() -> None:
+    cuts = _kick_on_two_pads().voice("break").sound.cuts
+    assert cuts[8] == cuts[1] and len(cuts) == 9
+    # The same piece, and not one that only overlaps it.
+    nudged = [*CUTS[:8], [CUTS[1][0], CUTS[1][1] - 0.01]]
+    with pytest.raises(ScoreError, match="none over another, though one can be listed again"):
+        score.load_text(CUT.replace(str(CUTS), str(nudged)))
+
+
 @pytest.mark.req("REQ-BEN-27")
 def test_cuts_belong_to_a_pinned_recording_and_a_chop() -> None:
     with pytest.raises(ScoreError, match="bpm and cuts are about a sound pinned by hash"):
@@ -380,7 +395,8 @@ def test_a_score_cuts_and_tunes_its_own_recording_and_slices_any_other_in_eighth
     ]
     assert speed == pytest.approx(165 / 170 * 2 ** (-2 / 12))  # to the tempo, then two semitones
     # Another break: its first bar's eighths, and the same eight again from slice 9.
-    other, _, _ = render._slicing(loaded, [_choice(tmp_path / "break.wav", cuts=False)])
+    other, fit, _ = render._slicing(loaded, [_choice(tmp_path / "break.wav", cuts=False)])
+    assert fit == pytest.approx(165 / 170)  # the tuning is the pinned recording's, as its cuts are
     assert len(other) == 16 and other[:8] == other[8:]
     eighth = 60 / 170 / 2 * rate
     assert [s.start / eighth for s in other[:8]] == pytest.approx(list(range(8)), abs=0.1)
@@ -413,6 +429,33 @@ def test_mphs_own_drums_play_a_spare_hit_as_the_one_it_is_spare_for() -> None:
     ]
     played = [e.slice for e in _break(loaded)]
     assert 9 in played and [a["slice"] for a in started] == [1 if n == 9 else n for n in played]
+
+
+def _plays_as_one_pad(pad: int) -> score.Score:
+    """CUT with its kick on one pad, which also plays what the other did."""
+    row = CUT.replace(str(CUTS), str(CUTS[:8]))
+    return score.load_text(row.replace("2 . 9 . 4 9", f"2 . {pad} . 4 {pad}"))
+
+
+@pytest.mark.req("REQ-BEN-27")
+def test_supercollider_plays_a_piece_alike_from_each_of_its_pads(tmp_path: Path) -> None:
+    drum_break(tmp_path / "break.wav")
+
+    def played(loaded: score.Score) -> list[list[object]]:
+        cuts = loaded.voice("break").sound.cuts
+        choice = replace(_choice(tmp_path / "break.wav", cuts=True), cuts=cuts)
+        slices, speed, rate = render._slicing(loaded, [choice])
+        plan = sc.Plan(
+            loaded, [choice], 48000, Path("/d"), slices=slices, slice_rate=speed, break_rate=rate
+        )
+        return [
+            list(m.args[4:])
+            for b in sc.build(plan, _break(loaded))
+            for m in b.messages
+            if m.address == "/s_new" and m.args[0] == "mph_play1"
+        ]
+
+    assert played(_kick_on_two_pads()) == played(_plays_as_one_pad(2))
 
 
 # --- Renoise --------------------------------------------------------------------------
@@ -503,6 +546,31 @@ def test_cuts_out_of_order_play_from_the_keys_renoise_gives_them(
     assert [m["name"] for m in track["more"]] == ["break +3", "break reversed"]
     assert _measured(outcome, "chops: break")["passed"]
     assert outcome.passed and outcome.report["engine"] == "renoise"
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-16")
+@pytest.mark.req("REQ-BEN-27")
+def test_renoise_plays_a_piece_on_two_pads_from_one_slice(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sample's slices are marked where pieces start, so one piece is one slice."""
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    catalogue_think(conn, tmp_path / "lib")
+    loaded = _kick_on_two_pads()
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+    outcome = render.run(loaded.id, cfg, runner(), conn, home=home, clock=fake.clock())
+    track = fake.performed[0]["songs"][0]["tracks"][0]
+    lie = sorted(CUTS[:8])
+    assert track["slices"] == [round(a * 44100) for a, _ in lie]
+    notes = [n for n in track["notes"] if not n.get("off")]
+    kick = 1 + lie.index(CUTS[1])
+    for note, event in zip(notes, _break(loaded), strict=True):
+        if event.slice in (2, 9):
+            assert note["slice"] == (len(lie) + 1 - kick if event.backwards else kick)
+    assert _measured(outcome, "timing")["passed"] and _measured(outcome, "chops: break")["passed"]
 
 
 @pytest.mark.lua

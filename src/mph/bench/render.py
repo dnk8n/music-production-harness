@@ -258,7 +258,10 @@ def _slicing(score: Score, choices: Sequence[kit.Choice]) -> tuple[list[sc.Slice
                 points = cut(audio.mono(signal), rate, bpm)
                 if voice.last_slice > len(points):  # its spares: the same again
                     points = [*points, *points]
-            tuned = 2 ** (dict(voice.params).get(TUNE, 0.0) / 12)  # as a sampler tunes it
+            # As a sampler tunes it. What the score cuts is what it tunes: a break in that
+            # one's place plays as the tempo fits it.
+            away = bool(voice.sound.cuts) and not choice.cuts
+            tuned = 1.0 if away else 2 ** (dict(voice.params).get(TUNE, 0.0) / 12)
             return [sc.Slice(s, n) for s, n in points], score.bpm / bpm * tuned, rate
     return [], 1.0, 0
 

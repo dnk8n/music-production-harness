@@ -814,16 +814,17 @@ def _sound(raw: dict[str, Any], where: str) -> Sound:
 
 def _cuts(raw: object, where: str) -> tuple[tuple[float, float], ...]:
     """The pieces a chop cuts from a recording, each [start, end] in seconds, slice 1
-    first and none over another (REQ-BEN-27): a sampler's pads, up to MAX_CUTS."""
+    first and none over another (REQ-BEN-27): a sampler's pads, up to MAX_CUTS. A
+    recording's one kick can be on several."""
     pairs = raw if isinstance(raw, list | tuple) else []
     if 1 <= len(pairs) <= MAX_CUTS and all(_is_piece(pair) for pair in pairs):
         found = tuple((float(start), float(end)) for start, end in pairs)
-        edges = [0.0, *(edge for pair in sorted(found) for edge in pair)]
+        edges = [0.0, *(edge for pair in sorted(set(found)) for edge in pair)]
         if edges == sorted(edges) and math.isfinite(edges[-1]):
             return found
     raise ScoreError(
         f"{where}: cuts are 1 to {MAX_CUTS} pieces of the recording, each [start, end] in "
-        "seconds and none over another"
+        "seconds and none over another, though one can be listed again"
     )
 
 

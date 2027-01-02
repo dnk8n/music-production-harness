@@ -48,6 +48,7 @@ HIT_LOOK_MS = 10  # a chop's hit is a rise in level: this long against as long b
 HIT_RISE_DB = 6.0  # by at least this much, or the slice is cut on its beat
 HIT_NEAR_DB = 12.0  # to within this of the loudest nearby, so a soft stroke before a hit isn't it
 HIT_FLOOR_DB = 40.0  # quieter than this, against the recording's loudest, counts as silence
+STROKE_GAP_MS = 45  # a break's strokes start at least this far apart: a flam is one of them
 WAVE_FLOAT = 3  # WAVE_FORMAT_IEEE_FLOAT
 FLOAT_BYTES = 4  # and each of its samples
 APART_FRAMES = 2**18  # what ``apart`` reads of a file at a time
@@ -738,6 +739,41 @@ def hit_slices(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
     beats = [min(round(n * eighth), len(signal)) for n in range(SLICES_PER_BAR + 1)]
     cuts = [_hit_near(signal, rises, beat, rate) for beat in beats]
     return [(start, max(end - start, 1)) for start, end in pairwise(cuts)]
+
+
+def strokes(signal: Audio, rate: int) -> list[tuple[int, int]]:
+    """Every stroke of a break, to cut it to a sampler's pads (REQ-BEN-27): where its level,
+    or that of its top, rises most, up to where the next one starts. (start, frames) pairs.
+    A kick under a hat can be heard before the hat's click, which rises more, so a stroke
+    starts at the first rise in it that is within HIT_NEAR_DB of its level."""
+    hop = max(rate // 1000, 1)
+    parts = [_rise(part, hop) for part in (signal, np.diff(signal, prepend=0.0))]
+    whole = parts[0][0]
+    rises = {int(at): float(rise[at]) for level, rise in parts for at in _peaks(level, rise)}
+    found: list[int] = []
+    for at in sorted(rises, key=lambda at: -rises[at]):
+        if all(abs(at - other) >= STROKE_GAP_MS for other in found):
+            found.append(at)
+    heard = [
+        min(
+            early
+            for early in rises
+            if at - STROKE_GAP_MS < early <= at and whole[early] >= whole[at] - HIT_NEAR_DB
+        )
+        for at in sorted(found)
+    ]
+    starts = [_quietest_before(signal, at * hop, hop) for at in heard]
+    return [(start, end - start) for start, end in pairwise([*starts, len(signal)])]
+
+
+def _peaks(level: Audio, rise: Audio) -> Audio:
+    """The milliseconds where a level rises most of all within HIT_LOOK_MS, by enough to be
+    a hit. What is as good as silent rises out of nothing."""
+    rise = np.where(level > level.max(initial=-np.inf) - HIT_FLOOR_DB + 2, rise, 0.0)
+    around = np.lib.stride_tricks.sliding_window_view(
+        np.pad(rise, HIT_LOOK_MS), 2 * HIT_LOOK_MS + 1
+    )
+    return np.flatnonzero((rise >= HIT_RISE_DB) & (rise == around.max(axis=1)))
 
 
 def _rise(part: Audio, hop: int) -> tuple[Audio, Audio]:

@@ -91,6 +91,24 @@ hears their public previews once its network allows `cdn.freesound.org`.
   or twice that. A break plays at the track's tempo as a sped-up record does,
   so at 128 BPM that one is 1.42 times as fast and six semitones higher.
 
+## A break, cut to pads
+
+`uv run python scripts/break_strokes.py HASH` lists every stroke of a break on Dean's Mac
+(or of any file, with `--bpm`), and writes `cuts` for the sixteen pads of a `chop`
+(REQ-BEN-27): 1, 6, 9 and 14 a kick, 3, 7, 11 and 15 a loud snare, 4, 10, 12 and 16 a soft
+one, 2, 5, 8 and 13 a hat. Change what it guessed wrong:
+- **Look for few good strokes, not for many.** The Think break has one clean kick, so it is
+  on all four kick pads. A stroke with another one in its tail (a snare with a hat half way)
+  is best where the chop plays something soon after it.
+- **A pad needs its stroke's tail where a rest follows**, a fifth of a second or so, or the
+  beat gaps. Two strokes in one pad are fine where the second is soft.
+- **Tune it back up.** Slowed from 170 to 130 BPM a break is almost five semitones lower and
+  sounds tired. `params = { tune = 3 }` takes most of that back, and the chop holds the time.
+- **Check cuts you didn't make with it:** `--score FILE` says how far into its stroke each pad
+  starts. The live breaks of the two rave tracks are cut 5 to 28 ms late, by a count of
+  milliseconds that were 44 samples long. Dean gave both tracks 5 stars as they are, so
+  they stay.
+
 ## Pin what you pick
 
 A voice can pin one sound:

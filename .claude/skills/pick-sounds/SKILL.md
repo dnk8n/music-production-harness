@@ -104,8 +104,10 @@ one, 2, 5, 8 and 13 a hat. Change what it guessed wrong:
   beat gaps. Two strokes in one pad are fine where the second is soft.
 - **Tune it back up.** Slowed from 170 to 130 BPM a break is almost five semitones lower and
   sounds tired. `params = { tune = 3 }` takes most of that back, and the chop holds the time.
+- **Keep all five decimals.** A stroke starts just before its hit and ends where it can be
+  played backwards without a click, and two samples later that isn't so.
 - **Check cuts you didn't make with it:** `--score FILE` says how far into its stroke each pad
-  starts. The live breaks of the two rave tracks are cut 5 to 28 ms late, by a count of
+  starts, and which run into the next one or click. The live breaks of the two rave tracks are cut 5 to 28 ms late, by a count of
   milliseconds that were 44 samples long. Dean gave both tracks 5 stars as they are, so
   they stay.
 

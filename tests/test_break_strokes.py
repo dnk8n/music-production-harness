@@ -6,7 +6,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
@@ -15,6 +14,7 @@ import numpy as np
 import pytest
 
 from mph.bench import audio
+from mph.bench.checks import EDGE_LIMIT
 from tests.bench.test_chop import drum_break
 
 pytestmark = pytest.mark.req("REQ-BEN-27")
@@ -53,12 +53,31 @@ def test_every_stroke_of_a_break_is_found_where_it_starts(
     for step, stroke in enumerate(found):
         assert stroke.start_s == pytest.approx(step * SIXTEENTH, abs=0.002)
         following = found[step + 1].start_s if step < 31 else len(data) / rate
-        assert stroke.end_s == pytest.approx(following)
+        assert following - 0.01 <= stroke.end_s <= following
     kinds = {step: stroke.kind for step, stroke in enumerate(found)}
     assert {s for s, kind in kinds.items() if "snare" in kind} == set(SNARES)
     kicks = {s for s, kind in kinds.items() if kind == finder.KICK}
     rings = {step + 1 for step in KICKS}  # a hat with a long kick's low end still under it
     assert set(KICKS) <= kicks <= {*KICKS, *rings}
+
+
+def test_a_stroke_doesnt_click_whichever_way_it_is_played(recording: Path) -> None:
+    """A funk break's snare ended half a millisecond into the next hit, so played backwards
+    it began with a click in Renoise (2027-01-02). A kick's ring is loud at most places."""
+    data, rate = audio.read(recording)
+    signal = audio.mono(data)
+    peak = float(np.abs(signal).max())
+    found = audio.strokes(signal, rate)
+    assert len(found) == 32
+    for start, frames in found:
+        # As a score has it: to a hundredth of a millisecond.
+        piece = signal[round(round(start / rate, 5) * rate) :][:frames]
+        assert audio.cut_click(piece, rate, peak) < 1.5
+        if start + frames < len(signal):  # the last one rings on past the recording's end
+            assert audio.cut_click(piece[::-1], rate, peak) <= 1.0
+    into_the_next = round((4 * SIXTEENTH + 0.0005) * rate)
+    spoilt = signal[found[3][0] : into_the_next]
+    assert audio.cut_click(spoilt[::-1], rate, peak) > EDGE_LIMIT
 
 
 def test_a_kick_starts_where_its_body_does_and_not_at_a_hats_click(finder: ModuleType) -> None:
@@ -73,6 +92,21 @@ def test_a_kick_starts_where_its_body_does_and_not_at_a_hats_click(finder: Modul
     (stroke,) = finder.strokes(signal.astype(np.float32), rate)
     assert stroke.start_s == pytest.approx(20000 / rate, abs=0.002)
     assert stroke.kind == finder.KICK
+
+
+def test_a_softer_stroke_just_before_a_hit_isnt_its_start(finder: ModuleType) -> None:
+    """A funk break's kick has a light stroke 24 ms before it. Started there, the kick came
+    that much after its beat (2027-01-02)."""
+    rate, at = 44100, 20000
+    rng = np.random.default_rng(3)
+    t = np.arange(rate // 4) / rate
+    signal = rng.normal(0, 0.04, rate)  # what rings on in a break while nothing is struck
+    light = round(0.024 * rate)
+    signal[at - light : at] += 0.2 * rng.normal(0, 1, light) * np.exp(-t[:light] * 60)
+    signal[at : at + len(t)] += 0.5 * np.sin(2 * np.pi * 60 * t) * np.exp(-t * 14)
+    signal[at : at + 200] += 0.3 * rng.normal(0, 1, 200)
+    starts = [stroke.start_s for stroke in finder.strokes(signal.astype(np.float32), rate)]
+    assert min(starts, key=lambda s: abs(s - at / rate)) == pytest.approx(at / rate, abs=0.002)
 
 
 def test_a_cut_list_has_each_pads_own_kind_of_stroke(
@@ -90,19 +124,29 @@ def test_a_cut_list_has_each_pads_own_kind_of_stroke(
     assert hats.isdisjoint({*KICKS, *SNARES})
 
 
-def test_pads_that_start_late_are_named(
+def test_pads_that_arent_one_whole_stroke_are_named(
     finder: ModuleType, recording: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Two live breaks were cut up to 28 ms into their strokes, which no check of a
     render could see: each plays as it is cut (2027-01-02)."""
-    at = [step * SIXTEENTH for step in (0, 4)]
-    cuts = [[at[0], at[0] + 0.08], [at[1] + LATE, at[1] + 0.08]]
+    data, rate = audio.read(recording)
+    whole = [(start / rate, (start + n) / rate) for start, n in audio.strokes(data[:, 0], rate)]
+    kick, snare = whole[0], whole[4]
+    cuts = [
+        kick,
+        (snare[0] + LATE, snare[1]),
+        (snare[0], whole[5][0] + 0.006),
+        (snare[0], 5 * SIXTEENTH + 0.0005),
+    ]
     score = tmp_path / "BM-CUT-00.toml"
-    score.write_text(f'[voices.break.sound]\nhash = "ab"\ncuts = {cuts}\n')
-    assert tomllib.loads(score.read_text())["voices"]
+    rows = [[round(at, 5) for at in piece] for piece in cuts]
+    score.write_text(f'[voices.break.sound]\nhash = "ab"\ncuts = {rows}\n')
     assert finder.main([str(recording), "--score", str(score)]) == 0
-    on_time, late = capsys.readouterr().out.splitlines()
-    assert "late" not in on_time and "+12" in late and "its attack is gone" in late
+    fine, late, over, clicks = capsys.readouterr().out.splitlines()
+    assert fine.split()[-1] == "kick"  # and nothing to say of it
+    assert "+12" in late and "its attack is gone" in late
+    assert "it ends 6 ms into the next" in over
+    assert "it clicks if played backwards" in clicks
     score.write_text("bpm = 170\n")
     assert finder.main([str(recording), "--score", str(score)]) == 1
     assert "has no cuts of" in capsys.readouterr().err

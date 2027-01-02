@@ -1007,8 +1007,11 @@ ones are 1 and 3, so plays on any break.
 
 `scripts/break_strokes.py` finds the strokes of a break, each where its level rises 6 dB
 or more, measured as above, and says where each starts and ends and what it sounds like.
-It writes `cuts` from them for sixteen pads in that order, and says of a score's own cuts
-how far into its stroke each pad starts.
+A stroke starts half a millisecond or a little more before its hit, and leaves out a softer
+one that comes just before that. It ends where the next one starts, or up to 10 ms before
+that, at the last place from where it can be played backwards without a click. The script
+writes `cuts` from them for sixteen pads in that order, and says of a score's own cuts how
+far into its stroke each pad starts, and which run into the next stroke or click.
 
 `tune` in a chopped voice's `params` tunes all of the break at once, in semitones
 from the pitch that fitting it to the tempo gives it, as a sampler's tuning knob
@@ -1072,13 +1075,18 @@ recording, so it has nothing to compare.
   The Think break has one kick with nothing else struck on it (measured 2027-01-02), and a
   chop that any break can play has kicks on four of its slices. Cuts worked out by hand for
   the two live breaks of Rave roots started 5 to 28 ms into their strokes, and no check of a
-  render can hear that, since each slice is compared with itself.
+  render can hear that, since each slice is compared with itself. A snare that BM-DRUM-09's
+  funk break plays backwards was cut half a millisecond into the next hit, so it began on
+  that: in Renoise, which starts a slice at once, a click 11 times the jumps around it, where
+  3 is the limit. SuperCollider's fades had hidden it (2027-01-02).
 - **Verify:** test (hits like a live kit's, early, late, growing after they
   start and over a kick's ring, are each cut at their start; with the real
   SuperCollider, a pitched and a reversed slice each match the recording's
   slice changed the same way, and pieces cut out of order each play their own
   part of it, tuned; a piece on two pads plays alike from both in each engine;
-  every stroke of a made-up break is found where it starts), measure, listen
+  every stroke of a made-up break is found where it starts, and clicks neither way
+  round; pads that start late, run into the next stroke or click are named), measure,
+  listen
 
 ### REQ-BEN-28: The sounds of a rave
 Five synths play what the rave records of 1988 to 1994 were made of. A voice asks

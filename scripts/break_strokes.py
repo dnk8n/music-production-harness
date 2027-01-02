@@ -11,8 +11,10 @@ end (30 to 110 Hz), middle (250 Hz to 2.5 kHz) and top under the loudest of each
 that makes it: a kick, a snare, a soft one or a hat. That is a guess, so listen to a stroke
 before you build on it. Then it prints ``cuts`` for a score or a part: sixteen pads in the
 order every break is numbered in here (parts/README.md), those of a kind it has too few of
-listed again. With ``--score``, a score or a part that cuts this break, it says instead how
-far into its stroke each of its pads starts: a pad that starts late has lost its attack.
+listed again. A stroke starts about half a millisecond before its hit, and ends where it
+doesn't click if a chop plays it backwards. With ``--score``, a score or a part that cuts
+this break, it says instead how far into its stroke each of its pads starts, since one that
+starts late has lost its attack, and which pads end in the next stroke or click.
 Only numbers are printed, and nothing is written.
 """
 
@@ -31,7 +33,7 @@ from typing import Any
 import numpy as np
 
 from mph import config
-from mph.bench import audio
+from mph.bench import audio, checks
 from mph.catalogue import db, provenance
 
 LOW, MIDDLE, TOP = (30.0, 110.0), (250.0, 2500.0), (2500.0, 16000.0)
@@ -51,6 +53,7 @@ KICK_LOW, KICK_WEIGHT = -9, -4
 SNARE_MIDDLE, SOFT_MIDDLE = -6, -20
 UNDER_TOP = -6  # a soft snare's middle under its top, at most: a hat is nearly all top
 LATE_MS = 3.0  # a pad that starts this far into its stroke has lost some of its attack
+OVER_MS = 2.0  # and one that ends this far into the next has some of that in it
 STEPS = 16  # sixteenths in a bar
 
 
@@ -136,12 +139,24 @@ def _table(found: Sequence[Stroke], bpm: float) -> None:
         print(f"{n:3d} {where:>9s} {s.start_s:7.4f} {s.end_s:7.4f} {levels}  {s.kind}")
 
 
-def _check(found: Sequence[Stroke], cuts: Sequence[Sequence[float]]) -> None:
+def _check(
+    signal: np.ndarray, rate: int, found: Sequence[Stroke], cuts: Sequence[Sequence[float]]
+) -> None:
+    peak = float(np.abs(signal).max())
     for pad, (start, end) in enumerate(cuts, start=1):
         near = min(found, key=lambda s: abs(s.start_s - start))
         off = (start - near.start_s) * 1000
-        late = "  late: its attack is gone" if off > LATE_MS else ""
-        print(f"pad {pad:2d}  {start:7.4f} to {end:7.4f}  {off:+6.1f} ms  {near.kind}{late}")
+        over = min((end - s.start_s) * 1000 for s in found if s.start_s < end)
+        piece = signal[round(start * rate) : round(end * rate)]
+        forwards, backwards = (audio.cut_click(p, rate, peak) for p in (piece, piece[::-1]))
+        wrong = {
+            "late: its attack is gone": off > LATE_MS,
+            f"it ends {over:.0f} ms into the next": OVER_MS < over < audio.STROKE_GAP_MS,
+            "it clicks": forwards > checks.EDGE_LIMIT,
+            "it clicks if played backwards": backwards > checks.EDGE_LIMIT,
+        }
+        said = "; ".join(what for what, so in wrong.items() if so)
+        print(f"pad {pad:2d}  {start:8.5f} to {end:8.5f}  {off:+6.1f} ms  {near.kind:10s}  {said}")
 
 
 def _read(ref: str) -> tuple[Path, str, float]:
@@ -181,12 +196,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not mine:
             print(f"{asked.score} has no cuts of {asked.sound}", file=sys.stderr)
             return 1
-        _check(found, mine[0])
+        _check(audio.mono(data), rate, found, mine[0])
         return 0
     bpm = asked.bpm or bpm
     print(f"{path.name}: {len(data) / rate:.3f} s, {len(found)} strokes, {bpm:g} BPM")
     _table(found, bpm)
-    pieces = ", ".join(f"[{s.start_s:.4f}, {s.end_s:.4f}]" for s in pads(found))
+    # To a hundredth of a millisecond: two samples on, a stroke can start with a click.
+    pieces = ", ".join(f"[{s.start_s:.5f}, {s.end_s:.5f}]" for s in pads(found))
     print(f"\ncuts = [{pieces}]")
     return 0
 

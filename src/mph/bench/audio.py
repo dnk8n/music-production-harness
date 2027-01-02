@@ -48,7 +48,11 @@ HIT_LOOK_MS = 10  # a chop's hit is a rise in level: this long against as long b
 HIT_RISE_DB = 6.0  # by at least this much, or the slice is cut on its beat
 HIT_NEAR_DB = 12.0  # to within this of the loudest nearby, so a soft stroke before a hit isn't it
 HIT_FLOOR_DB = 40.0  # quieter than this, against the recording's loudest, counts as silence
+JUMP_S = 0.0005, 0.001, 0.005  # a click: a jump this near an edge, against those this far off
+JUMP_FLOOR = 0.01  # of the sound's peak: a smaller jump isn't heard
 STROKE_GAP_MS = 45  # a break's strokes start at least this far apart: a flam is one of them
+STROKE_NEAR_DB = 3.0  # an earlier hit in it that is this near as loud is its start, no softer one
+STROKE_END_MS = 10  # before the next one at most: half a cycle of a kick's ring at 50 Hz
 WAVE_FLOAT = 3  # WAVE_FORMAT_IEEE_FLOAT
 FLOAT_BYTES = 4  # and each of its samples
 APART_FRAMES = 2**18  # what ``apart`` reads of a file at a time
@@ -429,8 +433,8 @@ def edge_jumps(stem: Audio, edges_s: Sequence[float], rate: int) -> float:
     just around them. A click is a jump the music around it doesn't have, so
     a smooth edge scores about 1 or less, whatever the material."""
     signal = mono(stem)
-    floor = 0.01 * (float(np.abs(signal).max()) or 1.0)
-    edge, near, far = (max(round(s * rate), 1) for s in (0.0005, 0.001, 0.005))
+    floor = JUMP_FLOOR * (float(np.abs(signal).max()) or 1.0)
+    edge, near, far = (max(round(s * rate), 1) for s in JUMP_S)
     worst = 0.0
     for at in (round(t * rate) for t in edges_s):
         steps = np.abs(np.diff(signal[max(at - far, 0) : at + far]))
@@ -439,6 +443,16 @@ def edge_jumps(stem: Audio, edges_s: Sequence[float], rate: int) -> float:
         around = np.concatenate([steps[: max(middle - near, 0)], steps[middle + near :]])
         worst = max(worst, float(jump) / max(float(around.max(initial=0.0)), floor))
     return worst
+
+
+def cut_click(piece: Audio, rate: int, peak: float) -> float:
+    """The click with which a piece cut from a recording starts out of silence: its jumps in
+    the first half millisecond against those just after, as ``edge_jumps`` compares them.
+    ``peak`` is the recording's."""
+    edge, near, far = (max(round(s * rate), 1) for s in JUMP_S)
+    jumps = np.abs(np.diff(piece[:far], prepend=0.0))
+    around = max(float(jumps[near:].max(initial=0.0)), JUMP_FLOOR * (peak or 1.0))
+    return float(jumps[:edge].max(initial=0.0)) / around
 
 
 # --- tone -----------------------------------------------------------------------------
@@ -742,14 +756,19 @@ def hit_slices(signal: Audio, rate: int, bpm: float) -> list[tuple[int, int]]:
 
 
 def strokes(signal: Audio, rate: int) -> list[tuple[int, int]]:
-    """Every stroke of a break, to cut it to a sampler's pads (REQ-BEN-27): where its level,
-    or that of its top, rises most, up to where the next one starts. (start, frames) pairs.
+    """Every stroke of a break, to cut it to a sampler's pads (REQ-BEN-27): from just before
+    its level, or that of its top, rises most, to just before the next one. Either end can
+    be where it starts, since a chop can play it backwards, so neither clicks.
+    (start, frames) pairs.
     A kick under a hat can be heard before the hat's click, which rises more, so a stroke
-    starts at the first rise in it that is within HIT_NEAR_DB of its level."""
+    starts at the first rise in it that is as loud, within STROKE_NEAR_DB."""
     hop = max(rate // 1000, 1)
     parts = [_rise(part, hop) for part in (signal, np.diff(signal, prepend=0.0))]
     whole = parts[0][0]
-    rises = {int(at): float(rise[at]) for level, rise in parts for at in _peaks(level, rise)}
+    rises: dict[int, float] = {}
+    for level, rise in parts:
+        for at in map(int, _peaks(level, rise)):
+            rises[at] = max(float(rise[at]), rises.get(at, 0.0))
     found: list[int] = []
     for at in sorted(rises, key=lambda at: -rises[at]):
         if all(abs(at - other) >= STROKE_GAP_MS for other in found):
@@ -758,12 +777,38 @@ def strokes(signal: Audio, rate: int) -> list[tuple[int, int]]:
         min(
             early
             for early in rises
-            if at - STROKE_GAP_MS < early <= at and whole[early] >= whole[at] - HIT_NEAR_DB
+            if at - STROKE_GAP_MS < early <= at and whole[early] >= whole[at] - STROKE_NEAR_DB
         )
         for at in sorted(found)
     ]
-    starts = [_quietest_before(signal, at * hop, hop) for at in heard]
-    return [(start, end - start) for start, end in pairwise([*starts, len(signal)])]
+    top = np.abs(np.diff(signal, prepend=0.0))
+    hits = [_struck(top, at * hop, hop) for at in heard]
+    starts = [_quietest_before(signal, max(hit - hop // 2, 0), hop) for hit in hits]
+    peak = float(np.abs(signal).max(initial=0.0))
+    ends = [*(_clean_end(signal, start, rate, peak) for start in starts[1:]), len(signal)]
+    return [(start, end - start) for start, end in zip(starts, ends, strict=False)]
+
+
+def _struck(top: Audio, near: int, hop: int) -> int:
+    """The sample at which the hit that rises in a millisecond begins, as its top shows, which
+    a kick still ringing under it has none of; or the middle of that millisecond."""
+    first = max(near - hop, 0)
+    before = top[max(first - 3 * hop, 0) : first].max(initial=0.0)
+    after = top[near : near + HIT_LOOK_MS * hop].max(initial=0.0)
+    loud = np.flatnonzero(top[first : near + hop] > max(2 * before, after / 4))
+    return first + int(loud[0]) if loud.size else near + hop // 2
+
+
+def _clean_end(signal: Audio, following: int, rate: int, peak: float) -> int:
+    """Where to end a stroke before the one that starts at ``following``: the last place from
+    where it starts without a click if it is played backwards, or the best there is."""
+    back = signal[:following][::-1]
+    clicks: list[float] = []
+    for early in range(min(STROKE_END_MS * rate // 1000, following)):
+        clicks.append(cut_click(back[early:], rate, peak))
+        if clicks[-1] <= 1:
+            break
+    return following - (int(np.argmin(clicks)) if clicks else 0)
 
 
 def _peaks(level: Audio, rise: Audio) -> Audio:

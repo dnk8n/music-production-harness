@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2027-01-01. GitHub issues
+Where the work stands and what comes next, as of 2027-01-02. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -40,7 +40,8 @@ in the thread that already owns it.
    and what was left out is listed with where it is (#110); stems are
    rendered only when somebody asks for them (#107); and a sample edited in
    mph can be marked as its user's to share, once they agree to terms
-   (#111). Built on 2026-12-25, and the table on 2026-12-30.
+   (#111). Built on 2026-12-25, and the table on 2026-12-30; merged on
+   2027-01-02.
 4. **#31** Booth's next two slices (PR #117 and PR #118, merged on
    2026-12-31): Sounds (the Sounds, Sound and Made by mph views, which take
    over from the old page's sample browser, and with it the derivatives view

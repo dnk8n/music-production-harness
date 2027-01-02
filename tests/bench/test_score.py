@@ -8,6 +8,7 @@ import pytest
 
 from mph.bench import projects, score
 from mph.bench.score import ScoreError
+from tests.bench.breaks import EIGHTHS
 
 SPEC_DIR = Path(__file__).resolve().parents[2] / "spec"
 # Benchmarks, and the tracks with their blocks (spec/components/tracks.md).
@@ -93,7 +94,7 @@ def test_pulses_cross_bar_lines_and_slices_repeat() -> None:
     toms = [e.step for e in score.events(score.load("BM-DRUM-07")) if e.voice == "tom"]
     assert toms[:7] == [0, 3, 6, 9, 12, 15, 18]
     assert 48 in toms  # lines up with the bar again after 3 bars
-    chop = [e for e in score.events(score.load("BM-DRUM-09")) if e.voice == "break"]
+    chop = [e for e in score.events(score.load_text(EIGHTHS)) if e.voice == "break"]
     assert [e.slice for e in chop[:16]] == [1, 2, 3, 4, 1, 2, 7, 8, 1, 2, 3, 4, 5, 5, 7, 8]
     assert len(chop) == 8 * 8 and chop[1].step == 2
 

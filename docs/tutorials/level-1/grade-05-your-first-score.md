@@ -220,7 +220,8 @@ that says how it behaves:
 | a melodic line with notes, gates, accents, slides and synth knobs | [BM-BASS-01](../../../examples/projects/bass/BM-BASS-01.toml) | REQ-BEN-17 |
 | a hat that cuts another short (`chokes`), and how long a hit rings (`seconds`) | [BM-DRUM-02](../../../examples/projects/drum-patterns/BM-DRUM-02.toml) | BM-DRUM-06 |
 | triplets against sixteenths, and an uneven feel | [BM-AFRO-01](../../../examples/projects/north-star/BM-AFRO-01.toml), [BM-AFRO-02](../../../examples/projects/north-star/BM-AFRO-02.toml) | REQ-BEN-13 |
-| a breakbeat sliced to the grid | [BM-DRUM-09](../../../examples/projects/drum-patterns/BM-DRUM-09.toml) | BM-DRUM-09 |
+| a breakbeat cut to single strokes and played again (`cuts`, `chop`) | [BM-DRUM-09](../../../examples/projects/drum-patterns/BM-DRUM-09.toml) | REQ-BEN-27 |
+| a take with a swing, a mix and voices of its own (`whole`) | [BM-DRUM-02](../../../examples/projects/drum-patterns/BM-DRUM-02.toml)'s `phrase` | REQ-BEN-07 |
 | a synth whose knobs turn from bar to bar (`knobs`) | [BM-ACL-05](../../../examples/projects/acid-clave/BM-ACL-05.toml)'s acid | REQ-BEN-24 |
 | a tune, or chords, played on one recorded note (`root`, `cents`) | the same track's violin, strings and upright bass | REQ-BEN-25 |
 | chords moved in parallel | [BM-LTFS-05](../../../examples/projects/love-train-remix-1-free-synthesised/BM-LTFS-05.toml)'s stabs | REQ-BEN-18 |

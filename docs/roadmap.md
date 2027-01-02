@@ -1,6 +1,6 @@
 # Roadmap
 
-Where the work stands and what comes next, as of 2027-01-01. GitHub issues
+Where the work stands and what comes next, as of 2027-01-02. GitHub issues
 hold the detail and are the live list; this page keeps the order and the
 reasons, so a newcomer can pick up the next thing without asking. Update it
 when an item ships or the order changes.
@@ -137,10 +137,11 @@ follows once the numbers show it helps
    rendered and checked on Dean's Mac on 2026-12-30, and BM-DRUM-11 has a
    take on Dean's own sounds. Merged on 2027-01-01 (PR #121), the day Dean
    gave both tracks 5 stars: "Amazing!". That evening BM-DRUM-09's jungle
-   takes got 5 stars too and BM-DRUM-11 3 ("Good."). Next: BM-DRUM-09's
-   three older takes, 2 stars beside the jungle ones ("I think we can do
-   better with current capabilities"), and a Jersey garage shuffle over four
-   bars (BM-DRUM-02), from what Dean said of a version of it.
+   takes got 5 stars too and BM-DRUM-11 3 ("Good."). BM-DRUM-09's three
+   older takes got 2 beside them ("I think we can do better with current
+   capabilities"), so they are another beat now, and the Jersey garage
+   shuffle (BM-DRUM-02) has takes that change over eight bars, from what Dean
+   said of a version of it. Both wait for Dean's ear (2027-01-02).
 8. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).

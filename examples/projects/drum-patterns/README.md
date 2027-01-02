@@ -11,6 +11,10 @@ takes of its own to compare with: `tight`, as programmed, and `wild`, a
 looser player. BM-DRUM-09 has two jungle takes too, `jungle` in Renoise and
 `jungle-supercollider`: the same break at 165 BPM, chopped on sixteenths,
 with slices pitched, reversed and rolled, and a dub echo (REQ-BEN-27).
+BM-DRUM-02 has two that change from bar to bar, `phrase` in Renoise and
+`phrase-supercollider`. Those four are written out whole: each has a swing, a
+mix and instruments of its own, and nothing in the rest of the file changes
+them (REQ-BEN-07).
 
 ```sh
 uv run mph projects fill drum-patterns          # what your catalogue lacks
@@ -19,8 +23,8 @@ uv run mph bench serve                          # listen and rate
 ```
 
 Without a sample library every drum falls back to a SuperCollider synth.
-BM-DRUM-09 slices a breakbeat: until your catalogue has a break loop with a
-known tempo, mph's own drums play its slices in SuperCollider, and its
+BM-DRUM-09 cuts a breakbeat to single strokes: until your catalogue has a break
+loop with a known tempo, mph's own drums play its slices in SuperCollider, and its
 Renoise take waits for the loop (REQ-BEN-05). The fresh takes pin sounds
 from Dean's packs; elsewhere they search the catalogue instead and say so in
 the report.
@@ -73,4 +77,14 @@ the report.
   Dean said of the shuffle became rules for the drums of every brief: they turn at
   the end of a phrase (REQ-ASM-21) and swing as their style does (REQ-ASM-09). And
   breakbeat got chops of its own, so that its briefs no longer play the one with 2
-  stars. To make here next: new takes of BM-DRUM-09 and of BM-DRUM-02.
+  stars.
+- 2027-01-02: what followed here. Dean hasn't heard it yet.
+  - BM-DRUM-09's three older takes are another beat now: the break cut to single
+    strokes, as on a sampler's pads, and played again over eight bars that differ,
+    with soft snares between the loud ones and a drum machine's kick and snare under
+    it. The fresh take plays it from a second break, a funk one. The jungle takes are
+    as they were, with their stars.
+  - BM-DRUM-02's `phrase` takes are the shuffle over two phrases of four bars: more
+    swing, hats that lean on the late sixteenth, a rim and soft snares round the
+    claps, a kick that pushes, and a fourth bar that turns. Its four takes of one bar
+    are as they were.

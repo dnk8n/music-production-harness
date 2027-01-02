@@ -1161,8 +1161,35 @@ ohh   . . o . . . o . . . o . . . o .
 Hear: the same four-on-the-floor, but every second 16th hat arrives late, so
 the hats skip and bounce. Open hats on the offbeat give the Jersey and
 Paradise Garage lift (Tony Humphries, Kerri Chandler).
+
+Its `phrase` take, in Renoise, and `phrase-supercollider` change from bar to bar
+(written out whole, REQ-BEN-07), at a swing of 62%, in two phrases of four bars:
+
+    kick    a soft stroke before a beat in bars 2, 4, 6 and 8, and a push into the
+            next bar at the end of both phrases
+    clap    on two and four; it picks up at the end of bar 4 and fills bar 8, and
+            one clap at the end of each phrase rings in a hall
+    snare   soft strokes round the claps, and firmer ones to end a phrase
+    rim     the line Remix 1's rim plays between the beats, over two bars
+    chh     loudest on the late sixteenth of a beat, soft between, and silent for the
+            last beat of both phrases
+    ohh     every offbeat, and none at the end of bar 8
+    shaker  from bar 5
+
+Its hats are played a little loosely: 6% are missed, 4% double-tapped, and each up to
+2 ms off (REQ-BEN-20). Its sounds are the fresh take's, and a snare, a rim and a shaker
+from other takes that got 5 stars.
+Hear: the same shuffle, played: every second sixteenth is later still, and the hats lean
+on the last one of each beat with soft ones between. The kick slips a stroke in before a
+beat, soft snares and a rim answer round the claps, and a shaker joins in bar 5. Bars 4
+and 8 turn into the next phrase, each in its own way.
 - **Why:** swing is the main thing that separates the Jersey sound from Detroit.
-  It tests that swing is applied and measured correctly.
+  It tests that swing is applied and measured correctly. The `phrase` takes answer
+  what Dean said of their own version of this beat, one bar from start to end with the
+  most swing mph has: "Not enough swing or groove or syncopation, which is what makes the
+  Jersey Shuffle interesting. Don't repeat the same bar over and over for a phrase, make
+  some variation" (2027-01-01, 2 stars). What the style's own studies do is in
+  docs/research/forms-and-lines.md, "The Jersey shuffle".
 - **Verify:** measure, listen
 
 ### BM-DRUM-03: UK garage 2-step
@@ -1265,24 +1292,49 @@ natural, uneven velocity (±10% humanisation, seeded).
 - **Verify:** measure, listen
 
 ### BM-DRUM-09: Breakbeat chop
-130 BPM. A catalogued break (Photek or Mutant Breaks) sliced at onsets and
-re-sequenced: slice order 1 2 3 4 1 2 7 8 / 1 2 3 4 5 5 7 8.
-Hear: the original break's feel, with a repeated slice in bar 2 creating a
-stutter. No clicks at slice boundaries.
-Its fresh take (REQ-BEN-16) chops a 125 BPM funk break from another pack
-instead, which plays only 4% faster at 130 BPM. Without a sound library,
-SuperCollider plays the same slices on mph's own drums (REQ-BEN-05).
+130 BPM, 16th swing 57%. A catalogued break cut to single strokes and played again, as
+off a sampler's pads (REQ-BEN-27), with a drum machine's kick and snare under it.
+```
+kick   X . . . . . . . . . x . . . . .
+snare  . . . . X . . . . . . . X . . .
+```
+Slices 1, 6, 9 and 14 are kicks, 3, 7, 11 and 15 loud snares, 4, 10, 12 and 16 soft
+ones, and 2, 5, 8 and 13 hats, as every break mph cuts to pads has them (parts/README.md):
 
-Its jungle takes (Dean's idea 15) play the same break at 165 BPM, chopped
-on sixteenths (REQ-BEN-27) over eight bars. Slices 1, 5 and 6 are its
-kicks, 3 and 7 its snares, and 2, 4 and 8 its hats, as `mph_break` has
-them:
+    bar 1  1 . 2 . 3 . 8 4 5 10 6 . 7 . 2 16     soft snares on both sides of beat 3
+    bar 2  1 . 2 4 3 . 6 9 . 10 6 . 7 . 8 8      the kick twice, the second softer
+    bar 3  2 . 12 4 3 . 8 4 5 10 12 4 11 . 8 4   no kick; its last snare echoes
+    bar 4  1 . 2 . 3 . 8 9 . 10 6 . 7 7 7 7      a roll that gets louder and higher
+    bar 5  1 . 2 . 3 . 8 4 5 10 6 3 7 . 2 16     a low, soft snare before beat 4
+    bar 6  1 . 2 4 3 . 6 9 . 10 6 . 7 . 11 .     a snare backwards into bar 7
+    bar 7  2 . 12 4 3 . 8 4 5 10 12 3 11 . 11 4  no kick
+    bar 8  1 . 2 . 3 4 9 . 2 4 11 . 6 . 7 .      its second snare half a beat early, and a
+                                                 last one that falls and echoes
+
+A machine's hats join from bar 5, and its kick stays out of bars 3 and 7.
+Its break is the Think break the jungle takes play, tuned to less than two semitones
+below its own pitch: fitted to 130 BPM it would be almost five below. Its fresh take
+(REQ-BEN-16) is the same beat from a 125 BPM funk break of four bars in another pack, with
+rows of its own, since that break has kicks and snares to choose from where the Think break
+has one kick and two snares, and with the kick, snare and hat of BM-DRUM-10's fresh take
+under it. Without a sound library, SuperCollider plays the same slices on mph's own drums
+(REQ-BEN-05).
+Hear: a funk break cut into single strokes and played again: soft snares between the loud
+ones, and a drum machine's kick and snare under it. No kick in bars 3 and 7, a snare roll
+that climbs out of bar 4, hats from bar 5, and a last snare that falls into an echo. No
+clicks where a stroke is cut.
+
+Its jungle takes (Dean's idea 15) play the Think break at 165 BPM, chopped
+on sixteenths (REQ-BEN-27) over eight bars, each slice an eighth of its bar.
+Slice 1 is its kick, 3 and 7 are its snares, 7 with a kick under it, and the
+others hats, most with a soft snare after them (measured 2027-01-02). mph's own
+drums (`mph_break`) have a second kick on 6:
 
     bar 1  1 . 2 . 3 . 4 . 5 . 6 . 7 . 8 .   the break as it plays
-    bar 2  1 . 2 . 3 . 4 6 . . 6 . 7 . 8 8   a kick pushed early, a hat stutter
+    bar 2  1 . 2 . 3 . 4 6 . . 6 . 7 . 8 8   slice 6 early too, and a stutter
     bar 3  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 .   a ghost snare 5 semitones down
     bar 4  1 . 2 . 3 . 4 6 . . 6 . 7 7 7 7   a roll rising +2, +4, +7
-    bar 5  1 . 2 . 3 . 1 . 2 . 6 . 7 . 4 .   a two-step kick
+    bar 5  1 . 2 . 3 . 1 . 2 . 6 . 7 . 4 .   the kick again before beat 3
     bar 6  1 . 2 . 3 . 4 6 . . 6 . 7 . 3 .   a reversed snare into bar 7
     bar 7  1 . 2 . 3 . 4 . 5 . 6 3 7 . 8 .   the ghost snare again
     bar 8  1 . 2 . 3 . 4 6 . . 6 . 7 . 7 .   a reversed snare to the end
@@ -1290,17 +1342,24 @@ them:
 The roll strikes each of its last three sixteenths twice, in
 thirty-seconds. The snare on beat 4 of bars 4 and 8 is thrown into an echo
 a dotted eighth long, each repeat darker than the one before (REQ-MIX-07).
-`jungle` is made in Renoise and `jungle-supercollider` in SuperCollider.
-Hear: the break's own feel in bar 1, then the same hits pushed around it on
-sixteenths, the low ghost snares, a snare roll that climbs into the next
-phrase and dub echoes that ring over the bar line. The reversed snares
-swell into the beat after them. No clicks where a slice is cut.
-- **Why:** tests onset slicing, re-sequencing and click-free edits (fades of
+`jungle` is made in Renoise and `jungle-supercollider` in SuperCollider, and both are
+written out whole (REQ-BEN-07).
+Hear: the original break's feel, with a repeated slice in bar 2 creating a stutter. No
+clicks at slice boundaries. Then the low ghost snares, a snare roll that climbs into the
+next phrase, dub echoes that ring over the bar line, and reversed snares that swell into
+the beat after them.
+- **Why:** tests cutting, re-sequencing and click-free edits (fades of
   1 ms or less at zero crossings). The jungle takes test the jungle way of
   chopping a break (REQ-BEN-27): jungle runs from about 160 to 180 BPM, and
   Roni Size went "straight in at 165" (1995). There the 170 BPM Think break
-  the other takes chop plays only 3% slower, where at 130 it plays 24%
-  slower.
+  plays only 3% slower.
+  Until 2027-01-02 the other takes played the break's eight eighths in another order
+  (1 2 3 4 1 2 7 8 / 1 2 3 4 5 5 7 8), on eighths, straight and with nothing under them.
+  Dean gave them 5 stars in December, and 2 beside the jungle takes' 5: "Given the
+  Jungle results, I think we can do better with current capabilities" (2027-01-01).
+  What they do now is what studies of breakbeat at this tempo do
+  (docs/research/forms-and-lines.md, "Breakbeat's chops"): soft snares for swing, a machine's
+  kick for weight, a third bar without one, and a fourth that turns.
 - **Verify:** measure, listen
 
 ### BM-DRUM-10: Speed garage drive

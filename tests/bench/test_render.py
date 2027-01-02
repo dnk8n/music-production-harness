@@ -20,6 +20,7 @@ from mph.bench import audio, checks, commands, kit, levels, osc, render, sc, sco
 from mph.catalogue import db
 from mph.proc import Result
 from mph.renoise import bridge
+from tests.bench.breaks import EIGHTHS
 from tests.bench.fake_renoise import FakeRenoise
 from tests.bench.fake_sc import fake_sclang, fake_scsynth
 from tests.fakes import FakeRunner
@@ -394,7 +395,7 @@ def test_render_needs_supercollider(tmp_path: Path) -> None:
 
 
 def test_templates_cover_every_distinct_sound() -> None:
-    loaded = score.load("BM-DRUM-09")
+    loaded = score.load_text(EIGHTHS)
     templates = render.template_events(loaded, score.events(loaded))
     assert sorted(e.slice for e in templates) == [1, 2, 3, 4, 5, 7, 8]
     ref = render.template_score(loaded, templates)

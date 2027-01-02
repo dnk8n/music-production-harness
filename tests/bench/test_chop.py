@@ -20,6 +20,7 @@ from mph.brief import fit, knobs
 from mph.parts import backfill
 from mph.renoise import bridge, luadata
 from mph.renoise import plan as song_plan
+from tests.bench.breaks import EIGHTHS
 from tests.bench.fake_renoise import FakeRenoise
 from tests.bench.test_render import add_sample, cfg_for, conn, renoise_ready, runner
 from tests.renoise import lua
@@ -250,8 +251,10 @@ def test_cuts_belong_to_a_pinned_recording_and_a_chop() -> None:
 @pytest.mark.req("REQ-BEN-27")
 def test_a_score_that_chops_nothing_keeps_its_hash() -> None:
     """Rated takes keep their renders: chops add nothing to a score without them."""
-    breaks = score.load("BM-DRUM-09")
-    takes = {name: score.variant_of(breaks, name)[0].digest() for name in ("renoise", "fresh-take")}
+    eighths = score.load_text(EIGHTHS)
+    takes = {
+        name: score.variant_of(eighths, name)[0].digest() for name in ("renoise", "fresh-take")
+    }
     assert takes == {"renoise": "4ad737e8ef24d5d8", "fresh-take": "65fb88fdf9c03251"}
     played = score.load("BM-DRUM-12")
     assert score.variant_of(played, "wild")[0].digest() == "d26cdd01e1992faf"

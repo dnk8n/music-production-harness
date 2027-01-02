@@ -899,6 +899,44 @@ hand and says why in the part, as for the hats of the shuffle
 ([parts/README.md](../parts/README.md)). Breakbeat has chops of its own now, from studies of
 the style ([research/forms-and-lines.md](research/forms-and-lines.md)).
 
+## 2027-01-02: a break on a sampler's pads
+
+BM-DRUM-09's first three takes played a break's eight eighths in another order, straight and
+with nothing under them. Beside the jungle takes Dean gave them 2 stars: "I think we can do
+better with current capabilities". So they are another beat now. The break is cut to single
+strokes and played again over eight bars that differ, a drum machine's kick and snare stand
+under it, and a room goes round it all. BM-DRUM-02, the Jersey garage shuffle, got two takes
+that do what Dean missed in their own version of it: more swing, strokes between the beats, and
+a phrase that changes ([research/forms-and-lines.md](research/forms-and-lines.md)).
+
+**A take of its own.** A take could change the sounds, levels, notes, tempo and mix of its
+benchmark's score, but not its swing, nor which instruments play. And what it didn't change
+followed the score: a new beat there would have given the jungle takes a kick and a swing,
+and taken away the 5 stars they had just got. So a take can be written out whole
+(REQ-BEN-07), and the jungle takes are, note for note as they were.
+
+**One clean kick.** Every stroke of both breaks was measured on Dean's Mac before a row was
+written. What the jungle chop's notes called three kicks is one: the Think break has a single
+clean kick in its bar, then hats. So a chop can list one piece of a recording on several pads
+(REQ-BEN-27), and tuning a break back up belongs to the recording that was cut, not to
+whatever plays where that one isn't.
+
+**Cut late.** Cuts written by hand for the two live breaks of Rave roots came 5 to 28 ms into
+their strokes, later the further into the recording: they were counted in milliseconds that
+were 44 samples long, and at 44,100 samples a second a millisecond is 44.1. No check could see
+it, since a slice is held against itself. Both tracks have 5 stars, so they stay as they are.
+`scripts/break_strokes.py` now finds the strokes, writes the cuts and says of a score's own how
+late they are. On Dean's funk break it, and a closer look at the sound before each cut, found
+two that had lost the first 14 to 17 ms.
+
+**Two renders at once.** Rendering takes side by side, to save time, showed two faults that a
+single render hides. Two takes of one benchmark made their synths' sounds in one folder, and
+the first to finish cleared it away; and two renders that both found no compiled synths wrote
+them over each other (#122). Each has folders of its own now (REQ-BEN-06).
+
+Dean hasn't heard these takes yet. They were set by measurement: the break leads, 3 to 4 dB
+over the machine's kick, since the jungle takes' stars are for a break alone.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

@@ -1,0 +1,256 @@
+# What `mph assemble` made this project from (REQ-ASM-02): the brief and each part by
+# its hash, with the part's stars, and each file as it wrote it. It overwrites a file
+# only while it still has the hash here (REQ-ASM-07).
+brief = "b71337d0f9bd88ba"
+level = 1
+seed = 14
+bpm = 124
+swing = 0.5
+key = "A minor"
+block = [105, 136]
+
+[[part]]
+id = "form/afro-house/hands-then-thumbs"
+hash = "4c744482b2d0600c"
+plays = ["sections"]
+
+[[part]]
+id = "mix/afro-house/hands-in-a-courtyard"
+hash = "b4e221b19f3412ca"
+plays = ["place's strip", "conga's strip", "clave's strip", "kalimba's strip", "tom's strip", "bell's strip"]
+
+[[part]]
+id = "mix/dub-techno/echoes-and-a-slow-filter"
+hash = "ff9d5b26b1e1ae36"
+plays = ["mix"]
+moved = true
+
+[[part]]
+id = "pattern/bass/long-notes-off-the-beat"
+hash = "eb3d14d84dad1b4c"
+plays = ["bass"]
+
+[[part]]
+id = "pattern/bell/two-hands-on-an-agogo"
+hash = "221f08887461839a"
+plays = ["bell"]
+
+[[part]]
+id = "pattern/chh/bm-drum-01"
+hash = "0bd4fc15c2b5a910"
+stars = 5
+plays = ["chh"]
+
+[[part]]
+id = "pattern/chh/bm-drum-12"
+hash = "4a20c82feff49fda"
+stars = 5
+plays = ["chh's feel"]
+stand_in = true
+
+[[part]]
+id = "pattern/chh/bm-drum-12-wild"
+hash = "149b8689ea9365bd"
+stars = 5
+plays = ["shaker's feel"]
+stand_in = true
+
+[[part]]
+id = "pattern/clap/backbeat-with-an-answer"
+hash = "502daaaefe2fdcbb"
+plays = ["clap"]
+
+[[part]]
+id = "pattern/clave/bm-drum-08"
+hash = "7a08635c8f406ffa"
+stars = 5
+plays = ["clave"]
+
+[[part]]
+id = "pattern/conga/bm-drum-08"
+hash = "f32902e51016a15a"
+stars = 5
+plays = ["conga"]
+
+[[part]]
+id = "pattern/kalimba/in-the-claves-gaps"
+hash = "e552feff751919fd"
+stars = 5
+plays = ["kalimba"]
+moved = true
+
+[[part]]
+id = "pattern/kick/bm-drum-01"
+hash = "5be5f0512984818a"
+stars = 5
+plays = ["kick"]
+
+[[part]]
+id = "pattern/ohh/some-of-the-offbeats"
+hash = "505ee0c56dfcea44"
+plays = ["ohh"]
+
+[[part]]
+id = "pattern/pad/held-for-four-bars"
+hash = "8997ecd0689bac4f"
+plays = ["pad"]
+
+[[part]]
+id = "pattern/place/under-eight-bars"
+hash = "96ede6e428236802"
+stars = 5
+plays = ["place"]
+
+[[part]]
+id = "pattern/rim/bm-drum-12"
+hash = "f7df3c2e69b4df3d"
+stars = 5
+plays = ["conga's feel"]
+stand_in = true
+
+[[part]]
+id = "pattern/rim/bm-drum-12-wild"
+hash = "84c2c3a6523337f4"
+stars = 5
+plays = ["tom's feel"]
+stand_in = true
+
+[[part]]
+id = "pattern/shaker/three-and-a-rest"
+hash = "26b3d6f47958ca78"
+plays = ["shaker"]
+
+[[part]]
+id = "pattern/tom/a-fill-every-eight"
+hash = "a777e42db49ce647"
+stars = 5
+plays = ["tom"]
+
+[[part]]
+id = "sound/bass/dark-and-long"
+hash = "7b7e37983c2de15c"
+plays = ["bass"]
+
+[[part]]
+id = "sound/bell/small-and-bright"
+hash = "8f1ac0703ef9222b"
+plays = ["bell"]
+
+[[part]]
+id = "sound/chh/a-soft-tick"
+hash = "54665f432a203b0c"
+plays = ["chh"]
+
+[[part]]
+id = "sound/clap/short-and-soft"
+hash = "e6cf3988cd6410d9"
+plays = ["clap"]
+
+[[part]]
+id = "sound/clave/bm-drum-08-synth-kit"
+hash = "b4434aa6d078e020"
+stars = 5
+plays = ["clave"]
+
+[[part]]
+id = "sound/conga/bm-drum-08-synth-kit"
+hash = "166c96f2f4e2136c"
+stars = 5
+plays = ["conga"]
+
+[[part]]
+id = "sound/kalimba/wood-and-air"
+hash = "eb1bb41666482b67"
+plays = ["kalimba"]
+
+[[part]]
+id = "sound/kick/bm-drum-01-synth-kit"
+hash = "58555310443d2530"
+stars = 5
+plays = ["kick"]
+
+[[part]]
+id = "sound/ohh/short-and-airy"
+hash = "a1e6c3d7d6e61fb9"
+plays = ["ohh"]
+
+[[part]]
+id = "sound/pad/warm-and-slow"
+hash = "91f3d482ebe474ec"
+plays = ["pad"]
+
+[[part]]
+id = "sound/place/a-courtyard-at-night"
+hash = "6a3cacc761e0e820"
+plays = ["place"]
+
+[[part]]
+id = "sound/shaker/bm-drum-08-synth-kit"
+hash = "a7e04df195b0aa56"
+stars = 5
+plays = ["shaker"]
+
+[[part]]
+id = "sound/tom/a-low-skin"
+hash = "511f91e8147665de"
+plays = ["tom"]
+
+# What the seed drew for each slot, with the styles' tempo, swing and grid: the track
+# keeps them while its brief has the same styles, seed and sounds, and `mph assemble
+# --fresh` draws them again (REQ-ASM-16). "" is none: that hat borrows no feel, or has
+# the level it had, or that line or drum plays as it was written.
+[drawn]
+asked = "b1d0845c8ae4d3bc"
+bpm = 123.661
+swing = 0.5
+triplets = false
+
+[drawn.parts]
+"feel chh" = "pattern/chh/bm-drum-12"
+"feel conga" = "pattern/rim/bm-drum-12"
+"feel shaker" = "pattern/chh/bm-drum-12-wild"
+"feel tom" = "pattern/rim/bm-drum-12-wild"
+"form" = "form/afro-house/hands-then-thumbs"
+"mix production" = "mix/dub-techno/echoes-and-a-slow-filter"
+"pattern bass" = "pattern/bass/long-notes-off-the-beat"
+"pattern bell" = "pattern/bell/two-hands-on-an-agogo"
+"pattern chh" = "pattern/chh/bm-drum-01"
+"pattern clap" = "pattern/clap/backbeat-with-an-answer"
+"pattern clave" = "pattern/clave/bm-drum-08"
+"pattern conga" = "pattern/conga/bm-drum-08"
+"pattern kalimba" = "pattern/kalimba/in-the-claves-gaps"
+"pattern kick" = "pattern/kick/bm-drum-01"
+"pattern ohh" = "pattern/ohh/some-of-the-offbeats"
+"pattern pad" = "pattern/pad/held-for-four-bars"
+"pattern place" = "pattern/place/under-eight-bars"
+"pattern shaker" = "pattern/shaker/three-and-a-rest"
+"pattern tom" = "pattern/tom/a-fill-every-eight"
+"phrase chh pattern/chh/bm-drum-01" = ""
+"phrase clap pattern/clap/backbeat-with-an-answer" = ""
+"phrase conga pattern/conga/bm-drum-08" = ""
+"phrase kick pattern/kick/bm-drum-01" = ""
+"rhythm bass pattern/bass/long-notes-off-the-beat" = ""
+"sound bass" = "sound/bass/dark-and-long"
+"sound bell" = "sound/bell/small-and-bright"
+"sound chh" = "sound/chh/a-soft-tick"
+"sound clap" = "sound/clap/short-and-soft"
+"sound clave" = "sound/clave/bm-drum-08-synth-kit"
+"sound conga" = "sound/conga/bm-drum-08-synth-kit"
+"sound kalimba" = "sound/kalimba/wood-and-air"
+"sound kick" = "sound/kick/bm-drum-01-synth-kit"
+"sound ohh" = "sound/ohh/short-and-airy"
+"sound pad" = "sound/pad/warm-and-slow"
+"sound place" = "sound/place/a-courtyard-at-night"
+"sound shaker" = "sound/shaker/bm-drum-08-synth-kit"
+"sound tom" = "sound/tom/a-low-skin"
+"strip bell" = "mix/afro-house/hands-in-a-courtyard"
+"strip clave" = "mix/afro-house/hands-in-a-courtyard"
+"strip conga" = "mix/afro-house/hands-in-a-courtyard"
+"strip kalimba" = "mix/afro-house/hands-in-a-courtyard"
+"strip place" = "mix/afro-house/hands-in-a-courtyard"
+"strip tom" = "mix/afro-house/hands-in-a-courtyard"
+
+[files]
+"BM-HITF-01.toml" = "a07ec93af98972af"
+"BM-HITF-05.toml" = "e9321af0fa8e55a8"
+"project.toml" = "beffd3d04d8a93b6"

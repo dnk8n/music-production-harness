@@ -25,8 +25,8 @@ def assembled(folder: Path) -> Assembly:
     return assemble.assemble(asked, parts, TARGETS, AUDIO, had=project.had(folder, asked))
 
 
-def test_there_is_an_example_made_from_a_brief() -> None:
-    assert "acid-clave" in {folder.name for folder in EXAMPLES}
+def test_there_are_examples_made_from_a_brief() -> None:
+    assert {"acid-clave", "hands-in-the-fog"} <= {folder.name for folder in EXAMPLES}
 
 
 @pytest.mark.req("REQ-BEN-02")

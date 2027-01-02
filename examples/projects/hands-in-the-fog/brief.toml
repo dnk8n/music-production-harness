@@ -1,0 +1,7 @@
+# What to make (spec/components/briefs.md): two styles and a seed, and nothing about
+# the music itself. `mph assemble hands-in-the-fog` writes the rest from mph's parts.
+level = 1
+styles = { dub-techno = 0.6, afro-house = 0.4 }
+name = "Hands in the fog"
+about = "A night of hands on skins, a low bass and a thumb piano, in the fog of dub techno. It rains from the first bar, too softly to notice. Halfway you might, and at the end the rain has the night to itself."
+seed = 14

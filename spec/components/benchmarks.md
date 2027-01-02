@@ -1113,7 +1113,7 @@ Every stroke of it is other rain than the one before, and the same each time the
 renders (REQ-AUD-05). In Renoise a synth's hit is one sample, so there each stroke is
 the same.
 - **Why:** what mph had was a hiss with next to no drops in it. In every octave its peaks
-  were those of plain noise, and its top was 8 to 15 dB too strong, where a recording of
+  were those of plain noise, and its top was 6 to 12 dB too strong, where a recording of
   light rain on a street has single drops that stand out the more, the higher one listens.
   And each stroke was the one before it again: "too predictable in its intervals" (Dean,
   2027-01-01, on Hands in the fog). The measurements are in

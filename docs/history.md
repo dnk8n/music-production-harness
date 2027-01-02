@@ -818,6 +818,27 @@ hand and says why in the part, as for the hats of the shuffle
 ([parts/README.md](../parts/README.md)). Breakbeat has chops of its own now, from studies of
 the style ([research/forms-and-lines.md](research/forms-and-lines.md)).
 
+## 2027-01-02: rain that grows, and is never the same
+
+Hands in the fog was made in December from a brief of three lines, so that Dean could hear a
+blend of two styles. It got 2 stars for its rain: "too intense", and "in a constant pattern".
+What Dean asked for instead holds for every background: to start where it can hardly be
+heard, to be just discernible halfway, and to end heavy, with its filters as gradual.
+
+**Measured, not guessed.** Each of those words is about what a listener can make out, and no
+level says that: the rain had never changed its own, and it was a fifth of all that was heard
+where four drums play and a twentieth where thirteen voices do. So a script listens as an
+ear would, with a track's background and without
+([research/rain-and-backgrounds.md](research/rain-and-backgrounds.md)). One slow line came
+out of it, and it fits three tracks that have little in common (REQ-ASM-22).
+
+**Rain that is rain.** Beside the recording in Acid clave, mph's rain turned out to be hiss:
+no drop in it stood out, at any pitch. And it was one stroke of fourteen seconds, the same
+each time, with a hole before the next. Now it has single drops over a hush, it can drizzle
+or pour, and every stroke is other rain (REQ-BEN-30). A recording goes on from stroke to
+stroke where it used to start over. Acid clave, whose rain comes and goes with its scenes,
+plays as Dean rated it.
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

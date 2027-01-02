@@ -135,6 +135,15 @@ def grown(
     return said
 
 
+def to_hear(voices: Sequence[Voice]) -> str:
+    """What to listen for in a track with one that grows, or ""."""
+    lanes = (v.table.get("automate", {}).get(LEVEL, ()) for v in voices if v.role in BACKGROUNDS)
+    for (_, first), (middle, _), *_ in (lane for lane in lanes if len(lane) > 1):
+        if first == LEVELS[0]:
+            return f" Its background grows: just heard halfway (bar {middle}), heavy at the end."
+    return ""
+
+
 def _through(table: dict[str, Any], strip: dict[str, Any], automate: dict[str, Any]) -> None:
     """Put a voice through a strip: what of it moves has no still setting beside it."""
     still = {name: found for name, found in strip.items() if name not in automate}

@@ -74,6 +74,13 @@ Three things let a pattern play in tracks it was never written for:
   and 9 to 16 the same of a second bar. So any chop plays on any of these breaks, once the
   sound's `cuts` are in that order (REQ-BEN-27).
 
+A recording of rain, a crowd or birds also says how many seconds of it there are, `lasts`,
+so that a track can go on in it from stroke to stroke. A background (`place`, `crackle`,
+`far`) that plays in every section of its form grows through the track by itself, from under
+hearing to heavy, whatever level its mix gives it (REQ-ASM-22). Write its pattern as one
+stroke every eight bars or so. One that plays in some sections only marks a scene, and its
+mix sets how loud.
+
 A kick, a clap, a snare, a closed hat or a conga can be a single bar: mph writes it out over
 a phrase, and turns it a little in the fourth bar and more in the eighth (REQ-ASM-21).
 Write several bars where it should go its own way, as a beat worth hearing by itself does.

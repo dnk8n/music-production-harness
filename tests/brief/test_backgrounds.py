@@ -79,6 +79,8 @@ def test_it_grows_from_nothing_to_heavy_over_the_whole_track() -> None:
     assert voice.table["params"] == {"heavy": 0.9, "length": 19.0}  # and never a hole in it
     assert "just heard at bar 49, heavy at the end, and gone 2 bars after it" in voice.fitted[-1]
     assert found.track["tail_s"] == 4.0
+    says = "Its background grows: just heard halfway (bar 49), heavy at the end."
+    assert found.track["hear"].endswith(says)
 
 
 @pytest.mark.req("REQ-ASM-22")
@@ -96,7 +98,7 @@ def test_one_that_marks_a_scene_plays_as_its_mix_has_it(form: list[str]) -> None
     found = track(air(), rain(), strip={"level": -7}, form=form)
     assert [v.table["mix"] for v in places(found)] == [{"level": -7}]
     assert not any("automate" in v.table for v in places(found))
-    assert "tail_s" not in found.track
+    assert "tail_s" not in found.track and "background" not in found.track["hear"]
 
 
 @pytest.mark.req("REQ-ASM-22")

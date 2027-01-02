@@ -728,8 +728,9 @@ for it:
   goes into Surge XT's state as Renoise frames it. mph learns that framing from Renoise itself first: it loads
   the plug-in, bare, in a song of its own and reads back its preset data.
   A patch file that isn't there stops the render before Renoise starts. On
-  a computer without Surge XT the message says how to install it, and that
-  SuperCollider plays the take without it.
+  a computer without Surge XT a take that plays it is skipped with a note
+  that says how to get it, as it is without Renoise (REQ-BEN-07), and the
+  SuperCollider take plays the track.
 - **The knobs:** the bridge finds each knob by the name Surge XT gives it
   as it loads, as the lab named it, keeps its place among the plug-in's
   knobs, and asks for the knob at that place each time it turns or reads
@@ -786,9 +787,9 @@ for it:
   can turn Surge XT's knobs but can't route its modulation, so the score
   says the routings and the bridge writes them into the patch, which is
   still read where it is. Since the free remix's sounds are parts (REQ-PRT-03,
-  2027-01-02) a track from a brief can play Surge XT on the computer of
-  someone who never chose it, and "no patch" with a path would leave them
-  guessing. Dean heard the built horn as "almost like a real
+  2027-01-02), a track from a brief can play Surge XT on the computer of
+  someone who never chose it: 12 Detroit tracks in 20 have a Renoise take,
+  and each plays it. Dean heard the built horn as "almost like a real
   stationary train horn" and asked for the physics of one passing a
   listener (2026-12-12): its distance and angle, and what follows from them
   (the Doppler shift, the level falling as 1/distance, the air dulling it,

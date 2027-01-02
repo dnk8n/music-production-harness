@@ -590,15 +590,27 @@ def pick_engine(requested: str, home: Path, *, only: str = "") -> str:
     return "renoise" if state == "ready" else "supercollider"
 
 
-def can_render(variant: Variant, home: Path, *, only: str = "") -> str:
-    """Why this take can't render here, or "" when it can (REQ-BEN-07)."""
+def can_render(variant: Variant, home: Path, score: Score) -> str:
+    """Why this take of a score can't render here, or "" when it can (REQ-BEN-07)."""
     if variant.engine != "renoise":
         return ""  # SuperCollider, or the engine REQ-BEN-10 picks, which falls back to it
-    if only:
+    if only := score.supercollider_only:
         return f"{only} renders only in SuperCollider so far"
     if bridge.status(home) != "ready":
         return "Renoise isn't set up here (run `mph renoise install`)"
-    return ""
+    return _no_surge(score)
+
+
+def _no_surge(score: Score) -> str:
+    """Why a score's Renoise take can't play here for want of Surge XT, or "". A track
+    from a brief can play it on a computer whose owner never chose it (REQ-REN-15)."""
+    playing = [v.name for v in score.voices if v.renoise and "surge" in v.renoise.plugin.lower()]
+    if not playing or surge.installed():
+        return ""
+    return (
+        f"Surge XT isn't installed here, and in Renoise it plays {', '.join(playing)} "
+        "(run `mph install surge-xt --yes`: it's free)"
+    )
 
 
 def take(benchmark_id: str, variant: str, engine: str, home: Path) -> tuple[Score, Variant, str]:
@@ -608,7 +620,12 @@ def take(benchmark_id: str, variant: str, engine: str, home: Path) -> tuple[Scor
     (REQ-REN-15)."""
     loaded = load(benchmark_id)
     score, chosen_variant = variant_of(loaded, variant or first_take(loaded, home, engine).name)
-    chosen = pick_engine(chosen_variant.engine or engine, home, only=score.supercollider_only)
+    asked = chosen_variant.engine or engine
+    chosen = pick_engine(asked, home, only=score.supercollider_only)
+    if chosen == "renoise" and (why := _no_surge(score)):
+        if asked == "renoise":
+            raise sc.RenderError(why)
+        chosen = "supercollider"
     if chosen == "renoise":
         score = renoise_take(score)
     else:
@@ -623,9 +640,7 @@ def take_inputs(cfg: Config, score: Score, engine: str) -> str:
 
 def first_take(score: Score, home: Path, engine: str = "auto") -> Variant:
     """The first take that can render here, in the engine asked for if one was."""
-    takes = [
-        v for v in all_variants(score) if not can_render(v, home, only=score.supercollider_only)
-    ]
+    takes = [v for v in all_variants(score) if not can_render(v, home, score)]
     if engine != "auto":
         takes = [v for v in takes if v.engine == engine] or [v for v in takes if not v.engine]
     return next(iter(takes), all_variants(score)[0])
@@ -1292,22 +1307,10 @@ def patches(voices: Sequence[Voice]) -> dict[str, surge.Patch]:
             built = surge.with_formulas(patch, dict(table.formula))
             found[voice.name] = surge.with_routes(built, routes)
         except OSError:
-            raise sc.RenderError(_no_patch(voice.name, path)) from None
+            raise sc.RenderError(f"{voice.name}: Surge XT has no patch {path}") from None
         except surge.SurgeError as bad:
             raise sc.RenderError(f"{voice.name}: {path}: {bad}") from None
     return found
-
-
-def _no_patch(voice: str, path: Path) -> str:
-    """What to do when a patch can't be read: a track from a brief can play Surge XT on
-    a computer whose owner never chose it (REQ-REN-15)."""
-    if surge.DATA.is_dir():
-        return f"{voice}: Surge XT has no patch {path}"
-    return (
-        f"{voice}: in Renoise this sound plays Surge XT, which isn't installed here: run "
-        "`mph install surge-xt --yes` (it's free), or render the take in SuperCollider with "
-        "`--variant supercollider`"
-    )
 
 
 def _replaced_by(patch: surge.Patch) -> Callable[[surge.Patch], surge.Patch]:

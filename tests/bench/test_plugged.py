@@ -4,6 +4,7 @@ REQ-REN-13, REQ-REN-15)."""
 from __future__ import annotations
 
 import base64
+import re
 from pathlib import Path
 from typing import Any
 
@@ -234,6 +235,7 @@ def test_only_the_renoise_take_hears_the_table(
     bare, _, _ = render.take("BM-BARE", "supercollider", "auto", tmp_path)
     assert sc_take.digest() == bare.digest()  # the table never re-renders this take
     monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
+    monkeypatch.setattr(surge, "installed", lambda: True)
     renoise_take, _, engine = render.take("BM-PLUG", "renoise", "auto", tmp_path)
     assert engine == "renoise" and renoise_take.voice("bass").renoise is not None
     # A transpose of none leaves a table's hash as it was before there were
@@ -282,6 +284,7 @@ def test_the_renoise_take_ducks_a_voice_whose_table_says_so(
     assert sc_take.sidechain is not None and sc_take.sidechain.targets == ("pad",)
     assert sc_take.digest() == plain_take.digest()  # the SuperCollider take is as it was
     monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
+    monkeypatch.setattr(surge, "installed", lambda: True)
     renoise_take, _, _ = render.take("BM-PLUG", "renoise", "auto", tmp_path)
     assert renoise_take.sidechain is not None
     assert renoise_take.sidechain.targets == ("pad", "bass")
@@ -750,26 +753,46 @@ def test_a_voice_with_accents_gets_its_level_from_a_plain_note(
         assert measured["accent: bass louder (dB)"]["value"] == pytest.approx(2.5, abs=0.1)
 
 
+@pytest.mark.req("REQ-BEN-07", "REQ-REN-15")
+def test_a_take_on_a_plug_in_that_isnt_here_is_skipped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A track from a brief can play Surge XT on the computer of someone who never chose
+    it, and still makes a track there."""
+    monkeypatch.setattr(surge, "DATA", tmp_path / "Surge XT")
+    track = plugged(PLUGGED + '[variants.quiet]\ntitle = "a quiet bass"\nbass.gain_db = -3\n')
+    monkeypatch.setattr(render, "load", {"BM-PLUG": track}.__getitem__)
+    home = renoise_ready(tmp_path, cfg_for(tmp_path))
+    takes = {take.name: take for take in score.all_variants(track)}
+
+    def plays_in(name: str) -> str:
+        return render.take("BM-PLUG", name, "auto", home)[2]
+
+    why = "Surge XT isn't installed here, and in Renoise it plays bass "
+    why += "(run `mph install surge-xt --yes`: it's free)"
+    assert render.can_render(takes["renoise"], home, track) == why
+    with pytest.raises(sc.RenderError, match=re.escape(why)):
+        plays_in("renoise")  # asked for by its name, it has to
+    assert render.can_render(takes["renoise"], home, score.load_text(BASS)) == ""
+    assert render.can_render(takes["supercollider"], home, track) == ""
+    assert plays_in("") == plays_in("quiet") == "supercollider"
+    surge.DATA.mkdir()
+    assert render.can_render(takes["renoise"], home, track) == ""
+    assert plays_in("") == plays_in("quiet") == "renoise"
+
+
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-15")
-@pytest.mark.parametrize(
-    ("installed", "says"),
-    [
-        (True, r"bass: Surge XT has no patch .*Acid Classic"),
-        (False, r"bass: .* Surge XT, which isn't installed .*mph install surge-xt .*--variant"),
-    ],
-)
 def test_a_patch_surge_xt_lacks_stops_the_render(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, installed: bool, says: str
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(surge, "DATA", tmp_path / "Surge XT")
-    if installed:
-        surge.DATA.mkdir()
+    surge.DATA.mkdir()
     monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
     fake = FakeRenoise(bridge.jobs_dir(cfg))
-    with pytest.raises(sc.RenderError, match=says):
+    with pytest.raises(sc.RenderError, match=r"bass: Surge XT has no patch .*Acid Classic"):
         render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
     assert fake.performed == []  # before Renoise starts
 

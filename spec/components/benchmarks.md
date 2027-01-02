@@ -219,11 +219,12 @@ adds its own, so the same take can be made in each engine without writing
 it twice. A declared variant with no engine uses
 the engine REQ-BEN-10 picks.
 `mph bench render BM-...` renders every variant that has something new
-(REQ-BEN-14); one whose engine isn't installed here is skipped with a note,
-not counted as a failure. `--variant NAME` renders just that one, and fails
-if it can't. Each variant renders into its own folder, with its own score
-hash, measurements and report, which names the variant. A rating can cover
-every take of a benchmark or just one (REQ-FBK-02).
+(REQ-BEN-14); one whose engine isn't installed here, or the plug-in its voices
+play (REQ-REN-15), is skipped with a note, not counted as a failure.
+`--variant NAME` renders just that one, and fails if it can't. Each variant
+renders into its own folder, with its own score hash, measurements and report,
+which names the variant. A rating can cover every take of a benchmark or just
+one (REQ-FBK-02).
 No take repeats another: a standard take that would sound the same as one
 already made isn't made. A standard take a score stops making keeps its
 renders and ratings, and the query channel lists it as retired (REQ-QRY-09).

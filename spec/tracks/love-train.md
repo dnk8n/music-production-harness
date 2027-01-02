@@ -1,7 +1,7 @@
 # Love Train remixes
 
 **Status:** draft (remix 1 started 2026-11-14; version 2 the same day; its free
-version 2026-11-21)
+version 2026-11-21, finished with 3 stars in both engines on 2027-01-01)
 
 Remixes of "Love Train" by PillowTalk x Soul Clap, featuring Greg Paulus and
 Crew Love, for Dean's own listening and never to be released (2026-11-13).

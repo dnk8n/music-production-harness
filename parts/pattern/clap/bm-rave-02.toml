@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "pattern"
 role = "clap"
-styles = { tech-house = 1.0 }
+styles = { detroit-techno = 0.6, jersey-garage = 0.4, tech-house = 1.0 }
 why = "The clap of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track (supercollider)."
 bpm = 127.0
 bars = 4
@@ -13,6 +13,22 @@ variant = "supercollider"
 score = "42e98781eacf2719"
 voice = "clap"
 stars = 5
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "clap"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "clap"
+stars = 3
+version_of = "BM-LTDJ-05"
 
 [body]
 grid = ". . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . g"

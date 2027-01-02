@@ -11,7 +11,7 @@ import filecmp
 import shutil
 import sqlite3
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import closing, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
@@ -270,16 +270,28 @@ MASTERED = (
 TRIM_SAID_DB = 0.05  # a file turned down by less than this on its way out needs no word
 
 
+# What a kit's entry says of a voice that isn't as its score asks (REQ-BEN-16, REQ-BEN-09).
+AMISS = (
+    ("stands_in", "not the sound the score picks"),
+    ("under_db", "too quiet for the level it should have"),
+)
+
+
+def _print_kit(kit: Sequence[Mapping[str, Any]]) -> None:
+    for entry in kit:
+        print(f"  sound  {entry['voice']:<7} {entry['sound']}  ({entry['why']})")
+    for key, word in AMISS:
+        if voices := [str(entry["voice"]) for entry in kit if entry.get(key)]:
+            print(f"  ! {word}, as said above: {', '.join(voices)}")
+
+
 def print_report(report: dict[str, Any]) -> None:
     verdict = "pass" if report["passed"] else "FAIL"
     if report.get("trial"):
         verdict += ", a trial: the master alone"
     variant = feedback.variant_of_report(report)
     print(f"{report['id']} {report['title']} [{variant}]: {verdict}   score {report['score_hash']}")
-    for entry in report["kit"]:
-        print(f"  sound  {entry['voice']:<7} {entry['sound']}  ({entry['why']})")
-    if missed := [str(entry["voice"]) for entry in report["kit"] if entry.get("stands_in")]:
-        print(f"  ! not the sound the score picks, as said above: {', '.join(missed)}")
+    _print_kit(report["kit"])
     for check in report["measurements"]:
         mark = "✓" if check["passed"] else "✗"
         note = f"  [{check['note']}]" if check["note"] else ""
@@ -465,6 +477,4 @@ def _cannot(benchmark_id: str, variant: str, home: Path | None) -> str:
 
     loaded = score.load(benchmark_id)
     _, take = score.variant_of(loaded, variant)
-    return render.can_render(
-        take, Path.home() if home is None else home, only=loaded.supercollider_only
-    )
+    return render.can_render(take, Path.home() if home is None else home, loaded)

@@ -100,7 +100,9 @@ the take plays them as picked, leaves them out of its renders-match check,
 and keeps that render's file, since it can't be made again (REQ-AUD-05,
 REQ-RET-08). The free remix's
 [BM-LTFS-05.toml](../../../examples/projects/love-train-remix-1-free-synthesised/BM-LTFS-05.toml)
-plays a Surge XT patch on every voice of its Renoise take.
+plays a Surge XT patch on every voice of its Renoise take, and brings those patches
+along where a track from a brief uses one of its sounds
+([grade 7](grade-07-briefs-and-parts.md)).
 
 More: REQ-REN-15 in
 [renoise.md](../../../spec/components/renoise.md#req-ren-15-a-voice-that-plays-surge-xt-in-the-renoise-take).

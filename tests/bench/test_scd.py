@@ -105,7 +105,7 @@ def plan_for(benchmark_id: str, tmp_path: Path, **changes: object) -> sc.Plan:
 @pytest.mark.req("REQ-BEN-23")
 def test_the_score_reads_back_as_mphs_with_sounds_named_from_the_bundle(tmp_path: Path) -> None:
     plan = plan_for("BM-DRUM-02", tmp_path)
-    sample = kit.Choice("kick", "mph_sample", "picked", path="/lib/drums/Big Kick.wav")
+    sample = kit.Choice("kick", "mph_play1", "picked", path="/lib/drums/Big Kick.wav")
     choices = [sample if c.voice == "kick" else c for c in plan.choices]
     plan = replace(plan, choices=choices)
     sent = osc.decode_score(osc.encode_score(sc.build(plan, score.events(plan.score))))

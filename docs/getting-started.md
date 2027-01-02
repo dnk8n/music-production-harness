@@ -54,7 +54,7 @@ render needs; a ! is optional.
 | SuperCollider 3.13+ | every SuperCollider take | `brew install --cask supercollider` |
 | FFmpeg | reading samples; playing renders on the listening page | `brew install ffmpeg` |
 | Renoise 3.5+ | Renoise takes: songs you can open and change by hand | a licensed app; `mph install renoise` says where |
-| Surge XT | the free remix's Renoise take, and the Renoise template | `brew install --cask surge-xt` |
+| Surge XT | Renoise takes of the free remix, and of tracks from briefs that use its sounds; the Renoise template | `brew install --cask surge-xt` |
 | sc3-plugins | extra filters some synths use | `mph install sc3-plugins` (by hand) |
 | Demucs | separating a song into stems, for remixes | `mph install demucs --yes` |
 | LuaJIT | the Renoise bridge's tests, for developers | `brew install luajit` |
@@ -210,13 +210,14 @@ uv run mph bench render BM-DRUM-01 --variant synth-kit --stems   # just one take
   on     delivery-and-professional-qa          1 benchmark  Delivery and professional QA  (example)
   on     drum-patterns                        12 benchmarks  Drum patterns  (example)
   on     effects                               0 benchmarks  Effects  (example)
+  on     hands-in-the-fog                      2 benchmarks  Hands in the fog  (example)
   on     love-train-remix-1-detroit-x-jersey   5 benchmarks  Love Train remix 1: Detroit x Jersey  (example)
   on     love-train-remix-1-free-synthesised   5 benchmarks  Love Train remix 1, free: synthesised  (example)
   on     north-star                            2 benchmarks  North star  (example)
   on     rave-roots                            2 benchmarks  Rave roots  (example)
   on     sidechain                             1 benchmark  Sidechain  (example)
   on     vocals                                0 benchmarks  Vocals  (example)
-31 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
+33 benchmarks on. `mph projects show NAME` says what a project is and needs. Turn examples on or off with [projects] in your config (spec/components/projects.md).
 ```
 
 From a fresh clone with no samples and no Renoise, `render --all` took

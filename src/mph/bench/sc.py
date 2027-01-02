@@ -36,6 +36,7 @@ import itertools
 import math
 import re
 import shutil
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
@@ -44,7 +45,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from mph.bench import sampling, scmix
-from mph.bench.kit import Choice
+from mph.bench.kit import WEATHER, Choice
 from mph.bench.osc import Arg, Bundle, Message, encode_score
 from mph.bench.scmix import (
     AUTO_NODE,
@@ -60,6 +61,7 @@ from mph.bench.score import (
     HUM,
     MAX_CHORD,
     ONSETS,
+    START,
     VOWELS,
     Event,
     Score,
@@ -75,6 +77,7 @@ FIRST_NODE = 1000
 FIRST_GENERATOR = 1  # generator 0 is the one a synth has that doesn't pick one
 GENERATORS = 1024  # scsynth's -r
 ROOM_S = 4.0  # a hit keeps its generator at least this long, and a note once it is released
+FRESH = 1000  # how far apart the seeds of a rain's strokes are, each other rain than the last
 SLICE_FADE_S = 0.001  # click-free slice edges (BM-DRUM-09)
 CLIP_FADE_S = 0.002  # click-free clip cuts (REQ-TRK-02)
 WIRE_BUFFERS = 1024  # the acid voice's additive saw needs more than the default 64
@@ -85,11 +88,10 @@ NOT_STARTED = ("FAILURE IN SERVER /s_new", "alloc failed")
 DONE = "compiled.ok"
 CHORD_NODE = 10_000_000  # a chord's other notes: 10,000,000 + 8 x its first note's node + k
 # The controls mph sets on every hit itself, and those it sets on every note as well, so
-# they are no knobs. A drum plays no notes, so a bell's own pitch is one.
-SET_PER_HIT = frozenset(
-    {"out", "buf", "amp", "gate", "seed", "rid", "root", "start", "slice", "step"}
-)
-SET_PER_NOTE = SET_PER_HIT | {"freq", "acc", "part"}
+# they are no knobs. A drum plays no notes, so a bell's own pitch is one, and so is where in
+# a recording a hit of it starts.
+SET_PER_HIT = frozenset({"out", "buf", "amp", "gate", "seed", "rid", "root", "slice", "step"})
+SET_PER_NOTE = SET_PER_HIT | {"freq", "acc", "part", START}
 
 
 class RenderError(RuntimeError):
@@ -194,7 +196,8 @@ class Plan:
     slice_rate: float = 1.0  # playback-rate factor that fits the break to the tempo
     break_rate: int = 0  # the break file's own sample rate
     gains: Sequence[float] = ()  # linear, one per voice (REQ-BEN-09); empty means 1
-    clip_rates: Mapping[str, int] = field(default_factory=dict)  # clip voice -> recording rate
+    rates: Mapping[str, int] = field(default_factory=dict)  # each recording's own, by its voice,
+    # where the score counts seconds into it: a clip's, and one whose ``start`` turns
     seeds: Sequence[int] = ()  # each voice's noise seed; empty means its place in the score
     master_only: bool = False  # a mix's second pass: the master alone (REQ-MIX-04)
 
@@ -223,9 +226,18 @@ class Plan:
 
     def controls(self, index: int, event: Event | None = None) -> dict[str, float]:
         """A voice's synth controls: its synth's own for its role, the score's
-        params, and where its knobs stand at a note (REQ-BEN-24)."""
-        own = {**self.choices[index].params, **dict(self.score.voices[index].params)}
+        params, and where its knobs stand at a note (REQ-BEN-24). Rain that the
+        score gives so many ``seconds`` fades out after them, as a recording does."""
+        choice, voice = self.choices[index], self.score.voices[index]
+        own = {**choice.params, **dict(voice.params)}
+        if choice.synthdef == WEATHER and voice.seconds:
+            fades = own.get("release", controls_of(WEATHER)["release"])
+            own["length"] = voice.seconds + fades
         return {**own, **dict(event.knobs)} if event else own
+
+    def settings(self, index: int, event: Event | None = None) -> dict[str, float]:
+        """A voice's synth controls, and where nothing sets one, its synth's default."""
+        return {**controls_of(self.choices[index].synthdef), **self.controls(index, event)}
 
 
 def chop_speed(plan: Plan, event: Event) -> float:
@@ -252,27 +264,46 @@ def _chopped_args(plan: Plan, event: Event, until: float) -> list[Arg]:
     return ["start", piece.start, "dur", seconds, "rate", speed]
 
 
+def _standing(plan: Plan, event: Event) -> dict[str, float]:
+    """Where a voice's knobs stand at a hit, as what plays it takes them: how far into its
+    recording it starts is in frames there, and in seconds in the score (REQ-BEN-24)."""
+    found = dict(event.knobs)
+    if START in found:
+        found[START] = float(round(found[START] * plan.rates[event.voice]))
+    return found
+
+
 def _hit_args(
-    plan: Plan, index: int, voice: Voice, event: Event, rid: int, *, until: float = math.inf
+    plan: Plan,
+    index: int,
+    voice: Voice,
+    event: Event,
+    rid: int,
+    *,
+    until: float = math.inf,
+    nth: int = 0,
 ) -> list[Arg]:
     """A hit's synth arguments. ``until`` is how long the voice's next strike
-    comes after it, which ends a chopped slice (REQ-BEN-27)."""
+    comes after it, which ends a chopped slice (REQ-BEN-27), and ``nth`` how many
+    of the voice's came before it: no stroke of rain is the same as the last
+    (REQ-BEN-05), while every hit of any other synth is."""
     choice = plan.choices[index]
     gain = plan.gains[index] if plan.gains else 1.0
     args: list[Arg] = ["out", plan.layout.out(index), "amp", event.velocity * gain]
     # A synth voice also takes the score's params for it, such as a djembe's stroke,
     # and either takes its knobs where they stand (REQ-BEN-24).
     params = choice.params if choice.is_sample else plan.controls(index)
-    for name, value in sorted({**params, **dict(event.knobs)}.items()):
+    for name, value in sorted({**params, **_standing(plan, event)}.items()):
         args += [name, float(value)]
     if not choice.is_sample:
         if event.slice:  # a break mph plays itself, whose ninth slice is its first again
             args += ["slice", (event.slice - 1) % CHOP_SLICES + 1, "step", plan.score.step_s]
-        return [*args, "seed", plan.seed(index), "rid", rid]
+        seed = plan.seed(index) + (FRESH * nth if choice.synthdef == WEATHER else 0)
+        return [*args, "seed", seed, "rid", rid]
     args += ["buf", index]
     if event.clip:
         clip = voice.clips[event.clip - 1]
-        start = round(clip_start_s(plan.score, voice, clip) * plan.clip_rates[voice.name])
+        start = round(clip_start_s(plan.score, voice, clip) * plan.rates[voice.name])
         args += ["start", start, "dur", event.length_s, "attack", CLIP_FADE_S]
         args += ["release", CLIP_FADE_S]
     elif event.slice and voice.chop:
@@ -291,7 +322,7 @@ def _hit_args(
 
 def _dies_away_s(plan: Plan, index: int, event: Event) -> float:
     """How long a synth's hit may sound, if its synth has a knob for that."""
-    controls = plan.controls(index, event)
+    controls = plan.settings(index, event)
     return max(controls.get("length", 0.0), controls.get("decay", 0.0))
 
 
@@ -300,10 +331,12 @@ def _cut(
 ) -> list[Bundle]:
     """The end of a synth's hit where the score says how long one plays, with the
     voice's ``seconds`` or a ``dur`` knob, which a recording's player has as a
-    control: a synth hasn't, so its gate closes then (REQ-BEN-24). A stand-in's
-    chopped slice ends at the voice's next strike, ``until`` after it."""
+    control: a synth hasn't, so its gate closes then (REQ-BEN-24), but for rain,
+    which has a length of its own. A stand-in's chopped slice ends at the voice's
+    next strike, ``until`` after it."""
     voice = plan.score.voices[index]
-    limit = 0.0 if event.slice else voice.seconds
+    lasts = event.slice or plan.choices[index].synthdef == WEATHER
+    limit = 0.0 if lasts else voice.seconds
     if voice.chop and until < math.inf:
         limit = until
     seconds = dict(event.knobs).get("dur", limit)
@@ -496,6 +529,7 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
     bundles = [Bundle(0.0, tuple(setup)), *moves]
     latest: dict[str, list[int]] = {}  # voice -> its latest note's strikes, for chokes
     held: dict[str, tuple[int, ...]] = {}  # melodic voice -> the notes sliding into the next
+    struck: Counter[str] = Counter()  # voice -> its hits so far
     generators = Generators()
     untils = until_next(events)
     for node, event in enumerate(events, start=FIRST_NODE):
@@ -507,14 +541,15 @@ def build(plan: Plan, events: Sequence[Event]) -> list[Bundle]:
             bundles += [Bundle(at, tuple(now)), *later]
             continue
         messages = [
-            Message("/n_set", (struck, "gate", 0))
+            Message("/n_set", (still, "gate", 0))
             for target in voice.chokes
-            for struck in latest.get(target, ())
+            for still in latest.get(target, ())
         ]
         name = plan.choices[n].synthdef
         rid = generators.lend(node, at, _dies_away_s(plan, n, event))
         until = untils[node - FIRST_NODE]
-        args = _hit_args(plan, n, voice, event, rid, until=until)
+        args = _hit_args(plan, n, voice, event, rid, until=until, nth=struck[event.voice])
+        struck[event.voice] += 1
         messages.append(Message("/s_new", (name, node, TAIL, VOICES_GROUP, *args)))
         messages += _duck(plan, event)
         bundles += [Bundle(at, tuple(messages)), *_cut(plan, n, event, node, until=until)]

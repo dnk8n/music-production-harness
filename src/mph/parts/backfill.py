@@ -19,11 +19,15 @@ take, and only what its brief made itself becomes a part: a form it wrote out, a
 mix its knobs turned, and a line in a drum's rhythm (``assembled.py``).
 
 A take's variant is applied first, so a part is what Dean heard. A voice
-that plays a recording's clips gives no parts: they are the recording's.
+that plays a recording's clips gives no parts: they are the recording's. One that
+stayed under its level in the take, since its sound was too quiet for the most a gain
+may add, doesn't give that sound.
 A score says which styles its takes fit, and words for them, with its own
 top-level ``styles`` and ``tags`` (an excerpt with its track's), which only
 parts read; a variant's own stand in for the score's in its take. The
-mix of a whole track has the tag ``production`` too: it was made for one.
+mix of a whole track has the tag ``production`` too: it was made for one. One that
+is another version of a track says so, and what it shares with that one is one part
+(``versions.py``).
 
 A voice is a role of its name, unless its score says which it plays (``roles``,
 which only parts read too). Of several that play one role at once, those that play
@@ -49,15 +53,16 @@ import re
 import sqlite3
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence, Set
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from mph.bench import feedback, kit, levels, mix, projects, ratings, sc, score
+from mph.bench import audio, feedback, kit, levels, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
 from mph.brief import fit, harmony, turnaround, turns
+from mph.brief.backgrounds import BACKGROUNDS
 from mph.brief.follow import LEVEL
-from mph.parts import assembled, write
+from mph.parts import assembled, versions, write
 from mph.parts.registry import (
     FORM,
     KEY,
@@ -88,6 +93,7 @@ ROWS = (
 )  # when a voice plays, and what
 SYNTH_KIT = "synth-kit"
 RENOISE = "renoise"
+VERSION_OF = "version_of"  # a score's key for the track it is another version of
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +128,8 @@ class Take:
     whole: bool  # a whole score, not an excerpt of a track
     origins: Mapping[str, Origin]  # of the recordings it played that were downloaded, by hash
     made: assembled.Made | None = None  # what `mph assemble` made it from, if it did
+    lasts: Mapping[str, float] = field(default_factory=dict)  # each recording's seconds, by hash
+    faint: frozenset[str] = frozenset()  # the voices that stayed under their level (REQ-BEN-09)
 
     @property
     def roles(self) -> assembled.Roles:
@@ -135,7 +143,12 @@ class Take:
 
     def source(self, voice: str = "") -> Source:
         return Source(
-            self.benchmark, self.variant, str(self.report["score_hash"]), voice, self.rating.stars
+            self.benchmark,
+            self.variant,
+            str(self.report["score_hash"]),
+            voice,
+            self.rating.stars,
+            version_of=str(self.raw.get(VERSION_OF, "")),
         )
 
 
@@ -184,14 +197,38 @@ def _takes(
                 whole,
                 took,
                 made,
+                _lasts(conn, report),
+                _faint(renders / benchmark / str(report["score_hash"]), applied, report),
             )
         )
     return found
 
 
+def _faint(folder: Path, raw: Mapping[str, Any], report: Mapping[str, Any]) -> frozenset[str]:
+    """The voices that stayed under their level in a take, as its report says, or, for one
+    made before reports did, the note that its render kept of each plug-in."""
+    found = set()
+    for heard in report.get("kit", ()):
+        name = str(heard.get("voice"))
+        note, voice = folder / feedback.made_sound(name), raw["voices"].get(name, {})
+        if heard.get("under_db") or _was_faint(note, name, voice, float(heard.get("gain_db") or 0)):
+            found.add(name)
+    return frozenset(found)
+
+
+def _was_faint(note: Path, name: str, voice: Mapping[str, Any], gain_db: float) -> bool:
+    table = voice.get(versions.PLUGGED)
+    if table is None or not note.is_file():
+        return False
+    matched = round(gain_db - float(table.get("gain_db", 0)), 2)  # without its fader
+    if matched < levels.GAIN_RANGE_DB[1]:
+        return False
+    return levels.under_db(_level(name, voice), levels.hit_loudness(*audio.read(note))) > 0
+
+
 def _check_said(raw: Mapping[str, Any]) -> None:
     """What a score says for its parts: ``roles`` name voices it has, and a role for
-    each, and its ``key`` is one."""
+    each, its ``key`` is one, and it is a version of another track than itself."""
     if (key := raw.get("key")) is not None and not KEY.fullmatch(str(key)):
         raise score.ScoreError(f'{raw["id"]}: key is one such as "A minor", not {key!r}')
     for voice, role in raw.get("roles", {}).items():
@@ -201,6 +238,12 @@ def _check_said(raw: Mapping[str, Any]) -> None:
                 f"{raw['id']}: roles says {voice} = {role!r}, but it gives each of the score's "
                 'voices, by its name, the role it plays for parts, such as weight = "kick"'
             )
+    first = raw.get(VERSION_OF)
+    if first is not None and (first == raw["id"] or not str(first).startswith("BM-")):
+        raise score.ScoreError(
+            f"{raw['id']}: version_of is the id of the track that it is another version of, "
+            f'such as "BM-HIT-00", not {first!r}'
+        )
 
 
 def _passed(rating: Rating, report: Mapping[str, Any]) -> bool:
@@ -223,6 +266,20 @@ def _origins(conn: sqlite3.Connection | None, report: Mapping[str, Any]) -> dict
         if row and score.SOURCE.fullmatch(source := f"{row[0]} {row[1]}"):
             found[digest] = Origin(source, str(row[2]), f"{row[3]} by {row[4]}, {row[5]}")
     return found
+
+
+def _lasts(conn: sqlite3.Connection | None, report: Mapping[str, Any]) -> dict[str, float]:
+    """How many seconds there are of each recording a take played."""
+    hashes = sorted({str(entry.get("hash", "")) for entry in report.get("kit", ())})
+    rows = (
+        conn.execute(
+            "SELECT hash, duration_s FROM asset WHERE hash IN (SELECT value FROM json_each(?))",
+            (json.dumps(hashes),),
+        )
+        if conn
+        else ()
+    )
+    return {str(digest): float(seconds) for digest, seconds in rows if seconds}
 
 
 def _track(benchmark: str) -> dict[str, Any]:
@@ -310,7 +367,8 @@ def parts_of(take: Take) -> list[Part]:
             continue  # a recording's, or not a part by itself
         if layers.get(name, [name])[0] == name:
             found.append(_pattern(take, name, voice, common))
-        found.append(_sound(take, name, voice, common))
+        if name not in take.faint:
+            found.append(_sound(take, name, voice, common))
     found += _mix(take, common)
     if _is_track(take):
         found += _form(take, common)
@@ -356,13 +414,14 @@ def _asked(voices: Mapping[str, Mapping[str, Any]], names: Sequence[str]) -> flo
     """How loud a score asks a hit of some layers to be together, before the strip of the
     first, which is the one a part of them gets."""
     strips = [float(voices[name].get("mix", {}).get(LEVEL, 0)) for name in names]
-    heard = [
-        levels.target(voices[name].get("sound", {}).get("role") or name)
-        + float(voices[name].get("gain_db", 0))
-        + strip
-        for name, strip in zip(names, strips, strict=True)
-    ]
+    heard = [_level(name, voices[name]) + strip for name, strip in zip(names, strips, strict=True)]
     return 10 * math.log10(sum(10 ** (db / 10) for db in heard)) - strips[0]
+
+
+def _level(name: str, voice: Mapping[str, Any]) -> float:
+    """How loud a score asks a hit of a voice to be, before its strip (REQ-BEN-09)."""
+    role = voice.get("sound", {}).get("role") or name
+    return levels.target(role) + float(voice.get("gain_db", 0))
 
 
 def _leveled(voice: Mapping[str, Any], role: str, level: float, over: float) -> dict[str, Any]:
@@ -456,8 +515,8 @@ def _heard(take: Take) -> list[str]:
 
 def _as_it_is(take: Take, part: Part, voice: str) -> bool:
     """Whether a take played one of its track's parts: a pattern or a sound that no
-    voice in it plays wasn't heard, nor a sound that another stood in for, and a form
-    only in the whole track."""
+    voice in it plays wasn't heard, nor a sound that another stood in for or that stayed
+    under its level, and a form only in the whole track."""
     if part.kind == MIX:
         return True
     if part.kind == FORM:
@@ -465,6 +524,8 @@ def _as_it_is(take: Take, part: Part, voice: str) -> bool:
     if not voice:
         return False
     played = take.raw["voices"][voice]
+    if part.kind == SOUND and voice in take.faint:
+        return False
     return part.kind == PATTERN or all(
         _but_its_level(played.get(key, {})) == _but_its_level(part.body.get(key, {}))
         for key in ("sound", "renoise")
@@ -573,6 +634,8 @@ def _sound(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[str,
     found = _part(SOUND, role, body, source=take.source(name), why=why, common=common)
     if origin is not None:
         found = replace(found, licence=origin.licence, credit=origin.credit)
+    if role in BACKGROUNDS and (seconds := take.lasts.get(digest)):  # so that it can go on
+        found = replace(found, lasts=math.floor(seconds * 10) / 10)  # in it (REQ-ASM-22)
     return replace(found, pitched=pitched)
 
 
@@ -580,7 +643,11 @@ def _held(take: Take, role: str, voice: Mapping[str, Any]) -> dict[str, Any]:
     """The voice with each knob its track turns (REQ-BEN-24) held at the middle of
     the values it had, as a mix's moves are (REQ-ASM-11)."""
     lanes = [mix.turned(name, raw, role) for name, raw in voice.get("knobs", {}).items()]
-    middle = {lane.target: round(lane.middle(int(take.raw["bars"])), 3) for lane in lanes}
+    middle = {
+        lane.target: round(lane.middle(int(take.raw["bars"])), 3)
+        for lane in lanes
+        if lane.target != score.START  # its sound says where the first hit starts
+    }
     seconds = middle.pop(kit.LENGTH, None)
     return {
         **voice,
@@ -642,19 +709,23 @@ def rated_again(conn: sqlite3.Connection | None, folder: Path) -> list[Done]:
 def _one(made: Part, take: Take, folder: Path, by_body: dict[str, Part], taken: set[str]) -> Done:
     label = f"{take.benchmark} {take.variant}"
     digest = body_digest(made.kind, made.role, made.body)
-    known = by_body.get(digest)
+    known = by_body.get(digest) or versions.known(
+        made, by_body.values(), plays_plug_ins=take.report.get("engine") == RENOISE
+    )
     if known is not None:
         source = made.sources[0]
         if any(_same_take(s, source) for s in known.sources):
             return Done(known.id, label, "already had")
         known = replace(
             known,
+            body=versions.both(known, made),
             sources=(*known.sources, source),
             styles=_most(known.styles, made.styles),
             tags=tuple(dict.fromkeys((*known.tags, *made.tags))),
         )
         _save(known, folder)
-        by_body[digest] = known
+        by_body.update({found: known for found, part in by_body.items() if part.id == known.id})
+        by_body[known.digest] = known
         return Done(known.id, label, "added the take to")
     part_id = _free_id(made, take, taken)
     named = replace(made, id=part_id, path=folder / f"{part_id}.toml")

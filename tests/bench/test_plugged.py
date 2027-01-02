@@ -4,6 +4,7 @@ REQ-REN-13, REQ-REN-15)."""
 from __future__ import annotations
 
 import base64
+import re
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from mph.bench.audio import Match
 from mph.bench.score import Event, Plugged, Route, ScoreError, Turn
 from mph.renoise import bridge, mixplan, surge
 from mph.renoise import plan as song_plan
+from tests.bench import fake_renoise
 from tests.bench.fake_renoise import PLUGIN_LEVEL, FakeRenoise
 from tests.bench.test_render import cfg_for, renoise_ready, runner
 from tests.renoise.test_surge import fxp
@@ -234,6 +236,7 @@ def test_only_the_renoise_take_hears_the_table(
     bare, _, _ = render.take("BM-BARE", "supercollider", "auto", tmp_path)
     assert sc_take.digest() == bare.digest()  # the table never re-renders this take
     monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
+    monkeypatch.setattr(surge, "installed", lambda: True)
     renoise_take, _, engine = render.take("BM-PLUG", "renoise", "auto", tmp_path)
     assert engine == "renoise" and renoise_take.voice("bass").renoise is not None
     # A transpose of none leaves a table's hash as it was before there were
@@ -282,6 +285,7 @@ def test_the_renoise_take_ducks_a_voice_whose_table_says_so(
     assert sc_take.sidechain is not None and sc_take.sidechain.targets == ("pad",)
     assert sc_take.digest() == plain_take.digest()  # the SuperCollider take is as it was
     monkeypatch.setattr(render, "pick_engine", lambda wanted, home, only="": wanted)
+    monkeypatch.setattr(surge, "installed", lambda: True)
     renoise_take, _, _ = render.take("BM-PLUG", "renoise", "auto", tmp_path)
     assert renoise_take.sidechain is not None
     assert renoise_take.sidechain.targets == ("pad", "bass")
@@ -336,6 +340,35 @@ def test_a_tables_gain_moves_the_plug_ins_fader_once_its_level_is_matched(
     )
     entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
     assert entry["gain_db"] == faded
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-BEN-09")
+def test_a_patch_too_quiet_for_its_level_plays_as_loud_as_it_may_and_is_said_to(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = tmp_path / "Surge XT"
+    patch_file = data / "patches_factory" / "Basses" / "Acid Classic.fxp"
+    patch_file.parent.mkdir(parents=True)
+    patch_file.write_bytes(fxp(surge.Patch(ACID), b"Acid Classic"))
+    monkeypatch.setattr(surge, "DATA", data)
+    monkeypatch.setattr(fake_renoise, "PLUGIN_LEVEL", 0.001)
+    faded = plugged(PLUGGED + "gain_db = -6\n")  # which moves it, but from where it is
+    monkeypatch.setattr(render, "load", {"BM-PLUG": faded}.__getitem__)
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    clock = FakeRenoise(bridge.jobs_dir(cfg)).clock()
+
+    outcome = render.run("BM-PLUG", cfg, runner(), None, home=home, clock=clock, stems=False)
+
+    loudness = levels.hit_loudness(*audio.read(outcome.folder / "sounds" / "bass.wav"))
+    entry = next(k for k in outcome.report["kit"] if k["voice"] == "bass")  # type: ignore[attr-defined]
+    under = round(levels.DEFAULT_TARGET_DB - loudness - 12, 1)
+    assert under > 20 and (entry["gain_db"], entry["under_db"]) == (6.0, under)
+    assert entry["why"] == (
+        "the score names this patch and the knobs it turns; it is so quiet that it stays "
+        f"{under:g} dB under its level, since mph turns a sound up by 12 dB at most"
+    )
 
 
 KICK_TABLE = """
@@ -750,18 +783,48 @@ def test_a_voice_with_accents_gets_its_level_from_a_plain_note(
         assert measured["accent: bass louder (dB)"]["value"] == pytest.approx(2.5, abs=0.1)
 
 
+@pytest.mark.req("REQ-BEN-07", "REQ-REN-15")
+def test_a_take_on_a_plug_in_that_isnt_here_is_skipped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A track from a brief can play Surge XT on the computer of someone who never chose
+    it, and still makes a track there."""
+    monkeypatch.setattr(surge, "DATA", tmp_path / "Surge XT")
+    track = plugged(PLUGGED + '[variants.quiet]\ntitle = "a quiet bass"\nbass.gain_db = -3\n')
+    monkeypatch.setattr(render, "load", {"BM-PLUG": track}.__getitem__)
+    home = renoise_ready(tmp_path, cfg_for(tmp_path))
+    takes = {take.name: take for take in score.all_variants(track)}
+
+    def plays_in(name: str) -> str:
+        return render.take("BM-PLUG", name, "auto", home)[2]
+
+    why = "Surge XT isn't installed here, and in Renoise it plays bass "
+    why += "(run `mph install surge-xt --yes`: it's free)"
+    assert render.can_render(takes["renoise"], home, track) == why
+    with pytest.raises(sc.RenderError, match=re.escape(why)):
+        plays_in("renoise")  # asked for by its name, it has to
+    assert render.can_render(takes["renoise"], home, score.load_text(BASS)) == ""
+    assert render.can_render(takes["supercollider"], home, track) == ""
+    assert plays_in("") == plays_in("quiet") == "supercollider"
+    surge.DATA.mkdir()
+    assert render.can_render(takes["renoise"], home, track) == ""
+    assert plays_in("") == plays_in("quiet") == "renoise"
+
+
 @pytest.mark.lua
 @pytest.mark.req("REQ-REN-15")
 def test_a_patch_surge_xt_lacks_stops_the_render(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(surge, "DATA", tmp_path / "Surge XT")
+    surge.DATA.mkdir()
     monkeypatch.setattr(render, "load", {"BM-PLUG": plugged()}.__getitem__)
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
     fake = FakeRenoise(bridge.jobs_dir(cfg))
     with pytest.raises(sc.RenderError, match=r"bass: Surge XT has no patch .*Acid Classic"):
         render.run("BM-PLUG", cfg, runner(), None, home=home, clock=fake.clock())
+    assert fake.performed == []  # before Renoise starts
 
 
 @pytest.mark.req("REQ-REN-13")

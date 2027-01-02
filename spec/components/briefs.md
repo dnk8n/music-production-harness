@@ -2,7 +2,7 @@
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
 06, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, 05 and 06, and REQ-ASM-01 to
-05 and 07 to 19 built)
+05 and 07 to 22 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -184,8 +184,9 @@ gives:
 - `source`: the takes it came from, one `[[source]]` table each
   (benchmark, variant, the render's score hash, and the voice for a
   pattern or a sound), each with `stars`, that take's stars when the part
-  was made, and `moved = true` when it played the part in another key, or over
-  other sections, than the part has; or `made`: who made it and how (a
+  was made, `moved = true` when it played the part in another key, or over
+  other sections, than the part has, and `version_of`, the track that its
+  benchmark is another version of (REQ-PRT-03); or `made`: who made it and how (a
   level-3 agent in a PR, a level-1 method). A part that was made, and then
   played in a take that passed (REQ-PRT-05), has both;
 - `bpm` and `bars`: the tempo it was played at and how many bars it lasts,
@@ -196,6 +197,8 @@ gives:
   from (`from`, REQ-BEN-16), which must have both: the licence as the
   catalogue writes it (`cc0`, `cc-by`), and the recording's name, who made it
   and its page;
+- `lasts`, for a recording: how many seconds of it there are, which a background
+  goes on in from stroke to stroke (REQ-ASM-22);
 - `form`, for a mix whose automation moves and that came with no form: the id
   of the form part its bars are counted in (REQ-ASM-15);
 - `follows`, for a pattern whose notes are another role's line: that role, and how
@@ -254,8 +257,12 @@ changes to the voices, sidechain and master, a plug-in only in the Renoise
 take, and the sound the take actually played, pinned by its hash when it
 came from the catalogue (REQ-BEN-16). A rating that stands for a take's
 newest render only because it stood for the render before (REQ-FBK-06)
-doesn't make it a passed take: Dean hasn't heard what it plays now. A voice that plays a recording's
-clips gives no parts. A part takes its styles and tags from its score's
+doesn't make it a passed take: Dean hasn't heard what it plays now. Nor does a
+take give the sound of a voice that stayed under its level in it, by enough for
+its report to say so (REQ-BEN-09): it was hardly heard there, and would be as
+quiet in the next track. For a plug-in voice of a take from before reports said
+so, the note that its render kept tells. A voice that plays a recording's clips
+gives no parts. A part takes its styles and tags from its score's
 `styles` and `tags`, top-level keys that only parts read (an excerpt's from
 its track), so each of Dean's scores says the styles its takes fit; a variant's own
 stand in for them in its take. A score may say its `key` the same way, such as
@@ -283,6 +290,15 @@ one to a section, give sounds as loud as the first's, and the mix moves the role
 the score asks of each beside that: where one bass is softer in the breakdown than
 another in the last chorus, so is the one bass of a new track. A take of a score that
 `mph assemble` wrote is made of parts already, and what it gives is in REQ-PRT-05.
+
+What two takes share is one part, though they write it differently. A SuperCollider take
+plays a voice's synth where the Renoise take plays a plug-in in its place (REQ-REN-15):
+that sound is one part, with the plug-in, and both are its takes. And a score may be
+another version of a track, `version_of = "BM-LTDJ-05"`, which names the first of them in a
+top-level key that only parts read. Its form is that track's when its sections have the same
+names and bars, whoever plays in them. Its mix is, when it treats each voice that both have
+the same, and the sends, the sidechain and the master too, however loud each was made
+(REQ-MST-06); the part then gains the strips of the voices it hadn't got.
 
 The mix of a whole track is tagged `production`, since it was made to carry
 a track (REQ-ASM-11). A variant's own `tags` stand in for its score's in its
@@ -313,6 +329,13 @@ where it stood.
   one bass was as loud in the breakdown as after it, where Dean's track has two. Most who
   use the parts have no catalogue, so the stars a part records are all they see. On
   2027-01-01 BM-DRUM-09's first takes went from 5 stars to 2 and their parts still said 5.
+  The free remix is remix 1 without its recordings. Its two takes, 3 stars each that day,
+  gave 31 parts: 8 were its kit and its horn a second time, without their plug-ins, and
+  its form and its mix were remix 1's but for a voice, a siren and the horn. With all of
+  those in, 37 Detroit tracks of 60 had that one form where 30 had had it before; with
+  what the two versions share in once, 30 have (2027-01-02). Its rim shot is as good as
+  silent in the Renoise take, which Dean passed, so a Detroit track that drew that part was
+  missing its rim there and had it in SuperCollider (2027-01-02).
 - **Verify:** test
 
 ### REQ-PRT-04: Parts declare their knobs
@@ -334,7 +357,8 @@ plays. While the score is as `assembled.toml` says `mph assemble` wrote it:
   there, gains the take and its stars, whatever was done to fit it (its key,
   the feel it borrowed, the brief's knobs). One that an agent made keeps its
   `made`. One that only lent its feel, its rhythm or a strip gains nothing, and nor
-  does one in another folder than the one backfill writes to;
+  does a sound that stayed under its level (REQ-PRT-03), or a part in another folder
+  than the one backfill writes to;
 - a form the brief wrote out becomes a form part, its voices written as the
   roles they play;
 - a mix the brief turned (REQ-ASM-13) becomes a mix part. A role with a voice of
@@ -595,9 +619,8 @@ one:
 - **Drums that ring:** a conga or a tom that mph synthesises is tuned to the
   nearest note of the key's own chord, unless its sound says how it is tuned
   (`tune`, in semitones).
-- **Weather:** mph's rain lasts the time its sound says (`length`, in seconds),
-  whatever plays next. Where the pattern strikes it again sooner, it is shorter, to
-  be gone by then.
+- **Weather:** each stroke of mph's rain (REQ-BEN-30) lasts until the pattern's next
+  has come in over it, whatever its sound says (`length`), so it never stops.
 - **Hats:** one that mph synthesises plays at a hat's level (REQ-BEN-09), the
   closed one as `hat` and the open one as `hat_open`, unless its sound names a
   role itself. A track that already had it keeps it as loud as it was
@@ -624,9 +647,10 @@ one:
   recordings of a piano's, minor and major, and a major one under another track's
   minor pattern would have played it in the wrong key (2027-01-01). And with Acid clave rated 5
   stars, two blends drew its pattern of eight bars for a rain of 30 seconds, whose
-  second stroke came in 13% too loud over the end of the first (2026-12-27). A track's
-  swing was that of the patterns its seed drew, so a brief for Jersey garage gave
-  anything from 53% to 60%, where the style's own makers say 58 to 63 and up to 65
+  second stroke came in 13% too loud over the end of the first (2026-12-27). Cut short
+  to be gone by then, it left a hole every eight bars, which Dean heard (REQ-ASM-22). A
+  track's swing was that of the patterns its seed drew, so a brief for Jersey garage
+  gave anything from 53% to 60%, where the style's own makers say 58 to 63 and up to 65
   (docs/research/forms-and-lines.md), and swing is, in Dean's words, part of "what makes
   the Jersey Shuffle interesting" (2027-01-01).
 - **Verify:** test
@@ -734,7 +758,8 @@ track is closest to.
   is the rhythm it plays in.
 - **The closest take** is the benchmark that plays the most of the track's
   patterns together, not counting a line in a rhythm of its own or one that
-  follows another role's (REQ-ASM-19). When it plays at least four of them and
+  follows another role's (REQ-ASM-19). The versions of one track (REQ-PRT-03) count
+  as one. When it plays at least four of them and
   more than half, that is a gap (REQ-ASM-05), and it says what takes the track
   further away: another seed, another blend or a pinned pattern.
 - **Half at most:** so a benchmark gives way before it comes to that. A pattern of
@@ -754,7 +779,9 @@ track is closest to.
   take of Dean's each, which has a pattern for every role: it gave 14 to 19 of the 25
   in a jungle track, and 22 of 23 in tech house. With patterns beside them and the
   half, 1 track in 16 is still told so. Of 336 in the other twelve styles and their
-  blends 4 had been, and now none is (2027-01-01).
+  blends 4 had been, and now none is (2027-01-01). What Dean heard as the free remix was
+  made of remix 1's parts: to an ear, two versions of a track are one. Counted apart,
+  they gave a Detroit track up to 9 of its 13 patterns between them (2027-01-02).
 - **Verify:** test, listen
 
 ### REQ-ASM-13: A brief's knobs
@@ -808,6 +835,9 @@ which of them nobody there plays:
   eight steps or more of an ordinary bar (the median of theirs, since they may rest where
   a phrase turns, REQ-ASM-21), or a played loop of one.
 
+A background that grows through its track (REQ-ASM-22) is none of them: it can hardly be
+heard there.
+
 It says so after the gaps (REQ-ASM-05), with what would fill it, and assembles
 the track all the same. Where the form leaves the top to hats and a ride, with no
 shaker or tambourine, a closed hat is drawn for it: one that plays on fewer than eight
@@ -844,6 +874,9 @@ track moves as a section of the mix's own track did:
   takes the level next to the silence.
 - **A synth's knobs** (REQ-BEN-24) that a mix holds for a role turn the same way,
   for a voice that plays the synth they were turned on.
+
+A background that plays all the way through doesn't move with the sections. It grows
+(REQ-ASM-22).
 
 The brief's own knobs go in last (REQ-ASM-13): they say what a knob does in their
 sections, and in the others it goes on as the mix moves it. With no form to read
@@ -997,6 +1030,46 @@ The other bars play as they were written, and a phrase starts with its section
   follows one (REQ-ASM-11).
 - **Verify:** test (in the first tracks of every style, and of every two blended, no beat
   plays one bar more than three times in a row), listen
+
+### REQ-ASM-22: A background grows through its track
+Rain, a crowd, birds or the crackle of a record (the roles `place`, `crackle` and `far`)
+is the air a track is in, not a part that comes in. One that plays in every section of
+its track:
+- **never stops, and never says the same again.** Each stroke of its pattern comes in as
+  the last one goes, and is another: mph's own rain is other rain at every stroke
+  (REQ-BEN-30), and a stroke of a recording goes on in it where the last one left off,
+  and from another place once it is over. Its part says how much of it there is (`lasts`,
+  REQ-PRT-01), and one that doesn't say plays as its part has it. A pattern that waits for
+  longer than its recording lasts is struck twice as often, until it doesn't.
+- **grows, by its strip.** Its level goes evenly from -34 dB at the first bar, where
+  nobody can make it out, to -24 dB at the track's midpoint, where it can just be heard,
+  and from there to +4 dB at the end, where it is heavy. Its low-pass opens as evenly from
+  1 kHz to 16 kHz, or to where the mix has it if that is lower.
+- **outlasts the last beat:** it stays as loud for one bar more, and is gone in the next.
+
+So the level its mix gives it doesn't count, nor do the moves the mix makes of its level
+and its low-pass. Its high-pass, its width and its sends do. A mix that moves either over
+the bars of its own form keeps to that in a track with that form (REQ-ASM-15), since that
+is how it was rated. The brief's knobs still go in last (REQ-ASM-13): `level` and
+`lowpass` say what the strip does instead, and `gain_db` turns all of it up or down.
+
+A background that comes and goes marks a scene, as Acid clave's rain does, and plays as
+its mix has it. So does one that a track opens on alone, which is there to be heard.
+- **Why:** Dean gave Hands in the fog 2 stars for its rain (2027-01-01): "The rain is too
+  intense and comes in too predictably in a constant pattern. It would be more interesting
+  if it started out light in the track, hardly noticeable until the midpoint of the track,
+  and then heavy at the end." And of its first block: "With foley like this background rain
+  it is better to start at an (only just) inaudible level and slowly build suspense by
+  increasing in domination. Half way point it should be only just discernable. Play with
+  frequency filters or other effects in an equally gradual manner." Its rain had been
+  loudest in the first 32 bars, where only hands play: a fifth of all that was heard there,
+  and the same 14 seconds of it came back every 15 with a hole between. The numbers are
+  from a model of what a listener can make out (docs/research/rain-and-backgrounds.md),
+  eight bars at a time. One line fits tracks as unlike as Hands in the fog, a dub techno
+  and a West African one: in each the rain is at or under the level at which it can be
+  heard for the first 80 bars of about 200, a few dB over it in the quiet section around
+  the midpoint, and half of what is heard in the last eight bars.
+- **Verify:** test, measure (`scripts/heard.py`), listen
 
 ## Later in #79
 

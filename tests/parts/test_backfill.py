@@ -328,15 +328,32 @@ grid = "x . . . x . . . x . . . x . . ."
 """
 
 
+RAINING = f"""{RECORDED}
+[voices.place]
+grid = "x . . . . . . . . . . . . . . ."
+seconds = 2
+knobs = {{ start = [[1, 3], [8, 17]] }}
+[voices.place.sound]
+role = "place"
+hash = "{PINNED}"
+from = "freesound 7"
+start = 3
+why = "rain"
+"""
+
+
 def takes_of_recordings(
-    tmp_path: Path, rated: tuple[Path, sqlite3.Connection], *kit: dict[str, str]
+    tmp_path: Path,
+    rated: tuple[Path, sqlite3.Connection],
+    *kit: dict[str, str],
+    text: str = RECORDED,
 ) -> dict[str, registry.Part]:
     """The sounds a take of ``RECORDED`` gives, by role."""
     renders, conn = rated
     folder = tmp_path / "mine" / "recordings"
     folder.mkdir(parents=True)
     (folder / projects.PROJECT_FILE).write_text('name = "Recordings"\n')
-    (folder / "BM-REC-00.toml").write_text(RECORDED)
+    (folder / "BM-REC-00.toml").write_text(text)
     projects.use(projects.Settings(examples=False, folders=(folder.parent,)))
     render(renders, conn, "BM-REC-00", "supercollider", 5, *kit)
     backfill.backfill(backfill.passed_takes(renders, conn), tmp_path / "parts")
@@ -389,6 +406,22 @@ def test_a_knob_the_track_turns_is_held_at_the_middle_in_its_part(
     assert found["choir"].body["params"] == {"loop": 1, **held}
     assert found["chop"].body["seconds"] == 0.25  # and a chop's length is its seconds
     assert "params" not in found["chop"].body
+
+
+@pytest.mark.req("REQ-PRT-01")
+@pytest.mark.req("REQ-ASM-22")
+def test_a_backgrounds_recording_says_how_long_it_is_and_starts_where_it_did(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    downloaded(rated[1], PINNED, "freesound 7")
+    rated[1].execute("UPDATE asset SET duration_s = 61.788 WHERE hash = ?", (PINNED,))
+    played = ("kalimba", "choir", "chop", "place")
+    kit = [{"voice": v, "sound": "it", "hash": PINNED} for v in played]
+    found = takes_of_recordings(tmp_path, rated, *kit, text=RAINING)
+    assert found["place"].lasts == 61.7  # never more than there is
+    assert found["place"].body["sound"]["start"] == 3
+    assert found["place"].body["seconds"] == 2 and "params" not in found["place"].body
+    assert found["chop"].lasts == found["kalimba"].lasts == 0  # nothing goes on in these
 
 
 @pytest.mark.req("REQ-PRT-03")

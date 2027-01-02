@@ -68,6 +68,7 @@ from mph.bench import (
     variety,
 )
 from mph.bench.score import (
+    START,
     Event,
     Kind,
     Mastering,
@@ -337,6 +338,18 @@ def releases(score: Score, plan: sc.Plan) -> dict[str, float]:
     }
 
 
+def fresh(plan: sc.Plan) -> tuple[str, ...]:
+    """The voices that mph's rain plays, each stroke of which is another (REQ-BEN-30)."""
+    return tuple(c.voice for c in plan.choices if c.synthdef == kit.WEATHER)
+
+
+def comparable(found: Sequence[Event], fresh: Sequence[str]) -> list[Event]:
+    """What a template can be held against (REQ-BEN-01): every hit and note, but of a
+    voice whose every stroke is another only the first, which its template is."""
+    first = {name: next((e for e in found if e.voice == name), None) for name in fresh}
+    return [e for e in found if e.voice not in first or e is first[e.voice]]
+
+
 def furthest(voice: Voice) -> dict[str, float]:
     """The highest value each of a voice's knobs turns to (REQ-BEN-24)."""
     return {lane.target: max(value for _, value in lane.points) for lane in voice.knobs}
@@ -497,11 +510,13 @@ def measure(
     rate: int,
     as_scored: bool = True,
     releases: Mapping[str, float] | None = None,
+    fresh: Sequence[str] = (),
     by_chance: Sequence[str] = (),
     plugged: Sequence[str] = (),
 ) -> list[checks.Check]:
     """The checks on a take's stems. ``releases`` has each melodic voice's
-    release in seconds, for what counts as a legato note (REQ-BEN-01).
+    release in seconds, for what counts as a legato note (REQ-BEN-01), and
+    ``fresh`` names the voices whose every stroke is another (REQ-BEN-30).
     ``by_chance`` names the voices whose plug-in plays by chance: their notes
     start anywhere in their cycle, so no template fits them to the sample,
     and they aren't timed (REQ-REN-15). ``plugged`` names every voice that
@@ -509,7 +524,7 @@ def measure(
     (REQ-REN-13)."""
     matches, peaks = _matched(
         score,
-        found,
+        comparable(found, fresh),
         stems=stems,
         reference=reference,
         templates=templates,
@@ -575,15 +590,27 @@ def pick_engine(requested: str, home: Path, *, only: str = "") -> str:
     return "renoise" if state == "ready" else "supercollider"
 
 
-def can_render(variant: Variant, home: Path, *, only: str = "") -> str:
-    """Why this take can't render here, or "" when it can (REQ-BEN-07)."""
+def can_render(variant: Variant, home: Path, score: Score) -> str:
+    """Why this take of a score can't render here, or "" when it can (REQ-BEN-07)."""
     if variant.engine != "renoise":
         return ""  # SuperCollider, or the engine REQ-BEN-10 picks, which falls back to it
-    if only:
+    if only := score.supercollider_only:
         return f"{only} renders only in SuperCollider so far"
     if bridge.status(home) != "ready":
         return "Renoise isn't set up here (run `mph renoise install`)"
-    return ""
+    return _no_surge(score)
+
+
+def _no_surge(score: Score) -> str:
+    """Why a score's Renoise take can't play here for want of Surge XT, or "". A track
+    from a brief can play it on a computer whose owner never chose it (REQ-REN-15)."""
+    playing = [v.name for v in score.voices if v.renoise and "surge" in v.renoise.plugin.lower()]
+    if not playing or surge.installed():
+        return ""
+    return (
+        f"Surge XT isn't installed here, and in Renoise it plays {', '.join(playing)} "
+        "(run `mph install surge-xt --yes`: it's free)"
+    )
 
 
 def take(benchmark_id: str, variant: str, engine: str, home: Path) -> tuple[Score, Variant, str]:
@@ -593,7 +620,12 @@ def take(benchmark_id: str, variant: str, engine: str, home: Path) -> tuple[Scor
     (REQ-REN-15)."""
     loaded = load(benchmark_id)
     score, chosen_variant = variant_of(loaded, variant or first_take(loaded, home, engine).name)
-    chosen = pick_engine(chosen_variant.engine or engine, home, only=score.supercollider_only)
+    asked = chosen_variant.engine or engine
+    chosen = pick_engine(asked, home, only=score.supercollider_only)
+    if chosen == "renoise" and (why := _no_surge(score)):
+        if asked == "renoise":
+            raise sc.RenderError(why)
+        chosen = "supercollider"
     if chosen == "renoise":
         score = renoise_take(score)
     else:
@@ -608,9 +640,7 @@ def take_inputs(cfg: Config, score: Score, engine: str) -> str:
 
 def first_take(score: Score, home: Path, engine: str = "auto") -> Variant:
     """The first take that can render here, in the engine asked for if one was."""
-    takes = [
-        v for v in all_variants(score) if not can_render(v, home, only=score.supercollider_only)
-    ]
+    takes = [v for v in all_variants(score) if not can_render(v, home, score)]
     if engine != "auto":
         takes = [v for v in takes if v.engine == engine] or [v for v in takes if not v.engine]
     return next(iter(takes), all_variants(score)[0])
@@ -672,7 +702,7 @@ def _render_supercollider(
     if not stems:
         return Rendered(master=_trial(runner, tools, setup), tools=made_by, files=code())
     parts, dry, master, again = _passes(runner, tools, setup)
-    templates = template_events(score, found, releases(score, plan))
+    templates = template_events(score, comparable(found, fresh(plan)), releases(score, plan))
     return Rendered(
         master=master,
         again=again,
@@ -1055,7 +1085,7 @@ def cut_clips(setup: Setup) -> dict[str, list[Path]]:
     score, folder = setup.score, setup.folder / "work" / "clips"
     found: dict[str, list[Path]] = {}
     for voice in (v for v in score.voices if v.clips):
-        rate = setup.plan.clip_rates[voice.name]
+        rate = setup.plan.rates[voice.name]
         found[voice.name] = []
         for n, clip in enumerate(voice.clips, start=1):
             first = round(clip_start_s(score, voice, clip) * rate)
@@ -1441,7 +1471,8 @@ def _plug_in(
         audio.write_float(setup.folder / "sounds" / f"{voice.name}.wav", trimmed, setup.rate)
         table = voice.renoise
         assert table is not None  # noqa: S101 - only plug-in voices
-        matched = levels.gain_db(voice, plugged_loudness(heard[voice.name], by_chance, setup.rate))
+        loudness = plugged_loudness(heard[voice.name], by_chance, setup.rate)
+        matched = levels.gain_db(voice, loudness)
         gains[voice.name] = round(matched + table.gain_db, 2)  # then its fader (REQ-REN-15)
         rang[voice.name] = _rang_s(data, setup.rate, hit.length_s or song_plan.hit_held_s(score))
         if by_chance:
@@ -1457,6 +1488,7 @@ def _plug_in(
             "why": _plugged_why(table, apart),
             "gain_db": gains[voice.name],
             "chance": by_chance,
+            **_too_quiet(voice, loudness),
         }
     gain_of = dict(zip((v.name for v in score.voices), setup.plan.gains, strict=True))
     gain_of |= {voice: levels.linear(db) for voice, db in gains.items()}
@@ -1617,8 +1649,12 @@ def synth_oneshots(runner: Runner, tools: sc.Tools, plan: sc.Plan, folder: Path)
     if not synths:
         return {}
     hits = oneshot_hits(score, synths)
-    # a note longer than the room is rendered whole: a horn swells for seconds
-    tail = max(ONESHOT_S, *(h.length_s for h in hits))
+    # a note longer than the room is rendered whole, since a horn swells for seconds, and
+    # so is rain, which lasts as long as it says
+    rains = [
+        plan.settings(n)["length"] for n, c in enumerate(plan.choices) if c.synthdef == kit.WEATHER
+    ]
+    tail = max(ONESHOT_S, *(h.length_s for h in hits), *rains)
     solo = replace(plan, score=replace(template_score(score, hits), tail_s=tail), gains=())
     rendered, _ = audio.read(sc.render(runner, tools, solo, hits, folder / "work" / "sounds.wav"))
     stems = audio.split(rendered, [v.name for v in score.voices])
@@ -1633,15 +1669,23 @@ def synth_oneshots(runner: Runner, tools: sc.Tools, plan: sc.Plan, folder: Path)
 def _starts_at(choice: kit.Choice) -> int:
     """The frame of its recording that a sound starts from, which has to be one of
     its own (REQ-BEN-16)."""
-    start = round(choice.params.get("start", 0.0)) if choice.is_sample else 0
+    start = round(choice.params.get(START, 0.0)) if choice.is_sample else 0
     if start:
-        rate, frames = audio.info(Path(choice.path))
-        if start >= frames:
-            raise sc.RenderError(
-                f"{choice.voice} starts {start / rate:.2f} s into its recording, which is only "
-                f"{frames / rate:.2f} s long"
-            )
+        rate, _ = audio.info(Path(choice.path))
+        _inside(choice, start / rate)
     return start
+
+
+def _inside(choice: kit.Choice, start_s: float) -> int:
+    """The rate of a recording that a sound starts so many seconds into, if it is that
+    long."""
+    rate, frames = audio.info(Path(choice.path))
+    if round(start_s * rate) >= frames:
+        raise sc.RenderError(
+            f"{choice.voice} starts {start_s:.2f} s into its recording, which is only "
+            f"{frames / rate:.2f} s long"
+        )
+    return rate
 
 
 def _sound_file(choice: kit.Choice, folder: Path) -> Path:
@@ -1676,6 +1720,43 @@ def level_gains(score: Score, sounds: dict[str, Path]) -> dict[str, float]:
     return gains
 
 
+def _too_quiet(voice: Voice, loudness_db: float) -> dict[str, object]:
+    """What its kit entry says of a voice that stays under its level (REQ-BEN-09)."""
+    under = levels.under_db(levels.target_for(voice), loudness_db)
+    return {"under_db": under} if under else {}
+
+
+def _kit_of(
+    score: Score, setup: Setup, gains: Mapping[str, float], rendered: Rendered
+) -> list[dict[str, object]]:
+    """The sound that plays each voice, as the report lists it."""
+    found = []
+    most = levels.GAIN_RANGE_DB[1]
+    for c in setup.choices:
+        voice = setup.score.voice(c.voice)
+        entry: dict[str, object] = {
+            "voice": c.voice,
+            "sound": c.label,
+            "hash": c.digest,
+            "licence": c.licence,
+            "why": c.reason,
+            "request": kit.request_of(score.voice(c.voice)),
+            "gain_db": gains.get(c.voice, 0.0),
+            **({"stands_in": True} if c.stands_in else {}),
+            **({"file": scd.sample_file(c.voice, c.path)} if c.is_sample else {}),
+        }
+        if not voice.clips and gains.get(c.voice, 0.0) >= most:
+            entry |= _too_quiet(voice, levels.hit_loudness(*audio.read(setup.sounds[c.voice])))
+        entry |= rendered.sounds.get(c.voice, {})  # a plug-in's patch (REQ-REN-15)
+        if under := entry.get("under_db"):
+            entry["why"] = (
+                f"{entry['why']}; it is so quiet that it stays {under:g} dB under its level, "
+                f"since mph turns a sound up by {most:g} dB at most"
+            )
+        found.append(entry)
+    return found
+
+
 def clip_rates(score: Score, choices: Sequence[kit.Choice]) -> dict[str, int]:
     """Each clip voice's recording rate, once its tempo is the score's and every
     clip is inside it (REQ-TRK-02)."""
@@ -1700,12 +1781,22 @@ def clip_rates(score: Score, choices: Sequence[kit.Choice]) -> dict[str, int]:
     return found
 
 
+def start_rates(score: Score, choices: Sequence[kit.Choice]) -> dict[str, int]:
+    """The rate of each recording that hits start in different places of (REQ-BEN-24),
+    all of them inside it."""
+    return {
+        voice.name: _inside(choice, furthest(voice)[START])
+        for voice, choice in zip(score.voices, choices, strict=True)
+        if START in furthest(voice) and choice.is_sample
+    }
+
+
 def clip_checks(setup: Setup, stems: Mapping[str, audio.Audio]) -> list[checks.Check]:
     """Each cue against the recording itself, near its start and its end: where
     it lines up, and how far the stem cancels against it (REQ-TRK-02)."""
     found: list[checks.Check] = []
     for voice in (v for v in setup.score.voices if v.clips):
-        native, stem = setup.plan.clip_rates[voice.name], stems[voice.name]
+        native, stem = setup.plan.rates[voice.name], stems[voice.name]
         heard = []
         for play in (p for p in plays(setup.score) if p.voice == voice.name):
             heard += _cue_heard(setup, voice, play, stem, native)
@@ -1955,7 +2046,7 @@ def prepare(
         slices,
         slice_rate,
         break_rate,
-        clip_rates=clip_rates(score, choices),
+        rates={**clip_rates(score, choices), **start_rates(score, choices)},
     )
     staging = renders_dir(cfg) / score.id / "staging"
     oneshots = synth_oneshots(runner, tools, plan, staging) if tools else {}
@@ -2000,6 +2091,7 @@ def _part_checks(setup: Setup, rendered: Rendered, variant: Variant) -> list[che
         rate=setup.rate,
         as_scored=variant.as_scored,
         releases={**releases(score, setup.plan), **rendered.releases},
+        fresh=fresh(setup.plan),
         by_chance=rendered.chance,
         plugged=tuple(rendered.sounds),
     )
@@ -2168,21 +2260,7 @@ def run(
         "rolled": rolled(score, setup.found),  # what chance did (REQ-BEN-20)
         "syncopation": syncopation.of(score, setup.found),  # REQ-BEN-21
         "variety": variety.of(score, setup.found),  # REQ-BEN-29
-        "kit": [
-            {
-                "voice": c.voice,
-                "sound": c.label,
-                "hash": c.digest,
-                "licence": c.licence,
-                "why": c.reason,
-                "request": kit.request_of(score.voice(c.voice)),
-                "gain_db": gains.get(c.voice, 0.0),
-                **({"stands_in": True} if c.stands_in else {}),
-                **({"file": scd.sample_file(c.voice, c.path)} if c.is_sample else {}),
-                **rendered.sounds.get(c.voice, {}),  # a plug-in's patch (REQ-REN-15)
-            }
-            for c in choices
-        ],
+        "kit": _kit_of(score, setup, gains, rendered),
         "measurements": [c.to_dict() for c in found_checks],
         "passed": all(c.passed for c in found_checks),
         "levels": measured,

@@ -120,6 +120,19 @@ def test_a_long_recording_fills_the_middle_and_a_played_loop_the_top() -> None:
 
 
 @pytest.mark.req("REQ-ASM-14")
+@pytest.mark.req("REQ-ASM-22")
+def test_rain_that_grows_through_the_whole_track_fills_nothing() -> None:
+    """It can hardly be heard in the fullest section, which comes before the end."""
+    rain = part("pattern", "place", "air", {"grid": "X" + " ." * 15})
+    street = part("sound", "place", "street", {"sound": {"synth": "mph_weather"}, "seconds": 15})
+    parts = registry_of(*samples.groove(), rain, street)
+    groove = "groove 16: kick clap chh bass place"
+    (said,) = samples.assembled(parts, form=["in 8: kick place", groove]).thin
+    assert "nothing is held" in said
+    assert samples.assembled(parts, form=["in 8: kick", groove]).thin == ()  # a scene's own
+
+
+@pytest.mark.req("REQ-ASM-14")
 def test_only_the_fullest_section_is_asked() -> None:
     found = samples.assembled(
         registry_of(*samples.groove(), pad("E3")),

@@ -1,0 +1,44 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { detroit-techno = 1.0, jersey-garage = 0.4 }
+tags = ["909"]
+why = "A techno clap, fitted to one from Dean's library: wide, dark noise around 540 Hz struck four times 6.6 ms apart, driven hard, with a short room after it."
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "clap"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "clap"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+
+[body.sound]
+role = "clap"
+synth = "mph_clap909"
+why = "A techno clap, fitted to one from Dean's library: wide, dark noise around 540 Hz struck four times 6.6 ms apart, driven hard, with a short room after it."
+
+[body.params]
+decay = 0.1039
+tone = 537.5
+gap = 0.006585
+band = 2.926
+room = 0.1617
+room_s = 0.4789
+drive = 13.34
+
+[body.renoise]
+plugin = "Surge XT"
+patch = "patches_factory/Templates/Init Saw.fxp"
+kind = "VST3"
+route = [["Voice LFO 1", "a_vca_level", -48]]
+turn = [["A Filter 1 Type", "HP 12 dB", 0.125], ["FX A2 FX Type", "Delay", 0.025], ["FX A1 FX Type", "Reverb 1", 0.07500000000000001], ["A Waveshaper Type", "Soft", 0.025], ["A LFO 1 Type", "Sawtooth", 0.30000000000000004], ["A Osc 2 Type", "Sine", 0.05], ["A Filter 2 Type", "LP 12 dB", 0.025], ["A Osc 1 Type", "Sine", 0.05], ["A Osc 3 Type", "Sine", 0.05], ["A Osc 2 Keytrack", "Off", 0.0], ["A Amp EG Sustain", "0.00 %", 0.0], ["A LFO 1 Decay", "0.0 ms", 0.0], ["A Osc 3 Keytrack", "Off", 0.0], ["A FM Routing", "3 > 2 > 1", 0.5], ["FX A2 Param 3", "0.00 %", 0.00010000000000284217], ["FX A2 Param 10", "-", 0.0001], ["A Osc 2 Width 1", "100.00 %", 1.0], ["A Osc 3 Retrigger", "On", 0.525], ["A FM Depth", "9.60 dB", 0.8], ["FX A1 Param 1", "3.91 ms", 0.00010001192092895509], ["A Osc 1 Octave", "2", 0.75], ["A Osc 3 Pitch", "5.74 semitones", 0.9100000381469724], ["A LFO 1 Sustain", "0.00 %", 0.0], ["A Osc 3 Width 1", "100.00 %", 1.0], ["A LFO 1 Unipolar", "On", 0.525], ["A Osc 2 Retrigger", "On", 0.525], ["A Osc 2 Pitch", "4.62 semitones", 0.8299999713897703], ["A Osc 1 Retrigger", "On", 0.525], ["FX A2 Param 1", "3.91 ms", 0.00010001192092895509], ["FX A2 Param 2", "12.00 ms", 0.12455217838287352], ["A Amp EG Decay", "151.8 ms", 0.40617620944976807], ["A Amp EG Release", "151.8 ms", 0.40617620944976807], ["A Filter 1 Cutoff", "373.40 Hz", 0.43968214988708504], ["A Filter 2 Cutoff", "3529.52 Hz", 0.738821315765381], ["A LFO 1 Rate", "41.776 Hz", 0.7740375995635986], ["A LFO 1 Hold", "71.9 ms", 0.3232161521911622], ["FX A1 Param 10", "19.05 %", 0.19054863452911375], ["FX A1 Param 4", "0.07 s", 0.015203309059143065], ["A Waveshaper Drive", "23.88 dB", 0.9974382400512694], ["A LFO 1 Amplitude", "14.36 %", 0.14362635612487795], ["FX A2 Param 11", "34.78 %", 0.3478435277938843], ["FX A1 Param 11", "9.94 dB", 0.7070453643798829], ["A VCA Gain", "23.19 dB", 0.7415697097778322]]

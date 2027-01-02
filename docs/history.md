@@ -899,6 +899,53 @@ hand and says why in the part, as for the hats of the shuffle
 ([parts/README.md](../parts/README.md)). Breakbeat has chops of its own now, from studies of
 the style ([research/forms-and-lines.md](research/forms-and-lines.md)).
 
+## 2027-01-02: rain that grows, and is never the same
+
+Hands in the fog was made in December from a brief of three lines, so that Dean could hear a
+blend of two styles. It got 2 stars for its rain: "too intense", and "in a constant pattern".
+What Dean asked for instead holds for every background: to start where it can hardly be
+heard, to be just discernible halfway, and to end heavy, with its filters as gradual.
+
+**Measured, not guessed.** Each of those words is about what a listener can make out, and no
+level says that: the rain had never changed its own, and it was a fifth of all that was heard
+where four drums play and a twentieth where thirteen voices do. So a script listens as an
+ear would, with a track's background and without
+([research/rain-and-backgrounds.md](research/rain-and-backgrounds.md)). One slow line came
+out of it, and it fits three tracks that have little in common (REQ-ASM-22).
+
+**Rain that is rain.** Beside the recording in Acid clave, mph's rain turned out to be hiss:
+no drop in it stood out, at any pitch. And it was one stroke of fourteen seconds, the same
+each time, with a hole before the next. Now it has single drops over a hush, it can drizzle
+or pour, and every stroke is other rain (REQ-BEN-30). A recording goes on from stroke to
+stroke where it used to start over. Acid clave, whose rain comes and goes with its scenes,
+plays as Dean rated it.
+
+## 2027-01-02: two versions of one track
+
+The free remix got 3 stars in both engines on the evening of 1 January: "It's a pass", and
+of the SuperCollider take "acceptable. Not going to continue working on it". So it is
+finished, and its parts could join those for briefs, which had waited for that since
+December. Made as every take's are, they were 31, and tracks made with them showed what was
+wrong: in Detroit techno up to 9 of 13 patterns came from the free remix and remix 1
+together, in the form that both have. Dean had turned that down in the very first track
+from a brief: "too similar to the free remix".
+
+So mph knows now that one is another version of the other, and what they share goes in once
+(REQ-PRT-03), as does a sound that the two engines' takes play each in its own way. That
+left 21 parts: a kit, lines, a horn and nine patterns. A new track takes at most half of
+its patterns from all the versions of one (REQ-ASM-12). The kit had been fitted to techno
+sounds and fits Detroit techno in full, where the track is a blend; with the track's own
+fit it would never have been drawn beside drums with 5 stars.
+
+**A rim shot that wasn't there.** Two tracks from briefs, with that kit on Surge XT, passed
+every check in the real Renoise. Only when their takes in the two engines were held side by
+side, voice by voice, did it show: in Renoise the rim shot was 24 dB quieter. Its patch is so
+quiet that the most mph turns a sound up by isn't enough, in the free remix too, whose Renoise
+takes had been without their rim shot for four weeks. Each check holds a voice to itself, so
+none could say it. Of the 1,087 voices in Dean's library it was the only one. The remix stays
+as Dean passed it, the part has its synth alone, and a render now names a voice that stays
+under its level (REQ-BEN-09).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

@@ -75,6 +75,14 @@ score = "e1bdeb08feefa498"
 voice = "strings_a"
 stars = 5
 
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "strings_a"
+stars = 3
+version_of = "BM-LTDJ-05"
+
 [body]
 gain_db = -3
 

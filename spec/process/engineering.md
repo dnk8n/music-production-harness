@@ -188,5 +188,7 @@ that hangs is cut off.
   until each worker's numpy was kept to one thread: OpenBLAS had started a
   thread for every core in every worker, and its threads wait for work by
   spinning. Then it took 4:25. CI's check, 8:24 on main that day, took 2:40
-  to 4:19 in three runs, so its limit is 8 minutes.
+  to 4:19 in three runs, so its limit was 8 minutes. On 2027-01-02, with
+  about 3,100 tests, it took 4:17 to 7:21 in six runs, and the same files
+  once 4:55 and once 7:13, so its limit is 12.
 - **Verify:** test

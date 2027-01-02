@@ -8,6 +8,7 @@ bpm = 128.0
 made = "by an agent at level 3, for Acid clave (issue #79)"
 licence = "cc0"
 credit = "Blackbird singing in garden with rustling trees in background by Cinetony, https://freesound.org/s/565058/"
+lasts = 83.0
 
 [[source]]
 benchmark = "BM-ACL-05"

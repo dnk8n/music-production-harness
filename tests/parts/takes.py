@@ -6,6 +6,7 @@ import hashlib
 import json
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from mph.parts import backfill
 
@@ -19,7 +20,7 @@ def render(
     benchmark: str,
     variant: str,
     stars: int,
-    *kit: dict[str, str],
+    *kit: dict[str, Any],
 ) -> str:
     """A report for one take, rated with ``stars``, of a hat or of the kit given."""
     digest = hashlib.sha1(f"{benchmark} {variant}".encode()).hexdigest()[:16]  # noqa: S324

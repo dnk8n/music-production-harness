@@ -43,7 +43,11 @@ REQ-REN-03 and REQ-REN-08 to REQ-REN-13):
 5. A render needs the installed tool to match the code that renders. Close
    Renoise, run `uv run mph renoise install` from that worktree, render, then
    put back the tool Dean's checkout uses.
-6. A new file in the tool's folder goes on `bridge.TOOL_FILES`, the list
+6. Hold a render beside the track's other engine, voice by voice, both rendered with
+   `--stems`: `uv run python scripts/take_compare.py BM-ID BM-ID --take renoise
+   --target-take supercollider`. A check holds each voice to itself, so all of them passed
+   with the free remix's rim shot 24 dB too quiet (2027-01-02).
+7. A new file in the tool's folder goes on `bridge.TOOL_FILES`, the list
    `mph renoise install` copies, and a new Lua file also goes on
    `rerender.CODE`, so it counts as a change to the renders (REQ-BEN-14).
    `test_bridge.py` checks both. A file left off the first list stopped
@@ -324,7 +328,8 @@ turns (and writes every parameter to `knobs.json`), so a new dimension can
 be added by the words in its parameters' names. Dean picks by voice and
 number ("bass 3"), and `--picks "bass 3, kick 2"` prints the picks'
 tables for the Renoise take's score from `lab.json`, running nothing else
-(no pedalboard needed).
+(no pedalboard needed). Every candidate is heard at one level, so a pick can be a patch too
+quiet to be brought to its own: the render says so (REQ-BEN-09), and then another is needed.
 
 Surge XT runs in a process of its own, because it can crash: its Ring
 Modulator died with a bus error while the lab heard clap candidates at

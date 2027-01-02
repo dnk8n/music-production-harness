@@ -86,6 +86,11 @@ class Turns:
     def names(self) -> tuple[str, ...]:
         return tuple(dict.fromkeys(name for _, _, own in self.spans for name in own))
 
+    @property
+    def bars(self) -> tuple[int, int]:
+        """The first bar it plays and the last."""
+        return self.spans[0][0], self.spans[-1][1]
+
     def over(self, name: str, rest: Knob) -> Knob:
         """One knob over them all, at ``rest`` where a section doesn't set it, which may
         be a lane of the track's own."""

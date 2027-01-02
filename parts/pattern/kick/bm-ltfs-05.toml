@@ -1,0 +1,26 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "kick"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The kick of BM-LTFS-05, Remix 1 for everyone, the whole track (renoise)."
+bars = 4
+swing = 0.55
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "kick"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "kick"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[body]
+grid = "X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . X . . x ."

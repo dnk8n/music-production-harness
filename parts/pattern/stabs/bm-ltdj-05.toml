@@ -76,6 +76,22 @@ score = "e1bdeb08feefa498"
 voice = "stabs"
 stars = 5
 
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "stabs"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "stabs"
+stars = 3
+version_of = "BM-LTDJ-05"
+
 [body]
 notes = "-  -  -  E4 -  -  -  -  -  -  E4 -  -  -  -  -  | -  -  -  A3 -  -  A3 -  -  -  -  -  -  A3 -  -"
 gate = ".  .  .  x  .  .  .  .  .  .  x  -  .  .  .  .  | .  .  .  x  .  .  x  .  .  .  .  .  .  x  .  ."

@@ -245,9 +245,10 @@ drawn by chance changes with the seed; what you pin stays:
 | turn it while it plays | `drop.stabs = { cutoff = [300, 2400] }`: evenly, from the section's first bar to its end |
 | turn it bar by bar | `drop.stabs = { cutoff = [[1, 300], [5, 2400], [5, 600], [33, 900]] }`: its value at each bar of the section, and a jump where a bar has two |
 | turn an effect of the mix, or the master | `break.echo = { feedback = [0.4, 0.8] }`, `drop.master = { highpass = [260, 25] }` |
+| turn the rain up, in a style that has some | `place = { gain_db = 4 }` under `[knobs]`; it grows from under hearing to heavy by itself, and `place = { level = -22 }` keeps it still |
 | play free recordings too, such as strings or spoken words | `sounds = "free"` |
 | play it straighter, or looser | `swing = 0.5`, or up to 0.75 |
-| ask for a kind of part | `mix = ["production"]` under `[tags]`, a word the parts carry |
+| ask for a kind of part | `kick = ["909"]` under `[tags]`, a word the parts carry: `mph parts list 909` shows a whole kit of them |
 | play every note as written, with no turn at a phrase's end | `played = false` |
 
 A synth's knobs are its controls in
@@ -270,7 +271,7 @@ uv run mph brief log night-bus
 ```
 
 More: REQ-BRF-02 for the fields, REQ-ASM-13 for the knobs, REQ-ASM-16 for what a
-track keeps and REQ-BRF-05 for the log in
+track keeps, REQ-ASM-22 for rain and other backgrounds, and REQ-BRF-05 for the log in
 [briefs.md](../../../spec/components/briefs.md#req-asm-13-a-briefs-knobs).
 
 ## 8. Change a score by hand
@@ -308,7 +309,9 @@ repo's `parts/`: that's how Dean's parts are made, on Dean's Mac, and they
 reach the repo by pull request.
 
 A score's `styles`, at its top, say which briefs its parts are for; the
-scores `mph assemble` writes carry the brief's.
+scores `mph assemble` writes carry the brief's. When you make another version of a
+track, say so at the top of its score, as the free remix does:
+`version_of = "BM-LTDJ-05"`. What the two share then becomes a part once.
 
 A track made from a brief gives its parts back too. Rate it, run the same command, and
 every part it was made from gains the take and its stars, so they are drawn more often;
@@ -321,7 +324,6 @@ More: REQ-PRT-03 and REQ-PRT-05 in
 ## What comes next for briefs
 
 **Coming**, all in issue #79:
-- parts from the remixes, such as the free one's fitted drum kit;
 - knobs: a part declares the parameters worth turning (swing, a voice's
   drop, a filter's cutoff), Booth renders a take with a knob turned, and a
   value you keep goes into the brief's `[knobs]` (REQ-PRT-04, REQ-UX-17);

@@ -7,8 +7,9 @@
 // Every voice: out (first of two channels), amp, gate (0 chokes it), seed.
 // Noise is seeded per hit: each synth takes a random generator (rid) that no
 // other has while it sounds, and seeds it, so every hit of a voice sounds the
-// same and renders are bit-identical (REQ-AUD-05). Sharing a generator would
-// make the noise depend on which other synths happen to be playing.
+// same and renders are bit-identical (REQ-AUD-05). Only rain gets another seed
+// at every stroke (REQ-BEN-30). Sharing a generator would make the noise depend
+// on which other synths happen to be playing.
 (
 var dir = thisProcess.argv[0];
 var write = { |def| def.writeDefFile(dir) };
@@ -940,20 +941,36 @@ write.(SynthDef(\mph_reed, { |out = 0, amp = 1, gate = 1, freq = 311.13, seed = 
     OffsetOut.ar(out, (sig * tongued * level * choke * amp * 0.3) ! 2);
 }));
 
-// Weather: rain on a street, for a place whose recording isn't here
-// (REQ-BEN-25): pink noise above 400 Hz that swells a little, and drops that ring
-// for a moment, a different few on each side. It is there from its first sample,
-// far down, so a track that opens on it has no lead-in (REQ-AUD-06); it is up
-// after 2 s, and gone after length seconds.
-write.(SynthDef(\mph_weather, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, length = 14|
-    var hiss, drops, level, choke;
+// Weather: rain, for a place whose recording isn't here (REQ-BEN-05): the hush of
+// all the drops too far off to tell apart, and over it those close by, each a tick
+// of its own pitch and strength, a different few on each side. heavy is how hard it
+// rains: a few drops over a thin hush (0), or a downpour, whose hush is deeper and
+// whose drops run into one another (1). It comes and goes a little, as rain does. It
+// is there from its first sample, far down, so a track that opens on it has no
+// lead-in (REQ-AUD-06), and it is gone after length seconds. Its two fades are a
+// quarter of a sine, so one that comes up as another goes is as loud all the way.
+write.(SynthDef(\mph_weather, { |out = 0, amp = 1, gate = 1, seed = 1, rid = 0, length = 14,
+    attack = 3, release = 3, heavy = 0.5|
+    var hush, drops, gusts, level, choke;
     RandID.ir(rid);
     RandSeed.ir(1, seed);
-    hiss = 2.collect { HPF.ar(PinkNoise.ar, 400) * LFNoise2.kr(0.3, 0.2, 0.8) };
-    drops = [2400, 3100].collect { |hz| Ringz.ar(Dust.ar(16) * 0.02, hz, 0.012) };
-    level = EnvGen.ar(Env([0.03, 1, 1, 0], [2, length - 5, 3]), doneAction: 2);
+    hush = 2.collect {
+        var noise = HPF.ar(PinkNoise.ar, heavy.linexp(0, 1, 600, 200));
+        OnePole.ar(noise, exp(-2pi * 3500 / SampleRate.ir))
+    };
+    drops = 2.collect {
+        Mix.fill(5, {
+            var falls = Dust.ar(heavy.linexp(0, 1, 2, 50));
+            var tick = SinOsc.ar(TExpRand.ar(2500, 11000, falls));
+            tick * Decay2.ar(falls * TExpRand.ar(0.1, 1, falls), 0.0003, 0.006)
+        })
+    };
+    gusts = LFNoise2.kr(0.15, 1.5).dbamp;
+    level = EnvGen.ar(Env([0.03, 1, 1, 0], [attack, (length - attack - release).max(0), release],
+        [\wel, \lin, \wel]), doneAction: 2);
     choke = EnvGen.ar(Env([1, 1, 0], [0, 0.05], releaseNode: 1), gate, doneAction: 2);
-    OffsetOut.ar(out, ((hiss * 0.4) + drops) * level * choke * amp);
+    OffsetOut.ar(out, ((hush * 0.4) + (drops * heavy.linlin(0, 1, 0.3, 0.15)))
+        * gusts * level * choke * amp);
 }));
 
 // A vocoder lead (the robot voice): the voice above sings the syllable at the

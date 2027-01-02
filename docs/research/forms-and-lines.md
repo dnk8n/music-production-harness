@@ -135,7 +135,10 @@ and every drum its form names, with synths alone. All but tribal techno have cho
   a shaker now come in with the second or third block, the hats ring longer, and the drums'
   room and the chords' echo are as loud as in the two mixes Dean loves. Afro house and the
   West African circle, all hands and short notes, have the air of a courtyard at night under
-  them, which steps back when the drums play, as the rain in Acid clave does.
+  them. At first it stepped back when the drums played, as the rain in Acid clave does.
+  Since 2027-01-01 it grows through the whole track instead, and so does the rain far off in
+  dub techno, from under hearing to heavy
+  ([rain-and-backgrounds.md](rain-and-backgrounds.md)).
 - **What was there stays recognisable.** The outro is the intro with one thing less.
 - **The mix tells the story where the notes don't.** Filters move over 16 to 100 bars,
   echoes open on the last beat of a block, and a clap or a rim is thrown into the hall

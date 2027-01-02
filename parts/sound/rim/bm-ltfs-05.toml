@@ -1,0 +1,26 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "rim"
+styles = { detroit-techno = 1.0, jersey-garage = 0.4 }
+tags = ["909"]
+why = "A hard house rim shot, fitted to one from Dean's library: resonators near 360 Hz and 1.1 kHz ringing for a quarter of a second, a loud click, driven almost square."
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+voice = "rim"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+
+[body.sound]
+role = "rim"
+synth = "mph_rim909"
+why = "A hard house rim shot, fitted to one from Dean's library: resonators near 360 Hz and 1.1 kHz ringing for a quarter of a second, a loud click, driven almost square."
+
+[body.params]
+decay = 0.225
+tune = 0.7521
+snap = 0.6611
+drive = 39.2

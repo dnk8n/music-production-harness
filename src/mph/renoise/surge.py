@@ -90,6 +90,11 @@ OSC_TYPES = {
 DATA = Path("/Library/Application Support/Surge XT")  # on a Mac: its patches and wavetables
 
 
+def installed() -> bool:
+    """Whether Surge XT is on this computer: its patches come with it."""
+    return DATA.is_dir()
+
+
 def picks_type(name: str) -> bool:
     """A knob that picks a unit's type: an oscillator's, a filter's, a
     waveshaper's or an effect's ("A Osc 1 Type"; a filter's subtype isn't one)."""

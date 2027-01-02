@@ -66,6 +66,7 @@ def add_sample(
     licence: str = "commercial-pack",
     noise: bool = False,
     freq: float = 400.0,
+    peak: float = 1.0,
     digest: str = "",
 ) -> str:
     rate = 44100
@@ -75,7 +76,7 @@ def add_sample(
         if noise
         else np.sin(2 * np.pi * freq * t)
     )
-    wave = tone * np.exp(-((t * 8) % 1) * 20)
+    wave = peak * tone * np.exp(-((t * 8) % 1) * 20)
     folder.mkdir(parents=True, exist_ok=True)
     if container == "wav":
         soundfile.write(str(folder / name), wave, rate, subtype="PCM_16")
@@ -374,6 +375,26 @@ def test_a_bed_that_fades_in_under_itself_is_timed_by_its_first_hit() -> None:
 
 
 @pytest.mark.req("REQ-BEN-01")
+@pytest.mark.req("REQ-BEN-30")
+def test_of_mphs_rain_only_the_first_stroke_is_held_against_a_template(tmp_path: Path) -> None:
+    """Each stroke is other rain, whether it comes in over the last one or after a rest."""
+    bed = score.load_text(
+        'id = "X"\nbpm = 120\nbars = 3\n[voices.hat]\ngrid = "x . . . . . . . x . . . . . . ."\n'
+        'sound = { role = "hat" }\n[voices.rain]\ngrid = "X' + " ." * 15 + '"\n'
+        'sound = { role = "place" }\nparams = { length = 1, attack = 0.1, release = 0.1 }\n'
+        "knobs = { heavy = [[1, 0.9], [4, 0.1]] }\n"
+    )
+    plan = sc.Plan(bed, kit.choose(bed, None, tmp_path), 48000, tmp_path / "defs")
+    assert render.fresh(plan) == ("rain",)
+    found = render.comparable(score.events(bed), render.fresh(plan))
+    assert [e.time_s for e in found if e.voice == "rain"] == [0.0]
+    assert len([e for e in found if e.voice == "hat"]) == 6  # every hat is the one before it
+    # So the template is of that stroke, which the knob's other settings would come before.
+    (stroke,) = [t for t in render.template_events(bed, found) if t.voice == "rain"]
+    assert (stroke.time_s, dict(stroke.knobs)) == (0.0, {"heavy": 0.9})
+
+
+@pytest.mark.req("REQ-BEN-01")
 def test_a_template_holds_a_long_note_only_briefly() -> None:
     # A pad held for a bar would still be ringing out when the next template starts.
     held = score.load_text(
@@ -643,6 +664,34 @@ def test_supercollider_renders_apply_the_gains(conn: sqlite3.Connection, tmp_pat
     assert peak == pytest.approx(0.8 * levels.linear(gains["chh"]), rel=0.05)
     assert set(gains) == {"kick", "clap", "chh"}
     assert outcome.passed
+
+
+@pytest.mark.req("REQ-BEN-09")
+def test_a_sound_that_needs_more_than_a_gain_may_add_stays_under_its_level() -> None:
+    assert levels.under_db(-20.0, -10.0) == 0.0
+    assert levels.under_db(-20.0, -58.5) == 26.5  # the free remix's rim shot in Renoise
+    assert levels.under_db(-24.0, -37.4) == 0.0  # its shaker, 1.4 dB short: hardly to be heard
+    assert levels.under_db(-20.0, float("-inf")) == 88.0  # a patch that plays nothing
+
+
+@pytest.mark.req("REQ-BEN-09")
+def test_a_voice_that_stays_under_its_level_has_a_line_of_its_own(
+    conn: sqlite3.Connection, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The free remix's rim shot was as good as silent in Renoise for four weeks, and every
+    check of it passed: each holds a voice to itself."""
+    add_sample(conn, tmp_path / "lib", "Faint Hat.wav", [("role", "hat")], peak=0.001)
+    outcome = render.run("BM-DRUM-01", cfg_for(tmp_path), runner(), conn, home=tmp_path)
+    assert outcome.passed
+    entries = {k["voice"]: k for k in outcome.report["kit"]}  # type: ignore[attr-defined]
+    assert [voice for voice, entry in entries.items() if "under_db" in entry] == ["chh"]
+    hat = entries["chh"]
+    loudness = levels.hit_loudness(*audio.read(tmp_path / "lib" / "Faint Hat.wav"))
+    assert (hat["gain_db"], hat["under_db"]) == (12.0, round(-22.0 - loudness - 12, 1))
+    commands.print_report(outcome.report)
+    said = capsys.readouterr().out
+    assert f"so quiet that it stays {hat['under_db']:g} dB under its level" in said
+    assert "  ! too quiet for the level it should have, as said above: chh\n" in said
 
 
 # --- variants -------------------------------------------------------------------------

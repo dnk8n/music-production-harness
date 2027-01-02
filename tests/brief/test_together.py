@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from mph.brief import choose, forms, together
-from mph.brief.assembly import Assembly
+from mph.brief.assembly import Assembly, closest
 from mph.parts.registry import PRODUCTION, Part, Source
 from tests.brief import samples
 from tests.brief.samples import grid, line, part, registry_of, sound
@@ -443,6 +443,30 @@ def test_one_take_gives_a_track_at_most_half_of_what_it_plays() -> None:
     assert max(counted) == 4
     only = samples.assembled(registry_of(*loved, *others[:2], *sounds), form=plays)
     assert "6 of its 8 parts play together in BM-HIT-00 already" in [g.what for g in only.gaps]
+
+
+@pytest.mark.req("REQ-ASM-12")
+def test_the_versions_of_a_track_count_as_one() -> None:
+    """The free remix is remix 1 without its recordings. Counted apart, the two gave a
+    Detroit track most of its patterns, and nothing said so."""
+    first = [grid(role, "first", take="hit") for role in DRUMS[:4]]
+    again = [
+        replace(p, sources=(replace(p.sources[0], version_of="BM-HIT-00"),))
+        for p in (grid(role, "again", take="remix") for role in DRUMS[4:])
+    ]
+    others = [grid(role, f"other-{role}", stars=None) for role in DRUMS]
+    sounds = [sound(role, "x", "mph_kick") for role in DRUMS]
+    plays = [f"groove 16: {' '.join(DRUMS)}"]
+    for seed in SEEDS:
+        track = samples.assembled(
+            registry_of(*first, *again, *others, *sounds), form=plays, seed=seed
+        )
+        theirs = [role for role in DRUMS if played(track, role) <= {"first", "again"}]
+        assert len(theirs) <= 4
+        assert not any("play together in" in gap.what for gap in track.gaps)
+    only = samples.assembled(registry_of(*first, *again, *sounds), form=plays)
+    assert closest(only.brief, only.voices) == ("BM-HIT-00", DRUMS)
+    assert "8 of its 8 parts play together in BM-HIT-00 already" in [g.what for g in only.gaps]
 
 
 @pytest.mark.req("REQ-ASM-12")

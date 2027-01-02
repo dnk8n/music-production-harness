@@ -202,14 +202,14 @@ def _own(work: Work, sound: Part) -> Iterator[Part]:
 def its_own(work: Work, part: Part) -> float:
     """What a pattern counts for by how much of the track its take would give it: less
     when that take, with this one and those that come with it, would play so much of it
-    that the track sounds like that one (REQ-ASM-12)."""
+    that the track sounds like that one (REQ-ASM-12), in any version of it."""
     if not _counted(work, part):
         return 1.0
     have, comes = {p.role for p in work.patterns}, [part, *_its_kin(work, part)]
     roles = work.roles
-    for take in {source.benchmark for source in elsewhere(work.brief, part)}:
-        gives = {p.role for p in work.patterns if _counted(work, p) and _played(work, p, take)}
-        gives |= {p.role for p in comes if p.role in roles - have and _played(work, p, take)}
+    for track in {source.track for source in elsewhere(work.brief, part)}:
+        gives = {p.role for p in work.patterns if _counted(work, p) and _played(work, p, track)}
+        gives |= {p.role for p in comes if p.role in roles - have and _played(work, p, track)}
         if too_close(len(gives), len(roles)):
             return GIVES_WAY
     return 1.0
@@ -221,8 +221,8 @@ def _counted(work: Work, part: Part) -> bool:
     return part.role not in figures.LINES and not doubles.follows(work, part)
 
 
-def _played(work: Work, part: Part, benchmark: str) -> bool:
-    return any(source.benchmark == benchmark for source in elsewhere(work.brief, part))
+def _played(work: Work, part: Part, track: str) -> bool:
+    return any(source.track == track for source in elsewhere(work.brief, part))
 
 
 def clash(

@@ -1,0 +1,6 @@
+# Assembled by `mph assemble` from brief.toml: BM-HITF-05's first block (REQ-ASM-01).
+id = "BM-HITF-01"
+title = "Hands in the fog, bars 105 to 136: Fire"
+hear = "Dub techno (60%) and Afro house (40%) at 124 bpm, from parts mph knows: the place of BM-ACL-05, the kick of BM-DRUM-01, the conga of BM-DRUM-08, the clave of BM-DRUM-08, the closed hat of BM-DRUM-01, the kalimba of BM-ACL-05 and the tom of BM-ACL-05. New here: the shaker, clap, bass, open hat, pad and bell. Played, not programmed: the shaker, the conga, the closed hat and the tom. The kick ducks the bass and the pad. Its background grows: just heard halfway (bar 101), heavy at the end."
+project = "Hands in the fog"
+excerpt = { of = "BM-HITF-05", bars = [105, 136] }

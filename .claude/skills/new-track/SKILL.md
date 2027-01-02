@@ -14,7 +14,8 @@ with it. The docs say "Dean" because it is Dean's repo; read it as the
 person you're working for.
 
 **Default settings** mean mph's defaults: no samples (every sound
-synthesised in SuperCollider), Renoise only if it's already installed, the
+synthesised in SuperCollider), Renoise only if it's already installed (then
+install Surge XT too, which is free: some of mph's sounds play it there), the
 club master (-8 LUFS, or as near it as the limiter gets without flattening the
 track, true peaks at or under -0.3 dBTP, REQ-MST-06), delivered as a
 48 kHz / 24-bit AIFF. Ask only what you can't decide: their
@@ -186,6 +187,8 @@ kick's, straight, where REQ-BEN-22's leaves strong beats open); say so in the pa
   says when each thing is heard and which requirement writes it: a synth's knobs
   turning (REQ-BEN-24), words thrown into an echo (REQ-MIX-07), a chorus and a strip's
   width (REQ-MIX-08), a phaser, a drive and an echo that bends (REQ-MIX-06).
+- `examples/projects/hands-in-the-fog/`: the shortest brief there is, two styles and a
+  seed, and rain that grows through the whole track.
 - `examples/projects/rave-roots/`: breaks, sub bass and sampled chords, written by hand,
   with its rules in `spec/tracks/rave-roots.md`. A live break cut to pads and played
   again, whole or in pieces beside a second one (REQ-BEN-27), `mph_sub`, `mph_reese`,
@@ -203,8 +206,13 @@ What parts have got wrong before, so that a check failed or a track fell flat
   secret. Its strip takes it down to about 8.
 - **Hats:** the closed hat chokes the open one (`chokes = ["ohh"]`), and two open hats
   need a closed one between them or more time than one rings.
-- **Noise that lasts**, such as rain or crackle, is struck once in as many bars as it
-  is long. Struck again before it ends, its hits can't be measured.
+- **A background**, such as rain, birds or crackle, that plays in every section is the
+  air of the track: mph lets it grow by itself, from under hearing to just heard halfway
+  to heavy at the end (REQ-ASM-22), from what Dean said of one that was loud from the first
+  bar. Write its pattern as one stroke every eight bars or so, and say how many seconds its
+  recording `lasts`; leave its level to mph. One that marks a scene plays only in that
+  scene's sections, at the level its mix gives it. To know how well one is heard, don't
+  guess: `uv run python scripts/heard.py BM-<CODE>-05 place`.
 - **A ringing drum**, such as a conga, takes no other stroke right after a hit, least of
   all a ghost note.
 - **An accent** has to sound brighter, not only louder. A stab that is short and already

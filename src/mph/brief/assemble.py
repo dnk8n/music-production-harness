@@ -19,6 +19,7 @@ from typing import Any
 from mph.bench import score
 from mph.bench.score import CUE
 from mph.brief import (
+    backgrounds,
     choose,
     feel,
     forms,
@@ -84,7 +85,7 @@ def assemble(
     mix = mixdown.chosen(work, {voice.role for voice in playing})
     mixed = mixdown.mix_into(track, work, mix, form, playing, sections=sections)
     _unused_knobs(work, sections, track)
-    track["hear"] = _hear(brief, mixed.voices, bpm, track)
+    track["hear"] = _hear(brief, mixed.voices, bpm, track) + backgrounds.to_hear(mixed.voices)
     return Assembly(
         brief=brief,
         sections=sections,

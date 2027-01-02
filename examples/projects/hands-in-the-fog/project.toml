@@ -1,0 +1,12 @@
+# Assembled by `mph assemble` from brief.toml (REQ-ASM-01).
+name = "Hands in the fog"
+about = "A night of hands on skins, a low bass and a thumb piano, in the fog of dub techno. It rains from the first bar, too softly to notice. Halfway you might, and at the end the rain has the night to itself."
+spec = "brief.toml"
+needs = "Nothing the repo can't hold: every sound is synthesised."
+
+# What the finished track says about itself (REQ-MST-12).
+[release]
+title = "Hands in the fog"
+genre = "Dub techno"
+key = "A minor"
+tags = "dub techno, afro house"

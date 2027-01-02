@@ -1,0 +1,31 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "bass"
+styles = { detroit-techno = 0.6, jersey-garage = 0.4 }
+why = "The bass sound of BM-LTFS-05, Remix 1 for everyone, the whole track."
+pitched = true
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+voice = "bass"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+
+[body.sound]
+synth = "mph_bass"
+
+[body.params]
+cutoff = 380.0
+resonance = 0.3
+envmod = 0.5
+decay = 0.14
+sub = 0.9
+glide = 0.06
+
+[body.renoise]
+plugin = "Surge XT"
+patch = "patches_3rdparty/Damon Armani/Basses/Bass N4.fxp"
+transpose = 24

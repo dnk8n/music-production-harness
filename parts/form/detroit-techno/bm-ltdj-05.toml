@@ -15,6 +15,20 @@ variant = "supercollider"
 score = "a443b931a78178e9"
 stars = 5
 
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+stars = 3
+version_of = "BM-LTDJ-05"
+
 [body]
 sections = [
   { name = "Intro", bars = [1, 8], play = ["kick", "chh", "rim"] },

@@ -2,6 +2,7 @@
 kind = "sound"
 role = "kick"
 styles = { chicago-house = 1.0, jersey-garage = 0.8, speed-garage = 0.8, detroit-techno = 0.8, uk-garage = 0.5 }
+tags = ["909"]
 why = "mph's 909 kick, round and long: a house kick."
 bpm = 124.0
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

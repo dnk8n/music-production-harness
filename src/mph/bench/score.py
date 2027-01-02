@@ -87,6 +87,8 @@ SOUND_KEYS = ("role", "words", "synth", "pick", "hash", "why", *PINNED_KEYS)
 SOURCE = re.compile(r"[a-z]+ [A-Za-z0-9][A-Za-z0-9._/-]*")
 MAX_CENTS = 100.0  # how far a recording's note may be from the note it is nearest to
 KNOB_DIGITS = 4  # significant digits of a knob's value as a note starts (REQ-BEN-24)
+START = "start"  # the knob that says where in its recording a hit starts, in seconds
+START_DIGITS = 6  # after its point: two hits of one place in step, to a fraction of a sample
 HASH = re.compile(r"[0-9a-f]{64}")  # a catalogue sound's content hash (BLAKE2b-256)
 CUE = ":"  # in a section's play list, "source:train" cues the clip "train" (REQ-TRK-02)
 EXCERPT_KEYS = frozenset({"id", "title", "hear", "project", "excerpt"})  # REQ-TRK-03
@@ -2607,6 +2609,8 @@ def _turned(voice: Voice, found: list[Event]) -> list[Event]:
         return found
 
     def stands(lane: Lane, bar: float) -> float:
+        if lane.target == START:
+            return round(lane.at(bar), START_DIGITS)
         return float(f"{lane.at(bar):.{KNOB_DIGITS}g}")
 
     return [

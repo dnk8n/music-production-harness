@@ -65,6 +65,20 @@ variant = "supercollider"
 score = "e1bdeb08feefa498"
 stars = 5
 
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "renoise"
+score = "743ac46963b8deea"
+stars = 3
+version_of = "BM-LTDJ-05"
+
+[[source]]
+benchmark = "BM-LTFS-05"
+variant = "supercollider"
+score = "c30ef53ad294e80f"
+stars = 3
+version_of = "BM-LTDJ-05"
+
 
 
 
@@ -205,6 +219,17 @@ echo = -inf
 hall = -10
 
 [body.voices.siren.automate]
+echo = [[1, -inf], [36.5, -inf], [36.5, -4], [37.25, -4], [37.25, -inf], [112.5, -inf], [112.5, -4], [113.25, -4], [113.25, -inf], [196.5, -inf], [196.5, -4], [197.25, -4], [197.25, -inf]]
+
+
+[body.voices.horn.mix]
+highpass = 90
+
+[body.voices.horn.mix.send]
+echo = -inf
+hall = -10
+
+[body.voices.horn.automate]
 echo = [[1, -inf], [36.5, -inf], [36.5, -4], [37.25, -4], [37.25, -inf], [112.5, -inf], [112.5, -4], [113.25, -4], [113.25, -inf], [196.5, -inf], [196.5, -4], [197.25, -4], [197.25, -inf]]
 
 

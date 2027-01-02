@@ -100,21 +100,35 @@ def _repeats(bars: list[str], every: int) -> bool:
     return len(bars) % every == 0 and all(b == bars[n % every] for n, b in enumerate(bars))
 
 
+def strokes(body: Mapping[str, Any]) -> list[float]:
+    """Where in a drum's grid each of its strokes falls, in bars from its first."""
+    return [
+        bar + place / len(row)
+        for bar, row in enumerate(bars_of(str(body.get("grid", REST))))
+        for place, symbol in enumerate(row)
+        if symbol != REST
+    ]
+
+
 def between_strokes(body: Mapping[str, Any]) -> float:
     """The shortest time from one stroke of a drum's pattern to the next, in bars, from
     its last to its first as it comes round too."""
     if pulse := int(body.get("pulse", 0)):
         return pulse / STEPS
-    bars = bars_of(str(body.get("grid", REST)))
-    struck = [
-        bar + place / len(row)
-        for bar, row in enumerate(bars)
-        for place, symbol in enumerate(row)
-        if symbol != REST
-    ]
-    if not struck:
+    if not (struck := strokes(body)):
         return math.inf
-    return min(after - at for at, after in pairwise([*struck, len(bars) + struck[0]]))
+    bars = len(bars_of(str(body["grid"])))
+    return min(after - at for at, after in pairwise([*struck, bars + struck[0]]))
+
+
+def twice_as_often(body: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A grid of a single stroke in half as many bars, or None where that can't be."""
+    bars, struck = bars_of(str(body.get("grid", REST))), strokes(body)
+    half = len(bars) // 2
+    if len(struck) != 1 or len(bars) % 2:
+        return None
+    own = bars[:half] if struck[0] < half else bars[half:]
+    return {**body, "grid": f" {BAR} ".join(" ".join(bar) for bar in own)}
 
 
 def offbeats(body: Mapping[str, Any]) -> float:

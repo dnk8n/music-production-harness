@@ -2,6 +2,7 @@
 kind = "sound"
 role = "ride"
 styles = { detroit-techno = 1.0, tribal-techno = 1.0, breakbeat = 1.0, chicago-house = 0.8, jersey-garage = 0.8 }
+tags = ["909"]
 why = "mph's 909 ride, long enough that its strokes run together."
 bpm = 128.0
 made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"

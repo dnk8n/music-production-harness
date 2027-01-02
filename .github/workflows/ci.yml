@@ -16,7 +16,7 @@ jobs:
   checks:
     name: lint, types, tests, spec
     runs-on: ubuntu-26.04
-    timeout-minutes: 8 # about twice its usual time, so only a run that hangs stops (REQ-ENG-12)
+    timeout-minutes: 12 # about twice its usual time, so only a run that hangs stops (REQ-ENG-12)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

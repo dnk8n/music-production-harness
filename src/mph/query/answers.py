@@ -23,7 +23,7 @@ from typing import Any
 
 from mph import __version__, doctor, retention
 from mph.bench import feedback, ideas, projects, ratings
-from mph.catalogue import db, provenance, search, stats
+from mph.catalogue import db, provenance, search, shares, stats
 from mph.components import Context, Stage
 from mph.config import Config
 from mph.query import Unanswerable, readonly
@@ -354,8 +354,9 @@ def sound_answer(
         ],
         "embedded": _embedded(conn, digest),
         "analysis": _analysis(conn, digest),
-        "download": _download(conn, digest),
+        "download": download(conn, digest),
         "made_from": _made_from(conn, digest),
+        "share": _share(conn, digest),
         "stashes": [
             r[0]
             for r in conn.execute(
@@ -429,7 +430,8 @@ def _analysis(conn: sqlite3.Connection, digest: str) -> list[Answer]:
     ]
 
 
-def _download(conn: sqlite3.Connection, digest: str) -> Answer | None:
+def download(conn: sqlite3.Connection, digest: str) -> Answer | None:
+    """Where a sound was fetched from, by whom it was made and its licence (REQ-CAT-07), or None."""
     row = conn.execute(
         "SELECT source_id, remote_id, title, creator, licence, licence_url, page_url, url, "
         "fetched_at FROM download WHERE asset_hash = ? ORDER BY fetched_at LIMIT 1",
@@ -441,6 +443,12 @@ def _download(conn: sqlite3.Connection, digest: str) -> Answer | None:
 def _made_from(conn: sqlite3.Connection, digest: str) -> Answer | None:
     tree = provenance.lineage_tree(conn, digest)
     return tree.to_dict() if tree.kind == "derivative" else None
+
+
+def _share(conn: sqlite3.Connection, digest: str) -> Answer | None:
+    """When it was marked as Dean's to share, and the terms agreed to (REQ-CAT-13), or None."""
+    found = shares.standing(conn).get(digest)
+    return {"agreed_at": found.agreed_at, "terms": found.terms} if found else None
 
 
 def _on_disk(conn: sqlite3.Connection, data_dir: Path, digest: str, files: list[Answer]) -> Answer:
@@ -493,6 +501,8 @@ SCHEMA_NOTES = (
     "'$.lufs'): duration_s, peak_dbfs, rms_dbfs, lufs, onsets, bpm, bpm_confidence, key, "
     "key_confidence, centroid_hz, low_ratio (energy share below 150 Hz), percussive_ratio, form, "
     "and for phrases beat_s (where the first beat falls) and drift_ms (how far beats stray).",
+    "share holds the sounds edited in mph that Dean marked as free to pass on, with the terms "
+    "agreed to; taken_back_at is NULL while a mark stands (REQ-CAT-13).",
     "Renders are folders, not rows: rating.score_hash names renders/<benchmark>/<score_hash>/"
     "report.json. Use the benchmark and report tools for them.",
     "rating holds Dean's ratings, one row per save (a whole-benchmark one once per take): 0 to 5 "

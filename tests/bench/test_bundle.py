@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from mph import checkout
-from mph.bench import bundle, projects, render
+from mph.bench import bundle, contents, projects, render
 from mph.catalogue import provenance
 from mph.proc import Result
 from tests.bench.test_render import add_sample, cfg_for, conn, runner
@@ -69,6 +69,7 @@ def test_a_supercollider_takes_bundle_holds_its_code_sounds_and_project(
     assert "the take's `master.wav`, sample for sample" in readme
     assert "`FAILURE IN SERVER /n_set Node … not found`" in readme  # harmless, and said so
     assert f"`{hat}`: chh, Loud Hat.wav" in readme
+    assert "This copy is yours alone: these recordings aren't to be passed on" in readme
     assert "uv run mph bench render BM-DRUM-01 --variant supercollider" in readme
     assert "## Open it in Renoise" not in readme
 
@@ -180,6 +181,7 @@ def test_a_renoise_takes_readme_says_what_to_install_and_what_plays_by_chance(
     made = bundle.make(report_in(folder), folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
     readme = made.entries[0].data.decode()
     assert "Open `BM-DRUM-02.xrns` in Renoise 3.5 or later" in readme
+    assert "It also says which folders on your computer they came from" in readme  # REQ-REL-11
     assert "need it installed: Surge XT (free: https://surge-synthesizer.github.io)" in readme
     assert "hat play by chance" in readme
     assert "| `BM-DRUM-02.xrns` | the Renoise song (below) |" in readme
@@ -207,6 +209,8 @@ def test_a_mastered_supercollider_takes_code_renders_the_master_before_the_limit
     checks = [{"name": loudness, "value": -10.95, "passed": True, "note": note}]
     files = {"delivery": "BM-DRUM-02.aiff", "supercollider": "supercollider/BM-DRUM-02.scd"}
     folder = take_folder(tmp_path, {"measurements": checks, "files": files})
+    (folder / "supercollider").mkdir()
+    (folder / files["supercollider"]).write_text("// the take as code")
     made = bundle.make(report_in(folder), folder, runner=FakeRunner(), conn=None, data_dir=tmp_path)
     readme = made.entries[0].data.decode()
     assert "the master as it was before mph's limiter" in readme
@@ -313,3 +317,26 @@ def test_a_project_of_the_users_own_goes_as_it_is_now(
         "project/BM-DRUM-02.toml",
     }
     assert "a project of your own, as it is now" in made.entries[0].data.decode()
+
+
+@pytest.mark.req("REQ-FBK-09")
+def test_what_a_program_left_for_itself_stays_out_of_a_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mine = tmp_path / "mph-projects" / "forest"
+    (mine / ".git" / "logs").mkdir(parents=True)  # a repository of its own, with its history
+    (mine / ".git" / "logs" / "made.txt").write_text("whoever made it")
+    (mine / "project.toml").write_text('name = "Forest"\n')
+    (mine / "BM-DRUM-02.toml").write_text('id = "BM-DRUM-02"\n')
+    settings = projects.Settings(False, (tmp_path / "mph-projects",))
+    monkeypatch.setattr(projects, "current", lambda: projects.discover(settings))
+    folder = take_folder(tmp_path, {})
+    for left in (mine / ".DS_Store", folder / ".DS_Store", folder / "stems" / "kick.wav.asd"):
+        left.write_bytes(b"what Finder and Ableton Live leave in a folder")
+    report, git = report_in(folder), FakeRunner()
+    whole = bundle.make(report, folder, runner=git, conn=None, data_dir=tmp_path)
+    own = {"report.json", "stems/kick.wav", "project/project.toml", "project/BM-DRUM-02.toml"}
+    assert set(names(whole)) == own | {"README.md", "BM-DRUM-02.aiff"}
+    found = bundle.gathered(report, folder, runner=git, conn=None, data_dir=tmp_path)
+    held = {name for row in contents.of_a_take(report, found) for name in row.files}
+    assert held == own  # nor has a release's list a row for it

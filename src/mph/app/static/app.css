@@ -200,6 +200,7 @@ button.primary[data-pressed]::before { border-color: color-mix(in srgb, var(--ac
 .note { border-left: 3px solid var(--line); padding-left: 0.75rem; color: var(--muted); }
 .command { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; max-width: 100%; }
 .gone code { display: inline-block; max-width: 100%; } /* a command moves to the next line whole */
+.stems p { margin: 0.5rem 0; }
 
 .badges { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.25rem 0; }
 .badge { display: inline-block; max-width: 100%; padding: 0.05rem 0.55rem; border: 1px solid currentColor; border-radius: 0.8rem; font-size: 0.85rem; }
@@ -338,6 +339,30 @@ td.long { min-width: 8rem; overflow-wrap: anywhere; } /* a name or a reason: bre
 .finalize:has(#cover_from-own:checked) [data-part="own"],
 .finalize:has(#version-render:checked) [data-part="version-render"],
 .finalize:has(#version-own:checked) [data-part="version-own"] { display: block; }
+.finalize:has(#version-render:checked) [data-only="own"],
+.finalize:has(#version-own:checked) [data-only="render"] { display: none; }
+
+/* What goes into the bundle: a row each, folded away under its heading. */
+.contents { width: 100%; max-width: 48rem; min-width: 0; }
+.contents th, .contents td { padding: 0.35rem 0.75rem 0.35rem 0; }
+.contents tr > :first-child { padding-left: 0.5rem; }
+.contents thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+.contents thead th + th { width: 8rem; }
+.contents tbody th { font-weight: normal; overflow-wrap: anywhere; }
+.contents tbody th .small { display: block; }
+.contents .group > *, .left-out .group > * { background: var(--panel); border-bottom-color: var(--line); vertical-align: middle; }
+.contents .group summary { font-weight: 600; }
+.contents .group summary .small { display: inline; font-weight: normal; }
+.contents .group button { padding-inline: 0; margin-right: 0.75rem; }
+.contents tbody:has(details:not([open])) > tr:not(.group) { display: none; }
+.contents [data-row]:has([value="out"]:checked) > th { color: var(--muted); }
+.contents [data-private]:has([value="in"]:checked) > * { background: var(--mid-bg); }
+.pick { display: flex; min-height: 1.75rem; align-items: center; cursor: pointer; }
+.pick input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+.allow { max-width: 48rem; margin: 0.75rem 0; padding: 0.5rem 0.75rem; border: 1px solid var(--mid); border-radius: 6px; }
+.allow ul { list-style: none; margin: 0.25rem 0 0.5rem; padding: 0; }
+.allow li { display: inline; overflow-wrap: anywhere; }
+.allow li:not([hidden]) ~ li:not([hidden])::before { content: "; "; }
 
 .covers fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 10rem), 1fr)); gap: 0.75rem; }
 .cover { display: block; padding: 0.4rem; border: 2px solid transparent; border-radius: 8px; cursor: pointer; }
@@ -345,6 +370,21 @@ td.long { min-width: 8rem; overflow-wrap: anywhere; } /* a name or a reason: bre
 .cover:has(:checked) { border-color: var(--accent); background: var(--panel); font-weight: 600; }
 .cover img, .own-picture { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 4px; background: var(--soft); }
 .own-picture { max-width: 16rem; }
+
+/* What a release left out. Each cell has a small button that copies it. */
+.left-out { min-width: 48rem; }
+.left-out th, .left-out td { position: relative; overflow-wrap: anywhere; }
+.left-out tr:not(.group) > * { padding-right: 2.25rem; }
+.left-out tr > :first-child { padding-left: 0.5rem; }
+.left-out tbody th { font-weight: 600; width: 22%; }
+.left-out .place { font-family: var(--mono); font-size: 0.85em; }
+.left-out .quiet { display: flex; padding-inline: 0; }
+.copy { position: absolute; top: 0.35rem; right: 0.5rem; width: 1.5rem; min-height: 1.5rem; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.copy::before, .copy::after { content: ""; position: absolute; width: 0.6rem; height: 0.75rem; border: 1.5px solid currentColor; border-radius: 2px; background: var(--bg); }
+.copy::before { left: 0.3rem; top: 0.25rem; }
+.copy::after { left: 0.55rem; top: 0.45rem; }
+.copy:hover { color: var(--fg); }
+
 .problem ul { margin: 0.25rem 0; padding-left: 1.25rem; }
 .problem a { color: inherit; }
 .finished { margin-top: 1.5rem; padding-top: 0.25rem; border-top: 1px solid var(--line); scroll-margin-bottom: 7rem; }
@@ -412,6 +452,9 @@ dialog h2 { margin-top: 0; }
   .rating legend { float: none; width: auto; }
   .panel { padding-inline: 0.75rem; }
   .switch { font-size: 0.9rem; }  /* both switches on one line */
+  .contents thead th { white-space: normal; }
+  .contents thead th + th { width: 4.25rem; }
+  .contents th, .contents td { padding-right: 0.5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

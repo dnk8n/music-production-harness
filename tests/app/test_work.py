@@ -20,7 +20,7 @@ from mph.app.jobs import NOT_SAID, About, Ending, Jobs, Step, Waiting
 from mph.proc import Result
 from tests.fakes import FakeRunner
 
-TAKE = ("BM-DEMO-02", "renoise")
+TAKE = (renders.RENDER, "BM-DEMO-02", "renoise")
 RENDER = renders.key(*TAKE)
 RELEASE = ("release", "BM-DEMOT-05")
 STEP = Step(("bench", "render", "BM-DEMO-02", "--variant", "renoise"), "Rendering")

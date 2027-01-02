@@ -17,8 +17,8 @@ A melodic voice can pin a recording of one note, and plays its tune on it
 A take Dean passed keeps the sounds he heard when it renders again (REQ-BEN-15).
 A clip voice plays exactly the recording it pins, at the tempo the catalogue
 measured, and nothing else (spec/components/tracks.md, REQ-TRK-02). A stem
-plays at the tempo measured for the recording it was separated from, and
-has its licence (REQ-TRK-05).
+plays at the tempo measured for the recording it was separated from, and any
+sound mph made has the licence of the file it came from (REQ-TRK-05).
 """
 
 from __future__ import annotations
@@ -155,20 +155,26 @@ def synth_for(voice: Voice, reason: str) -> Choice:
 
 
 def licence_of(conn: sqlite3.Connection, digest: str) -> str:
-    """A sound's licence, as a render records it: its download's or its folder's, or
-    for a stem, its recording's (REQ-TRK-05). Booth's Sound page says it too."""
-    row = conn.execute("SELECT licence FROM download WHERE asset_hash = ?", (digest,)).fetchone()
+    """A sound's licence, as a render records it."""
+    return licensed(conn, digest)[0]
+
+
+def licensed(conn: sqlite3.Connection, digest: str) -> tuple[str, str]:
+    """A sound's licence, and which sound it is the licence of: its own when it was fetched
+    or is in a folder, and for one that mph made, that of what it was made from, back to
+    the file it came from (REQ-TRK-05)."""
+    row = (
+        conn.execute("SELECT licence FROM download WHERE asset_hash = ?", (digest,)).fetchone()
+        or conn.execute(
+            "SELECT s.licence FROM source_file f JOIN source s ON s.id = f.source_id "
+            "WHERE f.asset_hash = ? ORDER BY s.licence LIMIT 1",
+            (digest,),
+        ).fetchone()
+    )
     if row:
-        return str(row[0])
-    row = conn.execute(
-        "SELECT s.licence FROM source_file f JOIN source s ON s.id = f.source_id "
-        "WHERE f.asset_hash = ? ORDER BY s.licence LIMIT 1",
-        (digest,),
-    ).fetchone()
-    if row:
-        return str(row[0])
-    recording = _separated_from(conn, digest)
-    return licence_of(conn, recording) if recording else "unknown"
+        return str(row[0]), digest
+    made_from = provenance.lineage_tree(conn, digest).inputs
+    return licensed(conn, made_from[0].digest) if made_from else ("unknown", digest)
 
 
 def tonal(path: Path, start: float = 0.0) -> bool:

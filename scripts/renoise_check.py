@@ -53,7 +53,11 @@ tool, then, in one Renoise that mph starts:
    fails the job otherwise). The voice must sound like a sine, at the pitch
    its notes say, and render the same twice after a warm-up, as a take
    renders;
-7. B is opened the same way, and Renoise is asked to quit.
+7. the song of a take in Booth's demo, which mph writes itself, with no
+   Renoise to vouch for it (REQ-APP-25), is opened like A. Renoise must stay
+   open, and the copy that a seventh job keeps must have the same notes and
+   sounds;
+8. B is opened the same way, and Renoise is asked to quit.
 
 P, Q and R start with a lead-in, a bar of nothing, as every song with a
 plug-in does (REQ-REN-13): Surge XT loses the notes that start in a render's
@@ -71,20 +75,25 @@ back. Sources, renders and the catalogue aren't touched.
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import re
 import shutil
 import sys
 import tempfile
+import zipfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import numpy as np
+import soundfile
 
-from mph import config, proc
+from mph import config, proc, xrns
+from mph.app import demo
 from mph.bench import audio, checks, render, sampling, score
 from mph.config import Config
 from mph.proc import Runner
@@ -321,6 +330,20 @@ def song(folder: Path, sample: Path, name: str) -> dict[str, luadata.Data]:
             {"file": str(folder / f"{name} solo.wav"), "solo": 1},
         ],
     }
+
+
+def in_song(path: Path) -> tuple[list[tuple[str | None, ...]], list[bytes]]:
+    """A song's notes, and its sounds as they play, whatever kind of file they are in."""
+    with zipfile.ZipFile(path) as opened:
+        whole = ElementTree.fromstring(opened.read(xrns.TEXT))  # noqa: S314 - mph's or Renoise's
+        files = [opened.read(name) for name in sorted(opened.namelist()) if name != xrns.TEXT]
+    says = ("Note", "Instrument", "Volume")
+    notes = [
+        (str(n), line.get("index"), *(line.findtext(f"NoteColumns/NoteColumn/{x}") for x in says))
+        for n, track in enumerate(whole.iterfind("PatternPool/Patterns/Pattern/Tracks/*"))
+        for line in track.iterfind("Lines/Line")
+    ]
+    return notes, [soundfile.read(io.BytesIO(file), dtype="int16")[0].tobytes() for file in files]
 
 
 def mixed_song(folder: Path, sample: Path) -> dict[str, luadata.Data]:
@@ -1225,6 +1248,7 @@ class Check:
         print(f"job 2: kept A as {copy.name}, then built, rendered and saved C")
         self.mixer(folder, sample)
         self.plugins(folder)
+        self.demo(folder, sample)
         self.open(folder / "B.xrns")
         print("opened B")
         self.quit()
@@ -1312,6 +1336,19 @@ class Check:
         print(
             f"{SURGE} played the recipe at its notes' pitch: the type first, the knob after it kept"
         )
+
+    def demo(self, folder: Path, sample: Path) -> None:
+        made = demo.make(folder / "demo")
+        opened = folder / "demo.xrns"
+        shutil.copyfile(min(made.lib.renders.rglob("*.xrns")), opened)
+        self.open(opened)
+        if not bridge.running(self.runner):
+            raise CheckFailed("Renoise went away when it opened the demo's song: it crashed")
+        self.job("renoise-check-7", [song(folder, sample, "D")])
+        kept = [kept.copy for kept in self.session.kept if kept.song.name == opened.name]
+        if not kept or in_song(kept[0]) != in_song(opened):
+            raise CheckFailed("Renoise didn't read the demo's song as mph wrote it")
+        print("job 7: opened the demo's song, and its copy has the same notes and sounds")
 
     def quit(self) -> None:
         self.asked_to_quit = True

@@ -125,7 +125,9 @@ otherwise every new thread waits for it
   more; both in under 20 seconds). `uv run playwright install-deps webkit` installs
   WebKit's libraries, and Firefox's player needs a sound card, or one that
   plays to nobody: `apt-get install pulseaudio`, then
-  `pulseaudio -D --exit-idle-time=-1`.
+  `pulseaudio -D --exit-idle-time=-1`, again after each restart of the
+  machine. When Firefox says that a sound "could not be decoded", it found no
+  such server: name its socket (`ls /tmp/pulse-*/native`) in `PULSE_SERVER`.
 - Firefox gives a page a `focus` event of its own as it opens, while the page
   is still loading, and Booth looks again on focus (REQ-UX-03). So a test that
   holds a request Booth makes by itself routes it before `page.goto`: routed
@@ -146,9 +148,10 @@ otherwise every new thread waits for it
   here for real: `uv run mph bench render BM-ID --engine supercollider`.
   With no config it uses built-in defaults and a data folder under
   `$HOME/Library/Application Support/mph`; point `HOME` at your scratchpad to
-  keep it there. That is a trial, the master alone (REQ-BEN-26): a block takes
-  under a minute and a whole track of 5 to 8 minutes 2 to 3. With `--stems`, which
-  runs every check, a block takes 1 to 2 minutes and a whole track 5 or more. If
+  keep it there. That is a trial, the master alone (REQ-BEN-26), and `mph deliver`
+  hands it over as it is: a block takes under a minute and a whole track of 5 to 8
+  minutes 2 to 3. With `--stems`, which renders each voice and runs every check, a
+  block takes 1 to 2 minutes and a whole track 5 or more. If
   one takes far longer, `uv run --with py-spy py-spy dump --pid
   PID` shows where: per-hit work on a whole stem is the usual cause (the
   choke check took 17 minutes of a whole track until it cut before mixing

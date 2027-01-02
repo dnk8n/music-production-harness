@@ -85,18 +85,21 @@ for a take rendered in full, its part in the take (its stem), with why mph
 chose that sound and the level it plays at. A part keeps the playhead too, so
 you can hear the bass of one take against the bass of another.
 
-A trial has no parts to play, only its master: add `--stems` to its render to
-hear them (REQ-BEN-26). A button whose sound isn't on disk any more is off, and
-says the command that makes it again: usually a forced render, since mph keeps
-only the newest render of each take.
+A trial has no parts to play, only its master (REQ-BEN-26). **Render stems**
+makes them, there and then: the page says how far it is, you can go on listening
+and rating meanwhile, and the parts' buttons come on when it is done. When the
+take has changed since they were made, the button says **Render stems again**. On
+the command line, add `--stems` to its render. A button whose sound isn't on disk
+any more is off, and says the command that makes it again: usually a forced
+render, since mph keeps only the newest render of each take.
 
 A take whose audio was pruned, or that was never rendered, has **Render**:
-it renders the take's master, as its page shows for the terminal. Renders wait
-in one line with the rest of Booth's long work, one at a time; the take shows
-its place, with **Take off** while it waits, then how the render goes, and the
-header of every view says what runs. When it is done the take plays, with no
-reload. **Play** on a pruned take renders it first and plays it when it is
-ready (REQ-UX-08).
+it renders the take's master, as its page shows for the terminal. Renders,
+those of stems too, wait in one line with the rest of Booth's long work, one at
+a time; the take shows its place, with **Take off** while it waits, then how
+the render goes, and the header of every view says what runs. When it is done
+the take plays, with no reload. **Play** on a pruned take renders it first and
+plays it when it is ready (REQ-UX-08).
 
 ## 5. Rate a take
 

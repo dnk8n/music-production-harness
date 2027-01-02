@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from mph.bench import score
+from mph.brief.backgrounds import BACKGROUNDS
 from mph.catalogue.licences import CLEAR
 from mph.parts import registry, scores, write
 from mph.parts.registry import PartError
@@ -175,6 +176,28 @@ BROKEN = [
         "needs its licence (such as cc0) and its credit",
     ),
     (
+        "sound/place/x",
+        {
+            "kind": "sound",
+            "role": "place",
+            "made": "me",
+            "lasts": 90,
+            "body": {"sound": {"synth": "mph_weather"}},
+        },
+        "lasts is how many seconds long a sound's recording is, and this has none",
+    ),
+    (
+        "sound/place/x",
+        {
+            "kind": "sound",
+            "role": "place",
+            "made": "me",
+            "lasts": 0,
+            "body": {"sound": {"hash": "ab" * 32, "why": "rain"}},
+        },
+        "lasts must be above 0",
+    ),
+    (
         "pattern/kick/x",
         {
             "kind": "pattern",
@@ -248,6 +271,7 @@ role = "break"
 made = "written by hand for the tests"
 licence = "cc-by"
 credit = "A break by somebody, https://freesound.org/s/7/"
+lasts = 10.6
 
 [body.sound]
 role = "break"
@@ -265,6 +289,7 @@ why = "a live kit"
     assert write.text(part).count("credit = ") == 1
     again = registry.parse(part.id, tomllib.loads(write.text(part)))
     assert (again.licence, again.credit, again.body) == (part.licence, part.credit, part.body)
+    assert again.lasts == part.lasts == 10.6
     # A break that says its own tempo is one a score chops.
     assert scores.score_of(part).voice("break").slices == (1, 2, 3, 4, 5, 6, 7, 8)
 
@@ -328,6 +353,16 @@ def test_every_recording_among_the_repos_parts_is_free_and_credited() -> None:
         assert part.licence in CLEAR and source == "freesound", part.id
         page = part.credit.rpartition(" ")[2]  # /s/ID/, or /people/NAME/sounds/ID/
         assert page.startswith("https://freesound.org/") and page.endswith(f"/{remote_id}/"), page
+
+
+@pytest.mark.req("REQ-ASM-22")
+def test_every_recording_of_a_background_says_how_long_it_is() -> None:
+    """So that a pattern can go on in it from stroke to stroke."""
+    found = [p for p in registry.discover().of("sound") if p.role in BACKGROUNDS]
+    recorded = [p for p in found if "hash" in p.body["sound"]]
+    assert len(recorded) >= 5
+    for part in recorded:
+        assert part.lasts > part.body["sound"]["start"] + part.body["seconds"], part.id
 
 
 @pytest.mark.req("REQ-PRT-02")

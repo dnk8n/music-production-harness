@@ -14,7 +14,8 @@ stands in before one that was only a trial.
 A mix's automation, and the knobs of a synth that it turns, count the bars of
 its own track. In a track with that form, at its own length or shorter, they
 move as they did there; in any other they move with the track's sections
-(``follow.py``).
+(``follow.py``). A background that plays all the way through grows instead
+(``backgrounds.py``).
 
 The brief's knobs go in last (REQ-ASM-13): on the strips, the sends and the
 master, in the sections they are for. Only a bassline waits after them, in each bar
@@ -33,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from mph.bench import mix as mixing
-from mph.brief import choose, drops, figures, harmony, knobs, together
+from mph.brief import backgrounds, choose, drops, figures, harmony, knobs, together
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
 from mph.brief.follow import Moves
@@ -107,7 +108,11 @@ def mix_into(
     tables, strips = track["voices"], _strips(work, mix, voices)
     synths = {v.name: _on_voice(tables, v, strips[v.role].table, moves) for v in voices}
     thrown = {v.name: _thrown(tables, v.name, body.get("sends", {})) for v in voices}
+    as_written = moves is not None and moves.as_written
+    grows = backgrounds.grown(tables, voices, sections, as_written=as_written)
     turned = knobs.on_voices(tables, work, voices, list(body.get("sends", {})))
+    if backgrounds.ringing_out(tables, voices, sections):
+        track["tail_s"] = backgrounds.tail_s(track["bpm"])
     waits = drops.alone(tables, voices, sections)
     if sends := _sends(body.get("sends", {}), tables, moves):
         track["sends"] = sends
@@ -117,7 +122,7 @@ def mix_into(
     track["master"] = _master(work, _over_all(body.get("master", {}), moves))
     return Mixed(
         turned=knobs.on_mix(track, work, sections),
-        moves=_read(body, moves, voices, sends),
+        moves=_read(body, moves, voices, sends, grows),
         voices=tuple(
             replace(
                 v,
@@ -127,6 +132,7 @@ def mix_into(
                     *v.fitted,
                     *synths[v.name],
                     *thrown[v.name],
+                    *([grows[v.name]] if v.name in grows else ()),
                     *_turned("its strip", turned.get(v.name, ())),
                     *([waits[v.name]] if v.name in waits else ()),
                 ),
@@ -177,18 +183,20 @@ def _read(
     moves: Moves | None,
     voices: Sequence[Voice],
     sends: Mapping[str, Any],
+    grows: Collection[str],
 ) -> tuple[str, ...]:
-    """How the mix's automation was read, unless it is as it was written."""
+    """How the mix's automation was read, unless it is as it was written, but for what
+    moves of a background that ``grows`` instead."""
     if moves is None or moves.as_written:
         return ()
     tables = [(v.name, _strip(body, v.role)) for v in voices]
     tables += [(name, body["sends"][name]) for name in sends]
     tables += [("the master", body.get("master", {}))]
-    moving = [
-        f"{name}'s {' and '.join(controls)}"
-        for name, table in tables
-        if (controls := (*table.get("automate", {}), *table.get("knobs", {})))
-    ]
+    moving = []
+    for name, table in tables:
+        controls = (*table.get("automate", {}), *table.get("knobs", {}))
+        others = [c for c in controls if name not in grows or c not in backgrounds.GROWS]
+        moving += [f"{name}'s {' and '.join(others)}"] if others else []
     return (moves.said(moving),) if moving else ()
 
 

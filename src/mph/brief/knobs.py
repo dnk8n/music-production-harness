@@ -101,7 +101,7 @@ def on_voice(table: Mapping[str, Any], role: str, asked_of: Turns) -> Set:
     found = Set(dict(table))
     has = controls(table, role)
     struck = bool(table.get("sound", {}).get("hash")) and not table["sound"].get("root")
-    params, lanes = dict(found.table.get("params", {})), dict[str, Any]()
+    params, lanes = dict(found.table.get("params", {})), dict(found.table.get("knobs", {}))
     for name in asked_of.names:
         if name in FIELDS:
             knob = asked_of.over(name, float(found.table.get(name, 0.0)))

@@ -68,6 +68,7 @@ from mph.bench import (
     variety,
 )
 from mph.bench.score import (
+    START,
     Event,
     Kind,
     Mastering,
@@ -337,6 +338,18 @@ def releases(score: Score, plan: sc.Plan) -> dict[str, float]:
     }
 
 
+def fresh(plan: sc.Plan) -> tuple[str, ...]:
+    """The voices that mph's rain plays, each stroke of which is another (REQ-BEN-30)."""
+    return tuple(c.voice for c in plan.choices if c.synthdef == kit.WEATHER)
+
+
+def comparable(found: Sequence[Event], fresh: Sequence[str]) -> list[Event]:
+    """What a template can be held against (REQ-BEN-01): every hit and note, but of a
+    voice whose every stroke is another only the first, which its template is."""
+    first = {name: next((e for e in found if e.voice == name), None) for name in fresh}
+    return [e for e in found if e.voice not in first or e is first[e.voice]]
+
+
 def furthest(voice: Voice) -> dict[str, float]:
     """The highest value each of a voice's knobs turns to (REQ-BEN-24)."""
     return {lane.target: max(value for _, value in lane.points) for lane in voice.knobs}
@@ -497,11 +510,13 @@ def measure(
     rate: int,
     as_scored: bool = True,
     releases: Mapping[str, float] | None = None,
+    fresh: Sequence[str] = (),
     by_chance: Sequence[str] = (),
     plugged: Sequence[str] = (),
 ) -> list[checks.Check]:
     """The checks on a take's stems. ``releases`` has each melodic voice's
-    release in seconds, for what counts as a legato note (REQ-BEN-01).
+    release in seconds, for what counts as a legato note (REQ-BEN-01), and
+    ``fresh`` names the voices whose every stroke is another (REQ-BEN-30).
     ``by_chance`` names the voices whose plug-in plays by chance: their notes
     start anywhere in their cycle, so no template fits them to the sample,
     and they aren't timed (REQ-REN-15). ``plugged`` names every voice that
@@ -509,7 +524,7 @@ def measure(
     (REQ-REN-13)."""
     matches, peaks = _matched(
         score,
-        found,
+        comparable(found, fresh),
         stems=stems,
         reference=reference,
         templates=templates,
@@ -672,7 +687,7 @@ def _render_supercollider(
     if not stems:
         return Rendered(master=_trial(runner, tools, setup), tools=made_by, files=code())
     parts, dry, master, again = _passes(runner, tools, setup)
-    templates = template_events(score, found, releases(score, plan))
+    templates = template_events(score, comparable(found, fresh(plan)), releases(score, plan))
     return Rendered(
         master=master,
         again=again,
@@ -1055,7 +1070,7 @@ def cut_clips(setup: Setup) -> dict[str, list[Path]]:
     score, folder = setup.score, setup.folder / "work" / "clips"
     found: dict[str, list[Path]] = {}
     for voice in (v for v in score.voices if v.clips):
-        rate = setup.plan.clip_rates[voice.name]
+        rate = setup.plan.rates[voice.name]
         found[voice.name] = []
         for n, clip in enumerate(voice.clips, start=1):
             first = round(clip_start_s(score, voice, clip) * rate)
@@ -1617,8 +1632,12 @@ def synth_oneshots(runner: Runner, tools: sc.Tools, plan: sc.Plan, folder: Path)
     if not synths:
         return {}
     hits = oneshot_hits(score, synths)
-    # a note longer than the room is rendered whole: a horn swells for seconds
-    tail = max(ONESHOT_S, *(h.length_s for h in hits))
+    # a note longer than the room is rendered whole, since a horn swells for seconds, and
+    # so is rain, which lasts as long as it says
+    rains = [
+        plan.settings(n)["length"] for n, c in enumerate(plan.choices) if c.synthdef == kit.WEATHER
+    ]
+    tail = max(ONESHOT_S, *(h.length_s for h in hits), *rains)
     solo = replace(plan, score=replace(template_score(score, hits), tail_s=tail), gains=())
     rendered, _ = audio.read(sc.render(runner, tools, solo, hits, folder / "work" / "sounds.wav"))
     stems = audio.split(rendered, [v.name for v in score.voices])
@@ -1633,15 +1652,23 @@ def synth_oneshots(runner: Runner, tools: sc.Tools, plan: sc.Plan, folder: Path)
 def _starts_at(choice: kit.Choice) -> int:
     """The frame of its recording that a sound starts from, which has to be one of
     its own (REQ-BEN-16)."""
-    start = round(choice.params.get("start", 0.0)) if choice.is_sample else 0
+    start = round(choice.params.get(START, 0.0)) if choice.is_sample else 0
     if start:
-        rate, frames = audio.info(Path(choice.path))
-        if start >= frames:
-            raise sc.RenderError(
-                f"{choice.voice} starts {start / rate:.2f} s into its recording, which is only "
-                f"{frames / rate:.2f} s long"
-            )
+        rate, _ = audio.info(Path(choice.path))
+        _inside(choice, start / rate)
     return start
+
+
+def _inside(choice: kit.Choice, start_s: float) -> int:
+    """The rate of a recording that a sound starts so many seconds into, if it is that
+    long."""
+    rate, frames = audio.info(Path(choice.path))
+    if round(start_s * rate) >= frames:
+        raise sc.RenderError(
+            f"{choice.voice} starts {start_s:.2f} s into its recording, which is only "
+            f"{frames / rate:.2f} s long"
+        )
+    return rate
 
 
 def _sound_file(choice: kit.Choice, folder: Path) -> Path:
@@ -1700,12 +1727,22 @@ def clip_rates(score: Score, choices: Sequence[kit.Choice]) -> dict[str, int]:
     return found
 
 
+def start_rates(score: Score, choices: Sequence[kit.Choice]) -> dict[str, int]:
+    """The rate of each recording that hits start in different places of (REQ-BEN-24),
+    all of them inside it."""
+    return {
+        voice.name: _inside(choice, furthest(voice)[START])
+        for voice, choice in zip(score.voices, choices, strict=True)
+        if START in furthest(voice) and choice.is_sample
+    }
+
+
 def clip_checks(setup: Setup, stems: Mapping[str, audio.Audio]) -> list[checks.Check]:
     """Each cue against the recording itself, near its start and its end: where
     it lines up, and how far the stem cancels against it (REQ-TRK-02)."""
     found: list[checks.Check] = []
     for voice in (v for v in setup.score.voices if v.clips):
-        native, stem = setup.plan.clip_rates[voice.name], stems[voice.name]
+        native, stem = setup.plan.rates[voice.name], stems[voice.name]
         heard = []
         for play in (p for p in plays(setup.score) if p.voice == voice.name):
             heard += _cue_heard(setup, voice, play, stem, native)
@@ -1955,7 +1992,7 @@ def prepare(
         slices,
         slice_rate,
         break_rate,
-        clip_rates=clip_rates(score, choices),
+        rates={**clip_rates(score, choices), **start_rates(score, choices)},
     )
     staging = renders_dir(cfg) / score.id / "staging"
     oneshots = synth_oneshots(runner, tools, plan, staging) if tools else {}
@@ -2000,6 +2037,7 @@ def _part_checks(setup: Setup, rendered: Rendered, variant: Variant) -> list[che
         rate=setup.rate,
         as_scored=variant.as_scored,
         releases={**releases(score, setup.plan), **rendered.releases},
+        fresh=fresh(setup.plan),
         by_chance=rendered.chance,
         plugged=tuple(rendered.sounds),
     )

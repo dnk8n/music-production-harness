@@ -30,7 +30,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from mph.bench import audio
-from mph.bench.score import MAX_CHORD, Score, Sound, Voice, midi, recorded
+from mph.bench.score import MAX_CHORD, START, Score, Sound, Voice, midi, recorded
 from mph.catalogue import provenance, search
 from mph.catalogue.licences import CLEAR
 
@@ -466,14 +466,22 @@ def _fallback(voice: Voice, conn: sqlite3.Connection | None) -> Choice:
 
 def voiced(score: Score, choices: Sequence[Choice]) -> Score:
     """The score as its sounds here play it: where it pins a recording of a chord that
-    isn't here, each note is that chord on the synth in its place (REQ-BEN-25)."""
+    isn't here, each note is that chord on the synth in its place (REQ-BEN-25), and where
+    in a recording each hit starts says nothing of another sound (REQ-BEN-24)."""
     voices = tuple(
-        replace(voice, chord=_stacked(voice.chord, voice.sound.chord))
-        if voice.sound.chord and not choice.is_sample
-        else voice
+        _without_its_recording(voice, choice)
         for voice, choice in zip(score.voices, choices, strict=True)
     )
     return replace(score, voices=voices)
+
+
+def _without_its_recording(voice: Voice, choice: Choice) -> Voice:
+    """A voice as another sound plays it in its recording's place."""
+    if voice.sound.chord and not choice.is_sample:
+        voice = replace(voice, chord=_stacked(voice.chord, voice.sound.chord))
+    if choice.stands_in:
+        voice = replace(voice, knobs=tuple(k for k in voice.knobs if k.target != START))
+    return voice
 
 
 def _stacked(shape: tuple[int, ...], held: tuple[int, ...]) -> tuple[int, ...]:

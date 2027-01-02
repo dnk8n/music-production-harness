@@ -1,5 +1,5 @@
 """Fitting parts to their slots and each other (spec/components/briefs.md:
-REQ-ASM-09, REQ-ASM-10)."""
+REQ-ASM-09, REQ-ASM-10, REQ-ASM-22)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from mph.brief import fit
+from mph.brief.assembly import Voice
 from tests.brief import samples
 from tests.brief.samples import (
     EIGHTHS,
@@ -123,27 +124,38 @@ def test_the_time_between_two_strokes_goes_round_the_patterns_end() -> None:
     assert fit.between_strokes({"grid": silent}) == fit.between_strokes({}) == math.inf
 
 
+@pytest.mark.req("REQ-ASM-22")
+def test_a_grid_of_one_stroke_can_be_struck_twice_as_often() -> None:
+    silent = " ".join(["."] * 16)
+    stroke = f". . . . X{silent[9:]}"
+    last = {"grid": " | ".join([silent, silent, silent, stroke]), "humanise": 0.1}
+    assert fit.strokes(last) == [3.25]
+    assert fit.twice_as_often(last) == {"grid": f"{silent} | {stroke}", "humanise": 0.1}
+    assert fit.twice_as_often({"grid": f"{stroke} | {silent}"}) == {"grid": stroke}
+    for other in (stroke, f"{stroke} | {stroke}", f"{stroke} | {silent} | {silent}"):
+        assert fit.twice_as_often({"grid": other}) is None
+    assert fit.twice_as_often({"pulse": 8}) is None
+
+
 @pytest.mark.req("REQ-ASM-09")
-def test_rain_is_gone_when_its_pattern_strikes_it_again() -> None:
-    """Rain of 30 seconds, made for 16 bars, under a pattern of 8 at 125 bpm."""
+def test_rain_lasts_until_its_patterns_next_stroke_has_come_in() -> None:
+    """A pattern of 8 bars at 125 bpm, and a stroke that takes three seconds to go."""
     silent = " ".join(["."] * 16)
     air = grid("place", "eight", " | ".join([f"X{silent[1:]}", *[silent] * 7]), bpm=125.0)
-    rain = sound("place", "rain", "mph_weather", body={"params": {"length": 30}}, bpm=125.0)
-    asked: dict[str, Any] = {"form": ["groove 32: kick place"], "bpm": 125}
-    parts = samples.groove()
-    found = samples.assembled(registry_of(*parts, air, rain), **asked)
-    place = next(v for v in found.voices if v.role == "place")
-    assert place.table["params"] == {"length": 15.3}  # eight bars are 15.36 seconds
-    assert "15.3 seconds long, to be gone when it is struck again" in place.fitted
-    assert rain.body["params"] == {"length": 30}  # the part is as it was
-    short = replace(rain, body={**rain.body, "params": {"length": 12}})
-    for own, lasts in ((short, {"length": 12}), (sound("place", "air", "mph_weather"), {})):
-        kept = samples.assembled(registry_of(*parts, air, own), **asked)
-        assert next(v for v in kept.voices if v.role == "place").table.get("params", {}) == lasts
-    turned = samples.assembled(
-        registry_of(*parts, air, rain), **asked, knobs={"place": {"length": 20}}
-    )  # what the brief asks for goes in last
-    assert next(v for v in turned.voices if v.role == "place").table["params"]["length"] == 20
+    asked: dict[str, Any] = {"form": ["groove 32: kick place", "end 8: kick"], "bpm": 125}
+
+    def rain(knobs: dict[str, float] | None = None, **params: float) -> Voice:
+        own = sound("place", "rain", "mph_weather", body={"params": params}, bpm=125.0)
+        parts = registry_of(*samples.groove(), air, own)
+        found = samples.assembled(parts, **asked, **({"knobs": {"place": knobs}} if knobs else {}))
+        assert own.body["params"] == params  # the part is as it was
+        return next(v for v in found.voices if v.role == "place")
+
+    for voice in (rain(), rain(length=30), rain(length=12)):  # whatever its sound says
+        assert voice.table["params"] == {"length": 18.4}  # eight bars are 15.36 seconds
+        assert "18.4 seconds long, until the next has come in over it" in " ".join(voice.fitted)
+    assert rain(release=1, heavy=0.2).table["params"]["length"] == 16.4
+    assert rain({"length": 20}).table["params"]["length"] == 20  # what the brief asks goes last
 
 
 # --- swing -------------------------------------------------------------------------------

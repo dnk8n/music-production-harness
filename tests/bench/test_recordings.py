@@ -347,6 +347,87 @@ def test_a_struck_recording_can_play_at_a_speed_of_its_own(
     assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
 
 
+def bed(digest: str, starts: str, more: str = "") -> score.Score:
+    """A bed of rain struck four times a bar, each time from where the knob says."""
+    return score.load_text(
+        f"{SHOUT}{more}knobs = {{ start = {starts} }}\n"
+        f'sound = {{ role = "place", hash = "{digest}", why = "rain", start = 0.5 }}\n'
+    )
+
+
+@pytest.mark.req("REQ-BEN-24")
+@pytest.mark.req("REQ-ASM-22")
+def test_each_hit_of_a_recording_can_start_somewhere_else_in_it(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """So a bed of rain goes on from stroke to stroke, and never says the same again."""
+    rain = add_sample(conn, tmp_path / "lib", "Rain.wav", [], seconds=2.0)
+    loaded = bed(rain, "[[1, 0.1], [2, 1.3]]")
+    choices = kit.choose(loaded, conn, tmp_path / "data")
+    assert choices[0].params["start"] == RATE // 2  # the sound's own, which the knob replaces
+    setup, *_ = render.prepare(cfg_for(tmp_path), runner(), loaded, choices, "supercollider")
+    strokes = [args_of(m) for m in started(sc.build(setup.plan, setup.found), "mph_play1")]
+    assert [s["start"] for s in strokes] == [4410.0, 17640.0, 30870.0, 44100.0]  # its frames
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    outcome = render.run("BM-SHOUT", cfg_for(tmp_path), runner(), conn, engine="supercollider")
+    assert [m for m in outcome.report["measurements"] if not m["passed"]] == []  # type: ignore[attr-defined]
+    # None of them past its end, which is said before anything renders.
+    late = bed(rain, "[[1, 0.1], [2, 2.5]]")
+    with pytest.raises(sc.RenderError, match=r"word starts 2.50 s into .* which is only 2.00 s"):
+        render.prepare(cfg_for(tmp_path), runner(), late, choices, "supercollider")
+
+
+@pytest.mark.req("REQ-BEN-24")
+def test_two_strokes_in_one_place_of_a_recording_are_in_step() -> None:
+    """Four digits of 61.83517 s would be 5 ms off, and two such strokes filter each other."""
+    loaded = bed(GONE, "[[1, 61.83517], [2, 61.83517]]")
+    assert {dict(e.knobs)["start"] for e in score.events(loaded)} == {61.83517}
+
+
+@pytest.mark.req("REQ-BEN-24")
+def test_where_a_recording_starts_says_nothing_of_another_sound(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    add_sample(conn, tmp_path / "lib", "Another street.wav", [("role", "place")], seconds=0.5)
+    loaded = bed(GONE, "[[1, 0.1], [2, 90]]")
+    for library, sound in ((conn, "mph_play1"), (None, "mph_weather")):
+        choices = kit.choose(loaded, library, tmp_path / "data")
+        assert (choices[0].synthdef, choices[0].stands_in) == (sound, True)
+        setup, *_ = render.prepare(cfg_for(tmp_path), runner(), loaded, choices, "supercollider")
+        strokes = [args_of(m) for m in started(sc.build(setup.plan, setup.found), sound)]
+        assert len(strokes) == 4 and {s.get("start", 0.0) for s in strokes} == {0.0}
+
+
+@pytest.mark.req("REQ-BEN-24")
+def test_a_note_on_a_recording_has_no_knob_for_where_it_starts(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    note = add_sample(conn, tmp_path / "lib", "Sansula.wav", [], freq=523.25)
+    turned = TUNE.replace("params", "knobs = { start = [[1, 0], [2, 0.1]] }\nparams")
+    pin = f'role = "kalimba", hash = "{note}", why = "one soft note", root = "C5"'
+    loaded = score.load_text(f"{turned}sound = {{ {pin} }}\n")
+    with pytest.raises(sc.RenderError, match="kalimba turns start, and mph_sampler1 has no such"):
+        sc.check_knobs(loaded, kit.choose(loaded, conn, tmp_path / "data"))
+
+
+@pytest.mark.req("REQ-BEN-30")
+@pytest.mark.req("REQ-BEN-05")
+def test_mphs_rain_fades_out_after_its_seconds_as_the_recording_it_stands_in_for(
+    tmp_path: Path,
+) -> None:
+    fades = "seconds = 0.5\nparams = { attack = 0.25, release = 0.3 }\n"
+    loaded = bed(GONE, "[[1, 0.1], [2, 90]]", fades)
+    choices = kit.choose(loaded, None, tmp_path)
+    plan = sc.Plan(kit.voiced(loaded, choices), choices, 48000, tmp_path / "defs")
+    bundles = sc.build(plan, score.events(plan.score))
+    strokes = [args_of(m) for m in started(bundles, "mph_weather")]
+    assert {(s["length"], s["attack"], s["release"]) for s in strokes} == {(0.8, 0.25, 0.3)}
+    # So nothing else ends it, as its gate ends any other synth's hit then (REQ-BEN-24).
+    assert not [m for b in bundles for m in b.messages if m.args[1:] == ("gate", 0)]
+    # And each stroke is other rain, the same each time it renders (REQ-AUD-05).
+    assert [s["seed"] for s in strokes] == [1, 1001, 2001, 3001]
+
+
 @pytest.mark.req("REQ-BEN-16")
 def test_another_file_of_the_same_sound_plays_before_any_search(
     conn: sqlite3.Connection, tmp_path: Path

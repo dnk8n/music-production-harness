@@ -50,7 +50,9 @@ score's own chance (REQ-BEN-20) and its humanised velocities are drawn from its
 seed, so they repeat too.
 
 A synth's noise repeats wherever it plays: each hit and each note seeds a random
-generator that no other sound uses until it has died away.
+generator that no other sound uses until it has died away. Rain has another seed at
+every stroke (REQ-BEN-30), by how many of its voice's came before it, so it repeats from
+render to render and not within one.
 
 A voice whose sound plays by chance that can't be seeded (a plug-in that
 seeds its randomness from the clock, say, REQ-REN-15) may still be used when it is the

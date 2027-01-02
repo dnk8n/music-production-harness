@@ -71,6 +71,7 @@ RANGES: dict[str, tuple[float, float, str]] = {
     "drive": (0.0, MAX_DRIVE_DB, f"0 to {MAX_DRIVE_DB:g} dB"),
     "rate": (0.02, 10.0, "0.02 to 10 sweeps a second"),
     "sweep_ms": (0.1, 20.0, "0.1 to 20 ms"),
+    "start": (0.0, math.inf, "0 s to the end of its recording"),
 }
 
 

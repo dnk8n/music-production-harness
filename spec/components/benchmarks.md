@@ -36,7 +36,8 @@ matched: the note before covers its start, and a steady pitch looks the
 same one period later. A line's first note, and every note after a rest,
 is. Nor is a hit of a recording that fades in for a quarter of a second or more
 (its `attack`) while the voice's hit before it still plays, as a bed of rain that
-crosses into itself does: the first of them is. Any other hit that is struck while the
+crosses into itself does: the first of them is. Of mph's own rain only the first
+stroke is, since each is other rain (REQ-BEN-30). Any other hit that is struck while the
 one before may still ring is looked for twice, with that ring taken out of the stem,
 which mph knows from the sound alone, and as the stem is, for a voice whose hits cut
 each other: the closer match counts. A plug-in voice that plays by
@@ -865,8 +866,10 @@ the synth hasn't got is an error that lists those it has, unless the synth is
 standing in for a recording that isn't here, which turns the ones it can. A
 note's pitch, its level and what else mph sets on every note are no knobs. A
 sample that is struck has its player's: `dur` (how many seconds of it play),
-`rate` (how fast), `attack` and `release`. A break's slices and a song's clips
-have none.
+`rate` (how fast), `attack`, `release`, and `start` (how many seconds into the
+recording a hit starts, in the place of its sound's own). A break's slices and a
+song's clips have none, and where another sound plays in a recording's place, `start`
+says nothing of it.
 
 A struck sample's voice can also set `rate`, `attack` and `release` once, in
 its `params`: a loop recorded at another tempo is on the beat at the track's
@@ -892,7 +895,11 @@ Only SuperCollider turns knobs so far, so such a score has no `renoise` take.
   never turns: Acid clave plays a saxophone, a conga and a shaker that were
   each recorded at their own tempo (2026-12-23). Its electric piano's stabs last
   0.28 s, and for someone without the recording mph's own rang for 1.2 s, one
-  chord over the next, until a synth kept to `seconds` too (2026-12-23).
+  chord over the next, until a synth kept to `seconds` too (2026-12-23). With `start`
+  a pattern can go through a recording and not say the same again at every stroke
+  (REQ-ASM-22). Its values keep six decimals, where other knobs keep four digits: two
+  strokes that overlap in one place of a recording have to be in step, or they filter
+  each other (2027-01-02).
 - **Verify:** test (with the real SuperCollider: a 303 with every knob turning
   passes every check), listen
 
@@ -1089,6 +1096,30 @@ whole phrase of drums has none of it. It is reported, not judged.
   eight as chance plays it, and a style made of repetition, such as Detroit techno, needs
   fewer than jungle.
 - **Verify:** test
+
+### REQ-BEN-30: Rain
+`mph_weather` is rain, for a `place` whose recording isn't here (REQ-BEN-05) or for a
+sound that asks for it. It is made of what rain is made of: the hush of all the drops
+too far off to tell apart, and over it those close by, each a tick of its own pitch and
+strength, a different few on each side. Its controls are
+- `heavy`: how hard it rains, from a few drops over a thin hush (0) to a downpour (1),
+  whose hush is deeper and whose drops run into one another;
+- `length`: how many seconds a stroke of it lasts, from its first drop to its last. Where
+  the voice has `seconds`, it fades out after them as a recording would;
+- `attack` and `release`: its two fades. While one stroke goes and the next comes, the
+  two are as loud as either.
+
+Every stroke of it is other rain than the one before, and the same each time the score
+renders (REQ-AUD-05). In Renoise a synth's hit is one sample, so there each stroke is
+the same.
+- **Why:** what mph had was a hiss with next to no drops in it. In every octave its peaks
+  were those of plain noise, and its top was 8 to 15 dB too strong, where a recording of
+  light rain on a street has single drops that stand out the more, the higher one listens.
+  And each stroke was the one before it again: "too predictable in its intervals" (Dean,
+  2027-01-01, on Hands in the fog). The measurements are in
+  docs/research/rain-and-backgrounds.md.
+- **Verify:** test (with the real SuperCollider: no stroke is the one before it again, and
+  where two overlap nothing dips or swells), listen
 
 ## Drum patterns
 

@@ -196,6 +196,8 @@ gives:
   from (`from`, REQ-BEN-16), which must have both: the licence as the
   catalogue writes it (`cc0`, `cc-by`), and the recording's name, who made it
   and its page;
+- `lasts`, for a recording: how many seconds of it there are, which a background
+  goes on in from stroke to stroke (REQ-ASM-22);
 - `form`, for a mix whose automation moves and that came with no form: the id
   of the form part its bars are counted in (REQ-ASM-15);
 - `follows`, for a pattern whose notes are another role's line: that role, and how
@@ -595,9 +597,8 @@ one:
 - **Drums that ring:** a conga or a tom that mph synthesises is tuned to the
   nearest note of the key's own chord, unless its sound says how it is tuned
   (`tune`, in semitones).
-- **Weather:** mph's rain lasts the time its sound says (`length`, in seconds),
-  whatever plays next. Where the pattern strikes it again sooner, it is shorter, to
-  be gone by then.
+- **Weather:** each stroke of mph's rain (REQ-BEN-30) lasts until the pattern's next
+  has come in over it, whatever its sound says (`length`), so it never stops.
 - **Hats:** one that mph synthesises plays at a hat's level (REQ-BEN-09), the
   closed one as `hat` and the open one as `hat_open`, unless its sound names a
   role itself. A track that already had it keeps it as loud as it was
@@ -624,9 +625,10 @@ one:
   recordings of a piano's, minor and major, and a major one under another track's
   minor pattern would have played it in the wrong key (2027-01-01). And with Acid clave rated 5
   stars, two blends drew its pattern of eight bars for a rain of 30 seconds, whose
-  second stroke came in 13% too loud over the end of the first (2026-12-27). A track's
-  swing was that of the patterns its seed drew, so a brief for Jersey garage gave
-  anything from 53% to 60%, where the style's own makers say 58 to 63 and up to 65
+  second stroke came in 13% too loud over the end of the first (2026-12-27). Cut short
+  to be gone by then, it left a hole every eight bars, which Dean heard (REQ-ASM-22). A
+  track's swing was that of the patterns its seed drew, so a brief for Jersey garage
+  gave anything from 53% to 60%, where the style's own makers say 58 to 63 and up to 65
   (docs/research/forms-and-lines.md), and swing is, in Dean's words, part of "what makes
   the Jersey Shuffle interesting" (2027-01-01).
 - **Verify:** test
@@ -808,6 +810,9 @@ which of them nobody there plays:
   eight steps or more of an ordinary bar (the median of theirs, since they may rest where
   a phrase turns, REQ-ASM-21), or a played loop of one.
 
+A background that grows through its track (REQ-ASM-22) is none of them: it can hardly be
+heard there.
+
 It says so after the gaps (REQ-ASM-05), with what would fill it, and assembles
 the track all the same. Where the form leaves the top to hats and a ride, with no
 shaker or tambourine, a closed hat is drawn for it: one that plays on fewer than eight
@@ -844,6 +849,9 @@ track moves as a section of the mix's own track did:
   takes the level next to the silence.
 - **A synth's knobs** (REQ-BEN-24) that a mix holds for a role turn the same way,
   for a voice that plays the synth they were turned on.
+
+A background that plays all the way through doesn't move with the sections. It grows
+(REQ-ASM-22).
 
 The brief's own knobs go in last (REQ-ASM-13): they say what a knob does in their
 sections, and in the others it goes on as the mix moves it. With no form to read
@@ -997,6 +1005,46 @@ The other bars play as they were written, and a phrase starts with its section
   follows one (REQ-ASM-11).
 - **Verify:** test (in the first tracks of every style, and of every two blended, no beat
   plays one bar more than three times in a row), listen
+
+### REQ-ASM-22: A background grows through its track
+Rain, a crowd, birds or the crackle of a record (the roles `place`, `crackle` and `far`)
+is the air a track is in, not a part that comes in. One that plays in every section of
+its track:
+- **never stops, and never says the same again.** Each stroke of its pattern comes in as
+  the last one goes, and is another: mph's own rain is other rain at every stroke
+  (REQ-BEN-30), and a stroke of a recording goes on in it where the last one left off,
+  and from another place once it is over. Its part says how much of it there is (`lasts`,
+  REQ-PRT-01), and one that doesn't say plays as its part has it. A pattern that waits for
+  longer than its recording lasts is struck twice as often, until it doesn't.
+- **grows, by its strip.** Its level goes evenly from -34 dB at the first bar, where
+  nobody can make it out, to -24 dB at the track's midpoint, where it can just be heard,
+  and from there to +4 dB at the end, where it is heavy. Its low-pass opens as evenly from
+  1 kHz to 16 kHz, or to where the mix has it if that is lower.
+- **outlasts the last beat:** it stays as loud for one bar more, and is gone in the next.
+
+So the level its mix gives it doesn't count, nor do the moves the mix makes of its level
+and its low-pass. Its high-pass, its width and its sends do. A mix that moves either over
+the bars of its own form keeps to that in a track with that form (REQ-ASM-15), since that
+is how it was rated. The brief's knobs still go in last (REQ-ASM-13): `level` and
+`lowpass` say what the strip does instead, and `gain_db` turns all of it up or down.
+
+A background that comes and goes marks a scene, as Acid clave's rain does, and plays as
+its mix has it. So does one that a track opens on alone, which is there to be heard.
+- **Why:** Dean gave Hands in the fog 2 stars for its rain (2027-01-01): "The rain is too
+  intense and comes in too predictably in a constant pattern. It would be more interesting
+  if it started out light in the track, hardly noticeable until the midpoint of the track,
+  and then heavy at the end." And of its first block: "With foley like this background rain
+  it is better to start at an (only just) inaudible level and slowly build suspense by
+  increasing in domination. Half way point it should be only just discernable. Play with
+  frequency filters or other effects in an equally gradual manner." Its rain had been
+  loudest in the first 32 bars, where only hands play: a fifth of all that was heard there,
+  and the same 14 seconds of it came back every 15 with a hole between. The numbers are
+  from a model of what a listener can make out (docs/research/rain-and-backgrounds.md),
+  eight bars at a time. One line fits tracks as unlike as Hands in the fog, a dub techno
+  and a West African one: in each the rain is at or under the level at which it can be
+  heard for the first 80 bars of about 200, a few dB over it in the quiet section around
+  the midpoint, and half of what is heard in the last eight bars.
+- **Verify:** test, measure (`scripts/heard.py`), listen
 
 ## Later in #79
 

@@ -72,6 +72,7 @@ def _head(part: Part) -> dict[str, Any]:
         (bool(part.made), "made", part.made),
         (bool(part.licence), "licence", part.licence),
         (bool(part.credit), "credit", part.credit),
+        (part.lasts > 0, "lasts", part.lasts),
         (bool(part.form), "form", part.form),
         (part.follows is not None, "follows", part.follows.to_dict() if part.follows else {}),
     ]

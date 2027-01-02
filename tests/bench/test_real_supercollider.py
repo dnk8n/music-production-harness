@@ -6,6 +6,7 @@ CI skips these: unit tests never touch real apps (REQ-ENG-03, REQ-ENG-06).
 
 from __future__ import annotations
 
+import itertools
 import math
 import shutil
 from collections.abc import Sequence
@@ -15,6 +16,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+import soundfile
 
 from mph.bench import audio, bundle, kit, levels, limiter, projects, render, sc, scmix, score
 from mph.bench import mastering as stages
@@ -1110,6 +1112,75 @@ def test_a_track_can_open_on_the_rain_alone(
     measured = {m["name"]: m for m in outcome.report["measurements"]}  # type: ignore[attr-defined]
     assert measured["lead-in before the first sound (ms)"]["passed"]
     assert measured["lead-in before the first sound (ms)"]["value"] < 2
+
+
+RAINING = f"""
+id = "BM-BED-00"
+bpm = 120
+bars = 16
+[voices.hat]
+grid = "x . . . x . . . x . . . x . . ."
+sound = {{ role = "hat" }}
+[voices.place]
+grid = "x{" ." * 15} | .{" ." * 15}"
+"""  # a stroke every 4 s
+
+
+def _bed(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rules: str
+) -> audio.Audio:
+    """The stem of a bed under a hat, from a take that passes every check."""
+    loaded = score.load_text(f"{RAINING}{rules}")
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    connection = db.connect(tmp_path / "data" / db.FILENAME)
+    try:
+        outcome = render.run(loaded.id, cfg_for(tmp_path, rate=RATE), real, connection)
+    finally:
+        connection.close()
+    measured = cast("dict[str, Any]", outcome.report)["measurements"]
+    assert [m for m in measured if not m["passed"]] == []
+    return audio.read(outcome.folder / "stems" / "place.wav")[0]
+
+
+@pytest.mark.req("REQ-BEN-30")
+@pytest.mark.req("REQ-BEN-01")
+def test_rain_goes_on_evenly_and_never_says_the_same_again(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fades = "params = { length = 6, attack = 2, release = 2, heavy = 0.8 }\n"
+    stem = _bed(real, tmp_path, monkeypatch, f'{fades}sound = {{ role = "place" }}\n')
+    strokes = [stem[n * 4 * RATE : (n + 1) * 4 * RATE] for n in range(1, 8)]
+    for one, next_one in itertools.pairwise(audio.mono(s)[2 * RATE :] for s in strokes):
+        assert abs(np.corrcoef(one, next_one)[0, 1]) < 0.05  # two strokes, each by itself
+    both = np.mean([np.mean(np.square(s[: 2 * RATE])) for s in strokes])  # one goes, one comes
+    alone = np.mean([np.mean(np.square(s[2 * RATE :])) for s in strokes])
+    # Straight fades would dip by 1.8 dB there, and rain as loud as before swell by 3.
+    assert 10 * math.log10(both / alone) == pytest.approx(0, abs=0.5)
+
+
+@pytest.mark.req("REQ-ASM-22")
+@pytest.mark.req("REQ-BEN-24")
+def test_strokes_that_go_on_in_a_recording_play_it_as_if_without_a_stop(
+    real: SubprocessRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connection = db.connect(tmp_path / "data" / db.FILENAME)
+    try:
+        street = add_sample(connection, tmp_path / "lib", "A street.wav", [], seconds=1.0)
+    finally:
+        connection.close()
+    recording = np.random.default_rng(1).uniform(-0.3, 0.3, 40 * RATE)
+    soundfile.write(str(tmp_path / "lib" / "A street.wav"), recording, RATE, subtype="PCM_24")
+    stem = _bed(
+        real, tmp_path, monkeypatch,
+        "seconds = 4\nparams = { attack = 1, release = 1 }\n"
+        "knobs = { start = [[1, 3], [17, 35]] }\n"  # as many seconds further in as went by
+        f'sound = {{ role = "place", hash = "{street}", why = "rain", start = 3 }}\n',
+    )  # fmt: skip
+    heard = audio.mono(stem)[RATE : 31 * RATE]  # once the first stroke has come up
+    played = recording[4 * RATE : 34 * RATE]
+    gain = float(np.dot(heard, played) / np.dot(played, played))
+    apart = float(np.sqrt(np.mean(np.square(heard - gain * played)) / np.mean(np.square(heard))))
+    assert 20 * math.log10(apart) < -100  # -150 on 2027-01-02
 
 
 # --- a take's code (REQ-BEN-23) -------------------------------------------------------------

@@ -373,6 +373,26 @@ def test_a_bed_that_fades_in_under_itself_is_timed_by_its_first_hit() -> None:
 
 
 @pytest.mark.req("REQ-BEN-01")
+@pytest.mark.req("REQ-BEN-30")
+def test_of_mphs_rain_only_the_first_stroke_is_held_against_a_template(tmp_path: Path) -> None:
+    """Each stroke is other rain, whether it comes in over the last one or after a rest."""
+    bed = score.load_text(
+        'id = "X"\nbpm = 120\nbars = 3\n[voices.hat]\ngrid = "x . . . . . . . x . . . . . . ."\n'
+        'sound = { role = "hat" }\n[voices.rain]\ngrid = "X' + " ." * 15 + '"\n'
+        'sound = { role = "place" }\nparams = { length = 1, attack = 0.1, release = 0.1 }\n'
+        "knobs = { heavy = [[1, 0.9], [4, 0.1]] }\n"
+    )
+    plan = sc.Plan(bed, kit.choose(bed, None, tmp_path), 48000, tmp_path / "defs")
+    assert render.fresh(plan) == ("rain",)
+    found = render.comparable(score.events(bed), render.fresh(plan))
+    assert [e.time_s for e in found if e.voice == "rain"] == [0.0]
+    assert len([e for e in found if e.voice == "hat"]) == 6  # every hat is the one before it
+    # So the template is of that stroke, which the knob's other settings would come before.
+    (stroke,) = [t for t in render.template_events(bed, found) if t.voice == "rain"]
+    assert (stroke.time_s, dict(stroke.knobs)) == (0.0, {"heavy": 0.9})
+
+
+@pytest.mark.req("REQ-BEN-01")
 def test_a_template_holds_a_long_note_only_briefly() -> None:
     # A pad held for a bar would still be ringing out when the next template starts.
     held = score.load_text(

@@ -109,6 +109,7 @@ PART_KEYS = frozenset(
         "key",
         "licence",
         "credit",
+        "lasts",
         "form",
         "follows",
     }
@@ -179,6 +180,7 @@ class Part:
     key: str = ""  # the key a pattern was written in, such as "C minor", if it says one
     licence: str = ""  # a recording's, as the catalogue writes it: cc0, cc-by (REQ-CAT-07)
     credit: str = ""  # and its name, who made it and where it is from
+    lasts: float = 0.0  # and how many seconds of it there are, if it says (REQ-ASM-22)
     form: str = ""  # a mix's: the form its automation was written over, if it names one
     follows: Follows | None = None  # a pattern's: the line it plays, if that is another role's
 
@@ -323,6 +325,7 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
         key=_key(raw),
         licence=licence,
         credit=credit,
+        lasts=_lasts(body, raw),
         form=_form(kind, raw),
         follows=_follows(kind, role, body, raw),
     )
@@ -485,6 +488,14 @@ def _key(raw: Mapping[str, Any]) -> str:
     if key and not KEY.fullmatch(key):
         raise PartError('key is one such as "A minor" or "F# major"')
     return key
+
+
+def _lasts(body: Mapping[str, Any], raw: Mapping[str, Any]) -> float:
+    if "lasts" not in raw:
+        return 0.0
+    if not body.get("sound", {}).get("hash"):
+        raise PartError("lasts is how many seconds long a sound's recording is, and this has none")
+    return _number(raw["lasts"], "lasts", above=0)
 
 
 def _form(kind: str, raw: Mapping[str, Any]) -> str:

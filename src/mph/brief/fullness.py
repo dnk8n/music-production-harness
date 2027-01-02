@@ -3,7 +3,8 @@
 A beat by itself leaves the room empty between its hits, however good it is. What
 fills it is a floor under it, something held in the middle and something fine on
 top, which several voices may share. ``thin`` looks for the three in the section
-where the most voices play, and says which of them nobody there plays.
+where the most voices play, and says which of them nobody there plays. A background
+that grows through the track (REQ-ASM-22) can hardly be heard there, so it fills nothing.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from statistics import median
 from typing import Any
 
 from mph.bench.score import HOLD, STEPS, VELOCITY, bars_of
-from mph.brief import figures, harmony
+from mph.brief import backgrounds, figures, harmony
 from mph.brief.assembly import Voice
 from mph.brief.forms import Section
 
@@ -38,7 +39,8 @@ def thin(voices: Sequence[Voice], sections: Sequence[Section], bpm: float) -> tu
     counts = [sum(n in voice.sections for voice in voices) for n in range(len(sections))]
     fullest = counts.index(max(counts))
     here = sections[fullest]
-    playing = [v for v in voices if fullest in v.sections]
+    faint = backgrounds.throughout(sections)
+    playing = [v for v in voices if fullest in v.sections and v.role not in faint]
     has = {part for v in playing for part in _gives(v, bpm)}
     has |= {"top"} if moving(v.table for v in playing if v.role in TOPS) >= 1 else set()
     where = f"{here.name} (bars {here.first} to {here.last}), its fullest section"

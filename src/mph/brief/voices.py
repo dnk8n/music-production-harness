@@ -1,5 +1,6 @@
 """The voices of an assembled track (spec/components/briefs.md: REQ-ASM-01,
-REQ-ASM-03, REQ-ASM-05, REQ-ASM-09, REQ-ASM-10, REQ-ASM-12, REQ-ASM-19).
+REQ-ASM-03, REQ-ASM-05, REQ-ASM-09, REQ-ASM-10, REQ-ASM-12, REQ-ASM-19,
+REQ-ASM-22).
 
 ``slots`` chooses a pattern and a sound for each role each section names
 (``choose.py``), a feel for a pattern that was only programmed (``feel.py``),
@@ -11,21 +12,21 @@ score, fitted to their sections (``fit.py``) and to the track's key
 A role plays one voice through the track. A section that pins its own part,
 asks for its own tags or holds its own knobs has a voice of its own for that
 role, and so has a section that starts partway through a repeat of a
-pattern of several bars, whose rows turn to start with it. A role whose knobs
+pattern of several bars, whose rows turn to start with it, unless it is a background
+that plays on through them all (``backgrounds.py``). A role whose knobs
 turn anywhere plays one voice, which turns through its sections (``knobs.py``).
 """
 
 from __future__ import annotations
 
-import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from mph.bench import kit
-from mph.bench.score import BEATS
 from mph.brief import (
+    backgrounds,
     choose,
     doubles,
     feel,
@@ -60,7 +61,7 @@ class Slot:
     """What one role plays in one section."""
 
     section: int
-    first: int  # the section's first bar
+    first: int  # the bar its pattern starts on: the section's first, unless it plays on
     role: str
     pattern: Choice
     sound: Choice | None  # None: mph's own synth stands in
@@ -71,15 +72,20 @@ class Slot:
     rhythm: lines.Rhythm | None = None  # the drum's figure a line plays its notes in
     turned: bool = False  # its role's knobs turn in some section
     lead: Slot | None = None  # what the role whose line it follows plays, if it plays that
+    lasts: float = 0.0  # seconds of its recording, for a background that goes on in it
 
     @property
     def same(self) -> tuple[Any, ...]:
         """Slots with the same of these play one voice."""
+        return (*self.plays, self.turn)
+
+    @property
+    def plays(self) -> tuple[Any, ...]:
+        """Who plays what, and how, whichever bar of its pattern it starts with."""
         sound, line = self.sound.part.id if self.sound else "", self.line
         rhythm = line.rhythm.said if line.rhythm else ""
         apart = tuple(k for k in self.knobs if not self.turned or k[0] in knobs.FIELDS)
-        notes = (line.pattern.part.id, rhythm, self.turn)
-        return (self.role, self.pattern.part.id, sound, apart, *notes)
+        return (self.role, self.pattern.part.id, sound, apart, line.pattern.part.id, rhythm)
 
     @property
     def line(self) -> Slot:
@@ -98,7 +104,7 @@ class Slot:
 
     @property
     def turn(self) -> int:
-        """The bars it turns by, to start on the section's first bar."""
+        """The bars it turns by, to start on its first bar."""
         return (self.first - 1) % fit.repeats_every(self.body)
 
 
@@ -119,7 +125,26 @@ def slots(work: Work, sections: Sequence[Section]) -> list[Slot]:
         )
         for slot in kept
     ]
-    return [replace(slot, lead=_lead(slot, playing)) for slot in playing]
+    led = [replace(slot, lead=_lead(slot, playing)) for slot in playing]
+    return _played_on(led, backgrounds.throughout(sections))
+
+
+def _played_on(every: Sequence[Slot], backdrops: Collection[str]) -> list[Slot]:
+    """The slots with each background that plays all the way through struck as its
+    pattern comes round, and not afresh in every section (REQ-ASM-22)."""
+    found: list[Slot] = []
+    before: dict[str, Slot] = {}  # what each such role played last
+    for slot in every:
+        if slot.role not in backdrops:
+            found.append(slot)
+            continue
+        last = before.get(slot.role)
+        on = last is not None and last.plays == slot.plays
+        first = last.first if last is not None and on else slot.first
+        lasts = slot.sound.part.lasts if slot.sound else 0.0
+        before[slot.role] = replace(slot, first=first, lasts=lasts)
+        found.append(before[slot.role])
+    return found
 
 
 def _slot(work: Work, index: int, section: Section, role: str) -> Slot | None:
@@ -328,7 +353,8 @@ def _voice(
         _in_its_pieces(table),
         _one_chord(table, slot.role),
         _tune(table, slot.role, keyed.key),
-        _gone_by_the_next(table, slot.role, bpm),
+        backgrounds.lasting(table, slot.role, bpm),
+        backgrounds.going_on(table, slot.lasts, bpm, turns.bars) if slot.lasts else "",
     )
     fitted += filter(None, said)
     own = knobs.on_voice(table, slot.role, turns)
@@ -390,19 +416,6 @@ def _tune(table: dict[str, Any], role: str, key: str | None) -> str:
     move, note = harmony.to_chord(hz, key)
     table["params"] = {**params, "tune": move}
     return f"tuned by {move:+g} of a semitone, to the {note} of {key}"
-
-
-def _gone_by_the_next(table: dict[str, Any], role: str, bpm: float) -> str:
-    """End mph's weather by the time its pattern strikes it again, where it would last
-    longer, and say so in words."""
-    if knobs.player(table, role) != kit.WEATHER:
-        return ""
-    between = fit.between_strokes(table) * BEATS * 60 / bpm
-    lasts = {**knobs.controls(table, role), **table.get("params", {})}["length"]
-    if between >= lasts:
-        return ""
-    table["params"] = {**table.get("params", {}), "length": math.floor(between * 10) / 10}
-    return f"{table['params']['length']:g} seconds long, to be gone when it is struck again"
 
 
 def _pattern(slot: Slot, keyed: Harmony) -> tuple[dict[str, Any], list[str]]:

@@ -49,13 +49,14 @@ import re
 import sqlite3
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence, Set
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from mph.bench import feedback, kit, levels, mix, projects, ratings, sc, score
 from mph.bench.ratings import PASS, Rating
 from mph.brief import fit, harmony, turnaround, turns
+from mph.brief.backgrounds import BACKGROUNDS
 from mph.brief.follow import LEVEL
 from mph.parts import assembled, write
 from mph.parts.registry import (
@@ -122,6 +123,7 @@ class Take:
     whole: bool  # a whole score, not an excerpt of a track
     origins: Mapping[str, Origin]  # of the recordings it played that were downloaded, by hash
     made: assembled.Made | None = None  # what `mph assemble` made it from, if it did
+    lasts: Mapping[str, float] = field(default_factory=dict)  # each recording's seconds, by hash
 
     @property
     def roles(self) -> assembled.Roles:
@@ -184,6 +186,7 @@ def _takes(
                 whole,
                 took,
                 made,
+                _lasts(conn, report),
             )
         )
     return found
@@ -223,6 +226,20 @@ def _origins(conn: sqlite3.Connection | None, report: Mapping[str, Any]) -> dict
         if row and score.SOURCE.fullmatch(source := f"{row[0]} {row[1]}"):
             found[digest] = Origin(source, str(row[2]), f"{row[3]} by {row[4]}, {row[5]}")
     return found
+
+
+def _lasts(conn: sqlite3.Connection | None, report: Mapping[str, Any]) -> dict[str, float]:
+    """How many seconds there are of each recording a take played."""
+    hashes = sorted({str(entry.get("hash", "")) for entry in report.get("kit", ())})
+    rows = (
+        conn.execute(
+            "SELECT hash, duration_s FROM asset WHERE hash IN (SELECT value FROM json_each(?))",
+            (json.dumps(hashes),),
+        )
+        if conn
+        else ()
+    )
+    return {str(digest): float(seconds) for digest, seconds in rows if seconds}
 
 
 def _track(benchmark: str) -> dict[str, Any]:
@@ -573,6 +590,8 @@ def _sound(take: Take, name: str, voice: Mapping[str, Any], common: Mapping[str,
     found = _part(SOUND, role, body, source=take.source(name), why=why, common=common)
     if origin is not None:
         found = replace(found, licence=origin.licence, credit=origin.credit)
+    if role in BACKGROUNDS and (seconds := take.lasts.get(digest)):  # so that it can go on
+        found = replace(found, lasts=math.floor(seconds * 10) / 10)  # in it (REQ-ASM-22)
     return replace(found, pitched=pitched)
 
 
@@ -580,7 +599,11 @@ def _held(take: Take, role: str, voice: Mapping[str, Any]) -> dict[str, Any]:
     """The voice with each knob its track turns (REQ-BEN-24) held at the middle of
     the values it had, as a mix's moves are (REQ-ASM-11)."""
     lanes = [mix.turned(name, raw, role) for name, raw in voice.get("knobs", {}).items()]
-    middle = {lane.target: round(lane.middle(int(take.raw["bars"])), 3) for lane in lanes}
+    middle = {
+        lane.target: round(lane.middle(int(take.raw["bars"])), 3)
+        for lane in lanes
+        if lane.target != score.START  # its sound says where the first hit starts
+    }
     seconds = middle.pop(kit.LENGTH, None)
     return {
         **voice,

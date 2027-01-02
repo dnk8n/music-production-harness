@@ -448,10 +448,11 @@ journey changes here first, and its test changes with it.
 - **Verify:** test
 
 ### REQ-UX-03: Compare takes
-1. A benchmark's page shows its title, id and what to hear; a tab for each
-   take (REQ-BEN-07), with its stars and standing, in as many rows as they
-   need; and one table of every take's measurements side by side, each with
-   its value, limit and pass or fail.
+1. A benchmark's page shows its title and id; its tempo and what to hear,
+   which are the chosen take's where that has its own (REQ-BEN-07); a tab for
+   each take, with its stars and standing, in as many rows as they need; and
+   one table of every take's measurements side by side, each with its value,
+   limit and pass or fail.
 2. Playing a take plays it from the top, at matched loudness (REQ-FBK-01).
 3. Choosing another take while one plays switches to it from the top, or at
    the same moment when "Keep the playhead" is on; the address names the
@@ -494,6 +495,8 @@ journey changes here first, and its test changes with it.
   a plug-in voice's hash names its Surge XT patch, which the catalogue
   doesn't have; "If there is no sound deactivate button and offer a command
   to re-render it, and when sound becomes available re-activate button".
+  Over BM-DRUM-09's jungle takes, which play at 165 BPM, the page said 130
+  and what to hear in the others (found 2027-01-02).
   A plain render skips a take that hasn't changed (REQ-BEN-14), so only a
   forced one makes its files again, and a forced render of a take that
   plays by chance replaces the performance it kept (REQ-RET-08). Dean,

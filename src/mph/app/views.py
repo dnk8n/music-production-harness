@@ -951,7 +951,8 @@ def benchmark_view(
 ) -> BenchmarkView | None:
     """``outcomes`` maps a form's key (a take, "all", or "renoise" for the
     Renoise button) to how Dean's last action there went; ``went`` how an idea
-    form went. ``mph.app.renders`` adds the buttons that render its take."""
+    form went. ``mph.app.renders`` adds the buttons that render its take. What to
+    hear and the tempo are the chosen take's, which can have its own (REQ-BEN-07)."""
     with lib.connect() as conn:
         found = feedback.benchmark(lib.renders, conn, benchmark_id)
         if found is None:
@@ -970,6 +971,7 @@ def benchmark_view(
     known = ideas.known([found])
     project_href_ = project_href(str(found["project_id"]))
     here = benchmark_href(str(found["id"]), chosen_name)
+    hear, bpm = ((chosen or {}).get(key) or found[key] for key in ("hear", "bpm"))
     variant_ideas = _of_kind(every_idea, ideas.VARIANT, str(found["id"]))
     return BenchmarkView(
         Frame(
@@ -979,8 +981,8 @@ def benchmark_view(
         ),
         str(found["id"]),
         str(found["title"]),
-        str(found["hear"]),
-        "" if found["bpm"] is None else number(found["bpm"]),
+        str(hear),
+        "" if bpm is None else number(bpm),
         str(found["project"]),
         project_href_,
         bool(found["in_checkout"]),

@@ -258,7 +258,9 @@ def test_bench_serve_opens_the_benchmarks_tab(
 @pytest.mark.parametrize("benchmark_id", specced())
 def test_the_page_shows_the_spec_description(benchmark_id: str) -> None:
     section = " ".join(spec_sections()[benchmark_id].split())
-    assert f"Hear: {score.load(benchmark_id).hear}" in section
+    loaded = score.load(benchmark_id)
+    for take in score.all_variants(loaded):  # one can have its own (REQ-BEN-07)
+        assert f"Hear: {score.told(loaded, take)['hear']}" in section
 
 
 @pytest.mark.req("REQ-REN-07")

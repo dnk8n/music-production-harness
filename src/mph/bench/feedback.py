@@ -155,9 +155,11 @@ def _listed(
     given = ratings.history(conn, benchmark_id)
     legacy = legacy_hashes(found)
     newest = newest_by_variant(found)
-    declared = [(v.name, v.title) for v in score.all_variants(loaded)] if loaded else []
-    takes = [_take(name, title, newest.get(name), given, legacy) for name, title in declared]
-    known = {name for name, _ in declared} | {score.LEGACY_MAIN}
+    declared = score.all_variants(loaded) if loaded else ()
+    takes = [_take(v.name, v.title, newest.get(v.name), given, legacy) for v in declared]
+    if loaded:
+        takes = [t | score.told(loaded, v) for t, v in zip(takes, declared, strict=True)]
+    known = {v.name for v in declared} | {score.LEGACY_MAIN}
     for name, made in sorted(newest.items()) if elsewhere else ():
         if name not in known:  # rendered from another branch's score
             title = str(made.get("variant_title") or name)
@@ -202,6 +204,8 @@ def _take(
     return {
         "name": name,
         "title": title,
+        "hear": "",  # its score says what, and its tempo: from another branch, its report
+        "bpm": made.get("bpm") if made else None,
         "in_checkout": True,
         "report": made,
         "saved_as": saved_name(made, ".zip") if made else None,  # its bundle (REQ-FBK-09)

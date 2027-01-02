@@ -100,6 +100,28 @@ def test_a_benchmark_has_a_tab_per_take_with_its_stars_and_standing(library: dem
 
 
 @pytest.mark.req("REQ-UX-03")
+@pytest.mark.req("REQ-BEN-07")
+def test_a_take_with_its_own_tempo_and_words_shows_those(library: demo.Demo) -> None:
+    """BM-DRUM-09's jungle takes play at 165 BPM, and their page said 130."""
+    mine = next(library.root.rglob("BM-DEMO-03.toml"))
+    slow = """
+        [variants.slow]
+        whole = true
+        bpm = 90
+        hear = "the rim on its own, slowly."
+        [variants.slow.voices.rim]
+        grid = "X . . . . . . . X . . . . . . ."
+        sound = { role = "rim" }
+        """
+    mine.write_text(mine.read_text("utf-8") + "\n" + slow, "utf-8")
+    pages = [bench(library, "BM-DEMO-03", take) for take in ("renoise", "slow")]
+    assert [(p.hear, p.bpm) for p in pages] == [
+        ("a rim shot that answers the kick, and nothing else.", "120"),
+        ("the rim on its own, slowly.", "90"),
+    ]
+
+
+@pytest.mark.req("REQ-UX-03")
 def test_every_takes_measurements_are_side_by_side(library: demo.Demo) -> None:
     table = bench(library, "BM-DEMO-01").measurements
     assert table.takes == ("renoise", "supercollider", "synth-kit")

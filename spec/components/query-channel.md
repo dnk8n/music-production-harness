@@ -30,7 +30,7 @@ Implementation: `src/mph/query/`.
 | `search_sounds` | The catalogue search (REQ-CAT-05): hard filters, then hits ranked by fit with their reasons and licence |
 | `sound` | Everything about one sound: files, tags, what the file says about itself (REQ-CAT-12), analysis, licence and download, lineage, stashes, renders that used it |
 | `benchmarks` | Every benchmark and its takes: rendered or not, which measurements failed, the rating that stands with its stars, status and feedback (REQ-QRY-10) |
-| `benchmark` | One benchmark: what to hear, its score file, each take's newest render in brief (kit, failed measurements, levels, commit), render history, ratings as given |
+| `benchmark` | One benchmark: what to hear, its score file, each take's newest render in brief (kit, failed measurements, levels, commit), its tempo and what to hear where they are its own (REQ-BEN-07), render history, ratings as given |
 | `report` | One render's full report: kit, levels, measurements, files, commit, and the ratings given on it |
 | `ratings` | Rating history across benchmarks, newest first, each as given |
 | `ideas` | Every idea Dean added on the page: open, built or dropped (REQ-FBK-08) |

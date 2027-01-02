@@ -609,7 +609,9 @@ def take_inputs(cfg: Config, score: Score, engine: str) -> str:
 def first_take(score: Score, home: Path, engine: str = "auto") -> Variant:
     """The first take that can render here, in the engine asked for if one was."""
     takes = [
-        v for v in all_variants(score) if not can_render(v, home, only=score.supercollider_only)
+        v
+        for v in all_variants(score)
+        if not can_render(v, home, only=variant_of(score, v.name)[0].supercollider_only)
     ]
     if engine != "auto":
         takes = [v for v in takes if v.engine == engine] or [v for v in takes if not v.engine]

@@ -217,6 +217,15 @@ recording's own tempo, and one without a mix can have one of its own:
 adds its own, so the same take can be made in each engine without writing
 it twice. A declared variant with no engine uses
 the engine REQ-BEN-10 picks.
+`whole = true` says that a take is written out whole: its tables are all it
+plays, with its own voices, swing, feel, chances, mix and sidechain, as a
+score's are. From the benchmark's score it has only what that is about, where
+it doesn't say so itself: the id, title, project, `hear`, tempo, bars, `seed`,
+`tail_s`, styles, tags and key. So the other takes can change and it stays as
+it was, and which engines can play it (REQ-BEN-10) follows from its own voices
+and mix. A take `like` one that is whole is whole too. A mistake in it is
+reported under the take's name. A track's takes share its sections, so a track
+has none.
 `mph bench render BM-...` renders every variant that has something new
 (REQ-BEN-14); one whose engine isn't installed here is skipped with a note,
 not counted as a failure. `--variant NAME` renders just that one, and fails
@@ -239,6 +248,13 @@ renders and ratings, and the query channel lists it as retired (REQ-QRY-09).
   same break at jungle's tempo, chopped and echoed the jungle way, so a take
   needs its own tempo, rows and mix. Each piece of software gets a take of
   it (#30), and the second take is the first one in another engine.
+  Dean gave those takes 5 stars, and BM-DRUM-09's three older ones 2: "Given
+  the Jungle results, I think we can do better with current capabilities"
+  (2027-01-01). Doing better gave the older three a drum machine's kick and
+  snare, hats and a swing. A take that says only what it changes changes with
+  all it doesn't say, so the jungle takes would have swung too. And a take of
+  the Jersey garage shuffle with what that beat lacked has seven voices, where
+  the takes Dean had rated have four (BM-DRUM-02).
 - **Verify:** test
 
 ### REQ-BEN-09: Kit sounds are level-matched

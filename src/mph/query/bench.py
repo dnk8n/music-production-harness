@@ -189,7 +189,7 @@ def benchmark(lib: Library, benchmark_id: str) -> Answer:
         "in_checkout": entry["in_checkout"],
         "hear": entry["hear"],
         "score_file": score.source(benchmark_id) if entry["in_checkout"] else None,
-        "takes": [_take(take) for take in entry["takes"]],
+        "takes": [_take(entry, take) for take in entry["takes"]],
         "renders": {"count": len(history), "newest": history[:RECENT]},
         "ratings": {"count": total, "newest": [_clip(r) for r in given]},
         "next": "report has a render's whole report.json; ratings has feedback in full",
@@ -202,7 +202,12 @@ def benchmark(lib: Library, benchmark_id: str) -> Answer:
     return answer
 
 
-def _take(take: Mapping[str, Any]) -> Answer:
+def _own(bench: Mapping[str, Any], take: Mapping[str, Any]) -> Answer:
+    """A take's tempo and what to hear in it, where they aren't the benchmark's (REQ-BEN-07)."""
+    return {k: take[k] for k in ("bpm", "hear") if take[k] and take[k] != bench[k]}
+
+
+def _take(bench: Mapping[str, Any], take: Mapping[str, Any]) -> Answer:
     """A take and its newest render in brief: what it used and what failed."""
     made = take["report"]
     newest = made and {
@@ -218,6 +223,7 @@ def _take(take: Mapping[str, Any]) -> Answer:
     return {
         "take": take["name"],
         "title": take["title"],
+        **_own(bench, take),
         "in_checkout": take["in_checkout"],
         "state": take["state"],
         "rating": _standing(take),
@@ -422,7 +428,7 @@ def _unresolved(bench: Mapping[str, Any]) -> Answer | None:
     takes = [t for t in bench["takes"] if t["state"] == ratings.UNRESOLVED]
     if not takes:
         return None
-    entries = [_open_take(t, bench["ratings"]) for t in takes]
+    entries = [{**_open_take(t, bench["ratings"]), **_own(bench, t)} for t in takes]
     entries.sort(key=lambda t: t["waiting_for"] != AGENT)
     return {
         "id": bench["id"],

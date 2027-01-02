@@ -87,17 +87,6 @@ from the thread".
 - An analysis that dies with `BrokenProcessPool` or a segmentation fault, in a worktree of
   a commit from before 2026-12-30, has a damaged install (REQ-CAT-04 says why). Run
   `find .venv -name '*.nb[ic]' -delete` in it: the next run compiles them again.
-- With rtk on the Mac, a Remote Control session in the checkout reads short
-  test, lint and `git status` output (REQ-PRC-09). Dean chose to try it in
-  cloud threads first (2026-12-26), so it waits until their numbers show it
-  helps; installing it changes the Mac, so it also waits for Dean's go-ahead,
-  typed or picked on a decision card: `brew install
-  rtk-ai/tap/rtk-oss`, the Apache-2.0 edition (not `brew install rtk`, which
-  adds the parts that send text to other models). `rtk telemetry status`
-  should say telemetry is off. Its history and the full output of failed
-  commands stay 30 to 90 days in `~/Library/Application Support/rtk`;
-  `rtk recall ID` prints a cut output in full, and `MPH_RTK=0` turns the
-  hook off (cloud-checks skill, docs/research/agent-output-tools.md).
 
 ## Rendering
 

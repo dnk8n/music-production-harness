@@ -22,7 +22,7 @@ where a page here and the spec differ, the spec wins.
 | [research/jungle-and-oldskool-tech-house.md](research/jungle-and-oldskool-tech-house.md) | how jungle producers chop, pitch, reverse, roll and echo a break, and what set oldskool tech house's drums apart (#49) |
 | [research/rave-production.md](research/rave-production.md) | how rave records were made, 1988 to 1994: the sub, the break as an instrument, stabs, hoovers, voices and form, with 43 sources, and what mph does with each (#49) |
 | [research/pre-daw-learning-platform.md](research/pre-daw-learning-platform.md) | Booth's north star, for later: how mph could become a pre-DAW that takes a person from zero to their own DAW, built from what it already has |
-| [research/agent-output-tools.md](research/agent-output-tools.md) | rtk and the tools like it, which shorten what commands print before an agent reads it: what rtk runs and sends, a trial on this repo's commands, and how it is set up here |
+| [research/agent-output-tools.md](research/agent-output-tools.md) | rtk and the tools like it, which shorten what commands print before an agent reads it: what rtk runs and sends, a trial on this repo's commands, and why it was taken out again |
 | [images/](images/) | the screenshots these pages show |
 
 ## Where everything is

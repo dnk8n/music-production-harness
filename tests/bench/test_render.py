@@ -6,7 +6,7 @@ import os
 import re
 import sqlite3
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -153,9 +153,19 @@ def test_a_role_with_no_synth_of_its_own_needs_a_sound(tmp_path: Path) -> None:
 # --- SuperCollider seam ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("fade_s", "passes"), [(0.005, True), (0.0072, True), (0.02, False)])
-def test_a_choke_may_fade_but_not_ring(fade_s: float, passes: bool) -> None:
-    """SuperCollider releases a choked hat in 5 ms, Renoise in about 7 ms (BM-DRUM-06)."""
+@pytest.mark.parametrize(
+    ("down_db", "passes"),
+    [
+        (lambda ms: -20 * np.log10(np.maximum(1 - ms / 5, 1e-9)), True),  # SuperCollider's
+        (lambda ms: 6 * ms, True),  # Renoise's
+        (lambda ms: 6 * ms / 2, False),  # one that rings on
+    ],
+)
+def test_a_choke_may_fade_but_not_ring(
+    down_db: Callable[[np.ndarray], np.ndarray], passes: bool
+) -> None:
+    """SuperCollider releases a choked hat in 5 ms, and Renoise takes 6 dB off it each
+    millisecond: up to 11 ms, for a hat that is near its peak (BM-DRUM-06)."""
     loaded, rate = score.load("BM-DRUM-06"), 48000
     found = score.events(loaded)
     ohh = np.zeros(round(loaded.length_s * rate))
@@ -164,9 +174,8 @@ def test_a_choke_may_fade_but_not_ring(fade_s: float, passes: bool) -> None:
         start = round(hit.time_s * rate)
         piece = ring[: len(ohh) - start].copy()
         cut = next(e.time_s for e in found if e.voice == "chh" and e.time_s > hit.time_s)
-        at, length = round((cut - hit.time_s) * rate), round(fade_s * rate)
-        piece[at : at + length] *= np.linspace(1.0, 0.0, length)[: len(piece[at : at + length])]
-        piece[at + length :] = 0.0
+        at = round((cut - hit.time_s) * rate)
+        piece[at:] *= 10 ** (-down_db(np.arange(len(piece) - at) / rate * 1000) / 20)
         ohh[start : start + len(piece)] = piece
     stems = {"ohh": ohh[:, None]}
     (check,) = checks.chokes(loaded, found, stems, {"ohh": float(np.abs(ohh).max())}, rate)

@@ -11,7 +11,9 @@ plays that clip's sample (REQ-TRK-02); the pitch change resamples the sound.
 A sampled synth (REQ-REN-09) plays the zone its note falls in, from the
 instrument the note names (accented, or for its syllable), transposed from
 the zone's own note; a glide plays on the note before it; a cut or note-off fades over the
-synth's release. A plug-in instrument (REQ-REN-13) is a fake Surge XT,
+synth's release. Any other sample fades OFF_DB_MS a millisecond after a note-off, as
+Renoise's do (measured 2027-01-02), so what follows a slice in its sample is heard if its
+end isn't marked; a new note stops it dead. A plug-in instrument (REQ-REN-13) is a fake Surge XT,
 whatever its patch: each note a decaying sine at its pitch, faded over
 PLUGIN_RELEASE_S after its note-off. A patch whose first oscillator isn't
 retriggered starts each note at a random point in its cycle, a new one in
@@ -55,6 +57,7 @@ GAINER = "Audio/Effects/Native/Gainer"
 PLUGIN_LEVEL = 0.25  # the fake Surge XT's peak at full velocity and unit volume
 PLUGIN_DECAY = 3.0  # per second
 PLUGIN_RELEASE_S = 0.3
+OFF_DB_MS, OFF_S = 6.0, 0.012  # how a sample fades after a note-off, until it is 72 dB down
 WAKE_S = 0.4  # a plug-in loses the notes that start this soon in a render (REQ-REN-13)
 # The fake Surge XT's own state, as Renoise frames an Audio Unit's: a property
 # list holding the patch under JUCE's key.
@@ -171,6 +174,7 @@ def _track(
     play = _player(track, rate, chance)
     release_s = PLUGIN_RELEASE_S if "plugin" in track else track.get("release", 0.0)
     release = round(float(release_s) * rate)
+    fade = 10 ** (-OFF_DB_MS * np.arange(round(OFF_S * rate)) / rate * 1000 / 20)
     out = np.zeros((frames, 2), np.float32)
     notes = [n for n in track["notes"] if "glide" not in n]  # a glide bends the note before it
     lead = _lead_in(song)
@@ -184,10 +188,10 @@ def _track(
         end = min(starts[n + 1] if n + 1 < len(starts) else frames, frames)
         sound = play(note) * (note["volume"] / FULL)
         held = max(0, end - start)
-        tail = (
-            sound[held : held + release]
-            * np.linspace(1, 0, release, endpoint=False)[:, None][: max(0, len(sound) - held)]
-        )
+        cut_off = n + 1 < len(notes) and notes[n + 1].get("off")
+        down = fade if cut_off and not release else np.linspace(1, 0, release, endpoint=False)
+        tail = sound[held : held + len(down)]
+        tail = tail * down[: len(tail), None]
         piece = np.concatenate([sound[:held], tail])[: frames - start]
         out[start : start + len(piece)] += piece
     return out

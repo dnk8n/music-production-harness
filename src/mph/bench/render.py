@@ -910,8 +910,9 @@ def renoise_tracks(
         copies, lengths = tuple[song_plan.Copy, ...](), tuple[float, ...]()
         if voice.chopped:
             semitones = 12 * math.log2(plan.slice_rate)
-            starts = tuple(sorted({s.start for s in plan.slices}))
-            numbers = tuple(starts.index(s.start) + 1 for s in plan.slices)
+        if voice.chopped and choice.is_sample:
+            rate, frames = audio.info(Path(choice.path))
+            starts, numbers = song_plan.slice_marks(_pieces(plan), rate, frames)
         if voice.chop and choice.is_sample:
             copies = chop_copies(setup, voice, Path(choice.path), semitones)
             lengths = tuple(s.frames / plan.break_rate / plan.slice_rate for s in plan.slices)
@@ -939,6 +940,11 @@ def renoise_tracks(
     return tracks
 
 
+def _pieces(plan: sc.Plan) -> list[tuple[int, int]]:
+    """Where each of a break's slices starts and ends, in its frames."""
+    return [(s.start, s.start + s.frames) for s in plan.slices]
+
+
 def chop_copies(
     setup: Setup, voice: Voice, sample: Path, semitones: float
 ) -> tuple[song_plan.Copy, ...]:
@@ -953,22 +959,26 @@ def chop_copies(
     )
     if not wanted:
         return ()
-    starts = tuple(sorted({s.start for s in plan.slices}))
-    bar = max(s.start + s.frames for s in plan.slices)
+    rate, frames = audio.info(sample)
+    pieces = _pieces(plan)
+    bar = max(end for _, end in pieces)
+    ahead = song_plan.slice_marks(pieces, rate, frames)
+    back = song_plan.slice_marks([(bar - end, bar - start) for start, end in pieces], rate, bar)
     backwards = ""
     if any(reverse for _, reverse in wanted):
         target = setup.folder / "work" / f"{voice.name} reversed{sample.suffix}"
         backwards = str(audio.reversed_copy(sample, bar, target))
-    ends = tuple(sorted({bar - (s.start + s.frames) for s in plan.slices}))
     copies = []
     for shift, reverse in wanted:
         words = [*(["reversed"] if reverse else []), *([f"{shift:+d}"] if shift else [])]
+        marks, numbers = back if reverse else ahead
         copies.append(
             song_plan.Copy(
                 name=" ".join([voice.name, *words]),
                 sample=backwards if reverse else str(sample),
                 semitones=semitones + shift,
-                slices=ends if reverse else starts,
+                slices=marks,
+                numbers=numbers,
                 shift=shift,
                 backwards=reverse,
             )

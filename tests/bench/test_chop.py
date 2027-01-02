@@ -64,6 +64,21 @@ params = {{ tune = -2 }}
 sound = {{ role = "break", hash = "{THINK}", bpm = 170, cuts = {CUTS}, why = "a test" }}
 """
 
+# Two of its snares, each with a gap after it in the recording, where its next hit is, and a
+# rest after it here: as they are, higher, and backwards.
+APART = f"""
+id = "BM-APART"
+title = "Pieces apart"
+bpm = 165
+bars = 1
+
+[voices.break]
+chop    = "1 . . . 2 . . . 1 . . . 2 . . ."
+pitch   = ". . . . . . . . +3 . . . . . . ."
+reverse = ". . . . . . . . . . . . R . . ."
+sound = {{ role = "break", hash = "{THINK}", bpm = 170, cuts = {CUTS[6::2]}, why = "a test" }}
+"""
+
 # A break in order, with a jungle take at its own tempo and mix, in Renoise and
 # (like it) in SuperCollider.
 JUNGLE = """
@@ -479,6 +494,7 @@ def _tracks(loaded: score.Score) -> list[song_plan.Track]:
             "/w/reversed.wav" if back else "/lib/break.wav",
             1.5 + shift,
             ends if back else starts,
+            tuple(range(8, 0, -1) if back else range(1, 9)),
             shift,
             back,
         )
@@ -538,13 +554,14 @@ def test_cuts_out_of_order_play_from_the_keys_renoise_gives_them(
     fake = FakeRenoise(bridge.jobs_dir(cfg))
     outcome = render.run(loaded.id, cfg, runner(), conn, home=home, clock=fake.clock())
     track = fake.performed[0]["songs"][0]["tracks"][0]
-    rate = 44100
-    assert track["slices"] == sorted(round(a * rate) for a, _ in CUTS)  # as they lie in the file
+    frames = [(round(a * 44100), round(a * 44100) + round((b - a) * 44100)) for a, b in CUTS]
+    marks = sorted([*(a for a, _ in frames), frames[7][1], frames[8][1]])  # as they lie in it
+    assert track["slices"] == marks  # where each starts, and the two that end in a gap end
     notes = [n for n in track["notes"] if not n.get("off")]
-    place = {n: 1 + sorted(CUTS).index(pair) for n, pair in enumerate(CUTS, start=1)}
+    place = {n: 1 + marks.index(a) for n, (a, _) in enumerate(frames, start=1)}
     played = [(e.slice, e.shift, e.backwards) for e in _break(loaded)]
     assert [n["slice"] for n in notes] == [
-        len(CUTS) + 1 - place[n] if backwards else place[n] for n, _, backwards in played
+        len(marks) - place[n] if backwards else place[n] for n, _, backwards in played
     ]
     assert [m["name"] for m in track["more"]] == ["break +3", "break reversed"]
     assert _measured(outcome, "chops: break")["passed"]
@@ -557,7 +574,7 @@ def test_cuts_out_of_order_play_from_the_keys_renoise_gives_them(
 def test_renoise_plays_a_piece_on_two_pads_from_one_slice(
     conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A sample's slices are marked where pieces start, so one piece is one slice."""
+    """A sample is marked where a piece starts, so one piece is one slice."""
     cfg = cfg_for(tmp_path)
     home = renoise_ready(tmp_path, cfg)
     catalogue_think(conn, tmp_path / "lib")
@@ -566,14 +583,53 @@ def test_renoise_plays_a_piece_on_two_pads_from_one_slice(
     fake = FakeRenoise(bridge.jobs_dir(cfg))
     outcome = render.run(loaded.id, cfg, runner(), conn, home=home, clock=fake.clock())
     track = fake.performed[0]["songs"][0]["tracks"][0]
-    lie = sorted(CUTS[:8])
-    assert track["slices"] == [round(a * 44100) for a, _ in lie]
+    starts = sorted(round(a * 44100) for a, _ in CUTS[:8])
+    assert track["slices"][:-1] == starts  # and where the last one ends, in a gap
+    kick = 1 + starts.index(round(CUTS[1][0] * 44100))
     notes = [n for n in track["notes"] if not n.get("off")]
-    kick = 1 + lie.index(CUTS[1])
     for note, event in zip(notes, _break(loaded), strict=True):
         if event.slice in (2, 9):
-            assert note["slice"] == (len(lie) + 1 - kick if event.backwards else kick)
+            assert note["slice"] == kick and not event.backwards
     assert _measured(outcome, "timing")["passed"] and _measured(outcome, "chops: break")["passed"]
+
+
+@pytest.mark.req("REQ-REN-16")
+def test_a_piece_is_marked_where_it_ends_if_nothing_starts_there() -> None:
+    """Renoise plays a slice up to the next mark."""
+    near = 44  # a millisecond
+    # The second starts where the first ends, give or take a frame's rounding, and the third
+    # a little after the second; then comes a gap, and a piece to the recording's end.
+    pieces = [(0, 1000), (999, 2000), (2000 + near, 3000), (5000, 9000 - near)]
+    marks, numbers = song_plan.slice_marks(pieces, 44100, 9000)
+    assert marks == (0, 999, 2000 + near, 3000, 5000) and numbers == (1, 2, 3, 5)
+    # In another order, and one of them twice; and the same recording going on for longer.
+    marks, numbers = song_plan.slice_marks([pieces[3], *pieces[:2], pieces[3]], 44100, 9500)
+    assert marks == (0, 999, 2000, 5000, 9000 - near) and numbers == (4, 1, 2, 4)
+
+
+@pytest.mark.lua
+@pytest.mark.req("REQ-REN-16")
+@pytest.mark.req("REQ-BEN-27")
+def test_a_piece_stops_at_its_end_where_the_recording_goes_on(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ended by a note-off alone, a piece plays on into the next hit for as long as Renoise
+    fades it: in real Renoise a funk break's pieces did, for 4 to 7 ms (2027-01-02)."""
+    cfg = cfg_for(tmp_path)
+    home = renoise_ready(tmp_path, cfg)
+    catalogue_think(conn, tmp_path / "lib")
+    loaded = score.load_text(APART)
+    monkeypatch.setattr(render, "load", lambda _: loaded)
+    fake = FakeRenoise(bridge.jobs_dir(cfg))
+    outcome = render.run(loaded.id, cfg, runner(), conn, home=home, clock=fake.clock())
+    data, rate = audio.read(outcome.folder / "stems" / "break.wav")
+    stem = np.abs(audio.mono(data))
+    for hit in _break(loaded):
+        start, end = loaded.voice("break").sound.cuts[hit.slice - 1]
+        over = hit.time_s + (end - start) * 170 / 165 / 2 ** (hit.shift / 12)
+        assert stem[round((over - 0.02) * rate) : round(over * rate)].max() > 1e-3
+        assert stem[round((over + 0.001) * rate) : round((over + 0.02) * rate)].max() < 1e-5
+    assert _measured(outcome, "chops: break")["passed"] and outcome.passed
 
 
 @pytest.mark.lua

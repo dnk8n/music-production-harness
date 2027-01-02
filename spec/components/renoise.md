@@ -435,7 +435,7 @@ its preset data, so a change in either comes to light in one run.
   its release, which lasts as long as its patch says: in the same take,
   Surge XT's T8 Cymbal on the open hat was still 0.1 dB under its peak
   just after each closed hat that chokes it, where BM-DRUM-06 wants it 60 dB
-  down. A sample stops within about 7 ms of its note-off because its
+  down. A sample is silent about 10 ms after its note-off because its
   instrument fades it out; Renoise has nothing like that for a plug-in, and
   two Surge XTs share no choke group. An automated Gainer cuts any plug-in
   the same way, as the Duck draws a pump, and Dean can see and move each
@@ -900,20 +900,22 @@ for it:
 ### REQ-REN-16: A chopped break
 A break chopped the jungle way (REQ-BEN-27) plays from sliced instruments,
 as a Renoise user pitches and reverses slices: the break's own instrument,
-sliced at the eight slice starts as before, and a copy of it for each pitch
-and direction the chop plays, named for it (`break +3`, `break reversed`,
-`break reversed -5`). A copy's sample is transposed before it is sliced, so
-each of its slices plays at the copy's pitch, on top of the tuning that fits
-the break to the tempo. A reversed copy loads the loop's first bar
-backwards, which mph writes into the render's `work/` folder at the loop's
-own rate and bit depth, so nothing is converted (ADR-0003), and slices it
-where the slices end, so its first slice is slice 8 backwards and its last
-is slice 1. Renoise numbers slices in the order they lie in, so where a score
-cuts its own (`cuts`) in another order, each note plays the one its number means.
-Each note plays its slice on the copy its pitch and direction
-call for. A roll's strikes are notes of their own, each on a line of its
-own (REQ-REN-06), and a note-off stops a slice at its own end where the
-next note comes later, as the SuperCollider take stops it.
+sliced where each slice starts, and a copy of it for each pitch and
+direction the chop plays, named for it (`break +3`, `break reversed`, `break
+reversed -5`). Renoise plays a slice up to the next mark, so one with a gap
+after it, as `cuts` can leave, is marked where it ends too. A copy's sample
+is transposed before it is sliced, so each of its slices plays at the copy's
+pitch, on top of the tuning that fits the break to the tempo. A reversed
+copy loads the loop's first bar backwards, which mph writes into the
+render's `work/` folder at the loop's own rate and bit depth, so nothing is
+converted (ADR-0003), and slices it where the slices end, so its first slice
+is slice 8 backwards and its last is slice 1. Renoise numbers slices in the
+order they lie in, so where a score cuts its own (`cuts`) in another order,
+each note plays the one its number means. Each note plays its slice on the
+copy its pitch and direction call for. A roll's strikes are notes of their
+own, each on a line of its own (REQ-REN-06), and a note-off ends a slice at
+its own end where the next note comes later, as the SuperCollider take ends
+it.
 - **Why:** Dean's rule (2026-11-11): each take reaches the intent the way
   its own software does. Renoise picks a slice by the key it is played on,
   so a note can't pitch a slice, and its pitch commands slide rather than
@@ -925,10 +927,16 @@ next note comes later, as the SuperCollider take stops it.
   read in place, or one written once beside the render, like the samples
   of a synth (REQ-REN-09). The retrigger command (`0Rxy`) is the other way
   a tracker rolls a hit, but it counts ticks from the start of the line, so
-  it can't follow a strike that a delay column moves.
+  it can't follow a strike that a delay column moves. A note-off alone ends a
+  slice too late: Renoise takes about 6 dB off a sample each millisecond after
+  it. In the first render of BM-DRUM-09's funk break in real Renoise, ten of its
+  sixteen pads played 4 to 7 ms of the recording's next stroke, and the
+  velocity and clicks checks failed (2027-01-02). In the Think break each piece
+  starts where another ends, so the takes of that had never shown it.
 - **Verify:** test, with the fake Renoise (a chop's pitches and reversals
   each get a copy of the instrument, sliced and tuned, with each note on
   the copy it calls for and a note-off where a slice ends before the next;
-  a score's own cuts, out of order, each play from the key they lie on);
+  a score's own cuts, out of order, each play from the key they lie on, and
+  stop where they end though the recording goes on);
   measure on the Mac (REQ-BEN-27's comparison of each pitched and reversed
   slice with the recording, in the jungle take)

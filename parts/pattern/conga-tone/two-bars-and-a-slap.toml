@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "conga_tone"
+styles = { tech-house = 1.0 }
+why = "Short tones between the kicks."
+bpm = 127.0
+bars = 2
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+grid = ". . . . . . . . . . x . . x . . | . . x . . . x . . . . . . . . ."

@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "kick"
-styles = { acid-house = 0.2, afro-house = 1.0, chicago-house = 1.0, detroit-techno = 1.0, dub-techno = 1.0, electro = 1.0, jersey-garage = 1.0, speed-garage = 1.0, tribal-techno = 1.0, uk-garage = 1.0, west-african = 1.0 }
+styles = { acid-house = 0.2, afro-house = 1.0, chicago-house = 1.0, detroit-techno = 1.0, dub-techno = 1.0, electro = 1.0, jersey-garage = 1.0, speed-garage = 1.0, tech-house = 0.6, tribal-techno = 1.0, uk-garage = 1.0, west-african = 1.0 }
 why = "The kick sound of BM-DRUM-01, Detroit four-to-the-floor."
 bpm = 130.0
 
@@ -102,6 +102,13 @@ variant = "supercollider"
 score = "90708110ed00a1be"
 voice = "kick"
 stars = 5
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "synth-kit"
+score = "27a1fe27334600c0"
+voice = "kick"
+stars = 3
 
 
 [body.sound]

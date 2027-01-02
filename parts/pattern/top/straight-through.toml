@@ -1,0 +1,11 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "top"
+styles = { jungle = 1.0 }
+why = "A second drummer who plays on, whatever the first one does: the same two bars, and then their halves the other way round."
+bpm = 160.0
+bars = 4
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+chop = "1 . 2 . 3 . 4 . 5 . 6 . 7 . 8 . | 9 . 10 . 11 . 12 . 13 . 14 . 15 . 16 . | 1 . 2 . 11 . 12 . 13 . 6 . 7 . 8 . | 9 . 10 . 3 . 4 . 5 . 14 . 15 . 16 ."

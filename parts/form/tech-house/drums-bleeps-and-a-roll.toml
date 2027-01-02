@@ -1,0 +1,24 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { tech-house = 1.0 }
+why = "A minute of drums and one chord, then a bassline with its bleep far over it; strings with no kick, and a roll with everything in it."
+bpm = 127.0
+bars = 168
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Drums", bars = [1, 8], play = ["kick", "chh", "conga_touch", "conga_tone", "conga_open"] },
+  { name = "Hands", bars = [9, 16], play = ["kick", "clap", "chh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low"] },
+  { name = "One chord", bars = [17, 32], play = ["kick", "clap", "skip", "chh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "crash"] },
+  { name = "Bass", bars = [33, 40], play = ["kick", "clap", "skip", "chh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "sub", "crash", "boom"] },
+  { name = "Bleep", bars = [41, 56], play = ["kick", "clap", "skip", "chh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "sub", "bleep", "break"] },
+  { name = "Voice", bars = [57, 72], play = ["kick", "clap", "skip", "chh", "ohh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "sub", "bleep", "break", "crash", "hook"] },
+  { name = "Breath", bars = [73, 80], play = ["kick", "clap", "chh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "bleep", "break"] },
+  { name = "Strings", bars = [81, 96], play = ["cello", "strings_a", "strings_b", "pad", "roots", "bleep", "conga_touch", "conga_tone", "conga_slap", "crash", "hook"] },
+  { name = "Kick under them", bars = [97, 104], play = ["kick", "chh", "cello", "strings_a", "strings_b", "pad", "roots", "bleep", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "break"] },
+  { name = "Roll", bars = [105, 120], play = ["kick", "clap", "skip", "chh", "ohh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "sub", "reese", "bleep", "break", "crash", "boom", "hook"] },
+  { name = "All of it", bars = [121, 136], play = ["kick", "clap", "skip", "chh", "ohh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "sub", "reese", "bleep", "break", "crash", "cello", "strings_a", "strings_b"] },
+  { name = "Out with the bass", bars = [137, 152], play = ["kick", "clap", "skip", "chh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low", "stabs", "sub", "bleep", "break", "crash"] },
+  { name = "Drums again", bars = [153, 168], play = ["kick", "clap", "skip", "chh", "conga_touch", "conga_tone", "conga_open", "conga_slap", "conga_low"] },
+]

@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "pattern"
 role = "ohh"
-styles = { electro = 1.0, breakbeat = 1.0 }
+styles = { breakbeat = 1.0, electro = 1.0, jungle = 1.0 }
 why = "An open hat before the snare and another before the next bar."
 bpm = 130.0
 bars = 2

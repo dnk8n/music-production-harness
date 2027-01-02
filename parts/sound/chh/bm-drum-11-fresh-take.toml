@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { tech-house = 1.0 }
+why = "A small, quick closed hat (gone in 0.07 s), so the ghost notes tick and the accents don't run into them; it hisses rather than whistles."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "fresh-take"
+score = "ab42d0dbc63116fd"
+voice = "chh"
+stars = 3
+
+
+[body.sound]
+role = "hat"
+hash = "611a053092a272757c3d1c4675accea63248f6751f61e8ee700d667ac3e12367"
+why = "A small, quick closed hat (gone in 0.07 s), so the ghost notes tick and the accents don't run into them; it hisses rather than whistles."

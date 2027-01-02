@@ -1,0 +1,23 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "cello"
+styles = { jungle = 0.8, tech-house = 0.8 }
+why = "Two soft saws an octave under the strings, slow to speak: a cello's place, on mph's synth."
+bpm = 160.0
+pitched = true
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+gain_db = 2.5
+
+[body.sound]
+synth = "mph_strings"
+role = "strings"
+why = "Two soft saws an octave under the strings, slow to speak: a cello's place, on mph's synth."
+
+[body.params]
+attack = 0.35
+release = 0.9
+cutoff = 2400
+detune = 9
+vibrato = 0.14

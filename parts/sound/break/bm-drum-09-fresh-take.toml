@@ -10,7 +10,7 @@ benchmark = "BM-DRUM-09"
 variant = "fresh-take"
 score = "2059f1eca771bc5f"
 voice = "break"
-stars = 5
+stars = 2
 
 
 [body.sound]

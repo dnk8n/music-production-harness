@@ -194,6 +194,13 @@ kick's, straight, where REQ-BEN-22's leaves strong beats open); say so in the pa
 
 What parts have got wrong before, so that a check failed or a track fell flat
 (2026-12-26):
+- **One bar over and over.** A beat with one got 2 stars: "Don't repeat the same bar over
+  and over for a phrase, make some variation" (Dean, 2027-01-01). Write the drums that are
+  the genre's own over four bars or eight, with a turn at the end, and say their `swing`:
+  the track swings as its styles' drums do (REQ-ASM-09). mph turns a kick, a backbeat, a
+  closed hat or a conga of one bar by itself (REQ-ASM-21).
+- **A snare that only plays softly** round the claps came out 5 dB under them, which is no
+  secret. Its strip takes it down to about 8.
 - **Hats:** the closed hat chokes the open one (`chokes = ["ohh"]`), and two open hats
   need a closed one between them or more time than one rings.
 - **Noise that lasts**, such as rain or crackle, is struck once in as many bars as it
@@ -234,7 +241,8 @@ check (REQ-BEN-26).
 Every check must pass (timing, levels, chokes, the sidechain's dip,
 determinism, loudness). A check that fails says what's off; change the
 part or the brief, not the check, and assemble again. Read each voice's syncopation in
-the report against its class (REQ-BEN-21). When the block passes, ask them to listen to
+the report against its class (REQ-BEN-21), and how many bars of a phrase are different
+ones (`variety`, REQ-BEN-29). When the block passes, ask them to listen to
 it (`uv run mph app` opens Booth) before the whole track, as Dean asks; if they said to
 go ahead without them, go on.
 

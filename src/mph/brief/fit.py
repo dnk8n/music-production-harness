@@ -7,11 +7,13 @@
 - **Hands.** One pair of hands plays a hi-hat, so a closed hat with a feel
   leaves the steps where the open hat it chokes plays (``clear_of``): struck
   a few milliseconds late there, it would cut the open hat off as it starts.
-- **Swing.** A track has one swing (REQ-BEN-13): the chosen patterns' own,
-  weighed by how many notes each plays on the sixteenths swing moves, so a
-  straight kick doesn't pull a swung hat straight.
+- **Pieces.** A break's pattern numbers the pieces its break is cut to. On a
+  recording with fewer, ``in_pieces`` plays the one eight before, which is the
+  same eighth of the bar.
 
-Its key is ``harmony.py``'s, its feel ``feel.py``'s and its knobs ``knobs.py``'s.
+Its tempo and swing are its styles' (``choose.py``), its key is ``harmony.py``'s, its feel
+``feel.py``'s and its knobs ``knobs.py``'s. ``offbeats`` counts the notes that swing moves
+(REQ-BEN-13), so that a straight kick says nothing of how a style swings.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from collections.abc import Iterable, Mapping
 from itertools import pairwise
 from typing import Any
 
-from mph.bench.score import BAR, STEPS, STRAIGHT, VELOCITY, bars_of
+from mph.bench.score import BAR, CHOP_SLICES, STEPS, VELOCITY, bars_of
 
 ROWS = ("notes", "gate", "grid", "accent", "slide", "syllables")  # a voice's rows, bar by bar
 CHOP = ("chop", "pitch", "reverse", "roll", "soft")  # a chopped break's (REQ-BEN-27)
@@ -75,6 +77,25 @@ def clear_of(body: Mapping[str, Any], others: Iterable[Mapping[str, Any]]) -> di
     return {**body, "grid": f" {BAR} ".join(bars[:repeated])}
 
 
+def in_pieces(body: Mapping[str, Any], pieces: int) -> dict[str, Any]:
+    """A break's pattern on a recording that a score cuts to so many pieces: a number
+    above them plays the one eight before, or goes round when there are fewer than that
+    (REQ-BEN-27)."""
+
+    def there(number: int) -> int:
+        while number > max(pieces, CHOP_SLICES):
+            number -= CHOP_SLICES
+        return (number - 1) % pieces + 1
+
+    found = dict(body)
+    if "slices" in found:
+        found["slices"] = [there(int(n)) for n in found["slices"]]
+    if "chop" in found:
+        row = (str(there(int(s))) if s.isdigit() else s for s in str(found["chop"]).split())
+        found["chop"] = " ".join(row)
+    return found
+
+
 def _repeats(bars: list[str], every: int) -> bool:
     return len(bars) % every == 0 and all(b == bars[n % every] for n, b in enumerate(bars))
 
@@ -115,13 +136,3 @@ def offbeats(body: Mapping[str, Any]) -> float:
             for step, symbol in enumerate(row)
         )
     return found / bars if bars else 0.0
-
-
-def swing(played: Iterable[tuple[Mapping[str, Any], float | None]]) -> float:
-    """One swing for the patterns that play together, each a body and the swing of
-    its take: each one's own, weighed by the notes it plays where swing moves them."""
-    weighed = [(offbeats(body), STRAIGHT if own is None else own) for body, own in played]
-    total = sum(weight for weight, _ in weighed)
-    if total == 0:
-        return STRAIGHT
-    return round(sum(weight * found for weight, found in weighed) / total, 3)

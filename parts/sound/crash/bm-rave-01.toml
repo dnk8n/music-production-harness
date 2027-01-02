@@ -1,0 +1,31 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "crash"
+styles = { jungle = 1.0 }
+why = "A real crash, struck with the kick at the end of a drum fill."
+bpm = 160.0
+licence = "cc0"
+credit = "Drum Fill 1 (toms, snare, kick, crash, hihats) .wav by RutgerMuller, https://freesound.org/people/RutgerMuller/sounds/478554/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "crash"
+stars = 5
+
+[body]
+seconds = 4.5
+gain_db = 0
+
+[body.params]
+attack = 0.001
+release = 0.6
+rate = 1.06
+
+[body.sound]
+role = "crash"
+hash = "f0149995aeda309bd71da620c943d348f95cab2a723752162191a802d472831a"
+why = "A real crash, struck with the kick at the end of a drum fill."
+start = 5.913
+from = "freesound 478554"

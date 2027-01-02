@@ -65,6 +65,7 @@ from mph.bench import (
     scd,
     shape,
     syncopation,
+    variety,
 )
 from mph.bench.score import (
     Event,
@@ -2166,6 +2167,7 @@ def run(
         "swing": score.swing,
         "rolled": rolled(score, setup.found),  # what chance did (REQ-BEN-20)
         "syncopation": syncopation.of(score, setup.found),  # REQ-BEN-21
+        "variety": variety.of(score, setup.found),  # REQ-BEN-29
         "kit": [
             {
                 "voice": c.voice,

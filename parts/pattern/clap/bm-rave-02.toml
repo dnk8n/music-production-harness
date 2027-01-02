@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "clap"
+styles = { tech-house = 1.0 }
+why = "The clap of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track (supercollider)."
+bpm = 127.0
+bars = 4
+swing = 0.6
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "clap"
+stars = 5
+
+[body]
+grid = ". . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . . | . . . . x . . . . . . . x . . g"

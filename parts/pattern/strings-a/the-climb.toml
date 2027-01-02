@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "strings_a"
+styles = { jungle = 1.0 }
+why = "The lower strings, a step up with each chord."
+bpm = 160.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "F4 - - - - - - - - - - - - - - - | G4 - - - - - - - - - - - - - - - | Ab4 - - - - - - - - - - - - - - - | Ab4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"

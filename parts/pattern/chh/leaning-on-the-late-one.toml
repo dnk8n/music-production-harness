@@ -1,0 +1,16 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "chh"
+styles = { jersey-garage = 1.0 }
+why = "Sixteenths round the open hat that lean on the late one of each beat, with the soft ones between them, and a beat left open where the phrase ends. Played loosely, but few are missed: the late ones are the shuffle."
+bpm = 122.0
+bars = 4
+swing = 0.62
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = "x g . X g g . X x g . X g x . X | x g . X g g . X x g . X g . . g | x g . X g g . X x g . X g x . X | x g . X g x . X x g . X . . . ."
+chokes = ["ohh"]
+drop = 0.06
+double = 0.04
+nudge_ms = 2

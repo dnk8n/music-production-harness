@@ -1,0 +1,31 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "reese"
+styles = { tech-house = 1.0 }
+why = "The reese sound of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track."
+bpm = 127.0
+pitched = true
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "mid"
+stars = 5
+
+[body]
+gain_db = -3
+
+[body.params]
+detune = 26
+cutoff = 520
+move = 0.8
+move_s = 7.6
+drive = 8
+under = 0.25
+width = 0.6
+release = 0.05
+
+[body.sound]
+synth = "mph_reese"
+role = "bass"

@@ -387,6 +387,7 @@ def test_add_and_drop_ideas(page: Page, console: Console) -> None:
     undo.click()
     expect(said(page)).to_have_text("Brought back “Rolling toms”.")
     page.get_by_role("button", name="Drop “Shaker”").click()
+    expect(said(page)).to_have_text("Dropped “Shaker”.")  # saved, before the page is left
     # 4. Ideas lists every idea, open, built and dropped, by project; the header's search
     #    finds an idea by its id or title.
     nav(page, "Ideas")

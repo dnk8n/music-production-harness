@@ -1,0 +1,24 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { tech-house = 1.0 }
+why = "The chh sound of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "chh"
+stars = 5
+
+[body]
+gain_db = 1
+
+[body.params]
+decay = 0.045
+tone = 9200
+
+[body.sound]
+synth = "mph_hat909"
+role = "hat"

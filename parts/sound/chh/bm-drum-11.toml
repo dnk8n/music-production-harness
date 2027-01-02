@@ -1,0 +1,26 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "chh"
+styles = { tech-house = 1.0 }
+why = "catalogue: best hat oneshot matching tech"
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "renoise"
+score = "ac9fb8bd323c8f79"
+voice = "chh"
+stars = 3
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "supercollider"
+score = "a24c62b4bd1902f2"
+voice = "chh"
+stars = 3
+
+
+[body.sound]
+role = "hat"
+hash = "b7ae73b311eea2cfcb25b9365293a35a6ecca3d1e608909df3499e2457e72112"
+why = "catalogue: best hat oneshot matching tech"

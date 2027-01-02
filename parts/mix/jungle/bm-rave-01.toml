@@ -1,0 +1,367 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "mix"
+styles = { jungle = 1.0 }
+tags = ["production"]
+why = "The mix of BM-RAVE-01, All night long: jungle techno, the whole track (supercollider)."
+bpm = 160.0
+bars = 128
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+stars = 5
+
+
+
+
+[body.voices.break.mix]
+pan = -0.08
+
+[body.voices.break.mix.send]
+grit = -7
+room = -11
+
+[body.voices.break.automate]
+lowpass = [[1, 170], [9, 170], [13, 600], [16.5, 2600], [17, 2600], [17, 20000], [121, 20000], [125, 900], [129, 170]]
+level = [[1, -4], [9, -2], [16.5, 0], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [65, -90], [65, -1], [81, -2], [96.75, -2], [96.75, -90], [97, -90], [97, 0], [129, -2]]
+highpass = [[1, 45], [16.9, 45], [17, 52], [65, 52], [65, 120], [97, 120], [97, 52], [125, 45], [129, 45]]
+
+
+
+[body.voices.kick.mix.send]
+grit = -16
+
+[body.voices.kick.automate]
+highpass = [[1, 34], [65, 34], [65, 32], [97, 32], [97, 34], [129, 34]]
+level = [[1, -10], [9, -6], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [65, -90], [65, 4], [80.75, 4], [80.75, -90], [81, -90], [81, 4], [96.75, 4], [96.75, -90], [97, -90], [97, 0], [121, 0], [129, -6]]
+grit = [[1, -90], [65, -90], [65, -16], [97, -16], [97, -90], [129, -90]]
+
+
+[body.voices.snare.mix]
+highpass = 170
+
+[body.voices.snare.mix.send]
+room = -8
+grit = -12
+
+[body.voices.snare.automate]
+level = [[17, -90], [17, 0], [48.5, 0], [48.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [121, 0], [121, -90]]
+
+
+[body.voices.top.mix]
+highpass = 260
+pan = 0.22
+
+[body.voices.top.mix.send]
+grit = -12
+room = -15
+
+[body.voices.top.automate]
+lowpass = [[1, 20000], [13, 900], [16.9, 7000], [17, 20000], [57, 20000], [57, 500], [64, 6000], [65, 20000], [129, 20000]]
+level = [[13, -90], [13, -12], [16.5, -3], [16.5, -90], [17, -90], [17, 0], [48.5, 0], [48.5, -90], [57, -90], [57, -14], [64.5, -4], [64.5, -90], [65, -90], [65, 0], [96.75, 0], [96.75, -90], [97, -90], [97, 0], [125, -8], [125, -90]]
+
+
+[body.voices.chh.mix]
+highpass = 6000
+pan = -0.25
+
+[body.voices.chh.mix.send]
+room = -15
+
+[body.voices.chh.automate]
+level = [[25, -90], [25, -3], [48.5, 0], [48.5, -90], [65, -90], [65, -2], [96.75, -2], [96.75, -90], [97, -90], [97, -4], [121, -4], [121, -90]]
+
+
+[body.voices.crash.mix]
+highpass = 420
+pan = -0.15
+
+[body.voices.crash.mix.send]
+hall = -13
+
+
+[body.voices.ohh.mix]
+highpass = 5000
+pan = -0.12
+
+[body.voices.ohh.mix.send]
+room = -16
+
+
+[body.voices.sub.mix]
+highpass = 28
+lowpass = 900
+
+[body.voices.sub.automate]
+level = [[1, -9], [9, -7], [16.5, -4], [16.5, -90], [18, -90], [18, -1], [24.9, -1], [25, 0], [65, 0], [65, -90], [66, -90], [66, 0], [80.95, 0], [80.95, -90], [98, -90], [98, 0], [113, -3.3871], [129, -7]]
+
+
+[body.voices.roots.mix]
+highpass = 28
+
+[body.voices.roots.automate]
+lowpass = [[57, 700], [81, 700], [81, 900], [97, 900]]
+level = [[57, -3.5], [64.5, -3.5], [64.5, -90], [81, -90], [81, 0], [97, 0]]
+
+
+[body.voices.boom.mix]
+highpass = 26
+
+[body.voices.boom.mix.send]
+hall = -15
+
+
+[body.voices.reese.mix]
+highpass = 100
+
+[body.voices.reese.mix.send]
+grit = -12
+chorus = -14
+room = -17
+
+[body.voices.reese.automate]
+level = [[97, -90], [97, -4], [112.75, 0], [112.75, -90]]
+
+
+[body.voices.stabs.mix]
+highpass = 270
+
+[body.voices.stabs.mix.send]
+grit = -12
+room = -12
+hall = -17
+echo = -13
+
+[body.voices.stabs.automate]
+lowpass = [[9, 500], [16.4, 1800], [16.5, 1800], [25, 1800], [25, 6000], [33, 16000], [128, 16000]]
+level = [[9, -90], [9, -9], [16.5, -3], [16.5, -90], [25, -90], [25, 0], [48.5, 0], [48.5, -90]]
+echo = [[9, -4], [16.9, -4], [25, -13], [47.9, -13], [48, -4], [49, -4]]
+
+
+[body.voices.hoover.mix]
+highpass = 130
+
+[body.voices.hoover.mix.send]
+grit = -15
+echo = -18
+hall = -15
+
+[body.voices.hoover.automate]
+lowpass = [[65, 1500], [69, 2800], [73, 4300], [81, 4300]]
+level = [[65, -90], [65, 0], [80.75, 0], [80.75, -90]]
+
+
+[body.voices.piano_a.mix]
+highpass = 180
+
+[body.voices.piano_a.mix.send]
+room = -10
+grit = -13
+echo = -21
+hall = -18
+
+[body.voices.piano_a.automate]
+level = [[49, -90], [49, -1], [64.5, 0], [64.5, -90], [81, -90], [81, 0], [96.5, 0], [96.5, -90]]
+lowpass = [[49, 1500], [53, 5000], [57, 14000], [96, 14000]]
+
+
+[body.voices.piano_b.mix]
+highpass = 180
+
+[body.voices.piano_b.mix.send]
+room = -10
+grit = -13
+echo = -21
+hall = -18
+
+[body.voices.piano_b.automate]
+level = [[49, -90], [49, -1], [64.5, 0], [64.5, -90], [81, -90], [81, 0], [96.5, 0], [96.5, -90]]
+lowpass = [[49, 1500], [53, 5000], [57, 14000], [96, 14000]]
+
+
+[body.voices.piano_c.mix]
+highpass = 300
+pan = 0.1
+
+[body.voices.piano_c.mix.send]
+room = -10
+grit = -14
+hall = -16
+
+[body.voices.piano_c.automate]
+level = [[81, -90], [81, 0], [96.5, 0], [96.5, -90]]
+
+
+[body.voices.piano_d.mix]
+highpass = 80
+
+[body.voices.piano_d.mix.send]
+room = -13
+grit = -16
+
+[body.voices.piano_d.automate]
+level = [[49, -90], [49, 0], [64.5, 0], [64.5, -90], [81, -90], [81, -3], [96.5, -3], [96.5, -90]]
+
+
+[body.voices.skank.mix]
+highpass = 260
+lowpass = 5200
+pan = -0.2
+
+[body.voices.skank.mix.send]
+echo = -6
+hall = -16
+grit = -15
+
+[body.voices.skank.automate]
+level = [[97, -90], [97, 0], [121, -3], [121, -3], [129, -12]]
+
+
+[body.voices.cello.mix]
+highpass = 110
+pan = -0.2
+
+[body.voices.cello.mix.send]
+chorus = -12
+hall = -12
+
+[body.voices.cello.automate]
+level = [[49, -90], [49, -6], [64.5, 0], [64.5, -90], [81, -90], [81, -5], [96.75, -5], [96.75, -90]]
+
+
+[body.voices.strings_a.mix]
+highpass = 240
+pan = 0.3
+
+[body.voices.strings_a.mix.send]
+chorus = -7
+hall = -11
+
+[body.voices.strings_a.automate]
+level = [[57, -90], [57, -4], [64.5, 0], [64.5, -90], [81, -90], [81, -3], [96.75, -3], [96.75, -90]]
+
+
+[body.voices.strings_b.mix]
+highpass = 240
+pan = -0.3
+
+[body.voices.strings_b.mix.send]
+chorus = -7
+hall = -11
+
+[body.voices.strings_b.automate]
+level = [[57, -90], [57, -4], [64.5, 0], [64.5, -90], [81, -90], [81, -3], [96.75, -3], [96.75, -90]]
+
+
+[body.voices.singer.mix]
+highpass = 190
+
+[body.voices.singer.mix.send]
+hall = -9
+echo = -15
+
+[body.voices.singer.automate]
+lowpass = [[1, 900], [9, 2200], [49, 2200], [49, 16000], [57, 16000], [57, 30000], [129, 30000]]
+
+
+[body.voices.hook.mix]
+highpass = 240
+
+[body.voices.hook.mix.send]
+echo = -12
+room = -14
+hall = -15
+grit = -17
+
+[body.voices.hook.automate]
+level = [[9, 0], [25, 0], [25, -90], [32.9, -90], [32.9, 0], [48.9, 0], [48.9, -90], [80.9, -90], [80.9, 0], [96.9, 0], [96.9, -90], [97, -90]]
+
+
+[body.voices.siren.mix]
+highpass = 320
+
+[body.voices.siren.mix.send]
+echo = -6
+hall = -15
+
+
+[body.voices.place.mix]
+highpass = 250
+width = 1.4
+
+[body.voices.place.mix.send]
+hall = -14
+
+[body.voices.place.automate]
+level = [[1, 0], [9, -5], [16.5, -8], [17, -90], [49, -90], [49, -1], [57, -9], [64, -12], [65, -90], [113, -90], [121, -6], [129, 0]]
+lowpass = [[1, 1200], [9, 1800], [16.5, 7000], [49, 12000], [129, 12000]]
+
+
+[body.sends.grit]
+kind = "drive"
+drive = 22
+tone = 11000
+highpass = 120
+level = -4
+
+[body.sends.chorus]
+kind = "chorus"
+rate = 0.4
+sweep_ms = 3.5
+tone = 8000
+highpass = 200
+
+[body.sends.echo]
+kind = "delay"
+beats = 0.75
+feedback = 0.5
+lowpass = 2800
+pingpong = true
+highpass = 350
+level = -2
+
+[body.sends.echo.send]
+room = -16
+hall = -13
+
+[body.sends.room]
+kind = "reverb"
+decay_s = 0.6
+damping = 7000
+predelay_ms = 5
+highpass = 200
+level = -2
+
+[body.sends.hall]
+kind = "reverb"
+decay_s = 3.2
+damping = 4500
+predelay_ms = 30
+highpass = 280
+level = -3
+
+[body.master]
+mono_below = 120.0
+warmth = 1.5
+glue = 2.0
+clipper = 2.0
+highpass = 25
+loudness = -8.0
+true_peak = -0.3
+settle = true
+
+[body.master.maximizer]
+boost = 10.0
+ceiling = -1.0
+
+[body.master.automate]
+level = [[1, -1.5], [16.9, -1.5], [17, 1.5], [24.9, 1.5], [25, 0.3], [48.9, 0.3], [49, -1.5], [64.9, -1], [65, 0], [96.9, 0.3], [97, 1.2], [120.9, 1.2], [121, 0], [129, -1]]
+
+[body.sidechain]
+trigger = "kick"
+targets = ["sub", "roots", "boom", "piano_d", "cello"]
+depth_db = 8.0
+attack_ms = 2.0
+release_ms = 110.0
+pumps = false

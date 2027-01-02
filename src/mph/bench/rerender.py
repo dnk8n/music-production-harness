@@ -54,6 +54,7 @@ CODE = (
     "bench/shape.py",
     "bench/syncopation.py",
     "bench/synthdefs.scd",
+    "bench/variety.py",
     "deliver.py",
     "renoise/luadata.py",
     "renoise/mixplan.py",

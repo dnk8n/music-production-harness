@@ -134,11 +134,50 @@ def notes_of(line: Mapping[str, Any]) -> list[int | None]:
     return [_semitone(note) for note in str(line["notes"]).replace(BAR, " ").split()]
 
 
+def over(body: Mapping[str, Any], line: Mapping[str, Any]) -> int | None:
+    """How many whole octaves a voice plays over another's line, note for note, or None
+    where it strikes another time, or another note."""
+    ours, theirs = _strokes(body), _strokes(line)
+    apart = {up - low for (_, up), (_, low) in zip(ours, theirs, strict=False)}
+    if [at for at, _ in ours] != [at for at, _ in theirs] or len(apart) != 1:
+        return None
+    if len(cells(str(body["gate"]))) != len(cells(str(line["gate"]))):
+        return None  # as often, but not in as many bars
+    octaves, rest = divmod(apart.pop(), OCTAVE)
+    return None if rest else octaves
+
+
+def strokes_a_bar(body: Mapping[str, Any]) -> float:
+    """How many notes a line strikes in a bar, on average."""
+    return len(_strokes(body)) / len(bars_of(str(body["gate"])))
+
+
+def _strokes(body: Mapping[str, Any]) -> list[tuple[int, int]]:
+    """Where a line strikes its notes, in steps from its start, and which, in semitones."""
+    if "notes" not in body:
+        return []
+    struck = zip(cells(str(body["gate"])), notes_of(body), strict=True)
+    return [(at, note) for at, (cell, note) in enumerate(struck) if cell in VELOCITY and note]
+
+
+def cells(gate: str) -> list[str]:
+    return [symbol for bar in bars_of(gate) for symbol in bar]
+
+
 def chord_of(part: Part) -> tuple[int, ...]:
     """The chord a pattern plays on each of its notes. A pad's that has none written
     was played by a synth that adds it."""
     written = tuple(int(c) for c in part.body.get("chord", ()))
     return written or (TRIAD if part.role == PAD else (0,))
+
+
+def agree(pattern: Part, sound: Part) -> bool:
+    """Whether a sound can play a pattern's chord: a recording of a minor one plays no
+    major chord, nor the other way round."""
+    held = {int(c) % OCTAVE for c in sound.body.get("sound", {}).get("chord", ())}
+    written = {int(c) % OCTAVE for c in pattern.body.get("chord", ())}
+    minor, major = MINOR_THIRD, MINOR_THIRD + 1
+    return not ((minor in held and major in written) or (major in held and minor in written))
 
 
 def reach(body: Mapping[str, Any]) -> tuple[int, int]:

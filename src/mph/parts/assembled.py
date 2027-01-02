@@ -7,7 +7,7 @@ may have several: a voice of its own in the drop, and another at the end.
 REQ-ASM-02) which part and which role each voice played, and whether anyone has
 changed the scores since. ``mix_body`` and ``form_body`` write a track's mix and
 its form in roles again. In a score written by hand each voice is a role of its
-own.
+own, unless the score says which role it plays (REQ-PRT-03).
 
 ``backfill.py`` makes parts of what this gives it.
 """
@@ -114,20 +114,30 @@ def mix_body(raw: Mapping[str, Any], roles: Roles) -> dict[str, Any]:
 
 def _strip(raw: Mapping[str, Any], role: str, names: Sequence[str]) -> dict[str, Any]:
     """A role's strip, with the knobs of its synth that its track turned. One with
-    several voices does in each section what the voice that plays there did."""
+    several voices does in each section what the voice that plays there did, or the
+    first of them in the score where several do."""
     voices: Voices = raw["voices"]
-    if len(names) == 1:
-        voice = voices[names[0]]
+    spans = [
+        (first, last, heard[0])
+        for first, last, playing in sections(raw)
+        if (heard := [name for name in names if name in playing])
+    ]
+    if len(only := {name for _, _, name in spans} or {names[0]}) == 1:
+        voice = voices[only.pop()]
         found = {k: v for k, v in voice.items() if k in STRIP_KEYS}
         turning = voice.get("knobs") if (synth := _synth(voice, role)) else None
         return {**found, **({"knobs": turning, "synth": synth} if turning else {})}
-    spans = [
-        (int(section["bars"][0]), int(section["bars"][1]), name)
-        for section in raw["sections"]
-        for name in map(_name, section.get("play", ()))
-        if name in names
-    ]
     return {**_joined_strip(voices, spans), **_joined_knobs(voices, role, spans)}
+
+
+def sections(raw: Mapping[str, Any]) -> list[tuple[int, int, list[str]]]:
+    """Each section's first and last bar and the voices that play in it. A score with no
+    sections is one, of them all."""
+    whole = [{"bars": [1, raw["bars"]], "play": list(raw["voices"])}]
+    return [
+        (int(s["bars"][0]), int(s["bars"][1]), [_name(entry) for entry in s.get("play", ())])
+        for s in raw.get("sections") or whole
+    ]
 
 
 def _name(entry: object) -> str:

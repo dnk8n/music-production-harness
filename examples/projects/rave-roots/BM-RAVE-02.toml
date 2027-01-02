@@ -4,7 +4,8 @@ id = "BM-RAVE-02"
 title = "It's a beat: bleep and bass on tech house drums, the whole track"
 hear = "BM-DRUM-11's skip and swing, and a bass you follow as the tune. The bleep says the same thing far above it. Dry, deep and patient: the drums hardly change, and the parts over them do."
 project = "Rave roots"
-styles = { tech-house = 0.7, techno = 0.3 }
+styles = { tech-house = 1.0 }
+key = "A minor"
 bpm = 127
 bars = 88
 rate = 48000
@@ -22,6 +23,18 @@ sections = [
   { name = "full", bars = [73, 80], play = ["kick", "clap", "skip", "chh", "ohh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "rhodes", "sub", "mid", "bleep", "break", "crash", "cello", "violin_1", "violin_2", "vox_1", "vox_2"] },
   { name = "out", bars = [81, 88], play = ["kick", "clap", "skip", "chh", "conga_open", "conga_tone", "conga_slap", "conga_low", "conga_touch", "rhodes", "sub", "mid", "bleep", "break"] },
 ]
+
+[roles] # what its voices play, where that isn't their name, for parts (REQ-PRT-03)
+sub_long = "roots"
+mid = "reese"
+rhodes = "stabs"
+rhodes_long = "pad"
+violin_1 = "strings_a"
+violin_2 = "strings_b"
+vox_1 = "hook"
+vox_2 = "hook"
+vox_3 = "hook"
+vox_4 = "hook"
 
 [voices.kick]
 grid = "X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . . . | X . . . X . . . X . . . X . g ."
@@ -242,7 +255,7 @@ grid = "X . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.12
 gain_db = 4
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 0.095, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 0.095, why = "Janie Joelle sings, a cappella, a semitone lower than it was sung." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [voices.vox_2]
@@ -250,7 +263,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | X . 
 seconds = 1.33
 gain_db = 0.5
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 1.425, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 1.425, why = "Janie Joelle sings, a cappella, a semitone lower than it was sung." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [voices.vox_3]
@@ -258,7 +271,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.26
 gain_db = 0.5
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 3.035, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 3.035, why = "Janie Joelle sings, a cappella, a semitone lower than it was sung." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [voices.vox_4]
@@ -266,7 +279,7 @@ grid = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . 
 seconds = 1.7
 gain_db = 0.5
 params = { rate = 0.941, attack = 0.006, release = 0.06 }
-sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 4.585, why = "Janie Joelle sings, a cappella, a semitone lower than she sang it." }
+sound = { hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430", from = "freesound 108854", role = "vocal", start = 4.585, why = "Janie Joelle sings, a cappella, a semitone lower than it was sung." }
 mix = { highpass = 200, send = { echo = -13, room = -13, hall = -16, grit = -18 } }
 
 [sends.grit]

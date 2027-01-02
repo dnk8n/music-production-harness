@@ -2,7 +2,7 @@
 
 **Status:** draft (ADR-0017; built in slices under issue #79: REQ-BRF-01 to
 06, with REQ-BRF-04 for level 1, REQ-PRT-01 to 03, 05 and 06, and REQ-ASM-01 to
-05 and 07 to 18 built)
+05 and 07 to 19 built)
 
 A brief says in a few lines what to make. `mph assemble` makes it from the
 music mph already knows, its parts, with no model call. A model adds only
@@ -61,7 +61,7 @@ of that name with anything in it is left alone.
 | `code` | the letters of its benchmark ids, `BM-<CODE>-NN` | made from the project's id |
 | `bpm` | a tempo, or a range such as `[124, 130]` | the styles' tempos, by weight; a source's own |
 | `key` | such as `"A minor"` | the key its bass plays in |
-| `swing` | how late every second sixteenth plays, from `0.5` (straight) to `0.75` (REQ-BEN-13) | its patterns' own, by how much each plays there |
+| `swing` | how late every second sixteenth plays, from `0.5` (straight) to `0.75` (REQ-BEN-13) | its styles', by weight (REQ-ASM-09) |
 | `form` | a form part's id, or sections written out, each with the roles that play in it, such as `["intro 8: kick chh", "groove 32: kick clap chh ohh bass"]`; a section that names no roles plays a drum and bass groove (kick, clap, chh, ohh and bass) | the styles' forms, by weight |
 | `length` | bars, or minutes such as `"6:30"` | the form's |
 | `sounds` | `synth` (every sound synthesised), `library` (the catalogue's) or `free` (cleared placeholders only, REQ-PRJ-05) | `synth` |
@@ -198,6 +198,8 @@ gives:
   and its page;
 - `form`, for a mix whose automation moves and that came with no form: the id
   of the form part its bars are counted in (REQ-ASM-15);
+- `follows`, for a pattern whose notes are another role's line: that role, and how
+  many octaves over it (`{ role = "sub", octaves = 1 }`, REQ-ASM-19);
 - `body`: what it holds, as a score writes it (REQ-PRT-02).
 
 A part holds only text: it names a sound by its catalogue hash, or by role
@@ -236,14 +238,16 @@ gets an echo to throw them into. A pattern's meter is 4/4, as every score's is.
 - **Verify:** test
 
 ### REQ-PRT-03: A passed take becomes parts
-`mph parts backfill [project ...]` turns each passed take (3 stars or more,
-REQ-FBK-02) of the projects that are on into parts: each voice's pattern
-and sound, the take's mix, and a track's form. A part whose body is already
-there isn't written twice: the take is added to its sources. It writes only
-under `parts/` or the user's parts folder, and says what it wrote. It runs
-where the ratings are, on Dean's Mac (REQ-PRC-06), and its parts reach the
-repo by a pull request like any other change. `--own` writes into the
-first of `[parts].folders` instead.
+`mph parts backfill [project ...]` turns each passed take (3 stars or more, REQ-FBK-02) of
+the projects that are on into parts: each voice's pattern and sound, the take's mix, and a
+track's form. A part whose body is already there isn't written twice: the take is added to
+its sources, and where an agent wrote what Dean had heard already, to the sources of the
+one that has takes. Dean may have rated a take otherwise since, so each part also gets the
+stars its takes have now (REQ-FBK-02), whichever projects were asked for. A part stays when
+its take no longer passes, with the stars it has. Backfill writes only under `parts/` or
+the user's parts folder, and says what it wrote. It runs where the ratings are, on Dean's
+Mac (REQ-PRC-06), and its parts reach the repo by a pull request like any other change.
+`--own` writes into the first of `[parts].folders` instead.
 
 A take's variant is applied first, so each part is what Dean heard: its
 changes to the voices, sidechain and master, a plug-in only in the Renoise
@@ -253,14 +257,32 @@ newest render only because it stood for the render before (REQ-FBK-06)
 doesn't make it a passed take: Dean hasn't heard what it plays now. A voice that plays a recording's
 clips gives no parts. A part takes its styles and tags from its score's
 `styles` and `tags`, top-level keys that only parts read (an excerpt's from
-its track), so each of Dean's scores says the styles its takes fit. A part
+its track), so each of Dean's scores says the styles its takes fit; a variant's own
+stand in for them in its take. A score may say its `key` the same way, such as
+`key = "F minor"`, and then so does each pattern of its that plays notes (REQ-PRT-01). A part
 that more than one take played fits what each of them does: it has every
 style of theirs, at the most any of them gives it, and every tag.
 
+A voice is a role of its name, unless its score says which role it plays: `roles`,
+a top-level table that only parts read, such as `weight = "kick"`. Several voices may
+play one role. Where a section plays them at once, those with the same rows are
+layers of one sound: each gives its own, as loud by itself as all of them were
+together (REQ-BEN-09), and the first of them in the score the pattern. Any others are
+pieces of what they play together, such as the words of a sung phrase or the hits of a
+break, and give neither. A part whose voice isn't named like its role has the voice's
+name in its id. A pattern starts where the first section that plays it does. One whose
+recording is of a chord (REQ-BEN-25) writes that chord down, so that another sound plays
+it too, and a line that strikes every note of a lower one with it, whole octaves over
+it, `follows` that one's role (REQ-ASM-19).
+
 A form says when each role plays. Where a voice's strip is silent for the
 first bars of a section, or its last, counted in blocks of four, the form has
-two sections there, one without it. A take of a score that `mph assemble`
-wrote is made of parts already, and what it gives is in REQ-PRT-05.
+two sections there, one without it. In a mix, a role with several voices does in each
+section what the first of them that plays there does. Voices that take turns in a role,
+one to a section, give sounds as loud as the first's, and the mix moves the role by what
+the score asks of each beside that: where one bass is softer in the breakdown than
+another in the last chorus, so is the one bass of a new track. A take of a score that
+`mph assemble` wrote is made of parts already, and what it gives is in REQ-PRT-05.
 
 The mix of a whole track is tagged `production`, since it was made to carry
 a track (REQ-ASM-11). A variant's own `tags` stand in for its score's in its
@@ -282,7 +304,15 @@ where it stood.
   worth reusing. The styles of every take count: slice 2 kept only the first
   take's, so the four to the floor that Dean passed in takes of nine styles
   fitted Detroit techno alone, and 19 of the 222 parts said too little
-  (2026-12-22).
+  (2026-12-22). Dean's two rave tracks, 5 stars each, have a voice for every hit of a
+  break and every word of a hook, as a sampler's pads do. Without `roles` they gave 145
+  parts, most of them one hit or one word, a form with 45 roles that no other track has,
+  and a mix for nobody else; with them they give 99, and a form and a mix that any
+  jungle track can use (2027-01-01). A new track has one voice for a role: of the three
+  layers that are the chord of BM-RAVE-01 it plays one, which was 8 dB too quiet, and its
+  one bass was as loud in the breakdown as after it, where Dean's track has two. Most who
+  use the parts have no catalogue, so the stars a part records are all they see. On
+  2027-01-01 BM-DRUM-09's first takes went from 5 stars to 2 and their parts still said 5.
 - **Verify:** test
 
 ### REQ-PRT-04: Parts declare their knobs
@@ -316,7 +346,8 @@ plays. While the score is as `assembled.toml` says `mph assemble` wrote it:
   the track's key.
 
 A score that someone changed since gives parts as any other does, each under
-the role its voice played.
+the role its voice played, and a bar that was written out over a phrase (REQ-ASM-21) as
+the one bar it was.
 - **Why:** a brief's track that Dean loves is what later briefs should be made
   of. In the first trial (2026-12-25, Acid clave at 5 stars) backfill copied the
   track instead: 22 of the 35 parts that gained the take no longer loaded, since
@@ -332,7 +363,9 @@ a synthesised sound for every role its forms name. A brief of two lines in that
 style, whatever its seed, assembles with nothing left out, no stand-in
 (REQ-ASM-05) and a full section that is full (REQ-ASM-14). All it may be told is
 that it is close to a take Dean knows (REQ-ASM-12). So does a blend of any two of
-them. parts/README.md lists the styles.
+them. A form written for a style lasts five minutes or more at its own tempo, and one
+from a take that Dean passed is as long as that take. parts/README.md lists the
+styles.
 
 What Dean's takes don't cover is written at level 3, from research that names
 its sources (docs/research/): how each style is laid out, what its bass and
@@ -340,7 +373,9 @@ chords do, and how its mix moves. A line there is mph's own, written in the
 style, and never one copied from a record.
 - **Why:** until this slice, a brief of two lines in any style got remix 1's form,
   its stabs and its organ, with 4 to 29 gaps (2026-12-25), so a level-1 brief was
-  a choice of one. Dean, 2026-12-26: "continue on adding more parts for briefs".
+  a choice of one. Dean, 2026-12-26: "continue on adding more parts for briefs". A DJ
+  mixes in and out of a track, which needs the room. Dean's two rave tracks, at 3:12
+  and 2:46, got 5 stars as they are, so their forms stay so (2027-01-01).
 - **Verify:** test, listen
 
 ## Assembling
@@ -541,14 +576,22 @@ one:
 - **Bars:** a pattern repeats from the track's first bar to each section's
   end, which cuts it. For a section that starts partway through a repeat its
   bars are turned, so that it starts with the section, in a voice of its own.
-- **Swing:** the brief's. Without one, the track's one swing (REQ-BEN-13) is
-  its patterns' own, each
-  weighed by the notes it plays, as it plays them here, on the sixteenths
-  that swing moves. A pattern that was written, not played (`made`), swings
-  with the others unless it says how much it does.
-- **One chord:** mph's pad synth plays a minor triad on every note. Under a
-  pattern that writes its own chord it plays the notes alone, and a pad's
-  pattern without a chord brings that triad to any other synth.
+- **Swing:** the brief's. Without one, the track's one swing (REQ-BEN-13) is its
+  styles', by weight, as its tempo is, to a whole hundredth. Each style's is the mean of
+  the patterns that fit it at least half as well as can be, each counted by that style's
+  share of all it fits and by the notes it plays on the sixteenths that swing moves. A
+  pattern that was written, not played (`made`), counts only if it says how much it
+  swings.
+- **One chord:** mph's pad synth plays a minor triad on every note, and so do its
+  electric piano and its rave stab, each its own chord. Under a
+  pattern that writes its own chord they play the notes alone, and a pad's
+  pattern without a chord brings that triad to any other synth. A recording of a
+  chord (REQ-BEN-25) plays that chord and no other. So it is drawn for a pattern whose
+  chord is minor or major as its own is, or that writes none.
+- **A break's pieces:** a break's pattern numbers the pieces its own break was cut to
+  (REQ-BEN-27). On a recording cut to fewer, a number past the last plays the one
+  eight before it, the same eighth of the bar; where there aren't eight, it goes
+  round.
 - **Drums that ring:** a conga or a tom that mph synthesises is tuned to the
   nearest note of the key's own chord, unless its sound says how it is tuned
   (`tune`, in semitones).
@@ -577,9 +620,15 @@ one:
   in F minor, a note outside its scale, and not to A flat, which has the same
   notes (2026-12-26). The synth kits' hats, made for drum patterns of their own,
   name no role for their level, so in mixes made for others a closed one came
-  out 4 dB too loud and an open one 3 dB (2026-12-26). And with Acid clave rated 5
+  out 4 dB too loud and an open one 3 dB (2026-12-26). Each rave track's chords are
+  recordings of a piano's, minor and major, and a major one under another track's
+  minor pattern would have played it in the wrong key (2027-01-01). And with Acid clave rated 5
   stars, two blends drew its pattern of eight bars for a rain of 30 seconds, whose
-  second stroke came in 13% too loud over the end of the first (2026-12-27).
+  second stroke came in 13% too loud over the end of the first (2026-12-27). A track's
+  swing was that of the patterns its seed drew, so a brief for Jersey garage gave
+  anything from 53% to 60%, where the style's own makers say 58 to 63 and up to 65
+  (docs/research/forms-and-lines.md), and swing is, in Dean's words, part of "what makes
+  the Jersey Shuffle interesting" (2027-01-01).
 - **Verify:** test
 
 ### REQ-ASM-10: An assembled track is played
@@ -594,7 +643,8 @@ double taps. A kick, clap, snare or bass borrows nothing, and nor does a bell
 or a clave: they hold the time for the others to pull against. One pair of
 hands plays the hats, so a closed hat with a feel rests on each step where
 the open hat it chokes plays. With `played = false` the score says
-`chance = false`, and every note plays as it was written (REQ-BEN-20).
+`chance = false`, and every note plays as it was written (REQ-BEN-20), with no turn at
+the end of a phrase (REQ-ASM-21).
 - **Why:** Dean, 2026-12-12: played and syncopated by default. Most passed
   patterns were written before mph could play by chance, so a track of them
   alone sounds programmed; a feel Dean has passed says how loose each class
@@ -613,14 +663,19 @@ trial, and with no mix part at all each voice plays at its role's level. The
 mix is fitted to the voices there are:
 - a role's strip goes to each of its voices, and a send is kept when one of
   them, or another send that is kept, feeds it;
+- a pattern that throws some of its strokes into an effect (REQ-MIX-07) throws them into
+  the mix's send of that name, by as much as its strip feeds it, or at 0 dB when it
+  doesn't. Where the mix has no such send, or moves that level itself, nothing is
+  thrown;
 - a role it has no strip for borrows one from another mix made for production,
   as it stands: its filters, its place and its level, and those of its sends
   that this mix has too, but nothing that moves. It is drawn as every part is, and a mix
   that has more of the missing roles is likelier, so that they share a room;
 - the sidechain's trigger is its role's voice in the fullest section, and it
   ducks its targets, or every voice that plays notes when none of them is
-  here. When all of them rest through the sixteenth after each of its hits, there
-  is no pump to hear, only room for the trigger (`pumps = false`, REQ-BEN-12);
+  here. When all of them rest through the sixteenth after each of its hits, its ghost
+  notes aside, there is no pump to hear, only room for the trigger (`pumps = false`,
+  REQ-BEN-12);
 - one that is there to be heard pumping also ducks each voice that plays notes
   in a role its mix hasn't got, and the drums that keep time over the hats: the
   ride, the shaker and the tambourine. A voice that sings is ducked only where
@@ -648,7 +703,8 @@ and it works in stages before the limiter: 1.5 dB of warmth, 2 dB of glue and
   (2026-12-26). In a blend of dub techno and Afro house, five of twelve voices had no
   strip, so they played dry and in the middle. It fell 24 dB between its hits, as far as
   the version of Acid clave that Dean heard as cold and empty (2026-12-26,
-  REQ-MST-11).
+  REQ-MST-11). The jungle take of BM-DRUM-09 throws a snare into an echo, and few mixes
+  feed their break to one, so a track with both was no score at all (2027-01-01).
 - **Verify:** test
 
 ### REQ-ASM-12: A track of its own
@@ -677,10 +733,14 @@ track is closest to.
   pattern pinned to a bass line, such as `bass = "pattern/clave/bm-drum-08"`,
   is the rhythm it plays in.
 - **The closest take** is the benchmark that plays the most of the track's
-  patterns together, not counting a line in a rhythm of its own. When it
-  plays at least four of them and more than half, that is a gap
-  (REQ-ASM-05), and it says what takes the track further away: another seed,
-  another blend or a pinned pattern.
+  patterns together, not counting a line in a rhythm of its own or one that
+  follows another role's (REQ-ASM-19). When it plays at least four of them and
+  more than half, that is a gap (REQ-ASM-05), and it says what takes the track
+  further away: another seed, another blend or a pinned pattern.
+- **Half at most:** so a benchmark gives way before it comes to that. A pattern of
+  its, which with those it has given and those that come with this one
+  (REQ-ASM-18) would be more than half, counts for a fifth: it is drawn only
+  where no other fits nearly as well.
 - **Why:** Dean, 2026-12-22, on the first track made from a brief: it "sounds too
   similar to the free remix, use parts completely differently". Its bass line and
   sound, its mix and four of its other six patterns were remix 1's, and nothing had
@@ -690,7 +750,11 @@ track is closest to.
   (2026-12-26). Notes that keep their order stay in the line's key, and in a figure
   turned by whole eighths a note between two eighths stays between two. Three
   patterns in common are anybody's kick, clap and hats, but four of the five in a
-  drum and bass groove are one take's groove.
+  drum and bass groove are one take's groove. Jungle and tech house have one 5-star
+  take of Dean's each, which has a pattern for every role: it gave 14 to 19 of the 25
+  in a jungle track, and 22 of 23 in tech house. With patterns beside them and the
+  half, 1 track in 16 is still told so. Of 336 in the other twelve styles and their
+  blends 4 had been, and now none is (2027-01-01).
 - **Verify:** test, listen
 
 ### REQ-ASM-13: A brief's knobs
@@ -741,7 +805,8 @@ which of them nobody there plays:
 - a **middle**: a note above that held for half a bar or longer, or a
   recording that lasts as long;
 - a **top**: hats, a shaker, a ride or a tambourine that between them play on
-  eight steps of a bar or more, or a played loop of one.
+  eight steps or more of an ordinary bar (the median of theirs, since they may rest where
+  a phrase turns, REQ-ASM-21), or a played loop of one.
 
 It says so after the gaps (REQ-ASM-05), with what would fill it, and assembles
 the track all the same. Where the form leaves the top to hats and a ride, with no
@@ -795,13 +860,15 @@ track's moves as.
 - **Verify:** test, listen
 
 ### REQ-ASM-16: A track keeps its parts
-`assembled.toml` also records what the seed drew for each slot, the tempo the
-styles gave and the grid. Assembled again, a project keeps them while the brief
+`assembled.toml` also records what the seed drew for each slot, the tempo and the swing
+the styles gave and the grid. Assembled again, a project keeps them while the brief
 has the same styles, `sounds` and seed: a slot whose tags are the same plays the
 same part, though new parts have come or stars have changed. So a change to the
 brief changes what it is about and nothing else. A part that stood in for one
-mph hadn't got (REQ-ASM-05) gives way as soon as one fits. `--fresh` draws every
-part again, as another seed does.
+mph hadn't got (REQ-ASM-05) gives way as soon as one fits. Nor does a rule that came to
+mph later change a part that the track had: its hats stay as loud as they were
+(REQ-ASM-09), and its drums play the bars they played (REQ-ASM-21). `--fresh` draws every
+part again, as another seed does, and then every rule holds.
 - **Why:** each pull of mph brings parts and each rating changes stars, and either
   changes what a seed draws. So assembling a loved track again to turn one knob
   would have written another track over it: this slice's parts alone would have
@@ -828,19 +895,28 @@ by the share of the track's roles that it has a strip for.
 The lines of a track are drawn in the order it first plays them. Those that can't give
 way, since the brief pins them or nothing else fits their role, count as there from
 the start. Each line counts for less the more it clashes with those there already, of
-other roles, once all of them are in one key (REQ-ASM-09): twice the share of the
-time they sound together in which a note of one is a semitone above a lower note of
-another, whatever the octave. That share is taken with all of them and with each, and
+other roles that play in some section with it, once all of them are in one key
+(REQ-ASM-09): twice the share of the time they sound together in which a note of one
+is a semitone above a lower note of another, whatever the octave. That share is taken with all of them and with each, and
 the largest counts. A minor chord's own third over its ninth is no clash, as long as its root
 sounds below them. So of two lines that fit equally well, one that clashes for a
 quarter of the time is drawn half as often, and one that does for half of it only
 when there is nothing else. Lines that one take played together don't count
 against each other.
 
-Two halves of one part, whose roles end in `_a` and `_b`, go together: one take
-played both, or both have one name. The second is drawn from those that go with
-the first, when there are any, so the first counts for no more than the best of
-those does.
+Some roles go together. One player's do, whose names are the same up to an
+underscore: a pianist's hands (`piano_a`, `piano_c`), two halves of a string section,
+the strokes of one pair of hands on the congas (`conga_open`, `conga_slap`). In a
+track with a bass under its chords (the role `roots`), so does everyone who plays
+them: the piano, the keys, the strings, the cello, the pad and the roots. Their
+patterns go together when one take played both, or both have one name. Each after the
+first is drawn from those that go with it, when there are any, so the first counts
+for no more than the best of those does. A chord that some of its players have no
+part of counts for less: for the share of them that has, cubed. And one chord is one
+line, whoever plays it: the root in the cello is under the third in the strings.
+
+Of two sounds that one take has for one role, a line gets the one that played notes as
+long as its own there: the one whose longest note is the fewest doublings from the line's.
 - **Why:** with one bass line a style, every line was heard with it before Dean
   passed it. With several, two bars of the root under two of the fourth can meet
   a chord that stays where it is, and nobody at level 1 listens before Dean does.
@@ -851,8 +927,76 @@ those does.
   under a minor third is what makes a house chord sound like one. Of 396 tracks of two
   styles, 8 still had stabs that clashed for up to half their time, with the only pad
   that fitted, drawn after them. A pad that rubs against every other stab does so for
-  little of its own time, so its share alone said nothing (2026-12-26).
+  little of its own time, so its share alone said nothing (2026-12-26). Dean's jungle
+  track has eight lines of one row of chords, and a piano with no bass under it that
+  never meets the riffs. Drawn each by itself, one track got two chords of Acid clave's
+  over a pad and a bass of two others (2027-01-01). Its two basses under the chords differ
+  by 3.5 dB, the one that holds a bar being lower. The first jungle track that a brief made
+  held its notes at the other's level, and its breakdown came out louder than the drop
+  after it (-6.6 and -7.3 LUFS, 2027-01-01).
 - **Verify:** test
+
+### REQ-ASM-19: A line that follows another role's
+A pattern that `follows` a role (REQ-PRT-01) plays the line which that role has in the
+track, so many octaves over it: its notes, its rhythm and its accents, in the track's key
+and in the rhythm the track gave it (REQ-ASM-12). It lets go of each note no later than it did
+of the longest in its own take, so a bleep stays one. It follows what plays in the same section, or, where that role
+rests, what it plays first in the track. It plays as it was written beside the very
+line it was written with, when the brief pins it, and in a track without that role.
+It is the other's line, so it says nothing of the key (REQ-ASM-09), never clashes
+with the lines the other goes with (REQ-ASM-18), and isn't a beat that Dean knows by
+itself (REQ-ASM-12).
+- **Why:** in bleep and bass the bleep is the sub's own tune, octaves up, and a reese
+  in jungle doubles the sub, so that a small speaker hears the bassline
+  (docs/research/rave-production.md). Both of Dean's rave tracks do so, and as parts of their own
+  those lines would have met another track's sub with a tune in another rhythm
+  (2027-01-01).
+- **Verify:** test, listen
+
+### REQ-ASM-20: A sub drop falls alone
+In each bar of a track where a `boom` strikes, its basslines (`sub`, `roots` and
+`bass`) are silent, by the level of their strips, and come in with the next bar as the
+mix has them. Whatever form the track has, and whatever its brief turns, they wait.
+- **Why:** a boom is one long note that falls onto the note its bassline starts on, and
+  both at once are one pitch twice. In the first bar of the drop they beat against each
+  other: in a track from a brief the two together were up to 5 dB under the louder of
+  them, and 5 dB over it a moment later (2027-01-01). Dean's two rave tracks wait a bar
+  for it in their mixes, and a track with another form didn't, since a form says in which
+  section a role plays and not how the first bar of it goes.
+- **Verify:** test, listen
+
+### REQ-ASM-21: A phrase comes round
+A kick, clap, snare, closed hat or conga whose pattern is a single bar is written out
+over a phrase of eight bars, and turns in it twice, each as its class does (REQ-BEN-22):
+
+| part | in the fourth bar | in the eighth |
+|---|---|---|
+| kick | a ghost note on the last eighth, or, when its last stroke is that near the next bar, without that stroke | the same |
+| clap, snare | a ghost note on the last sixteenth | a ghost note and a hit on the last two |
+| closed hat | rests for the last eighth | rests for the last beat |
+| conga | ghost notes where it rested in the last beat | ghost notes where it rested in the last two |
+
+The other bars play as they were written, and a phrase starts with its section
+(REQ-ASM-09). The score says of each voice how it turns. These go on as they are:
+- a pattern of several bars, which goes somewhere already;
+- one with a `ramp` or `velocities` of its own, which count its strokes;
+- a backbeat that isn't on 2 and 4, or that picks up in every bar;
+- what keeps time over the others: shakers, rides, open hats, bells and claves;
+- a pattern the brief pins, every one with `played = false`, and one the track had before
+  mph did this (REQ-ASM-16).
+- **Why:** Dean, 2027-01-01, of a Jersey garage shuffle at 2 stars, one bar from start to
+  end: "Don't repeat the same bar over and over for a phrase, make some variation". Most of
+  the drums that passed first are one bar each, and a brief's track was made of them: in
+  one of Detroit techno, 23 phrases of 30 were one bar eight times over, and in one of
+  electro, all 19. The two rave tracks, which Dean gave 5 stars, have 7.8 and 5.5 different
+  bars in eight (REQ-BEN-29): BM-RAVE-02 turns its kick and its clap in just these ways in
+  every fourth bar, and BM-RAVE-01 its snare in the fourth and more in the eighth. Playing
+  by chance (REQ-ASM-10) moves a few strokes of every bar alike, so it says nothing of
+  where a phrase ends. The kick turns alike both times: it is the pulse, and one that comes
+  round every four bars is one voice in more sections, which the sidechain needs, as it
+  follows one (REQ-ASM-11).
+- **Verify:** test (in the first tracks of every style, and of every two blended, no beat
+  plays one bar more than three times in a row), listen
 
 ## Later in #79
 

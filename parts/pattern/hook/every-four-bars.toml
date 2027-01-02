@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "hook"
+styles = { jungle = 1.0 }
+why = "One sung line, in the second bar of every four, a sixteenth early so that its first word is on the beat."
+bpm = 160.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "- - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - F4 | - - - - - - - - - - - - - - - - | - - - - - - - - - - - - - - - -"
+gate = ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . x | - - - - - - - - - - - - - - - - | - . . . . . . . . . . . . . . ."

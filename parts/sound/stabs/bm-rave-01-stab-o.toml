@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "stabs"
+styles = { jungle = 1.0 }
+why = "The stabs sound of BM-RAVE-01, All night long: jungle techno, the whole track."
+bpm = 160.0
+pitched = true
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "stab_o"
+stars = 5
+
+
+[body.params]
+cutoff = 1900
+
+[body.sound]
+synth = "mph_rave"
+role = "stab"

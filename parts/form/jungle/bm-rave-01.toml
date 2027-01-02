@@ -1,0 +1,29 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "form"
+styles = { jungle = 1.0 }
+why = "The form of BM-RAVE-01, All night long: jungle techno, the whole track."
+bpm = 160.0
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+stars = 5
+
+[body]
+sections = [
+  { name = "outside", bars = [1, 8], play = ["place", "break", "kick", "sub", "singer"] },
+  { name = "doors", bars = [9, 12], play = ["place", "break", "kick", "sub", "stabs", "hook"] },
+  { name = "doors 2", bars = [13, 16], play = ["place", "break", "kick", "sub", "stabs", "hook", "top"] },
+  { name = "drop", bars = [17, 24], play = ["break", "kick", "snare", "top", "sub", "crash", "boom"] },
+  { name = "stabs", bars = [25, 32], play = ["break", "kick", "snare", "top", "sub", "crash", "stabs", "chh"] },
+  { name = "all night", bars = [33, 48], play = ["break", "kick", "snare", "top", "sub", "crash", "stabs", "hook", "chh"] },
+  { name = "lights", bars = [49, 56], play = ["place", "boom", "piano_a", "piano_b", "piano_d", "singer", "cello"] },
+  { name = "strings", bars = [57, 64], play = ["piano_a", "piano_b", "piano_d", "cello", "strings_a", "strings_b", "roots", "singer", "top", "place"] },
+  { name = "hoover", bars = [65, 80], play = ["break", "kick", "ohh", "snare", "top", "crash", "sub", "hoover", "boom", "chh"] },
+  { name = "hands up", bars = [81, 96], play = ["break", "kick", "ohh", "snare", "top", "crash", "roots", "piano_a", "piano_b", "piano_c", "piano_d", "cello", "strings_a", "strings_b", "hook", "chh"] },
+  { name = "dub", bars = [97, 112], play = ["break", "kick", "snare", "top", "sub", "reese", "siren", "skank", "crash", "boom", "singer", "chh"] },
+  { name = "out", bars = [113, 120], play = ["break", "kick", "snare", "top", "crash", "skank", "singer", "place", "sub"] },
+  { name = "out 2", bars = [121, 124], play = ["break", "kick", "top", "crash", "skank", "singer", "place", "sub"] },
+  { name = "out 3", bars = [125, 128], play = ["break", "kick", "crash", "skank", "singer", "place", "sub"] },
+]

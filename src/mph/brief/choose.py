@@ -10,10 +10,10 @@ fits only one style of a blend gets a turn now and then. Each draw has its
 own random numbers, made from the seed and what it is for, so a change to
 one slot leaves the other choices alone.
 
-A track plays on one grid, sixteenths or triplets: the one its styles' patterns are
-mostly written on, by the styles' weights. A pattern on the other is chosen only for
-a role that has nothing else, since a shaker in triplets over hats in sixteenths
-sounds like neither.
+A track has the tempo and the swing of its styles, by their weights, and plays on
+one grid, sixteenths or triplets: the one their patterns are mostly written on. A
+pattern on the other is chosen only for a role that has nothing else, since a shaker
+in triplets over hats in sixteenths sounds like neither.
 
 A line's sound that only a variant with a control pushed to the end of its range
 gave is drawn when there is no other.
@@ -34,9 +34,10 @@ import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from mph.bench.score import STANDARD_TAKES, TRIPLETS, bars_of
+from mph.bench.score import STANDARD_TAKES, STRAIGHT, TRIPLETS, bars_of
 from mph.brief import harmony
 from mph.brief.brief import Brief
+from mph.brief.fit import offbeats
 from mph.catalogue.licences import CLEAR
 from mph.parts.registry import (
     DEFAULT_BPM,
@@ -144,13 +145,43 @@ def mostly_triplets(registry: Registry, styles: Mapping[str, float]) -> bool:
 
 def styled_tempo(registry: Registry, styles: Mapping[str, float]) -> float:
     """A blend's tempo: the mean tempo of each style's own patterns, by its weight."""
-    blended, weights = 0.0, 0.0
-    for style, weight in styles.items():
-        if own := _its_own(registry, style):
-            mean = sum(share * p.bpm for p, share in own) / sum(share for _, share in own)
-            blended += weight * mean
-            weights += weight
-    return round(blended / weights, 3) if weights else DEFAULT_BPM
+    return round(_blended(registry, styles, _tempo_of, DEFAULT_BPM), 3)
+
+
+def styled_swing(registry: Registry, styles: Mapping[str, float]) -> float:
+    """A blend's swing, in whole hundredths: each style's own, by its weight."""
+    return round(_blended(registry, styles, _swing_of, STRAIGHT), 2)
+
+
+def _blended(
+    registry: Registry,
+    styles: Mapping[str, float],
+    says: Callable[[str, Sequence[tuple[Part, float]]], float],
+    unsaid: float,
+) -> float:
+    """What each style of a blend says by the patterns that fit it, by its weight. One that
+    no pattern fits has no say."""
+    own = {style: patterns for style in styles if (patterns := _its_own(registry, style))}
+    weights = sum(styles[style] for style in own)
+    said = sum(styles[style] * says(style, patterns) for style, patterns in own.items())
+    return said / weights if weights else unsaid
+
+
+def _tempo_of(_style: str, own: Sequence[tuple[Part, float]]) -> float:
+    return sum(share * p.bpm for p, share in own) / sum(share for _, share in own)
+
+
+def _swing_of(style: str, own: Sequence[tuple[Part, float]]) -> float:
+    """The mean swing of the patterns that are a style's own, by the notes each plays where
+    swing moves them. One that fits the style less than half as well as can be says
+    nothing of it, nor one that was written, not played, unless it says how it swings."""
+    said = [
+        (share * offbeats(p.body), STRAIGHT if p.swing is None else p.swing)
+        for p, share in own
+        if p.fit(style) >= CLOSE and (p.swing is not None or not p.made)
+    ]
+    notes = sum(count for count, _ in said)
+    return sum(count * swing for count, swing in said) / notes if notes else STRAIGHT
 
 
 def on_grid(found: Sequence[Part], *, triplets: bool) -> list[Part]:

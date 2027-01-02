@@ -158,8 +158,12 @@ in SuperCollider until #30 and #50 build it (REQ-BEN-07).
 `scripts/take_compare.py BENCHMARK TARGET` compares the newest render of a
 benchmark's take with the newest render of another benchmark's take
 (`--take` and `--target-take`, each the Renoise take unless given), from
-their dry stems (REQ-MIX-04): each voice both of them play, by name, and
-the sum of those voices. For each it gives:
+their dry stems (REQ-MIX-04): each role both of them play, and the sum of
+those roles. A role is a voice by its name, or every voice that plays it
+where the score says so, or the brief it was assembled from (REQ-PRT-03).
+For each it gives:
+- its loudness where it plays, integrated, in LUFS: its silences don't
+  count, so a track can be held against one with other sections;
 - its level against that sum, in dB: its energy over the sum's;
 - its spectral centroid;
 - its share of energy in five bands, in dB: sub 20 to 60 Hz, low 60 to 250,
@@ -169,10 +173,10 @@ the sum of those voices. For each it gives:
   a noise: a partial that stands under 15 dB over the spectrum within a
   third of an octave of it isn't a pitch.
 
-A voice only one of them plays is named and left out of both sums. Then it
+A role only one of them plays is named and left out of both sums. Then it
 lists the widest gaps, the take's minus the target's, each against what's
-plain to hear in a mix: 2 dB of level, half an octave of centroid, 6 dB of
-a band's share or of width. A band under -40 dB of its sound's energy
+plain to hear in a mix: 2 dB of loudness or level, half an octave of
+centroid, 6 dB of a band's share or of width. A band under -40 dB of its sound's energy
 counts as -40, and a side 30 dB or more under its mid (channels 0.998
 alike) counts as 30 under, since neither is heard beside the rest. A take
 with no render, or one whose stems aren't on disk, is named. It prints
@@ -190,7 +194,11 @@ is.
   its shaker 6 dB loud. Each round needs the same numbers, measured the
   same way, to show what moved. A voice's level is against its own take's
   sum, so one voice too loud makes the rest read quiet: the widest gap
-  goes first.
+  goes first. A brief's track has the roles of the take its parts are from
+  and not its voices: held against it role by role, the first two in jungle
+  and tech house showed a chord 8 dB too quiet, and congas that would have
+  been up to 27 dB too loud on a synth, before anyone heard them
+  (2027-01-01).
 - **Verify:** test
 
 ### REQ-MIX-06: A phaser, a drive, and effects that move

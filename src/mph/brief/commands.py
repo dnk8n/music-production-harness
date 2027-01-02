@@ -252,8 +252,7 @@ def _stars(cfg: Config) -> choose.StarsOf:
     def stars_of(part: registry.Part) -> int | None:
         found = []
         for source in part.sources:
-            own = [r for r in history(source.benchmark) if r.score_hash == source.score]
-            stands = next((r for s in ("take", "all") for r in own if r.scope == s), None)
+            stands = ratings.stood_on(source.score, history(source.benchmark))
             stars = source.stars if stands is None or stands.cleared else stands.stars
             found += [] if stars is None else [stars]
         return max(found, default=None)

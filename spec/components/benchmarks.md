@@ -36,7 +36,10 @@ matched: the note before covers its start, and a steady pitch looks the
 same one period later. A line's first note, and every note after a rest,
 is. Nor is a hit of a recording that fades in for a quarter of a second or more
 (its `attack`) while the voice's hit before it still plays, as a bed of rain that
-crosses into itself does: the first of them is. A plug-in voice that plays by
+crosses into itself does: the first of them is. Any other hit that is struck while the
+one before may still ring is looked for twice, with that ring taken out of the stem,
+which mph knows from the sound alone, and as the stem is, for a voice whose hits cut
+each other: the closer match counts. A plug-in voice that plays by
 chance (REQ-REN-15) isn't matched either: each of its notes starts at a point in
 its cycle that no other render shares, so its sound rendered alone can't fit it
 to the sample. The check names the voices it leaves out.
@@ -55,7 +58,9 @@ to the sample. The check names the voices it leaves out.
   read half as loud as it was. On 2026-12-23 Acid clave's rain, 15 s of it every
   8 bars and 2 s of each fading into the next, read 1.3 ms late and its blackbird
   three times as loud as they were: their first quarter of a second was the
-  last one's end.
+  last one's end. On 2027-01-01 the quietest stroke of a conga, 150 ms of it every
+  97 ms, read a quarter louder than it was played, in the first tech house track that a
+  brief made; at the tempo and swing of Dean's own it had passed.
 - **Verify:** measure, test
 
 ### REQ-BEN-02: Every benchmark has a written expectation
@@ -531,6 +536,8 @@ A pinned sound can say more about its recording:
   is judged by its hiss (REQ-BEN-05) from there too. A search that looks for
   something in its place never plays the same recording from its beginning,
   which is another sound.
+- `end`: where in the recording a note on it stops at the latest, for a voice that
+  plays notes on one phrase of a longer take (REQ-BEN-25).
 - `bpm`: a break's own tempo, which its slices are cut by and sped up from,
   for a loop the catalogue hasn't measured or has read at half its speed.
 - `root` and `cents`: the note it sounds at, for a voice that plays notes on
@@ -749,6 +756,9 @@ alone while the two together fill every sixteenth. Moderate, idiomatic
 figures, not every note moved: a part that is already syncopated by its
 class (an offbeat open hat, offbeat stabs, a clave) keeps its figure.
 
+A beat made for Dean to hear is a phrase, not a bar: over four bars or eight, with a turn
+at its end in the ways above, unless one bar is the point of it (REQ-BEN-29).
+
 A track is played and syncopated by default: its masters (REQ-MST-06) are
 rendered from its played parts, syncopated this way and with its players'
 chances (REQ-BEN-20), and a take with every note as written
@@ -778,7 +788,11 @@ Train keeps its `as-written` take.
   "on the half beat either side of the drum hit", leaving the snare room
   (Attack Magazine, 2013). Having heard the free remix's block both ways,
   Dean: "Out of those two, I prefer 'Played' ... in future we should opt
-  for syncopated" (2026-12-12).
+  for syncopated" (2026-12-12). Dean's own version of BM-DRUM-02, one bar from start to end
+  under sixteen hats all as loud, got 2 stars though it swings by 75%, the most there is:
+  "Not enough swing or groove or syncopation, which is what makes the Jersey Shuffle
+  interesting. Don't repeat the same bar over and over for a phrase, make some variation"
+  (2027-01-01).
 - **Verify:** test (the free remix of Love Train: every part syncopates,
   none less than in remix 1, the kick least, with four to the floor in three
   bars of four, the clap on 2 and 4, the bass off beats 1 and 3 with its push
@@ -890,7 +904,8 @@ under it). SuperCollider plays the recording faster or slower for each note.
 Its params are `attack`, `release`, `cutoff` and `resonance` (a low-pass
 filter, open unless set), `accent`, `glide`, and `loop` (1 to go round for as
 long as a note is held). A slide glides, and a chord plays one copy for each
-of its notes.
+of its notes. Where the sound says its `end`, a note lasts until the recording gets
+there, however long it is held: sooner the higher it is, since it plays faster.
 
 A recording of a whole chord says which notes it holds: `chord = [-5, 0, 3]` is a
 minor triad with its fifth at the bottom, in semitones from its `root`. The
@@ -913,7 +928,9 @@ a score has no `renoise` take.
   A rave stab is a chord on a sampler: Rave roots plays recorded major and minor
   chords of a real piano (2026-12-26). In their place mph's electric piano played
   its own minor seventh for all of them, single notes too, so a major chord
-  clashed for anyone without the recordings.
+  clashed for anyone without the recordings. One sung line is often a piece of a
+  take with more of them: a third higher, All night long's would have gone on into the
+  first word of the next one (2027-01-01).
 - **Verify:** test (with the real SuperCollider: a recording 11 cents flat
   plays its tune within 4 cents, and with recordings missing each voice sounds its
   recording's own notes and no others), listen
@@ -1051,6 +1068,27 @@ out what spreads a note on purpose: a chord, a second pitch, a sweep, a sampler'
   and a real piano, and these are what is heard without them.
 - **Verify:** test (with the real SuperCollider: each plays its note in tune, louder and
   brighter when it is accented, and passes the aliasing probe), listen
+
+### REQ-BEN-29: How much the drums change in a phrase
+Each report says how many different bars the drums play in a phrase (`variety`). A phrase
+is eight bars, counted from where its section starts, with a drum in every one. Two bars
+are the same when the same drums strike on the same steps, and a break plays the same
+pieces of itself, however loud. The report gives the number of phrases, how many of the
+eight bars are different ones, as written (`different_bars`) and as chance plays them in
+this take (`different_bars_played`, REQ-BEN-20), and how many times in a row one bar is
+written at most (`same_bar_in_a_row`), each the mean over the phrases. A take with no
+whole phrase of drums has none of it. It is reported, not judged.
+- **Why:** Dean, 2027-01-01, of a version of BM-DRUM-02 at 2 stars: "Don't repeat the
+  same bar over and over for a phrase, make some variation". An agent that writes a beat
+  doesn't hear it, so it has to see this. The number goes with what Dean said of takes
+  that day: 7.8 and 5.5 different bars as written in the rave tracks and 7.0 in
+  BM-DRUM-09's jungle takes, at 5 stars each; 3.0 in BM-DRUM-11, at 3; 2.0 in
+  BM-DRUM-09's first takes and 1.0 in that version of BM-DRUM-02, at 2. It isn't the
+  whole of it: BM-DRUM-02 itself, one bar too, got 4 and 5 stars in December, before
+  there was more to hear it beside. BM-DRUM-12, at 5 stars, is one bar as written and
+  eight as chance plays it, and a style made of repetition, such as Detroit techno, needs
+  fewer than jungle.
+- **Verify:** test
 
 ## Drum patterns
 

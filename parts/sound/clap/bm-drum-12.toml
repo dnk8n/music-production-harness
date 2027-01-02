@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
 kind = "sound"
 role = "clap"
-styles = { acid-house = 0.5, chicago-house = 0.5, detroit-techno = 1.0 }
+styles = { acid-house = 0.5, chicago-house = 0.5, detroit-techno = 1.0, tech-house = 1.0 }
 why = "catalogue: best clap oneshot"
 bpm = 124.0
 
@@ -39,6 +39,20 @@ variant = "exaggerated"
 score = "c0d8c62010a8cdf6"
 voice = "clap"
 stars = 4
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "renoise"
+score = "ac9fb8bd323c8f79"
+voice = "clap"
+stars = 3
+
+[[source]]
+benchmark = "BM-DRUM-11"
+variant = "supercollider"
+score = "a24c62b4bd1902f2"
+voice = "clap"
+stars = 3
 
 
 [body.sound]

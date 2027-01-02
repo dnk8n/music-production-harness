@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "skip"
+styles = { tech-house = 0.8 }
+why = "mph's snare, short and light."
+bpm = 127.0
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+gain_db = -6.5
+
+[body.sound]
+synth = "mph_snare"
+role = "snare"
+why = "mph's snare, short and light."
+
+[body.params]
+decay = 0.07

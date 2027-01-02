@@ -1,0 +1,33 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "stabs"
+styles = { tech-house = 1.0 }
+why = "One minor seventh chord on a real Fender Rhodes: a sampler plays the whole chord."
+bpm = 127.0
+pitched = true
+licence = "cc-by"
+credit = "Cminor7.wav by RealRhodesSounds, https://freesound.org/people/RealRhodesSounds/sounds/4197/"
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "rhodes"
+stars = 5
+
+[body]
+gain_db = 1
+
+[body.params]
+attack = 0.001
+release = 0.12
+accent = 0.4
+
+[body.sound]
+role = "keys"
+hash = "6adc8ee15d22803188a136a24137ccbfd1a51aec6093e0f7feb154d7ca0c2370"
+why = "One minor seventh chord on a real Fender Rhodes: a sampler plays the whole chord."
+root = "C4"
+cents = -5
+chord = [-12, -2, 0, 3, 7]
+from = "freesound 4197"

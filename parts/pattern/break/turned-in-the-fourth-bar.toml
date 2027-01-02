@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "pattern"
 role = "break"
-styles = { breakbeat = 1.0, uk-garage = 0.4, speed-garage = 0.4 }
+styles = { breakbeat = 0.4, speed-garage = 0.4, uk-garage = 0.4 }
 why = "A break in its own order for three bars, then its snare and its end twice over."
 bpm = 132.0
 bars = 4

@@ -1,0 +1,33 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "skank"
+styles = { jungle = 1.0 }
+why = "The same piano an octave down: a reggae chop."
+bpm = 160.0
+pitched = true
+licence = "cc-by"
+credit = "piano F Minor chord.3rd octave.wav by juskiddink, https://freesound.org/people/juskiddink/sounds/112566/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "skank"
+stars = 5
+
+[body]
+gain_db = 3
+
+[body.params]
+attack = 0.001
+release = 0.06
+accent = 0.3
+
+[body.sound]
+role = "keys"
+hash = "4f21c6191a9516165bb1aa8b552809a698cd2b3518f2f5c735b1f9c51b82a0e3"
+why = "The same piano an octave down: a reggae chop."
+root = "A3"
+cents = 36
+chord = [-5, 0, 3]
+from = "freesound 112566"

@@ -7,12 +7,14 @@ import json
 import sqlite3
 import tomllib
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from mph import cli, config, retention
 from mph.bench import kit, projects, score
+from mph.brief import turnaround
 from mph.catalogue import db
 from mph.parts import backfill, registry, scores, write
 from mph.parts import commands as parts_commands
@@ -100,6 +102,79 @@ def test_the_same_body_gains_the_take_instead_of_a_second_part(
     assert "pattern/kick/bm-drum-01" in ids(done, "added the take to")
     again = backfill.backfill(backfill.passed_takes(renders, conn), folder)
     assert Counter(d.action for d in again) == {"already had": len(again)}  # nothing twice
+
+
+@pytest.mark.req("REQ-PRT-03")
+@pytest.mark.req("REQ-FBK-02")
+def test_a_take_rated_again_changes_the_stars_of_its_parts(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    """Dean took BM-DRUM-09's first takes from 5 stars to 2, and their parts still had 5."""
+    renders, conn = rated
+    digest = render(renders, conn, "BM-DRUM-01", "supercollider", 5)
+    render(renders, conn, "BM-SC-01", "supercollider", 3)  # the same kick
+    folder = tmp_path / "parts"
+    backfill.backfill(backfill.passed_takes(renders, conn), folder)
+    before = registry.discover(root=folder).parts
+    assert backfill.rated_again(conn, folder) == backfill.rated_again(None, folder) == []
+
+    def rate(stars: int, scope: str, score_hash: str) -> None:
+        conn.execute(
+            "INSERT INTO rating (benchmark, score_hash, scope, stars, notes, created_at, take, "
+            "via) VALUES ('BM-DRUM-01', ?, ?, ?, '', '2027-01-01T00:00:00Z', 'sc', 'page')",
+            (score_hash, scope, stars),
+        )
+
+    rate(1, "take", "f" * 16)  # another render's rating says nothing of this one
+    rate(4, "all", digest)  # nor does the whole benchmark's, beside the take's own
+    assert backfill.rated_again(conn, folder) == []
+    rate(2, "take", digest)
+    done = backfill.rated_again(conn, folder)
+    kick = registry.discover(root=folder).parts["pattern/kick/bm-drum-01"]
+    assert [(s.benchmark, s.stars) for s in kick.sources] == [("BM-DRUM-01", 2), ("BM-SC-01", 3)]
+    assert {d.take for d in done} == {"BM-DRUM-01 supercollider: 5 to 2"}
+    now = registry.discover(root=folder).parts
+    assert now.keys() == before.keys()  # a part that no longer passes stays, and counts for less
+    assert {p.digest for p in now.values()} == {p.digest for p in before.values()}
+    assert [t.benchmark for t in backfill.passed_takes(renders, conn)] == ["BM-SC-01"]
+    rate(0, "take", digest)  # cleared, so the whole benchmark's 4 stars stand again
+    assert {d.take for d in backfill.rated_again(conn, folder)} == {
+        "BM-DRUM-01 supercollider: 2 to 4"
+    }
+    assert backfill.rated_again(conn, folder) == []
+
+
+@pytest.mark.req("REQ-PRT-03")
+def test_where_two_parts_are_one_the_take_goes_to_the_one_dean_has_heard(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    renders, conn = rated
+    render(renders, conn, "BM-DRUM-01", "supercollider", 4)
+    folder = tmp_path / "parts"
+    backfill.backfill(backfill.passed_takes(renders, conn), folder)
+    heard = folder / "pattern/kick/bm-drum-01.toml"
+    part = registry.discover(root=folder).parts["pattern/kick/bm-drum-01"]
+    for name in ("a-copy", "z-copy"):  # by name, one comes before it and one after
+        copy = replace(part, id=f"pattern/kick/{name}", sources=(), made="by hand")
+        heard.with_name(f"{name}.toml").write_text(write.text(copy), "utf-8")
+    render(renders, conn, "BM-SC-01", "supercollider", 5)  # the same kick
+    done = backfill.backfill(backfill.passed_takes(renders, conn), folder)
+    assert part.id in ids(done, "added the take to")
+    assert not any("-copy" in d.part for d in done)
+
+
+@pytest.mark.req("REQ-PRT-03")
+@pytest.mark.req("REQ-ASM-21")
+def test_a_phrase_that_someone_wrote_is_all_its_bars(
+    tmp_path: Path, rated: tuple[Path, sqlite3.Connection]
+) -> None:
+    """Only a track that mph assembled has bars that mph wrote out (REQ-PRT-05)."""
+    renders, conn = rated
+    render(renders, conn, "BM-RAVE-02", "supercollider", 5)
+    folder = tmp_path / "parts"
+    backfill.backfill(backfill.passed_takes(renders, conn), folder)
+    grid = registry.discover(root=folder).parts["pattern/kick/bm-rave-02"].body["grid"]
+    assert turnaround.turned({"grid": grid.split(" | ")[0]}, "kick")[0]["grid"] == grid
 
 
 @pytest.mark.req("REQ-PRT-03")

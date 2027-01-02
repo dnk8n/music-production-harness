@@ -1,16 +1,20 @@
-"""Compare a take's sound with a target's, voice by voice (spec/components/mix.md: REQ-MIX-05).
+"""Compare a take's sound with a target's, role by role (spec/components/mix.md: REQ-MIX-05).
 
     uv run python scripts/take_compare.py BM-LTFS-01 BM-LTDJ-01
-    uv run python scripts/take_compare.py BM-LTFS-01 BM-LTDJ-01 --take renoise --target-take renoise
+    uv run python scripts/take_compare.py BM-ID BM-RAVE-01 --take supercollider \\
+        --target-take supercollider
 
 It reads the newest render of each take in data_dir/renders and, from their
-dry stems (before the strips, REQ-MIX-04), prints for each voice both of them
-play, and for the sum of those voices: its level against that sum, its
-spectral centroid, its share of energy in five bands, its width and its
-strongest partial, the take's beside the target's with how far apart they
-are, then the widest gaps first. Voices only one of them plays are named and
-left out of both sums. Only numbers are printed and nothing is copied, so a
-private stem's sound stays where it is.
+dry stems (before the strips, REQ-MIX-04), prints for each role both of them
+play, and for the sum of those roles: its loudness where it plays, its level
+against that sum, its spectral centroid, its share of energy in five bands, its
+width and its strongest partial, the take's beside the target's with how far
+apart they are, then the widest gaps first. A role is a voice by its name, or
+all the voices whose score, or the brief it was assembled from, says they play
+it (REQ-PRT-03), so a brief's track can be held beside the one its parts are
+from. Roles only one of them plays are named and left out of both sums. Only
+numbers are printed and nothing is copied, so a private stem's sound stays
+where it is.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,8 +30,9 @@ from pathlib import Path
 import numpy as np
 
 from mph import config
-from mph.bench import audio, feedback
+from mph.bench import audio, feedback, projects
 from mph.match import describe
+from mph.parts import assembled
 
 # The bands a sound's energy is shared between, with their edges in Hz.
 BANDS = (
@@ -39,7 +45,7 @@ BANDS = (
 FFT = 1 << 16  # 1.4 s at 48 kHz, so a kick's body is read to under a hertz
 QUIET_DB = -120.0
 MONO_DB = describe.MONO_DB  # a side this far under its mid, or quieter, is mono
-SUM = "mix"  # the sum of the voices both takes play
+SUM = "mix"  # the sum of the roles both takes play
 # A gap is among the widest once it reaches its threshold, a difference
 # that's plain to hear: 2 dB of level, half an octave of brightness, 6 dB
 # of a band's share or of width.
@@ -68,6 +74,7 @@ class Sound:
     """What a stem, or a sum of stems, measures."""
 
     energy: float  # summed over both channels
+    lufs: float  # its loudness where it plays: its silences don't count
     centroid_hz: float
     bands_db: tuple[float, ...]  # each of BANDS' share of its energy
     width_db: float  # its side against its mid, MONO_DB at the narrowest
@@ -86,7 +93,7 @@ class Take:
     take: str
     folder: Path
     rendered_at: str
-    stems: dict[str, Path]  # voice -> its stem
+    stems: dict[str, list[Path]]  # role -> the stems of the voices that play it
 
     def title(self) -> str:
         return f"{self.benchmark}'s {self.take} take ({self.folder.name}, {self.rendered_at})"
@@ -94,9 +101,9 @@ class Take:
 
 @dataclass(frozen=True, slots=True)
 class Gap:
-    """How far a voice's measure is from the target's, against its threshold."""
+    """How far a role's measure is from the target's, against its threshold."""
 
-    voice: str
+    role: str
     measure: str
     gap: float  # the take's minus the target's
     unit: str
@@ -121,7 +128,24 @@ def newest_take(renders: Path, benchmark: str, take: str) -> Take:
             f"{benchmark}'s {take} take ({folder.name}) has no stems on disk"
             + (f" for {', '.join(missing)}" if missing else "")
         )
-    return Take(benchmark, take, folder, str(report.get("rendered_at", "")), stems)
+    roles, by_role = roles_of(benchmark), dict[str, list[Path]]()
+    for voice, path in stems.items():
+        by_role.setdefault(roles.get(voice, voice), []).append(path)
+    return Take(benchmark, take, folder, str(report.get("rendered_at", "")), by_role)
+
+
+def roles_of(benchmark: str) -> Mapping[str, str]:
+    """The role of each voice that isn't one by its name, as its score says, or the brief
+    that it was assembled from; none when the score is gone."""
+    chosen = projects.current()
+    if benchmark not in chosen.owners:
+        return {}
+    found = chosen.score(benchmark)
+    raw = tomllib.loads(found.text)
+    whole = str(raw.get("excerpt", {}).get("of", benchmark))
+    if made := assembled.read(found.project.folder, [found.project.path(whole).name]):
+        return made.roles
+    return dict(tomllib.loads(chosen.score(whole).text).get("roles", {}))
 
 
 def spectrum(data: np.ndarray, rate: int) -> tuple[np.ndarray, np.ndarray]:
@@ -147,7 +171,7 @@ def measure(data: np.ndarray, rate: int) -> Sound:
     heard = (freqs >= BANDS[0][1]) & (freqs < BANDS[-1][2])
     total = float(power[heard].sum())
     if energy <= 0.0 or total <= 0.0:
-        return Sound(0.0, 0.0, tuple(QUIET_DB for _ in BANDS), MONO_DB, 0.0)
+        return Sound(0.0, QUIET_DB, 0.0, tuple(QUIET_DB for _ in BANDS), MONO_DB, 0.0)
     shares = tuple(
         _db(float(power[(freqs >= low) & (freqs < high)].sum()) / total) for _, low, high in BANDS
     )
@@ -155,6 +179,7 @@ def measure(data: np.ndarray, rate: int) -> Sound:
     side = float(np.sum(((pair[:, 0] - pair[:, 1]) / 2) ** 2))
     return Sound(
         energy,
+        audio.integrated_lufs(pair, rate),
         float((freqs[heard] * power[heard]).sum() / total),
         shares,
         max(_db(side / mid), MONO_DB) if mid > 0 else MONO_DB,
@@ -181,54 +206,57 @@ def _db(ratio: float) -> float:
     return max(10 * math.log10(ratio), QUIET_DB) if ratio > 0 else QUIET_DB
 
 
-def sounds(take: Take, voices: Sequence[str]) -> dict[str, Sound]:
-    """Each voice's measures, and their sum's under SUM."""
-    found, total, rate = {}, None, 0
-    for voice in voices:
-        data, rate = audio.read(take.stems[voice])
-        found[voice] = measure(data, rate)
-        if total is None:
-            total = data.astype(np.float64)
-        else:
-            n = max(len(total), len(data))
-            total = np.pad(total, ((0, n - len(total)), (0, 0))) + np.pad(
-                data, ((0, n - len(data)), (0, 0))
-            )
-    if total is not None:
-        found[SUM] = measure(total, rate)
-    return found
+def sounds(take: Take, roles: Sequence[str]) -> dict[str, Sound]:
+    """Each role's measures, and their sum's under SUM."""
+    found, total, rate = {}, np.zeros((0, 1)), 0
+    for role in roles:
+        whole = np.zeros((0, 1))
+        for stem in take.stems[role]:
+            data, rate = audio.read(stem)
+            whole = _added(whole, data)
+        found[role] = measure(whole, rate)
+        total = _added(total, whole)
+    return {**found, SUM: measure(total, rate)}
+
+
+def _added(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Two sounds at once, the shorter with silence after it, a mono one in the middle."""
+    total = np.zeros((max(len(a), len(b)), max(a.shape[1], b.shape[1])))
+    total[: len(a)] += a
+    total[: len(b)] += b
+    return total
 
 
 def level_db(sound: Sound, whole: Sound) -> float:
-    """A voice's level against the sum it's in."""
+    """A role's level against the sum it's in."""
     return _db(sound.energy / whole.energy) if whole.energy > 0 else QUIET_DB
 
 
 def gaps(mine: Mapping[str, Sound], theirs: Mapping[str, Sound]) -> list[Gap]:
     """Every gap between the take and the target, the widest first."""
     found = []
-    for voice in theirs:
-        a, b = mine[voice], theirs[voice]
+    for role in theirs:
+        a, b = mine[role], theirs[role]
         if a.silent or b.silent:
             continue
-        if voice != SUM:
+        if role != SUM:
+            said = f"{a.lufs:.1f} against {b.lufs:.1f} LUFS"
+            found.append(Gap(role, "loudness", a.lufs - b.lufs, "LU", GAP_LEVEL_DB, said))
             ours, target = level_db(a, mine[SUM]), level_db(b, theirs[SUM])
             said = f"{ours:.1f} against {target:.1f} dB"
-            found.append(Gap(voice, "level", ours - target, "dB", GAP_LEVEL_DB, said))
+            found.append(Gap(role, "level", ours - target, "dB", GAP_LEVEL_DB, said))
         octaves = math.log2(a.centroid_hz / b.centroid_hz)
         said = f"{a.centroid_hz:.0f} against {b.centroid_hz:.0f} Hz"
-        found.append(Gap(voice, "centroid", octaves, "octaves", GAP_OCTAVES, said))
+        found.append(Gap(role, "centroid", octaves, "octaves", GAP_OCTAVES, said))
         for (band, low, high), share, theirs_share in zip(
             BANDS, a.bands_db, b.bands_db, strict=True
         ):
             x, y = max(share, BAND_FLOOR_DB), max(theirs_share, BAND_FLOOR_DB)
             said = f"{_share(x)} against {_share(y)} of its energy"
-            found.append(
-                Gap(voice, f"{band} ({low:g}-{high:g} Hz)", x - y, "dB", GAP_BAND_DB, said)
-            )
+            found.append(Gap(role, f"{band} ({low:g}-{high:g} Hz)", x - y, "dB", GAP_BAND_DB, said))
         x, y = max(a.width_db, WIDTH_FLOOR_DB), max(b.width_db, WIDTH_FLOOR_DB)
         said = f"{_width(a.width_db)} against {_width(b.width_db)}, side against mid"
-        found.append(Gap(voice, "width", x - y, "dB", GAP_WIDTH_DB, said))
+        found.append(Gap(role, "width", x - y, "dB", GAP_WIDTH_DB, said))
     return sorted(found, key=lambda g: -g.size)
 
 
@@ -246,14 +274,17 @@ def _share(db: float) -> str:
     return f"under {BAND_FLOOR_DB:.0f} dB" if db <= BAND_FLOOR_DB else f"{db:.1f} dB"
 
 
-def lines_for(voice: str, mine: Mapping[str, Sound], theirs: Mapping[str, Sound]) -> list[str]:
-    """A voice's measures in the take, beside the target's."""
-    a, b = mine[voice], theirs[voice]
+def lines_for(role: str, mine: Mapping[str, Sound], theirs: Mapping[str, Sound]) -> list[str]:
+    """A role's measures in the take, beside the target's."""
+    a, b = mine[role], theirs[role]
     if a.silent or b.silent:
         where = "both" if a.silent and b.silent else "the take" if a.silent else "the target"
-        return [f"{voice}: silent in {where}"]
-    rows = [voice]
-    if voice != SUM:
+        return [f"{role}: silent in {where}"]
+    rows = [
+        role,
+        f"  loudness  {a.lufs:6.1f} LUFS target {b.lufs:6.1f}   gap {a.lufs - b.lufs:+.1f}",
+    ]
+    if role != SUM:
         ours, target = level_db(a, mine[SUM]), level_db(b, theirs[SUM])
         rows.append(f"  level     {ours:6.1f} dB   target {target:6.1f}   gap {ours - target:+.1f}")
     octaves = math.log2(a.centroid_hz / b.centroid_hz)
@@ -272,7 +303,7 @@ def lines_for(voice: str, mine: Mapping[str, Sound], theirs: Mapping[str, Sound]
 def report(mine: Take, theirs: Take, *, widest: int = 12) -> str:
     shared = [v for v in theirs.stems if v in mine.stems]
     if not shared:
-        raise CompareError(f"{mine.benchmark} and {theirs.benchmark} share no voice")
+        raise CompareError(f"{mine.benchmark} and {theirs.benchmark} share no role")
     ours, target = sounds(mine, shared), sounds(theirs, shared)
     only = [f"{v} (only {mine.benchmark})" for v in mine.stems if v not in theirs.stems] + [
         f"{v} (only {theirs.benchmark})" for v in theirs.stems if v not in mine.stems
@@ -286,11 +317,11 @@ def report(mine: Take, theirs: Take, *, widest: int = 12) -> str:
         f"Bands: each band's share of the sound's energy, in dB ({names} Hz).",
         "",
     ]
-    for voice in [SUM, *shared]:
-        lines += lines_for(voice, ours, target)
+    for role in [SUM, *shared]:
+        lines += lines_for(role, ours, target)
     found = [g for g in gaps(ours, target) if g.size >= 1.0][:widest]
     lines += ["", "Widest gaps, the take's minus the target's:"]
-    lines += [f"  {g.voice} {g.measure}: {g.gap:+.2f} {g.unit} ({g.said})" for g in found] or [
+    lines += [f"  {g.role} {g.measure}: {g.gap:+.2f} {g.unit} ({g.said})" for g in found] or [
         "  none"
     ]
     return "\n".join(lines)
@@ -308,7 +339,9 @@ def arguments(argv: Sequence[str]) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = arguments(sys.argv[1:] if argv is None else argv)
-    renders = config.load().data_dir / "renders"
+    cfg = config.load()
+    projects.use(projects.settings_of(cfg))
+    renders = cfg.data_dir / "renders"
     try:
         mine = newest_take(renders, args.benchmark, args.take)
         theirs = newest_take(renders, args.target, args.target_take)

@@ -1,0 +1,15 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "stabs"
+styles = { tech-house = 1.0 }
+why = "One electric piano chord, late in the first beat and early for the third, which moves up a fourth every other bar."
+bpm = 127.0
+bars = 2
+key = "A minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "- - - A3 - - - - - - A3 - - - - - | - - - A3 - - - D4 - - - - - - - -"
+gate = ". . . x - . . . . . x - . . . . | . . . x - . . x - . . . . . . ."
+accent = ". . . . . . . . . . X . . . . . | . . . . . . . X . . . . . . . ."
+chord = [-12, -2, 0, 3, 7]

@@ -68,10 +68,12 @@ counts as three stars until a take with it is rated.
 | `mix` | strips, sends, automation, the ducking and the master |
 | `form` | sections and the roles that play in each |
 
-Twelve styles have all of these, for a whole track with synths alone: the table in
+Fourteen styles have all of these, for a whole track with synths alone: the table in
 [parts/README.md](../../../parts/README.md) says what each one's track is like, and
-[forms-and-lines.md](../../research/forms-and-lines.md) where its form and lines
-come from.
+[forms-and-lines.md](../../research/forms-and-lines.md) and
+[rave-production.md](../../research/rave-production.md) where its form and lines
+come from. `jungle` and `tech-house` are made of samples, so give those two
+`sounds = "free"` in the brief: free recordings of real players.
 
 More: REQ-PRT-01, REQ-PRT-02 and REQ-PRT-06 in
 [briefs.md](../../../spec/components/briefs.md#req-prt-01-a-part-is-a-file).
@@ -84,7 +86,7 @@ uv run mph brief new night-bus --level 1 --style detroit-techno=0.6 --style jers
 
 makes a project folder, `night-bus`, in the first of your
 `[projects].folders`, with a `brief.toml` of a few lines. Only `level` and
-`styles` are needed, and in one of the twelve styles they already make a track of five
+`styles` are needed, and in one of the fourteen styles they already make a track of five
 minutes or more. Every other field has mph's default. Add what you care about:
 
 ```toml
@@ -115,7 +117,7 @@ artist = "Your name"
 
 With no `form`, mph takes one from the parts that fit the styles, and a
 `length` (bars, or minutes such as `"6:30"`) makes it shorter or longer. With no
-`swing`, the patterns' own is used.
+`swing`, the track swings as its styles do.
 
 More: every field and its default, REQ-BRF-02 in
 [briefs.md](../../../spec/components/briefs.md#req-brf-02-the-briefs-fields),
@@ -193,6 +195,7 @@ writes nothing, and says for each voice which pattern and sound plays it:
     sound    sound/chh/bm-drum-01-synth-kit  (1.00, 5 stars, BM-DRUM-01 synth-kit and 8 more)
              others: sound/chh/tight-909 0.29, sound/chh/a-soft-tick 0.19
     fitted   as loud as any closed hat
+    fitted   leaves the end of every fourth bar open
     fitted   played with the feel of pattern/chh/bm-drum-12 (drop 0.1, double 0.05, fumble 0.05, nudge_ms 3)
 ```
 
@@ -200,8 +203,9 @@ The number is a part's score, from 0 to 1: how well it fits your blend, times
 its stars, times how many of your tags it carries. The seed
 draws from the best few, and the better a part scores the more often it is
 drawn. `fitted` says what mph did to make the parts play as one: moved to the
-key, played loosely instead of on the grid, set to the level such a drum should
-have, or a control of the mix held still.
+key, played loosely instead of on the grid, turned at the end of a phrase so that one
+bar doesn't go round and round, set to the level such a drum should have, or a control
+of the mix held still.
 A `strip` line, which a blend may have, says that the track's mix had no place for that
 voice, and which mix lent it one.
 
@@ -244,7 +248,7 @@ drawn by chance changes with the seed; what you pin stays:
 | play free recordings too, such as strings or spoken words | `sounds = "free"` |
 | play it straighter, or looser | `swing = 0.5`, or up to 0.75 |
 | ask for a kind of part | `mix = ["production"]` under `[tags]`, a word the parts carry |
-| play every note as written | `played = false` |
+| play every note as written, with no turn at a phrase's end | `played = false` |
 
 A synth's knobs are its controls in
 [synthdefs.scd](../../../src/mph/bench/synthdefs.scd), and a send's are its

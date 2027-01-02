@@ -1,0 +1,10 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "skip"
+styles = { tech-house = 1.0 }
+why = "Two light strokes, one each side of the third beat."
+bpm = 127.0
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+grid = ". . . . . . . x . x . . . . . ."

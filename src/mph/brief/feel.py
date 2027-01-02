@@ -42,12 +42,15 @@ def of(body: Mapping[str, Any]) -> dict[str, float]:
 
 def borrowed(work: Work, pattern: Part) -> Choice | None:
     """The played pattern whose feel this one borrows, or None when it needs
-    none, or when nothing of its class was played."""
+    none, or when nothing of its class was played. One that only an agent has given a
+    feel lends it to nobody until a take of it has passed."""
     alike = next((roles for roles in LOOSE if pattern.role in roles), None)
     if alike is None or not work.brief.played or of(pattern.body):
         return None
     played = [
-        p for p in work.registry.of(PATTERN) if p.role in alike and p.meter == METER and of(p.body)
+        p
+        for p in work.registry.of(PATTERN)
+        if p.role in alike and p.meter == METER and of(p.body) and p.sources
     ]
     slot = ("feel", pattern.role)
     if (had := work.before(*slot)) == "":  # nothing of its class had been played yet

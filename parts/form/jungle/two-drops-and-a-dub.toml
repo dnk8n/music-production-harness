@@ -1,0 +1,27 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "form"
+styles = { jungle = 1.0 }
+why = "Drums and a voice outside, a drop with one chord, a dub at half the speed, a piano with no drums at all, and then a hoover and everything at once."
+bpm = 160.0
+bars = 208
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+sections = [
+  { name = "Outside", bars = [1, 8], play = ["place", "break", "chh", "singer"] },
+  { name = "Doors", bars = [9, 16], play = ["place", "break", "kick", "chh", "snare", "singer"] },
+  { name = "Doors open", bars = [17, 32], play = ["place", "break", "kick", "chh", "snare", "top", "skank", "hook"] },
+  { name = "Drop", bars = [33, 40], play = ["boom", "crash", "break", "kick", "snare", "top", "sub"] },
+  { name = "Drop", bars = [41, 48], play = ["crash", "break", "kick", "snare", "top", "chh", "sub", "stabs"] },
+  { name = "Chord and voice", bars = [49, 64], play = ["crash", "break", "kick", "snare", "top", "chh", "sub", "stabs", "hook"] },
+  { name = "Dub", bars = [65, 80], play = ["boom", "crash", "break", "kick", "snare", "top", "chh", "sub", "reese", "skank", "siren", "singer"] },
+  { name = "Lights", bars = [81, 96], play = ["place", "boom", "piano_a", "piano_b", "piano_d", "singer", "cello"] },
+  { name = "Strings", bars = [97, 104], play = ["place", "piano_a", "piano_b", "piano_d", "roots", "strings_a", "strings_b", "cello", "singer", "top"] },
+  { name = "Hoover", bars = [105, 120], play = ["boom", "crash", "break", "kick", "snare", "top", "chh", "ohh", "sub", "hoover"] },
+  { name = "Hoover and voice", bars = [121, 136], play = ["crash", "break", "kick", "snare", "top", "chh", "ohh", "sub", "hoover", "stabs", "hook"] },
+  { name = "Hands up", bars = [137, 152], play = ["crash", "break", "kick", "snare", "top", "chh", "ohh", "roots", "piano_a", "piano_b", "piano_c", "piano_d", "cello", "singer"] },
+  { name = "Everything", bars = [153, 168], play = ["boom", "crash", "break", "kick", "snare", "top", "chh", "ohh", "roots", "piano_a", "piano_b", "piano_c", "piano_d", "strings_a", "strings_b", "cello", "hook"] },
+  { name = "Out", bars = [169, 184], play = ["crash", "break", "kick", "snare", "top", "chh", "sub", "skank", "singer"] },
+  { name = "Out again", bars = [185, 200], play = ["crash", "break", "kick", "top", "chh", "sub", "singer", "place"] },
+  { name = "Last of it", bars = [201, 208], play = ["break", "chh", "singer", "place"] },
+]

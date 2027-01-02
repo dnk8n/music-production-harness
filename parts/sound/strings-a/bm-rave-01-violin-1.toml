@@ -1,0 +1,31 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "strings_a"
+styles = { jungle = 1.0 }
+why = "One long note of a violin section, bowed by real players."
+bpm = 160.0
+pitched = true
+licence = "cc0"
+credit = "Violin Section - vibrato sustain - C5 (VlnEns_susVib_C4_v2.wav) by sgossner, https://freesound.org/people/sgossner/sounds/374592/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "violin_1"
+stars = 5
+
+[body]
+gain_db = 2
+
+[body.params]
+attack = 0.3
+release = 0.9
+cutoff = 6500
+
+[body.sound]
+role = "strings"
+hash = "3700644da000e0ce5f9488d80ca7f8c83ea77d83ab968af25c14a1e92c2083c0"
+why = "One long note of a violin section, bowed by real players."
+root = "C5"
+from = "freesound 374592"

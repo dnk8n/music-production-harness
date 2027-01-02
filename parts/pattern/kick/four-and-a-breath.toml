@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "pattern"
 role = "kick"
-styles = { acid-house = 1.0, chicago-house = 0.8, speed-garage = 0.8, detroit-techno = 0.6 }
+styles = { acid-house = 1.0, chicago-house = 0.8, detroit-techno = 0.6, speed-garage = 0.8, tech-house = 0.8 }
 tags = ["four-to-the-floor"]
 why = "Four to the floor that leaves out the last kick of every fourth bar, so there is air under the turn."
 bpm = 126.0

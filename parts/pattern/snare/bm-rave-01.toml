@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "snare"
+styles = { jungle = 1.0 }
+why = "The snare of BM-RAVE-01, All night long: jungle techno, the whole track (supercollider)."
+bpm = 160.0
+bars = 8
+swing = 0.53
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "snare"
+stars = 5
+
+[body]
+grid = ". . . . X . . . . . . . X . . . | . . . . X . . . . . . . X . . . | . . . . X . . . . . . . X . . . | . . . . X . . . . . . . . . X . | . . . . X . . . . . . . X . . . | . . . . X . . . o . . . . . X . | . . . . X . . . . . . . X . . . | . . . . X . o . . . X . . . . ."

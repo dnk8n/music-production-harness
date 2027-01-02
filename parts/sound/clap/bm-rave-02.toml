@@ -1,0 +1,25 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "clap"
+styles = { tech-house = 1.0 }
+why = "The clap sound of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track."
+bpm = 127.0
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "clap"
+stars = 5
+
+[body]
+gain_db = -2
+
+[body.params]
+decay = 0.15
+room = 0.35
+room_s = 0.22
+
+[body.sound]
+synth = "mph_clap909"
+role = "clap"

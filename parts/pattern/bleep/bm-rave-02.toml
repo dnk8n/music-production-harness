@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "bleep"
+styles = { tech-house = 1.0 }
+why = "The bleep of BM-RAVE-02, It's a beat: bleep and bass on tech house drums, the whole track (supercollider)."
+bpm = 127.0
+bars = 4
+swing = 0.6
+key = "A minor"
+follows = { role = "sub", octaves = 4 }
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "bleep"
+stars = 5
+
+[body]
+notes = "A5 - - - - - A5 - - - C6 - - - A5 - | G5 - - - - - G5 - - - A5 - - - - - | A5 - - - - - A5 - - - C6 - - - D6 - | E6 - - - D6 - C6 - - - G5 - - - - -"
+gate = "x - . . . . x - . . x - . . x - | x - . . . . x - . . x - . . . . | x - . . . . x - . . x - . . x - | x - . . x - x - . . x - . . . ."
+accent = "X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . . | X . . . . . . . . . . . . . . ."

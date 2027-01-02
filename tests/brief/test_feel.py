@@ -71,7 +71,9 @@ def test_the_feel_goes_into_the_score_and_the_closed_hat_leaves_the_open_hats_st
     found = samples.assembled(registry_of(*parts, busy, lent), form=["groove 16"])
     hat = found.track["voices"]["chh"]
     assert (hat["drop"], hat["nudge_ms"]) == (0.1, 3.0)
-    assert hat["grid"] == "x x . x x x . x x x . x x x . x" and hat["chokes"] == ["ohh"]
+    bar, last = "x x . x x x . x x x . x x x . x", "x x . x x x . x x x . x . . . ."
+    bars = hat["grid"].split(" | ")
+    assert (bars[0], bars[-1], hat["chokes"]) == (bar, last, ["ohh"])  # it turns a phrase too
     assert "chance" not in found.track
     assert "Played, not programmed: the closed hat." in found.track["hear"]
     assert next(u.plays for u in found.used() if u.part is lent) == ("chh's feel",)
@@ -87,6 +89,18 @@ def test_played_false_plays_every_note_as_it_was_written() -> None:
     assert found.track["voices"]["chh"]["grid"] == SIXTEENTHS  # so its hats never cross
     assert all(v.feel is None for v in found.voices)
     assert "Played" not in found.track["hear"]
+
+
+@pytest.mark.req("REQ-ASM-10")
+def test_a_feel_that_no_take_has_passed_with_is_lent_to_nobody() -> None:
+    """An agent's hat may have a feel of its own, and plays with it, until Dean has heard it."""
+    written = samples.made(grid("shaker", "loose", SIXTEENTHS, **PLAYED))
+    found = samples.assembled(
+        registry_of(*samples.groove(), written), form=["groove 16: kick chh bass shaker"]
+    )
+    voices = {v.name: v for v in found.voices}
+    assert voices["chh"].feel is None and "drop" not in found.track["voices"]["chh"]
+    assert found.track["voices"]["shaker"]["drop"] == PLAYED["drop"]
 
 
 @pytest.mark.req("REQ-ASM-10")

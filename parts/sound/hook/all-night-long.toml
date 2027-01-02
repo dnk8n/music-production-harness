@@ -1,0 +1,27 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "hook"
+styles = { jungle = 1.0 }
+why = "Janie Joelle sings all night long, a cappella: the way the track All night long has it most."
+bpm = 160.0
+pitched = true
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+licence = "cc-by"
+credit = "Janie Joelle.All night long by juskiddink, https://freesound.org/people/juskiddink/sounds/108856/"
+
+[body]
+gain_db = 0.5
+
+[body.sound]
+role = "vocal"
+hash = "0993311ffa17ff5ba3eface04604c4538dc6695a04742b4da915d3b2bcd435e9"
+from = "freesound 108856"
+root = "B3"
+cents = 35
+start = 2.66
+end = 4.434
+why = "Janie Joelle sings all night long, a cappella: the way the track All night long has it most."
+
+[body.params]
+attack = 0.004
+release = 0.05

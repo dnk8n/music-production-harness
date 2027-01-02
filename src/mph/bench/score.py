@@ -81,7 +81,7 @@ LEGACY_MAIN = "main"  # the variant of renders from before takes were equal
 ENGINE_NAMES = ("renoise", "supercollider")
 STANDARD_TAKES = ("renoise", "supercollider", "synth-kit")  # REQ-BEN-07
 # What a score says of the recording it pins, which is true of no other one (REQ-BEN-16).
-PINNED_KEYS = ("from", "start", "root", "cents", "chord", "bpm", "cuts")
+PINNED_KEYS = ("from", "start", "end", "root", "cents", "chord", "bpm", "cuts")
 SOUND_KEYS = ("role", "words", "synth", "pick", "hash", "why", *PINNED_KEYS)
 # Where a pinned sound came from, as a source and its id there: "freesound 331047".
 SOURCE = re.compile(r"[a-z]+ [A-Za-z0-9][A-Za-z0-9._/-]*")
@@ -164,6 +164,7 @@ class Sound:
     why: str = ""  # why the sound or synth was picked, for people
     source: str = ""  # where a pinned sound came from, to fetch it: "freesound 331047"
     start: float = 0.0  # seconds into the recording that a pinned sound starts from
+    end: float = 0.0  # and where a note on it ends at the latest (0: wherever it ends)
     root: str = ""  # the note a recording sounds at, for a melodic voice (REQ-BEN-25)
     cents: float = 0.0  # and how far above that note it is
     chord: tuple[int, ...] = ()  # the notes it holds, in semitones from its root, if several
@@ -181,7 +182,7 @@ def recorded(sound: Sound) -> dict[str, Any]:
     found.pop("source")
     if not sound.hash:
         found.pop("hash")
-    for key in ("start", "root", "cents", "chord", "bpm", "cuts"):
+    for key in ("start", "end", "root", "cents", "chord", "bpm", "cuts"):
         if not found[key]:
             found.pop(key)
     return found
@@ -787,6 +788,7 @@ def _sound(raw: dict[str, Any], where: str) -> Sound:
         str(raw.get("why", "")).strip(),
         source=str(raw.get("from", "")).strip(),
         start=float(raw.get("start", 0.0)),
+        end=float(raw.get("end", 0.0)),
         root=str(raw.get("root", "")),
         cents=float(raw.get("cents", 0.0)),
         chord=_chord(where, raw["chord"]) if "chord" in raw else (),
@@ -873,10 +875,14 @@ def _check_recording(found: Sound, where: str) -> None:
             f"{where}: start is seconds from 0 into the recording, bpm is a break's own tempo, "
             f"and cents is how far it is above its root, up to {MAX_CENTS:g} either way"
         )
+    if found.end and not found.start < found.end < math.inf:
+        raise ScoreError(f"{where}: end is where a note on the recording ends, after its start")
     if found.root:
         midi(found.root)
     elif found.cents or found.chord:
         raise ScoreError(f"{where}: cents and chord are counted from a recording's root: give one")
+    elif found.end:
+        raise ScoreError(f"{where}: end is for notes on a recording, so give its root")
 
 
 def _grids(

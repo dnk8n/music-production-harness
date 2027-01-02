@@ -1,0 +1,27 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "hook"
+styles = { tech-house = 1.0 }
+why = "Janie Joelle sings it's a beat, a cappella: the second line."
+bpm = 127.0
+pitched = true
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+licence = "cc-by"
+credit = "Janie Joelle.It's a beat by juskiddink, https://freesound.org/people/juskiddink/sounds/108854/"
+
+[body]
+gain_db = -0.5
+
+[body.sound]
+role = "vocal"
+hash = "1377d07d23162eeed3ef7ac33318362d98a28c3ea9dcc058fa80d48a97dd6430"
+from = "freesound 108854"
+root = "A#4"
+cents = 5
+start = 1.425
+end = 2.677
+why = "Janie Joelle sings it's a beat, a cappella: the second line."
+
+[body.params]
+attack = 0.006
+release = 0.06

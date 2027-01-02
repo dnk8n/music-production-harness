@@ -1,0 +1,33 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "stabs"
+styles = { jungle = 1.0 }
+why = "One minor chord on a real piano, struck short: a sampler plays the whole chord up and down."
+bpm = 160.0
+pitched = true
+licence = "cc-by"
+credit = "piano F Minor chord.4th octave.wav by juskiddink, https://freesound.org/people/juskiddink/sounds/112567/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "stab_p"
+stars = 5
+
+[body]
+gain_db = 3.0
+
+[body.params]
+attack = 0.001
+release = 0.06
+accent = 0.4
+
+[body.sound]
+role = "keys"
+hash = "47780f0a0d3ea35c56799ff8726598b95af4c50249acff1ca765b625b8468bd0"
+why = "One minor chord on a real piano, struck short: a sampler plays the whole chord up and down."
+root = "A4"
+cents = 46
+chord = [-5, 0, 3]
+from = "freesound 112567"

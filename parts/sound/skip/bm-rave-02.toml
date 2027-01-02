@@ -1,0 +1,31 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "skip"
+styles = { tech-house = 1.0 }
+why = "A light stroke on the live kit's snare, a sixteenth before beat 3: what makes it skip."
+bpm = 127.0
+licence = "cc0"
+credit = "Drums Funk Groove 6.wav by RutgerMuller, https://freesound.org/people/RutgerMuller/sounds/50721/"
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "skip"
+stars = 5
+
+[body]
+seconds = 0.205
+gain_db = 2
+
+[body.params]
+attack = 0.001
+release = 0.01
+rate = 1.12
+
+[body.sound]
+role = "snare"
+hash = "8c567d1b3786566f069b73c945f20563cc21fddc784210afc1420fc037f1d6ff"
+why = "A light stroke on the live kit's snare, a sixteenth before beat 3: what makes it skip."
+start = 6.455
+from = "freesound 50721"

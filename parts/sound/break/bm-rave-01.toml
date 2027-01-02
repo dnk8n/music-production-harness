@@ -1,0 +1,27 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "break"
+styles = { breakbeat = 0.8, jungle = 1.0 }
+why = "A live funk beat with a ride cymbal, one microphone in a room: each hit cut to a pad and played again, tuned up four semitones."
+bpm = 160.0
+licence = "cc0"
+credit = "Drums Funk Groove 7 Ride.wav by RutgerMuller, https://freesound.org/people/RutgerMuller/sounds/50722/"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "break"
+stars = 5
+
+
+[body.params]
+tune = -4.24
+
+[body.sound]
+role = "break"
+hash = "a2e53520ff0f3e3fcc7cd1ca39121809a05da0f0355f2341e261e666617d13c0"
+why = "A live funk beat with a ride cymbal, one microphone in a room: each hit cut to a pad and played again, tuned up four semitones."
+bpm = 97.5
+cuts = [[8.49, 8.793], [7.277, 7.563], [4.508, 4.968], [7.121, 7.276], [5.738, 6.032], [6.792, 6.949], [3.572, 3.901], [9.087, 9.381], [0.014, 0.365], [0.722, 1.046], [9.539, 10.11], [3.14, 3.281], [2.341, 2.645], [5.122, 5.447], [8.018, 8.489], [0.366, 0.722]]
+from = "freesound 50722"

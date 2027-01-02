@@ -28,6 +28,7 @@ why = "A 125 bpm funk breakbeat (4 bars, little low end). At 130 it plays only 4
 title = "jungle: chopped on sixteenths at 165, in Renoise"
 engine = "renoise"
 bpm = 165
+styles = { jungle = 1.0 }
 
 [variants.jungle.voices.break]
 chop = """

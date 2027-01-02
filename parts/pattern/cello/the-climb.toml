@@ -1,0 +1,13 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "cello"
+styles = { jungle = 1.0 }
+why = "A cello on each chord's own note."
+bpm = 160.0
+bars = 4
+key = "F minor"
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+notes = "Db3 - - - - - - - - - - - - - - - | Eb3 - - - - - - - - - - - - - - - | F3 - - - - - - - - - - - - - - - | Ab2 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"

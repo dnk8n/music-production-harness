@@ -1,0 +1,19 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "crash"
+styles = { jungle = 0.8, tech-house = 0.8 }
+why = "The 909's crash, long and low for a cymbal: it marks a section and is gone."
+bpm = 160.0
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+
+[body.sound]
+synth = "mph_ride909"
+role = "crash"
+why = "The 909's crash, long and low for a cymbal: it marks a section and is gone."
+
+[body.params]
+decay = 2.5
+ping = 0.0
+metal = 0.45
+low = 1500

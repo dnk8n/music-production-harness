@@ -1,7 +1,7 @@
 # A part (spec/components/briefs.md, REQ-PRT-01).
 kind = "pattern"
 role = "ohh"
-styles = { acid-house = 1.0, tribal-techno = 1.0, detroit-techno = 0.6 }
+styles = { acid-house = 1.0, detroit-techno = 0.6, tech-house = 1.0, tribal-techno = 1.0 }
 why = "Open hats between the beats, and in every other bar one of them stays away."
 bpm = 126.0
 bars = 2

@@ -10,7 +10,7 @@ benchmark = "BM-DRUM-09"
 variant = "supercollider"
 score = "49e4125affbd3224"
 voice = "break"
-stars = 5
+stars = 2
 
 
 [body.sound]

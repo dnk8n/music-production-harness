@@ -11,7 +11,18 @@ from mph.brief import choose, voices
 from mph.brief.forms import Section
 from mph.parts import registry
 from tests.brief import samples
-from tests.brief.samples import BOTH, DETROIT, JERSEY, grid, registry_of, sound
+from tests.brief.samples import (
+    BOTH,
+    DETROIT,
+    FOUR,
+    JERSEY,
+    OFFBEATS,
+    SIXTEENTHS,
+    grid,
+    groove,
+    registry_of,
+    sound,
+)
 
 BLEND = {"detroit-techno": 0.6, "jersey-garage": 0.4}
 NOT_FREE = "sound/kick/borrowed"  # its licence lets nobody sell a track with it
@@ -176,6 +187,49 @@ def test_a_blend_s_weights_decide_its_grid_not_how_many_patterns_each_style_has(
     assert not triplets(west_african=0.4, breakbeat=0.6)
     assert triplets(west_african=0.1, unheard_of=0.9)  # a style with no pattern has no say
     assert not triplets(unheard_of=1.0)
+
+
+# --- how a track swings ------------------------------------------------------------------
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_a_track_swings_as_its_styles_do_whatever_its_seed_draws() -> None:
+    """Dean, of a Jersey garage shuffle at 2 stars: "Not enough swing"."""
+    hats = [grid("chh", f"h{n}", SIXTEENTHS, styles=JERSEY, swing=0.6 + n / 50) for n in range(3)]
+    known = registry_of(*groove(), grid("kick", "jersey", FOUR, styles=JERSEY), *hats)
+    asked = {"styles": JERSEY, "form": ["groove 16: kick chh"]}
+    made = [samples.assembled(known, **asked, seed=seed) for seed in range(1, 9)]
+    assert len({v.pattern.part.id for m in made for v in m.voices if v.role == "chh"}) == 3
+    assert {m.swing for m in made} == {0.62}  # the mean of the three, and no more than that
+    assert samples.assembled(known, **asked, swing=0.55).track["swing"] == 0.55
+
+
+@pytest.mark.req("REQ-ASM-09")
+def test_a_style_swings_as_what_is_its_own_does_by_the_notes_that_swing_moves() -> None:
+    hat = grid("chh", "swung", SIXTEENTHS, styles=JERSEY, swing=0.62)
+    eighths = grid("ohh", "off", OFFBEATS, styles=JERSEY)  # swing moves none of its notes
+
+    def swing(*more: registry.Part, **styles: float) -> float:
+        blend = {name.replace("_", "-"): weight for name, weight in styles.items()} or JERSEY
+        known = registry_of(hat, grid("kick", "four", FOUR, styles=JERSEY), eighths, *more)
+        return choose.styled_swing(known, blend)
+
+    assert swing() == 0.62  # a straight kick says nothing of how the style swings
+    half = grid("shaker", "straight", ". x . . . x . . . x . . . x . .", styles=JERSEY)
+    assert swing(half) == 0.58  # its take was straight, with half the hat's notes there
+    written = replace(half, sources=(), made="by hand")
+    assert swing(written) == 0.62  # nobody played it, and it doesn't say
+    assert swing(replace(written, swing=0.5)) == 0.58  # it says it is straight
+    lent = {"detroit-techno": 1.0, "jersey-garage": 0.4}
+    assert swing(replace(half, styles=lent)) == 0.62  # it only borrows from the style
+    straight = grid("chh", "detroit", SIXTEENTHS)
+    assert swing(straight, detroit_techno=0.5, jersey_garage=0.5) == 0.56
+    assert swing(straight, detroit_techno=0.9, jersey_garage=0.1) == 0.51
+    assert swing(unheard_of=0.9, jersey_garage=0.1) == 0.62  # a style with no pattern has no say
+    assert swing(unheard_of=1.0) == 0.5
+
+
+# --- what sounds it may use --------------------------------------------------------------
 
 
 @pytest.mark.req("REQ-ASM-03")

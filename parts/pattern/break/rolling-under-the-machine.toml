@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "break"
+styles = { tech-house = 1.0 }
+why = "A break off pads that rolls under a drum machine: soft strokes before the third beat and after the last."
+bpm = 127.0
+bars = 4
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+chop = "1 . 2 . 3 . 4 8 . 4 6 . 7 . 8 . | 9 . 2 4 3 . 8 . 6 . 4 . 7 . 4 8 | 1 . 2 . 3 . 4 8 . 4 6 . 7 . 12 . | 1 . 4 . 3 . 8 4 2 . 6 . 7 . 11 ."
+soft = ". . . . . . . 3 . 3 . . . . . . | . . . 3 . . . . . . . . . . 4 3 | . . . . . . . 3 . 3 . . . . . . | . . . . . . . 3 . . . . . . 5 ."

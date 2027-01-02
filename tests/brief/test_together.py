@@ -1,5 +1,6 @@
-"""Whether a track's parts go together: a form and a mix the parts can fill, and
-lines that don't clash (spec/components/briefs.md: REQ-ASM-17, REQ-ASM-18)."""
+"""Whether a track's parts go together: a form and a mix the parts can fill, lines
+that don't clash, chords with their own bass, and no more of one take than makes the
+track its own (spec/components/briefs.md: REQ-ASM-12, REQ-ASM-17, REQ-ASM-18)."""
 
 from __future__ import annotations
 
@@ -9,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from mph.brief import choose, together
+from mph.brief import choose, forms, together
 from mph.brief.assembly import Assembly
-from mph.parts.registry import PRODUCTION, Part
+from mph.parts.registry import PRODUCTION, Part, Source
 from tests.brief import samples
 from tests.brief.samples import grid, line, part, registry_of, sound
 
@@ -154,8 +155,9 @@ def test_lines_are_heard_in_one_key_with_their_chords() -> None:
 
 
 def counts(part: Part, *others: Part) -> float:
-    """What a line counts for in a track that has these."""
+    """What a line counts for in a track where these play with it."""
     work = samples.work(registry_of(*samples.groove()))
+    work.sections = forms.written([f"groove 16: {part.role} {' '.join(p.role for p in others)}"])
     work.lines += others
     return together.line(work, part)
 
@@ -270,6 +272,24 @@ def test_two_halves_of_one_part_go_together() -> None:
 
 
 @pytest.mark.req("REQ-ASM-18")
+def test_four_halves_of_one_part_go_together() -> None:
+    """A pianist's hands, a chord each: the one that plays first says whose the others are."""
+    both = [
+        held(f"piano_{side}", note, name, take=f"{name}{side}")
+        for name, note in (("rise", "C4"), ("fall", "G4"))
+        for side in "abcd"
+    ]
+    plays = ["in 8: kick piano_c", "groove 8: kick piano_a piano_b piano_c piano_d"]
+    seen = set()
+    for seed in SEEDS:
+        track = samples.assembled(registry_of(*samples.groove(), *both), form=plays, seed=seed)
+        names = {n for side in "abcd" for n in played(track, f"piano_{side}")}
+        assert len(names) == 1
+        seen |= names
+    assert seen == {"rise", "fall"}
+
+
+@pytest.mark.req("REQ-ASM-18")
 def test_the_first_half_counts_as_the_two_of_them_do() -> None:
     """The half that clashes comes with the one that doesn't, so neither is drawn while
     another pair goes with the track."""
@@ -282,11 +302,156 @@ def test_the_first_half_counts_as_the_two_of_them_do() -> None:
         track = samples.assembled(registry_of(*parts), form=plays, seed=seed, key="C minor")
         assert played(track, "strings_a") == played(track, "strings_b") == {"clean"}
     work = samples.work(registry_of(*parts), key="C minor")
+    work.sections = forms.written(plays)
     work.lines.append(held("pad", "C3", "c"))
     assert together.line(work, first[0]) == together.line(work, second[0]) == 0
     assert together.line(work, clean[0]) == 1
     # with two answers to it, it counts as the better one does
     third = held("strings_b", "G4", "sour-too", take="soura")
     work = samples.work(registry_of(*parts, third), key="C minor")
+    work.sections = forms.written(plays)
     work.lines.append(held("pad", "C3", "c"))
     assert together.line(work, first[0]) == 1
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_lines_that_never_play_together_dont_clash() -> None:
+    """A piano with no bass under it, and a bass with no piano over it."""
+    work = samples.work(registry_of(*samples.groove()), key="C minor")
+    low, high = held("bass", "C2"), held("piano", "C#4")
+    work.lines.append(low)
+    for plays, worth in (
+        (["a 8: kick bass", "b 8: piano"], 1),
+        (["a 8: kick bass", "b 8: bass piano"], 0),
+    ):
+        work.sections = forms.written(plays)
+        assert together.line(work, high) == worth
+
+
+CHORDS = ("piano_a", "strings_a", "strings_b", "cello", "pad", "roots")
+
+
+def chords(name: str, note: str, *roles: str, **fields: Any) -> list[Part]:
+    """One set of chords: a line for each of these roles, all by one name."""
+    return [held(role, note, name, **fields) for role in roles or CHORDS]
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_tracks_chords_come_with_the_bass_under_them() -> None:
+    sets = [*chords("climb", "C4"), *chords("fall", "G4")]
+    everyone = f"groove 16: kick {' '.join(CHORDS)}"
+    seen = set()
+    for seed in SEEDS:
+        track = samples.assembled(registry_of(*samples.groove(), *sets), form=[everyone], seed=seed)
+        names = {name for role in CHORDS for name in played(track, role)}
+        assert len(names) == 1, seed
+        seen |= names
+    assert seen == {"climb", "fall"}
+    # without a bass under them, a pad and strings are two lines as any others are
+    above = f"groove 16: kick {' '.join(CHORDS[:-1])}"
+    mixed = [
+        samples.assembled(registry_of(*samples.groove(), *sets), form=[above], seed=seed)
+        for seed in SEEDS
+    ]
+    assert any(played(track, "pad") != played(track, "cello") for track in mixed)
+    for track in mixed:
+        assert played(track, "strings_a") == played(track, "strings_b")
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_chord_that_isnt_all_there_counts_for_less() -> None:
+    """Two of five have a part of it: they would play over the others' chords."""
+    whole, some = chords("whole", "C4"), chords("some", "G4", "strings_a", "strings_b", "cello")
+    work = samples.work(registry_of(*samples.groove(), *whole, *some))
+    work.sections = forms.written([f"groove 16: {' '.join(CHORDS)}"])
+    assert [together.line(work, p) for p in whole] == [1.0] * 6
+    assert [together.line(work, p) for p in some] == [pytest.approx((2 / 5) ** 3)] * 3
+    work.sections = forms.written([f"groove 16: {' '.join(CHORDS[:-1])}"])
+    assert together.line(work, some[0]) == 1  # nobody's bass is under them
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_one_pair_of_hands_plays_the_congas() -> None:
+    strokes = ("conga_low", "conga_open", "conga_slap")
+    hands = [grid(role, name) for name in ("rolling", "sparse") for role in strokes]
+    sounds = [sound(role, "skin", "mph_conga") for role in strokes]
+    known = registry_of(*samples.groove(), *hands, *sounds)
+    plays = [f"groove 16: {' '.join(strokes)}"]
+    drawn = [
+        {n for role in strokes for n in played(samples.assembled(known, form=plays, seed=s), role)}
+        for s in SEEDS
+    ]
+    assert all(len(names) == 1 for names in drawn)
+    assert {name for names in drawn for name in names} == {"rolling", "sparse"}
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_a_line_gets_the_sound_that_its_take_made_for_notes_as_long() -> None:
+    """A bass that holds its notes is set lower than one that plays short, so one take has
+    a sound for each."""
+
+    def voice(name: str, gate: str) -> tuple[Part, Part]:
+        source = Source("BM-X-01", "supercollider", f"{1:016}", name, 5)
+        bass = sound("roots", name, "mph_sub", pitched=True)
+        found = (held("roots", "C1", name, gate=gate), bass)
+        return replace(found[0], sources=(source,)), replace(found[1], sources=(source,))
+
+    (long, deep), (short, hit) = voice("long", HELD), voice("short", ONCE)
+    other = sound("roots", "other", "mph_sub", pitched=True)
+    work = samples.work(registry_of(long, deep, short, hit, other))
+
+    def given(line: Part) -> list[str]:
+        return [s.name for s in together.as_long(work, line, [deep, hit, other])]
+
+    assert given(long) == given(held("roots", "G1", "new")) == ["long", "other"]
+    assert given(short) == given(held("roots", "G1", "new", gate=ONCE)) == ["short", "other"]
+    assert given(grid("roots", "drum")) == ["long", "short", "other"]  # it holds no note
+
+
+@pytest.mark.req("REQ-ASM-18")
+def test_an_ear_hears_the_root_of_a_chord_that_several_play() -> None:
+    """Strings on a minor third over somebody's ninth, with the cello under them on the
+    root: one chord, whoever plays it."""
+    third, root = held("strings_a", "D#4", "drift"), held("cello", "C2", "drift")
+    ninth, other = held("stabs", "D4"), held("cello", "C2", "another")
+    roles = {"strings_a", "cello", "roots", "stabs"}
+    assert together.clash(ninth, [third, root], None, roles=roles) == 0
+    assert together.clash(third, [ninth, root], None, roles=roles) == 0
+    assert together.clash(ninth, [third, other], None, roles=roles) == 1  # not one chord
+    assert together.clash(ninth, [third, root], None) == 1  # nor in a track without its bass
+    assert together.clash(third, [root], None, roles=roles) == 0
+
+
+# --- no more of one take than makes the track its own (REQ-ASM-12) ------------------------
+
+DRUMS = ("kick", "clap", "chh", "ohh", "rim", "shaker", "ride", "tom")
+
+
+@pytest.mark.req("REQ-ASM-12")
+def test_one_take_gives_a_track_at_most_half_of_what_it_plays() -> None:
+    """Its parts have five stars and the others none, so without a rule it gave most of
+    them; and where there is nothing else, it gives what it has."""
+    loved = [grid(role, "loved", take="hit") for role in DRUMS]
+    others = [grid(role, f"other-{role}", stars=None) for role in DRUMS]
+    sounds = [sound(role, "x", "mph_kick") for role in DRUMS]
+    plays = [f"groove 16: {' '.join(DRUMS)}"]
+    counted = []
+    for seed in SEEDS:
+        track = samples.assembled(registry_of(*loved, *others, *sounds), form=plays, seed=seed)
+        counted.append(sum(played(track, role) == {"loved"} for role in DRUMS))
+        assert not any("play together in" in gap.what for gap in track.gaps)
+    assert max(counted) == 4
+    only = samples.assembled(registry_of(*loved, *others[:2], *sounds), form=plays)
+    assert "6 of its 8 parts play together in BM-HIT-00 already" in [g.what for g in only.gaps]
+
+
+@pytest.mark.req("REQ-ASM-12")
+def test_those_who_come_together_count_together() -> None:
+    """A chord of five from one take would be most of a track of eight, so the whole of
+    it gives way before the first of them is drawn."""
+    loved, others = chords("loved", "C4", take="hit"), chords("other", "G4", stars=3)
+    plays = [f"groove 16: kick clap {' '.join(CHORDS)}"]
+    for seed in SEEDS:
+        known = registry_of(*samples.groove(), *loved, *others)
+        track = samples.assembled(known, form=plays, seed=seed)
+        assert {name for role in CHORDS for name in played(track, role)} == {"other"}

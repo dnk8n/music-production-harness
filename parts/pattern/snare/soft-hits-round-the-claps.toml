@@ -1,0 +1,12 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "pattern"
+role = "snare"
+styles = { chicago-house = 0.5, jersey-garage = 1.0 }
+why = "What makes it shuffle: a soft snare just after the first kick of each bar, more of them round the claps, and two hits that run into the next phrase."
+bpm = 122.0
+bars = 4
+swing = 0.62
+made = "by an agent at level 3, from docs/research/forms-and-lines.md (issue #79)"
+
+[body]
+grid = ". . . g . . . . . g . . . . . . | . . . g . . . g . . . . . . . g | . . . g . . . . . g . . . . . . | . . . g . . . g . g . . . x . x"

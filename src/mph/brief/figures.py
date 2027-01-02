@@ -15,6 +15,7 @@ from typing import Any
 
 from mph.bench.score import GHOST, MAYBE, STEPS, VELOCITY, bars_of
 from mph.brief import choose, harmony
+from mph.brief.fit import REST
 from mph.parts.registry import PATTERN, Part, Registry
 
 LINES = frozenset({"bass", "acid"})  # the roles that play a line of their own
@@ -59,18 +60,18 @@ def struck(table: Mapping[str, Any]) -> tuple[int, set[Fraction]]:
         number + Fraction(step, len(bar))
         for number, bar in enumerate(bars)
         for step, symbol in enumerate(bar)
-        if symbol != "."
+        if symbol != REST
     }
 
 
 def sounds_after(line: Mapping[str, Any], drum: Mapping[str, Any]) -> bool:
-    """Whether a line sounds in the sixteenth after any of a drum's hits; it may, when
-    its notes aren't in one row."""
+    """Whether a line sounds in the sixteenth after any of a drum's hits, its ghost notes
+    aside; it may, when its notes aren't in one row."""
     rows = [str(written.get("gate", "")) for written in harmony.lines(line)]
-    cells = [symbol != "." for row in rows for bar in bars_of(row) for symbol in bar]
+    cells = [symbol != REST for row in rows for bar in bars_of(row) for symbol in bar]
     if len(rows) != 1 or not cells:
         return True
-    bars, hits = struck(drum)
+    bars, hits = struck({**drum, "grid": str(drum.get("grid", "")).replace(GHOST, REST)})
     every = math.lcm(bars * STEPS, len(cells)) // STEPS
     return any(
         cells[int((start + hit) * STEPS + 1) % len(cells)]

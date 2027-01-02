@@ -17,7 +17,8 @@ move as they did there; in any other they move with the track's sections
 (``follow.py``).
 
 The brief's knobs go in last (REQ-ASM-13): on the strips, the sends and the
-master, in the sections they are for.
+master, in the sections they are for. Only a bassline waits after them, in each bar
+where a sub drop falls (``drops.py``).
 
 The master is the brief's: the club's or streaming's targets from the config
 (REQ-MST-06), as loud as the limiter goes without saturating (REQ-MST-08),
@@ -32,7 +33,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from mph.bench import mix as mixing
-from mph.brief import choose, figures, harmony, knobs, together
+from mph.brief import choose, drops, figures, harmony, knobs, together
 from mph.brief.assembly import Voice, Work
 from mph.brief.choose import Choice
 from mph.brief.follow import Moves
@@ -46,6 +47,7 @@ MASTERING = frozenset({"maximizer", "loudness", "true_peak", "settle"})
 VOCAL = "vocal"  # the role of a sound that is a voice (REQ-BEN-09)
 STRIP = "strip"  # the slot of a strip that another mix lends
 SWELLS = frozenset({"ride", "shaker", "tamb"})  # they swell between the kicks of a pumping mix
+THROWN = 0  # dB: how much of a stroke goes to what it is thrown to, unless its strip says
 STAGES = {"mono_below": 120.0, "warmth": 1.5, "glue": 2.0, "clipper": 2.0}  # REQ-MST-09, -10
 
 
@@ -104,7 +106,9 @@ def mix_into(
     moves = None if mix is None else Moves.of(mix.part, here, tuple(sections), work.registry)
     tables, strips = track["voices"], _strips(work, mix, voices)
     synths = {v.name: _on_voice(tables, v, strips[v.role].table, moves) for v in voices}
+    thrown = {v.name: _thrown(tables, v.name, body.get("sends", {})) for v in voices}
     turned = knobs.on_voices(tables, work, voices, list(body.get("sends", {})))
+    waits = drops.alone(tables, voices, sections)
     if sends := _sends(body.get("sends", {}), tables, moves):
         track["sends"] = sends
     fullest = max(range(len(track["sections"])), key=lambda n: len(track["sections"][n]["play"]))
@@ -119,7 +123,13 @@ def mix_into(
                 v,
                 table=tables[v.name],
                 strip=strips[v.role].lent,
-                fitted=(*v.fitted, *synths[v.name], *_turned("its strip", turned.get(v.name, ()))),
+                fitted=(
+                    *v.fitted,
+                    *synths[v.name],
+                    *thrown[v.name],
+                    *_turned("its strip", turned.get(v.name, ())),
+                    *([waits[v.name]] if v.name in waits else ()),
+                ),
             )
             for v in voices
         ),
@@ -208,6 +218,26 @@ def _on_voice(
     found = knobs.on_synth(table, turning, voice.turns)
     tables[voice.name] = found.table
     return (f"its synth as the mix turns it: {', '.join(found.said)}",)
+
+
+def _thrown(
+    tables: dict[str, dict[str, Any]], name: str, sends: Collection[str]
+) -> tuple[str, ...]:
+    """Give a voice whose pattern throws some of its strokes to a send (REQ-MIX-07) a level
+    there, where the mix gives it none; what it throws to a send that the mix hasn't got, or
+    moves by itself, goes nowhere. How, in words."""
+    table = tables[name]
+    if not (throws := table.get("throws")):
+        return ()
+    moving, strip = table.get("automate", {}), table.get("mix", {})
+    kept = {to: row for to, row in throws.items() if to in sends and to not in moving}
+    levels = {**dict.fromkeys(kept, THROWN), **strip.get("send", {})}
+    tables[name] = {k: v for k, v in table.items() if k != "throws"}
+    if kept:
+        tables[name] |= {"throws": kept, "mix": {**strip, "send": levels}}
+    new, lost = [to for to in kept if to not in strip.get("send", {})], [*(throws - kept.keys())]
+    said = [f"thrown to the mix's own {' and '.join(new)}"] if new else []
+    return (*said, *([f"without its throws to {' and '.join(sorted(lost))}"] if lost else []))
 
 
 def _over_all(table: Mapping[str, Any], moves: Moves | None) -> dict[str, Any]:

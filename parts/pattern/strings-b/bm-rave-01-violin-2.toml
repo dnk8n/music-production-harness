@@ -1,0 +1,20 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "strings_b"
+styles = { jungle = 1.0 }
+why = "The strings_b of BM-RAVE-01, All night long: jungle techno, the whole track (supercollider)."
+bpm = 160.0
+bars = 4
+swing = 0.53
+key = "F minor"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "violin_2"
+stars = 5
+
+[body]
+notes = "C5 - - - - - - - - - - - - - - - | Db5 - - - - - - - - - - - - - - - | C5 - - - - - - - - - - - - - - - | Bb4 - - - - - - - - - - - - - - -"
+gate = "x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - - | x - - - - - - - - - - - - - - -"

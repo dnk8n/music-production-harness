@@ -199,6 +199,10 @@ trial's numbers (docs/research/agent-output-tools.md).
     went to Dean without their crash because nobody read that line.
   - Read its `shape` (REQ-MST-11). It had called both patterns empty, one thin and the other
     narrow, before Dean did.
+  - Where a brief made it, hold it against the take most of its parts are from, role by
+    role, both rendered with `--stems`: `uv run python scripts/take_compare.py BM-ID
+    BM-RAVE-01 --take supercollider --target-take supercollider` (REQ-MIX-05). A role more
+    than 3 LU from there is a part with a wrong level, or an accent on every note.
   - Put it beside a master Dean loves, in numbers. A sound tagger is a second ear: YAMNet
     heard "Video game music" in strings stretched too far, and leaving out one stem at a
     time showed which it meant. It runs outside the repo's own environment, with

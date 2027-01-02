@@ -837,6 +837,68 @@ others after a new render, and each one stays on record with its wording and its
 one to show each place in the Finder. The playlist, which used to come with every zip, is a
 download for those who want it (REQ-REL-12).
 
+## 2027-01-01: two styles out of two tracks
+
+Dean gave both tracks of Rave roots 5 stars, "Amazing!", and had asked for more parts for
+briefs (#79). Taken apart as they stood, the two gave 145 parts, and most were one hit of a
+break or one word of a song: in a sampler's track every pad is a voice. So a score can now
+say which role each of its voices plays (REQ-PRT-03), and 99 came out instead, under names
+that other tracks know: a kick of two layers, one hook, one pair of hands on a conga.
+
+**Lines that only make sense together.** A bleep that copies its own bassline is a second
+tune over anybody else's, so a pattern can follow a role, and plays whatever line that role
+has in its track (REQ-ASM-19). A piano, a cello and two violins share one row of chords over
+a bass of their own, and drawn one by one they came out of three songs, so now they come
+together, as the five strokes of the conga do (REQ-ASM-18). And one recording of a singer
+holds four lines, so a sound can say where a note on it ends (REQ-BEN-25).
+
+**A track of its own.** With one 5-star take in each style, a brief made that take again: 14
+to 19 of 25 patterns were its own in jungle, 22 of 23 in tech house. So 93 parts were written
+beside them, from the same research: breaks, basslines, rows of chords, a form of five
+minutes each, and a synth for every recording. And a take that has given a track half its
+patterns gives way to others (REQ-ASM-12). One track in 16 is still told that it sounds like
+one of the two. Of 336 tracks in the other twelve styles and their blends, 323 came out note
+for note as before (until the drums below), and 4 that had been too close to Acid clave no
+longer are.
+
+**What their first renders said.** A track of each style was made from a brief of a few
+lines and rendered with every voice alone, and each role was held beside the same one in
+Dean's two (`scripts/take_compare.py`, REQ-MIX-05). That showed what reading the parts had
+not. One layer of a chord was 8 dB quieter than the three it came from, and the one bass of
+a track as loud in the breakdown as in the last chorus (REQ-PRT-03). The long notes of the
+breakdown were played by the bass made for short ones (REQ-ASM-18). The bassline started
+together with the sub drop, on the same pitch, which Dean's tracks leave to fall alone
+(REQ-ASM-20). A line with an accent on every note was up to 6 dB louder than Dean's, which
+has none. And one check failed on a track that was right: a soft touch of the conga, struck
+while the last stroke still rang, was measured with that ring in it (REQ-BEN-01).
+
+**A phrase, not a bar.** The same evening Dean rated eighteen takes in Booth. The jungle
+takes of BM-DRUM-09 got 5 stars and the Tech house roller 3, so both gave their parts, 18
+of them new. Dean's own version of the Jersey garage shuffle, one bar from start to end
+with the most swing mph has, got 2: "Not enough swing or groove or syncopation, which is
+what makes the Jersey Shuffle interesting. Don't repeat the same bar over and over for a
+phrase, make some variation". Held against that, the drums of briefs failed in five styles
+of fourteen. In a Detroit track 23 phrases of 30 were one bar eight times over, and in an
+electro track all 19, because most of the drums that passed first are one bar long, and
+playing by chance moves a few strokes of each bar alike. The two rave tracks turn in every
+fourth bar. So now a brief's drums do: the kick pushes, the clap picks up and then fills,
+the hats leave room, a hand fills in (REQ-ASM-21), and each report says how many different
+bars a phrase has (REQ-BEN-29). Jersey garage got drums of its own from four studies of
+them, and a track swings as its styles do, whatever its seed draws: 62% there, where it had
+been 53 to 60 ([research/forms-and-lines.md](research/forms-and-lines.md)). A track from
+before all this keeps its drums and its swing (REQ-ASM-16): Acid clave comes out as Dean
+rated it.
+
+**Stars taken back.** BM-DRUM-09's first takes had 5 stars in December, and got 2 beside
+the jungle ones: "I think we can do better with current capabilities". Their chop was still
+the best-rated part for breakbeat, so six in ten of its tracks were built on it. Now
+`mph parts backfill` also writes down what takes are rated since (REQ-PRT-03). But the same
+chop, quiet under other drums, is part of Acid clave, whose 5 stars would have kept it in
+front. Which part a note is about takes reading it, so an agent lowers that part's fit by
+hand and says why in the part, as for the hats of the shuffle
+([parts/README.md](../parts/README.md)). Breakbeat has chops of its own now, from studies of
+the style ([research/forms-and-lines.md](research/forms-and-lines.md)).
+
 ## Outside the repo
 
 Some things are kept on Dean's Mac, on purpose:

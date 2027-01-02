@@ -12,7 +12,8 @@ how well it fits each style, its tags and why, where it came from (one
 ``[[source]]`` table per take, each with that take's stars, or ``made``, or both
 when a take played one that was made), the tempo and bars it was played at, and
 its ``body``: what a score holds for it, written as a score writes it
-(``KIND_KEYS``). ``scores.score_of`` loads any part into a score.
+(``KIND_KEYS``). ``scores.score_of`` loads any part into a score. A line that plays
+another role's, some octaves over it, says whose (``follows``).
 
 Problems are collected rather than raised, so one broken part doesn't hide the
 rest, as projects do (REQ-PRJ-06).
@@ -109,6 +110,7 @@ PART_KEYS = frozenset(
         "licence",
         "credit",
         "form",
+        "follows",
     }
 )
 SOURCE_KEYS = ("benchmark", "variant", "score", "voice", "stars", "moved")
@@ -145,6 +147,17 @@ class Source:
 
 
 @dataclass(frozen=True, slots=True)
+class Follows:
+    """Whose line a pattern plays, and how many octaves over it (REQ-ASM-19)."""
+
+    role: str
+    octaves: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"role": self.role, "octaves": self.octaves}
+
+
+@dataclass(frozen=True, slots=True)
 class Part:
     id: str  # <kind>/<group>/<name>
     kind: str
@@ -167,10 +180,11 @@ class Part:
     licence: str = ""  # a recording's, as the catalogue writes it: cc0, cc-by (REQ-CAT-07)
     credit: str = ""  # and its name, who made it and where it is from
     form: str = ""  # a mix's: the form its automation was written over, if it names one
+    follows: Follows | None = None  # a pattern's: the line it plays, if that is another role's
 
     @property
     def name(self) -> str:
-        """The last part of its id, which two halves of one part share."""
+        """The last part of its id, which the halves of one part share."""
         return self.id.rpartition("/")[2]
 
     @property
@@ -310,6 +324,7 @@ def parse(part_id: str, raw: Mapping[str, Any], *, path: Path = Path(), own: boo
         licence=licence,
         credit=credit,
         form=_form(kind, raw),
+        follows=_follows(kind, role, body, raw),
     )
 
 
@@ -477,6 +492,29 @@ def _form(kind: str, raw: Mapping[str, Any]) -> str:
     if form and (kind != MIX or not ID.fullmatch(form) or not form.startswith(f"{FORM}/")):
         raise PartError("form is the id of the form part a mix's automation was written over")
     return form
+
+
+def _follows(
+    kind: str, role: str, body: Mapping[str, Any], raw: Mapping[str, Any]
+) -> Follows | None:
+    found = raw.get("follows")
+    if found is None:
+        return None
+    if (
+        kind != PATTERN
+        or "notes" not in body
+        or not isinstance(found, dict)
+        or set(found) != {"role", "octaves"}
+        or not isinstance(found["role"], str)
+        or not ROLE.fullmatch(found["role"])
+        or found["role"] == role
+        or type(found["octaves"]) is not int
+    ):
+        raise PartError(
+            "follows says whose line a pattern with notes plays, and how far over it, such as "
+            '{ role = "sub", octaves = 1 }'
+        )
+    return Follows(found["role"], found["octaves"])
 
 
 def _flag(raw: object, key: str) -> bool:

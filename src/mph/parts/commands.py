@@ -81,7 +81,7 @@ def cmd_backfill(cfg: Config, refs: list[str], *, own: bool) -> int:
     reading = closing(readonly.connect(catalogue)) if catalogue.is_file() else nullcontext(None)
     with reading as conn:
         takes = backfill.passed_takes(renders, conn, refs)
-        done = backfill.backfill(takes, folder)
+        done = [*backfill.rated_again(conn, folder), *backfill.backfill(takes, folder)]
     _show(done, folder, len(takes))
     return 0
 
@@ -93,5 +93,6 @@ def _show(done: list[backfill.Done], folder: Path, takes: int) -> None:
     counts = Counter(item.action for item in done)
     print(
         f"{takes} passed takes: wrote {counts['wrote']} parts, added a take to "
-        f"{counts['added the take to']}, {counts['already had']} already there ({folder})"
+        f"{counts['added the take to']}, {counts['already had']} already there, "
+        f"{counts['changed the stars of']} rated otherwise since ({folder})"
     )

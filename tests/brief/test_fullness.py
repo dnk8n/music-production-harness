@@ -7,10 +7,19 @@ from typing import Any
 
 import pytest
 
-from mph.brief import explain
+from mph.brief import explain, fullness
 from mph.parts.registry import Part
 from tests.brief import samples
-from tests.brief.samples import FOUR, OFFBEATS, SIXTEENTHS, grid, part, registry_of, sound
+from tests.brief.samples import (
+    EIGHTHS,
+    FOUR,
+    OFFBEATS,
+    SIXTEENTHS,
+    grid,
+    part,
+    registry_of,
+    sound,
+)
 
 HELD = "x" + " -" * 15
 EMPTY = " ".join("." * 16)
@@ -76,6 +85,14 @@ def test_a_top_may_be_several_voices_that_share_it() -> None:
     assert missing(plays, *ride(f"{SIXTEENTHS} | {EMPTY}")) == ["middle"]  # ten on average
     pulse = part("pattern", "ride", "x", {"pulse": 4}), ride("")[1]
     assert missing(plays, *pulse) == ["middle"]
+
+
+@pytest.mark.req("REQ-ASM-14")
+@pytest.mark.req("REQ-ASM-21")
+def test_a_top_that_rests_where_its_phrase_turns_is_as_full_as_in_its_other_bars() -> None:
+    bars = [*[EIGHTHS] * 3, f"{EIGHTHS[:-7]}. . . ."]
+    assert fullness.moving([{"grid": " | ".join(bars)}]) == 1.0
+    assert fullness.moving([{"grid": OFFBEATS}]) == 0.5
 
 
 @pytest.mark.req("REQ-ASM-14")

@@ -1,0 +1,31 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "sound"
+role = "conga_tone"
+styles = { tech-house = 1.0 }
+why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take."
+bpm = 127.0
+licence = "cc-by"
+credit = "CONGA LOOP 8BARS 100BPM.wav by sandyrb, https://freesound.org/people/sandyrb/sounds/86660/"
+
+[[source]]
+benchmark = "BM-RAVE-02"
+variant = "supercollider"
+score = "42e98781eacf2719"
+voice = "conga_tone"
+stars = 5
+
+[body]
+seconds = 0.285
+gain_db = 2
+
+[body.params]
+attack = 0.001
+release = 0.02
+rate = 1.025
+
+[body.sound]
+role = "conga"
+hash = "496079b05c7f3349d23438838bd40c173a5a311c82f0194a89b97ae89773cac3"
+why = "Jana Heyer plays a conga, two microphones on it: one stroke of a longer take."
+start = 1.323
+from = "freesound 86660"

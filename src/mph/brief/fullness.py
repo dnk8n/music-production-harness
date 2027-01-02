@@ -9,7 +9,9 @@ where the most voices play, and says which of them nobody there plays.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from statistics import median
 from typing import Any
 
 from mph.bench.score import HOLD, STEPS, VELOCITY, bars_of
@@ -71,10 +73,12 @@ def _held(line: Mapping[str, Any]) -> int:
 
 def moving(tables: Iterable[Mapping[str, Any]]) -> float:
     """How far hats, a shaker and the like keep a bar moving between them: 1 once they
-    play on enough of its steps."""
+    play on enough of its steps, in an ordinary bar of theirs: one that turns a phrase
+    may rest (REQ-ASM-21)."""
     struck = [figures.struck(table) for table in tables]
     bars = math.lcm(*(length for length, _ in struck))
     every = {
         start + at for length, hits in struck for start in range(0, bars, length) for at in hits
     }
-    return min(1.0, len(every) / bars / FINE)
+    played = Counter(math.floor(at) for at in every)
+    return min(1.0, median(played[bar] for bar in range(bars)) / FINE)

@@ -1,6 +1,6 @@
 # Rave roots
 
-**Status:** draft (first masters 2026-12-26, for Dean to hear)
+**Status:** built (first masters 2026-12-26; Dean gave both 5 stars on 2027-01-01)
 
 Whole tracks made the way the rave records of 1988 to 1994 were. They began as
 two drum patterns, the jungle chop of BM-DRUM-09 and BM-DRUM-11's tech house

@@ -17,8 +17,7 @@ from tests.brief.samples import (
     OFFBEATS,
     SIXTEENTHS,
     grid,
-    groove,
-    line,
+    part,
     registry_of,
     sound,
 )
@@ -38,6 +37,42 @@ def test_a_pattern_of_several_bars_turns_to_start_with_its_section() -> None:
     assert fit.rotated(body, 4) == body and fit.rotated(body, 0) == body
     line_ = {"notes": "A1 B1 | C2 D2", "gate": "x . | x x"}
     assert fit.rotated(line_, 1) == {"notes": "C2 D2 | A1 B1", "gate": "x x | x ."}
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-BEN-27")
+def test_a_breaks_pattern_plays_on_the_pieces_its_recording_is_cut_to() -> None:
+    """A number past the last is the same eighth of the bar, or goes round."""
+    chop = {
+        "chop": "1 . 9 . | 3 . 14 16",
+        "pitch": "+2 . . . | . . -5 .",
+        "roll": "2 . . . | . . . .",
+    }
+    assert fit.in_pieces(chop, 16) == chop
+    assert fit.in_pieces(chop, 13) == {**chop, "chop": "1 . 9 . | 3 . 6 8"}
+    assert fit.in_pieces(chop, 8) == {**chop, "chop": "1 . 1 . | 3 . 6 8"}
+    assert fit.in_pieces(chop, 5) == {**chop, "chop": "1 . 1 . | 3 . 1 3"}
+    assert fit.in_pieces({"slices": [1, 11, 7]}, 8) == {"slices": [1, 3, 7]}
+
+
+@pytest.mark.req("REQ-ASM-09")
+@pytest.mark.req("REQ-ASM-01")
+def test_an_assembled_breaks_numbers_fit_its_recording() -> None:
+    """The one cut to pieces of its own plays on those, and mph's own as it was written."""
+    chop = f"1 . . . 3 . . . 9 . . . 11 . . . | {'12 . . . ' * 4}".strip()
+    pattern = part("pattern", "break", "cut", {"chop": chop})
+    cuts = [[n * 0.2, n * 0.2 + 0.19] for n in range(10)]
+    cut = {"role": "break", "hash": "ab" * 32, "why": "a break", "cuts": cuts}
+    recorded = replace(sound("break", "cut"), body={"sound": cut})
+    for played, said, rows in (
+        (recorded, "on the 10 pieces its recording is cut to", ["1", "3", "9", "3", "4", "4"]),
+        (sound("break", "own", "mph_break"), "", ["1", "3", "9", "11", "12", "12"]),
+    ):
+        found = samples.assembled(
+            registry_of(pattern, played), form=["groove 16: break"], sounds="library"
+        ).voices[0]
+        assert [s for s in found.table["chop"].split() if s.isdigit()][:6] == rows
+        assert (said in found.fitted) is bool(said)
 
 
 @pytest.mark.req("REQ-ASM-09")
@@ -112,41 +147,6 @@ def test_rain_is_gone_when_its_pattern_strikes_it_again() -> None:
 
 
 # --- swing -------------------------------------------------------------------------------
-
-
-@pytest.mark.req("REQ-ASM-09")
-def test_a_straight_kick_doesnt_pull_a_swung_hat_straight() -> None:
-    kick, hat = ({"grid": FOUR}, 0.5), ({"grid": SIXTEENTHS}, 0.58)
-    bass = ({"notes": "A1 A1 A1 A1", "gate": "x x x x"}, 0.54)  # four steps: no bar's
-    assert fit.swing([kick]) == 0.5
-    assert fit.swing([kick, hat]) == 0.58
-    assert fit.swing([kick, hat, bass]) == 0.58
-    shaker = ({"grid": ". x . . . x . . . x . . . x . ."}, None)  # its take was straight
-    assert fit.swing([hat, shaker]) == pytest.approx((8 * 0.58 + 4 * 0.5) / 12, abs=0.001)
-
-
-@pytest.mark.req("REQ-ASM-09")
-@pytest.mark.req("REQ-ASM-12")
-def test_a_bass_line_swings_the_track_by_the_notes_it_plays_here() -> None:
-    """Its rolling sixteenths swung it before; in a rim's offbeats it has none left."""
-    parts = [p for p in samples.groove() if p.role != "bass" or p.kind != "pattern"]
-    notes, gate = " ".join(["A1"] * 16), " ".join(["x"] * 16)
-    bass, offs = line("bass", "rolling", notes, gate, swing=0.58), grid("rim", "offs", OFFBEATS)
-    found = registry_of(*parts, bass, offs)
-    pinned = samples.assembled(found, form=["groove 16"], parts={"bass": bass.id})
-    assert (pinned.swing, samples.assembled(found, form=["groove 16"]).swing) == (0.58, 0.5)
-
-
-@pytest.mark.req("REQ-ASM-09")
-def test_a_pattern_nobody_played_swings_with_the_others_and_a_brief_can_say_how_much() -> None:
-    played = [replace(p, swing=0.56) if p.id == "pattern/bass/rolling" else p for p in groove()]
-    shaker = replace(grid("shaker", "made", SIXTEENTHS), sources=(), made="by hand")
-    form = ["groove 16: kick bass shaker"]
-    asked = {"form": form, "parts": {"bass": "pattern/bass/rolling"}}
-    assert samples.assembled(registry_of(*played, shaker), **asked).swing == 0.56
-    own = registry_of(*played, replace(shaker, swing=0.5))
-    assert 0.5 < samples.assembled(own, **asked).swing < 0.56  # it says it plays straight
-    assert samples.assembled(own, **asked, swing=0.6).track["swing"] == 0.6
 
 
 @pytest.mark.req("REQ-ASM-09")

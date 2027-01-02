@@ -73,7 +73,15 @@ in the thread that already owns it.
    moves with a form it didn't come with (REQ-ASM-15), a track keeps its
    parts when others arrive (REQ-ASM-16), a track Dean rates gives its own
    back (REQ-PRT-05), and the `new-track` skill writes every track as a
-   brief (REQ-BRF-06). Still to come, once Dean has rated the free remix's
+   brief (REQ-BRF-06). With Dean's 5 stars for the two tracks of Rave roots
+   (2027-01-01) came two styles more, `jungle` and `tech-house`, out of
+   their parts and as many written beside them: a line that follows another's
+   (REQ-ASM-19), chords that come with their bass and hands that stay one
+   player's (REQ-ASM-18), and a track that is at most half one take
+   (REQ-ASM-12). And what Dean said of a Jersey garage shuffle the same
+   evening ("Don't repeat the same bar over and over for a phrase") made
+   every brief's drums turn at the end of a phrase (REQ-ASM-21), and its
+   swing its style's own (REQ-ASM-09). Still to come, once Dean has rated the free remix's
    four blocks: its fitted 909 kit and its mix. #79 builds projects from a
    brief at one of three levels (Dean, 2026-12-05): with no LLM
    (established patterns and templates, plus local statistics, machine
@@ -125,11 +133,14 @@ follows once the numbers show it helps
    the Tech house roller. Heard on their own they "don't cut it" (Dean,
    the same day), so both ideas were made again as whole tracks with their
    sub bass, researched and mastered for a club: the project
-   [Rave roots](../examples/projects/rave-roots/README.md), which waits
-   for Dean's ear. All of it was rendered and checked on Dean's Mac on
-   2026-12-30, and BM-DRUM-11 has a take on Dean's own sounds. Once Dean
-   has rated the two tracks, `mph parts backfill rave-roots` makes parts
-   of them for briefs.
+   [Rave roots](../examples/projects/rave-roots/README.md). All of it was
+   rendered and checked on Dean's Mac on 2026-12-30, and BM-DRUM-11 has a
+   take on Dean's own sounds. Merged on 2027-01-01 (PR #121), the day Dean
+   gave both tracks 5 stars: "Amazing!". That evening BM-DRUM-09's jungle
+   takes got 5 stars too and BM-DRUM-11 3 ("Good."). Next: BM-DRUM-09's
+   three older takes, 2 stars beside the jungle ones ("I think we can do
+   better with current capabilities"), and a Jersey garage shuffle over four
+   bars (BM-DRUM-02), from what Dean said of a version of it.
 8. **#7** Vocals: fit a local vocal, and spoken word from the Internet
    Archive (Demucs). Then the north star's **#39** (borrowed conga groove,
    layered kick) and **#40** (Detroit parallel stabs, Jersey organ bass).

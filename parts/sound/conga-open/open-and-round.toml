@@ -1,0 +1,18 @@
+# A part (spec/components/briefs.md, REQ-PRT-01).
+kind = "sound"
+role = "conga_open"
+styles = { tech-house = 0.8 }
+why = "mph's conga, let ring, in the track's key."
+bpm = 127.0
+made = "by an agent at level 3, from docs/research/rave-production.md (issue #79)"
+
+[body]
+gain_db = -1.5
+
+[body.sound]
+synth = "mph_conga"
+role = "conga"
+why = "mph's conga, let ring, in the track's key."
+
+[body.params]
+decay = 0.26

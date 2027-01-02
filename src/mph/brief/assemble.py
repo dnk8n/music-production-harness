@@ -21,7 +21,6 @@ from mph.bench.score import CUE
 from mph.brief import (
     choose,
     feel,
-    fit,
     forms,
     fullness,
     harmony,
@@ -38,6 +37,7 @@ from mph.brief.assembly import (
     benchmark_id,
     closest,
     elsewhere,
+    too_close,
 )
 from mph.brief.brief import Brief, BriefError
 from mph.brief.choose import Choice, StarsOf
@@ -47,9 +47,8 @@ from mph.config import AudioPolicy, MasterTargets
 from mph.parts.registry import FORM, MIX, Part, Registry
 
 SPOKEN = {"uk": "UK"}  # style words that aren't written as plain words
-A_FEW = 4  # fewer parts than this in common are anybody's beat
 ROLES = {"chh": "closed hat", "ohh": "open hat", "tamb": "tambourine"}
-HALVES = re.compile(r"_[ab]$")
+HALVES = re.compile(r"_[a-d]$")
 
 
 def assemble(
@@ -75,11 +74,11 @@ def assemble(
     if not slots:
         raise BriefError(f"{brief.project}: no part plays any of the roles its form asks for")
     patterns = {s.pattern.part.id: s for s in slots}
-    keyed = harmony.of(brief.key, [s.pattern.part for s in patterns.values()], work.played)
+    lines = [s.pattern.part for s in patterns.values() if s.lead is None]
+    keyed = harmony.of(brief.key, lines, work.played)
     playing = voices.voices(work, sections, slots, keyed, bpm=bpm)
     _like_another(work, playing)
-    own = fit.swing((s.body, s.pattern.part.swing) for s in patterns.values() if _swings(s))
-    swing = own if brief.swing is None else brief.swing
+    swing = work.swing if brief.swing is None else brief.swing
     rate = audio.delivery_sample_rate  # where a mix's levels hold (REQ-ASM-01)
     track = _track(work, sections, playing, bpm=bpm, swing=swing, rate=rate)
     mix = mixdown.chosen(work, {voice.role for voice in playing})
@@ -100,16 +99,22 @@ def assemble(
         gaps=tuple(work.gaps),
         thin=fullness.thin(mixed.voices, sections, bpm),
         track=track,
-        drawn=Drawn({**work.had.parts, **work.drawn}, work.styled, work.triplets),
-        moved=frozenset(_moved(keyed, form, sections, mix if mixed.moves else None)),
+        drawn=Drawn({**work.had.parts, **work.drawn}, work.styled, work.triplets, swing=work.swing),
+        moved=frozenset(_moved(keyed, playing, form, sections, mix if mixed.moves else None)),
     )
 
 
 def _moved(
-    keyed: Harmony, form: Choice | None, sections: tuple[Section, ...], mix: Choice | None
+    keyed: Harmony,
+    playing: Sequence[Voice],
+    form: Choice | None,
+    sections: tuple[Section, ...],
+    mix: Choice | None,
 ) -> Iterator[str]:
-    """The parts that play in another key, or over other sections, than they have."""
+    """The parts that play in another key, over other sections or on another line than
+    they have."""
     yield from (part_id for part_id, semitones in keyed.moves.items() if semitones)
+    yield from (voice.pattern.part.id for voice in playing if voice.line is not None)
     if form is not None and forms.of_part(form.part) != sections:
         yield form.part.id
     if mix is not None:
@@ -157,14 +162,6 @@ def _unplayed(work: Work, sections: Sequence[Section], key: str) -> None:
         work.gap(f"the brief sets {key}, but no section{called} plays {role}", "unused")
 
 
-def _swings(slot: voices.Slot) -> bool:
-    """Whether a pattern has a say in the track's swing: one that says its own, or
-    that came from a take. One that was written swings with the others, in every take
-    that plays it."""
-    part = slot.pattern.part
-    return part.swing is not None or not part.made
-
-
 def _unused_knobs(work: Work, sections: Sequence[Section], track: Mapping[str, Any]) -> None:
     """A gap for knobs of a role no section plays, or of a send the mix hasn't got."""
     names = {s.name.lower() for s in sections}
@@ -203,7 +200,7 @@ def _like_another(work: Work, playing: Sequence[Voice]) -> None:
     """A gap when most of a track is what one take already plays (REQ-ASM-12)."""
     benchmark, shared = closest(work.brief, playing)
     roles = {voice.role for voice in playing}
-    if len(shared) >= A_FEW and len(shared) * 2 > len(roles):
+    if too_close(len(shared), len(roles)):
         work.gap(
             f"{len(shared)} of its {len(roles)} parts play together in {benchmark} already",
             "it may sound like that one: another seed, another blend or a pinned pattern "
@@ -307,7 +304,7 @@ def _from(brief: Brief, part: Part) -> str:
 
 
 def _said(role: str) -> str:
-    """A role in words; two halves of one part (keys_a and keys_b) are the same."""
+    """A role in words; the halves of one part (keys_a and keys_b) are the same."""
     return ROLES.get(role, HALVES.sub("", role).replace("_", " "))
 
 

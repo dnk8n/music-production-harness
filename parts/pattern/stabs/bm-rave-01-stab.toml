@@ -1,0 +1,22 @@
+# A part (spec/components/briefs.md, REQ-PRT-01), made by `mph parts backfill`.
+kind = "pattern"
+role = "stabs"
+styles = { jungle = 1.0 }
+why = "The stabs of BM-RAVE-01, All night long: jungle techno, the whole track (supercollider)."
+bpm = 160.0
+bars = 8
+swing = 0.53
+key = "F minor"
+
+[[source]]
+benchmark = "BM-RAVE-01"
+variant = "supercollider"
+score = "47d03f8a1b69a8b2"
+voice = "stab"
+stars = 5
+
+[body]
+notes = "F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Bb4 - - - Ab4 - - - F4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - F4 - | - - F4 - Eb4 - - - C4 - - - Eb4 - - - | F4 - - F4 - - F4 - - - Ab4 - - - Bb4 - | C5 - - - Bb4 - - - Ab4 - - - Eb4 - - -"
+gate = "x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | . . x - x - - . x - - . x - - - | x - . x - . x - - . x - - . x - | x - - . x - - . x - . . x - . ."
+accent = "X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | . . X . . . . . X . . . . . . . | X . . . . . X . . . X . . . . . | X . . . . . . . X . . . . . . ."
+chord = [0, 3, 7, 12]
